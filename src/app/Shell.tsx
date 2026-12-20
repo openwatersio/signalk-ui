@@ -3,7 +3,6 @@ import { cn } from 'cn'
 import { NavLink, Outlet, useLocation, useNavigationType } from 'react-router'
 import { useConnectionState } from '@/server/connection'
 import { Spinner } from '@/components/Message'
-import { RestartBar } from './Restart'
 import { NAVIGATION } from './navigation'
 
 /** The menu around every page: a bar at the bottom on a phone, icons down the side on a small tablet, a full list on anything wider. */
@@ -41,10 +40,9 @@ export function Shell() {
       </nav>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <ConnectionNotice />
-        <main ref={main} className="min-h-0 flex-1 overflow-y-auto">
+        <main ref={main} className="min-h-0 flex-1 scroll-pt-24 overflow-y-auto">
           <Outlet />
         </main>
-        <RestartBar />
       </div>
     </div>
   )

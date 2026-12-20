@@ -16,6 +16,10 @@ for (const [name, address] of Object.entries(PAGES)) {
     page.on('pageerror', (error) => problems.push(error.message))
     await page.goto(address)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'More' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Account and appearance' })).toBeVisible()
+    const title = page.getByRole('heading', { level: 1 })
     for (const width of [320, page.viewportSize()!.width]) {
       await page.setViewportSize({ width, height: 820 })
       expect(
@@ -23,7 +27,23 @@ for (const [name, address] of Object.entries(PAGES)) {
           () => document.querySelector('main')!.scrollWidth - document.querySelector('main')!.clientWidth
         )
       ).toBe(0)
+      expect(await title.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0)
     }
     expect(problems).toEqual([])
   })
 }
+
+test('the bar stays, and takes over the title once it scrolls away', async ({ page }) => {
+  await page.goto('#/extensions/signalk-to-nmea2000')
+  const small = page.locator('[data-slot=bar-title]')
+  await expect(page.getByLabel('Search these settings')).toBeVisible()
+  await expect(small).toHaveCSS('opacity', '0')
+  await page.locator('main').evaluate((main) => main.scrollTo(0, 600))
+  await expect(small).toHaveText('NMEA 2000 Output')
+  await expect(small).toHaveCSS('opacity', '1')
+  await expect(page.getByRole('heading', { level: 1 })).not.toBeInViewport()
+  await expect(page.getByRole('button', { name: 'Back' })).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('button', { name: 'Notifications', exact: true })).toBeInViewport({ ratio: 1 })
+  await page.locator('main').evaluate((main) => main.scrollTo(0, 0))
+  await expect(small).toHaveCSS('opacity', '0')
+})

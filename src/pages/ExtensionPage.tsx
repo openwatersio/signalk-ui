@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { CircleArrowUp, Ellipsis, ExternalLink, Trash2 } from 'lucide-react'
+import { CircleArrowUp, ExternalLink, Trash2 } from 'lucide-react'
 import { useParams } from 'react-router'
 import { Card, Row } from '@/components/Card'
 import { Confirm } from '@/components/Confirm'
@@ -8,13 +8,7 @@ import { Page } from '@/components/Page'
 import { ButtonLink } from '@/components/ButtonLink'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger
-} from '@/components/ui/dropdown-menu'
+import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { Switch } from '@/components/ui/switch'
 import { About } from '@/extensions/About'
 import { ExtensionIcon } from '@/extensions/ExtensionIcon'
@@ -22,6 +16,7 @@ import { addressOf } from '@/extensions/ExtensionList'
 import type { Change, Extension } from '@/extensions/model'
 import { useExtension } from '@/extensions/useExtensions'
 import { useInstall, queries, useUninstall } from '@/server/queries'
+import { RestartButton, useCanRestart } from '@/app/Restart'
 import { PluginSettings } from '@/settings/PluginSettings'
 import { useTurnOn } from '@/settings/useTurnOn'
 import { useQuery } from '@tanstack/react-query'
@@ -47,18 +42,24 @@ export function ExtensionPage() {
       </Page>
     )
   }
+  return <Details key={e.id} extension={e} />
+}
+
+function Details({ extension: e }: { extension: Extension }) {
+  const [isRemoving, setIsRemoving] = useState(false)
   return (
     <Page
-      key={e.id}
+      title={e.name}
+      heading={<Heading extension={e} />}
       back={e.installed ? '/extensions' : '/extensions/add'}
-      actions={e.installed && <More extension={e} />}
+      menu={<MenuItems extension={e} onUninstall={() => setIsRemoving(true)} />}
     >
-      <Heading extension={e} />
       {e.change && <ChangeNotice extension={e} change={e.change} />}
       {e.deprecated && (
         <Notice>The author no longer looks after this extension. {e.deprecated !== true && e.deprecated}</Notice>
       )}
       {e.installed ? <Installed extension={e} /> : <About extension={e} />}
+      {isRemoving && <Uninstall extension={e} onClose={() => setIsRemoving(false)} />}
     </Page>
   )
 }
@@ -117,6 +118,7 @@ const CHANGES: Record<Change['kind'], { working: string; done: string; failed: s
 
 function ChangeNotice({ extension, change }: { extension: Extension; change: Change }) {
   const words = CHANGES[change.kind]
+  const canRestart = useCanRestart()
   if (change.step === 'failed')
     return (
       <Notice>
@@ -125,14 +127,17 @@ function ChangeNotice({ extension, change }: { extension: Extension; change: Cha
     )
   return (
     <Notice>
-      <span role="status" className="flex items-center gap-3">
-        {change.step !== 'done' && <Spinner />}
-        {change.step === 'done'
-          ? words.done
-          : change.step === 'working'
-            ? words.working
-            : 'Waiting for other changes to finish…'}
-      </span>
+      <div className="flex items-center gap-4">
+        <span role="status" className="flex min-w-0 flex-1 items-center gap-3">
+          {change.step !== 'done' && <Spinner />}
+          {change.step === 'done'
+            ? words.done
+            : change.step === 'working'
+              ? words.working
+              : 'Waiting for other changes to finish…'}
+        </span>
+        {change.step === 'done' && canRestart && <RestartButton />}
+      </div>
     </Notice>
   )
 }
@@ -148,12 +153,12 @@ function InstallLog({ id }: { id: string }) {
   )
 }
 
-const Notice = ({ children }: { children: ReactNode }) => <Card className="mt-5 px-4 py-3.5">{children}</Card>
+const Notice = ({ children }: { children: ReactNode }) => <Card className="mb-5 px-4 py-3.5">{children}</Card>
 
 function Installed({ extension: e }: { extension: Extension }) {
   const plugin = e.installed!.plugin
   return (
-    <div className="mt-5 @4xl:grid @4xl:grid-cols-[minmax(0,1fr)_20rem] @4xl:gap-x-8 @[88rem]:grid-cols-[minmax(0,1fr)_26rem]">
+    <div className="@4xl:grid @4xl:grid-cols-[minmax(0,1fr)_20rem] @4xl:gap-x-8 @[88rem]:grid-cols-[minmax(0,1fr)_26rem]">
       <div className="@4xl:order-last">
         <Overview extension={e} />
       </div>
@@ -200,40 +205,29 @@ function TurnedOn({ plugin }: { plugin: NonNullable<NonNullable<Extension['insta
   )
 }
 
-function More({ extension: e }: { extension: Extension }) {
-  const [isRemoving, setIsRemoving] = useState(false)
+function MenuItems({ extension: e, onUninstall }: { extension: Extension; onUninstall: () => void }) {
   const install = useInstall()
-  const { bundled, update } = e.installed!
-  const canRemove = !bundled && e.change?.kind !== 'uninstall'
+  const update = !e.change && e.installed?.update
+  const canRemove = e.installed && !e.installed.bundled && e.change?.kind !== 'uninstall'
   if (!e.website && !canRemove && !update) return null
   return (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger render={<Button variant="raised" size="icon" aria-label="More" />}>
-          <Ellipsis />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          {update && !e.change && (
-            <DropdownMenuItem onClick={() => install.mutate({ name: e.id, version: update })}>
-              <CircleArrowUp /> Update to {update}
-            </DropdownMenuItem>
-          )}
-          {e.website && (
-            <DropdownMenuItem render={<a href={e.website} target="_blank" rel="noreferrer" />}>
-              <ExternalLink /> Website
-            </DropdownMenuItem>
-          )}
-          {canRemove && (
-            <>
-              {e.website && <DropdownMenuSeparator />}
-              <DropdownMenuItem variant="destructive" onClick={() => setIsRemoving(true)}>
-                <Trash2 /> Uninstall
-              </DropdownMenuItem>
-            </>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {isRemoving && <Uninstall extension={e} onClose={() => setIsRemoving(false)} />}
+      {update && (
+        <DropdownMenuItem onClick={() => install.mutate({ name: e.id, version: update })}>
+          <CircleArrowUp /> Update to {update}
+        </DropdownMenuItem>
+      )}
+      {e.website && (
+        <DropdownMenuItem render={<a href={e.website} target="_blank" rel="noreferrer" />}>
+          <ExternalLink /> Website
+        </DropdownMenuItem>
+      )}
+      {canRemove && (
+        <DropdownMenuItem variant="destructive" onClick={onUninstall}>
+          <Trash2 /> Uninstall
+        </DropdownMenuItem>
+      )}
+      <DropdownMenuSeparator />
     </>
   )
 }

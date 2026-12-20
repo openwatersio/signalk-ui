@@ -79,7 +79,7 @@ Observations, not decisions. Home Assistant was measured in its live demo at pho
 
 **Space separates groups, not lines.** A plain heading, its tiles close together, then a bigger gap. In Home Assistant that's 8 px between tiles and 24 px between sections.
 
-**The page says what it is.** A title at the top left, and at most a few buttons at the top right: usually add, and a "…" menu for everything less common.
+**The page says what it is.** A title at the top left, and at most a few buttons at the top right: usually add, then a "…" menu for everything less common, notifications and the account menu. Those three are on every page. The bar they sit in stays put while the page scrolls under it, and shows a small title once the large one is gone. The "…" menu always has Restart.
 
 **Details open on top of the page.** Apple uses sheets, so you don't lose your place.
 

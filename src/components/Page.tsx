@@ -1,31 +1,86 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { cn } from 'cn'
 import { ChevronLeft } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router'
+import { AccountMenu } from '@/app/AccountMenu'
+import { MoreMenu } from '@/app/MoreMenu'
+import { Notifications } from '@/app/Notifications'
 import { Button } from '@/components/ui/button'
 
 interface PageProps {
-  /** Leave out when the page has its own heading, such as an extension's. */
   title?: string
+  /** Shown in place of the large title. It needs an `h1`. */
+  heading?: ReactNode
   /** Where Back goes when there is nothing to go back to, such as after opening a link. */
   back?: string
+  /** Buttons for the page's most common things to do. */
   actions?: ReactNode
+  /** The page's own items in the More menu. */
+  menu?: ReactNode
   children: ReactNode
 }
 
-/** The frame of every page: spacing, title, Back and actions. Children can use container queries such as `@3xl:`. */
-export function Page({ title, back, actions, children }: PageProps) {
+/**
+ * The frame of every page. The bar at the top always stays: Back, actions, the More menu, notifications and the account
+ * menu. The large title scrolls away with the page, and then the bar shows a small one. Children can use container queries
+ * such as `@3xl:`.
+ */
+export function Page({ title, heading, back, actions, menu, children }: PageProps) {
+  const bar = useRef<HTMLDivElement>(null)
+  const large = useRef<HTMLDivElement>(null)
+  const isScrolledAway = useIsUnder(bar, large, title)
   return (
     <div className="@container px-4 pb-8 md:px-8">
-      <header className="flex min-h-11 items-center gap-3 pt-5 pb-4">
+      <div
+        ref={bar}
+        className="sticky top-0 z-20 -mx-4 flex items-center gap-3 bg-background px-4 pt-4 pb-1 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-4 after:bg-linear-to-b after:from-background after:to-transparent md:-mx-8 md:px-8"
+      >
         {back && <BackButton to={back} />}
-        {title && (
-          <h1 className="min-w-0 px-1 text-[26px] leading-tight font-bold tracking-tight @2xl:text-3xl">{title}</h1>
-        )}
-        {actions && <div className="ml-auto flex flex-none items-center gap-2">{actions}</div>}
-      </header>
+        <div
+          aria-hidden
+          data-slot="bar-title"
+          className={cn(
+            'min-w-0 flex-1 truncate px-1 text-lg font-semibold transition duration-200 motion-reduce:transition-none',
+            !isScrolledAway && 'translate-y-2 opacity-0'
+          )}
+        >
+          {title}
+        </div>
+        <div className="flex flex-none items-center gap-2">
+          {actions}
+          <MoreMenu>{menu}</MoreMenu>
+          <Notifications />
+          <AccountMenu />
+        </div>
+      </div>
+      <div ref={large} className="pt-4 pb-4">
+        {heading ??
+          (title && (
+            <h1 className="px-1 text-[26px] leading-tight font-bold tracking-tight break-words @2xl:text-3xl">
+              {title}
+            </h1>
+          ))}
+      </div>
       {children}
     </div>
   )
+}
+
+/** Whether the heading has scrolled out of sight behind the bar. */
+function useIsUnder(bar: RefObject<HTMLElement | null>, large: RefObject<HTMLElement | null>, title?: string) {
+  const [isUnder, setIsUnder] = useState(false)
+  useEffect(() => {
+    const heading = large.current?.querySelector('h1')
+    if (!heading || !bar.current) return
+    const observer = new IntersectionObserver(([entry]) => setIsUnder(!entry!.isIntersecting), {
+      root: bar.current.closest('main'),
+      // Reaches far below, so only leaving at the top counts.
+      rootMargin: `-${bar.current.offsetHeight}px 0px 10000px`
+    })
+    observer.observe(heading)
+    return () => observer.disconnect()
+  }, [bar, large, title])
+  return isUnder
 }
 
 function BackButton({ to }: { to: string }) {

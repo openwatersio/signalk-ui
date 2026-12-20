@@ -12,10 +12,11 @@ import {
 import { Button } from '@/components/ui/button'
 import { Confirm } from '@/components/Confirm'
 import { Spinner } from '@/components/Message'
+import type { Extension } from '@/extensions/model'
 import { useExtensions } from '@/extensions/useExtensions'
 import { connection } from '@/server/connection'
 import { ServerError } from '@/server/http'
-import { restartServer } from '@/server/queries'
+import { restartServer, useLogin } from '@/server/queries'
 
 type State = 'idle' | 'asking' | 'restarting' | 'slow' | 'refused'
 const SLOW_MS = 90_000
@@ -96,25 +97,49 @@ export function RestartProvider({ children }: { children: ReactNode }) {
   )
 }
 
-/** One restart finishes any number of changes, so this stays on every page until it happens. */
-export function RestartBar() {
+const isBusy = ({ change }: Extension) => change?.step === 'working' || change?.step === 'waiting'
+
+/** Waits for other installs, because a restart would cut them off. */
+export function RestartButton({ onClick }: { onClick?: () => void }) {
   const { changed } = useExtensions()
   const { ask } = useRestart()
-  const done = changed.filter((e) => e.change?.step === 'done')
-  const busy = changed.filter((e) => e.change?.step === 'working' || e.change?.step === 'waiting')
-  if (!done.length) return null
   return (
-    <div role="status" className="flex flex-none items-center gap-4 border-t bg-card px-4 py-3 md:px-8">
+    <Button
+      className="flex-none"
+      disabled={changed.some(isBusy)}
+      onClick={() => {
+        onClick?.()
+        ask()
+      }}
+    >
+      Restart
+    </Button>
+  )
+}
+
+/** Only admins can restart Signal K, and it refuses everyone when security is off. */
+export function useCanRestart() {
+  const { data: login } = useLogin()
+  return !!login?.authenticationRequired && login.userLevel === 'admin'
+}
+
+const isDone = ({ change }: Extension) => change?.step === 'done'
+export const useNeedsRestart = () => useExtensions().changed.some(isDone)
+
+/** What is waiting for a restart, and the button for it. One restart finishes any number of changes. */
+export function RestartNeeded({ onRestart }: { onRestart?: () => void }) {
+  const { changed } = useExtensions()
+  const busy = changed.filter(isBusy)
+  return (
+    <>
       <div className="min-w-0 flex-1">
         <p className="leading-snug font-medium">Restart Signal K to finish</p>
         <p className="truncate text-sm text-muted-foreground">
-          {busy.length ? `Still working on ${listNames(busy)}` : listNames(done)}
+          {busy.length ? `Still working on ${listNames(busy)}` : listNames(changed.filter(isDone))}
         </p>
       </div>
-      <Button disabled={busy.length > 0} onClick={ask}>
-        Restart
-      </Button>
-    </div>
+      <RestartButton onClick={onRestart} />
+    </>
   )
 }
 

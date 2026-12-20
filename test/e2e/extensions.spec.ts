@@ -1,10 +1,11 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 /** Small, has a few settings, and needs nothing else. */
 const EXTENSION = { id: 'signalk-anchoralarm-plugin', name: 'Anchor Alarm' }
 
-const restart = async (page: Page) => {
-  await page.getByRole('status').getByRole('button', { name: 'Restart' }).click()
+/** The page of the extension that changed has a Restart button, and so does Notifications on every page. */
+const restart = async (page: Page, from: Locator) => {
+  await from.getByRole('button', { name: 'Restart' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Restart' }).click()
   await expect(page.getByText('Restarting Signal K…')).toBeVisible()
   await expect(page.getByText('Restarting Signal K…')).toBeHidden({ timeout: 60_000 })
@@ -19,7 +20,7 @@ test('finds, installs, sets up and removes an extension', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Install' }).click()
   await expect(page.getByText('Installed. Restart Signal K to start using it.')).toBeVisible({ timeout: 90_000 })
-  await restart(page)
+  await restart(page, page.getByRole('main'))
 
   // Still on the same page, which is now where you set it up.
   const turnedOn = page.getByRole('switch', { name: 'Turned on' })
@@ -34,7 +35,10 @@ test('finds, installs, sets up and removes an extension', async ({ page }) => {
   await page.getByRole('checkbox').check()
   await page.getByRole('button', { name: 'Uninstall' }).click()
   await expect(page.getByText('Removed. Restart Signal K to finish.')).toBeVisible({ timeout: 90_000 })
-  await restart(page)
+  const waiting = page.getByRole('button', { name: 'Notifications, 1 waiting' })
+  await waiting.click()
+  await restart(page, page.getByRole('dialog', { name: 'Notifications' }))
+  await expect(waiting).toBeHidden()
   await expect(page.getByRole('button', { name: 'Install' })).toBeVisible()
 })
 

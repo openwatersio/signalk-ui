@@ -29,7 +29,7 @@ This document covers the second: what the sections are, what they're called, and
 
 **On every page**
 
-- **Notifications**: everything that needs attention or action
+- **Notifications**: everything that needs attention or action. A bell at the top right of every page, with a dot when something is waiting
 - **Current user**: preferences (including units), help, sign in and sign out. Top right on desktop, in the menu on mobile
 
 ## Dashboard

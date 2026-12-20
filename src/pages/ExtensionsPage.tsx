@@ -1,15 +1,12 @@
 import { useMemo } from 'react'
-import { Plus, RefreshCw, RotateCw, Ellipsis, CircleArrowUp } from 'lucide-react'
+import { Plus, RefreshCw, CircleArrowUp } from 'lucide-react'
 import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
-import { AccountMenu } from '@/app/AccountMenu'
-import { useRestart } from '@/app/Restart'
 import { Loading, Message } from '@/components/Message'
 import { Page, Section } from '@/components/Page'
 import { SearchField } from '@/components/SearchField'
 import { ButtonLink } from '@/components/ButtonLink'
-import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { ChangeMark, ExtensionList } from '@/extensions/ExtensionList'
 import type { Extension } from '@/extensions/model'
 import { createSearch } from '@/extensions/search'
@@ -28,7 +25,7 @@ export function ExtensionsPage() {
   const isNew = (e: Extension) => !e.installed
   const isUpdate = (e: Extension) => !!e.installed?.update && !e.change
   const groups = [
-    { title: 'Being added', extensions: found.filter(isNew) },
+    { title: 'New', extensions: found.filter(isNew) },
     {
       title: 'Updates',
       extensions: found.filter(isUpdate),
@@ -40,14 +37,11 @@ export function ExtensionsPage() {
     <Page
       title="Extensions"
       actions={
-        <>
-          <ButtonLink size="icon" aria-label="Add an extension" to="/extensions/add">
-            <Plus className="size-6" />
-          </ButtonLink>
-          <More updates={installed.filter(isUpdate)} />
-          <AccountMenu />
-        </>
+        <ButtonLink size="icon" aria-label="Add an extension" to="/extensions/add">
+          <Plus className="size-6" />
+        </ButtonLink>
       }
+      menu={<MenuItems updates={installed.filter(isUpdate)} />}
     >
       <SearchField
         label="Search installed extensions"
@@ -89,38 +83,29 @@ function onOff(e: Extension) {
   return e.installed?.plugin && !e.installed.plugin.data?.enabled && 'Off'
 }
 
-function More({ updates }: { updates: Extension[] }) {
-  const { ask } = useRestart()
+function MenuItems({ updates }: { updates: Extension[] }) {
   const install = useInstall()
   const check = useCheckForUpdates()
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="raised" size="icon" aria-label="More" />}>
-        <Ellipsis />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {updates.length > 0 && (
-          <DropdownMenuItem
-            onClick={() => updates.forEach((e) => install.mutate({ name: e.id, version: e.installed!.update! }))}
-          >
-            <CircleArrowUp /> Update all
-          </DropdownMenuItem>
-        )}
+    <>
+      {updates.length > 0 && (
         <DropdownMenuItem
-          onClick={() =>
-            toast.promise(check.mutateAsync(), {
-              loading: 'Checking for updates…',
-              success: 'Checked for updates',
-              error: 'Couldn’t check for updates'
-            })
-          }
+          onClick={() => updates.forEach((e) => install.mutate({ name: e.id, version: e.installed!.update! }))}
         >
-          <RefreshCw /> Check for updates
+          <CircleArrowUp /> Update all
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={ask}>
-          <RotateCw /> Restart Signal K
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+      )}
+      <DropdownMenuItem
+        onClick={() =>
+          toast.promise(check.mutateAsync(), {
+            loading: 'Checking for updates…',
+            success: 'Checked for updates',
+            error: 'Couldn’t check for updates'
+          })
+        }
+      >
+        <RefreshCw /> Check for updates
+      </DropdownMenuItem>
+    </>
   )
 }
