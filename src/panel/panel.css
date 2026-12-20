@@ -1,0 +1,24 @@
+/* Bootstrap, nudged toward the rest of the UI. Keep in step with styles/theme.css. */
+:root {
+  --bs-border-radius: 0.75rem;
+  --bs-body-font-family: system-ui, sans-serif;
+}
+[data-bs-theme='light'] {
+  --bs-body-bg: #fff;
+  --bs-primary: #0b7a75;
+  --bs-link-color-rgb: 11, 122, 117;
+}
+[data-bs-theme='dark'] {
+  --bs-body-bg: #1a2026;
+  --bs-primary: #45c9bf;
+  --bs-link-color-rgb: 69, 201, 191;
+}
+.btn-primary {
+  --bs-btn-bg: var(--bs-primary);
+  --bs-btn-border-color: var(--bs-primary);
+  --bs-btn-hover-bg: var(--bs-primary);
+  --bs-btn-hover-border-color: var(--bs-primary);
+}
+#root {
+  padding: 1rem;
+}

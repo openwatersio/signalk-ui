@@ -1,0 +1,67 @@
+// A local Signal K server for development, kept in .signalk/ and filled with sample data.
+// Like a boat's service manager, it starts the server again whenever the server exits.
+//
+//   npm run server                     sign in as admin / admin
+//   npm run server -- --no-security    security off, which also means it can't restart itself
+//   PORT=3001 npm run server
+import { execFileSync, spawn } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+
+const root = path.resolve(import.meta.dirname, '..')
+const security = !process.argv.includes('--no-security')
+const port = process.env.PORT ?? '3000'
+const home = path.resolve(root, process.env.SIGNALK_DEV_DIR ?? '.signalk')
+const serverDir = path.join(root, '.signalk/server')
+const configDir = path.join(home, security ? 'config' : 'config-no-security')
+const bin = path.join(serverDir, 'lib/node_modules/signalk-server/bin/signalk-server')
+
+if (!fs.existsSync(bin)) {
+  console.log('Installing signalk-server into .signalk/server (first run only)…')
+  fs.mkdirSync(serverDir, { recursive: true })
+  // Installed the way a boat does it, so the server finds the plugins it comes with.
+  execFileSync('npm', ['install', '--global', '--prefix', serverDir, 'signalk-server@latest'], { stdio: 'inherit' })
+}
+if (!fs.existsSync(path.join(configDir, 'package.json'))) {
+  fs.mkdirSync(path.join(configDir, 'node_modules'), { recursive: true })
+  fs.writeFileSync(path.join(configDir, 'package.json'), '{"private":true,"dependencies":{}}')
+}
+
+let child
+let stopping = false
+for (const signal of ['SIGINT', 'SIGTERM'])
+  process.on(signal, () => {
+    stopping = true
+    child?.kill(signal)
+  })
+
+function start() {
+  const started = Date.now()
+  child = spawn(process.execPath, [bin, '-c', configDir, '--sample-nmea0183-data'], {
+    cwd: serverDir,
+    stdio: 'inherit',
+    env: { ...process.env, PORT: port, EXTERNALPORT: port }
+  })
+  child.on('exit', (code) => {
+    if (stopping) process.exit(0)
+    if (code && Date.now() - started < 3000) {
+      console.error(`The server exited right away with code ${code}.`)
+      process.exit(1)
+    }
+    console.log('Server exited. Starting it again…')
+    setTimeout(start, 1000)
+  })
+}
+start()
+
+if (security && !fs.existsSync(path.join(configDir, 'security.json'))) {
+  const url = `http://localhost:${port}/skServer`
+  while (!(await fetch(`${url}/loginStatus`).catch(() => null))?.ok) await new Promise((r) => setTimeout(r, 500))
+  const res = await fetch(`${url}/enableSecurity`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ userId: 'admin', password: 'admin', type: 'admin' })
+  })
+  console.log(res.ok ? 'Security is on. Sign in as admin / admin.' : `Could not turn on security: ${await res.text()}`)
+  child.kill('SIGTERM')
+}

@@ -1,0 +1,119 @@
+import { useSyncExternalStore } from 'react'
+import type { QueryClient } from '@tanstack/react-query'
+import { queries } from './queries'
+import type { LogLine, Status, Store } from './types'
+
+export type ConnectionState = 'connecting' | 'open' | 'lost'
+interface ServerMessage {
+  type?: string
+  data?: unknown
+}
+
+const RETRY_MS = 2000
+const LOG_LINES = 1000
+
+/**
+ * The live connection. It keeps the cached data current, so pages read queries and never handle messages.
+ * When the server comes back after being away, everything is fetched again.
+ */
+class Connection {
+  private socket?: WebSocket
+  private client?: QueryClient
+  private retry?: ReturnType<typeof setTimeout>
+  private listeners = new Set<() => void>()
+  private logReaders = 0
+  state: ConnectionState = 'connecting'
+  /** Goes up each time the server has been away and is back. */
+  returns = 0
+  log: readonly LogLine[] = []
+
+  /** Open it after signing in: the server decides what a connection may see when it opens. */
+  start(client: QueryClient) {
+    this.client = client
+    this.state = 'connecting'
+    this.open()
+    return () => {
+      clearTimeout(this.retry)
+      const socket = this.socket
+      this.socket = undefined
+      socket?.close()
+    }
+  }
+
+  private open() {
+    const url = new URL('/signalk/v1/stream?subscribe=none&serverevents=all', location.href)
+    url.protocol = url.protocol.replace('http', 'ws')
+    const socket = new WebSocket(url)
+    this.socket = socket
+    socket.onopen = () => {
+      if (this.state === 'lost') {
+        this.returns++
+        void this.client?.invalidateQueries()
+      }
+      this.set('open')
+      if (this.logReaders) this.askForLog()
+    }
+    socket.onmessage = (message: MessageEvent<string>) => {
+      if (this.socket === socket) this.receive(JSON.parse(message.data) as ServerMessage)
+    }
+    socket.onclose = () => {
+      if (this.socket !== socket) return
+      this.set('lost')
+      this.retry = setTimeout(() => this.open(), RETRY_MS)
+    }
+  }
+
+  private receive({ type, data }: ServerMessage) {
+    const client = this.client!
+    switch (type) {
+      case 'PROVIDERSTATUS':
+        client.setQueryData(queries.statuses.queryKey, data as Status[])
+        break
+      case 'APP_STORE_CHANGED': {
+        const { installed, installing, updates } = data as Store
+        client.setQueryData(queries.store.queryKey, (store) => store && { ...store, installed, installing, updates })
+        break
+      }
+      case 'PLUGINS_CHANGED':
+        void client.invalidateQueries({ queryKey: queries.plugins.queryKey })
+        break
+      case 'LOG':
+        this.log = [...this.log.slice(1 - LOG_LINES), data as LogLine]
+        this.notify()
+        break
+    }
+  }
+
+  /** The server sends its recent log, then each new line. It only does so while a page is showing it. */
+  private askForLog() {
+    this.log = []
+    this.socket?.send(JSON.stringify({ context: 'vessels.self', subscribe: [{ path: 'log' }] }))
+  }
+
+  readonly readLog = (notify: () => void) => {
+    const stop = this.subscribe(notify)
+    if (this.logReaders++ === 0 && this.state === 'open') this.askForLog()
+    return () => {
+      stop()
+      if (--this.logReaders === 0 && this.state === 'open')
+        this.socket?.send(JSON.stringify({ context: 'vessels.self', unsubscribe: [{ path: 'log' }] }))
+    }
+  }
+
+  readonly subscribe = (notify: () => void) => {
+    this.listeners.add(notify)
+    return () => this.listeners.delete(notify)
+  }
+
+  private set(state: ConnectionState) {
+    this.state = state
+    this.notify()
+  }
+  private notify() {
+    for (const listener of this.listeners) listener()
+  }
+}
+
+export const connection = new Connection()
+export const useConnectionState = () => useSyncExternalStore(connection.subscribe, () => connection.state)
+export const useServerLog = () => useSyncExternalStore(connection.readLog, () => connection.log)

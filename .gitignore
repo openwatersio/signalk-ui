@@ -1,0 +1,14 @@
+node_modules/
+dist/
+# Build output, published to npm but not committed.
+/public/
+.DS_Store
+.env.local
+# Local Signal K server made by `npm run server`.
+.signalk/
+test-results/
+playwright-report/
+
+# Third-party manuals and product images: local reference only, not licensed for redistribution.
+docs/research/screenshots/mfd/
+docs/research/screenshots/platforms/

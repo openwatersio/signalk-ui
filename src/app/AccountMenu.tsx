@@ -1,0 +1,60 @@
+import { CircleHelp, LogOut, MonitorCog, User } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu'
+import { useLogin, useSignOut } from '@/server/queries'
+import { setTheme, THEMES, useTheme, type Theme } from './theme'
+
+export function AccountMenu() {
+  const { data: login } = useLogin()
+  const signOut = useSignOut()
+  const theme = useTheme()
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant="raised" size="icon" aria-label="Account and appearance" />}>
+        <User />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {login?.username && (
+          <DropdownMenuGroup>
+            <DropdownMenuLabel className="truncate px-3 py-2 text-base text-foreground">
+              {login.username}
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+          </DropdownMenuGroup>
+        )}
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="px-3 pt-2 text-sm">Appearance</DropdownMenuLabel>
+          <DropdownMenuRadioGroup value={theme} onValueChange={(value) => setTheme(value as Theme)}>
+            {Object.entries(THEMES).map(([value, label]) => (
+              <DropdownMenuRadioItem key={value} value={value} closeOnClick={false}>
+                {label}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem render={<a href="/documentation/" target="_blank" rel="noreferrer" />}>
+          <CircleHelp /> Help
+        </DropdownMenuItem>
+        <DropdownMenuItem render={<a href="/admin/" />}>
+          <MonitorCog /> Standard admin UI
+        </DropdownMenuItem>
+        {login?.status === 'loggedIn' && (
+          <DropdownMenuItem onClick={() => signOut.mutate()}>
+            <LogOut /> Sign out
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}

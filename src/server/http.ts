@@ -1,0 +1,50 @@
+export class ServerError extends Error {
+  constructor(
+    readonly status: number,
+    message: string
+  ) {
+    super(message)
+  }
+}
+
+interface Options {
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
+  body?: unknown
+  signal?: AbortSignal
+}
+
+/** Every request to the server goes through here. `path` is absolute, such as `/skServer/plugins`. */
+export async function request<T>(path: string, { method = 'GET', body, signal }: Options = {}): Promise<T> {
+  const response = await fetch(path, {
+    method,
+    signal,
+    credentials: 'same-origin',
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  }).catch((error: unknown) => {
+    if (signal?.aborted) throw error
+    throw new ServerError(0, "Can't reach the server.")
+  })
+  const text = await response.text()
+  let data: unknown = text
+  try {
+    data = JSON.parse(text)
+  } catch {
+    // Some endpoints answer in plain text.
+  }
+  if (!response.ok) throw new ServerError(response.status, messageFrom(data) || response.statusText)
+  return data as T
+}
+
+function messageFrom(data: unknown): string {
+  if (typeof data === 'string') return data.startsWith('<') ? '' : data
+  if (data && typeof data === 'object') {
+    const { message, error } = data as { message?: unknown; error?: unknown }
+    if (typeof message === 'string') return message
+    if (typeof error === 'string') return error
+  }
+  return ''
+}
+
+/** A package name as the app store endpoints want it: the scope stays its own path segment. */
+export const packagePath = (name: string) => name.split('/').map(encodeURIComponent).join('/')
