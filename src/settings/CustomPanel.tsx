@@ -5,8 +5,8 @@ import { queries } from '@/server/queries'
 import type { Plugin } from '@/server/types'
 
 /**
- * A settings screen the plugin brings itself. It runs in a frame with the React and Bootstrap it was made for, so an old
- * one can't break this UI. The frame is on the same site, so it separates styles and scripts but is not a security boundary.
+ * A settings screen the plugin brings itself. It runs in a frame with the Bootstrap styles it expects, so they
+ * can't leak into this UI. The frame is on the same site, so it separates styles and scripts but is not a security boundary.
  */
 export function CustomPanel({ plugin }: { plugin: Plugin }) {
   const frame = useRef<HTMLIFrameElement>(null)
@@ -29,7 +29,7 @@ export function CustomPanel({ plugin }: { plugin: Plugin }) {
       <iframe
         ref={frame}
         title={`${plugin.name} settings`}
-        src={`./panel.html?package=${encodeURIComponent(plugin.packageName)}&theme=${look === 'light' ? 'light' : 'dark'}`}
+        src={`./panel.html?plugin=${encodeURIComponent(plugin.id)}&package=${encodeURIComponent(plugin.packageName)}&theme=${look === 'light' ? 'light' : 'dark'}`}
         style={{ height }}
         className="block w-full"
       />

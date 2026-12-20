@@ -12,3 +12,4 @@ playwright-report/
 # Third-party manuals and product images: local reference only, not licensed for redistribution.
 docs/research/screenshots/mfd/
 docs/research/screenshots/platforms/
+*.tsbuildinfo

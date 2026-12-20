@@ -1,0 +1,114 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { RJSFSchema } from '@rjsf/utils'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { expect, it, vi } from 'vitest'
+import { startingConfiguration } from './defaults'
+import SettingsForm from './SettingsForm'
+
+function show(schema: RJSFSchema, configuration: unknown, more: Partial<Parameters<typeof SettingsForm>[0]> = {}) {
+  const onSave = vi.fn()
+  const form = (
+    <SettingsForm
+      schema={schema}
+      configuration={configuration}
+      isSaving={false}
+      isFirstTime={false}
+      onSave={onSave}
+      {...more}
+    />
+  )
+  render(<RouterProvider router={createMemoryRouter([{ path: '/', element: form }])} />)
+  return { onSave, user: userEvent.setup() }
+}
+const save = () => screen.getByRole('button', { name: 'Save' })
+
+const schema: RJSFSchema = {
+  required: ['name'],
+  properties: {
+    name: { type: 'string', title: 'Name' },
+    radius: { type: 'number', title: 'Radius', default: 30 },
+    loud: { type: 'boolean', title: 'Loud' },
+    level: { type: 'string', title: 'Level', enum: ['warn', 'alarm'] },
+    sensors: {
+      type: 'array',
+      title: 'Sensors',
+      items: { type: 'object', properties: { label: { type: 'string', title: 'Label' } } }
+    }
+  }
+}
+
+it('offers to save only once something changes, and keeps settings it does not know', async () => {
+  const { onSave, user } = show(schema, { name: 'Bow', mystery: { kept: [1, 2] } })
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+  await user.click(screen.getByRole('switch', { name: 'Loud' }))
+  await user.clear(screen.getByLabelText('Radius'))
+  await user.type(screen.getByLabelText('Radius'), '45.5')
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ name: 'Bow', radius: 45.5, loud: true, sensors: [], mystery: { kept: [1, 2] } })
+})
+
+it('undoes changes', async () => {
+  const { user } = show(schema, { name: 'Bow' })
+  await user.type(screen.getByLabelText(/^Name/), ' anchor')
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(screen.getByLabelText(/^Name/)).toHaveProperty('value', 'Bow')
+})
+
+it('says what is wrong next to the setting, and does not save', async () => {
+  const { onSave, user } = show(schema, { name: 'Bow' })
+  await user.clear(screen.getByLabelText(/^Name/))
+  await user.click(save())
+  expect(onSave).not.toHaveBeenCalled()
+  expect(screen.getByRole('alert').textContent).toMatch(/required/)
+})
+
+it('adds, names and removes items of a list', async () => {
+  const { onSave, user } = show(schema, { name: 'Bow', sensors: [{ label: 'Fridge' }] })
+  await user.click(screen.getByRole('button', { name: 'Add' }))
+  await user.type(screen.getByLabelText('Label'), 'Cabin')
+  expect(screen.getByRole('button', { name: /Cabin/ })).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: /Fridge/ }))
+  await user.click(screen.getAllByRole('button', { name: 'Remove' })[0]!)
+  await user.click(save())
+  expect(onSave.mock.lastCall![0]).toMatchObject({ sensors: [{ label: 'Cabin' }] })
+})
+
+it('opens a closed group when something inside needs fixing', async () => {
+  const group = (title: string): RJSFSchema => ({
+    type: 'object',
+    title,
+    required: ['host'],
+    properties: { host: { type: 'string', title: `${title} host` } }
+  })
+  const many = { properties: Object.fromEntries(['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((t) => [t, group(t)])) }
+  const values = { ...Object.fromEntries(['A', 'B', 'C', 'D', 'E', 'F'].map((t) => [t, { host: 'x' }])), G: {} }
+  const { user } = show(many, values, {})
+  expect(screen.queryByLabelText(/G host/)).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'A' }))
+  await user.type(screen.getByLabelText(/A host/), 'y')
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+  expect(await screen.findByLabelText(/G host/)).toBeTruthy()
+})
+
+it('gives long forms a search', async () => {
+  const properties = Object.fromEntries(
+    Array.from({ length: 25 }, (_, i) => [`s${i}`, { type: 'string', title: `Setting ${i}` } as const])
+  )
+  const { user } = show({ properties: { ...properties, depth: { type: 'string', title: 'Keel depth' } } }, {})
+  await user.type(screen.getByLabelText('Search these settings'), 'keel')
+  expect(
+    screen
+      .getAllByRole('textbox')
+      .filter((e) => within(document.querySelector('form')!).queryAllByRole('textbox').includes(e))
+  ).toHaveLength(1)
+  expect(screen.getByLabelText('Keel depth')).toBeTruthy()
+})
+
+it('knows whether the defaults are enough to start', () => {
+  expect(startingConfiguration(schema).isComplete).toBe(false)
+  expect(startingConfiguration({ properties: { port: { type: 'number', default: 80 } } })).toEqual({
+    configuration: { port: 80 },
+    isComplete: true
+  })
+})

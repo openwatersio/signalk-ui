@@ -9,7 +9,7 @@ import 'simple-line-icons/dist/styles/simple-line-icons.css'
 import './panel.css'
 import { request } from '@/server/http'
 import type { Plugin } from '@/server/types'
-import { loadPanel, type LegacyReact } from './remote'
+import { loadPanel } from './remote'
 
 /* The page inside the frame that shows a plugin's own settings screen. See settings/CustomPanel.tsx. */
 
@@ -29,6 +29,7 @@ interface PanelProps {
 
 const params = new URLSearchParams(location.search)
 const packageName = params.get('package')!
+const pluginId = params.get('plugin')!
 const root = document.getElementById('root')!
 document.documentElement.dataset.bsTheme = params.get('theme') ?? 'light'
 const tell = (message: object) => parent.postMessage(message, location.origin)
@@ -37,10 +38,10 @@ new ResizeObserver(() => tell({ type: 'height', height: Math.ceil(root.getBoundi
 void start()
 
 async function start() {
-  const reactRoot = () => ReactDOMClient.createRoot(root)
+  const reactRoot = ReactDOMClient.createRoot(root)
   try {
-    const [plugins, panel] = await Promise.all([request<Plugin[]>('/skServer/plugins'), loadPanel(packageName)])
-    const plugin = plugins.find((p) => p.packageName === packageName)
+    const [plugins, screen] = await Promise.all([request<Plugin[]>('/skServer/plugins'), loadPanel(packageName)])
+    const plugin = plugins.find((p) => p.id === pluginId)
     if (!plugin) throw new Error(`${packageName} isn't running.`)
     let options = plugin.data ?? {}
     const save = async (configuration: Record<string, unknown>) => {
@@ -48,15 +49,13 @@ async function start() {
       await request(`/skServer/plugins/${encodeURIComponent(plugin.id)}/config`, { method: 'POST', body: options })
       tell({ type: 'saved' })
     }
-    if (panel.legacy) renderLegacy(panel.legacy, panel.component, options.configuration, save)
-    else
-      reactRoot().render(
-        <Problem>
-          <Panel component={panel.component as ComponentType<PanelProps>} initial={options.configuration} save={save} />
-        </Problem>
-      )
+    reactRoot.render(
+      <Problem>
+        <Panel component={screen as ComponentType<PanelProps>} initial={options.configuration} save={save} />
+      </Problem>
+    )
   } catch (error) {
-    reactRoot().render(<Failed message={error instanceof Error ? error.message : String(error)} />)
+    reactRoot.render(<Failed message={error instanceof Error ? error.message : String(error)} />)
   }
 }
 
@@ -83,21 +82,6 @@ function Panel({
   )
 }
 
-function renderLegacy({ React, ReactDOM }: LegacyReact, screen: unknown, initial: unknown, save: Save) {
-  const render = (configuration: unknown) =>
-    ReactDOM.render(
-      React.createElement(screen, {
-        configuration,
-        save: (next: Record<string, unknown>) => {
-          render(next)
-          void save(next)
-        }
-      }),
-      root
-    )
-  render(initial)
-}
-
 class Problem extends Component<{ children: ReactNode }, { error?: Error }> {
   override state: { error?: Error } = {}
   static getDerivedStateFromError = (error: Error) => ({ error })
@@ -110,5 +94,8 @@ const Failed = ({ message }: { message: string }) => (
   <div className="py-4 text-center">
     <p className="fw-semibold mb-1">This extension’s settings screen won’t load</p>
     <p className="small text-secondary">{message}</p>
+    <a href={`/admin/#/apps/configuration/${encodeURIComponent(pluginId)}`} target="_top">
+      Open it in the standard admin UI
+    </a>
   </div>
 )
