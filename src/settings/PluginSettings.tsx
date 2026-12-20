@@ -1,7 +1,7 @@
 import { Component, lazy, Suspense, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Loading, Message } from '@/components/Message'
-import { Button } from '@/components/ui/button'
+import { ButtonLink } from '@/components/ButtonLink'
 import { useSavePlugin } from '@/server/queries'
 import type { Plugin } from '@/server/types'
 import { CustomPanel } from './CustomPanel'
@@ -51,13 +51,12 @@ class FormProblem extends Component<{ plugin: Plugin; children: ReactNode }, { f
       <Message
         title="These settings can’t be shown here"
         action={
-          <Button
+          <ButtonLink
             variant="secondary"
-            nativeButton={false}
-            render={<a href={`/admin/#/apps/configuration/${encodeURIComponent(this.props.plugin.id)}`} />}
+            href={`/admin/#/apps/configuration/${encodeURIComponent(this.props.plugin.id)}`}
           >
             Open in the standard admin UI
-          </Button>
+          </ButtonLink>
         }
       >
         Something in how this extension describes its settings isn’t supported.

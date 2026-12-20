@@ -1,12 +1,13 @@
 import { useMemo } from 'react'
 import { Plus, RefreshCw, RotateCw, Ellipsis, CircleArrowUp } from 'lucide-react'
-import { Link, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { AccountMenu } from '@/app/AccountMenu'
 import { useRestart } from '@/app/Restart'
 import { Loading, Message } from '@/components/Message'
 import { Page, Section } from '@/components/Page'
 import { SearchField } from '@/components/SearchField'
+import { ButtonLink } from '@/components/ButtonLink'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { ChangeMark, ExtensionList } from '@/extensions/ExtensionList'
@@ -40,9 +41,9 @@ export function ExtensionsPage() {
       title="Extensions"
       actions={
         <>
-          <Button size="icon" aria-label="Add an extension" nativeButton={false} render={<Link to="/extensions/add" />}>
+          <ButtonLink size="icon" aria-label="Add an extension" to="/extensions/add">
             <Plus className="size-6" />
-          </Button>
+          </ButtonLink>
           <More updates={installed.filter(isUpdate)} />
           <AccountMenu />
         </>
@@ -66,12 +67,9 @@ export function ExtensionsPage() {
         <Message
           title={query ? `Nothing installed matches “${query.trim()}”` : 'No extensions yet'}
           action={
-            <Button
-              nativeButton={false}
-              render={<Link to={`/extensions/add${query ? `?q=${encodeURIComponent(query)}` : ''}`} />}
-            >
+            <ButtonLink to={`/extensions/add${query ? `?q=${encodeURIComponent(query)}` : ''}`}>
               {query ? 'Search all extensions' : 'Add an extension'}
-            </Button>
+            </ButtonLink>
           }
         />
       )}

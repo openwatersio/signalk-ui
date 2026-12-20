@@ -5,6 +5,7 @@ import { Card, Row } from '@/components/Card'
 import { Confirm } from '@/components/Confirm'
 import { Loading, Message, Spinner } from '@/components/Message'
 import { Page } from '@/components/Page'
+import { ButtonLink } from '@/components/ButtonLink'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -86,14 +87,9 @@ function MainAction({ extension: e }: { extension: Extension }) {
   return (
     <div className="flex flex-none flex-col gap-3 @lg:flex-row">
       {e.installed?.open && (
-        <Button
-          variant={e.installed.update ? 'raised' : 'default'}
-          className={size}
-          nativeButton={false}
-          render={<a href={e.installed.open} />}
-        >
+        <ButtonLink variant={e.installed.update ? 'raised' : 'default'} className={size} href={e.installed.open}>
           Open
-        </Button>
+        </ButtonLink>
       )}
       {version && (
         <Button className={size} disabled={install.isPending} onClick={() => install.mutate({ name: e.id, version })}>

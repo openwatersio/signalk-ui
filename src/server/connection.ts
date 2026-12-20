@@ -10,6 +10,8 @@ interface ServerMessage {
 }
 
 const RETRY_MS = 2000
+/** The catalog can be slow to answer without the internet. */
+const REFRESH_LIMIT_MS = 5000
 const LOG_LINES = 1000
 
 /**
@@ -23,7 +25,7 @@ class Connection {
   private listeners = new Set<() => void>()
   private logReaders = 0
   state: ConnectionState = 'connecting'
-  /** Goes up each time the server has been away and is back. */
+  /** Goes up each time the server has been away, is back, and has been read again. */
   returns = 0
   log: readonly LogLine[] = []
 
@@ -46,11 +48,9 @@ class Connection {
     const socket = new WebSocket(url)
     this.socket = socket
     socket.onopen = () => {
-      if (this.state === 'lost') {
-        this.returns++
-        void this.client?.invalidateQueries()
-      }
+      const wasLost = this.state === 'lost'
       this.set('open')
+      if (wasLost) void this.refresh(socket)
       if (this.logReaders) this.askForLog()
     }
     socket.onmessage = (message: MessageEvent<string>) => {
@@ -61,6 +61,17 @@ class Connection {
       this.set('lost')
       this.retry = setTimeout(() => this.open(), RETRY_MS)
     }
+  }
+
+  /** The server only counts as back once the pages are current, so nothing moves just as someone goes to use it. */
+  private async refresh(socket: WebSocket) {
+    await Promise.race([
+      this.client?.invalidateQueries(),
+      new Promise((resolve) => setTimeout(resolve, REFRESH_LIMIT_MS))
+    ])
+    if (this.socket !== socket || this.state !== 'open') return
+    this.returns++
+    this.notify()
   }
 
   private receive({ type, data }: ServerMessage) {

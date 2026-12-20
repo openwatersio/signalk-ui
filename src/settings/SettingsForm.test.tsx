@@ -112,3 +112,18 @@ it('knows whether the defaults are enough to start', () => {
     isComplete: true
   })
 })
+
+it('can be saved when the schema requires a setting it never describes', () => {
+  // Anchor Alarm requires `radius` and `active`, which it sets itself.
+  const given: RJSFSchema = { required: ['radius', 'name'], properties: { name: { type: 'string', default: 'Bow' } } }
+  expect(startingConfiguration(given)).toEqual({ configuration: { name: 'Bow' }, isComplete: true })
+  const required: RJSFSchema = { required: ['radius', 'name'], properties: { name: { type: 'string' } } }
+  expect(startingConfiguration(required).isComplete).toBe(false)
+})
+
+it('can be saved when a list of choices is empty', () => {
+  // Meshtastic only knows which nodes to offer once it has been running.
+  const node = { type: 'object', properties: { node: { type: 'integer', oneOf: [] } } } satisfies RJSFSchema
+  const given: RJSFSchema = { properties: { nodes: { type: 'array', items: node } } }
+  expect(startingConfiguration(given)).toEqual({ configuration: { nodes: [] }, isComplete: true })
+})

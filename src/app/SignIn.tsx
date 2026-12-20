@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { ButtonLink } from '@/components/ButtonLink'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
@@ -50,14 +51,9 @@ export function SignIn() {
               {signIn.isPending && <Spinner className="text-current" />} Sign in
             </Button>
             {login?.oidcEnabled && login.oidcLoginUrl && (
-              <Button
-                variant="secondary"
-                className="w-full"
-                nativeButton={false}
-                render={<a href={login.oidcLoginUrl} />}
-              >
+              <ButtonLink variant="secondary" className="w-full" href={login.oidcLoginUrl}>
                 Sign in with {login.oidcProviderName ?? 'single sign-on'}
-              </Button>
+              </ButtonLink>
             )}
           </form>
         </Card>
