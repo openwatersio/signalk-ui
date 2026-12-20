@@ -132,6 +132,9 @@ export function buildExtensions({ plugins = [], webapps = [], store, statuses = 
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
 }
 
+/** A newer version that isn't on its way yet. One that failed can be tried again. */
+export const hasUpdate = (e: Extension) => !!e.installed?.update && (!e.change || e.change.step === 'failed')
+
 function changeOf(entry: StoreEntry | undefined, installed: boolean): Change | undefined {
   if (!entry) return undefined
   const kind = entry.isRemove || entry.isRemoving ? 'uninstall' : installed ? 'update' : 'install'

@@ -11,6 +11,8 @@ interface PageProps {
   title?: string
   /** Shown in place of the large title. It needs an `h1`. */
   heading?: ReactNode
+  /** Something small beside the large title, such as a count that leads somewhere. */
+  aside?: ReactNode
   /** Where Back goes when there is nothing to go back to, such as after opening a link. */
   back?: string
   /** Buttons for the page's most common things to do. */
@@ -25,7 +27,7 @@ interface PageProps {
  * menu. The large title scrolls away with the page, and then the bar shows a small one. Children can use container queries
  * such as `@3xl:`.
  */
-export function Page({ title, heading, back, actions, menu, children }: PageProps) {
+export function Page({ title, heading, aside, back, actions, menu, children }: PageProps) {
   const bar = useRef<HTMLDivElement>(null)
   const large = useRef<HTMLDivElement>(null)
   const isScrolledAway = useIsUnder(bar, large, title)
@@ -33,7 +35,7 @@ export function Page({ title, heading, back, actions, menu, children }: PageProp
     <div className="@container px-4 pb-8 md:px-8">
       <div
         ref={bar}
-        className="sticky top-0 z-20 -mx-4 flex items-center gap-3 bg-background px-4 pt-4 pb-1 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-4 after:bg-linear-to-b after:from-background after:to-transparent md:-mx-8 md:px-8"
+        className="page-bar sticky top-0 z-20 -mx-4 flex items-center gap-3 px-4 pt-4 pb-1 md:-mx-8 md:px-8"
       >
         {back && <BackButton to={back} />}
         <div
@@ -53,13 +55,14 @@ export function Page({ title, heading, back, actions, menu, children }: PageProp
           <AccountMenu />
         </div>
       </div>
-      <div ref={large} className="pt-4 pb-4">
+      <div ref={large} className="flex items-center gap-3 pt-4 pb-4">
         {heading ??
           (title && (
-            <h1 className="px-1 text-[26px] leading-tight font-bold tracking-tight break-words @2xl:text-3xl">
+            <h1 className="min-w-0 flex-1 px-1 text-[26px] leading-tight font-bold tracking-tight break-words @2xl:text-3xl">
               {title}
             </h1>
           ))}
+        {aside}
       </div>
       {children}
     </div>
@@ -102,15 +105,23 @@ function BackButton({ to }: { to: string }) {
 export function Section({
   title,
   description,
+  action,
   children
 }: {
   title?: string
+  /** A button beside the title. */
+  action?: ReactNode
   description?: ReactNode
   children: ReactNode
 }) {
   return (
     <section className="mt-6">
-      {title && <h2 className="mb-2 px-1 text-[17px] leading-6 font-semibold">{title}</h2>}
+      {(title || action) && (
+        <div className="mb-2 flex items-center justify-between gap-4">
+          <h2 className="px-1 text-[17px] leading-6 font-semibold">{title}</h2>
+          {action}
+        </div>
+      )}
       {description && <div className="-mt-1 mb-3 px-1 text-sm text-muted-foreground">{description}</div>}
       {children}
     </section>

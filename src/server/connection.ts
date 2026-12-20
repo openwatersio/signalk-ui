@@ -12,6 +12,8 @@ interface ServerMessage {
 const RETRY_MS = 2000
 /** The catalog can be slow to answer without the internet. */
 const REFRESH_LIMIT_MS = 5000
+/** A computer that is starting up can leave an attempt hanging for over a minute. */
+const ATTEMPT_LIMIT_MS = 5000
 const LOG_LINES = 1000
 
 /**
@@ -47,7 +49,9 @@ class Connection {
     url.protocol = url.protocol.replace('http', 'ws')
     const socket = new WebSocket(url)
     this.socket = socket
+    const limit = setTimeout(() => socket.close(), ATTEMPT_LIMIT_MS)
     socket.onopen = () => {
+      clearTimeout(limit)
       const wasLost = this.state === 'lost'
       this.set('open')
       if (wasLost) void this.refresh(socket)
@@ -57,6 +61,7 @@ class Connection {
       if (this.socket === socket) this.receive(JSON.parse(message.data) as ServerMessage)
     }
     socket.onclose = () => {
+      clearTimeout(limit)
       if (this.socket !== socket) return
       this.set('lost')
       this.retry = setTimeout(() => this.open(), RETRY_MS)

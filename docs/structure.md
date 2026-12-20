@@ -46,7 +46,7 @@ A richer interface to the boat's data. Normal users can browse it when they're l
 
 ## Extensions
 
-One landing page with what you have and a place to add more. An extension's settings and updates are on its own page here, not under Settings.
+One landing page with what you have and a place to add more. An extension's settings and updates are on its own page here, not under Settings. Notifications says when there are updates, and leads to a page that installs them one at a time or all at once.
 
 ## Notifications
 

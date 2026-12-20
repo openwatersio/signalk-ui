@@ -9,6 +9,7 @@ import { AboutPage } from '@/pages/AboutPage'
 import { ExtensionPage } from '@/pages/ExtensionPage'
 import { ExtensionsPage } from '@/pages/ExtensionsPage'
 import { LogPage } from '@/pages/LogPage'
+import { UpdatesPage } from '@/pages/UpdatesPage'
 import { connection } from '@/server/connection'
 import { ServerError } from '@/server/http'
 import { createQueryClient, queries, useLogin, useSignOut } from '@/server/queries'
@@ -39,6 +40,7 @@ const router = createHashRouter([
           { path: 'add', element: <AddPage /> },
           { path: 'add/all', element: <AllPage /> },
           { path: 'add/category/:index', element: <CategoryPage /> },
+          { path: 'updates', element: <UpdatesPage /> },
           { path: ':id', element: <ExtensionPage /> },
           { path: ':id/about', element: <AboutPage /> },
           { path: ':id/log', element: <LogPage /> }

@@ -12,6 +12,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Confirm } from '@/components/Confirm'
 import { Spinner } from '@/components/Message'
+import { listNames } from '@/extensions/ExtensionList'
 import type { Extension } from '@/extensions/model'
 import { useExtensions } from '@/extensions/useExtensions'
 import { connection } from '@/server/connection'
@@ -100,7 +101,7 @@ export function RestartProvider({ children }: { children: ReactNode }) {
 const isBusy = ({ change }: Extension) => change?.step === 'working' || change?.step === 'waiting'
 
 /** Waits for other installs, because a restart would cut them off. */
-export function RestartButton({ onClick }: { onClick?: () => void }) {
+export function RestartButton({ onClick, label = 'Restart' }: { onClick?: () => void; label?: string }) {
   const { changed } = useExtensions()
   const { ask } = useRestart()
   return (
@@ -112,7 +113,7 @@ export function RestartButton({ onClick }: { onClick?: () => void }) {
         ask()
       }}
     >
-      Restart
+      {label}
     </Button>
   )
 }
@@ -142,5 +143,3 @@ export function RestartNeeded({ onRestart }: { onRestart?: () => void }) {
     </>
   )
 }
-
-const listNames = (extensions: { name: string }[]) => new Intl.ListFormat('en').format(extensions.map((e) => e.name))

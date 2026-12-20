@@ -1,8 +1,12 @@
 import { expect, test } from '@playwright/test'
 
+/** Whether or not anything is waiting. */
+const NOTIFICATIONS = /^Notifications(, \d+ waiting)?$/
+
 const PAGES = {
   list: '#/extensions',
   add: '#/extensions/add',
+  updates: '#/extensions/updates',
   category: '#/extensions/add/category/1',
   'not installed': '#/extensions/signalk-tides',
   'long settings': '#/extensions/signalk-to-nmea2000',
@@ -17,7 +21,7 @@ for (const [name, address] of Object.entries(PAGES)) {
     await page.goto(address)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(page.getByRole('button', { name: 'More' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: NOTIFICATIONS })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Account and appearance' })).toBeVisible()
     const title = page.getByRole('heading', { level: 1 })
     for (const width of [320, page.viewportSize()!.width]) {
@@ -43,7 +47,7 @@ test('the bar stays, and takes over the title once it scrolls away', async ({ pa
   await expect(small).toHaveCSS('opacity', '1')
   await expect(page.getByRole('heading', { level: 1 })).not.toBeInViewport()
   await expect(page.getByRole('button', { name: 'Back' })).toBeInViewport({ ratio: 1 })
-  await expect(page.getByRole('button', { name: 'Notifications', exact: true })).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('button', { name: NOTIFICATIONS })).toBeInViewport({ ratio: 1 })
   await page.locator('main').evaluate((main) => main.scrollTo(0, 0))
   await expect(small).toHaveCSS('opacity', '0')
 })

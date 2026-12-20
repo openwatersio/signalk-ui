@@ -205,3 +205,25 @@ body {
     color: var(--muted-foreground);
   }
 }
+
+/* Content fades out gradually as it scrolls under the bar, and is still faintly there behind the title and buttons. */
+@utility page-bar {
+  isolation: isolate;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 -1.5rem;
+    z-index: -1;
+    pointer-events: none;
+    background: var(--background);
+    mask-image: linear-gradient(
+      rgb(0 0 0 / 1),
+      rgb(0 0 0 / 0.96) 30%,
+      rgb(0 0 0 / 0.88) 50%,
+      rgb(0 0 0 / 0.65) 65%,
+      rgb(0 0 0 / 0.32) 80%,
+      rgb(0 0 0 / 0.08) 92%,
+      transparent
+    );
+  }
+}

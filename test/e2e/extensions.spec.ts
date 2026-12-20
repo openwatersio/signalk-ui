@@ -19,7 +19,7 @@ test('finds, installs, sets up and removes an extension', async ({ page }) => {
   await page.getByRole('link', { name: new RegExp(`^${EXTENSION.name}`) }).click()
 
   await page.getByRole('button', { name: 'Install' }).click()
-  await expect(page.getByText('Installed. Restart Signal K to start using it.')).toBeVisible({ timeout: 90_000 })
+  await expect(page.getByRole('button', { name: 'Restart to finish' })).toBeVisible({ timeout: 90_000 })
   await restart(page, page.getByRole('main'))
 
   // Still on the same page, which is now where you set it up.
@@ -34,11 +34,10 @@ test('finds, installs, sets up and removes an extension', async ({ page }) => {
   await page.getByRole('menuitem', { name: 'Uninstall' }).click()
   await page.getByRole('checkbox').check()
   await page.getByRole('button', { name: 'Uninstall' }).click()
-  await expect(page.getByText('Removed. Restart Signal K to finish.')).toBeVisible({ timeout: 90_000 })
-  const waiting = page.getByRole('button', { name: 'Notifications, 1 waiting' })
+  await expect(page.getByRole('button', { name: 'Restart to finish' })).toBeVisible({ timeout: 90_000 })
+  const waiting = page.getByRole('button', { name: /^Notifications, \d waiting/ })
   await waiting.click()
   await restart(page, page.getByRole('dialog', { name: 'Notifications' }))
-  await expect(waiting).toBeHidden()
   await expect(page.getByRole('button', { name: 'Install' })).toBeVisible()
 })
 
@@ -78,4 +77,80 @@ test('explains what to do when the server will not restart itself', async ({ pag
   await page.getByRole('menuitem', { name: 'Restart Signal K' }).click()
   await page.getByRole('button', { name: 'Restart' }).click()
   await expect(page.getByText('Restart Signal K yourself')).toBeVisible()
+})
+
+test('updates an extension from Notifications', async ({ page }) => {
+  test.setTimeout(240_000)
+  const { id, name } = EXTENSION
+  await page.goto('#/extensions')
+  const installed = await page.request.post('/skServer/appstore/install-with-deps', {
+    data: { name: id, version: '2.0.0' }
+  })
+  expect(installed.ok()).toBe(true)
+  await page.goto(`#/extensions/${id}`)
+  await expect(page.getByRole('button', { name: 'Restart to finish' })).toBeVisible({ timeout: 90_000 })
+  await restart(page, page.getByRole('main'))
+
+  await page.getByRole('button', { name: /^Notifications, \d waiting/ }).click()
+  await page
+    .getByRole('dialog', { name: 'Notifications' })
+    .getByRole('link', { name: /update/ })
+    .click()
+  await expect(page.getByRole('heading', { name: 'Updates', level: 1 })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Notifications' })).toBeHidden()
+  await page.getByRole('button', { name: `Update ${name}` }).click()
+  await expect(page.getByRole('link', { name: new RegExp(`^${name}.*Needs restart`) })).toBeVisible({ timeout: 90_000 })
+  await restart(page, page.getByRole('main'))
+  await expect(page.getByRole('link', { name: new RegExp(`^${name}`) })).toBeHidden()
+  await page.goto(`#/extensions/${id}`)
+  await expect(page.getByRole('link', { name: 'About 2.0.1' })).toBeVisible()
+})
+
+test('updates everything at once', async ({ page }) => {
+  const asked: string[] = []
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    const store = await response.json()
+    const updates = ['@mxtommy/kip', '@signalk/freeboard-sk'].map((name) => ({ name, version: '99.0.0' }))
+    await route.fulfill({ response, json: { ...store, updates } })
+  })
+  await page.route('**/skServer/appstore/install-with-deps', async (route) => {
+    asked.push(route.request().postDataJSON().name)
+    await route.fulfill({ json: {} })
+  })
+  await page.goto('#/extensions/updates')
+  await expect(page.getByRole('heading', { name: '2 available' })).toBeVisible()
+  await page.getByRole('button', { name: 'Update all' }).click()
+  await expect.poll(() => asked.toSorted()).toEqual(['@mxtommy/kip', '@signalk/freeboard-sk'])
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+test('says what is happening where the button was', async ({ page }) => {
+  // The live connection would report what the server is really doing.
+  await page.routeWebSocket('**/signalk/v1/stream**', () => {})
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    const store = await response.json()
+    const installing = [{ name: '@mxtommy/kip', version: '99.0.0', isInstalling: true }]
+    await route.fulfill({ response, json: { ...store, installing } })
+  })
+  await page.goto('#/extensions/%40mxtommy%2Fkip')
+  await expect(page.getByRole('button', { name: 'Updating…' })).toBeDisabled()
+  await expect(page.getByRole('link', { name: 'Open' })).toBeVisible()
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+test('the list leads to the updates', async ({ page }) => {
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    const store = await response.json()
+    const updates = ['@mxtommy/kip', '@signalk/freeboard-sk'].map((name) => ({ name, version: '99.0.0' }))
+    await route.fulfill({ response, json: { ...store, updates } })
+  })
+  await page.goto('#/extensions')
+  await expect(page.getByRole('link', { name: '2 updates available' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Updates' })).toBeHidden()
+  await page.getByRole('link', { name: '2 updates available' }).click()
+  await expect(page.getByRole('heading', { name: 'Updates', level: 1 })).toBeVisible()
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })

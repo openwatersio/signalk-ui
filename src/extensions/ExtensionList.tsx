@@ -24,9 +24,17 @@ interface ExtensionListProps {
   line?: (extension: Extension) => ReactNode
   /** Marks at the end of each row. Defaults to "Installed" and anything in progress. */
   end?: (extension: Extension) => ReactNode
+  /** A button beside each row. */
+  action?: (extension: Extension) => ReactNode
 }
 
-export function ExtensionList({ extensions, short, line = (e) => e.line, end = installState }: ExtensionListProps) {
+export function ExtensionList({
+  extensions,
+  short,
+  line = (e) => e.line,
+  end = installState,
+  action
+}: ExtensionListProps) {
   return (
     <Card className={cn(LAYOUT, short && SHORT)}>
       {extensions.map((e) => (
@@ -37,6 +45,7 @@ export function ExtensionList({ extensions, short, line = (e) => e.line, end = i
           title={e.name}
           line={line(e)}
           end={end(e)}
+          action={action?.(e)}
           className={CELL}
         />
       ))}
@@ -46,6 +55,10 @@ export function ExtensionList({ extensions, short, line = (e) => e.line, end = i
 
 export const addressOf = (e: Pick<Extension, 'id'>, page?: 'about' | 'log') =>
   `/extensions/${encodeURIComponent(e.id)}${page ? `/${page}` : ''}`
+
+/** Where an update goes from and to. */
+export const versionsOf = ({ installed }: Extension) =>
+  installed && (installed.update ? `${installed.version} to ${installed.update}` : installed.version)
 
 const installState = (e: Extension) => (e.change ? <ChangeMark change={e.change} /> : e.installed && 'Installed')
 
@@ -64,3 +77,6 @@ export function ChangeMark({ change }: { change: Change }) {
     </>
   )
 }
+
+export const listNames = (extensions: { name: string }[]) =>
+  new Intl.ListFormat('en').format(extensions.map((e) => e.name))

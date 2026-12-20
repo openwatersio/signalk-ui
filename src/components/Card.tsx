@@ -21,13 +21,15 @@ interface RowProps {
   /** A switch, value or button at the end. */
   end?: ReactNode
   to?: string
+  /** A button of its own beside the link. */
+  action?: ReactNode
   className?: string
   /** Names the control in `end`, so pressing anywhere on the row works it. */
   htmlFor?: string
 }
 
 /** One line in a card: a link when it has `to`, a label when it has `htmlFor`, otherwise just text. */
-export function Row({ title, line, media, end, to, htmlFor, className }: RowProps) {
+export function Row({ title, line, media, end, to, action, htmlFor, className }: RowProps) {
   const content = (
     <>
       {media}
@@ -36,7 +38,7 @@ export function Row({ title, line, media, end, to, htmlFor, className }: RowProp
         {line && <span className="mt-0.5 block truncate text-sm leading-snug text-muted-foreground">{line}</span>}
       </span>
       {end && <span className="flex flex-none items-center gap-2 text-sm text-muted-foreground">{end}</span>}
-      {to && <ChevronRight className="size-5 flex-none text-muted-foreground/70" />}
+      {to && !action && <ChevronRight className="size-5 flex-none text-muted-foreground/70" />}
     </>
   )
   const style = cn(
@@ -46,8 +48,19 @@ export function Row({ title, line, media, end, to, htmlFor, className }: RowProp
     media ? 'not-last:after:left-[72px]' : 'not-last:after:left-4',
     to &&
       'outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset active:bg-muted',
+    to && action && 'has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50 has-[a:focus-visible]:ring-inset',
     className
   )
+  if (to && action)
+    return (
+      // The link covers the whole row, and the button sits on top of it.
+      <div className={style}>
+        <Link to={to} className="flex min-w-0 flex-1 items-center gap-3 outline-none after:absolute after:inset-0">
+          {content}
+        </Link>
+        <div className="relative z-10 flex-none">{action}</div>
+      </div>
+    )
   if (to)
     return (
       <Link to={to} className={style}>

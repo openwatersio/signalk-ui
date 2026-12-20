@@ -83,8 +83,11 @@ function Heading({ extension: e }: { extension: Extension }) {
 function MainAction({ extension: e }: { extension: Extension }) {
   const install = useInstall()
   const size = 'w-full px-7 @lg:w-auto'
-  if (e.change && e.change.step !== 'failed') return null
+  const canRestart = useCanRestart()
+  if (e.change?.step === 'done') return canRestart ? <RestartButton label="Restart to finish" /> : null
   const version = e.installed ? e.installed.update : e.version
+  // While it's happening, the button stays where it was pressed and says so.
+  const step = e.change?.step === 'working' || e.change?.step === 'waiting' ? e.change : undefined
   return (
     <div className="flex flex-none flex-col gap-3 @lg:flex-row">
       {e.installed?.open && (
@@ -92,11 +95,18 @@ function MainAction({ extension: e }: { extension: Extension }) {
           Open
         </ButtonLink>
       )}
-      {version && (
-        <Button className={size} disabled={install.isPending} onClick={() => install.mutate({ name: e.id, version })}>
-          {install.isPending && <Spinner className="text-current" />}
-          {e.installed ? 'Update' : 'Install'}
+      {step ? (
+        <Button className={size} disabled aria-live="polite">
+          <Spinner className="text-current" />
+          {step.step === 'waiting' ? 'Waiting…' : CHANGES[step.kind].working}
         </Button>
+      ) : (
+        version && (
+          <Button className={size} disabled={install.isPending} onClick={() => install.mutate({ name: e.id, version })}>
+            {install.isPending && <Spinner className="text-current" />}
+            {e.installed ? 'Update' : 'Install'}
+          </Button>
+        )
       )}
     </div>
   )
@@ -125,19 +135,11 @@ function ChangeNotice({ extension, change }: { extension: Extension; change: Cha
         <span className="text-destructive">{words.failed}</span> <InstallLog id={extension.id} />
       </Notice>
     )
+  // Otherwise the main button says what is happening, and then offers the restart.
+  if (change.step !== 'done' || canRestart) return null
   return (
     <Notice>
-      <div className="flex items-center gap-4">
-        <span role="status" className="flex min-w-0 flex-1 items-center gap-3">
-          {change.step !== 'done' && <Spinner />}
-          {change.step === 'done'
-            ? words.done
-            : change.step === 'working'
-              ? words.working
-              : 'Waiting for other changes to finish…'}
-        </span>
-        {change.step === 'done' && canRestart && <RestartButton />}
-      </div>
+      <span role="status">{words.done}</span>
     </Notice>
   )
 }

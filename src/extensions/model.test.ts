@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { entry, plugin, store } from '@/test/samples'
-import { buildExtensions, nameFromPackage, shorten, withoutPrefix } from './model'
+import { buildExtensions, hasUpdate, nameFromPackage, shorten, withoutPrefix } from './model'
 
 const only = (sources: Parameters<typeof buildExtensions>[0]) => buildExtensions(sources)[0]!
 
@@ -81,4 +81,14 @@ it('makes a name from a package name', () => {
 it('shortens a description only when a sentence is left', () => {
   expect(shorten('Signal K plugin that logs trips')).toBe('Logs trips')
   expect(shorten('A plugin and webapp for racing')).toBe('A plugin and webapp for racing')
+})
+
+it.each([
+  ['an update', {}, true],
+  ['one on its way', { installing: [entry('a', { isInstalling: true })] }, false],
+  ['one waiting for a restart', { installing: [entry('a')] }, false],
+  ['one that failed', { installing: [entry('a', { installFailed: true })] }, true]
+])('knows whether to offer %s', (_name, more, expected) => {
+  const updates = [entry('a', { version: '2.0.0' })]
+  expect(hasUpdate(only({ plugins: [plugin('a')], store: store({ updates, ...more }) }))).toBe(expected)
 })

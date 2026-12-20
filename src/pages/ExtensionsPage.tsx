@@ -1,17 +1,18 @@
 import { useMemo } from 'react'
-import { Plus, RefreshCw, CircleArrowUp } from 'lucide-react'
+import { Link } from 'react-router'
+import { Plus, CircleArrowUp } from 'lucide-react'
 import { useSearchParams } from 'react-router'
-import { toast } from 'sonner'
 import { Loading, Message } from '@/components/Message'
 import { Page, Section } from '@/components/Page'
 import { SearchField } from '@/components/SearchField'
 import { ButtonLink } from '@/components/ButtonLink'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import { CheckForUpdates } from '@/extensions/CheckForUpdates'
 import { ChangeMark, ExtensionList } from '@/extensions/ExtensionList'
 import type { Extension } from '@/extensions/model'
 import { createSearch } from '@/extensions/search'
 import { useExtensions } from '@/extensions/useExtensions'
-import { useCheckForUpdates, useInstall } from '@/server/queries'
+import { useUpdates } from '@/extensions/useUpdates'
 
 export function ExtensionsPage() {
   const { installed, changed, isPending, error } = useExtensions()
@@ -23,15 +24,9 @@ export function ExtensionsPage() {
   }, [installed, changed])
   const found = search(query)
   const isNew = (e: Extension) => !e.installed
-  const isUpdate = (e: Extension) => !!e.installed?.update && !e.change
   const groups = [
     { title: 'New', extensions: found.filter(isNew) },
-    {
-      title: 'Updates',
-      extensions: found.filter(isUpdate),
-      line: (e: Extension) => `${e.installed!.version} to ${e.installed!.update}`
-    },
-    { title: 'Installed', extensions: found.filter((e) => !isNew(e) && !isUpdate(e)), line: statusLine }
+    { title: 'Installed', extensions: found.filter((e) => !isNew(e)), line: statusLine }
   ]
   return (
     <Page
@@ -41,7 +36,8 @@ export function ExtensionsPage() {
           <Plus className="size-6" />
         </ButtonLink>
       }
-      menu={<MenuItems updates={installed.filter(isUpdate)} />}
+      aside={<UpdatesChip />}
+      menu={<MenuItems />}
     >
       <SearchField
         label="Search installed extensions"
@@ -83,29 +79,34 @@ function onOff(e: Extension) {
   return e.installed?.plugin && !e.installed.plugin.data?.enabled && 'Off'
 }
 
-function MenuItems({ updates }: { updates: Extension[] }) {
-  const install = useInstall()
-  const check = useCheckForUpdates()
+function MenuItems() {
+  const { available, updateAll } = useUpdates()
   return (
     <>
-      {updates.length > 0 && (
-        <DropdownMenuItem
-          onClick={() => updates.forEach((e) => install.mutate({ name: e.id, version: e.installed!.update! }))}
-        >
+      {available.length > 0 && (
+        <DropdownMenuItem onClick={updateAll}>
           <CircleArrowUp /> Update all
         </DropdownMenuItem>
       )}
-      <DropdownMenuItem
-        onClick={() =>
-          toast.promise(check.mutateAsync(), {
-            loading: 'Checking for updates…',
-            success: 'Checked for updates',
-            error: 'Couldn’t check for updates'
-          })
-        }
-      >
-        <RefreshCw /> Check for updates
-      </DropdownMenuItem>
+      <CheckForUpdates />
     </>
+  )
+}
+
+/** Leads to the same page as Notifications. Just the icon and count on a narrow phone. */
+function UpdatesChip() {
+  const count = useUpdates().available.length
+  if (!count) return null
+  const words = count === 1 ? '1 update available' : `${count} updates available`
+  return (
+    <Link
+      to="/extensions/updates"
+      aria-label={words}
+      className="flex h-9 flex-none items-center gap-1.5 rounded-full bg-card px-3 text-sm font-medium text-primary shadow-card outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+    >
+      <CircleArrowUp className="size-5" />
+      <span className="@xs:hidden">{count}</span>
+      <span className="hidden @xs:inline">{words}</span>
+    </Link>
   )
 }
