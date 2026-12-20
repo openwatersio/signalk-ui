@@ -1,6 +1,6 @@
 import { QueryClient, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { packagePath, request, ServerError } from './http'
-import type { LoginStatus, Plugin, PluginOptions, Status, Store, StoreDetail, Webapp } from './types'
+import type { Vessel, LoginStatus, Plugin, PluginOptions, Status, Store, StoreDetail, Webapp } from './types'
 
 export function createQueryClient() {
   return new QueryClient({
@@ -22,6 +22,7 @@ export function createQueryClient() {
 export const queries = {
   login: queryOptions({ queryKey: ['login'], queryFn: () => request<LoginStatus>('/skServer/loginStatus') }),
   plugins: queryOptions({ queryKey: ['plugins'], queryFn: () => request<Plugin[]>('/skServer/plugins') }),
+  vessel: queryOptions({ queryKey: ['vessel'], queryFn: () => request<Vessel>('/skServer/vessel') }),
   webapps: queryOptions({ queryKey: ['webapps'], queryFn: () => request<Webapp[]>('/skServer/webapps') }),
   store: queryOptions({
     queryKey: ['store'],
@@ -90,6 +91,15 @@ export function useSavePlugin(id: string) {
       // Turning a plugin on or off changes which webapps the server lists.
       void client.invalidateQueries({ queryKey: queries.webapps.queryKey })
     }
+  })
+}
+
+/** Saves every field at once: the server clears any it isn't sent. */
+export function useSaveVessel() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (vessel: Vessel) => request('/skServer/vessel', { method: 'PUT', body: vessel }),
+    onSuccess: () => client.invalidateQueries({ queryKey: queries.vessel.queryKey })
   })
 }
 

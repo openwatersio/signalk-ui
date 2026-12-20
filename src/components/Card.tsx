@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react'
 import { cn } from 'cn'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, ExternalLink } from 'lucide-react'
 import { Link } from 'react-router'
 
 /** The white surface everything sits on. Rows inside it get dividers. */
@@ -21,6 +21,8 @@ interface RowProps {
   /** A switch, value or button at the end. */
   end?: ReactNode
   to?: string
+  /** A page outside this UI, such as the standard admin UI's. */
+  href?: string
   /** A button of its own beside the link. */
   action?: ReactNode
   className?: string
@@ -28,8 +30,8 @@ interface RowProps {
   htmlFor?: string
 }
 
-/** One line in a card: a link when it has `to`, a label when it has `htmlFor`, otherwise just text. */
-export function Row({ title, line, media, end, to, action, htmlFor, className }: RowProps) {
+/** One line in a card: a link when it has `to` or `href`, a label when it has `htmlFor`, otherwise just text. */
+export function Row({ title, line, media, end, to, href, action, htmlFor, className }: RowProps) {
   const content = (
     <>
       {media}
@@ -38,6 +40,7 @@ export function Row({ title, line, media, end, to, action, htmlFor, className }:
         {line && <span className="mt-0.5 block truncate text-sm leading-snug text-muted-foreground">{line}</span>}
       </span>
       {end && <span className="flex flex-none items-center gap-2 text-sm text-muted-foreground">{end}</span>}
+      {href && <ExternalLink className="size-4 flex-none text-muted-foreground/70" />}
       {to && !action && <ChevronRight className="size-5 flex-none text-muted-foreground/70" />}
     </>
   )
@@ -46,7 +49,7 @@ export function Row({ title, line, media, end, to, action, htmlFor, className }:
     // Dividers start under the text, not under the icon.
     'not-last:after:absolute not-last:after:right-0 not-last:after:bottom-0 not-last:after:h-px not-last:after:bg-border',
     media ? 'not-last:after:left-[72px]' : 'not-last:after:left-4',
-    to &&
+    (to || href) &&
       'outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset active:bg-muted',
     to && action && 'has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50 has-[a:focus-visible]:ring-inset',
     className
@@ -66,6 +69,12 @@ export function Row({ title, line, media, end, to, action, htmlFor, className }:
       <Link to={to} className={style}>
         {content}
       </Link>
+    )
+  if (href)
+    return (
+      <a href={href} className={style}>
+        {content}
+      </a>
     )
   if (htmlFor)
     return (

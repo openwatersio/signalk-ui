@@ -108,3 +108,19 @@ export interface LogLine {
   row: string
   isError?: boolean
 }
+
+/** The boat as the server describes it at /skServer/vessel. Lengths are in meters. */
+export interface Vessel {
+  name?: string
+  mmsi?: string
+  uuid?: string
+  callsignVhf?: string
+  aisShipType?: number | string
+  hullType?: string
+  length?: number | string
+  beam?: number | string
+  draft?: number | string
+  height?: number | string
+  gpsFromBow?: number | null
+  gpsFromCenter?: number | null
+}

@@ -14,5 +14,5 @@ export const NAVIGATION: Destination[] = [
   { label: 'Dashboard', icon: LayoutGrid, href: '/admin/#/webapps' },
   { label: 'Data', icon: Database, href: '/admin/#/data/browser' },
   { label: 'Extensions', icon: Puzzle, to: '/extensions' },
-  { label: 'Settings', icon: Settings, href: '/admin/#/serverConfiguration/settings' }
+  { label: 'Settings', icon: Settings, to: '/settings' }
 ]

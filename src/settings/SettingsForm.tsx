@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import Form from '@rjsf/core'
-import { deepEquals, type RJSFSchema, type UiSchema } from '@rjsf/utils'
+import { deepEquals, type ErrorTransformer, type RJSFSchema, type UiSchema } from '@rjsf/utils'
 import validator from '@rjsf/validator-ajv8'
 import { useBlocker } from 'react-router'
 import { Confirm } from '@/components/Confirm'
@@ -24,6 +24,8 @@ interface SettingsFormProps {
   isSaving: boolean
   isFirstTime: boolean
   onSave: (configuration: Record<string, unknown>) => void
+  /** Rewords validation errors that would otherwise read as rules. */
+  transformErrors?: ErrorTransformer
 }
 
 export default function SettingsForm({
@@ -32,7 +34,8 @@ export default function SettingsForm({
   configuration,
   isSaving,
   isFirstTime,
-  onSave
+  onSave,
+  transformErrors
 }: SettingsFormProps) {
   const schema = useMemo(() => asObject(given), [given])
   const saved = useMemo(() => withDefaults(schema, configuration), [schema, configuration])
@@ -65,6 +68,7 @@ export default function SettingsForm({
           widgets={widgets}
           noHtml5Validate
           showErrorList={false}
+          transformErrors={transformErrors}
           focusOnFirstError
           onChange={(event) => setData(event.formData as Record<string, unknown>)}
           onError={() => setFind('')}

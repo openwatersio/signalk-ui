@@ -11,7 +11,9 @@ const PAGES = {
   'not installed': '#/extensions/signalk-tides',
   'long settings': '#/extensions/signalk-to-nmea2000',
   'own settings screen': '#/extensions/%40signalk%2Fapp-dock',
-  log: '#/extensions/%40mxtommy%2Fkip/log'
+  log: '#/extensions/%40mxtommy%2Fkip/log',
+  settings: '#/settings',
+  boat: '#/settings/boat'
 }
 
 for (const [name, address] of Object.entries(PAGES)) {

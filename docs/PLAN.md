@@ -11,17 +11,19 @@ This is a plan for a prototype. Where things live is in [structure.md](structure
 1. It doesn't hurt to look at.
 2. I can find what I'm looking for.
 
-## Releases
+## Stages
 
-| Release | Delivers | Done when |
+Nothing is published until it covers most of the stock admin UI: the "must" rows of the [parity table](research/01-admin-ui.md#parity). Until then, testers run it from the repository.
+
+| Stage | Delivers | Done when |
 | --- | --- | --- |
 | **1. Extensions** | What's installed, adding more, and their settings, in one place | Admins prefer it to the stock pages |
 | **2. Full admin** | Data, Settings and Notifications | Testers go a month without opening `/admin/` |
 | **3. The boat** | A Dashboard people can customize, and places for extensions to add to it | It can be the default Signal K UI |
 
-Releases 2 and 3 are outlines. What people say about each release shapes the next.
+Stages 2 and 3 are outlines. What testers say about each stage shapes the next.
 
-## Release 1: Extensions
+## Stage 1: Extensions
 
 Today, installing, setting up and turning on one plugin takes about nine steps over three or four pages. Here it happens in one place, and each extension has one page for its settings, status, updates and log.
 
@@ -42,19 +44,20 @@ Existing extensions work without their authors changing anything. Settings the f
 
 1. **Design the hard cases.** Clickable designs for the table above, for phone and tablet. No production code until these are agreed.
 2. **Test against real extensions.** Open and save the settings of the 100 most relevant ones unchanged, and compare the results. Try every custom settings screen. Try install and restart on a Raspberry Pi, in Docker, and on a server without security.
-3. **Build what's installed:** the list, an extension's page, its settings, and on/off. Early testers get this first.
+3. **Build what's installed:** the list, an extension's page, its settings, and on/off.
 4. **Build adding more:** the catalog, install, restart, update and uninstall.
-5. **Publish** to npm, tell the Signal K community, and collect feedback.
 
 Steps 1 and 2 can overlap, because what breaks in testing feeds the designs.
 
-Release 1 links to the stock UI for everything else.
+Stage 1 links to the stock UI for everything else.
 
-## Release 2: Full admin
+## Stage 2: Full admin
 
-Everything else in [structure.md](structure.md), in the order people ask for it. The [parity table](research/01-admin-ui.md#parity) lists what it takes to stop needing the stock UI.
+Everything else in [structure.md](structure.md). The "must" rows of the [parity table](research/01-admin-ui.md#parity) come first, because people won't switch while they still need the stock UI for everyday jobs.
 
-## Release 3: The boat
+Notifications comes after those. The stock UI has nothing like it, so it's where this UI can show what it adds.
+
+## Stage 3: The boat
 
 The Dashboard starts as the app list and grows into something people can customize. KIP and Skip are a good guide to what people want: gauges, wind, batteries, tanks, switches, trends and night mode.
 
