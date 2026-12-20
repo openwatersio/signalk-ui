@@ -30,7 +30,7 @@ Today, installing, setting up and turning on one plugin takes about nine steps o
 | Case | Why it's hard |
 | --- | --- |
 | **Long settings** | One plugin has 241 fields. Errors have to show next to the field, and Save has to be easy to find |
-| **Settings screens made by the extension** | 44 packages have one, including App Dock, which comes with the server. Some use old versions of React |
+| **Settings screens made by the extension** | 44 packages have one, including App Dock, which comes with the server. Some only work with React 16, and those link to the stock UI |
 | **Restarts** | The server only loads new extensions when it starts. The restart has to be clear, shared between several installs, and bring you back to where you were |
 | **Servers that can't restart themselves** | The server refuses when security is off, and some setups have nothing to start it again |
 | **A big catalog** | About 760 packages. 319 have no display name, and only 96 have download numbers, so popularity can't drive the order |
@@ -65,7 +65,7 @@ Extensions can add to it. How they do that is open. Skip ([skip#744](https://git
 - **An ordinary Signal K plugin.** The prototype needs no server changes.
 - **[shadcn](https://ui.shadcn.com)**, which brings React and Tailwind. See [why](look.md#choosing-a-design-system).
 - **Colors, corners, spacing and type are set in one place**, so light, dark and night work from the start and themes can come later.
-- **Custom settings screens run in their own frame**, with the versions of React and Bootstrap they expect. An old one then can't break the rest of the UI. The frame separates styles and scripts, and is not a security boundary.
+- **Custom settings screens run in their own frame**, with React 19 and the Bootstrap styles they expect. Their styles then can't affect the rest of the UI. The frame separates styles and scripts, and is not a security boundary.
 - **One module talks to the server.** The admin endpoints are undocumented and can change.
 
 Devices, in priority order: tablet, phone, laptop, fixed helm display.

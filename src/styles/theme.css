@@ -120,9 +120,18 @@
   }
 }
 /* Pictures we didn't draw have to be dimmed and reddened to keep night vision. */
-[data-theme='night'] :is(img, iframe) {
+[data-theme='night'] img {
   filter: grayscale(1) brightness(0.42) sepia(1) hue-rotate(-42deg) saturate(5);
   opacity: 0.75;
+}
+/* Extensions' own settings screens are drawn for a white page, so dark ones are the light one inverted. */
+[data-theme='dark'] iframe {
+  filter: invert(1) hue-rotate(180deg);
+  mix-blend-mode: screen;
+}
+[data-theme='night'] iframe {
+  filter: invert(1) grayscale(1) brightness(0.55) sepia(1) hue-rotate(-42deg) saturate(5);
+  mix-blend-mode: screen;
 }
 html,
 body,

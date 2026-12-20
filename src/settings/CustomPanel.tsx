@@ -12,7 +12,6 @@ export function CustomPanel({ plugin }: { plugin: Plugin }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const client = useQueryClient()
   const [height, setHeight] = useState(320)
-  const look = document.documentElement.dataset.theme
 
   useEffect(() => {
     const onMessage = (event: MessageEvent<{ type?: string; height?: number }>) => {
@@ -29,7 +28,7 @@ export function CustomPanel({ plugin }: { plugin: Plugin }) {
       <iframe
         ref={frame}
         title={`${plugin.name} settings`}
-        src={`./panel.html?plugin=${encodeURIComponent(plugin.id)}&package=${encodeURIComponent(plugin.packageName)}&theme=${look === 'light' ? 'light' : 'dark'}`}
+        src={`./panel.html?plugin=${encodeURIComponent(plugin.id)}&package=${encodeURIComponent(plugin.packageName)}`}
         style={{ height }}
         className="block w-full"
       />

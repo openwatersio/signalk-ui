@@ -31,7 +31,6 @@ const params = new URLSearchParams(location.search)
 const packageName = params.get('package')!
 const pluginId = params.get('plugin')!
 const root = document.getElementById('root')!
-document.documentElement.dataset.bsTheme = params.get('theme') ?? 'light'
 const tell = (message: object) => parent.postMessage(message, location.origin)
 new ResizeObserver(() => tell({ type: 'height', height: Math.ceil(root.getBoundingClientRect().height) })).observe(root)
 
