@@ -39,6 +39,30 @@ describe('connections', () => {
     expect(JSON.stringify(connectionSchema([], odd))).toContain('"const":"mystery"')
   })
 
+  it('keeps a self handling it doesn’t offer as a choice', () => {
+    const remote: Connection = { id: 'other', type: 'SignalK', options: { type: 'ws', selfHandling: 'manualSelf' } }
+    expect(JSON.stringify(connectionSchema([], remote))).toContain('"const":"manualSelf"')
+  })
+
+  it('keeps the boat set by hand when it connects a different way', () => {
+    const remote: Connection = {
+      id: 'other',
+      type: 'SignalK',
+      options: { type: 'ws', host: 'a', selfHandling: 'manualSelf', remoteSelf: 'vessels.urn:x' }
+    }
+    expect(toServer({ ...toForm(remote), kind: 'tcp' }, remote).options).toMatchObject({
+      type: 'tcp',
+      selfHandling: 'manualSelf',
+      remoteSelf: 'vessels.urn:x'
+    })
+  })
+
+  it('lets a connection named elsewhere keep its name', () => {
+    const named = { ...nmea, id: 'nav.plotter' }
+    expect(JSON.stringify(connectionSchema([], named))).not.toContain('pattern')
+    expect(JSON.stringify(connectionSchema([], nmea))).toContain('pattern')
+  })
+
   it('reads a playback file', () => {
     const file: Connection = { id: 'f', type: 'FileStream', options: { dataType: 'NMEA0183', filename: '/x.log' } }
     expect(toServer(toForm(file), file).options).toEqual({ dataType: 'NMEA0183', filename: '/x.log' })

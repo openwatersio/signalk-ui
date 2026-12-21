@@ -1,7 +1,8 @@
 import { lazy, Suspense } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { needsRestartFor } from '@/app/Restart'
+import { needsRestartFor, RestartButton } from '@/app/Restart'
+import { useExtension } from '@/extensions/useExtensions'
 import { Card, Row } from '@/components/Card'
 import { Loaded, Loading } from '@/components/Message'
 import { Page, Section } from '@/components/Page'
@@ -10,6 +11,7 @@ import { queries, useSaveServerSettings, useUpdateServer } from '@/server/querie
 import { serverSchema, toForm, toServer } from '@/settings/server'
 
 const SettingsForm = lazy(() => import('@/settings/SettingsForm'))
+const SERVER = 'signalk-server'
 
 export function ServerPage() {
   const settings = useQuery(queries.serverSettings)
@@ -54,36 +56,45 @@ function Version() {
   const version = useQuery(queries.version).data
   const store = useQuery(queries.store).data
   const update = useUpdateServer()
+  // npm runs after the server answers. The store lists the server's own install while it works, like an extension's.
+  const step = useExtension(SERVER).extension?.change?.step
   const next = store?.serverUpdate
   const line = !next
     ? store
       ? 'Up to date'
       : undefined
-    : store.canUpdateServer
-      ? `Version ${next} is available`
-      : store.isInDocker
-        ? `Version ${next} is available. Update the Docker image to get it.`
-        : `Version ${next} is available. Update it the way it was installed.`
+    : step === 'done'
+      ? `Version ${next} is installed. Restart Signal K to use it.`
+      : step === 'failed'
+        ? `Version ${next} didn’t install. The server log says why.`
+        : store.canUpdateServer
+          ? `Version ${next} is available`
+          : store.isInDocker
+            ? `Version ${next} is available. Update the Docker image to get it.`
+            : `Version ${next} is available. Update it the way it was installed.`
+  const isWorking = update.isPending || step === 'waiting' || step === 'working'
   return (
     <Row
       title={version ? `Signal K ${version}` : 'Signal K'}
       line={line}
       end={
         next &&
-        store.canUpdateServer && (
+        store.canUpdateServer &&
+        (step === 'done' ? (
+          <RestartButton />
+        ) : (
           <Button
             size="sm"
-            disabled={update.isPending || update.isSuccess}
+            disabled={isWorking}
             onClick={() =>
               update.mutate(next, {
-                onSuccess: () => needsRestartFor(`Signal K ${next}`),
                 onError: (problem) => toast.error('Couldn’t update Signal K', { description: problem.message })
               })
             }
           >
-            {update.isPending ? 'Updating…' : update.isSuccess ? 'Restart to finish' : 'Update'}
+            {isWorking ? 'Updating…' : step === 'failed' ? 'Try again' : 'Update'}
           </Button>
-        )
+        ))
       }
     />
   )

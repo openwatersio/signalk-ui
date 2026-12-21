@@ -377,16 +377,19 @@ export const useCheckBackup = () =>
   })
 
 /** Copies what was chosen from the checked backup. Progress arrives in `queries.restore`. */
-export const useRestore = () =>
-  useMutation({
+export function useRestore() {
+  const client = useQueryClient()
+  return useMutation({
+    // The server keeps the last restore's status, and sends it to each page that connects.
+    onMutate: () => client.setQueryData(queries.restore.queryKey, null),
     mutationFn: (names: string[]) =>
       request('/skServer/restore', { method: 'POST', body: Object.fromEntries(names.map((n) => [n, true])) })
   })
+}
 
 export function useUpdateServer() {
   const client = useQueryClient()
   return useMutation({
-    mutationKey: ['install'],
     mutationFn: (version: string) =>
       request(`/skServer/appstore/install/signalk-server/${encodeURIComponent(version)}`, { method: 'POST' }),
     onSuccess: () => refreshStore(client)

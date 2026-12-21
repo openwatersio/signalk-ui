@@ -82,7 +82,12 @@ export const typeTitle = (c: Pick<Connection, 'type' | 'options'>) => {
   return [type?.title ?? c.type, kind?.title].filter(Boolean).join(' · ')
 }
 
-const fieldSchemas = (ports: string[]): Record<Field, RJSFSchema> => ({
+const SELF_HANDLING = [
+  { const: 'useRemoteSelf', title: 'Is this boat' },
+  { const: 'noSelf', title: 'Is another boat' }
+]
+
+const fieldSchemas = (ports: string[], current?: Connection): Record<Field, RJSFSchema> => ({
   device: {
     type: 'string',
     title: 'Port',
@@ -97,22 +102,28 @@ const fieldSchemas = (ports: string[]): Record<Field, RJSFSchema> => ({
     type: 'string',
     title: 'The other server’s boat',
     default: 'useRemoteSelf',
-    oneOf: [
-      { const: 'useRemoteSelf', title: 'Is this boat' },
-      { const: 'noSelf', title: 'Is another boat' }
-    ]
+    oneOf: withCurrent(SELF_HANDLING, current?.options?.selfHandling, { manualSelf: 'Is set by hand' })
   },
   selfsignedcert: { type: 'boolean', title: 'Accept a self-signed certificate' },
   gpio: { type: 'string', title: 'GPIO pin', description: 'Such as GPIO4.' },
   gpioInvert: { type: 'boolean', title: 'Invert the signal' }
 })
 
+/** A value the server has that isn't one of the choices stays one, so saving doesn't change it. */
+function withCurrent(choices: { const: string; title: string }[], value: unknown, titles: Record<string, string> = {}) {
+  if (typeof value !== 'string' || !value || choices.some((c) => c.const === value)) return choices
+  return [...choices, { const: value, title: titles[value] ?? value }]
+}
+
+/** Dots would split its data's source, and "new" is the address of the page that adds one. */
+const ID_PATTERN = '^(?!new$)[^.\\s]+$'
+
 /**
  * One form for every type: choosing a type, then how it connects, brings up the fields that need. A current setting this
  * form doesn't know stays a choice, so opening and saving changes nothing.
  */
 export function connectionSchema(ports: string[], current?: Connection): RJSFSchema {
-  const fields = fieldSchemas(ports)
+  const fields = fieldSchemas(ports, current)
   const known = { ...KINDS }
   if (
     current &&
@@ -139,7 +150,8 @@ export function connectionSchema(ports: string[], current?: Connection): RJSFSch
         type: 'string',
         title: 'Name',
         description: 'Shown as the start of its data’s source.',
-        pattern: '^[^.\\s]+$'
+        // One made elsewhere keeps its name.
+        ...((!current || new RegExp(ID_PATTERN).test(current.id)) && { pattern: ID_PATTERN })
       },
       enabled: { type: 'boolean', title: 'On', default: true },
       logging: {
@@ -231,6 +243,8 @@ export function toServer(form: ConnectionForm, original?: Connection): Connectio
   const sameKind = original && original.type === type && original.options?.type === kind
   const defaults = KINDS[type]?.kinds[kind ?? '']?.defaults ?? {}
   const shown = Object.fromEntries(shownFields(type, kind).map((f) => [f, form[f] ?? defaults[f]]))
+  // Set by hand means the boat it names, which the form doesn't show.
+  if (shown.selfHandling === 'manualSelf' && form.remoteSelf !== undefined) shown.remoteSelf = form.remoteSelf
   return {
     id,
     enabled,

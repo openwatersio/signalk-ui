@@ -1,5 +1,5 @@
-import { createContext, use, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { useSyncExternalStore } from 'react'
+import { createContext, use, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
   AlertDialog,
@@ -17,22 +17,10 @@ import type { Extension } from '@/extensions/model'
 import { useExtensions } from '@/extensions/useExtensions'
 import { connection } from '@/server/connection'
 import { ServerError } from '@/server/http'
-import { restartServer, useLogin } from '@/server/queries'
+import { queries, restartServer, useLogin } from '@/server/queries'
+import { needsRestartFor, sawUptime, useWaiting, wentAway } from './waiting'
 
-/** Settings saved since the last restart that only take effect after one, by name. */
-let waiting: readonly string[] = []
-const watchers = new Set<() => void>()
-const watchWaiting = (notify: () => void) => {
-  watchers.add(notify)
-  return () => watchers.delete(notify)
-}
-function setWaiting(next: readonly string[]) {
-  waiting = next
-  for (const notify of watchers) notify()
-}
-/** Call after saving something that only takes effect when Signal K restarts, such as "Server settings". */
-export const needsRestartFor = (name: string) => !waiting.includes(name) && setWaiting([...waiting, name])
-const useWaiting = () => useSyncExternalStore(watchWaiting, () => waiting)
+export { needsRestartFor }
 
 type State = 'idle' | 'asking' | 'restarting' | 'slow' | 'refused'
 const SLOW_MS = 90_000
@@ -51,10 +39,17 @@ export function RestartProvider({ children }: { children: ReactNode }) {
   // Also true when someone restarts it by hand after a refusal.
   if (isWaiting && returns > returnsBefore) setState('idle')
   useEffect(() => {
-    if (!returns) return
-    toast.success('Signal K is back')
-    setWaiting([])
+    if (returns) toast.success('Signal K is back')
   }, [returns])
+  // Coming back can also be the network dropping out, so only the server's uptime says whether it started again.
+  const uptime = useQuery(queries.statistics).data?.uptime
+  useEffect(() => {
+    if (uptime !== undefined) sawUptime(uptime)
+  }, [uptime])
+  const isLost = useSyncExternalStore(connection.subscribe, () => connection.state === 'lost')
+  useEffect(() => {
+    if (isLost) wentAway()
+  }, [isLost])
   useEffect(() => {
     if (state !== 'restarting') return
     const timer = setTimeout(() => setState('slow'), SLOW_MS)
@@ -117,10 +112,12 @@ export function RestartProvider({ children }: { children: ReactNode }) {
 
 const isBusy = ({ change }: Extension) => change?.step === 'working' || change?.step === 'waiting'
 
-/** Waits for other installs, because a restart would cut them off. */
+/** Waits for other installs, because a restart would cut them off. Not there when Signal K would refuse. */
 export function RestartButton({ onClick, label = 'Restart' }: { onClick?: () => void; label?: string }) {
   const { changed } = useExtensions()
   const { ask } = useRestart()
+  const canRestart = useCanRestart()
+  if (!canRestart) return null
   return (
     <Button
       className="flex-none"
@@ -152,7 +149,7 @@ export function RestartNeeded({ onRestart }: { onRestart?: () => void }) {
   const { changed } = useExtensions()
   const busy = changed.filter(isBusy)
   const settings = useWaiting()
-  const done = listNames([...changed.filter(isDone), ...settings.map((name) => ({ name }))])
+  const done = listNames([...changed.filter(isDone), ...settings.map(({ name }) => ({ name }))])
   return (
     <>
       <div className="min-w-0 flex-1">

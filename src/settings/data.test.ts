@@ -44,6 +44,11 @@ describe('prioritiesToServer', () => {
       defaults: { fallbackMs: 20_000 }
     })
   })
+
+  it('keeps a saved group that isn’t shown, such as before any data arrives', () => {
+    const before = { ...saved, groups: [{ id: 'gps', sources: ['x', 'y'] }] }
+    expect(prioritiesToServer(before, [], new Set(), 20_000).groups).toEqual([{ id: 'gps', sources: ['x', 'y'] }])
+  })
 })
 
 describe('timeoutsToServer', () => {

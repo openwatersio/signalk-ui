@@ -74,15 +74,19 @@ function Priority({ saved, found }: { saved: Priorities; found: SourceGroup[] })
   const save = useSavePriorities()
   const aliases = useQuery(queries.sourceAliases).data ?? {}
   const [edits, setEdits] = useState<Record<string, SourceGroup>>({})
-  const [fallback, setFallback] = useState<number>()
+  /** As typed, so it can be empty while someone types a new one. */
+  const [fallbackText, setFallbackText] = useState<string>()
   const groups = found.map((g) => edits[g.id] ?? g)
   const fallbackMs = saved.defaults.fallbackMs ?? DEFAULT_FALLBACK_MS
-  const isChanged = Object.keys(edits).length > 0 || (fallback !== undefined && fallback !== fallbackMs)
+  const typed = fallbackText === undefined ? undefined : Math.round(Number(fallbackText) * 1000)
+  const isValid = typed === undefined || (fallbackText !== '' && typed > 0)
+  const fallback = isValid ? typed : undefined
+  const isChanged = Object.keys(edits).length > 0 || (typed !== undefined && typed !== fallbackMs)
   const overrides = Object.keys(saved.overrides).length
   const change = (group: SourceGroup) => setEdits({ ...edits, [group.id]: group })
   const undo = () => {
     setEdits({})
-    setFallback(undefined)
+    setFallbackText(undefined)
   }
 
   return (
@@ -110,8 +114,9 @@ function Priority({ saved, found }: { saved: Priorities; found: SourceGroup[] })
                 type="number"
                 min={1}
                 className="w-24 text-right"
-                value={(fallback ?? fallbackMs) / 1000}
-                onChange={(event) => setFallback(Math.round(Number(event.target.value) * 1000))}
+                aria-invalid={!isValid}
+                value={fallbackText ?? fallbackMs / 1000}
+                onChange={(event) => setFallbackText(event.target.value)}
               />
             }
           />
@@ -126,8 +131,9 @@ function Priority({ saved, found }: { saved: Priorities; found: SourceGroup[] })
       </Section>
       {(isChanged || save.isPending) && (
         <SaveBar
-          status={save.isPending ? 'Saving…' : 'Not saved yet'}
+          status={save.isPending ? 'Saving…' : isValid ? 'Not saved yet' : 'Wait more than 0 seconds'}
           isSaving={save.isPending}
+          disabled={!isValid}
           onUndo={undo}
           onSave={() =>
             save.mutate(prioritiesToServer(saved, groups, new Set(Object.keys(edits)), fallback), {

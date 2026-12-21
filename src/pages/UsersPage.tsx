@@ -111,6 +111,8 @@ export function UserPage() {
   const remove = useDeleteUser()
   const navigate = useNavigate()
   const [isRemoving, setIsRemoving] = useState(false)
+  // The password never comes back, so the form starts again after each save to clear it.
+  const [saves, setSaves] = useState(0)
   const user = users.data?.find((u) => u.userId === id)
   const keep = user && users.data && whyKeep(user, users.data, me)
   return (
@@ -136,6 +138,7 @@ export function UserPage() {
                 {keep && <p className="mb-4 px-1 text-sm text-muted-foreground">{keep}</p>}
                 <Suspense fallback={<Loading />}>
                   <SettingsForm
+                    key={saves}
                     schema={userSchema(!keep)}
                     uiSchema={{ password: PASSWORD }}
                     configuration={{ type: user.type }}
@@ -144,7 +147,13 @@ export function UserPage() {
                     onSave={(form) =>
                       update.mutate(
                         { userId: id, type: form.type as Permission, password: form.password as string | undefined },
-                        { onSuccess: () => toast.success('Saved'), onError: failed('save') }
+                        {
+                          onSuccess: () => {
+                            setSaves((n) => n + 1)
+                            toast.success('Saved')
+                          },
+                          onError: failed('save')
+                        }
                       )
                     }
                   />

@@ -231,7 +231,8 @@ export interface DebugSettings {
 export interface RestoreStatus {
   state: 'Copying Files' | 'Installing Plugins' | 'Complete' | 'error' | string
   message?: string
-  percentComplete?: number | null
+  /** 0 to 100, or "-" before there is any. */
+  percentComplete?: number | string | null
 }
 
 /** Which source wins when several report the same thing. Saving replaces all three parts. */
@@ -268,4 +269,6 @@ export interface Statistics {
   deltaRate: number
   /** Updates a second from each connection or plugin, by id. */
   providerStatistics?: Record<string, { deltaRate?: number; writeRate?: number }>
+  /** Seconds since Signal K started. */
+  uptime?: number
 }

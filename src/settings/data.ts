@@ -55,7 +55,8 @@ export function move<T>(list: T[], from: number, by: number) {
 
 /**
  * Groups already saved, and the ones changed here, go to the server. One Signal K found by itself but nobody has
- * ordered stays unsaved, so it keeps working the way it does now.
+ * ordered stays unsaved, so it keeps working the way it does now. Saving replaces the list, so a saved group missing
+ * from what was shown, as when Signal K has no data yet, goes back as it was.
  */
 export function prioritiesToServer(
   current: Priorities,
@@ -63,10 +64,12 @@ export function prioritiesToServer(
   changed: Set<string>,
   fallbackMs: number | undefined
 ): Priorities {
+  const shown = groups
+    .filter((g) => g.matchedSavedId || changed.has(g.id))
+    .map((g) => ({ id: g.matchedSavedId ?? g.id, sources: g.sources, ...(g.inactive && { inactive: true }) }))
+  const ids = new Set(shown.map((g) => g.id))
   return {
-    groups: groups
-      .filter((g) => g.matchedSavedId || changed.has(g.id))
-      .map((g) => ({ id: g.matchedSavedId ?? g.id, sources: g.sources, ...(g.inactive && { inactive: true }) })),
+    groups: [...shown, ...current.groups.filter((g) => !ids.has(g.id))],
     overrides: current.overrides,
     defaults: { ...current.defaults, ...(fallbackMs !== undefined && { fallbackMs }) }
   }

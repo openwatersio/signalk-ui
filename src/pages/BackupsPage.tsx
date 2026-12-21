@@ -115,12 +115,14 @@ function Restore() {
                 </li>
               ))}
             </ul>
-            {status?.state === 'error' && <p className="mt-2 text-sm text-destructive">{status.message}</p>}
+            {restore.isSuccess && status?.state === 'error' && (
+              <p className="mt-2 text-sm text-destructive">{status.message}</p>
+            )}
             <div className="mt-4 flex items-center justify-end gap-2">
               {isWorking && (
                 <span className="mr-auto flex items-center gap-2 text-sm text-muted-foreground">
                   <Spinner /> {status?.state ?? 'Starting'}
-                  {status?.percentComplete != null && ` · ${Math.round(status.percentComplete * 100)}%`}
+                  {typeof status?.percentComplete === 'number' && ` · ${Math.round(status.percentComplete)}%`}
                 </span>
               )}
               <Button variant="secondary" disabled={isWorking} onClick={() => check.reset()}>

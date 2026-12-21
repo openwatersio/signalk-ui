@@ -2,7 +2,7 @@ import { lazy, Suspense, useState } from 'react'
 import type { RJSFSchema } from '@rjsf/utils'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { needsRestartFor, RestartButton } from '@/app/Restart'
+import { needsRestartFor } from '@/app/Restart'
 import { Card } from '@/components/Card'
 import { Loaded, Loading, Message } from '@/components/Message'
 import { Page } from '@/components/Page'
@@ -41,8 +41,9 @@ function TurnOn() {
   const [admin, setAdmin] = useState<string>()
   if (admin)
     return (
-      <Message title="Restart Signal K to finish" action={<RestartButton />}>
-        Security turns on when Signal K starts again. Then sign in as {admin}.
+      <Message title="Restart Signal K to finish">
+        Security turns on when Signal K starts again. It can’t restart itself until then, so restart it the way you
+        normally do. Then sign in as {admin}.
       </Message>
     )
   return (

@@ -61,6 +61,12 @@ test('adds a user, changes them and removes them, but never the only admin', asy
   const users = await (await page.request.get('/skServer/security/users')).json()
   expect(users).toContainEqual(expect.objectContaining({ userId: 'deckhand', type: 'readonly' }))
 
+  // Only the password, which never comes back from the server.
+  await page.getByLabel('New password').fill('knot')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Not saved yet')).toHaveCount(0)
+  await expect(page.getByLabel('New password')).toHaveValue('')
+
   await page.getByRole('button', { name: 'More' }).click()
   await page.getByRole('menuitem', { name: 'Remove user' }).click()
   await page.getByRole('button', { name: 'Remove' }).click()
@@ -213,11 +219,11 @@ test('adds a connection, changes it, turns it off and removes it', async ({ page
     options: { type: 'tcp', host: '127.0.0.1', port: 10110 }
   })
 
-  await page.getByLabel('Network port').fill('10111')
+  await page.getByLabel('Network port').fill('10199')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText('Saved', { exact: true })).toBeVisible()
   await expect(page.getByText('Not saved yet')).toHaveCount(0)
-  expect(await read()).toMatchObject({ options: { port: 10111 } })
+  expect(await read()).toMatchObject({ options: { port: 10199 } })
 
   await page.getByRole('button', { name: 'Back' }).click()
   await page.getByRole('switch', { name: 'plotter on' }).click()
