@@ -238,3 +238,35 @@ test('adds a connection, changes it, turns it off and removes it', async ({ page
   await expect(page).toHaveURL(/#\/settings\/connections$/)
   expect(await read()).toBeUndefined()
 })
+
+test('chooses which extension answers for history, and says when the chosen one is away', async ({ page }) => {
+  const chosen: string[] = []
+  await page.route('**/signalk/v2/api/history/_providers/_default/*', async (route) => {
+    chosen.push(route.request().url().split('/').pop()!)
+    await route.fulfill({ json: { state: 'COMPLETED' } })
+  })
+  let configuredId = 'udp-nmea-sender'
+  await page.routeWebSocket('**/signalk/v1/stream**', (socket) => {
+    const data = { ids: ['one', 'two'], defaultId: 'two', configuredId, configuredAvailable: false }
+    socket.send(JSON.stringify({ type: 'HISTORYPROVIDERS', data }))
+  })
+  await page.goto('#/settings')
+  await page.getByRole('link', { name: /^History/ }).click()
+  await expect(page.getByText(/isn’t running, so two is answering for now/)).toBeVisible()
+  await page.getByRole('button', { name: /^Notifications, \d waiting/ }).click()
+  await expect(page.getByRole('link', { name: /isn’t keeping history/ })).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  // One that was uninstalled can't be turned back on, so nothing waits on it.
+  configuredId = 'gone'
+  await page.reload()
+  await expect(
+    page.getByText('The extension chosen to answer isn’t installed, so two is answering for now')
+  ).toBeVisible()
+  await expect(page.getByRole('link', { name: /isn’t keeping history/ })).toBeHidden()
+
+  await page.getByRole('combobox', { name: 'Answered by' }).click()
+  await page.getByRole('option').first().click()
+  await expect(page.getByText('Saved')).toBeVisible()
+  expect(chosen).toEqual(['one'])
+})

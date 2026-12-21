@@ -42,6 +42,9 @@ export function About({ extension: e }: { extension: Extension }) {
             <Fact label="Updated">{new Date(e.updated).toLocaleDateString(undefined, { dateStyle: 'long' })}</Fact>
           )}
           <Fact label="Version">{e.installed?.version ?? e.version}</Fact>
+          {e.installed?.blockedUpdate && (
+            <Fact label="Newest version">{e.installed.blockedUpdate}, but updates are turned off on this server</Fact>
+          )}
           <Fact label="Package">{e.id}</Fact>
           {website && (
             <Fact label="Website">

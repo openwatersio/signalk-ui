@@ -47,6 +47,7 @@ export function SettingsPage() {
             line="Which device to use when several report the same"
           />
           <Row to="/settings/timeouts" title="Data timeouts" line="When a value that stops arriving is cleared" />
+          <Row to="/settings/history" title="History" line="Which extension answers questions about the past" />
         </Card>
       </Section>
       <Section title="Signal K">

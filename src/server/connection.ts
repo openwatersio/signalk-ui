@@ -2,7 +2,16 @@ import { useSyncExternalStore } from 'react'
 import type { QueryClient } from '@tanstack/react-query'
 import { applyDelta, flatten, type Item, type Meta } from '@/data/model'
 import { queries } from './queries'
-import type { AccessRequest, DebugSettings, LogLine, RestoreStatus, Statistics, Status, Store } from './types'
+import type {
+  AccessRequest,
+  DebugSettings,
+  HistoryProviders,
+  LogLine,
+  RestoreStatus,
+  Statistics,
+  Status,
+  Store
+} from './types'
 
 export type ConnectionState = 'connecting' | 'open' | 'lost'
 interface ServerMessage {
@@ -129,6 +138,9 @@ class Connection {
       case 'LOG_CLEARED':
         this.log = []
         this.notify()
+        break
+      case 'HISTORYPROVIDERS':
+        client.setQueryData(queries.history.queryKey, data as HistoryProviders)
         break
       case 'PLUGINS_CHANGED':
         void client.invalidateQueries({ queryKey: queries.plugins.queryKey })

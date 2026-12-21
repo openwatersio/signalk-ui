@@ -20,6 +20,7 @@ import type {
   ServerSettings,
   Device,
   GnssSettings,
+  HistoryProviders,
   Permission,
   SecurityConfig,
   User,
@@ -211,7 +212,14 @@ export const queries = {
       queryFn: () => request<{ log: string }>(`/skServer/appstore/installLog/${packagePath(name)}`)
     }),
   /** Filled by server events, never fetched. */
-  statuses: queryOptions({ queryKey: ['statuses'], queryFn: (): Status[] => [], staleTime: Infinity, enabled: false })
+  statuses: queryOptions({ queryKey: ['statuses'], queryFn: (): Status[] => [], staleTime: Infinity, enabled: false }),
+  /** Filled by server events, never fetched. */
+  history: queryOptions({
+    queryKey: ['history'],
+    queryFn: (): HistoryProviders => ({ ids: [], configuredAvailable: true }),
+    staleTime: Infinity,
+    enabled: false
+  })
 }
 
 export type AppDataScope = 'user' | 'global'
@@ -512,5 +520,12 @@ export function useCheckForUpdates() {
     onSuccess: () => client.invalidateQueries({ queryKey: queries.store.queryKey })
   })
 }
+
+/** The server answers with an event, which is what updates the page. */
+export const useChooseHistoryProvider = () =>
+  useMutation({
+    mutationFn: (id: string) =>
+      request(`/signalk/v2/api/history/_providers/_default/${encodeURIComponent(id)}`, { method: 'POST' })
+  })
 
 export const restartServer = () => request('/skServer/restart', { method: 'PUT' })

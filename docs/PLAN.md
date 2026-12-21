@@ -32,9 +32,9 @@ Extensions and most of Settings are built. Data is in progress. Testers install 
 | Area | Built | Still to do |
 | --- | --- | --- |
 | **Extensions** | The installed list, each extension's page with its settings, status, log and about, on and off, the catalog by category, install, update, uninstall, and plugins' own settings screens in a frame | Plugins' settings screens that need React 16 link to the stock UI |
-| **Settings** | Boat, GPS antennas, users, devices, access requests, security and the first admin, connections with their health, source priority, data timeouts, server options, server update, logs with debug switches, data logs, backups and restore | NMEA 2000 devices, Bluetooth, single sign-on settings, history provider, developer tools, and a list of every alert under Settings > Data |
+| **Settings** | Boat, GPS antennas, users, devices, access requests, security and the first admin, connections with their health, source priority, data timeouts, server options, server update, logs with debug switches, data logs, the history provider, backups and restore | NMEA 2000 devices, Bluetooth, single sign-on settings, developer tools, and a list of every alert under Settings > Data |
 | **Data** | Browsing by path in columns, search, live values in the preferred units, sources for each value, timed-out values, a value's settings (names, units, gauge range, updates, timeout), and alarm limits with how each one alerts | Browsing by source, renaming sources, unit preferences, other vessels |
-| **Notifications** | A bell on every page, with extension updates, a Signal K update and access requests | Data alarms, and the open question of how they share the space with housekeeping |
+| **Notifications** | A bell on every page, with extension updates, a Signal K update, access requests and a history extension that isn't running | Data alarms, and the open question of how they share the space with housekeeping |
 | **Dashboard** | The installed apps, which people can arrange, and a launcher that finds any of them | Custom screens, widgets and several pages |
 | **Search** | Search within Data | Search across the whole app. See [structure.md](structure.md#search) |
 | **Restart** | A restart notice in the title area, shared by every change that needs one, and a Restart button for admins | The notice is forgotten when the page reloads, and nothing tests a full restart end to end |
@@ -76,7 +76,7 @@ The [parity table](research/01-admin-ui.md#parity), row by row. Nothing is relea
 | Embedded webapps and addons | should | Not started |
 | Webapp ordering | should | Done, on the Dashboard |
 | OIDC | should | Signing in works. Its settings are in the stock UI |
-| Default history provider | should | Not started |
+| Default history provider | should | Done |
 | Data log download | should | Done |
 | Path Reference, OpenApi, AsyncApi, Documentation | should | Not started |
 

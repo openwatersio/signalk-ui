@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { CircleArrowUp, ExternalLink, Trash2 } from 'lucide-react'
-import { useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
+import { toast } from 'sonner'
 import { Card, Row } from '@/components/Card'
 import { Confirm } from '@/components/Confirm'
 import { Loading, Message, Spinner } from '@/components/Message'
@@ -55,6 +56,14 @@ function Details({ extension: e }: { extension: Extension }) {
       menu={<MenuItems extension={e} onUninstall={() => setIsRemoving(true)} />}
     >
       {e.change && <ChangeNotice extension={e} change={e.change} />}
+      {e.installed?.cantRun && (
+        <Notice>
+          This extension can’t run, because WebAssembly is turned off on this server.{' '}
+          <Link className="font-medium text-primary" to="/settings/server">
+            Open the server’s settings
+          </Link>
+        </Notice>
+      )}
       {e.deprecated && (
         <Notice>The author no longer looks after this extension. {e.deprecated !== true && e.deprecated}</Notice>
       )}
@@ -81,7 +90,7 @@ function Heading({ extension: e }: { extension: Extension }) {
 
 /** The one thing you most likely came to do. */
 function MainAction({ extension: e }: { extension: Extension }) {
-  const install = useInstall()
+  const install = useInstallOf(e)
   const size = 'w-full px-7 @lg:w-auto'
   const canRestart = useCanRestart()
   if (e.change?.step === 'done') return canRestart ? <RestartButton label="Restart to finish" /> : null
@@ -102,7 +111,7 @@ function MainAction({ extension: e }: { extension: Extension }) {
         </Button>
       ) : (
         version && (
-          <Button className={size} disabled={install.isPending} onClick={() => install.mutate({ name: e.id, version })}>
+          <Button className={size} disabled={install.isPending} onClick={() => install.start(version)}>
             {install.isPending && <Spinner className="text-current" />}
             {e.installed ? 'Update' : 'Install'}
           </Button>
@@ -110,6 +119,16 @@ function MainAction({ extension: e }: { extension: Extension }) {
       )}
     </div>
   )
+}
+
+/** Says so when the server refuses. What goes wrong later, while npm works, shows on the page. */
+function useInstallOf(e: Extension) {
+  const { mutateAsync, isPending } = useInstall()
+  const start = (version: string) =>
+    void mutateAsync({ name: e.id, version }).catch((error: Error) =>
+      toast.error(`Couldn’t ${e.installed ? 'update' : 'install'} ${e.name}`, { description: error.message })
+    )
+  return { start, isPending }
 }
 
 const CHANGES: Record<Change['kind'], { working: string; done: string; failed: string }> = {
@@ -176,7 +195,9 @@ function Installed({ extension: e }: { extension: Extension }) {
 }
 
 function Overview({ extension: e }: { extension: Extension }) {
-  const { plugin, status, version } = e.installed!
+  const { plugin, status, version, blockedUpdate } = e.installed!
+  const history = useQuery(queries.history).data
+  const lastError = status?.lastError !== status?.message && status?.lastError
   return (
     <Card>
       {plugin && <TurnedOn plugin={plugin} />}
@@ -188,11 +209,29 @@ function Overview({ extension: e }: { extension: Extension }) {
           >
             {status.message}
           </p>
+          {lastError && (
+            <p className="mt-1 text-sm break-words text-muted-foreground">
+              Last problem{status.lastErrorTimeStamp && `, ${formatTime(status.lastErrorTimeStamp)}`}: {lastError}
+            </p>
+          )}
         </div>
       )}
       {plugin && <Row title="Data" to={`/data?source=${encodeURIComponent(plugin.id)}`} />}
+      {plugin && history?.ids.includes(plugin.id) && (
+        <Row
+          title="History"
+          line="Keeps history"
+          to="/settings/history"
+          end={history.defaultId === plugin.id ? 'In use' : 'Not in use'}
+        />
+      )}
       {plugin && <Row title="Log" to={addressOf(e, 'log')} />}
-      <Row title="About" to={addressOf(e, 'about')} end={version} />
+      <Row
+        title="About"
+        line={blockedUpdate && 'Updates are turned off on this server'}
+        to={addressOf(e, 'about')}
+        end={version}
+      />
     </Card>
   )
 }
@@ -209,14 +248,14 @@ function TurnedOn({ plugin }: { plugin: NonNullable<NonNullable<Extension['insta
 }
 
 function MenuItems({ extension: e, onUninstall }: { extension: Extension; onUninstall: () => void }) {
-  const install = useInstall()
+  const install = useInstallOf(e)
   const update = !e.change && e.installed?.update
   const canRemove = e.installed && !e.installed.bundled && e.change?.kind !== 'uninstall'
   if (!e.website && !canRemove && !update) return null
   return (
     <>
       {update && (
-        <DropdownMenuItem onClick={() => install.mutate({ name: e.id, version: update })}>
+        <DropdownMenuItem onClick={() => install.start(update)}>
           <CircleArrowUp /> Update to {update}
         </DropdownMenuItem>
       )}
@@ -246,7 +285,12 @@ function Uninstall({ extension: e, onClose }: { extension: Extension; onClose: (
       title={`Uninstall ${e.name}?`}
       action="Uninstall"
       onClose={onClose}
-      onConfirm={() => uninstall.mutate({ name: e.id, deleteData })}
+      onConfirm={() =>
+        // The dialog is gone by the time the server answers, so the mutation's own callbacks would never run.
+        void uninstall
+          .mutateAsync({ name: e.id, deleteData })
+          .catch((error: Error) => toast.error(`Couldn’t uninstall ${e.name}`, { description: error.message }))
+      }
     >
       <p>
         {deleteData
@@ -262,6 +306,9 @@ function Uninstall({ extension: e, onClose }: { extension: Extension; onClose: (
     </Confirm>
   )
 }
+
+const formatTime = (time: string) =>
+  new Date(time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 function formatBytes(bytes: number) {
   const units = ['byte', 'kilobyte', 'megabyte', 'gigabyte']

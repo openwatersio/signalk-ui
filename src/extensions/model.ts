@@ -34,8 +34,14 @@ export interface Extension {
     plugin?: Plugin
     /** Where its own page is, when it has one and is on. */
     open?: string
-    status?: Pick<Status, 'message' | 'type'>
+    /** Only plugins turn on and off. `setup` is one with settings that has never been set up or turned on. */
+    state?: 'on' | 'off' | 'setup'
+    /** A WebAssembly plugin on a server with WebAssembly turned off. */
+    cantRun: boolean
+    status?: Pick<Status, 'message' | 'type' | 'lastError' | 'lastErrorTimeStamp'>
     update?: string
+    /** A newer version the server has been told not to offer. */
+    blockedUpdate?: string
   }
   change?: Change
 }
@@ -120,10 +126,13 @@ export function buildExtensions({ plugins = [], webapps = [], store, statuses = 
               bundled: plugin?.bundled ?? BUNDLED_WEBAPPS.has(id),
               plugin,
               open: isOpenable ? openAddress(webapp) : undefined,
+              state: plugin && stateOf(plugin),
+              cantRun: plugin?.type === 'wasm' && plugin.state === 'disabled',
               status:
                 plugin &&
                 (statusOf.get(plugin.id) ?? (plugin.statusMessage ? { message: plugin.statusMessage } : undefined)),
-              update: updates.get(id)?.updateDisabled ? undefined : updates.get(id)?.version
+              update: updates.get(id)?.updateDisabled ? undefined : updates.get(id)?.version,
+              blockedUpdate: updates.get(id)?.updateDisabled ? updates.get(id)?.version : undefined
             }
           : undefined,
         change: changeOf(changing.get(id), !!installedVersion)
@@ -134,6 +143,16 @@ export function buildExtensions({ plugins = [], webapps = [], store, statuses = 
 
 /** A newer version that isn't on its way yet. One that failed can be tried again. */
 export const hasUpdate = (e: Extension) => !!e.installed?.update && (!e.change || e.change.step === 'failed')
+
+export const hasProblem = (e: Extension) =>
+  e.change?.step === 'failed' || !!e.installed?.cantRun || e.installed?.status?.type === 'error'
+
+function stateOf(plugin: Plugin) {
+  if (plugin.data?.enabled) return 'on'
+  const hasSettings = Object.keys(plugin.schema?.properties ?? {}).length > 0
+  // What comes with the server is there whether or not anyone means to use it.
+  return hasSettings && !plugin.bundled && plugin.data?.configuration == null ? 'setup' : 'off'
+}
 
 function changeOf(entry: StoreEntry | undefined, installed: boolean): Change | undefined {
   if (!entry) return undefined

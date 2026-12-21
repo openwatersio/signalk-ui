@@ -154,3 +154,70 @@ test('the list leads to the updates', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Updates', level: 1 })).toBeVisible()
   await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
+
+test('narrows the list to what is on, off or needs setting up', async ({ page }) => {
+  await page.route('**/skServer/plugins', async (route) => {
+    const response = await route.fetch()
+    const plugins = await response.json()
+    const fresh = {
+      id: 'fresh',
+      packageName: 'signalk-fresh',
+      name: 'Fresh',
+      version: '1.0.0',
+      schema: { type: 'object', properties: { port: { type: 'string' } } },
+      data: null
+    }
+    await route.fulfill({ response, json: [...plugins, fresh] })
+  })
+  await page.goto('#/extensions')
+  const setup = page.locator('section', { has: page.getByRole('heading', { name: 'Needs setup' }) })
+  await expect(setup.getByRole('link', { name: /^Fresh/ })).toBeVisible()
+
+  await page.getByRole('combobox', { name: 'Show' }).click()
+  await page.getByRole('option', { name: 'On', exact: true }).click()
+  await expect(page).toHaveURL(/show=on/)
+  await expect(page.getByRole('link', { name: /^Fresh/ })).toBeHidden()
+  await expect(page.getByRole('link', { name: /Off$/ })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /^KIP/ })).toBeVisible()
+
+  await page.goto('#/extensions?show=off')
+  await expect(page.getByRole('link', { name: /^Fresh/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /^KIP/ })).toBeHidden()
+
+  // A name every object has is not a filter.
+  await page.goto('#/extensions?show=constructor')
+  await expect(page.getByRole('link', { name: /^KIP/ })).toBeVisible()
+
+  await page.goto('#/extensions?show=problems')
+  await expect(page.getByText('No problems')).toBeVisible()
+  await page.getByRole('button', { name: 'Show all' }).click()
+  await expect(page.getByRole('link', { name: /^KIP/ })).toBeVisible()
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+test('turns the data log on from the log page', async ({ page }) => {
+  await page.goto('#/extensions/%40signalk%2Fudp-nmea-plugin/log')
+  const dataLog = page.getByRole('switch', { name: 'Keep a data log' })
+  await dataLog.click()
+  await expect(dataLog).toBeChecked()
+  const plugins = await (await page.request.get('/skServer/plugins')).json()
+  expect(plugins.find((p: { id: string }) => p.id === 'udp-nmea-sender').data.enableLogging).toBe(true)
+  await dataLog.click()
+  await expect(dataLog).not.toBeChecked()
+})
+
+test('says when uninstalling is refused', async ({ page }) => {
+  await page.route('**/skServer/appstore/remove/**', (route) => route.fulfill({ status: 500, json: 'npm is busy' }))
+  // What comes with the server can't be uninstalled, so this needs one that didn't.
+  await page.route('**/skServer/webapps', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: [...(await response.json()), { name: 'signalk-added', version: '1.0.0' }] })
+  })
+  await page.goto('#/extensions/signalk-added')
+  await expect(page.getByRole('heading', { name: 'Added' })).toBeVisible()
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: 'Uninstall' }).click()
+  await page.getByRole('button', { name: 'Uninstall' }).click()
+  await expect(page.getByText('Couldn’t uninstall Added')).toBeVisible()
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})

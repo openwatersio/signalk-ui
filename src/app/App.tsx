@@ -10,6 +10,7 @@ import { AppPage } from '@/pages/AppPage'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { ExtensionPage } from '@/pages/ExtensionPage'
 import { ExtensionsPage } from '@/pages/ExtensionsPage'
+import { HistoryPage } from '@/pages/HistoryPage'
 import { LogPage } from '@/pages/LogPage'
 import { AntennasPage } from '@/pages/AntennasPage'
 import { BoatPage } from '@/pages/BoatPage'
@@ -99,7 +100,8 @@ const router = createHashRouter([
           { path: 'connections', element: <ConnectionsPage /> },
           { path: 'connections/new', element: <ConnectionPage /> },
           { path: 'connections/:id', element: <ConnectionPage /> },
-          { path: 'connections/:id/devices/:device', element: <SourcePage /> }
+          { path: 'connections/:id/devices/:device', element: <SourcePage /> },
+          { path: 'history', element: <HistoryPage /> }
         ]
       },
       { path: '*', element: <Navigate to="/" replace /> }
