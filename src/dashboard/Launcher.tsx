@@ -20,7 +20,8 @@ interface LauncherProps {
   apps: App[]
   pages: DashboardPage[]
   lastUsed?: Record<string, number>
-  onChange: (pages: DashboardPage[]) => void
+  /** Missing while the Dashboard can't be changed, and then the apps can only be opened. */
+  onChange?: (pages: DashboardPage[]) => void
 }
 
 /** Every installed app, on the Dashboard or not: find one, open it, or put it on the Dashboard. */
@@ -87,16 +88,18 @@ export function Launcher({ open, onOpenChange, apps, pages, lastUsed, onChange }
                     media={<ExtensionIcon extension={app} />}
                     title={app.name}
                     action={
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-pressed={isThere}
-                        aria-label={`${app.name} on the Dashboard`}
-                        title={isThere ? 'Remove from the Dashboard' : 'Add to the Dashboard'}
-                        onClick={() => onChange(isThere ? remove(pages, app.id) : add(pages, app.id))}
-                      >
-                        {isThere ? <Check className="text-primary" /> : <Plus />}
-                      </Button>
+                      onChange && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-pressed={isThere}
+                          aria-label={`${app.name} on the Dashboard`}
+                          title={isThere ? 'Remove from the Dashboard' : 'Add to the Dashboard'}
+                          onClick={() => onChange(isThere ? remove(pages, app.id) : add(pages, app.id))}
+                        >
+                          {isThere ? <Check className="text-primary" /> : <Plus />}
+                        </Button>
+                      )
                     }
                   />
                 )

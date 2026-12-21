@@ -156,3 +156,83 @@ test('an admin sets what everyone starts from, and someone who can’t save keep
   expect(refused.filter((url) => url.includes('applicationData'))).toEqual([])
   await context.close()
 })
+
+test('an edit isn’t lost to Escape or to leaving the page', async ({ page }) => {
+  await page.goto('./')
+  await edit(page)
+  // With nothing changed, Escape leaves editing.
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Done' })).toHaveCount(0)
+
+  await edit(page)
+  await arrange(page, 'KIP', 'Remove from the Dashboard')
+  await page.getByRole('button', { name: 'Add apps' }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog', { name: 'Apps' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect.poll(() => order(page)).toEqual(['Freeboard-SK', 'Instrument Panel'])
+
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Data' }).click()
+  await page.getByRole('button', { name: 'Keep editing' }).click()
+  await expect(page.getByRole('button', { name: 'Done' })).toBeVisible()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect.poll(() => order(page)).toEqual(KNOWN)
+})
+
+test('undoes an arrangement that another device already undid', async ({ page }) => {
+  await page.goto('./')
+  await edit(page)
+  await arrange(page, 'KIP', 'Move earlier')
+  await done(page)
+  await expect.poll(() => order(page)).toEqual(['Freeboard-SK', 'KIP', 'Instrument Panel'])
+  await admin.post(`${APP_DATA}/user/signalk-ui/1.0.0/dashboard`, { data: {} })
+
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: 'Undo my changes' }).click()
+  await expect.poll(() => order(page)).toEqual(KNOWN)
+  await expect(page.getByText('Couldn’t save your Dashboard')).toHaveCount(0)
+  await page.reload()
+  await expect.poll(() => order(page)).toEqual(KNOWN)
+})
+
+test('can’t be edited before what was saved has loaded', async ({ page }) => {
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route(`**${APP_DATA}/user/**`, async (route) => {
+    await held
+    await route.continue()
+  })
+  await page.goto('./')
+  await page.getByRole('button', { name: 'More' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Edit the Dashboard' })).toBeDisabled()
+  await page.keyboard.press('Escape')
+  release()
+  await expect.poll(() => order(page)).toEqual(KNOWN)
+  await edit(page)
+  await expect(page.getByRole('button', { name: 'Done' })).toBeVisible()
+})
+
+test('shows every app when the boat’s layout can’t be read', async ({ page }) => {
+  await page.route(`**${APP_DATA}/global/**`, (route) => route.fulfill({ status: 500, body: 'no' }))
+  await page.goto('./')
+  await expect.poll(() => order(page)).toEqual(KNOWN)
+  // Saving what shows would replace a layout nobody could see.
+  await page.getByRole('button', { name: 'More' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Edit the Dashboard' })).toBeDisabled()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Find an app' }).click()
+  await expect(page.getByRole('link', { name: 'KIP' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'KIP on the Dashboard' })).toHaveCount(0)
+})
+
+test('says so when someone’s own layout can’t be read', async ({ page }) => {
+  let isBroken = true
+  await page.route(`**${APP_DATA}/user/**`, (route) =>
+    isBroken ? route.fulfill({ status: 500, body: 'no' }) : route.continue()
+  )
+  await page.goto('./')
+  await expect(page.getByText('Couldn’t load your Dashboard')).toBeVisible()
+  isBroken = false
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect.poll(() => order(page)).toEqual(KNOWN)
+})

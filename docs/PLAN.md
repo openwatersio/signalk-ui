@@ -35,7 +35,7 @@ Extensions and most of Settings are built. Data is in progress. Testers run it f
 | **Settings** | Boat, GPS antennas, users, devices, access requests, security and the first admin, connections with their health, source priority, data timeouts, server options, server update, logs with debug switches, data logs, backups and restore | NMEA 2000 devices, Bluetooth, single sign-on settings, history provider, developer tools, and a list of every alert under Settings > Data |
 | **Data** | Browsing by path in columns, search, live values in the preferred units, sources for each value, timed-out values, a value's settings (names, units, gauge range, updates, timeout), and alarm limits with how each one alerts | Browsing by source, renaming sources, unit preferences, other vessels |
 | **Notifications** | A bell on every page, with extension updates, a Signal K update and access requests | Data alarms, and the open question of how they share the space with housekeeping |
-| **Dashboard** | A link to the stock UI's web apps page | The app list, then a Dashboard people can customize |
+| **Dashboard** | The installed apps, which people can arrange, and a launcher that finds any of them | Custom screens, widgets and several pages |
 | **Search** | Search within Data | Search across the whole app. See [structure.md](structure.md#search) |
 | **Restart** | A restart notice in the title area, shared by every change that needs one, and a Restart button for admins | The notice is forgotten when the page reloads, and nothing tests a full restart end to end |
 
@@ -59,7 +59,7 @@ The [parity table](research/01-admin-ui.md#parity), row by row. Nothing is publi
 | Store: search, install, update, remove | must | Done |
 | Plugin configuration from JSON Schema | must | Done |
 | Plugin-supplied configuration panels | must | Done for React 19. Older ones link to the stock UI |
-| Opening all existing webapps | must | Links to the stock UI |
+| Opening all existing webapps | must | Done. Apps open inside this UI |
 | Data Browser | must | Done by path. Browsing by source is next |
 | Restart and restart-required state | must | Done, with the limits under Restart above |
 | Vessel identity and dimensions | must | Done |
@@ -74,7 +74,7 @@ The [parity table](research/01-admin-ui.md#parity), row by row. Nothing is publi
 | GNSS antenna positions | should | Done |
 | BLE gateways and devices | should | Not started |
 | Embedded webapps and addons | should | Not started |
-| Webapp ordering | should | Not started |
+| Webapp ordering | should | Done, on the Dashboard |
 | OIDC | should | Signing in works. Its settings are in the stock UI |
 | Default history provider | should | Not started |
 | Data log download | should | Done |

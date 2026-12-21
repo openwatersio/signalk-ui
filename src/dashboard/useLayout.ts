@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { queries, removeAppData, saveAppData, useLogin } from '@/server/queries'
+import { queries, saveAppData, useLogin } from '@/server/queries'
 import { pagesFor, readSaved, type Saved } from './layout'
 import type { App, DashboardPage } from './model'
 
@@ -69,7 +69,8 @@ export function useLayout(apps: App[] = []) {
   const savesOnServer = isSignedIn && (login.userLevel === 'admin' || login.userLevel === 'readwrite')
   const canSaveBoat = isSignedIn && login.userLevel === 'admin'
 
-  const ownQuery = useQuery({ ...queries.appData('user'), enabled: savesOnServer })
+  const who = login?.username
+  const ownQuery = useQuery({ ...queries.appData('user', who), enabled: savesOnServer })
   const boatQuery = useQuery({ ...queries.appData('global'), enabled: hasServerCopy })
   const inBrowser = useSyncExternalStore(subscribe, () => local)
 
@@ -86,7 +87,7 @@ export function useLayout(apps: App[] = []) {
         return next
       }
       if (!savesOnServer) return saveLocal(put(local, how(local)))
-      const { queryKey } = queries.appData('user')
+      const { queryKey } = queries.appData('user', who)
       const all = client.getQueryData(queryKey)
       // Changing a layout that never loaded would be changing the wrong one.
       if (!all) {
@@ -101,14 +102,20 @@ export function useLayout(apps: App[] = []) {
       // Only this part is sent, so a Dashboard arranged on another device survives an app being opened on this one.
       const path = `${PART}/${part}`
       inTurn(
-        () => (value === undefined ? removeAppData('user', path) : saveAppData('user', path, value)),
+        () =>
+          // A save still waiting when someone else signs in would land in their copy.
+          client.getQueryData(queries.login.queryKey)?.username !== who
+            ? Promise.resolve()
+            : // Taking a part away fails on the server when it's already gone, as after Undo on another device, so
+              // it's replaced with something that doesn't read as pages.
+              saveAppData('user', path, value ?? {}),
         (error, isLast) => {
           if (!quietly) toast.error('Couldn’t save your Dashboard', { description: error.message })
           if (isLast) void client.invalidateQueries({ queryKey })
         }
       )
     },
-    [client, savesOnServer]
+    [client, savesOnServer, who]
   )
 
   return {
@@ -118,6 +125,14 @@ export function useLayout(apps: App[] = []) {
     isPending: (savesOnServer && ownQuery.isPending) || (hasServerCopy && boatQuery.isPending),
     /** Whether this person has their own arrangement. */
     isArranged: !!own.pages,
+    /**
+     * This person's layout couldn't be read, so there is nothing right to show or to change. The boat's failing only
+     * falls back to every app, which still opens them all.
+     */
+    error: savesOnServer && !ownQuery.data ? ownQuery.error : null,
+    retry: () => void Promise.all([ownQuery.refetch(), hasServerCopy && !boatQuery.data && boatQuery.refetch()]),
+    /** Every app is showing only because the boat's layout couldn't be read. Saving that would replace the real one. */
+    isGuess: hasServerCopy && !boatQuery.data && !!boatQuery.error && !own.pages,
     setPages: useCallback((next: DashboardPage[]) => change('pages', () => next), [change]),
     /** Back to the boat's layout, or to every app. */
     reset: useCallback(() => change('pages', () => undefined), [change]),

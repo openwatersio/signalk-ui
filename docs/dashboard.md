@@ -33,7 +33,7 @@ The Dashboard is at `/`, and an address that doesn't exist leads there. Extensio
 
 Each app is an icon and a name, in alphabetical order. A tile is at least 56 px, and the grid is designed for a phone first, then tablet, laptop and helm display. It works in light, dark and night.
 
-Names and icons follow the same rules as in Extensions, so an app has one name everywhere. An app without an icon gets the icon of its category. This UI and the stock admin UI aren't listed.
+Names and icons come from what the app says about itself, by the same rules Extensions uses for that. Extensions can also draw on the store's listing, which only admins can read, so the two can differ for an app that names itself only there. An app without an icon gets the icon of its category. This UI and the stock admin UI aren't listed.
 
 The list comes from the server's app list alone, so it loads for people who aren't admins and when there is no internet.
 
@@ -70,15 +70,15 @@ Nothing yet. The grid is built from a list of pages, each a list of items, and a
 - The app list: names, icons, what's hidden, and the order.
 - The Dashboard at phone, tablet and laptop sizes, with the other pages.
 - Opening an app and coming back.
-- Signed in as someone who isn't an admin, signed out on a boat with public viewing, and with security off.
+- Signed in as someone who isn't an admin, and signed out on a boat with public viewing.
 
 ## Milestone 2: Arrange and launch
 
 ### Editing
 
-A long press, or "Edit" in the page's menu, starts editing. The apps wiggle, unless the device asks for less motion, and the bar shows only Add, Cancel and Done. Apps can be dragged into a new order, and a button on the corner of each icon removes it. Everything a drag does can also be done without one (move earlier, move later, remove), because drags fail on a wet screen.
+A long press, or "Edit" in the page's menu, starts editing. The apps wiggle, unless the device asks for less motion, and the bar shows only Add and Done, and Cancel once something has changed. Apps can be dragged into a new order, and a button on the corner of each icon removes it. Everything a drag does can also be done without one (move earlier, move later, remove), because drags fail on a wet screen.
 
-Nothing is saved until Done, and Cancel leaves the Dashboard as it was. For an admin, Done asks whether to save for them or for everyone.
+Nothing is saved until Done, and Cancel leaves the Dashboard as it was. Leaving the page with changes asks first. Editing waits until the saved layout has loaded. For an admin, Done asks whether to save for them or for everyone.
 
 Once it has been edited, the Dashboard shows the apps someone chose. Removing an app takes it off the Dashboard and leaves it installed.
 
@@ -96,6 +96,10 @@ A search button on the Dashboard, and a keyboard shortcut, open the launcher. It
 | Anyone, with security off | In the browser |
 
 When an app was last used is kept with the layout.
+
+When someone's own layout can't be read from the server, the Dashboard says so and offers to try again, because showing every app would look like their arrangement was gone. When only the boat's layout can't be read, every app shows, and someone following the boat's layout can't change the Dashboard until it loads.
+
+A layout kept in the browser belongs to that browser, not to a person: everyone who uses it without being able to save on the server shares it, and it shows in place of the boat's layout there.
 
 ## Later
 

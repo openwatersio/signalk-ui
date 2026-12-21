@@ -8,6 +8,7 @@ import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { ButtonLink } from '@/components/ButtonLink'
 import { Loaded, Loading, Message } from '@/components/Message'
+import { LeaveGuard } from '@/components/LeaveGuard'
 import { Page } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -30,21 +31,30 @@ export function DashboardPage() {
   // What's being arranged. Nothing is saved until Done, so an admin can say who it's for.
   const [draft, setDraft] = useState<Pages[]>()
   const [isFinding, setIsFinding] = useState(false)
+  const { saveForBoat } = layout
+  const pages = draft ?? layout.pages
+  // Compared with what editing started from. What's saved can change underneath, from another device.
+  const [from, setFrom] = useState<Pages[]>()
+  const isChanged = !!draft && draft !== from
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey)) {
         event.preventDefault()
         setIsFinding(true)
       }
-      if (event.key === 'Escape') setDraft(undefined)
+      // Escape also closes menus and the launcher, so it only leaves editing when there is nothing to lose.
+      if (event.key === 'Escape' && !isChanged) setDraft(undefined)
     }
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
-  }, [])
-  const { saveForBoat } = layout
-  const pages = draft ?? layout.pages
-  const isChanged = !!draft && draft !== layout.pages
-  const edit = () => setDraft(layout.pages)
+  }, [isChanged])
+  // Editing what hasn't loaded would save an empty Dashboard over the real one.
+  const isReady = !!apps.data && !layout.isPending && !layout.error && !layout.isGuess
+  const edit = () => {
+    if (!isReady) return
+    setFrom(layout.pages)
+    setDraft(layout.pages)
+  }
   const saveForMe = () => {
     if (isChanged) layout.setPages(draft)
     setDraft(undefined)
@@ -100,7 +110,7 @@ export function DashboardPage() {
       }
       menu={
         <>
-          <DropdownMenuItem onClick={edit}>
+          <DropdownMenuItem disabled={!isReady} onClick={edit}>
             <Pencil /> Edit the Dashboard
           </DropdownMenuItem>
           {layout.isArranged && (
@@ -114,6 +124,12 @@ export function DashboardPage() {
       <Loaded query={apps} what="the apps">
         {(found) => {
           if (layout.isPending) return <Loading />
+          if (layout.error)
+            return (
+              <Message title="Couldn’t load your Dashboard" action={<Button onClick={layout.retry}>Try again</Button>}>
+                {layout.error.message}
+              </Message>
+            )
           if (!found.length) return <NoApps />
           const shown = appsOn(pages, found)
           return (
@@ -130,13 +146,14 @@ export function DashboardPage() {
                   Every app is still a search away.
                 </Message>
               )}
+              <LeaveGuard when={isChanged}>Your changes to the Dashboard will be lost.</LeaveGuard>
               <Launcher
                 open={isFinding}
                 onOpenChange={setIsFinding}
                 apps={found}
                 pages={pages}
                 lastUsed={layout.lastUsed}
-                onChange={draft ? setDraft : layout.setPages}
+                onChange={draft ? setDraft : isReady ? layout.setPages : undefined}
               />
             </>
           )

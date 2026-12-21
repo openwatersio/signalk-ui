@@ -1,10 +1,10 @@
-import { useEffect } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { useBlocker } from 'react-router'
 import { Confirm } from '@/components/Confirm'
 import type { SAVED } from '@/settings/saved'
 
 /** Asks before leaving with unsaved changes, unless the navigation says they were just saved. */
-export function LeaveGuard({ when }: { when: boolean }) {
+export function LeaveGuard({ when, children }: { when: boolean; children?: ReactNode }) {
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
       when &&
@@ -28,7 +28,7 @@ export function LeaveGuard({ when }: { when: boolean }) {
       onConfirm={() => blocker.proceed?.()}
       onClose={() => blocker.state === 'blocked' && blocker.reset()}
     >
-      Your changes to these settings will be lost.
+      {children ?? 'Your changes to these settings will be lost.'}
     </Confirm>
   )
 }

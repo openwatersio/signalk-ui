@@ -174,10 +174,13 @@ export const queries = {
       queryFn: () =>
         request<{ category?: string }>(`/signalk/v1/unitpreferences/default-category/${encodeURIComponent(path)}`)
     }),
-  /** What this UI keeps on the server: one copy for the person signed in, and one for the whole boat. Empty until something is saved. */
-  appData: (scope: AppDataScope) =>
+  /**
+   * What this UI keeps on the server: one copy for the person signed in, and one for the whole boat. Empty until
+   * something is saved. `who` keeps one person's copy from being shown to, or saved for, the next.
+   */
+  appData: (scope: AppDataScope, who?: string) =>
     queryOptions({
-      queryKey: ['appData', scope],
+      queryKey: ['appData', scope, who],
       retry: false,
       queryFn: () => request<Record<string, unknown>>(appData(scope))
     }),
@@ -218,10 +221,6 @@ const appData = (scope: AppDataScope) => `/signalk/v1/applicationData/${scope}/s
 /** Replaces one part, such as `dashboard/pages`, and leaves the others as they are. */
 export const saveAppData = (scope: AppDataScope, part: string, value: unknown) =>
   request(`${appData(scope)}/${part}`, { method: 'POST', body: value })
-
-/** A list sent to the whole thing is read as changes to make, which is the only way to take a part away. */
-export const removeAppData = (scope: AppDataScope, part: string) =>
-  request(appData(scope), { method: 'POST', body: [{ op: 'remove', path: `/${part}` }] })
 
 export const useLogin = () => useQuery(queries.login)
 
