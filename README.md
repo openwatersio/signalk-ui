@@ -4,6 +4,14 @@ A new user interface for [Signal K](https://signalk.org), starting with extensio
 
 It's a prototype and isn't on npm yet.
 
+## Where it lives
+
+The UI is at `/ui/` on the server. `/signalk-ui/`, where the server puts every webapp, redirects there.
+
+It also becomes the page the server's own address opens, unless the server's settings already name a landing page. To keep the standard admin UI there, turn off "Use as default server landing page" in this plugin's settings.
+
+The server can save that landing page to its `settings.json`. If its address leads nowhere after this plugin is uninstalled, remove `"landingPage": "/ui/"` from that file.
+
 ## Development
 
 You need Node.js 22.12 or later.
@@ -11,7 +19,7 @@ You need Node.js 22.12 or later.
 ```sh
 npm install
 npm run server   # a local Signal K server with sample data, at http://localhost:3000
-npm run dev      # this UI with live reload, at http://localhost:5173/signalk-ui/
+npm run dev      # this UI with live reload, at http://localhost:5173/ui/
 ```
 
 Run the last two in separate terminals, and sign in as `admin` with the password `admin`. The first `npm run server` installs the latest Signal K server into `.signalk/`.
@@ -24,7 +32,7 @@ To work against another Signal K server, skip `npm run server`, copy [.env.examp
 | `npm run format`                  | Formats everything                                                                                                                                          |
 | `npm test`                        | Runs the unit tests                                                                                                                                         |
 | `npm run test:e2e`                | Runs the browser tests on their own server, including a real install, restart and uninstall. Needs `npx playwright install chromium` once, and the internet |
-| `npm run build`                   | Builds the UI into `public/`, which is what the plugin serves                                                                                               |
+| `npm run build`                   | Builds the UI into `dist/`, which is what the plugin serves                                                                                                 |
 | `npm run server -- --no-security` | Runs the local server with security off                                                                                                                     |
 
 ## Where things are
