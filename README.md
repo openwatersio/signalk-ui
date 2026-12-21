@@ -4,6 +4,54 @@ A new user interface for [Signal K](https://signalk.org), starting with extensio
 
 It's a prototype and isn't on npm yet.
 
+## Features
+
+### Dashboard
+
+Every app on the boat, one tap away. Tiles can be rearranged.
+
+<img src="docs/screenshots/dashboard.png" alt="The Dashboard, with a tile for each app" width="720">
+
+### Data
+
+Browse everything the boat reports, level by level, with values that update live. Search by name, or filter to one source. Each value shows where it comes from, and can have its own units, name and alarm limits.
+
+| Browsing                                                                                            | A value                                                                                                          | Adding an alarm limit                                                                         |
+| --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| <img src="docs/screenshots/data-group.png" alt="Wind values listed beside their group" width="260"> | <img src="docs/screenshots/data.png" alt="Depth below transducer, with its source and alarm limits" width="260"> | <img src="docs/screenshots/alarm-limit.png" alt="The form for a new alarm limit" width="260"> |
+
+### Extensions
+
+Find extensions, install them and set them up in one place. Installed extensions show whether they are on, and each has its settings, its data and its log together.
+
+| Installed                                                                                      | Adding one                                                                                                    | Settings                                                                                                          |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| <img src="docs/screenshots/extensions.png" alt="The list of installed extensions" width="260"> | <img src="docs/screenshots/add-extensions.png" alt="Popular extensions and categories to browse" width="260"> | <img src="docs/screenshots/extension-settings.png" alt="Settings for the NMEA 2000 Output extension" width="260"> |
+
+### Settings
+
+The boat's details, users and devices, security, connections to instruments, source priority, and the server's log, data logs and backups.
+
+| Settings                                                                      | Security                                                                      | A device on a connection                                                                        | Server log                                                                   |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| <img src="docs/screenshots/settings.png" alt="The Settings page" width="195"> | <img src="docs/screenshots/security.png" alt="Security settings" width="195"> | <img src="docs/screenshots/source-device.png" alt="One instrument on a connection" width="195"> | <img src="docs/screenshots/server-log.png" alt="The server log" width="195"> |
+
+### Light, dark and night, automatically
+
+The colors follow the boat. By day the UI is light. At night it is dark, and it turns red to protect night vision while the boat is underway. It reads `environment.displayMode`, then `environment.mode`, and `navigation.state` for whether the boat is underway. A boat that reports neither mode gets the device's light or dark preference. To choose the colors yourself, turn off Automatic in the account menu.
+
+| Day                                                                                                                          | Night, at anchor                                                               | Night, underway                                                                      |
+| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| <img src="docs/screenshots/appearance-light.png" alt="Light colors, with Automatic checked in the account menu" width="260"> | <img src="docs/screenshots/appearance-dark.png" alt="Dark colors" width="260"> | <img src="docs/screenshots/appearance-night.png" alt="Red night colors" width="260"> |
+
+### Phones, tablets and helm displays
+
+Every screen works from a phone up to a helm display, with touch-sized controls.
+
+| Dashboard                                                                                   | Data                                                                             | Extensions                                                                                |
+| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| <img src="docs/screenshots/phone-dashboard.png" alt="The Dashboard on a phone" width="200"> | <img src="docs/screenshots/phone-data.png" alt="A value on a phone" width="200"> | <img src="docs/screenshots/phone-extensions.png" alt="Extensions on a phone" width="200"> |
+
 ## Where it lives
 
 The UI is at `/ui/` on the server. `/signalk-ui/`, where the server puts every webapp, redirects there.
@@ -26,14 +74,15 @@ Run the last two in separate terminals, and sign in as `admin` with the password
 
 To work against another Signal K server, skip `npm run server`, copy [.env.example](.env.example) to `.env.local` and set `SIGNALK_URL`. Anything you install or change in the UI then happens on that server.
 
-| Command                           | What it does                                                                                                                                                |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run check`                   | Checks types, lint and formatting                                                                                                                           |
-| `npm run format`                  | Formats everything                                                                                                                                          |
-| `npm test`                        | Runs the unit tests                                                                                                                                         |
-| `npm run test:e2e`                | Runs the browser tests on their own server, including a real install, restart and uninstall. Needs `npx playwright install chromium` once, and the internet |
-| `npm run build`                   | Builds the UI into `dist/`, which is what the plugin serves                                                                                                 |
-| `npm run server -- --no-security` | Runs the local server with security off                                                                                                                     |
+| Command                           | What it does                                                                                                                                                                         |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run check`                   | Checks types, lint and formatting                                                                                                                                                    |
+| `npm run format`                  | Formats everything                                                                                                                                                                   |
+| `npm test`                        | Runs the unit tests                                                                                                                                                                  |
+| `npm run test:e2e`                | Runs the browser tests on their own server, including a real install, restart and uninstall. Needs `npx playwright install chromium` once, and the internet                          |
+| `npm run screenshots`             | Takes the screenshots above again, into [docs/screenshots](docs/screenshots), using the browser tests' server. [scripts/screenshots.spec.ts](scripts/screenshots.spec.ts) lists them |
+| `npm run build`                   | Builds the UI into `dist/`, which is what the plugin serves                                                                                                                          |
+| `npm run server -- --no-security` | Runs the local server with security off                                                                                                                                              |
 
 Each checkout runs the browser tests on its own ports, so test runs in different worktrees can go at the same time without sharing servers. The first run in a checkout claims a free slot from 1 to 99 in `.git/e2e-port-slots/`, which all worktrees share, and keeps it. The test server is at port 3100 plus the slot, and the UI at 3200 plus the slot. CI uses slot 0. To choose the slot yourself, set `E2E_PORT_SLOT`. [test/ports.ts](test/ports.ts) has the details.
 
