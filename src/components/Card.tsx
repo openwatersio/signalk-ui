@@ -21,8 +21,6 @@ interface RowProps {
   /** A switch, value or button at the end. */
   end?: ReactNode
   to?: string
-  /** Navigation state for `to`, such as keeping the scroll position. */
-  state?: unknown
   /** Marks the row whose page is open beside the list. */
   current?: boolean
   /** A page outside this UI, such as the standard admin UI's. */
@@ -35,7 +33,7 @@ interface RowProps {
 }
 
 /** One line in a card: a link when it has `to` or `href`, a label when it has `htmlFor`, otherwise just text. */
-export function Row({ title, line, media, end, to, state, current, href, action, htmlFor, className }: RowProps) {
+export function Row({ title, line, media, end, to, current, href, action, htmlFor, className }: RowProps) {
   const content = (
     <>
       {media}
@@ -65,7 +63,7 @@ export function Row({ title, line, media, end, to, state, current, href, action,
       <div className={style}>
         <Link
           to={to}
-          state={state}
+
           aria-current={current ? 'page' : undefined}
           className="flex min-w-0 flex-1 items-center gap-3 outline-none after:absolute after:inset-0"
         >
@@ -76,7 +74,7 @@ export function Row({ title, line, media, end, to, state, current, href, action,
     )
   if (to)
     return (
-      <Link to={to} state={state} aria-current={current ? 'page' : undefined} className={style}>
+      <Link to={to} aria-current={current ? 'page' : undefined} className={style}>
         {content}
       </Link>
     )

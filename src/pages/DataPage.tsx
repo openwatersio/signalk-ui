@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useRef } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { cn } from 'cn'
 import {
@@ -84,8 +84,8 @@ const columnKey = (column: Column) => (column.kind === 'results' ? 'results' : `
 
 /**
  * The boat's data as a column view, one column for each level of its paths: electrical, then batteries, then house, then
- * a value. A level lists the levels below it first, then its own values. A phone shows one column at a time, and a wider
- * screen shows the last few that fit, like Finder's columns.
+ * a value. A level lists the levels below it first, then its own values. A phone shows one column at a time. A wider
+ * screen shows as many as fit, like Finder's columns, and scrolls sideways to the earlier ones.
  */
 export function DataPage() {
   const at = (useParams()['*'] ?? '').split('/').filter(Boolean).join('.')
@@ -108,23 +108,31 @@ export function DataPage() {
       ...(value ? [{ kind: 'value', path: value } as const] : [])
     ]
   }, [items, at, query, sideBySide])
-  const shown = trail.slice(-columns)
-  const hidden = trail.length - shown.length
-  const first = shown[0]!
   const item = at ? items.find((i) => i.path === at) : undefined
+  const strip = useFollow(trail.map(columnKey).join(' '), isPending)
 
-  const title =
-    first.kind === 'level' ? levelName(first.path) : first.kind === 'results' ? 'Data' : item ? itemName(item) : at
-  const parent = trail[hidden - 1]
+  // Side by side, every column is there to scroll back to. A phone shows the last one, with Back to go up.
+  const shown = sideBySide ? trail : trail.slice(-1)
+  const only = shown[0]!
+  const parent = sideBySide ? undefined : trail.at(-2)
+  const title = sideBySide
+    ? 'Data'
+    : only.kind === 'level'
+      ? levelName(only.path)
+      : only.kind === 'results'
+        ? 'Data'
+        : item
+          ? itemName(item)
+          : at
   const back = !parent
     ? undefined
     : parent.kind === 'results'
       ? dataPath('', query)
       : dataPath(parent.kind === 'level' ? parent.path : '')
-  const showSearch = shown.some((c) => c.kind === 'results' || (c.kind === 'level' && c.path === ''))
+  const showSearch = sideBySide || only.kind === 'results' || (only.kind === 'level' && only.path === '')
 
   const render = (column: Column, next?: Column) => {
-    if (column.kind === 'value') return <ItemDetail item={item} isPending={isPending} named={column !== first} />
+    if (column.kind === 'value') return <ItemDetail item={item} isPending={isPending} named={sideBySide} />
     if (column.kind === 'results')
       return !results.length ? (
         <Message title="Nothing matches">Try another word, or part of a path.</Message>
@@ -132,14 +140,14 @@ export function DataPage() {
         <div className="*:first:mt-0">
           {results.map(([g, list]) => (
             <Section key={g} title={groupName(g)}>
-              <Values items={list} name={itemName} open={at} query={query} stay={sideBySide} />
+              <Values items={list} name={itemName} open={sideBySide ? at : undefined} query={query} />
             </Section>
           ))}
         </div>
       )
     const level = levelOf(items, column.path)
     const values = level.own ? [level.own, ...level.values] : level.values
-    const open = next && next.kind !== 'results' ? next.path : undefined
+    const open = sideBySide && next && next.kind !== 'results' ? next.path : undefined
     return (
       <div className="space-y-6">
         {level.levels.length > 0 && (
@@ -150,8 +158,7 @@ export function DataPage() {
                 <Row
                   key={path}
                   to={dataPath(path)}
-                  state={sideBySide ? { stay: true } : undefined}
-                  current={sideBySide && !query && path === open}
+                  current={!query && path === open}
                   media={
                     column.path === '' && (
                       <span className="flex size-11 flex-none items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -165,14 +172,14 @@ export function DataPage() {
             })}
           </Card>
         )}
-        {values.length > 0 && <Values items={values} name={leafName} open={open} query="" stay={sideBySide} />}
+        {values.length > 0 && <Values items={values} name={leafName} open={open} query="" />}
       </div>
     )
   }
 
   return (
-    <Page title={title} back={back}>
-      <div ref={frame}>
+    <Page title={title} back={back} fill={sideBySide}>
+      <div ref={frame} className={cn(sideBySide && 'flex h-full flex-col')}>
         {showSearch && (
           <SearchField
             label="Search the boat’s data"
@@ -193,8 +200,20 @@ export function DataPage() {
           <Message title="No data yet">Data shows up here as connections and extensions send it.</Message>
         ) : (
           <div
-            className={cn('grid items-start gap-6', showSearch && 'mt-6')}
-            style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+            ref={strip}
+            className={cn(
+              showSearch && 'mt-6',
+              // Columns scroll sideways a whole column at a time, and each scrolls down on its own.
+              sideBySide && '-mx-1 grid min-h-0 flex-1 snap-x snap-mandatory grid-flow-col gap-4 overflow-x-auto'
+            )}
+            style={
+              sideBySide
+                ? {
+                    gridAutoColumns: `calc((100% - ${columns - 1}rem) / ${columns})`,
+                    gridTemplateRows: 'minmax(0, 1fr)'
+                  }
+                : undefined
+            }
           >
             {shown.map((column, i) => (
               <section
@@ -202,19 +221,13 @@ export function DataPage() {
                 aria-label={
                   column.kind === 'value' ? 'Value' : column.kind === 'results' ? 'Results' : levelName(column.path)
                 }
-                className={cn(
-                  'min-w-0',
-                  // Every column but the last list stays put while that list scrolls.
-                  sideBySide &&
-                    i !== shown.findLastIndex((c) => c.kind !== 'value') &&
-                    'sticky top-16 -m-1 max-h-[calc(100dvh-5rem)] overflow-y-auto p-1'
-                )}
+                className={cn('min-w-0', sideBySide && 'snap-start overflow-y-auto px-1 pb-4')}
               >
-                {render(column, shown[i + 1] ?? trail[hidden + i + 1])}
+                {render(column, shown[i + 1])}
               </section>
             ))}
-            {shown.length < columns && (
-              <p className="sticky top-16 px-1 pt-8 text-center text-muted-foreground">
+            {sideBySide && shown.length < columns && (
+              <p className="snap-start px-1 pt-8 text-center text-muted-foreground">
                 Choose something to see where it comes from.
               </p>
             )}
@@ -225,6 +238,21 @@ export function DataPage() {
   )
 }
 
+/** Scrolls the strip of columns to its end whenever the trail changes, so the newest column slides into view. */
+function useFollow(trail: string, isPending: boolean) {
+  const strip = useRef<HTMLDivElement>(null)
+  const hasScrolled = useRef(false)
+  useEffect(() => {
+    const element = strip.current
+    if (!element) return
+    // The first time it jumps. After that it slides, unless motion is turned down.
+    const slides = hasScrolled.current && !matchMedia('(prefers-reduced-motion: reduce)').matches
+    element.scrollTo({ left: element.scrollWidth, behavior: slides ? 'smooth' : 'instant' })
+    hasScrolled.current = true
+  }, [trail, isPending])
+  return strip
+}
+
 interface ValuesProps {
   items: Item[]
   /** How to name each value: within its level, or in full. */
@@ -232,19 +260,16 @@ interface ValuesProps {
   /** The value whose page is open beside the list. */
   open?: string
   query: string
-  /** Whether opening a value keeps the list where it was, beside it. */
-  stay: boolean
 }
 
-function Values({ items, name, open, query, stay }: ValuesProps) {
+function Values({ items, name, open, query }: ValuesProps) {
   return (
     <Card>
       {items.map((item) => (
         <Row
           key={item.path}
           to={dataPath(item.path, query)}
-          state={stay ? { stay: true } : undefined}
-          current={stay && item.path === open}
+          current={item.path === open}
           title={name(item)}
           line={item.$source}
           end={

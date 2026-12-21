@@ -19,6 +19,13 @@ test('browses the boat’s data side by side, live', async ({ page }) => {
   await expect(value.getByText('Depth below Transducer', { exact: false })).toBeVisible()
   await expect(value.getByText('nmea0183-sample-data.II')).toBeVisible()
   await expect(page.getByRole('link', { name: /^Depth › Below transducer/ })).toHaveAttribute('aria-current', 'page')
+  // The newest column slides into view, and the first one is still there to scroll back to.
+  const top = page.getByRole('region', { name: 'Data', exact: true })
+  await expect(top).not.toBeInViewport()
+  await top.evaluate((column) => column.parentElement!.scrollTo({ left: 0 }))
+  await expect(top).toBeInViewport()
+  // Only the columns scroll down, never the page.
+  expect(await page.locator('main').evaluate((main) => main.scrollHeight <= main.clientHeight)).toBe(true)
   // New readings keep arriving, so "how long ago" stays recent.
   await expect(value.getByText(/just now|\d+ s ago/).first()).toBeVisible()
 

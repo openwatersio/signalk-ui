@@ -19,6 +19,8 @@ interface PageProps {
   actions?: ReactNode
   /** The page's own items in the More menu. */
   menu?: ReactNode
+  /** Fills the screen without scrolling, for children that scroll on their own. */
+  fill?: boolean
   children: ReactNode
 }
 
@@ -27,12 +29,12 @@ interface PageProps {
  * menu. The large title scrolls away with the page, and then the bar shows a small one. Children can use container queries
  * such as `@3xl:`.
  */
-export function Page({ title, heading, aside, back, actions, menu, children }: PageProps) {
+export function Page({ title, heading, aside, back, actions, menu, fill, children }: PageProps) {
   const bar = useRef<HTMLDivElement>(null)
   const large = useRef<HTMLDivElement>(null)
   const isScrolledAway = useIsUnder(bar, large, title)
   return (
-    <div className="@container px-4 pb-8 md:px-8">
+    <div className={cn('@container px-4 md:px-8', fill ? 'flex h-full flex-col' : 'pb-8')}>
       <div
         ref={bar}
         className="page-bar sticky top-0 z-20 -mx-4 flex items-center gap-3 px-4 pt-4 pb-1 md:-mx-8 md:px-8"
@@ -64,7 +66,7 @@ export function Page({ title, heading, aside, back, actions, menu, children }: P
           ))}
         {aside}
       </div>
-      {children}
+      {fill ? <div className="min-h-0 flex-1">{children}</div> : children}
     </div>
   )
 }
