@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { QueryClient } from '@tanstack/react-query'
-import { applyDelta, flatten, type Item } from '@/data/model'
+import { applyDelta, flatten, type Item, type Meta } from '@/data/model'
 import { queries } from './queries'
 import type { AccessRequest, DebugSettings, LogLine, RestoreStatus, Statistics, Status, Store } from './types'
 
@@ -156,6 +156,15 @@ class Connection {
   /** Starts over from the server's whole tree, which also brings each item's description and units. */
   loadData(tree: Record<string, unknown>) {
     this.items = new Map(flatten(tree).map((item) => [item.path, item]))
+    this.data = [...this.items.values()]
+    for (const listener of this.dataListeners) listener()
+  }
+
+  /** Replaces one value's metadata, such as after saving its settings. A meta update from the server only adds fields. */
+  setMeta(path: string, meta: Meta) {
+    const item = this.items.get(path)
+    if (!item) return
+    this.items.set(path, { ...item, meta })
     this.data = [...this.items.values()]
     for (const listener of this.dataListeners) listener()
   }

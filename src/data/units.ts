@@ -3,6 +3,8 @@ export interface DisplayUnits {
   category?: string
   targetUnit?: string
   formula?: string
+  /** Converts back to the unit it's stored in. */
+  inverseFormula?: string
   symbol?: string
   /** Such as "0.0" for one decimal place. */
   displayFormat?: string

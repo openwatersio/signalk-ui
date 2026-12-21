@@ -1,12 +1,30 @@
 import { pathName } from '@/lib/names'
 import { formatNumber, type DisplayUnits } from './units'
 
+/** A range of values with an alarm level. Bounds are in the units the value is stored in, and either can be open. */
+export interface Zone {
+  lower?: number
+  upper?: number
+  state?: string
+  message?: string
+  /** Seconds to wait before alerting. */
+  delay?: number
+}
+
 export interface Meta {
   description?: string
   units?: string
   displayName?: string
+  shortName?: string
+  longName?: string
   displayUnits?: DisplayUnits
-  zones?: { lower?: number; upper?: number; state?: string; message?: string }[]
+  zones?: Zone[]
+  /** The range a gauge shows, in the units the value is stored in. */
+  displayScale?: { lower?: number; upper?: number; type?: string; power?: number }
+  /** Whether it updates regularly and so can time out (periodic), or only when something changes (event). */
+  updateContract?: string
+  /** Seconds without an update before the server says it timed out: 0 is never, and auto learns from how often it arrives. */
+  timeout?: number | 'auto'
   [key: string]: unknown
 }
 
@@ -15,6 +33,8 @@ export interface Reading {
   value: unknown
   timestamp?: string
   heardAt?: number
+  /** The server stopped hearing it for longer than its timeout. */
+  timedOut?: boolean
 }
 
 /** A piece of the boat's data, with every source that reports it. */
@@ -29,10 +49,15 @@ export interface Item {
   values: Record<string, Reading>
   /** When an update for it last arrived here, in milliseconds. Its timestamp can't say: a replayed log carries old ones. */
   heardAt?: number
+  /** The server stopped hearing the source in use for longer than the value's timeout. */
+  timedOut?: boolean
 }
 
 type Tree = Record<string, unknown>
 const isObject = (v: unknown): v is Tree => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+/** The server marks a value it stopped hearing with a state, and sends null for it. */
+const isTimedOut = (node: unknown) => isObject(node) && isObject(node.state) && node.state.timedOut === true
 
 /** A node in the server's tree is a piece of data when it holds a value; otherwise its keys lead further down. */
 export function flatten(tree: Tree, prefix = ''): Item[] {
@@ -54,7 +79,8 @@ export function flatten(tree: Tree, prefix = ''): Item[] {
         $source,
         timestamp: node.timestamp as string | undefined,
         meta: node.meta as Meta | undefined,
-        values
+        values,
+        ...(isTimedOut(node) && { timedOut: true })
       })
     } else if (key !== 'meta') items.push(...flatten(node, path))
   }
@@ -67,7 +93,7 @@ interface Delta {
     $source?: string
     source?: { label?: string; type?: string; src?: string; talker?: string }
     timestamp?: string
-    values?: { path: string; value: unknown }[]
+    values?: { path: string; value: unknown; state?: unknown }[]
     meta?: { path: string; value: Meta }[]
   }[]
 }
@@ -84,15 +110,20 @@ export function applyDelta(items: Map<string, Item>, delta: Delta, now = Date.no
   let changed = false
   for (const u of delta.updates ?? []) {
     const source = sourceOf(u)
-    for (const { path, value } of u.values ?? []) {
+    for (const update of u.values ?? []) {
+      const { path, value } = update
       // An empty path carries a whole object, such as the boat's name.
       if (!path) continue
       const item = items.get(path) ?? { path, value, values: {} }
       const isInUse = !item.$source || item.$source === source
+      const timedOut = isTimedOut(update)
+      // A timeout isn't a reading, so it doesn't count as hearing from the source.
+      const heard = timedOut ? {} : { heardAt: now }
+      const reading: Reading = { ...item.values[source], value, timestamp: u.timestamp, ...heard, timedOut }
       items.set(path, {
         ...item,
-        ...(isInUse && { value, timestamp: u.timestamp, $source: source || item.$source, heardAt: now }),
-        values: source ? { ...item.values, [source]: { value, timestamp: u.timestamp, heardAt: now } } : item.values
+        ...(isInUse && { value, timestamp: u.timestamp, $source: source || item.$source, ...heard, timedOut }),
+        values: source ? { ...item.values, [source]: reading } : item.values
       })
       changed = true
     }

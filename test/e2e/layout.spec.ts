@@ -17,6 +17,7 @@ const PAGES = {
   'data level': '#/data/environment/wind',
   'data search': '#/data?q=wind',
   'data item': '#/data/environment/wind/speedApparent',
+  'value settings': '#/data/environment/depth/belowTransducer?edit',
   settings: '#/settings',
   boat: '#/settings/boat',
   antennas: '#/settings/antennas',

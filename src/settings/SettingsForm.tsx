@@ -1,13 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import Form from '@rjsf/core'
 import { deepEquals, type ErrorTransformer, type RJSFSchema, type UiSchema } from '@rjsf/utils'
 import validator from '@rjsf/validator-ajv8'
-import { useBlocker } from 'react-router'
-import { Confirm } from '@/components/Confirm'
+import { LeaveGuard } from '@/components/LeaveGuard'
 import { SaveBar } from '@/components/SaveBar'
 import { SearchField } from '@/components/SearchField'
 import { asObject, withDefaults } from './defaults'
-import type { SAVED } from './saved'
 import { FindContext } from './find'
 import { templates } from './templates'
 import { widgets } from './widgets'
@@ -104,29 +102,3 @@ export default function SettingsForm({
 /** The form fills in unset fields as undefined, which is the same as leaving them out. */
 const isSame = (a: unknown, b: unknown) =>
   deepEquals(JSON.parse(JSON.stringify(a ?? null)), JSON.parse(JSON.stringify(b ?? null)))
-
-function LeaveGuard({ when }: { when: boolean }) {
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
-      when && currentLocation.pathname !== nextLocation.pathname && !(nextLocation.state as typeof SAVED | null)?.saved
-  )
-  useEffect(() => {
-    if (!when) return
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
-    addEventListener('beforeunload', warn)
-    return () => removeEventListener('beforeunload', warn)
-  }, [when])
-  return (
-    <Confirm
-      open={blocker.state === 'blocked'}
-      title="Leave without saving?"
-      action="Leave"
-      cancel="Keep editing"
-      destructive
-      onConfirm={() => blocker.proceed?.()}
-      onClose={() => blocker.state === 'blocked' && blocker.reset()}
-    >
-      Your changes to these settings will be lost.
-    </Confirm>
-  )
-}

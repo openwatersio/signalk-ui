@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest'
+import { changesBetween, problemWith, toForm, type Conversion } from './meta'
+
+/** Metres stored, feet shown. */
+const feet: Conversion = { toShown: (m) => m * 3.28084, toStored: (ft) => ft / 3.28084 }
+const preference = { category: 'depth', targetUnit: 'm', displayFormat: '0.0' }
+
+describe('value settings', () => {
+  it('shows alarm limits and the gauge range in the units the value is shown in', () => {
+    const form = toForm(
+      { zones: [{ upper: 3, state: 'alarm', message: 'Shallow' }], displayScale: { lower: 0, upper: 30 } },
+      feet
+    )
+    expect(form.zones).toEqual([{ lower: '', upper: '9.84252', level: 'alarm', message: 'Shallow', delay: '' }])
+    expect([form.scaleLower, form.scaleUpper]).toEqual(['0', '98.4252'])
+  })
+
+  it('saves only what changed', () => {
+    const before = toForm({ description: 'Depth below transducer', displayName: 'Depth' })
+    expect(changesBetween(before, { ...before, displayName: 'Depth under the keel' })).toEqual({
+      displayName: 'Depth under the keel'
+    })
+    expect(changesBetween(before, before)).toEqual({})
+  })
+
+  it('takes a cleared field back to the default', () => {
+    const before = toForm({ shortName: 'DBT' })
+    expect(changesBetween(before, { ...before, shortName: ' ' })).toEqual({ shortName: undefined })
+  })
+
+  it('stores alarm limits in the units Signal K keeps', () => {
+    const before = toForm({}, feet)
+    const after = { ...before, zones: [{ lower: '', upper: '10', level: 'alarm' as const, message: '', delay: '5' }] }
+    const { zones } = changesBetween(before, after, feet) as { zones: { upper: number; delay: number }[] }
+    expect(zones[0]!.upper).toBeCloseTo(3.048)
+    expect(zones[0]!.delay).toBe(5)
+    expect(changesBetween(after, { ...after, zones: [] }, feet)).toEqual({ zones: undefined })
+  })
+
+  it('tells an override of the units from the server’s preference', () => {
+    expect(toForm({ displayUnits: { targetUnit: 'm', displayFormat: '0.0' } }, undefined, preference)).toMatchObject({
+      shownIn: '',
+      decimals: ''
+    })
+    const before = toForm({ displayUnits: { targetUnit: 'ft', displayFormat: '0' } }, undefined, preference)
+    expect(before).toMatchObject({ shownIn: 'ft', decimals: '0' })
+    expect(changesBetween(before, { ...before, decimals: '2' }, undefined, preference)).toEqual({
+      displayUnits: { category: 'depth', targetUnit: 'ft', displayFormat: '0.00' }
+    })
+    expect(changesBetween(before, { ...before, shownIn: '', decimals: '' }, undefined, preference)).toEqual({
+      displayUnits: undefined
+    })
+  })
+
+  it('sets how each level alerts', () => {
+    const before = toForm({ alarmMethod: ['sound'] })
+    expect(before.methods.alarm).toEqual({ sound: true, visual: false })
+    const after = { ...before, methods: { ...before.methods, alarm: { sound: true, visual: true } } }
+    expect(changesBetween(before, after)).toEqual({ alarmMethod: ['sound', 'visual'] })
+  })
+
+  it('sets how it updates and when it times out', () => {
+    const before = toForm({})
+    expect(changesBetween(before, { ...before, updates: 'event' })).toEqual({ updateContract: 'event' })
+    expect(changesBetween(before, { ...before, timeout: 'never' })).toEqual({ timeout: 0 })
+    expect(changesBetween(before, { ...before, timeout: 'seconds', timeoutSeconds: '120' })).toEqual({ timeout: 120 })
+    expect(toForm({ timeout: 'auto' }).timeout).toBe('auto')
+    expect(toForm({ timeout: 0 }).timeout).toBe('never')
+  })
+
+  it('says what stops it from saving', () => {
+    const form = toForm({})
+    const zone = { lower: '', upper: '', level: 'alarm' as const, message: '', delay: '' }
+    expect(problemWith(form)).toBeUndefined()
+    expect(problemWith({ ...form, zones: [zone] })).toMatch(/lower or upper/)
+    expect(problemWith({ ...form, zones: [{ ...zone, lower: '5', upper: '2' }] })).toMatch(/starts above/)
+    expect(problemWith({ ...form, zones: [{ ...zone, upper: 'deep' }] })).toMatch(/numbers/)
+    expect(problemWith({ ...form, timeout: 'seconds', timeoutSeconds: '0' })).toMatch(/more than 0/)
+  })
+})

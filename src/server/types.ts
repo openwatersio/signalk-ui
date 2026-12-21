@@ -272,3 +272,25 @@ export interface Statistics {
   /** Seconds since Signal K started. */
   uptime?: number
 }
+
+/** One unit a value can be shown in. */
+export interface UnitConversion {
+  symbol?: string
+  longName?: string
+  formula: string
+  inverseFormula: string
+}
+
+/** A unit Signal K stores values in, and the units they can be shown in, keyed by name. */
+export interface UnitDefinition {
+  longName?: string
+  conversions: Record<string, UnitConversion>
+}
+
+/** How the server's unit preferences show one category. */
+export interface UnitPreference {
+  baseUnit?: string
+  targetUnit?: string
+  displayFormat?: string
+  symbol?: string
+}

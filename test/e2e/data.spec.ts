@@ -51,6 +51,44 @@ test('Back steps up the path, however you got there', async ({ page }) => {
   await expect(page).toHaveURL(/#\/data\/environment$/)
 })
 
+test('changes a value’s name and alarm limits, and goes back to the default', async ({ page }) => {
+  await page.goto('#/data/environment/depth/belowTransducer')
+  const value = page.getByRole('region', { name: 'Value', exact: true })
+  await value.getByRole('link', { name: 'Edit' }).click()
+
+  await value.getByLabel('Name', { exact: true }).fill('Depth under the boat')
+  await value.getByRole('button', { name: 'Add a limit' }).click()
+  const limit = value.getByRole('group', { name: 'Alarm limit 1' })
+  await limit.getByLabel('To').fill('3')
+  await limit.getByLabel('Message').fill('Shallow water')
+  await page.getByRole('button', { name: 'Save' }).click()
+
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
+  await expect(page).not.toHaveURL(/edit/)
+  await expect(value.getByText('Depth under the boat')).toBeVisible()
+  await expect(page.getByRole('link', { name: /^Depth under the boat/ })).toBeVisible()
+  const limits = value.locator('section', { hasText: 'Alarm limits' })
+  await expect(limits.getByText('Shallow water')).toBeVisible()
+  await expect(limits.getByText(/– 3\.0 m/)).toBeVisible()
+
+  // Clearing a field takes it back to what Signal K ships.
+  await value.getByRole('link', { name: 'Edit' }).click()
+  await value.getByLabel('Name', { exact: true }).fill('')
+  await value.getByRole('button', { name: 'Remove this limit' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('link', { name: /^Below transducer/ })).toBeVisible()
+  await expect(value.getByText('Shallow water')).toHaveCount(0)
+})
+
+test('asks before leaving unsaved settings', async ({ page }) => {
+  await page.goto('#/data/environment/depth/belowTransducer?edit')
+  await page.getByLabel('Short name').fill('DBT')
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page.getByRole('alertdialog', { name: 'Leave without saving?' })).toBeVisible()
+  await page.getByRole('button', { name: 'Leave' }).click()
+  await expect(page).not.toHaveURL(/edit/)
+})
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 412, height: 860 } })
 

@@ -22,6 +22,8 @@ import type {
   Status,
   Store,
   StoreDetail,
+  UnitDefinition,
+  UnitPreference,
   Webapp
 } from './types'
 
@@ -138,6 +140,29 @@ export const queries = {
     staleTime: Infinity,
     queryFn: () => request<Record<string, unknown>>('/signalk/v1/api/vessels/self')
   }),
+  /** For each unit Signal K stores in, the units it can be shown in, with how to convert both ways. */
+  unitDefinitions: queryOptions({
+    queryKey: ['unitDefinitions'],
+    staleTime: Infinity,
+    queryFn: () => request<Record<string, UnitDefinition>>('/signalk/v1/unitpreferences/definitions')
+  }),
+  /** The units the server's preferences show each category in, such as knots for speed. */
+  activeUnits: queryOptions({
+    queryKey: ['activeUnits'],
+    queryFn: () => request<{ categories?: Record<string, UnitPreference> }>('/signalk/v1/unitpreferences/active')
+  }),
+  unitCategories: queryOptions({
+    queryKey: ['unitCategories'],
+    staleTime: Infinity,
+    queryFn: () => request<{ categoryToBaseUnit?: Record<string, string> }>('/signalk/v1/unitpreferences/categories')
+  }),
+  defaultCategory: (path: string) =>
+    queryOptions({
+      queryKey: ['defaultCategory', path],
+      staleTime: Infinity,
+      queryFn: () =>
+        request<{ category?: string }>(`/signalk/v1/unitpreferences/default-category/${encodeURIComponent(path)}`)
+    }),
   webapps: queryOptions({ queryKey: ['webapps'], queryFn: () => request<Webapp[]>('/skServer/webapps') }),
   store: queryOptions({
     queryKey: ['store'],

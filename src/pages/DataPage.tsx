@@ -17,7 +17,8 @@ import {
   Zap,
   type LucideIcon
 } from 'lucide-react'
-import { useParams, useSearchParams } from 'react-router'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { ButtonLink } from '@/components/ButtonLink'
 import { Card, Row } from '@/components/Card'
 import { Loading, Message } from '@/components/Message'
 import { Page, Section } from '@/components/Page'
@@ -39,7 +40,10 @@ import {
   trailTo,
   type Item
 } from '@/data/model'
+import { LEVEL_NAMES, type Level } from '@/data/meta'
 import { useBoatData, useNow } from '@/data/useBoatData'
+import { ValueSettings } from '@/pages/ValueSettings'
+import { SAVED } from '@/settings/saved'
 import { Disclosure } from '@/settings/Disclosure'
 import { queries } from '@/server/queries'
 
@@ -49,6 +53,9 @@ import { queries } from '@/server/queries'
  */
 export const dataPath = (path: string, query = '') =>
   `/data${path ? `/${path.split('.').map(encodeURIComponent).join('/')}` : ''}${query ? `?q=${encodeURIComponent(query)}` : ''}`
+
+/** Where a value's settings open, beside or in place of its page. */
+const editPath = (path: string, query = '') => `${dataPath(path, query)}${query ? '&' : '?'}edit`
 
 const ICONS: Record<string, LucideIcon> = {
   navigation: Compass,
@@ -109,6 +116,8 @@ export function DataPage() {
     ]
   }, [items, at, query, sideBySide])
   const item = at ? items.find((i) => i.path === at) : undefined
+  const isEditing = search.has('edit') && !!item
+  const navigate = useNavigate()
   const strip = useFollow(trail.map(columnKey).join(' '), isPending)
 
   // Side by side, every column is there to scroll back to. A phone shows the last one.
@@ -125,15 +134,25 @@ export function DataPage() {
         : item
           ? itemName(item)
           : at
-  const back = !parent
-    ? undefined
-    : parent.kind === 'results'
-      ? dataPath('', query)
-      : dataPath(parent.kind === 'level' ? parent.path : '')
+  const back = isEditing
+    ? dataPath(at, query)
+    : !parent
+      ? undefined
+      : parent.kind === 'results'
+        ? dataPath('', query)
+        : dataPath(parent.kind === 'level' ? parent.path : '')
   const showSearch = sideBySide || only.kind === 'results' || (only.kind === 'level' && only.path === '')
 
   const render = (column: Column, next?: Column) => {
-    if (column.kind === 'value') return <ItemDetail item={item} isPending={isPending} named={sideBySide} />
+    if (column.kind === 'value')
+      return isEditing ? (
+        <ValueSettings
+          item={item!}
+          onClose={(saved) => void navigate(dataPath(at, query), { replace: true, state: saved ? SAVED : undefined })}
+        />
+      ) : (
+        <ItemDetail item={item} isPending={isPending} named={sideBySide} editTo={editPath(at, query)} />
+      )
     if (column.kind === 'results')
       return !results.length ? (
         <Message title="Nothing matches">Try another word, or part of a path.</Message>
@@ -280,7 +299,7 @@ function Values({ items, name, open, query }: ValuesProps) {
           to={dataPath(item.path, query)}
           current={item.path === open}
           title={name(item)}
-          line={item.$source}
+          line={item.timedOut ? <span className="text-destructive">Timed out</span> : item.$source}
           end={
             <span className="max-w-[45cqw] truncate text-base text-foreground tabular-nums">
               {formatValue(item.value, item.meta)}
@@ -292,8 +311,16 @@ function Values({ items, name, open, query }: ValuesProps) {
   )
 }
 
-/** `named` shows the value's name in the card, for when the page title is something else. */
-function ItemDetail({ item, isPending, named }: { item?: Item; isPending: boolean; named: boolean }) {
+interface ItemDetailProps {
+  item?: Item
+  isPending: boolean
+  /** Shows the value's name in its card, for when the page title is something else. */
+  named: boolean
+  /** Where its settings open. */
+  editTo: string
+}
+
+function ItemDetail({ item, isPending, named, editTo }: ItemDetailProps) {
   const aliases = useQuery(queries.sourceAliases).data ?? {}
   const now = useNow(1000)
   if (!item)
@@ -315,6 +342,7 @@ function ItemDetail({ item, isPending, named }: { item?: Item; isPending: boolea
         <p className="mt-1 text-4xl font-semibold tracking-tight break-words tabular-nums">
           {formatValue(item.value, item.meta)}
         </p>
+        {item.timedOut && <p className="mt-1 text-destructive">Timed out · last heard {ago(heardAt(item), now)}</p>}
         {item.meta?.description && <p className="mt-3 text-muted-foreground">{item.meta.description}</p>}
       </Card>
       {sources.length > 0 && (
@@ -329,9 +357,15 @@ function ItemDetail({ item, isPending, named }: { item?: Item; isPending: boolea
               <Row
                 key={source}
                 title={aliases[source] ?? source}
-                line={[source === item.$source && sources.length > 1 && 'In use', ago(heardAt(reading), now)]
-                  .filter(Boolean)
-                  .join(' · ')}
+                line={
+                  reading.timedOut ? (
+                    <span className="text-destructive">Timed out · last heard {ago(heardAt(reading), now)}</span>
+                  ) : (
+                    [source === item.$source && sources.length > 1 && 'In use', ago(heardAt(reading), now)]
+                      .filter(Boolean)
+                      .join(' · ')
+                  )
+                }
                 end={
                   <span className="text-base text-foreground tabular-nums">
                     {formatValue(reading.value, item.meta)}
@@ -343,19 +377,39 @@ function ItemDetail({ item, isPending, named }: { item?: Item; isPending: boolea
           </Card>
         </Section>
       )}
-      <Section title="Details">
+      {!!item.meta?.zones?.length && (
+        <Section title="Alarm limits">
+          <Card>
+            {item.meta.zones.map((zone, i) => {
+              const level = LEVEL_NAMES[zone.state as Level] ?? zone.state
+              return (
+                <Row
+                  key={i}
+                  title={zone.message || level || 'Limit'}
+                  line={zone.message ? level : undefined}
+                  end={`${zone.lower === undefined || zone.lower === null ? '' : formatValue(zone.lower, item.meta)} – ${zone.upper === undefined || zone.upper === null ? '' : formatValue(zone.upper, item.meta)}`}
+                />
+              )
+            })}
+          </Card>
+        </Section>
+      )}
+      <Section
+        title="Details"
+        action={
+          <ButtonLink to={editTo} variant="ghost" size="sm">
+            Edit
+          </ButtonLink>
+        }
+      >
         <Card>
           <Row title="Path" end={<span className="font-mono text-sm break-all">{item.path}</span>} />
           {item.meta?.units && <Row title="Stored in" end={item.meta.units} />}
           {units && units !== item.meta?.units && <Row title="Shown in" end={units} />}
-          {item.meta?.zones?.map((zone, i) => (
-            <Row
-              key={i}
-              title={zone.message || zone.state || 'Zone'}
-              line={zone.state}
-              end={`${zone.lower === undefined ? '' : formatValue(zone.lower, item.meta)} – ${zone.upper === undefined ? '' : formatValue(zone.upper, item.meta)}`}
-            />
-          ))}
+          {item.meta?.updateContract === 'event' && <Row title="Updates" end="Only when something changes" />}
+          {item.meta?.timeout !== undefined && item.meta.updateContract !== 'event' && (
+            <Row title="Times out after" end={timeoutText(item.meta.timeout)} />
+          )}
           <Disclosure title="Raw data">
             <pre className="overflow-auto px-4 py-3 font-mono text-[13px] leading-relaxed">
               {JSON.stringify(
@@ -376,3 +430,6 @@ function ItemDetail({ item, isPending, named }: { item?: Item; isPending: boolea
     </>
   )
 }
+
+const timeoutText = (timeout: number | 'auto') =>
+  timeout === 'auto' ? 'Learns from how often it arrives' : timeout === 0 ? 'Never' : `${timeout} s`

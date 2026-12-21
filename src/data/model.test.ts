@@ -172,3 +172,37 @@ describe('the tree', () => {
     expect(levelName('electrical.batteries')).toBe('Batteries')
   })
 })
+
+describe('timeouts', () => {
+  it('marks a value the server stopped hearing, without counting it as heard', () => {
+    const items = new Map<string, Item>()
+    applyDelta(
+      items,
+      { updates: [{ $source: 'gps', values: [{ path: 'navigation.speedOverGround', value: 3 }] }] },
+      1000
+    )
+    applyDelta(
+      items,
+      {
+        updates: [
+          { $source: 'gps', values: [{ path: 'navigation.speedOverGround', value: null, state: { timedOut: true } }] }
+        ]
+      },
+      9000
+    )
+    const item = items.get('navigation.speedOverGround')!
+    expect(item).toMatchObject({ value: null, timedOut: true, heardAt: 1000 })
+    expect(item.values.gps).toMatchObject({ timedOut: true, heardAt: 1000 })
+    applyDelta(
+      items,
+      { updates: [{ $source: 'gps', values: [{ path: 'navigation.speedOverGround', value: 4 }] }] },
+      9500
+    )
+    expect(items.get('navigation.speedOverGround')).toMatchObject({ value: 4, timedOut: false })
+  })
+
+  it('reads a timeout from the full tree', () => {
+    const [item] = flatten({ navigation: { speedOverGround: { value: null, state: { timedOut: true } } } })
+    expect(item!.timedOut).toBe(true)
+  })
+})
