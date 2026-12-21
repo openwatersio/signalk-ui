@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { SERVER_URL } from '../ports'
 
 test('saves the boat, and keeps what was left empty empty', async ({ page }) => {
   await page.goto('#/settings')
@@ -81,7 +82,7 @@ test('adds a user, changes them and removes them, but never the only admin', asy
 
 test('lets in a device that asks, from Notifications', async ({ page, playwright }) => {
   // A device asks without being signed in.
-  const device = await playwright.request.newContext({ baseURL: 'http://localhost:3100' })
+  const device = await playwright.request.newContext({ baseURL: SERVER_URL })
   const clientId = `test-${Date.now()}`
   const asked = await device.post('/signalk/v1/access/requests', {
     data: { clientId, description: 'Helm display' }

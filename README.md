@@ -35,6 +35,8 @@ To work against another Signal K server, skip `npm run server`, copy [.env.examp
 | `npm run build`                   | Builds the UI into `dist/`, which is what the plugin serves                                                                                                 |
 | `npm run server -- --no-security` | Runs the local server with security off                                                                                                                     |
 
+Each checkout runs the browser tests on its own ports, so test runs in different worktrees can go at the same time without sharing servers. The first run in a checkout claims a free slot from 1 to 99 in `.git/e2e-port-slots/`, which all worktrees share, and keeps it. The test server is at port 3100 plus the slot, and the UI at 3200 plus the slot. CI uses slot 0. To choose the slot yourself, set `E2E_PORT_SLOT`. [test/ports.ts](test/ports.ts) has the details.
+
 ## Where things are
 
 | Folder                                       | What's in it                                                                                                    |

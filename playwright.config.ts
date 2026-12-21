@@ -1,8 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
+import { NMEA0183_PORT, SERVER_PORT, SERVER_URL, TCP_STREAM_PORT, UI_PORT } from './test/ports'
 
 /** Tests the built UI against its own Signal K server, so it can install, restart and uninstall without touching yours. */
-const SERVER_PORT = 3100
-const UI_PORT = 5174
 const BUILD = 'test-results/build'
 const UI = `http://localhost:${UI_PORT}/ui/`
 
@@ -36,18 +35,18 @@ export default defineConfig({
       command: 'rm -rf .signalk/test/config && node scripts/server.mjs',
       env: {
         PORT: String(SERVER_PORT),
-        NMEA0183PORT: '10111',
-        TCPSTREAMPORT: '8376',
+        NMEA0183PORT: String(NMEA0183_PORT),
+        TCPSTREAMPORT: String(TCP_STREAM_PORT),
         SIGNALK_DEV_DIR: '.signalk/test'
       },
-      url: `http://localhost:${SERVER_PORT}/skServer/loginStatus`,
+      url: `${SERVER_URL}/skServer/loginStatus`,
       timeout: 300_000,
       reuseExistingServer: !process.env.CI,
       gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 }
     },
     {
       command: `npx vite build --outDir ${BUILD} && npx vite preview --outDir ${BUILD} --port ${UI_PORT} --strictPort --no-open`,
-      env: { SIGNALK_URL: `http://localhost:${SERVER_PORT}` },
+      env: { SIGNALK_URL: SERVER_URL },
       url: UI,
       reuseExistingServer: !process.env.CI
     }
