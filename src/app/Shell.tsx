@@ -52,12 +52,15 @@ export function Shell() {
 function useScrollMemory() {
   const main = useRef<HTMLElement>(null)
   const positions = useRef(new Map<string, number>())
-  const { key, pathname } = useLocation()
+  const { key, pathname, state } = useLocation()
   const isBack = useNavigationType() === 'POP'
+  // Opening something beside a list, as in a column view, keeps the list where it was.
+  const stays = (state as { stay?: boolean } | null)?.stay
   useLayoutEffect(() => {
     const element = main.current!
     const remembered = positions.current
-    element.scrollTop = isBack ? (remembered.get(key) ?? 0) : 0
+    if (isBack) element.scrollTop = remembered.get(key) ?? 0
+    else if (!stays) element.scrollTop = 0
     const remember = () => remembered.set(key, element.scrollTop)
     element.addEventListener('scroll', remember, { passive: true })
     return () => element.removeEventListener('scroll', remember)

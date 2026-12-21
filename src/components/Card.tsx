@@ -21,6 +21,10 @@ interface RowProps {
   /** A switch, value or button at the end. */
   end?: ReactNode
   to?: string
+  /** Navigation state for `to`, such as keeping the scroll position. */
+  state?: unknown
+  /** Marks the row whose page is open beside the list. */
+  current?: boolean
   /** A page outside this UI, such as the standard admin UI's. */
   href?: string
   /** A button of its own beside the link. */
@@ -31,7 +35,7 @@ interface RowProps {
 }
 
 /** One line in a card: a link when it has `to` or `href`, a label when it has `htmlFor`, otherwise just text. */
-export function Row({ title, line, media, end, to, href, action, htmlFor, className }: RowProps) {
+export function Row({ title, line, media, end, to, state, current, href, action, htmlFor, className }: RowProps) {
   const content = (
     <>
       {media}
@@ -51,6 +55,7 @@ export function Row({ title, line, media, end, to, href, action, htmlFor, classN
     media ? 'not-last:after:left-[72px]' : 'not-last:after:left-4',
     (to || href) &&
       'outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset active:bg-muted',
+    current && 'bg-muted hover:bg-muted',
     to && action && 'has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50 has-[a:focus-visible]:ring-inset',
     className
   )
@@ -58,7 +63,12 @@ export function Row({ title, line, media, end, to, href, action, htmlFor, classN
     return (
       // The link covers the whole row, and the button sits on top of it.
       <div className={style}>
-        <Link to={to} className="flex min-w-0 flex-1 items-center gap-3 outline-none after:absolute after:inset-0">
+        <Link
+          to={to}
+          state={state}
+          aria-current={current ? 'page' : undefined}
+          className="flex min-w-0 flex-1 items-center gap-3 outline-none after:absolute after:inset-0"
+        >
           {content}
         </Link>
         <div className="relative z-10 flex-none">{action}</div>
@@ -66,7 +76,7 @@ export function Row({ title, line, media, end, to, href, action, htmlFor, classN
     )
   if (to)
     return (
-      <Link to={to} className={style}>
+      <Link to={to} state={state} aria-current={current ? 'page' : undefined} className={style}>
         {content}
       </Link>
     )

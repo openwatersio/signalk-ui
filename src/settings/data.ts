@@ -1,4 +1,5 @@
 import type { RJSFSchema } from '@rjsf/utils'
+import { pathName } from '@/lib/names'
 import type { Priorities, ServerSettings, SourceGroup } from '@/server/types'
 
 /* Data timeouts */
@@ -37,13 +38,6 @@ export const timeoutsToServer = (form: Record<string, unknown>): Partial<ServerS
 })
 
 /* Source priority */
-
-/** The last part of a path, as words: navigation.speedOverGround is "Speed over ground". */
-export function pathName(path: string) {
-  const last = path.split('.').at(-1) ?? path
-  const words = last.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase()
-  return words.charAt(0).toUpperCase() + words.slice(1)
-}
 
 export function groupTitle(paths: string[], shown = 2) {
   const names = [...new Set(paths.map(pathName))]

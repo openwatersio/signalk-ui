@@ -132,6 +132,12 @@ export const queries = {
     staleTime: Infinity,
     enabled: false
   }),
+  /** The boat's whole data tree, with descriptions and units. Live updates come from the connection. */
+  selfData: queryOptions({
+    queryKey: ['selfData'],
+    staleTime: Infinity,
+    queryFn: () => request<Record<string, unknown>>('/signalk/v1/api/vessels/self')
+  }),
   webapps: queryOptions({ queryKey: ['webapps'], queryFn: () => request<Webapp[]>('/skServer/webapps') }),
   store: queryOptions({
     queryKey: ['store'],

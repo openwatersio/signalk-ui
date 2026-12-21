@@ -21,6 +21,7 @@ import { DebugPage, ServerLogPage } from '@/pages/ServerLogPage'
 import { ServerPage } from '@/pages/ServerPage'
 import { PriorityPage, TimeoutsPage } from '@/pages/DataPages'
 import { ConnectionPage, ConnectionsPage } from '@/pages/ConnectionsPage'
+import { DataPage } from '@/pages/DataPage'
 import { NewUserPage, UserPage, UsersPage } from '@/pages/UsersPage'
 import { UpdatesPage } from '@/pages/UpdatesPage'
 import { connection } from '@/server/connection'
@@ -57,6 +58,14 @@ const router = createHashRouter([
           { path: ':id', element: <ExtensionPage /> },
           { path: ':id/about', element: <AboutPage /> },
           { path: ':id/log', element: <LogPage /> }
+        ]
+      },
+      {
+        path: 'data',
+        errorElement: <ErrorPage />,
+        children: [
+          { index: true, element: <DataPage /> },
+          { path: '*', element: <DataPage /> }
         ]
       },
       {

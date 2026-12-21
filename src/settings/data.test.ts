@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { groupTitle, move, pathName, prioritiesToServer, timeoutsToServer } from './data'
+import { pathName } from '@/lib/names'
+import { groupTitle, move, prioritiesToServer, timeoutsToServer } from './data'
 
 describe('pathName', () => {
   it('turns the last part of a path into words', () => {

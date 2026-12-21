@@ -13,3 +13,6 @@ playwright-report/
 docs/research/screenshots/mfd/
 docs/research/screenshots/platforms/
 *.tsbuildinfo
+
+# Worktrees that agents work in.
+.claude/worktrees/

@@ -12,7 +12,7 @@ interface Destination {
 /** The main menu. See docs/structure.md. */
 export const NAVIGATION: Destination[] = [
   { label: 'Dashboard', icon: LayoutGrid, href: '/admin/#/webapps' },
-  { label: 'Data', icon: Database, href: '/admin/#/data/browser' },
+  { label: 'Data', icon: Database, to: '/data' },
   { label: 'Extensions', icon: Puzzle, to: '/extensions' },
   { label: 'Settings', icon: Settings, to: '/settings' }
 ]

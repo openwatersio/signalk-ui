@@ -1,0 +1,173 @@
+/** How the server says a value should be shown, from its unit preferences. The value itself is always in SI units. */
+export interface DisplayUnits {
+  category?: string
+  targetUnit?: string
+  formula?: string
+  symbol?: string
+  /** Such as "0.0" for one decimal place. */
+  displayFormat?: string
+}
+
+type Node =
+  | { kind: 'number'; value: number }
+  | { kind: 'value' }
+  | { kind: 'unary'; arg: Node }
+  | { kind: 'binary'; op: string; left: Node; right: Node }
+  | { kind: 'call'; name: string; arg: Node }
+
+const FUNCTIONS: Record<string, (x: number) => number> = { exp: Math.exp, log: Math.log, log10: Math.log10 }
+const MAX_LENGTH = 256
+
+/**
+ * Reads a formula the way the server allows them: numbers, `value`, + - * / ^, brackets, and exp, log and log10. Anything
+ * else is refused rather than run, because preferences can hold formulas anyone with access wrote.
+ */
+export function parseFormula(formula: string): Node | null {
+  if (formula.length > MAX_LENGTH) return null
+  const tokens = formula.match(/\d+\.?\d*(?:e[+-]?\d+)?|\.\d+(?:e[+-]?\d+)?|[a-z_][a-z0-9_]*|[-+*/^()]|\S/gi) ?? []
+  let at = 0
+  const peek = () => tokens[at]
+  const take = () => tokens[at++]
+
+  // Lowest to highest: + -, then * /, then unary minus, then ^ (right to left), then atoms.
+  function sum(): Node {
+    let left = product()
+    while (peek() === '+' || peek() === '-') left = { kind: 'binary', op: take()!, left, right: product() }
+    return left
+  }
+  function product(): Node {
+    let left = unary()
+    while (peek() === '*' || peek() === '/') left = { kind: 'binary', op: take()!, left, right: unary() }
+    return left
+  }
+  function unary(): Node {
+    if (peek() === '-') {
+      take()
+      return { kind: 'unary', arg: unary() }
+    }
+    if (peek() === '+') take()
+    return power()
+  }
+  function power(): Node {
+    const base = atom()
+    if (peek() !== '^') return base
+    take()
+    return { kind: 'binary', op: '^', left: base, right: unary() }
+  }
+  function atom(): Node {
+    const token = take()
+    if (token === undefined) throw new Error('Unexpected end')
+    if (token === '(') {
+      const inner = sum()
+      if (take() !== ')') throw new Error('Missing )')
+      return inner
+    }
+    if (/^[\d.]/.test(token)) return { kind: 'number', value: Number(token) }
+    if (token === 'value') return { kind: 'value' }
+    if (token in FUNCTIONS && peek() === '(') {
+      take()
+      const arg = sum()
+      if (take() !== ')') throw new Error('Missing )')
+      return { kind: 'call', name: token, arg }
+    }
+    throw new Error(`Not allowed: ${token}`)
+  }
+
+  try {
+    const node = sum()
+    return at === tokens.length ? node : null
+  } catch {
+    return null
+  }
+}
+
+function run(node: Node, value: number): number {
+  switch (node.kind) {
+    case 'number':
+      return node.value
+    case 'value':
+      return value
+    case 'unary':
+      return -run(node.arg, value)
+    case 'call':
+      return FUNCTIONS[node.name]!(run(node.arg, value))
+    case 'binary': {
+      const a = run(node.left, value)
+      const b = run(node.right, value)
+      if (node.op === '+') return a + b
+      if (node.op === '-') return a - b
+      if (node.op === '*') return a * b
+      if (node.op === '/') return a / b
+      return a ** b
+    }
+  }
+}
+
+const parsed = new Map<string, Node | null>()
+
+/** Converts an SI value for display, or gives nothing when the formula can't be used. */
+export function convert(value: number, formula: string): number | undefined {
+  if (!parsed.has(formula)) parsed.set(formula, parseFormula(formula))
+  const node = parsed.get(formula)
+  if (!node) return undefined
+  const result = run(node, value)
+  return Number.isFinite(result) ? result : undefined
+}
+
+const DURATION = /^formatDuration(\w+)\(\s*value\s*\)$/
+
+/** Seconds as the server's duration formats show them. */
+export function formatDuration(seconds: number, style: string): string {
+  const sign = seconds < 0 ? '-' : ''
+  let rest = Math.abs(seconds)
+  const ms = Math.round((rest % 1) * 1000)
+  rest = Math.floor(rest)
+  const d = Math.floor(rest / 86400)
+  const h = Math.floor((rest % 86400) / 3600)
+  const m = Math.floor((rest % 3600) / 60)
+  const s = rest % 60
+  const two = (n: number) => String(n).padStart(2, '0')
+  const millis = `.${String(ms).padStart(3, '0')}`
+  switch (style) {
+    case 'DHMS':
+      return `${sign}${d}d ${two(h)}:${two(m)}:${two(s)}`
+    case 'MS':
+      return `${sign}${two(Math.floor(rest / 60))}:${two(s)}`
+    case 'MSMillis':
+      return `${sign}${two(Math.floor(rest / 60))}:${two(s)}${millis}`
+    case 'HMSMillis':
+      return `${sign}${two(Math.floor(rest / 3600))}:${two(m)}:${two(s)}${millis}`
+    case 'Verbose':
+      return sign + ([d && `${d} d`, h && `${h} h`, m && `${m} min`, `${s} s`].filter(Boolean).join(' ') || '0 s')
+    case 'Compact':
+      return sign + (d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : m ? `${m}m ${s}s` : `${s}s`)
+    default:
+      return `${sign}${two(Math.floor(rest / 3600))}:${two(m)}:${two(s)}`
+  }
+}
+
+const decimalsOf = (format?: string) => {
+  const match = format?.match(/\.(0+)/)
+  return match ? match[1]!.length : format ? 0 : undefined
+}
+
+/** A number in the units the server's preferences ask for, or in SI units when they can't be used. */
+export function formatNumber(value: number, display?: DisplayUnits, siUnits?: string): string {
+  const duration = display?.formula?.match(DURATION)
+  if (duration) return formatDuration(value, duration[1]!)
+  const converted = display?.formula ? convert(value, display.formula) : undefined
+  if (converted !== undefined) {
+    const decimals = decimalsOf(display?.displayFormat) ?? defaultDecimals(converted)
+    return withUnit(converted.toFixed(decimals), display?.symbol)
+  }
+  return withUnit(String(Number(value.toPrecision(6))), siUnits)
+}
+
+const defaultDecimals = (n: number) => (Math.abs(n) >= 100 ? 0 : Math.abs(n) >= 10 ? 1 : 2)
+
+const withUnit = (text: string, unit?: string) =>
+  !unit
+    ? text
+    : unit === '°' || unit === 'deg' || unit === '%'
+      ? `${text}${unit === 'deg' ? '°' : unit}`
+      : `${text} ${unit}`
