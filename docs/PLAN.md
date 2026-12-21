@@ -23,6 +23,74 @@ Nothing is published until it covers most of the stock admin UI: the "must" rows
 
 Stages 2 and 3 are outlines. What testers say about each stage shapes the next.
 
+## Where it stands
+
+Extensions and most of Settings are built. Data is in progress. Testers run it from the repository against their own server.
+
+### By area
+
+| Area | Built | Still to do |
+| --- | --- | --- |
+| **Extensions** | The installed list, each extension's page with its settings, status, log and about, on and off, the catalog by category, install, update, uninstall, and plugins' own settings screens in a frame | Plugins' settings screens that need React 16 link to the stock UI |
+| **Settings** | Boat, GPS antennas, users, devices, access requests, security and the first admin, connections with their health, source priority, data timeouts, server options, server update, logs with debug switches, data logs, backups and restore | NMEA 2000 devices, Bluetooth, single sign-on settings, history provider, developer tools, and a list of every alert under Settings > Data |
+| **Data** | Browsing by path in columns, search, live values in the preferred units, sources for each value, timed-out values, a value's settings (names, units, gauge range, updates, timeout), and alarm limits with how each one alerts | Browsing by source, renaming sources, unit preferences, other vessels |
+| **Notifications** | A bell on every page, with extension updates, a Signal K update and access requests | Data alarms, and the open question of how they share the space with housekeeping |
+| **Dashboard** | A link to the stock UI's web apps page | The app list, then a Dashboard people can customize |
+| **Search** | Search within Data | Search across the whole app. See [structure.md](structure.md#search) |
+| **Restart** | A restart notice in the title area, shared by every change that needs one, and a Restart button for admins | The notice is forgotten when the page reloads, and nothing tests a full restart end to end |
+
+### Data, in order
+
+1. **Browse by source:** connections, then the devices behind them, then their values. Renaming a source, which the server keeps in `/signalk/v1/api/sources`.
+2. **Unit preferences:** the server's presets, a default for the boat, each user's own, and custom conversions.
+3. **Other vessels:** browsing what AIS and other boats report, the same way as your own.
+
+### Parity
+
+The [parity table](research/01-admin-ui.md#parity), row by row. Nothing is published until every "must" is done.
+
+| Feature | Level | State |
+| --- | --- | --- |
+| Sign in, sign out, anonymous read-only | must | Done |
+| Enable security, create first admin | must | Done |
+| Users, devices, access requests | must | Done. Access requests also arrive in Notifications |
+| Connections: list, add, edit, disable, delete | must | Done |
+| Connection health and errors | must | Done, in the connection list |
+| Store: search, install, update, remove | must | Done |
+| Plugin configuration from JSON Schema | must | Done |
+| Plugin-supplied configuration panels | must | Done for React 19. Older ones link to the stock UI |
+| Opening all existing webapps | must | Links to the stock UI |
+| Data Browser | must | Done by path. Browsing by source is next |
+| Restart and restart-required state | must | Done, with the limits under Restart above |
+| Vessel identity and dimensions | must | Done |
+| Units | must | Each value's unit can be set. Preferences and presets are not built |
+| Priorities | must | Done |
+| Logs with debug switches | must | Done |
+| Notifications and alarms | must | Updates and access requests only. No data alarms |
+| NMEA 2000 devices and instance conflicts | should | Not started |
+| Metadata and zones | should | Done, as a value's settings and its alarm limits |
+| Backup and restore | should | Done |
+| Server update | should | Done |
+| GNSS antenna positions | should | Done |
+| BLE gateways and devices | should | Not started |
+| Embedded webapps and addons | should | Not started |
+| Webapp ordering | should | Not started |
+| OIDC | should | Signing in works. Its settings are in the stock UI |
+| Default history provider | should | Not started |
+| Data log download | should | Done |
+| Path Reference, OpenApi, AsyncApi, Documentation | should | Not started |
+
+Browsing other vessels isn't a row in the table, but the stock Data Browser has it, so it's needed too.
+
+### Known limitations
+
+- **Alert methods belong to a level, not a limit.** Signal K stores Sound and On screen for each level of a value. Two limits at the same level share them, and the limit's page says so.
+- **A timeout from Signal K's schema shows as "A set time"**, because the UI can't tell it apart from one an admin set.
+- **No warnings that data is old.** A value shows as timed out only when the server says so, using the timeout set for that path. A general rule for how old is too old needs a policy first, and Signal K is still discussing one.
+- **The server shows up as an extension** in the installed list.
+- **A user or connection named "new"** can't be opened, because `new` is the address for adding one.
+- **The More menu's Restart** doesn't first check that the server can restart itself.
+
 ## Stage 1: Extensions
 
 Today, installing, setting up and turning on one plugin takes about nine steps over three or four pages. Here it happens in one place, and each extension has one page for its settings, status, updates and log.

@@ -15,7 +15,7 @@ This document covers the second: what the sections are, what they're called, and
 
 - **Dashboard**: the landing page for everyday users
 - **Data**: the home for the boat's data
-  - Browse by data, in a tree
+  - Browse by path, in columns that drill down
   - Browse by source: connections and the equipment behind them
 - **Extensions** (admins): what's installed, and a place to add more
 - **Settings** (admins)
@@ -31,6 +31,7 @@ This document covers the second: what the sections are, what they're called, and
 
 - **Notifications**: everything that needs attention or action. A bell at the top right of every page, with a dot when something is waiting
 - **Current user**: preferences (including units), help, sign in and sign out. Top right on desktop, in the menu on mobile
+- **Search**: one search for the whole app. See [Search](#search)
 
 ## Dashboard
 
@@ -43,6 +44,15 @@ A richer interface to the boat's data. Normal users can browse it when they're l
 **A piece of data** opens into a richer view of it. Admins can set its metadata, alerts and source priority there. Any sensor offsets that affect it are visible, with a context menu link for admins to edit them in Settings. The raw JSON is available but isn't the default.
 
 **Sources** is one interface for connections and the boat's equipment, whatever they connect through. Maybe you can filter it by protocol (NMEA, Bluetooth and so on). From a connection you can view its status and browse the data coming through it. Admins can add a new connection, and turn Bluetooth on or off.
+
+## Search
+
+One search for the whole app: data paths, Settings pages, installed extensions and the catalog, and later web apps. It replaces the search on the Data page.
+
+- **Wide screens:** a search field in the bar at the top of every page.
+- **Phone:** the main menu as a floating bar of tabs at the bottom, with a round search button beside it, as in iOS apps.
+
+It comes after the rest of the stock UI is covered. It might arrive with the Dashboard, as part of an app launcher. That's undecided.
 
 ## Extensions
 
@@ -122,7 +132,7 @@ A check on the outline. Each should have one obvious answer.
 ## Open questions
 
 1. **Names.** "Extensions" is probable. "Sources" is a working name.
-2. **How do you see how old a value is?** The stock UI uses a fading color. The pattern has to separate "hasn't changed lately" from "should have updated by now".
+2. **How do you see how old a value is?** The stock UI uses a fading color. The pattern has to separate "hasn't changed lately" from "should have updated by now". For now a value shows as timed out only when the server says so, using the timeout set for that path. Anything more waits for a policy, which Signal K is still discussing.
 3. **How do boat alarms and housekeeping share Notifications?** A dragging anchor and an available update are very different.
 4. **Is there a "status" widget**, and where does it live?
 5. **What do admins land on?** The Dashboard is the landing page for everyday users.
