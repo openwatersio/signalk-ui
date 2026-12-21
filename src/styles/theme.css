@@ -10,6 +10,24 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  /* Two movements at different speeds, so the pair never quite repeats. */
+  --animate-wiggle: wiggle-turn 0.13s ease-in-out infinite alternate, wiggle-shift 0.17s ease-in-out infinite alternate;
+  @keyframes wiggle-turn {
+    from {
+      rotate: -1.4deg;
+    }
+    to {
+      rotate: 1.4deg;
+    }
+  }
+  @keyframes wiggle-shift {
+    from {
+      translate: -0.5px 0.5px;
+    }
+    to {
+      translate: 0.5px -0.5px;
+    }
+  }
   --font-heading: var(--font-sans);
   --font-sans: 'Geist Variable', system-ui, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);

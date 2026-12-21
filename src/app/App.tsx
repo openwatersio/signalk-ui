@@ -1,11 +1,13 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect } from 'react'
 import { QueryCache, QueryClientProvider, useQueryClient } from '@tanstack/react-query'
-import { createHashRouter, Navigate, RouterProvider } from 'react-router'
+import { createHashRouter, Navigate, Outlet, RouterProvider, useLocation } from 'react-router'
 import { Toaster } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Loading, Message } from '@/components/Message'
 import { AddPage, AllPage, CategoryPage } from '@/pages/AddPage'
 import { AboutPage } from '@/pages/AboutPage'
+import { AppPage } from '@/pages/AppPage'
+import { DashboardPage } from '@/pages/DashboardPage'
 import { ExtensionPage } from '@/pages/ExtensionPage'
 import { ExtensionsPage } from '@/pages/ExtensionsPage'
 import { LogPage } from '@/pages/LogPage'
@@ -27,7 +29,7 @@ import { NewUserPage, UserPage, UsersPage } from '@/pages/UsersPage'
 import { UpdatesPage } from '@/pages/UpdatesPage'
 import { connection } from '@/server/connection'
 import { ServerError } from '@/server/http'
-import { createQueryClient, queries, useLogin, useSignOut } from '@/server/queries'
+import { createQueryClient, queries, useIsAdmin, useLogin, useSignOut } from '@/server/queries'
 import { ErrorPage } from './ErrorPage'
 import { RestartProvider } from './Restart'
 import { Shell } from './Shell'
@@ -46,9 +48,12 @@ const router = createHashRouter([
     element: <Shell />,
     errorElement: <ErrorPage />,
     children: [
+      // An error on a page leaves the menu working.
+      { index: true, element: <DashboardPage />, errorElement: <ErrorPage /> },
+      { path: 'apps/:id', element: <AppPage />, errorElement: <ErrorPage /> },
       {
         path: 'extensions',
-        // An error on a page leaves the menu working.
+        element: <AdminsOnly />,
         errorElement: <ErrorPage />,
         children: [
           { index: true, element: <ExtensionsPage /> },
@@ -71,6 +76,7 @@ const router = createHashRouter([
       },
       {
         path: 'settings',
+        element: <AdminsOnly />,
         errorElement: <ErrorPage />,
         children: [
           { index: true, element: <SettingsPage /> },
@@ -96,20 +102,16 @@ const router = createHashRouter([
           { path: 'connections/:id/devices/:device', element: <SourcePage /> }
         ]
       },
-      { path: '*', element: <Navigate to="/extensions" replace /> }
+      { path: '*', element: <Navigate to="/" replace /> }
     ]
-  }
+  },
+  { path: 'sign-in', element: <SignInPage /> }
 ])
 
 export function App() {
   return (
     <QueryClientProvider client={client}>
-      <AdminsOnly>
-        <LiveConnection />
-        <RestartProvider>
-          <RouterProvider router={router} />
-        </RestartProvider>
-      </AdminsOnly>
+      <Reachable />
       <Toaster
         position="top-center"
         toastOptions={{
@@ -127,10 +129,9 @@ function LiveConnection() {
   return null
 }
 
-/** Extensions is for admins. With security off, everyone is one. */
-function AdminsOnly({ children }: { children: ReactNode }) {
+/** Waits to learn who is here, and asks them to sign in when the boat shows nothing to strangers. */
+function Reachable() {
   const { data: login, isError, refetch } = useLogin()
-  const signOut = useSignOut()
   if (!login) {
     if (!isError) return <Loading />
     return (
@@ -139,17 +140,50 @@ function AdminsOnly({ children }: { children: ReactNode }) {
       </Message>
     )
   }
-  if (!login.authenticationRequired || login.userLevel === 'admin') return children
-  if (login.status !== 'loggedIn') return <SignIn />
+  if (login.authenticationRequired && login.status !== 'loggedIn' && !login.readOnlyAccess) return <SignIn />
+  return (
+    // The server decides what a connection may see when it opens, so a new one follows every change of user.
+    <Session key={`${login.status} ${login.username}`} />
+  )
+}
+
+function Session() {
+  return (
+    <>
+      <LiveConnection />
+      <RestartProvider>
+        <RouterProvider router={router} />
+      </RestartProvider>
+    </>
+  )
+}
+
+/** For someone browsing without an account who wants to sign in. */
+function SignInPage() {
+  const { data: login } = useLogin()
+  // Set by a page that needed an admin, so signing in carries on to it.
+  const { from } = (useLocation().state ?? {}) as { from?: string }
+  return login?.authenticationRequired && login.status !== 'loggedIn' ? (
+    <SignIn />
+  ) : (
+    <Navigate to={from ?? '/'} replace />
+  )
+}
+
+/** Extensions and Settings are for admins. */
+function AdminsOnly() {
+  const { data: login } = useLogin()
+  const isAdmin = useIsAdmin()
+  const signOut = useSignOut()
+  const { pathname } = useLocation()
+  if (isAdmin) return <Outlet />
+  if (login?.status !== 'loggedIn') return <Navigate to="/sign-in" state={{ from: pathname }} replace />
   return (
     <Message
       title="This part is for admins"
       action={<Button onClick={() => signOut.mutate()}>Sign in as someone else</Button>}
     >
-      You’re signed in as {login.username}, who can’t manage extensions.{' '}
-      <a className="text-primary" href="/admin/#/webapps">
-        See the boat’s apps
-      </a>
+      You’re signed in as {login.username}, who can’t change how the boat is set up.
     </Message>
   )
 }

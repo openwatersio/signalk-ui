@@ -58,6 +58,13 @@ export function SignIn() {
             )}
           </form>
         </Card>
+        {login?.readOnlyAccess && (
+          <p className="mt-5 text-center">
+            <a className="text-primary" href="#/">
+              Not now
+            </a>
+          </p>
+        )}
       </div>
     </main>
   )

@@ -6,11 +6,13 @@ interface SearchFieldProps {
   label: string
   value: string
   onChange: (value: string) => void
+  /** Enter does this, such as opening the first result, in place of putting the keyboard away. */
+  onEnter?: () => void
   /** Something else narrowing the search, shown in the field with a way to remove it. */
   chip?: { label: string; onRemove: () => void } | false
 }
 
-export function SearchField({ label, value, onChange, chip }: SearchFieldProps) {
+export function SearchField({ label, value, onChange, onEnter, chip }: SearchFieldProps) {
   const input = useRef<HTMLInputElement>(null)
   // Backspace in an empty field picks the chip, and again removes it, like a tag in a mail's To field.
   const [isChipPicked, setIsChipPicked] = useState(false)
@@ -62,7 +64,7 @@ export function SearchField({ label, value, onChange, chip }: SearchFieldProps) 
           }
           setIsChipPicked(false)
           // Enter puts the on-screen keyboard away. Results are already showing.
-          if (event.key === 'Enter') event.currentTarget.blur()
+          if (event.key === 'Enter') (onEnter ?? (() => event.currentTarget.blur()))()
           if (event.key === 'Escape') onChange('')
         }}
       />

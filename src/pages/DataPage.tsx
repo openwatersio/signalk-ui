@@ -44,6 +44,7 @@ import { useBoatData, useNow } from '@/data/useBoatData'
 import { devicePath, SourceFilter, useConnectionName, useSourceName } from '@/pages/SourcePage'
 import { LimitEditor } from '@/pages/LimitEditor'
 import { ValueSettings } from '@/pages/ValueSettings'
+import { useIsAdmin } from '@/server/queries'
 import { SAVED } from '@/settings/saved'
 import { Disclosure } from '@/settings/Disclosure'
 
@@ -138,7 +139,9 @@ export function DataPage() {
   const limitParam = search.get('limit')
   const limit =
     limitParam === 'new' ? 'new' : limitParam !== null && /^\d+$/.test(limitParam) ? Number(limitParam) : undefined
-  const isEditing = (search.has('edit') || limit !== undefined) && !!item
+  // A value's settings and limits are an admin's, and the server refuses anyone else.
+  const isAdmin = useIsAdmin()
+  const isEditing = isAdmin && (search.has('edit') || limit !== undefined) && !!item
   const navigate = useNavigate()
   const strip = useFollow(trail.map((c) => `${c.kind}:${c.path}`).join(' '), isPending)
 
@@ -376,6 +379,7 @@ interface ItemDetailProps {
 function ItemDetail({ item, all, query, isPending, named, editTo, limitTo }: ItemDetailProps) {
   const sourceName = useSourceName()
   const connectionName = useConnectionName()
+  const isAdmin = useIsAdmin()
   const now = useNow(1000)
   if (!item)
     return isPending ? (
@@ -400,7 +404,7 @@ function ItemDetail({ item, all, query, isPending, named, editTo, limitTo }: Ite
         {item.timedOut && <p className="mt-1 text-destructive">Timed out · last heard {ago(heardAt(item), now)}</p>}
         {item.meta?.description && <p className="mt-3 text-muted-foreground">{item.meta.description}</p>}
       </Card>
-      {(typeof item.value === 'number' || !!zones.length) && (
+      {((isAdmin && typeof item.value === 'number') || !!zones.length) && (
         <Section title="Alarm limits">
           <Card>
             {zones.map((zone, i) => {
@@ -408,22 +412,24 @@ function ItemDetail({ item, all, query, isPending, named, editTo, limitTo }: Ite
               return (
                 <Row
                   key={i}
-                  to={limitTo(i)}
+                  to={isAdmin ? limitTo(i) : undefined}
                   title={zone.message || level || 'Limit'}
                   line={zone.message ? level : undefined}
                   end={`${zone.lower === undefined || zone.lower === null ? '' : formatValue(zone.lower, item.meta)} – ${zone.upper === undefined || zone.upper === null ? '' : formatValue(zone.upper, item.meta)}`}
                 />
               )
             })}
-            <Row
-              to={limitTo('new')}
-              title={
-                <span className="flex items-center gap-2 text-primary">
-                  <Plus className="size-5" />
-                  Add a limit
-                </span>
-              }
-            />
+            {isAdmin && (
+              <Row
+                to={limitTo('new')}
+                title={
+                  <span className="flex items-center gap-2 text-primary">
+                    <Plus className="size-5" />
+                    Add a limit
+                  </span>
+                }
+              />
+            )}
           </Card>
         </Section>
       )}
@@ -460,7 +466,7 @@ function ItemDetail({ item, all, query, isPending, named, editTo, limitTo }: Ite
                 }
               />
             ))}
-            {sources.length > 1 && <Row to="/settings/priority" title="Source priority" />}
+            {isAdmin && sources.length > 1 && <Row to="/settings/priority" title="Source priority" />}
             {others > 0 && (
               <Row
                 to={dataPath(item.path, query)}
@@ -473,7 +479,7 @@ function ItemDetail({ item, all, query, isPending, named, editTo, limitTo }: Ite
       )}
       <Section>
         <Card>
-          <Row to={editTo} title="Settings" />
+          {isAdmin && <Row to={editTo} title="Settings" />}
           <Disclosure title="Raw data">
             <pre className="overflow-auto px-4 py-3 font-mono text-[13px] leading-relaxed">
               {JSON.stringify(

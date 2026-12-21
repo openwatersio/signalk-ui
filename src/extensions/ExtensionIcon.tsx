@@ -30,7 +30,13 @@ export const CATEGORY_ICONS: LucideIcon[] = [
 ]
 
 /** The extension's own icon, or its category's when it has none or it won't load. */
-export function ExtensionIcon({ extension, size = 44 }: { extension: Extension; size?: number }) {
+export function ExtensionIcon({
+  extension,
+  size = 44
+}: {
+  extension: Pick<Extension, 'icon' | 'category'>
+  size?: number
+}) {
   const [failed, setFailed] = useState<string>()
   const [needsTile, setNeedsTile] = useState(false)
   const box = { width: size, height: size, borderRadius: size * 0.22 }

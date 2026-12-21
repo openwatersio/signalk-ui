@@ -1,4 +1,5 @@
-import { CircleHelp, LogOut, MonitorCog, User } from 'lucide-react'
+import { CircleHelp, LogIn, LogOut, MonitorCog, User } from 'lucide-react'
+import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -11,19 +12,22 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
-import { useLogin, useSignOut } from '@/server/queries'
+import { useIsAdmin, useLogin, useSignOut } from '@/server/queries'
 import { setTheme, THEMES, useTheme, type Theme } from './theme'
 
-export function AccountMenu() {
+/** `beside` is for the main menu, where it opens toward the page. */
+export function AccountMenu({ beside }: { beside?: boolean }) {
   const { data: login } = useLogin()
   const signOut = useSignOut()
   const theme = useTheme()
+  const isAdmin = useIsAdmin()
+  const canSignIn = login?.authenticationRequired && login.status !== 'loggedIn'
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="raised" size="icon" aria-label="Account and appearance" />}>
         <User />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent align="end" side={beside ? 'right' : 'bottom'}>
         {login?.username && (
           <DropdownMenuGroup>
             <DropdownMenuLabel className="truncate px-3 py-2 text-base text-foreground">
@@ -46,9 +50,16 @@ export function AccountMenu() {
         <DropdownMenuItem render={<a href="/documentation/" target="_blank" rel="noreferrer" />}>
           <CircleHelp /> Help
         </DropdownMenuItem>
-        <DropdownMenuItem render={<a href="/admin/" />}>
-          <MonitorCog /> Standard admin UI
-        </DropdownMenuItem>
+        {isAdmin && (
+          <DropdownMenuItem render={<a href="/admin/" />}>
+            <MonitorCog /> Standard admin UI
+          </DropdownMenuItem>
+        )}
+        {canSignIn && (
+          <DropdownMenuItem render={<Link to="/sign-in" />}>
+            <LogIn /> Sign in
+          </DropdownMenuItem>
+        )}
         {login?.status === 'loggedIn' && (
           <DropdownMenuItem onClick={() => signOut.mutate()}>
             <LogOut /> Sign out

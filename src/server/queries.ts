@@ -1,5 +1,13 @@
 import type { SourcesTree } from '@/data/sources'
-import { QueryClient, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  QueryClient,
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryKey,
+  type UseQueryOptions
+} from '@tanstack/react-query'
 import { packagePath, request, ServerError } from './http'
 import type {
   AccessRequest,
@@ -166,6 +174,16 @@ export const queries = {
       queryFn: () =>
         request<{ category?: string }>(`/signalk/v1/unitpreferences/default-category/${encodeURIComponent(path)}`)
     }),
+  /**
+   * What this UI keeps on the server: one copy for the person signed in, and one for the whole boat. Empty until
+   * something is saved. `who` keeps one person's copy from being shown to, or saved for, the next.
+   */
+  appData: (scope: AppDataScope, who?: string) =>
+    queryOptions({
+      queryKey: ['appData', scope, who],
+      retry: false,
+      queryFn: () => request<Record<string, unknown>>(appData(scope))
+    }),
   webapps: queryOptions({ queryKey: ['webapps'], queryFn: () => request<Webapp[]>('/skServer/webapps') }),
   store: queryOptions({
     queryKey: ['store'],
@@ -196,7 +214,32 @@ export const queries = {
   statuses: queryOptions({ queryKey: ['statuses'], queryFn: (): Status[] => [], staleTime: Infinity, enabled: false })
 }
 
+export type AppDataScope = 'user' | 'global'
+// The server only has this with security on. People who can write save their own, and admins save the boat's.
+const appData = (scope: AppDataScope) => `/signalk/v1/applicationData/${scope}/signalk-ui/1.0.0`
+
+/** Replaces one part, such as `dashboard/pages`, and leaves the others as they are. */
+export const saveAppData = (scope: AppDataScope, part: string, value: unknown) =>
+  request(`${appData(scope)}/${part}`, { method: 'POST', body: value })
+
 export const useLogin = () => useQuery(queries.login)
+
+/** With security off, everyone is an admin. */
+export function useIsAdmin() {
+  const { data: login } = useLogin()
+  return !!login && (!login.authenticationRequired || login.userLevel === 'admin')
+}
+
+/**
+ * A query the server answers for admins alone, such as extensions, connections and the names given to sources. Anyone
+ * else gets no data and makes no request, so pages they can open fall back to what the boat's data says.
+ */
+export function useAdminQuery<T, K extends QueryKey>(options: UseQueryOptions<T, Error, T, K>) {
+  const isAdmin = useIsAdmin()
+  const query = useQuery({ ...options, enabled: isAdmin })
+  // What an admin loaded stays cached under the same key, and isn't for whoever uses this browser next.
+  return { data: isAdmin ? query.data : undefined }
+}
 
 /* Changing */
 
