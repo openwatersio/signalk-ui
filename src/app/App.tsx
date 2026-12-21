@@ -12,6 +12,7 @@ import { ExtensionPage } from '@/pages/ExtensionPage'
 import { ExtensionsPage } from '@/pages/ExtensionsPage'
 import { HistoryPage } from '@/pages/HistoryPage'
 import { LogPage } from '@/pages/LogPage'
+import { VersionsPage } from '@/pages/VersionsPage'
 import { AntennasPage } from '@/pages/AntennasPage'
 import { BoatPage } from '@/pages/BoatPage'
 import { SettingsPage } from '@/pages/SettingsPage'
@@ -64,6 +65,7 @@ const router = createHashRouter([
           { path: 'updates', element: <UpdatesPage /> },
           { path: ':id', element: <ExtensionPage /> },
           { path: ':id/about', element: <AboutPage /> },
+          { path: ':id/versions', element: <VersionsPage /> },
           { path: ':id/log', element: <LogPage /> }
         ]
       },

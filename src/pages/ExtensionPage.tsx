@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react'
-import { CircleArrowUp, ExternalLink, Trash2 } from 'lucide-react'
+import { useRef, useState, type ReactNode } from 'react'
+import { CircleArrowUp, Copy, Download, ExternalLink, History, Trash2 } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { Card, Row } from '@/components/Card'
@@ -16,7 +16,8 @@ import { ExtensionIcon } from '@/extensions/ExtensionIcon'
 import { addressOf } from '@/extensions/ExtensionList'
 import type { Change, Extension } from '@/extensions/model'
 import { useExtension } from '@/extensions/useExtensions'
-import { useInstall, queries, useUninstall } from '@/server/queries'
+import { alongWith, useInstallOf } from '@/extensions/useInstallOf'
+import { queries, useUninstall } from '@/server/queries'
 import { RestartButton, useCanRestart } from '@/app/Restart'
 import { PluginSettings } from '@/settings/PluginSettings'
 import { useTurnOn } from '@/settings/useTurnOn'
@@ -93,6 +94,8 @@ function MainAction({ extension: e }: { extension: Extension }) {
   const install = useInstallOf(e)
   const size = 'w-full px-7 @lg:w-auto'
   const canRestart = useCanRestart()
+  const [isAsking, setIsAsking] = useState(false)
+  const { comesAlong } = install
   if (e.change?.step === 'done') return canRestart ? <RestartButton label="Restart to finish" /> : null
   const version = e.installed ? e.installed.update : e.version
   // While it's happening, the button stays where it was pressed and says so.
@@ -111,24 +114,29 @@ function MainAction({ extension: e }: { extension: Extension }) {
         </Button>
       ) : (
         version && (
-          <Button className={size} disabled={install.isPending} onClick={() => install.start(version)}>
+          <Button
+            className={size}
+            disabled={install.isPending}
+            onClick={() => (comesAlong.length ? setIsAsking(true) : install.start(version))}
+          >
             {install.isPending && <Spinner className="text-current" />}
             {e.installed ? 'Update' : 'Install'}
           </Button>
         )
       )}
+      {version && (
+        <Confirm
+          open={isAsking}
+          title={`${e.installed ? 'Update' : 'Install'} ${e.name}?`}
+          action={e.installed ? 'Update' : 'Install'}
+          onClose={() => setIsAsking(false)}
+          onConfirm={() => install.start(version)}
+        >
+          {alongWith(comesAlong)}
+        </Confirm>
+      )}
     </div>
   )
-}
-
-/** Says so when the server refuses. What goes wrong later, while npm works, shows on the page. */
-function useInstallOf(e: Extension) {
-  const { mutateAsync, isPending } = useInstall()
-  const start = (version: string) =>
-    void mutateAsync({ name: e.id, version }).catch((error: Error) =>
-      toast.error(`Couldn’t ${e.installed ? 'update' : 'install'} ${e.name}`, { description: error.message })
-    )
-  return { start, isPending }
 }
 
 const CHANGES: Record<Change['kind'], { working: string; done: string; failed: string }> = {
@@ -148,28 +156,69 @@ const CHANGES: Record<Change['kind'], { working: string; done: string; failed: s
 function ChangeNotice({ extension, change }: { extension: Extension; change: Change }) {
   const words = CHANGES[change.kind]
   const canRestart = useCanRestart()
+  const isOver = change.step === 'failed' || change.step === 'done'
+  const log = useQuery({ ...queries.installLog(extension.id), enabled: isOver }).data
+  if (!isOver) return null
+  const details = log?.log && (
+    <InstallLog
+      name={extension.id}
+      log={log.log}
+      code={log.code}
+      label={change.step === 'failed' ? 'Show what went wrong' : 'Show the log'}
+    />
+  )
   if (change.step === 'failed')
     return (
       <Notice>
-        <span className="text-destructive">{words.failed}</span> <InstallLog id={extension.id} />
+        <span className="text-destructive">{words.failed}</span> {details}
       </Notice>
     )
-  // Otherwise the main button says what is happening, and then offers the restart.
-  if (change.step !== 'done' || canRestart) return null
+  // The main button offers the restart to those who can, so only the log is left to show them.
+  if (canRestart) return details ? <Notice>{details}</Notice> : null
   return (
     <Notice>
-      <span role="status">{words.done}</span>
+      <span role="status">{words.done}</span> {details}
     </Notice>
   )
 }
 
-function InstallLog({ id }: { id: string }) {
-  const { data } = useQuery(queries.installLog(id))
-  if (!data?.log) return null
+function InstallLog({ name, log, code, label }: { name: string; log: string; code?: number; label: string }) {
+  const text = useRef<HTMLPreElement>(null)
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(log)
+    } catch {
+      // Browsers only hand out the clipboard on https, which few boats have. Selecting the text still works.
+      const range = document.createRange()
+      range.selectNodeContents(text.current!)
+      getSelection()?.removeAllRanges()
+      getSelection()?.addRange(range)
+      if (!document.execCommand('copy')) return toast.error('Couldn’t copy. The log is selected, so copy it by hand.')
+    }
+    toast.success('Copied')
+  }
   return (
-    <details className="mt-2">
-      <summary className="min-h-8 cursor-pointer text-sm text-muted-foreground">Show what went wrong</summary>
-      <pre className="mt-2 max-h-64 overflow-auto rounded-lg bg-muted p-3 text-xs whitespace-pre-wrap">{data.log}</pre>
+    <details className="not-first:mt-2">
+      <summary className="min-h-8 cursor-pointer text-sm text-muted-foreground">{label}</summary>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        {code !== undefined && code !== null && (
+          <span className="basis-full text-sm text-muted-foreground">npm finished with code {code}</span>
+        )}
+        <Button variant="outline" size="sm" onClick={() => void copy()}>
+          <Copy /> Copy
+        </Button>
+        <ButtonLink
+          variant="outline"
+          size="sm"
+          href={`data:text/plain;charset=utf-8,${encodeURIComponent(log)}`}
+          download={`${name.replace(/[^\w.-]+/g, '-')}-install.log`}
+        >
+          <Download /> Download
+        </ButtonLink>
+      </div>
+      <pre ref={text} className="mt-2 max-h-64 overflow-auto rounded-lg bg-muted p-3 text-xs whitespace-pre-wrap">
+        {log}
+      </pre>
     </details>
   )
 }
@@ -251,12 +300,19 @@ function MenuItems({ extension: e, onUninstall }: { extension: Extension; onUnin
   const install = useInstallOf(e)
   const update = !e.change && e.installed?.update
   const canRemove = e.installed && !e.installed.bundled && e.change?.kind !== 'uninstall'
-  if (!e.website && !canRemove && !update) return null
+  // Not while the server holds this one where it is.
+  const canChoose = e.isListed && !e.installed?.blockedUpdate && e.change?.step !== 'working'
+  if (!e.website && !canRemove && !update && !canChoose) return null
   return (
     <>
       {update && (
         <DropdownMenuItem onClick={() => install.start(update)}>
           <CircleArrowUp /> Update to {update}
+        </DropdownMenuItem>
+      )}
+      {canChoose && (
+        <DropdownMenuItem render={<Link to={addressOf(e, 'versions')} />}>
+          <History /> Choose a version
         </DropdownMenuItem>
       )}
       {e.website && (

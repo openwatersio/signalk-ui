@@ -1,10 +1,13 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Card } from '@/components/Card'
+import { Card, Row } from '@/components/Card'
 import { Section } from '@/components/Page'
 import { Spinner } from '@/components/Message'
 import { queries } from '@/server/queries'
+import { ExtensionIcon } from './ExtensionIcon'
+import { addressOf } from './ExtensionList'
 import type { Extension } from './model'
+import { useExtensions } from './useExtensions'
 
 const Readme = lazy(() => import('./Readme'))
 
@@ -30,37 +33,68 @@ export function About({ extension: e }: { extension: Extension }) {
           )}
         </Section>
       </div>
-      <Section title="Details">
-        <Card className="divide-y">
-          {e.starts !== undefined && (
-            <Fact label="Installs and starts">
-              {e.starts ? 'Yes' : <span className="text-destructive">Problems found</span>}
-            </Fact>
-          )}
-          {e.author && <Fact label="Made by">{e.author}</Fact>}
-          {e.updated && (
-            <Fact label="Updated">{new Date(e.updated).toLocaleDateString(undefined, { dateStyle: 'long' })}</Fact>
-          )}
-          <Fact label="Version">{e.installed?.version ?? e.version}</Fact>
-          {e.installed?.blockedUpdate && (
-            <Fact label="Newest version">{e.installed.blockedUpdate}, but updates are turned off on this server</Fact>
-          )}
-          <Fact label="Package">{e.id}</Fact>
-          {website && (
-            <Fact label="Website">
-              <a
-                href={website}
-                target="_blank"
-                rel="noreferrer"
-                className="-my-2.5 inline-flex min-h-11 items-center font-medium text-primary"
-              >
-                {new URL(website).hostname.replace('www.', '')}
-              </a>
-            </Fact>
-          )}
-        </Card>
-      </Section>
+      <div>
+        <Section title="Details">
+          <Card className="divide-y">
+            {e.starts !== undefined && (
+              <Fact label="Installs and starts">
+                {e.starts ? 'Yes' : <span className="text-destructive">Problems found</span>}
+              </Fact>
+            )}
+            {e.author && <Fact label="Made by">{e.author}</Fact>}
+            {e.updated && (
+              <Fact label="Updated">{new Date(e.updated).toLocaleDateString(undefined, { dateStyle: 'long' })}</Fact>
+            )}
+            <Fact label="Version">{e.installed?.version ?? e.version}</Fact>
+            {e.installed?.blockedUpdate && (
+              <Fact label="Newest version">{e.installed.blockedUpdate}, but updates are turned off on this server</Fact>
+            )}
+            <Fact label="Package">{e.id}</Fact>
+            {website && (
+              <Fact label="Website">
+                <a
+                  href={website}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="-my-2.5 inline-flex min-h-11 items-center font-medium text-primary"
+                >
+                  {new URL(website).hostname.replace('www.', '')}
+                </a>
+              </Fact>
+            )}
+          </Card>
+        </Section>
+        <Others title="Needs" description="Installed along with it." ids={e.requires} />
+        <Others title="Works well with" ids={e.recommends} />
+      </div>
     </div>
+  )
+}
+
+/** Other extensions this one names. One the catalog doesn't know is only a name. */
+function Others({ title, description, ids }: { title: string; description?: string; ids: string[] }) {
+  const { all } = useExtensions()
+  if (!ids.length) return null
+  return (
+    <Section title={title} description={description}>
+      <Card>
+        {ids.map((id) => {
+          const other = all.find((e) => e.id === id)
+          return other ? (
+            <Row
+              key={id}
+              to={addressOf(other)}
+              media={<ExtensionIcon extension={other} />}
+              title={other.name}
+              line={other.line}
+              end={other.installed && 'Installed'}
+            />
+          ) : (
+            <Row key={id} title={id} />
+          )
+        })}
+      </Card>
+    </Section>
   )
 }
 

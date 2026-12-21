@@ -221,3 +221,111 @@ test('says when uninstalling is refused', async ({ page }) => {
   await expect(page.getByText('Couldn’t uninstall Added')).toBeVisible()
   await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
+
+test('goes back to an older version, after asking', async ({ page }) => {
+  const asked: { name: string; version: string }[] = []
+  await page.route('https://registry.npmjs.org/**', (route) =>
+    route.fulfill({
+      json: {
+        'dist-tags': { latest: '99.0.0', beta: '99.1.0-beta.1' },
+        versions: { '0.0.1': {}, '0.0.2': { deprecated: 'broken' }, '99.0.0': {}, '99.1.0-beta.1': {} }
+      }
+    })
+  )
+  await page.route('**/skServer/appstore/install-with-deps', async (route) => {
+    asked.push(route.request().postDataJSON())
+    await route.fulfill({ json: {} })
+  })
+  await page.goto('#/extensions/%40mxtommy%2Fkip')
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: 'Choose a version' }).click()
+  await expect(page.getByText('99.1.0-beta.1')).toBeVisible()
+  await expect(page.getByText('beta', { exact: true })).toBeVisible()
+  await expect(page.getByText('0.0.2')).toBeHidden()
+
+  await page.getByRole('button', { name: 'Install 0.0.1' }).click()
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog.getByText('Go back to KIP 0.0.1?')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Go back' }).click()
+  await expect(page).toHaveURL(/kip$/)
+  expect(asked).toEqual([{ name: '@mxtommy/kip', version: '0.0.1' }])
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+test('says when the versions can’t be loaded, or the server won’t change them', async ({ page }) => {
+  await page.route('https://registry.npmjs.org/**', (route) => route.abort())
+  await page.goto('#/extensions/%40mxtommy%2Fkip/versions')
+  await expect(page.getByText('Can’t load the versions')).toBeVisible()
+
+  await page.route('https://registry.npmjs.org/**', (route) => route.fulfill({ status: 404, json: {} }))
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByText('No versions to choose from')).toBeVisible()
+
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    const updates = [{ name: '@mxtommy/kip', version: '99.0.0', updateDisabled: true }]
+    await route.fulfill({ response, json: { ...(await response.json()), updates } })
+  })
+  await page.reload()
+  await expect(page.getByText('Updates are turned off')).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Install/ })).toHaveCount(0)
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+test('shows what npm said when an install fails', async ({ page }) => {
+  await page.routeWebSocket('**/signalk/v1/stream**', () => {})
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    const store = await response.json()
+    const installing = [{ name: '@mxtommy/kip', version: '99.0.0', installFailed: true }]
+    await route.fulfill({ response, json: { ...store, installing } })
+  })
+  await page.route('**/skServer/appstore/installLog/**', (route) =>
+    route.fulfill({ json: { name: '@mxtommy/kip', code: 1, log: 'npm ERR! no space left' } })
+  )
+  await page.goto('#/extensions/%40mxtommy%2Fkip')
+  await page.getByText('Show what went wrong').click()
+  await expect(page.getByText('npm finished with code 1')).toBeVisible()
+  await expect(page.getByText('npm ERR! no space left')).toBeVisible()
+  const download = page.waitForEvent('download')
+  await page.getByRole('link', { name: 'Download' }).click()
+  expect((await download).suggestedFilename()).toBe('-mxtommy-kip-install.log')
+  await page.getByRole('button', { name: 'Copy' }).click()
+  await expect(page.getByText('Copied')).toBeVisible()
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+test('says what an extension needs, and asks before installing it too', async ({ page }) => {
+  const asked: string[] = []
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    const store = await response.json()
+    // One of its own, so that what other tests install and remove can't change what this page shows.
+    const needy = {
+      name: 'signalk-needy',
+      version: '1.0.0',
+      requires: ['signalk-nowhere', '@mxtommy/kip'],
+      recommends: ['@mxtommy/kip']
+    }
+    const available = [...store.available, needy]
+    await route.fulfill({ response, json: { ...store, available } })
+  })
+  await page.route('**/skServer/appstore/install-with-deps', async (route) => {
+    asked.push(route.request().postDataJSON().name)
+    await route.fulfill({ json: {} })
+  })
+  await page.goto('#/extensions/signalk-needy')
+  const needs = page.locator('section', { has: page.getByRole('heading', { name: 'Needs' }) })
+  await expect(needs.getByText('signalk-nowhere')).toBeVisible()
+  await expect(needs.getByRole('link', { name: /^KIP.*Installed$/ })).toBeVisible()
+  const goesWith = page.locator('section', { has: page.getByRole('heading', { name: 'Works well with' }) })
+  await expect(goesWith.getByRole('link', { name: /^KIP/ })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Install' }).click()
+  const dialog = page.getByRole('alertdialog')
+  // What is already installed isn't installed again.
+  await expect(dialog.getByText('It needs signalk-nowhere, which is installed with it.')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Install' }).click()
+  await expect.poll(() => asked).toEqual(['signalk-needy'])
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})

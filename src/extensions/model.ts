@@ -23,6 +23,10 @@ export interface Extension {
   screenshots: string[]
   website?: string
   deprecated?: string | true
+  /** False for one the server's store doesn't list, such as one installed by hand. */
+  isListed: boolean
+  /** Other extensions it can't work without. Installing it installs them. */
+  requires: string[]
   recommends: string[]
   downloads: number
   stars: number
@@ -116,6 +120,8 @@ export function buildExtensions({ plugins = [], webapps = [], store, statuses = 
         screenshots: entry?.screenshots ?? [],
         website: entry?.githubUrl || entry?.npmUrl || undefined,
         deprecated: entry?.deprecated ? entry.deprecationMessage || true : undefined,
+        isListed: !!entry,
+        requires: entry?.requires ?? [],
         recommends: entry?.recommends ?? [],
         downloads: entry?.indicators?.rawMetrics?.downloadsPerWeek ?? 0,
         stars: entry?.indicators?.rawMetrics?.stars ?? 0,
