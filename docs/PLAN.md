@@ -59,7 +59,7 @@ Notifications comes after those. The stock UI has nothing like it, so it's where
 
 ## Stage 3: The boat
 
-The Dashboard starts as the app list and grows into something people can customize. KIP and Skip are a good guide to what people want: gauges, wind, batteries, tanks, switches, trends and night mode.
+The Dashboard starts as the app list and grows into something people can customize. Its milestones are in [dashboard.md](dashboard.md). KIP and Skip are a good guide to what people want: gauges, wind, batteries, tanks, switches, trends and night mode.
 
 Extensions can add to it. How they do that is open. Skip ([skip#744](https://github.com/halos-org/skip/issues/744)) and Plotter Extensions ([#2773](https://github.com/SignalK/signalk-server/pull/2773)) are working on related formats worth sharing.
 

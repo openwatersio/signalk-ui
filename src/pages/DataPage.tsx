@@ -45,7 +45,7 @@ import { useBoatData, useNow } from '@/data/useBoatData'
 import { ValueSettings } from '@/pages/ValueSettings'
 import { SAVED } from '@/settings/saved'
 import { Disclosure } from '@/settings/Disclosure'
-import { queries } from '@/server/queries'
+import { queries, useIsAdmin } from '@/server/queries'
 
 /**
  * Where a level or value's page is: each part of the path is a step in the address, so environment.wind.speedApparent is
@@ -116,7 +116,8 @@ export function DataPage() {
     ]
   }, [items, at, query, sideBySide])
   const item = at ? items.find((i) => i.path === at) : undefined
-  const isEditing = search.has('edit') && !!item
+  const isAdmin = useIsAdmin()
+  const isEditing = isAdmin && search.has('edit') && !!item
   const navigate = useNavigate()
   const strip = useFollow(trail.map(columnKey).join(' '), isPending)
 
@@ -321,7 +322,9 @@ interface ItemDetailProps {
 }
 
 function ItemDetail({ item, isPending, named, editTo }: ItemDetailProps) {
-  const aliases = useQuery(queries.sourceAliases).data ?? {}
+  // Names, priority and a value's settings are an admin's, and the server refuses anyone else.
+  const isAdmin = useIsAdmin()
+  const aliases = useQuery({ ...queries.sourceAliases, enabled: isAdmin }).data ?? {}
   const now = useNow(1000)
   if (!item)
     return isPending ? (
@@ -373,7 +376,7 @@ function ItemDetail({ item, isPending, named, editTo }: ItemDetailProps) {
                 }
               />
             ))}
-            {sources.length > 1 && <Row to="/settings/priority" title="Source priority" />}
+            {isAdmin && sources.length > 1 && <Row to="/settings/priority" title="Source priority" />}
           </Card>
         </Section>
       )}
@@ -397,9 +400,11 @@ function ItemDetail({ item, isPending, named, editTo }: ItemDetailProps) {
       <Section
         title="Details"
         action={
-          <ButtonLink to={editTo} variant="ghost" size="sm">
-            Edit
-          </ButtonLink>
+          isAdmin && (
+            <ButtonLink to={editTo} variant="ghost" size="sm">
+              Edit
+            </ButtonLink>
+          )
         }
       >
         <Card>

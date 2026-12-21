@@ -34,7 +34,7 @@ This document covers the second: what the sections are, what they're called, and
 
 ## Dashboard
 
-For now it could be the app list. Eventually it should be customizable. If it doesn't show every app, there has to be a way to get to the full list. How is open; maybe something like the Apps launcher on a Mac.
+For now it could be the app list. Eventually it should be customizable. If it doesn't show every app, there has to be a way to get to the full list. How is open; maybe something like the Apps launcher on a Mac. The plan for it is in [dashboard.md](dashboard.md).
 
 ## Data
 

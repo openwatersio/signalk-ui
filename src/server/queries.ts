@@ -195,6 +195,12 @@ export const queries = {
 
 export const useLogin = () => useQuery(queries.login)
 
+/** With security off, everyone is an admin. */
+export function useIsAdmin() {
+  const { data: login } = useLogin()
+  return !!login && (!login.authenticationRequired || login.userLevel === 'admin')
+}
+
 /* Changing */
 
 export function useSignIn() {

@@ -6,6 +6,7 @@ import { AccountMenu } from '@/app/AccountMenu'
 import { MoreMenu } from '@/app/MoreMenu'
 import { Notifications } from '@/app/Notifications'
 import { Button } from '@/components/ui/button'
+import { useIsAdmin } from '@/server/queries'
 
 interface PageProps {
   title?: string
@@ -35,6 +36,7 @@ export function Page({ title, heading, aside, back, backGoesUp, actions, menu, f
   const bar = useRef<HTMLDivElement>(null)
   const large = useRef<HTMLDivElement>(null)
   const isScrolledAway = useIsUnder(bar, large, title)
+  const isAdmin = useIsAdmin()
   return (
     <div className={cn('@container px-4 md:px-8', fill ? 'flex h-full flex-col' : 'pb-8')}>
       <div
@@ -55,7 +57,8 @@ export function Page({ title, heading, aside, back, backGoesUp, actions, menu, f
         <div className="flex flex-none items-center gap-2">
           {actions}
           <MoreMenu>{menu}</MoreMenu>
-          <Notifications />
+          {/* Everything it lists so far is an admin's to deal with. */}
+          {isAdmin && <Notifications />}
           <AccountMenu />
         </div>
       </div>

@@ -35,6 +35,7 @@ To work against another Signal K server, skip `npm run server`, copy [.env.examp
 | [src/components](src/components)             | Pages, cards, rows and other shared parts. [ui](src/components/ui) has the [shadcn](https://ui.shadcn.com) ones |
 | [src/app](src/app)                           | The menu, signing in and restarting                                                                             |
 | [src/pages](src/pages)                       | One file for each page                                                                                          |
+| [src/dashboard](src/dashboard)               | The apps on the Dashboard                                                                                       |
 | [src/extensions](src/extensions)             | What an extension is, plus search and categories                                                                |
 | [src/settings](src/settings)                 | The form made from a plugin's settings                                                                          |
 | [src/panel](src/panel)                       | The frame for plugins that bring their own settings screen                                                      |
@@ -49,7 +50,7 @@ They get React 19. A screen that only works with an older React shows a link to 
 
 ## Design
 
-The [plan](docs/PLAN.md) covers what comes next, [structure](docs/structure.md) says where things live, and [look](docs/look.md) and [browsing](docs/browsing.md) explain the design.
+The [plan](docs/PLAN.md) covers what comes next, [dashboard](docs/dashboard.md) covers the Dashboard, [structure](docs/structure.md) says where things live, and [look](docs/look.md) and [browsing](docs/browsing.md) explain the design.
 
 ## License
 

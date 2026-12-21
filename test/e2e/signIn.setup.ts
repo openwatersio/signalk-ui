@@ -10,7 +10,7 @@ setup('signs in, after a wrong password', async ({ page }) => {
   await expect(async () => {
     await page.getByLabel('Password').fill('admin')
     await page.getByRole('button', { name: 'Sign in' }).click()
-    await expect(page.getByRole('heading', { name: 'Extensions' })).toBeVisible({ timeout: 3000 })
+    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible({ timeout: 3000 })
   }).toPass()
   await page.context().storageState({ path: 'test-results/signed-in.json' })
 })

@@ -45,6 +45,9 @@ class Connection {
   start(client: QueryClient) {
     this.client = client
     this.state = 'connecting'
+    // What the last person could see isn't for the next one.
+    this.items = new Map()
+    this.data = []
     this.open()
     return () => {
       clearTimeout(this.retry)

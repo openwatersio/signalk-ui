@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test'
 const NOTIFICATIONS = /^Notifications(, \d+ waiting)?$/
 
 const PAGES = {
+  dashboard: '#/',
   list: '#/extensions',
   add: '#/extensions/add',
   updates: '#/extensions/updates',
