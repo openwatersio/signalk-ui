@@ -1,3 +1,4 @@
+import type { ClientRequest } from 'node:http'
 import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
@@ -6,6 +7,20 @@ import { defineConfig, loadEnv } from 'vite'
 export default defineConfig(({ command, mode }) => {
   const server = loadEnv(mode, process.cwd(), 'SIGNALK_').SIGNALK_URL || 'http://localhost:3000'
   const base = command === 'serve' ? '/ui/' : './'
+  // Browsers share cookies across every port on localhost, so previews of different servers would sign each other out.
+  // Each server's cookies get its own suffix on the way to the browser, and lose it on the way back.
+  const suffix = `__${new URL(server).host.replace(/[^A-Za-z0-9]/g, '_')}`
+  const ownCookie = (cookie: string) => cookie.replace(/^\s*([^=;\s]+)=/, `$1${suffix}=`)
+  const serverCookies = (req: ClientRequest) => {
+    const header = req.getHeader('cookie')
+    if (typeof header !== 'string') return
+    const kept = header
+      .split(/;\s*/)
+      .filter((pair) => pair.split('=')[0]!.endsWith(suffix))
+      .map((pair) => pair.replace(suffix, ''))
+    if (kept.length) req.setHeader('cookie', kept.join('; '))
+    else req.removeHeader('cookie')
+  }
   return {
     base,
     plugins: [react(), tailwindcss()],
@@ -30,11 +45,13 @@ export default defineConfig(({ command, mode }) => {
           ws: true,
           secure: false,
           configure(proxy) {
-            // A server on HTTPS marks its login cookie Secure, which the browser drops on http://localhost.
             proxy.on('proxyRes', (res) => {
               const cookies = res.headers['set-cookie']
-              if (cookies) res.headers['set-cookie'] = cookies.map((c) => c.replace(/;\s*secure/i, ''))
+              // A server on HTTPS marks its login cookie Secure, which the browser drops on http://localhost.
+              if (cookies) res.headers['set-cookie'] = cookies.map((c) => ownCookie(c.replace(/;\s*secure/i, '')))
             })
+            proxy.on('proxyReq', (req) => serverCookies(req))
+            proxy.on('proxyReqWs', (req) => serverCookies(req))
           }
         }
       }
