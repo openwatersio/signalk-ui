@@ -9,26 +9,30 @@ test('browses the boat’s data side by side, live', async ({ page }) => {
   const speed = page.getByRole('link', { name: /^Speed over ground/ })
   await expect(speed).toContainText(/\d kn/)
 
+  // Searching leaves only the levels with something that matches, and opens the way down to it.
   await page.getByLabel('Search the boat’s data').fill('below transducer')
-  await expect(page.getByRole('heading', { name: 'Environment' })).toBeVisible()
   await expect(speed).toHaveCount(0)
-  await page.getByRole('link', { name: /^Depth › Below transducer/ }).click()
+  await expect(page.getByRole('link', { name: /^Navigation/ })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /^Environment/ })).toHaveAttribute('aria-current', 'page')
+  await page.getByRole('link', { name: /^Depth/ }).click()
+  await page.getByRole('link', { name: /^Below transducer/ }).click()
+  await expect(page).toHaveURL(/#\/data\/environment\/depth\/belowTransducer\?q=below/)
 
   const value = page.getByRole('region', { name: 'Value', exact: true })
   await expect(value.getByText('Depth › Below transducer')).toBeVisible()
   await expect(value.getByText('Depth below Transducer', { exact: false })).toBeVisible()
   await expect(value.getByText('Instruments', { exact: true })).toBeVisible()
-  await expect(page.getByRole('link', { name: /^Depth › Below transducer/ })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('link', { name: /^Below transducer/ })).toHaveAttribute('aria-current', 'page')
   // The newest column slides into view, and the first one is still there to scroll back to.
   const top = page.getByRole('region', { name: 'Data', exact: true })
   await expect(top).not.toBeInViewport()
   await top.evaluate((column) => column.parentElement!.scrollTo({ left: 0 }))
   await expect(top).toBeInViewport()
-  // Back steps up a level too, back to the results.
+  // Back steps up a level too, still searching.
   await page.getByRole('button', { name: 'Back' }).click()
-  await expect(page).toHaveURL(/#\/data\?q=below/)
+  await expect(page).toHaveURL(/#\/data\/environment\/depth\?q=below/)
   await expect(page.getByRole('region', { name: 'Value', exact: true })).toHaveCount(0)
-  await page.getByRole('link', { name: /^Depth › Below transducer/ }).click()
+  await page.getByRole('link', { name: /^Below transducer/ }).click()
   // Only the columns scroll down, never the page.
   expect(await page.locator('main').evaluate((main) => main.scrollHeight <= main.clientHeight)).toBe(true)
   // New readings keep arriving, so "how long ago" stays recent.
@@ -99,37 +103,38 @@ test('changes a value’s name, and goes back to the default', async ({ page }) 
   await expect(page.getByRole('link', { name: /^Below transducer/ })).toBeVisible()
 })
 
-test('browses what one source reports, and renames it', async ({ page }) => {
-  await page.goto('#/data')
-  await page.getByRole('link', { name: /^nmea0183-sample-data/ }).click()
-  const devices = page.getByRole('region', { name: 'nmea0183-sample-data' })
-  await expect(devices.getByText(/updates a second/)).toBeVisible()
-  await devices.getByRole('link', { name: /^Instruments/ }).click()
-  const device = page.getByRole('region', { name: 'Instruments', exact: true })
-  await expect(device.getByText('nmea0183-sample-data.II')).toBeVisible()
-  // The sample's instruments send no position, which comes from its GPS.
-  await device.getByRole('link', { name: /^Navigation/ }).click()
+test('shows what one source sends, and names it in Settings', async ({ page }) => {
+  await page.goto('#/data/navigation')
+  await page.getByRole('button', { name: 'Show data from one source' }).click()
+  await page.getByRole('button', { name: 'Instruments' }).first().click()
+  await expect(page).toHaveURL(/#\/data\/navigation\?source=nmea0183-sample-data\.II/)
+  // The sample's instruments send speed, but its position comes from the GPS.
   await expect(page.getByRole('link', { name: /^Speed over ground/ })).toBeVisible()
   await expect(page.getByRole('link', { name: /^Position/ })).toHaveCount(0)
-  await page.getByRole('link', { name: /^Speed over ground/ }).click()
-  await expect(page).toHaveURL(/#\/data\/sources\/nmea0183-sample-data\/II\/navigation\/speedOverGround$/)
-  const value = page.getByRole('region', { name: 'Value', exact: true })
-  await expect(value.getByText(/\d kn/).first()).toBeVisible()
-  await page.getByRole('button', { name: 'Back' }).click()
-  await expect(page).toHaveURL(/II\/navigation$/)
+  // A search narrows it further, and removing the source keeps the search.
+  await page.getByLabel('Search the boat’s data').fill('ground')
+  await expect(page.getByRole('link', { name: /^Speed through water/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Stop showing only Instruments' }).click()
+  await expect(page).toHaveURL(/#\/data\/navigation\?q=ground$/)
 
-  // A name shows everywhere the source does, and clearing it goes back to what Signal K calls it.
-  await device.getByRole('link', { name: 'Settings', exact: true }).click()
-  await device.getByLabel('Name', { exact: true }).fill('Wind and speed')
+  // A value's sources lead to each device's page, where it gets its name.
+  await page.getByRole('link', { name: /^Speed over ground/ }).click()
+  const value = page.getByRole('region', { name: 'Value', exact: true })
+  await value.getByRole('link', { name: /^Instruments/ }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Instruments' })).toBeVisible()
+  await expect(page.getByText('nmea0183-sample-data.II')).toBeVisible()
+  await page.getByLabel('Name', { exact: true }).fill('Wind and speed')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText('Saved', { exact: true })).toBeVisible()
-  const renamed = page.getByRole('region', { name: 'Wind and speed', exact: true })
-  await expect(renamed.getByRole('link', { name: 'Settings', exact: true })).toBeVisible()
-  await expect(devices.getByRole('link', { name: /^Wind and speed/ })).toBeVisible()
-  await renamed.getByRole('link', { name: 'Settings', exact: true }).click()
-  await renamed.getByLabel('Name', { exact: true }).fill('')
+  await expect(page.getByRole('heading', { level: 1, name: 'Wind and speed' })).toBeVisible()
+  // Its connection lists it under the new name. Clearing it goes back to what Signal K calls it.
+  await page.getByRole('button', { name: 'Back' }).click()
+  await page.getByRole('link', { name: /^Wind and speed/ }).click()
+  await page.getByLabel('Name', { exact: true }).fill('')
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(device.getByRole('link', { name: 'Settings', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Instruments' })).toBeVisible()
+  await page.getByRole('link', { name: /^Data it sends/ }).click()
+  await expect(page).toHaveURL(/#\/data\?source=nmea0183-sample-data\.II$/)
 })
 
 test('asks before leaving unsaved settings', async ({ page }) => {
@@ -161,16 +166,17 @@ test.describe('on a phone', () => {
     await expect(page.getByLabel('Search the boat’s data')).toBeVisible()
   })
 
-  test('goes from a source to its devices to their data', async ({ page }) => {
+  test('keeps searching while going down a level at a time', async ({ page }) => {
     await page.goto('#/data')
-    await page.getByRole('link', { name: /^nmea0183-sample-data/ }).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'nmea0183-sample-data' })).toBeVisible()
-    await page.getByRole('link', { name: /^GPS/ }).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'GPS' })).toBeVisible()
-    await page.getByRole('button', { name: 'Back' }).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'nmea0183-sample-data' })).toBeVisible()
-    await page.getByRole('button', { name: 'Back' }).click()
-    await expect(page.getByLabel('Search the boat’s data')).toBeVisible()
+    await page.getByLabel('Search the boat’s data').fill('below transducer')
+    await page.getByRole('link', { name: /^Environment/ }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Environment' })).toBeVisible()
+    await expect(page.getByLabel('Search the boat’s data')).toHaveValue('below transducer')
+    await expect(page.getByRole('link', { name: /^Wind/ })).toHaveCount(0)
+    await page.getByRole('link', { name: /^Depth/ }).click()
+    await page.getByRole('button', { name: 'Clear search' }).click()
+    await expect(page.getByRole('link', { name: /^Below keel|^Below transducer/ }).first()).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Depth' })).toBeVisible()
   })
 })
 

@@ -35,37 +35,30 @@ import {
   levelName,
   levelOf,
   matches,
-  rank,
   trailTo,
   type Item
 } from '@/data/model'
 import { LEVEL_NAMES, type Level } from '@/data/meta'
+import { connectionOf, deviceOf, fromSource } from '@/data/sources'
 import { useBoatData, useNow } from '@/data/useBoatData'
-import { connectionOf, connectionsOf, deviceOf, fromSource } from '@/data/sources'
+import { devicePath, SourceFilter, useConnectionName, useSourceName } from '@/pages/SourcePage'
 import { LimitEditor } from '@/pages/LimitEditor'
-import {
-  ConnectionColumn,
-  connectionPath,
-  DeviceCard,
-  DeviceSettings,
-  refFrom,
-  SourcesList,
-  sourcePath,
-  useConnectionName,
-  useSourceName
-} from '@/pages/SourceColumns'
 import { ValueSettings } from '@/pages/ValueSettings'
 import { SAVED } from '@/settings/saved'
 import { Disclosure } from '@/settings/Disclosure'
 
 /**
  * Where a level or value's page is: each part of the path is a step in the address, so environment.wind.speedApparent is
- * /data/environment/wind/speedApparent. Search words come along, so going back returns to the results.
+ * /data/environment/wind/speedApparent. The search words and the one source being shown come along, so they stay while
+ * you move around.
  */
-export const dataPath = (path: string, query = '', source?: string) =>
-  source
-    ? sourcePath(source, path)
-    : `/data${path ? `/${path.split('.').map(encodeURIComponent).join('/')}` : ''}${query ? `?q=${encodeURIComponent(query)}` : ''}`
+export const dataPath = (path: string, query = '', source?: string) => {
+  const filters = new URLSearchParams()
+  if (query) filters.set('q', query)
+  if (source) filters.set('source', source)
+  const rest = filters.toString()
+  return `/data${path ? `/${path.split('.').map(encodeURIComponent).join('/')}` : ''}${rest ? `?${rest}` : ''}`
+}
 
 /** Where a value's settings open, beside or in place of its page. */
 const editPath = (path: string, query = '', limit?: number | 'new', source?: string) => {
@@ -88,126 +81,101 @@ const ICONS: Record<string, LucideIcon> = {
   providers: Cable
 }
 
-type Groups = (readonly [string, Item[]])[]
+type Column = { kind: 'level' | 'value'; path: string }
 
-function byGroup(items: readonly Item[]): Groups {
-  const groups = new Map<string, Item[]>()
-  for (const item of items) {
-    const group = groupOf(item.path)
-    groups.set(group, [...(groups.get(group) ?? []), item])
-  }
-  return [...groups.entries()]
-    .sort(([a], [b]) => rank(a) - rank(b) || groupName(a).localeCompare(groupName(b)))
-    .map(([group, list]) => [group, list.toSorted((a, b) => a.path.localeCompare(b.path))] as const)
+/** The deepest part of the path still in the tree, after a search has hidden the rest. */
+function within(items: readonly Item[], path: string) {
+  let at = path
+  while (at && !items.some((item) => item.path === at || item.path.startsWith(`${at}.`)))
+    at = at.includes('.') ? at.slice(0, at.lastIndexOf('.')) : ''
+  return at
 }
-
-/** A column of the browser. A level or value with a source shows only what that source reports. */
-type Column =
-  | { kind: 'level'; path: string; source?: string }
-  | { kind: 'results' }
-  | { kind: 'connection'; connection: string }
-  | { kind: 'value'; path: string; source?: string }
-
-const columnKey = (column: Column) =>
-  column.kind === 'results'
-    ? 'results'
-    : column.kind === 'connection'
-      ? `connection:${column.connection}`
-      : `${column.kind}:${column.source ?? ''}:${column.path}`
-
-/** Where a column is, for Back. */
-const columnPath = (column: Column, query: string) =>
-  column.kind === 'results'
-    ? dataPath('', query)
-    : column.kind === 'connection'
-      ? connectionPath(column.connection)
-      : dataPath(column.path, '', column.source)
 
 /**
  * The boat's data as a column view, one column for each level of its paths: electrical, then batteries, then house, then
  * a value. A level lists the levels below it first, then its own values. A phone shows one column at a time. A wider
  * screen shows as many as fit, like Finder's columns, and scrolls sideways to the earlier ones.
+ *
+ * Searching and picking a source both narrow the same tree, so you keep moving around it the same way: search for depth
+ * and only the levels with something about depth are left.
  */
 export function DataPage() {
-  const parts = (useParams()['*'] ?? '').split('/').filter(Boolean)
-  // Under /data/sources, the address names a connection, then a device, then a path.
-  const connection = parts[0] === 'sources' ? parts[1] : undefined
-  const at = (connection ? parts.slice(3) : parts).join('.')
+  const asked = (useParams()['*'] ?? '').split('/').filter(Boolean).join('.')
   const [search, setSearch] = useSearchParams()
-  const find = connection ? '' : (search.get('q') ?? '')
+  const find = search.get('q') ?? ''
   const query = useDeferredValue(find)
+  const source = search.get('source') ?? undefined
   const { items: everything, isPending, error, refetch } = useBoatData()
-  const connections = useMemo(() => connectionsOf(everything), [everything])
-  const devices = connection ? (connections.get(connection) ?? []) : []
-  // A connection with one device has no column of its own, so its address goes straight to the device.
-  const source = connection
-    ? parts[2]
-      ? refFrom(connection, parts[2])
-      : devices.length === 1
-        ? devices[0]
-        : undefined
-    : undefined
-  const items = useMemo(() => (source ? fromSource(everything, source) : everything), [everything, source])
+  const reported = useMemo(() => (source ? fromSource(everything, source) : everything), [everything, source])
+  const items = useMemo(() => (query ? reported.filter((item) => matches(item, query)) : reported), [reported, query])
+  // A search or source can hide where you are. Without either, a path that nothing reports says so.
+  const at = useMemo(() => (query || source ? within(items, asked) : asked), [items, asked, query, source])
   const sourceName = useSourceName()
-  const connectionName = useConnectionName()
   const frame = useRef<HTMLDivElement>(null)
   const columns = useColumns(frame)
   const sideBySide = columns > 1
-  const results = useMemo(() => (query ? byGroup(items.filter((item) => matches(item, query))) : []), [items, query])
   const trail = useMemo((): Column[] => {
-    if (connection) {
-      const { levels, value } = source ? trailTo(items, at) : { levels: [], value: undefined }
-      return [
-        { kind: 'level', path: '' },
-        ...(devices.length === 1 && source ? [] : [{ kind: 'connection', connection } as const]),
-        ...levels.map((path) => ({ kind: 'level', path, source }) as const),
-        ...(value ? [{ kind: 'value', path: value, source } as const] : [])
-      ]
-    }
-    if (query)
-      return [{ kind: 'level', path: '' }, { kind: 'results' }, ...(at ? [{ kind: 'value', path: at } as const] : [])]
     const { levels, value } = trailTo(items, at)
-    // A wide screen has room for the first group from the start, so it opens it.
-    const first = !at && sideBySide ? levelOf(items, '').levels[0] : undefined
+    // A wide screen has room to open the first group from the start, and while searching, to go on down while each
+    // level leads to only one other.
+    const opened = !at && sideBySide && items.length ? [''] : levels
+    if (!at && sideBySide && items.length) {
+      let next = levelOf(items, '').levels[0]
+      while (next && opened.length < columns) {
+        opened.push(next)
+        const level = levelOf(items, next)
+        next = query && !level.own && !level.values.length && level.levels.length === 1 ? level.levels[0] : undefined
+      }
+    }
     return [
-      ...(first ? ['', first] : levels).map((path) => ({ kind: 'level', path }) as const),
+      ...opened.map((path) => ({ kind: 'level', path }) as const),
       ...(value ? [{ kind: 'value', path: value } as const] : [])
     ]
-  }, [items, at, query, sideBySide, connection, source, devices.length])
-  const item = at ? items.find((i) => i.path === at) : undefined
-  const all = source && at ? everything.find((i) => i.path === at) : undefined
+  }, [items, at, query, sideBySide, columns])
+  const value = trail.at(-1)?.kind === 'value' ? at : undefined
+  const item = value ? reported.find((i) => i.path === value) : undefined
+  const all = source && value ? everything.find((i) => i.path === value) : undefined
   const limitParam = search.get('limit')
   const limit =
     limitParam === 'new' ? 'new' : limitParam !== null && /^\d+$/.test(limitParam) ? Number(limitParam) : undefined
   const isEditing = (search.has('edit') || limit !== undefined) && !!item
-  const isEditingDevice = search.has('edit') && !!source && !at
   const navigate = useNavigate()
-  const strip = useFollow(trail.map(columnKey).join(' '), isPending)
+  const strip = useFollow(trail.map((c) => `${c.kind}:${c.path}`).join(' '), isPending)
 
   // Side by side, every column is there to scroll back to. A phone shows the last one.
   const shown = sideBySide ? trail : trail.slice(-1)
   const only = shown[0]!
   // Back steps up one level everywhere, for anyone who doesn't think to scroll sideways.
-  const parent = sideBySide && !at && !connection ? undefined : trail.at(-2)
-  const title = sideBySide
-    ? 'Data'
-    : only.kind === 'level'
-      ? only.source && !only.path
-        ? sourceName(only.source)
-        : levelName(only.path)
-      : only.kind === 'connection'
-        ? connectionName(only.connection).name
-        : only.kind === 'results'
-          ? 'Data'
-          : item
-            ? itemName(item)
-            : at
-  const back = isEditing || isEditingDevice ? dataPath(at, query, source) : parent && columnPath(parent, query)
-  const showSearch =
-    sideBySide || only.kind === 'results' || (only.kind === 'level' && only.path === '' && !only.source)
+  const parent = sideBySide && !at ? undefined : trail.at(-2)
+  const title = sideBySide ? 'Data' : only.kind === 'level' ? levelName(only.path) : item ? itemName(item) : at
+  const back = isEditing ? dataPath(at, query, source) : parent && dataPath(parent.path, query, source)
+  // On a phone the search is at the top, and also further down while it's narrowing what you see.
+  const showSearch = sideBySide || !at || !!find || !!source
 
   const close = (saved: boolean) =>
     void navigate(dataPath(at, query, source), { replace: true, state: saved ? SAVED : undefined })
+  const filter = (changes: { q?: string; source?: string }) =>
+    setSearch(
+      (current) => {
+        const next = new URLSearchParams(current)
+        for (const [key, value] of Object.entries(changes)) {
+          if (value) next.set(key, value)
+          else next.delete(key)
+        }
+        next.delete('edit')
+        next.delete('limit')
+        return next
+      },
+      { replace: true }
+    )
+
+  // Naming the source on every row says nothing when there's only one.
+  const line = (value: Item) =>
+    value.timedOut ? (
+      <span className="text-destructive">Timed out</span>
+    ) : source || !value.$source ? undefined : (
+      sourceName(value.$source)
+    )
 
   const render = (column: Column, next?: Column) => {
     if (column.kind === 'value')
@@ -222,54 +190,18 @@ export function DataPage() {
           item={item}
           all={all}
           source={source}
+          query={query}
           isPending={isPending}
           named={sideBySide}
           editTo={editPath(at, query, undefined, source)}
           limitTo={(which) => editPath(at, query, which, source)}
         />
       )
-    if (column.kind === 'results')
-      return !results.length ? (
-        <Message title="Nothing matches">Try another word, or part of a path.</Message>
-      ) : (
-        <div className="*:first:mt-0">
-          {results.map(([g, list]) => (
-            <Section key={g} title={groupName(g)}>
-              <Values items={list} name={itemName} open={sideBySide ? at : undefined} query={query} line={line} />
-            </Section>
-          ))}
-        </div>
-      )
-    if (column.kind === 'connection')
-      return (
-        <ConnectionColumn
-          connection={column.connection}
-          refs={devices}
-          open={sideBySide && next?.kind === 'level' ? next.source : undefined}
-        />
-      )
-    if (column.source && !column.path && isEditingDevice)
-      return <DeviceSettings source={column.source} onClose={close} />
-    const level = levelOf(column.source ? items : everything, column.path)
+    const level = levelOf(items, column.path)
     const values = level.own ? [level.own, ...level.values] : level.values
-    const open = sideBySide && next && (next.kind === 'level' || next.kind === 'value') ? next.path : undefined
-    // At the top, the connection open beside it.
-    const openConnection =
-      next?.kind === 'connection'
-        ? next.connection
-        : next?.kind === 'level' && next.source
-          ? connectionOf(next.source)
-          : undefined
+    const open = sideBySide ? next?.path : undefined
     return (
       <div className="space-y-6">
-        {column.source && !column.path && (
-          <DeviceCard
-            source={column.source}
-            items={items}
-            isOnly={devices.length === 1}
-            editTo={`${sourcePath(column.source)}?edit`}
-          />
-        )}
         {level.levels.length > 0 && (
           <Card>
             {level.levels.map((path) => {
@@ -277,8 +209,8 @@ export function DataPage() {
               return (
                 <Row
                   key={path}
-                  to={dataPath(path, '', column.source)}
-                  current={!query && path === open}
+                  to={dataPath(path, query, source)}
+                  current={path === open}
                   media={
                     column.path === '' && (
                       <span className="flex size-11 flex-none items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -293,46 +225,43 @@ export function DataPage() {
           </Card>
         )}
         {values.length > 0 && (
-          <Values items={values} name={leafName} open={open} query="" source={column.source} line={line} />
-        )}
-        {!column.path && !column.source && connections.size > 0 && (
-          <SourcesList connections={connections} open={sideBySide ? openConnection : undefined} />
+          <Values items={values} name={leafName} open={open} query={query} source={source} line={line} />
         )}
       </div>
     )
   }
 
-  // Within one source, naming it on every row says nothing.
-  const line = (value: Item) =>
-    value.timedOut ? (
-      <span className="text-destructive">Timed out</span>
-    ) : source || !value.$source ? undefined : (
-      sourceName(value.$source)
-    )
-
   return (
     <Page title={title} back={back} backGoesUp fill={sideBySide}>
       <div ref={frame} className={cn(sideBySide && 'flex h-full flex-col')}>
         {showSearch && (
-          <SearchField
-            label="Search the boat’s data"
-            value={find}
-            onChange={(value) =>
-              connection ? void navigate(dataPath('', value)) : setSearch(value ? { q: value } : {}, { replace: true })
-            }
-          />
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <SearchField
+                label="Search the boat’s data"
+                value={find}
+                onChange={(q) => filter({ q })}
+                chip={source ? { label: sourceName(source), onRemove: () => filter({ source: undefined }) } : undefined}
+              />
+            </div>
+            <SourceFilter source={source} onChange={(next) => filter({ source: next })} />
+          </div>
         )}
         {isPending ? (
           <Loading />
-        ) : error && !items.length ? (
+        ) : error && !everything.length ? (
           <Message
             title="Couldn’t load the boat’s data"
             action={<Button onClick={() => void refetch()}>Try again</Button>}
           >
             {error.message}
           </Message>
-        ) : !items.length ? (
+        ) : !everything.length ? (
           <Message title="No data yet">Data shows up here as connections and extensions send it.</Message>
+        ) : !items.length ? (
+          <Message title="Nothing matches">
+            {query ? 'Try another word, or part of a path.' : 'This source isn’t sending anything right now.'}
+          </Message>
         ) : (
           <div
             ref={strip}
@@ -355,17 +284,7 @@ export function DataPage() {
                 // Keyed by depth, so picking something else at the same depth changes the column in place. Replacing
                 // it would make the browser re-snap the strip to another column, then slide back.
                 key={i}
-                aria-label={
-                  column.kind === 'value'
-                    ? 'Value'
-                    : column.kind === 'results'
-                      ? 'Results'
-                      : column.kind === 'connection'
-                        ? connectionName(column.connection).name
-                        : column.source && !column.path
-                          ? sourceName(column.source)
-                          : levelName(column.path)
-                }
+                aria-label={column.kind === 'value' ? 'Value' : levelName(column.path)}
                 className={cn(
                   'min-w-0',
                   // Columns scroll without a bar, as in Finder. Being cut off at the bottom shows there's more.
@@ -442,8 +361,9 @@ interface ItemDetailProps {
   item?: Item
   /** The value from every source, when `item` is one source's reading. */
   all?: Item
-  /** The one source being browsed. */
+  /** The one source being shown. */
   source?: string
+  query: string
   isPending: boolean
   /** Shows the value's name in its card, for when the page title is something else. */
   named: boolean
@@ -453,7 +373,7 @@ interface ItemDetailProps {
   limitTo: (limit: number | 'new') => string
 }
 
-function ItemDetail({ item, all, source: only, isPending, named, editTo, limitTo }: ItemDetailProps) {
+function ItemDetail({ item, all, query, isPending, named, editTo, limitTo }: ItemDetailProps) {
   const sourceName = useSourceName()
   const connectionName = useConnectionName()
   const now = useNow(1000)
@@ -518,7 +438,7 @@ function ItemDetail({ item, all, source: only, isPending, named, editTo, limitTo
             {sources.map(([source, reading]) => (
               <Row
                 key={source}
-                to={source === only ? undefined : sourcePath(source, item.path)}
+                to={devicePath(source)}
                 title={sourceName(source)}
                 line={
                   reading.timedOut ? (
@@ -543,7 +463,7 @@ function ItemDetail({ item, all, source: only, isPending, named, editTo, limitTo
             {sources.length > 1 && <Row to="/settings/priority" title="Source priority" />}
             {others > 0 && (
               <Row
-                to={dataPath(item.path)}
+                to={dataPath(item.path, query)}
                 title="Every source"
                 line={others === 1 ? '1 other reports this too' : `${others} others report this too`}
               />
