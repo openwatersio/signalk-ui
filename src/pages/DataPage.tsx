@@ -55,7 +55,8 @@ export const dataPath = (path: string, query = '') =>
   `/data${path ? `/${path.split('.').map(encodeURIComponent).join('/')}` : ''}${query ? `?q=${encodeURIComponent(query)}` : ''}`
 
 /** Where a value's settings open, beside or in place of its page. */
-const editPath = (path: string, query = '') => `${dataPath(path, query)}${query ? '&' : '?'}edit`
+const editPath = (path: string, query = '', part?: 'alarms') =>
+  `${dataPath(path, query)}${query ? '&' : '?'}edit${part ? `=${part}` : ''}`
 
 const ICONS: Record<string, LucideIcon> = {
   navigation: Compass,
@@ -117,6 +118,7 @@ export function DataPage() {
   }, [items, at, query, sideBySide])
   const item = at ? items.find((i) => i.path === at) : undefined
   const isEditing = search.has('edit') && !!item
+  const editing = search.get('edit') === 'alarms' ? 'alarms' : 'settings'
   const navigate = useNavigate()
   const strip = useFollow(trail.map(columnKey).join(' '), isPending)
 
@@ -148,10 +150,17 @@ export function DataPage() {
       return isEditing ? (
         <ValueSettings
           item={item!}
+          part={editing}
           onClose={(saved) => void navigate(dataPath(at, query), { replace: true, state: saved ? SAVED : undefined })}
         />
       ) : (
-        <ItemDetail item={item} isPending={isPending} named={sideBySide} editTo={editPath(at, query)} />
+        <ItemDetail
+          item={item}
+          isPending={isPending}
+          named={sideBySide}
+          editTo={editPath(at, query)}
+          alarmsTo={editPath(at, query, 'alarms')}
+        />
       )
     if (column.kind === 'results')
       return !results.length ? (
@@ -318,9 +327,11 @@ interface ItemDetailProps {
   named: boolean
   /** Where its settings open. */
   editTo: string
+  /** Where its alarm limits open. */
+  alarmsTo: string
 }
 
-function ItemDetail({ item, isPending, named, editTo }: ItemDetailProps) {
+function ItemDetail({ item, isPending, named, editTo, alarmsTo }: ItemDetailProps) {
   const aliases = useQuery(queries.sourceAliases).data ?? {}
   const now = useNow(1000)
   if (!item)
@@ -333,6 +344,7 @@ function ItemDetail({ item, isPending, named, editTo }: ItemDetailProps) {
     a === item.$source ? -1 : b === item.$source ? 1 : a.localeCompare(b)
   )
   const units = item.meta?.displayUnits?.symbol ?? item.meta?.units
+  const zones = item.meta?.zones ?? []
   return (
     <>
       <Card className="p-5">
@@ -345,6 +357,34 @@ function ItemDetail({ item, isPending, named, editTo }: ItemDetailProps) {
         {item.timedOut && <p className="mt-1 text-destructive">Timed out · last heard {ago(heardAt(item), now)}</p>}
         {item.meta?.description && <p className="mt-3 text-muted-foreground">{item.meta.description}</p>}
       </Card>
+      {(typeof item.value === 'number' || !!zones.length) && (
+        <Section
+          title="Alarm limits"
+          action={
+            <ButtonLink to={alarmsTo} variant="ghost" size="sm">
+              {zones.length ? 'Edit' : 'Add'}
+            </ButtonLink>
+          }
+        >
+          {zones.length ? (
+            <Card>
+              {zones.map((zone, i) => {
+                const level = LEVEL_NAMES[zone.state as Level] ?? zone.state
+                return (
+                  <Row
+                    key={i}
+                    title={zone.message || level || 'Limit'}
+                    line={zone.message ? level : undefined}
+                    end={`${zone.lower === undefined || zone.lower === null ? '' : formatValue(zone.lower, item.meta)} – ${zone.upper === undefined || zone.upper === null ? '' : formatValue(zone.upper, item.meta)}`}
+                  />
+                )
+              })}
+            </Card>
+          ) : (
+            <p className="px-1 text-muted-foreground">None yet. Add one to be alerted when it goes out of range.</p>
+          )}
+        </Section>
+      )}
       {sources.length > 0 && (
         <Section
           title={sources.length === 1 ? 'Source' : 'Sources'}
@@ -374,23 +414,6 @@ function ItemDetail({ item, isPending, named, editTo }: ItemDetailProps) {
               />
             ))}
             {sources.length > 1 && <Row to="/settings/priority" title="Source priority" />}
-          </Card>
-        </Section>
-      )}
-      {!!item.meta?.zones?.length && (
-        <Section title="Alarm limits">
-          <Card>
-            {item.meta.zones.map((zone, i) => {
-              const level = LEVEL_NAMES[zone.state as Level] ?? zone.state
-              return (
-                <Row
-                  key={i}
-                  title={zone.message || level || 'Limit'}
-                  line={zone.message ? level : undefined}
-                  end={`${zone.lower === undefined || zone.lower === null ? '' : formatValue(zone.lower, item.meta)} – ${zone.upper === undefined || zone.upper === null ? '' : formatValue(zone.upper, item.meta)}`}
-                />
-              )
-            })}
           </Card>
         </Section>
       )}
