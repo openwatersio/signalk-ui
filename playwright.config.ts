@@ -4,7 +4,7 @@ import { defineConfig, devices } from '@playwright/test'
 const SERVER_PORT = 3100
 const UI_PORT = 5174
 const BUILD = 'test-results/build'
-const UI = `http://localhost:${UI_PORT}/signalk-ui/`
+const UI = `http://localhost:${UI_PORT}/ui/`
 
 export default defineConfig({
   testDir: 'test/e2e',

@@ -1,7 +1,6 @@
 node_modules/
-dist/
 # Build output, published to npm but not committed.
-/public/
+dist/
 .DS_Store
 .env.local
 # Local Signal K server made by `npm run server`.

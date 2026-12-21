@@ -5,14 +5,13 @@ import { defineConfig, loadEnv } from 'vite'
 
 export default defineConfig(({ command, mode }) => {
   const server = loadEnv(mode, process.cwd(), 'SIGNALK_').SIGNALK_URL || 'http://localhost:3000'
-  const base = command === 'serve' ? '/signalk-ui/' : './'
+  const base = command === 'serve' ? '/ui/' : './'
   return {
     base,
-    publicDir: 'static',
     plugins: [react(), tailwindcss()],
     resolve: { alias: { '@': path.resolve('src') } },
     build: {
-      outDir: 'public',
+      outDir: 'dist',
       target: ['chrome111', 'safari16.4', 'firefox128'],
       rollupOptions: { input: { main: 'index.html', panel: 'panel.html' } }
     },
@@ -24,7 +23,7 @@ export default defineConfig(({ command, mode }) => {
       open: base,
       proxy: {
         // Everything outside this UI belongs to the Signal K server: its API, the stock UI, and every webapp.
-        '^/(?!signalk-ui/)': {
+        '^/(?!ui/)': {
           target: server,
           changeOrigin: true,
           rewriteWsOrigin: true,
