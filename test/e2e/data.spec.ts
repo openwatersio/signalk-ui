@@ -85,15 +85,15 @@ test('adds, changes and removes an alarm limit, one at a time', async ({ page })
 test('changes a value’s name, and goes back to the default', async ({ page }) => {
   await page.goto('#/data/environment/depth/belowTransducer')
   const value = page.getByRole('region', { name: 'Value', exact: true })
-  const details = value.locator('section', { has: page.getByRole('heading', { name: 'Details' }) })
-  await details.getByRole('link', { name: 'Edit' }).click()
+  const settings = value.getByRole('link', { name: 'Settings', exact: true })
+  await settings.click()
   await value.getByLabel('Name', { exact: true }).fill('Depth under the boat')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(value.getByText('Depth under the boat')).toBeVisible()
   await expect(page.getByRole('link', { name: /^Depth under the boat/ })).toBeVisible()
 
   // Clearing a field takes it back to what Signal K ships.
-  await details.getByRole('link', { name: 'Edit' }).click()
+  await settings.click()
   await value.getByLabel('Name', { exact: true }).fill('')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('link', { name: /^Below transducer/ })).toBeVisible()

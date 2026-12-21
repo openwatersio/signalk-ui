@@ -19,7 +19,6 @@ import {
   type LucideIcon
 } from 'lucide-react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { ButtonLink } from '@/components/ButtonLink'
 import { Card, Row } from '@/components/Card'
 import { Loading, Message } from '@/components/Message'
 import { Page, Section } from '@/components/Page'
@@ -350,7 +349,6 @@ function ItemDetail({ item, isPending, named, editTo, limitTo }: ItemDetailProps
   const sources = Object.entries(item.values).toSorted(([a], [b]) =>
     a === item.$source ? -1 : b === item.$source ? 1 : a.localeCompare(b)
   )
-  const units = item.meta?.displayUnits?.symbol ?? item.meta?.units
   const zones = item.meta?.zones ?? []
   return (
     <>
@@ -423,42 +421,25 @@ function ItemDetail({ item, isPending, named, editTo, limitTo }: ItemDetailProps
           </Card>
         </Section>
       )}
-      <Section
-        title="Details"
-        action={
-          <ButtonLink to={editTo} variant="ghost" size="sm">
-            Edit
-          </ButtonLink>
-        }
-      >
-        <Card>
-          <Row title="Path" end={<span className="font-mono text-sm break-all">{item.path}</span>} />
-          {item.meta?.units && <Row title="Stored in" end={item.meta.units} />}
-          {units && units !== item.meta?.units && <Row title="Shown in" end={units} />}
-          {item.meta?.updateContract === 'event' && <Row title="Updates" end="Only when something changes" />}
-          {item.meta?.timeout !== undefined && item.meta.updateContract !== 'event' && (
-            <Row title="Times out after" end={timeoutText(item.meta.timeout)} />
-          )}
-          <Disclosure title="Raw data">
-            <pre className="overflow-auto px-4 py-3 font-mono text-[13px] leading-relaxed">
-              {JSON.stringify(
-                {
-                  value: item.value,
-                  $source: item.$source,
-                  timestamp: item.timestamp,
-                  meta: item.meta,
-                  values: item.values
-                },
-                null,
-                2
-              )}
-            </pre>
-          </Disclosure>
-        </Card>
-      </Section>
+      <Card>
+        <Row to={editTo} title="Settings" />
+        <Disclosure title="Raw data">
+          <pre className="overflow-auto px-4 py-3 font-mono text-[13px] leading-relaxed">
+            {JSON.stringify(
+              {
+                path: item.path,
+                value: item.value,
+                $source: item.$source,
+                timestamp: item.timestamp,
+                meta: item.meta,
+                values: item.values
+              },
+              null,
+              2
+            )}
+          </pre>
+        </Disclosure>
+      </Card>
     </>
   )
 }
-
-const timeoutText = (timeout: number | 'auto') =>
-  timeout === 'auto' ? 'Learns from how often it arrives' : timeout === 0 ? 'Never' : `${timeout} s`
