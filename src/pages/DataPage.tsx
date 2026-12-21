@@ -169,11 +169,11 @@ export function DataPage() {
       { replace: true }
     )
 
-  // Naming the source on every row says nothing when there's only one.
+  // Naming the source on every row says nothing when there's only one, but a whole connection has several.
   const line = (value: Item) =>
     value.timedOut ? (
       <span className="text-destructive">Timed out</span>
-    ) : source || !value.$source ? undefined : (
+    ) : !value.$source || value.$source === source || (source && deviceOf(source)) ? undefined : (
       sourceName(value.$source)
     )
 

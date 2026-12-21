@@ -106,7 +106,10 @@ test('changes a value’s name, and goes back to the default', async ({ page }) 
 test('shows what one source sends, and names it in Settings', async ({ page }) => {
   await page.goto('#/data/navigation')
   await page.getByRole('button', { name: 'Show data from one source' }).click()
-  await page.getByRole('button', { name: 'Instruments' }).first().click()
+  // Connections come first, and each opens a list of its devices. Everything else is behind Other sources.
+  await expect(page.getByRole('button', { name: 'Other sources' })).toBeVisible()
+  await page.getByRole('button', { name: 'nmea0183-sample-data', exact: true }).click()
+  await page.getByRole('button', { name: 'Instruments' }).click()
   await expect(page).toHaveURL(/#\/data\/navigation\?source=nmea0183-sample-data\.II/)
   // The sample's instruments send speed, but its position comes from the GPS.
   await expect(page.getByRole('link', { name: /^Speed over ground/ })).toBeVisible()
@@ -116,6 +119,20 @@ test('shows what one source sends, and names it in Settings', async ({ page }) =
   await expect(page.getByRole('link', { name: /^Speed through water/ })).toHaveCount(0)
   await page.getByRole('button', { name: 'Stop showing only Instruments' }).click()
   await expect(page).toHaveURL(/#\/data\/navigation\?q=ground$/)
+  // Backspace at the start of the search picks the source, and again removes it.
+  await page.goto('#/data/navigation?source=nmea0183-sample-data.II')
+  const search = page.getByLabel('Search the boat’s data')
+  await search.press('Backspace')
+  await expect(page).toHaveURL(/source=/)
+  await search.press('Backspace')
+  await expect(page).toHaveURL(/#\/data\/navigation$/)
+  // A connection's whole list is one choice too, so the GPS's position comes back.
+  await page.getByRole('button', { name: 'Show data from one source' }).click()
+  await page.getByRole('button', { name: 'nmea0183-sample-data', exact: true }).click()
+  await page.getByRole('button', { name: 'All', exact: true }).click()
+  await expect(page).toHaveURL(/#\/data\/navigation\?source=nmea0183-sample-data$/)
+  await expect(page.getByRole('link', { name: /^Position/ })).toBeVisible()
+  await page.goto('#/data/navigation?q=ground')
 
   // A value's sources lead to each device's page, where it gets its name.
   await page.getByRole('link', { name: /^Speed over ground/ }).click()
@@ -133,7 +150,7 @@ test('shows what one source sends, and names it in Settings', async ({ page }) =
   await page.getByLabel('Name', { exact: true }).fill('')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Instruments' })).toBeVisible()
-  await page.getByRole('link', { name: /^Data it sends/ }).click()
+  await page.getByRole('main').getByRole('link', { name: /^Data/ }).click()
   await expect(page).toHaveURL(/#\/data\?source=nmea0183-sample-data\.II$/)
 })
 
