@@ -6,6 +6,7 @@ import { AccountMenu } from '@/app/AccountMenu'
 import { MoreMenu } from '@/app/MoreMenu'
 import { Notifications } from '@/app/Notifications'
 import { Button } from '@/components/ui/button'
+import { useIsAdmin } from '@/server/queries'
 
 interface PageProps {
   title?: string
@@ -21,6 +22,8 @@ interface PageProps {
   actions?: ReactNode
   /** The page's own items in the More menu. */
   menu?: ReactNode
+  /** Leaves only the actions in the bar, while the page is busy with one thing such as editing. */
+  isBusy?: boolean
   /** Fills the screen without scrolling, for children that scroll on their own. */
   fill?: boolean
   children: ReactNode
@@ -28,13 +31,14 @@ interface PageProps {
 
 /**
  * The frame of every page. The bar at the top always stays: Back, actions, the More menu, notifications and the account
- * menu. The large title scrolls away with the page, and then the bar shows a small one. Children can use container queries
+ * menu, or the actions alone while the page is busy. The large title scrolls away with the page, and then the bar shows a small one. Children can use container queries
  * such as `@3xl:`.
  */
-export function Page({ title, heading, aside, back, backGoesUp, actions, menu, fill, children }: PageProps) {
+export function Page({ title, heading, aside, back, backGoesUp, actions, menu, isBusy, fill, children }: PageProps) {
   const bar = useRef<HTMLDivElement>(null)
   const large = useRef<HTMLDivElement>(null)
   const isScrolledAway = useIsUnder(bar, large, title)
+  const isAdmin = useIsAdmin()
   return (
     <div className={cn('@container px-4 md:px-8', fill ? 'flex h-full flex-col' : 'pb-8')}>
       <div
@@ -54,9 +58,14 @@ export function Page({ title, heading, aside, back, backGoesUp, actions, menu, f
         </div>
         <div className="flex flex-none items-center gap-2">
           {actions}
-          <MoreMenu>{menu}</MoreMenu>
-          <Notifications />
-          <AccountMenu />
+          {!isBusy && (
+            <>
+              <MoreMenu>{menu}</MoreMenu>
+              {/* Everything it lists so far is an admin's to deal with. */}
+              {isAdmin && <Notifications />}
+              <AccountMenu />
+            </>
+          )}
         </div>
       </div>
       <div ref={large} className="flex items-center gap-3 pt-4 pb-4">

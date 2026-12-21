@@ -95,7 +95,7 @@ export function buildExtensions({ plugins = [], webapps = [], store, statuses = 
       const isOpenable = webapp && (!plugin || plugin.data?.enabled)
       return {
         id,
-        name: starter?.name ?? (given ? withoutPrefix(given) : plugin?.name || nameFromPackage(id)),
+        name: nameOf(id, given, plugin?.name),
         line: starter?.line ?? shorten(about),
         category:
           starter?.category ?? entry?.categories?.map((c) => CATALOG_CATEGORIES[c]).find((c) => c !== undefined),
@@ -143,11 +143,11 @@ function changeOf(entry: StoreEntry | undefined, installed: boolean): Change | u
   return { step: entry.installFailed ? 'failed' : 'done', kind }
 }
 
-const iconOf = (webapp?: Webapp) =>
+export const iconOf = (webapp?: Webapp) =>
   webapp?.signalk?.appIcon && `/${webapp.name}/${webapp.signalk.appIcon.replace(/^\.?\//, '')}`
 
 /** Webapps made to live inside the stock UI have no page of their own, so they open there. */
-const openAddress = (webapp: Webapp) =>
+export const openAddress = (webapp: Webapp) =>
   webapp.keywords?.includes('signalk-webapp') ? `/${webapp.name}/` : `/admin/#/e/${webapp.name.replace(/[-@/]/g, '_')}`
 
 /* Making the best of names and descriptions nobody has cleaned up. */
@@ -160,6 +160,10 @@ export const withoutPrefix = (name: string) =>
   tidy(name).replace(/^signal ?k[- ]+(?=[A-Z0-9])/i, (prefix, at: number, all: string) =>
     /[A-Z0-9]/.test(all.charAt(at + prefix.length)) ? '' : prefix
   )
+
+/** What a package is called: the name we wrote, then its own, then one made from the package name. */
+export const nameOf = (id: string, given?: string, fallback?: string) =>
+  STARTER_ENTRIES.get(id)?.name ?? (given ? withoutPrefix(given) : fallback || nameFromPackage(id))
 
 export const nameFromPackage = (id: string) =>
   capital(

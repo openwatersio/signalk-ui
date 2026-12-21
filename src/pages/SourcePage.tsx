@@ -24,7 +24,7 @@ import {
 import { useBoatData, useNow } from '@/data/useBoatData'
 import { addressOf } from '@/extensions/ExtensionList'
 import { Field } from '@/pages/ValueSettings'
-import { queries, useRenameSource } from '@/server/queries'
+import { queries, useAdminQuery, useRenameSource } from '@/server/queries'
 
 /**
  * Where a device's page is, under its connection in Settings. An extension's own data has no device, so the connection's
@@ -35,7 +35,7 @@ export const devicePath = (ref: string) =>
 
 /** What to call a connection, and whether it's an extension's own data, with the extension's package. */
 export function useConnectionName() {
-  const plugins = useQuery(queries.plugins).data
+  const plugins = useAdminQuery(queries.plugins).data
   return (connection: string) => {
     const plugin = plugins?.find((p) => p.id === connection)
     return { name: plugin?.name ?? connection, isExtension: !!plugin, packageName: plugin?.packageName }
@@ -43,7 +43,7 @@ export function useConnectionName() {
 }
 
 export function useAliases() {
-  return useQuery(queries.sourceAliases).data ?? {}
+  return useAdminQuery(queries.sourceAliases).data ?? {}
 }
 
 /** Sources the server itself labels, rather than a connection, an extension or an app. */
@@ -71,8 +71,8 @@ export function useSourceName() {
  */
 function useSourceGroups() {
   const { items } = useBoatData()
-  const plugins = useQuery(queries.plugins).data
-  const configured = useQuery(queries.connections).data
+  const plugins = useAdminQuery(queries.plugins).data
+  const configured = useAdminQuery(queries.connections).data
   return useMemo(() => {
     const isPlugin = new Set(plugins?.map((p) => p.id))
     const isConfigured = new Set(configured?.map((c) => c.id))
@@ -318,7 +318,7 @@ export function SourcePage() {
   const reported = useMemo(() => fromSource(items, source), [items, source])
   const aliases = useAliases()
   const info = deviceInfo(useQuery(queries.sources).data, source)
-  const configured = useQuery(queries.connections).data?.some((c) => c.id === connection)
+  const configured = useAdminQuery(queries.connections).data?.some((c) => c.id === connection)
   const { name: connectionName, isExtension, packageName } = useConnectionName()(connection)
   const now = useNow(1000)
   const fallback = deviceOf(source) ? deviceName(source, {}, info) : connectionName
