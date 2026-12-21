@@ -6,9 +6,11 @@ interface SearchFieldProps {
   label: string
   value: string
   onChange: (value: string) => void
+  /** Enter does this, such as opening the first result, in place of putting the keyboard away. */
+  onEnter?: () => void
 }
 
-export function SearchField({ label, value, onChange }: SearchFieldProps) {
+export function SearchField({ label, value, onChange, onEnter }: SearchFieldProps) {
   const input = useRef<HTMLInputElement>(null)
   return (
     <InputGroup>
@@ -27,7 +29,7 @@ export function SearchField({ label, value, onChange }: SearchFieldProps) {
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {
           // Enter puts the on-screen keyboard away. Results are already showing.
-          if (event.key === 'Enter') event.currentTarget.blur()
+          if (event.key === 'Enter') (onEnter ?? (() => event.currentTarget.blur()))()
           if (event.key === 'Escape') onChange('')
         }}
       />

@@ -1,7 +1,9 @@
+import { useEffect } from 'react'
 import { useParams } from 'react-router'
 import { ButtonLink } from '@/components/ButtonLink'
 import { Loaded, Message } from '@/components/Message'
 import { useApps } from '@/dashboard/useApps'
+import { useLayout } from '@/dashboard/useLayout'
 
 // Everything a page can normally do, except replace this UI in the tab on its own, which would leave no way back.
 // A link someone touches still can: App Dock refuses to be framed and offers one.
@@ -24,6 +26,11 @@ const SANDBOX = [
 export function AppPage() {
   const { id } = useParams()
   const apps = useApps()
+  const { markUsed, isPending } = useLayout()
+  const isHere = !!apps.data?.some((each) => each.id === id)
+  useEffect(() => {
+    if (id && isHere && !isPending) markUsed(id)
+  }, [id, isHere, isPending, markUsed])
   return (
     <Loaded query={apps} what="this app">
       {(found) => {

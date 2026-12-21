@@ -4,8 +4,10 @@ import { Link, Outlet, useLocation, useNavigationType } from 'react-router'
 import { useConnectionState } from '@/server/connection'
 import { useIsAdmin } from '@/server/queries'
 import { Spinner } from '@/components/Message'
+import { AccountMenu } from './AccountMenu'
 import { Logo } from './Logo'
 import { NAVIGATION } from './navigation'
+import { Notifications } from './Notifications'
 
 /**
  * The menu around every page: a bar at the bottom on a phone, icons down the side on a small tablet, a full list on
@@ -48,6 +50,13 @@ export function Shell() {
             </Link>
           )
         })}
+        {/* An open app has no page bar, so what every page keeps there moves here. */}
+        {!isWide && (
+          <div className="mt-auto hidden flex-col items-center gap-2 pb-1 md:flex">
+            {isAdmin && <Notifications beside />}
+            <AccountMenu beside />
+          </div>
+        )}
       </nav>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <ConnectionNotice />

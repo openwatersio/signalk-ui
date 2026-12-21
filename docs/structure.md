@@ -29,8 +29,8 @@ This document covers the second: what the sections are, what they're called, and
 
 **On every page**
 
-- **Notifications**: everything that needs attention or action. A bell at the top right of every page, with a dot when something is waiting
-- **Current user**: preferences (including units), help, sign in and sign out. Top right on desktop, in the menu on mobile
+- **Notifications**: everything that needs attention or action. A bell at the top right of every page, with a dot when something is waiting. While an app is open it's at the foot of the main menu
+- **Current user**: preferences (including units), help, sign in and sign out. Top right on desktop, in the menu on mobile. While an app is open it's at the foot of the main menu, next to the bell
 
 ## Dashboard
 

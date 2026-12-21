@@ -86,7 +86,8 @@ function Item({ to, onOpen, title, line }: { to: string; onOpen: () => void; tit
   )
 }
 
-export function Notifications() {
+/** `beside` is for the main menu, where it opens toward the page. */
+export function Notifications({ beside }: { beside?: boolean }) {
   const [isOpen, setIsOpen] = useState(false)
   const notifications = useNotifications(() => setIsOpen(false))
   const count = notifications.length
@@ -105,7 +106,7 @@ export function Notifications() {
         <Bell />
         {count > 0 && <span className="absolute top-2.5 right-2.5 size-2.5 rounded-full bg-primary ring-2 ring-card" />}
       </PopoverTrigger>
-      <PopoverContent align="end">
+      <PopoverContent align="end" side={beside ? 'right' : 'bottom'}>
         <PopoverTitle>Notifications</PopoverTitle>
         {count ? (
           <ul className="mt-2 divide-y">

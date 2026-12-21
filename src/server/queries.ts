@@ -163,6 +163,13 @@ export const queries = {
       queryFn: () =>
         request<{ category?: string }>(`/signalk/v1/unitpreferences/default-category/${encodeURIComponent(path)}`)
     }),
+  /** What this UI keeps on the server: one copy for the person signed in, and one for the whole boat. Empty until something is saved. */
+  appData: (scope: AppDataScope) =>
+    queryOptions({
+      queryKey: ['appData', scope],
+      retry: false,
+      queryFn: () => request<Record<string, unknown>>(appData(scope))
+    }),
   webapps: queryOptions({ queryKey: ['webapps'], queryFn: () => request<Webapp[]>('/skServer/webapps') }),
   store: queryOptions({
     queryKey: ['store'],
@@ -192,6 +199,18 @@ export const queries = {
   /** Filled by server events, never fetched. */
   statuses: queryOptions({ queryKey: ['statuses'], queryFn: (): Status[] => [], staleTime: Infinity, enabled: false })
 }
+
+export type AppDataScope = 'user' | 'global'
+// The server only has this with security on. People who can write save their own, and admins save the boat's.
+const appData = (scope: AppDataScope) => `/signalk/v1/applicationData/${scope}/signalk-ui/1.0.0`
+
+/** Replaces one part, such as `dashboard/pages`, and leaves the others as they are. */
+export const saveAppData = (scope: AppDataScope, part: string, value: unknown) =>
+  request(`${appData(scope)}/${part}`, { method: 'POST', body: value })
+
+/** A list sent to the whole thing is read as changes to make, which is the only way to take a part away. */
+export const removeAppData = (scope: AppDataScope, part: string) =>
+  request(appData(scope), { method: 'POST', body: [{ op: 'remove', path: `/${part}` }] })
 
 export const useLogin = () => useQuery(queries.login)
 

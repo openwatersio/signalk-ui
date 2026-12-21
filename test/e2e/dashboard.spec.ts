@@ -63,7 +63,10 @@ test.describe('for people who aren’t admins', () => {
     await expect(crew.getByRole('link', { name: 'Freeboard-SK' })).toBeVisible()
     await expect(crew.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['Dashboard', 'Data'])
     await expect(crew.getByRole('button', { name: /^Notifications/ })).toHaveCount(0)
-    await expect(crew.getByRole('button', { name: 'More' })).toHaveCount(0)
+    await crew.getByRole('button', { name: 'More' }).click()
+    await expect(crew.getByRole('menuitem', { name: 'Edit the Dashboard' })).toBeVisible()
+    await expect(crew.getByRole('menuitem', { name: 'Restart Signal K' })).toHaveCount(0)
+    await crew.keyboard.press('Escape')
 
     await crew.goto('#/settings/users')
     await expect(crew.getByText('This part is for admins')).toBeVisible()

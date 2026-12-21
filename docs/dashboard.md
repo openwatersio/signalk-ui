@@ -50,7 +50,7 @@ Open questions:
 - What to do with apps made for the stock admin UI. Its own menu and header show inside the frame, beside ours.
 - What the menu does on a phone, where it's already a bar of icons along the bottom and takes height from the app.
 - Where "Open in new tab" goes, with no page bar to hold a menu.
-- Where notifications show while an app is open.
+- Where notifications and the account menu go on a phone while an app is open. On anything wider they move to the foot of the main menu while an app is open.
 - Whether an app keeps running after you go back, so returning to it is instant. Every open app is a whole page, which adds up on a slow device.
 - Whether the app's own address shows in the address bar, so a page inside an app can be bookmarked.
 
@@ -76,7 +76,9 @@ Nothing yet. The grid is built from a list of pages, each a list of items, and a
 
 ### Editing
 
-A long press, or "Edit" in the page's menu, starts editing. Apps can be dragged into a new order. Everything a drag does can also be done without one (move earlier, move later, remove), because drags fail on a wet screen.
+A long press, or "Edit" in the page's menu, starts editing. The apps wiggle, unless the device asks for less motion, and the bar shows only Add, Cancel and Done. Apps can be dragged into a new order, and a button on the corner of each icon removes it. Everything a drag does can also be done without one (move earlier, move later, remove), because drags fail on a wet screen.
+
+Nothing is saved until Done, and Cancel leaves the Dashboard as it was. For an admin, Done asks whether to save for them or for everyone.
 
 Once it has been edited, the Dashboard shows the apps someone chose. Removing an app takes it off the Dashboard and leaves it installed.
 
@@ -89,7 +91,7 @@ A search button on the Dashboard, and a keyboard shortcut, open the launcher. It
 | Who | Where the layout is kept |
 | --- | --- |
 | A user who can write | Their own layout, on the server, so it follows them between devices |
-| An admin | Their own, and the boat's layout that everyone starts from |
+| An admin | Their own, or with "Save for everyone" the boat's layout, which everyone starts from |
 | Someone who can only read, or isn't signed in | In the browser |
 | Anyone, with security off | In the browser |
 

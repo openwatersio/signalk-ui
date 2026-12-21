@@ -15,7 +15,8 @@ import {
 import { useIsAdmin, useLogin, useSignOut } from '@/server/queries'
 import { setTheme, THEMES, useTheme, type Theme } from './theme'
 
-export function AccountMenu() {
+/** `beside` is for the main menu, where it opens toward the page. */
+export function AccountMenu({ beside }: { beside?: boolean }) {
   const { data: login } = useLogin()
   const signOut = useSignOut()
   const theme = useTheme()
@@ -26,7 +27,7 @@ export function AccountMenu() {
       <DropdownMenuTrigger render={<Button variant="raised" size="icon" aria-label="Account and appearance" />}>
         <User />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent align="end" side={beside ? 'right' : 'bottom'}>
         {login?.username && (
           <DropdownMenuGroup>
             <DropdownMenuLabel className="truncate px-3 py-2 text-base text-foreground">
