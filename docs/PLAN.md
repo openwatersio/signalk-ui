@@ -32,8 +32,8 @@ Extensions and most of Settings are built. Data is in progress. Testers run it f
 | Area | Built | Still to do |
 | --- | --- | --- |
 | **Extensions** | The installed list, each extension's page with its settings, status, log and about, on and off, the catalog by category, install, update, uninstall, and plugins' own settings screens in a frame | Plugins' settings screens that need React 16 link to the stock UI |
-| **Settings** | Boat, GPS antennas, users, devices, access requests, security and the first admin, connections with their health, source priority, data timeouts, server options, server update, logs with debug switches, data logs, backups and restore | NMEA 2000 devices, Bluetooth, single sign-on settings, history provider, developer tools, and a list of every alert under Settings > Data |
-| **Data** | Browsing by path in columns, search, live values in the preferred units, sources for each value, timed-out values, a value's settings (names, units, gauge range, updates, timeout), and alarm limits with how each one alerts | Browsing by source, renaming sources, unit preferences, other vessels |
+| **Settings** | Boat, GPS antennas, users, devices, access requests, security and the first admin, connections with their health and the devices behind them, naming those devices, source priority, data timeouts, server options, server update, logs with debug switches, data logs, backups and restore | NMEA 2000 instances and conflicts, Bluetooth, single sign-on settings, history provider, developer tools, and a list of every alert under Settings > Data |
+| **Data** | Browsing by path in columns, search and a source filter that narrow the tree, live values in the preferred units, sources for each value, timed-out values, a value's settings (names, units, gauge range, updates, timeout), and alarm limits with how each one alerts | Unit preferences, other vessels, pausing the live values |
 | **Notifications** | A bell on every page, with extension updates, a Signal K update and access requests | Data alarms, and the open question of how they share the space with housekeeping |
 | **Dashboard** | A link to the stock UI's web apps page | The app list, then a Dashboard people can customize |
 | **Search** | Search within Data | Search across the whole app. See [structure.md](structure.md#search) |
@@ -41,9 +41,11 @@ Extensions and most of Settings are built. Data is in progress. Testers run it f
 
 ### Data, in order
 
-1. **Browse by source:** connections, then the devices behind them, then their values. Renaming a source, which the server keeps in `/signalk/v1/api/sources`.
-2. **Unit preferences:** the server's presets, a default for the boat, each user's own, and custom conversions.
-3. **Other vessels:** browsing what AIS and other boats report, the same way as your own.
+1. **Unit preferences:** the server's presets, a default for the boat, each user's own, and custom conversions.
+2. **Other vessels:** browsing what AIS and other boats report, the same way as your own.
+3. **Pause:** holding the live values still, as the stock Data Browser can.
+
+The stock UI's other Data pages land elsewhere: NMEA Discovery and the BLE Manager in Settings > Connections, Metadata as a list of every alert in Settings > Data, and the Fiddler in Settings > Developer tools.
 
 ### Parity
 
@@ -60,7 +62,7 @@ The [parity table](research/01-admin-ui.md#parity), row by row. Nothing is publi
 | Plugin configuration from JSON Schema | must | Done |
 | Plugin-supplied configuration panels | must | Done for React 19. Older ones link to the stock UI |
 | Opening all existing webapps | must | Links to the stock UI |
-| Data Browser | must | Done by path. Browsing by source is next |
+| Data Browser | must | Done by path, with search and a source filter. Other vessels and pause are still to do |
 | Restart and restart-required state | must | Done, with the limits under Restart above |
 | Vessel identity and dimensions | must | Done |
 | Units | must | Each value's unit can be set. Preferences and presets are not built |
