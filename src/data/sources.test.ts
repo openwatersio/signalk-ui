@@ -38,6 +38,28 @@ describe('sources', () => {
     expect(Object.keys(found[0]!.values)).toEqual(['gps2'])
   })
 
+  it('shows a whole connection’s data, from whichever of its devices Signal K uses', () => {
+    const items = [
+      item(
+        'a.b',
+        { 'venus.tank.1': { value: 1, heardAt: 2 }, 'venus.tank.2': { value: 2, heardAt: 1 } },
+        'venus.tank.2'
+      ),
+      item(
+        'a.c',
+        { 'venus.tank.1': { value: 3, heardAt: 1 }, 'venus.tank.2': { value: 4, heardAt: 2 }, gps1: { value: 5 } },
+        'gps1'
+      ),
+      item('a.d', { 'venusian.x': { value: 6 } })
+    ]
+    const found = fromSource(items, 'venus')
+    expect(found.map((i) => [i.path, i.value, i.$source])).toEqual([
+      ['a.b', 2, 'venus.tank.2'],
+      ['a.c', 4, 'venus.tank.2']
+    ])
+    expect(Object.keys(found[1]!.values)).toEqual(['venus.tank.1', 'venus.tank.2'])
+  })
+
   it('names a device by its given name, model, talker or ID', () => {
     expect(deviceName('can0.115', { 'can0.115': 'Mast' })).toBe('Mast')
     expect(deviceName('can0.115', {}, { n2k: { modelId: 'GPS 24xd', manufacturerCode: 'Garmin' } })).toBe('GPS 24xd')

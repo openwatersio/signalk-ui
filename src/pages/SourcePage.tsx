@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Check, ListFilter } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, ListFilter } from 'lucide-react'
 import { useParams } from 'react-router'
 import { toast } from 'sonner'
 import { Card, Row } from '@/components/Card'
@@ -11,7 +11,16 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/components/ui/popover'
 import { ago, heardAt } from '@/data/model'
-import { connectionOf, connectionsOf, deviceInfo, deviceLine, deviceName, deviceOf, fromSource } from '@/data/sources'
+import {
+  connectionOf,
+  connectionsOf,
+  deviceInfo,
+  deviceLine,
+  deviceName,
+  deviceOf,
+  fromSource,
+  isFrom
+} from '@/data/sources'
 import { useBoatData, useNow } from '@/data/useBoatData'
 import { addressOf } from '@/extensions/ExtensionList'
 import { Field } from '@/pages/ValueSettings'
@@ -37,28 +46,120 @@ export function useAliases() {
   return useQuery(queries.sourceAliases).data ?? {}
 }
 
+/** Sources the server itself labels, rather than a connection, an extension or an app. */
+const SERVER_NAMES: Record<string, string> = {
+  defaults: 'Defaults',
+  'signalk-server': 'Signal K server',
+  'self.notificationhandler': 'Notifications'
+}
+
 /** What to call any source: its device's name, or for an extension's own data, the extension. */
 export function useSourceName() {
   const aliases = useAliases()
   const tree = useQuery(queries.sources).data
   const named = useConnectionName()
   return (ref: string) =>
-    deviceOf(ref) ? deviceName(ref, aliases, deviceInfo(tree, ref)) : (aliases[ref] ?? named(ref).name)
+    aliases[ref] ??
+    SERVER_NAMES[ref] ??
+    (deviceOf(ref) ? deviceName(ref, aliases, deviceInfo(tree, ref)) : named(ref).name)
 }
 
-/** Picks one source to show the data of, from every connection's devices. */
-export function SourceFilter({ source, onChange }: { source?: string; onChange: (source?: string) => void }) {
+/**
+ * Splits the sources into connections and every other source: extensions, apps, and the server's own data. Each comes
+ * with its devices. A label with devices that no extension or the server owns counts as a connection too, because some
+ * connections label their data with their bus, like can0, instead of their ID.
+ */
+function useSourceGroups() {
   const { items } = useBoatData()
-  const connections = useMemo(() => connectionsOf(items), [items])
+  const plugins = useQuery(queries.plugins).data
+  const configured = useQuery(queries.connections).data
+  return useMemo(() => {
+    const isPlugin = new Set(plugins?.map((p) => p.id))
+    const isConfigured = new Set(configured?.map((c) => c.id))
+    const connections: Group[] = []
+    const others: Group[] = []
+    for (const [connection, refs] of connectionsOf(items)) {
+      const isServer = connection === 'self' || refs.some((ref) => ref in SERVER_NAMES)
+      const isConnection =
+        isConfigured.has(connection) || (!isPlugin.has(connection) && !isServer && refs.some(deviceOf))
+      ;(isConnection ? connections : others).push({ connection, refs })
+    }
+    return { connections, others }
+  }, [items, plugins, configured])
+}
+
+type Group = { connection: string; refs: string[] }
+
+/** Whether a group is a list to open, rather than one source to pick. */
+const opens = ({ refs }: Group) => refs.length > 1 || (!!deviceOf(refs[0]!) && !(refs[0]! in SERVER_NAMES))
+
+/**
+ * Picks one source to show the data of, or everything from one connection or extension. It opens on the connections,
+ * with every other source behind one row, and each opens its own list, so a boat with dozens of devices and extensions
+ * still fits.
+ */
+export function SourceFilter({ source, onChange }: { source?: string; onChange: (source?: string) => void }) {
+  const { connections, others } = useSourceGroups()
   const sourceName = useSourceName()
   const connectionName = useConnectionName()
   const [isOpen, setIsOpen] = useState(false)
-  const choose = (ref?: string) => {
+  // The lists opened so far, each a connection's ID or every other source, so Back goes up one.
+  const [stack, setStack] = useState<string[]>([])
+  const view = stack.at(-1)
+  // Opening a list removes the row that was tapped. Focus would fall to the page and close the popover, so it goes to
+  // the new list's first button instead.
+  const popup = useRef<HTMLDivElement>(null)
+  const moved = useRef(false)
+  useEffect(() => {
+    if (moved.current) popup.current?.querySelector('button')?.focus()
+    moved.current = false
+  }, [stack])
+  const go = (next: string[]) => {
+    moved.current = true
+    setStack(next)
+  }
+  const choose = (ref: string) => {
     onChange(ref)
     setIsOpen(false)
+    setStack([])
   }
+  const chosenIn = (groups: Group[]) =>
+    source && groups.some(({ connection, refs }) => connection === source || refs.some((ref) => isFrom(ref, source)))
+      ? sourceName(source)
+      : undefined
+  const kind = ({ connection, refs }: Group) =>
+    refs.some((ref) => ref in SERVER_NAMES)
+      ? 'Signal K'
+      : connectionName(connection).isExtension
+        ? 'Extension'
+        : 'App or other client'
+  const row = (group: Group, line?: string) =>
+    opens(group) ? (
+      <GroupRow
+        key={group.connection}
+        title={connectionName(group.connection).name}
+        line={line}
+        chosen={chosenIn([group])}
+        onOpen={() => go([...stack, group.connection])}
+      />
+    ) : (
+      <Choice
+        key={group.connection}
+        title={sourceName(group.refs[0]!)}
+        line={line}
+        isChosen={group.refs[0] === source}
+        onChoose={() => choose(group.refs[0]!)}
+      />
+    )
+  const open = view && view !== OTHERS ? [...connections, ...others].find((g) => g.connection === view) : undefined
   return (
-    <Popover open={isOpen} onOpenChange={setIsOpen}>
+    <Popover
+      open={isOpen}
+      onOpenChange={(next) => {
+        setIsOpen(next)
+        if (!next) setStack([])
+      }}
+    >
       <PopoverTrigger
         render={
           <Button
@@ -71,29 +172,44 @@ export function SourceFilter({ source, onChange }: { source?: string; onChange: 
       >
         <ListFilter className="size-5" />
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-2">
-        <PopoverTitle className="px-2 pt-2">Show data from</PopoverTitle>
+      <PopoverContent ref={popup} align="end" className="w-80 p-2">
+        {view ? (
+          <div className="flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-11 flex-none rounded-full"
+              aria-label="Back"
+              onClick={() => go(stack.slice(0, -1))}
+            >
+              <ChevronLeft className="size-5" />
+            </Button>
+            <PopoverTitle className="min-w-0 truncate">
+              {view === OTHERS ? 'Other sources' : connectionName(view).name}
+            </PopoverTitle>
+          </div>
+        ) : (
+          <PopoverTitle className="px-2 pt-2">Show data from</PopoverTitle>
+        )}
         <ul className="mt-1">
-          <Choice title="Every source" isChosen={!source} onChoose={() => choose(undefined)} />
-          {[...connections].map(([connection, refs]) =>
-            // An extension's own data has no devices, so it's a choice of its own.
-            refs.length === 1 && !deviceOf(refs[0]!) ? (
-              <Choice
-                key={connection}
-                title={sourceName(refs[0]!)}
-                isChosen={refs[0] === source}
-                onChoose={() => choose(refs[0])}
-              />
-            ) : (
-              <li key={connection} className="mt-2">
-                <p className="px-2 py-1 text-sm text-muted-foreground">{connectionName(connection).name}</p>
-                <ul>
-                  {refs.map((ref) => (
-                    <Choice key={ref} title={sourceName(ref)} isChosen={ref === source} onChoose={() => choose(ref)} />
-                  ))}
-                </ul>
-              </li>
-            )
+          {view === OTHERS ? (
+            others.map((group) => row(group, kind(group)))
+          ) : open ? (
+            <>
+              {open.refs.length > 1 && (
+                <Choice title="All" isChosen={source === open.connection} onChoose={() => choose(open.connection)} />
+              )}
+              {open.refs.map((ref) => (
+                <Choice key={ref} title={sourceName(ref)} isChosen={ref === source} onChoose={() => choose(ref)} />
+              ))}
+            </>
+          ) : (
+            <>
+              {connections.map((group) => row(group))}
+              {others.length > 0 && (
+                <GroupRow title="Other sources" chosen={chosenIn(others)} onOpen={() => go([OTHERS])} />
+              )}
+            </>
           )}
         </ul>
       </PopoverContent>
@@ -101,17 +217,66 @@ export function SourceFilter({ source, onChange }: { source?: string; onChange: 
   )
 }
 
-function Choice({ title, isChosen, onChoose }: { title: string; isChosen: boolean; onChoose: () => void }) {
+/** The list of sources that aren't connections, which no connection's ID can clash with because IDs have no spaces. */
+const OTHERS = 'other sources'
+
+function Choice({
+  title,
+  line,
+  isChosen,
+  onChoose
+}: {
+  title: string
+  line?: string
+  isChosen: boolean
+  onChoose: () => void
+}) {
   return (
     <li>
       <button
         type="button"
         aria-pressed={isChosen}
-        className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-left hover:bg-muted"
+        className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-muted"
         onClick={onChoose}
       >
-        <span className="min-w-0 flex-1 truncate">{title}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate">{title}</span>
+          {line && <span className="block truncate text-sm text-muted-foreground">{line}</span>}
+        </span>
         {isChosen && <Check className="size-4 flex-none text-primary" />}
+      </button>
+    </li>
+  )
+}
+
+/** A row that opens a list of sources, naming the one chosen from it. */
+function GroupRow({
+  title,
+  line,
+  chosen,
+  onOpen
+}: {
+  title: string
+  line?: string
+  chosen?: string
+  onOpen: () => void
+}) {
+  return (
+    <li>
+      <button
+        type="button"
+        className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-muted"
+        onClick={onOpen}
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block truncate">{title}</span>
+          {chosen ? (
+            <span className="block truncate text-sm text-primary">{chosen}</span>
+          ) : (
+            line && <span className="block truncate text-sm text-muted-foreground">{line}</span>
+          )}
+        </span>
+        <ChevronRight className="size-4 flex-none text-muted-foreground" />
       </button>
     </li>
   )
@@ -181,7 +346,7 @@ export function SourcePage() {
         <Card>
           <Row
             to={`/data?source=${encodeURIComponent(source)}`}
-            title="Data it sends"
+            title="Data"
             end={reported.length ? `${reported.length}` : undefined}
           />
           {isExtension && packageName ? (

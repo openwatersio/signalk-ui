@@ -27,23 +27,34 @@ export function connectionsOf(items: Iterable<Item>): Map<string, string[]> {
 /** Devices in natural order, so address 9 comes before 10. */
 const byDevice = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true })
 
+/** Whether a reading's source is `ref`, or, when `ref` names a whole connection, one of its devices. */
+export const isFrom = (reading: string, ref: string) =>
+  reading === ref || (!deviceOf(ref) && connectionOf(reading) === ref)
+
 /**
  * The data one source reports, as if it were the only one: each value is that source's own reading, whichever source
- * Signal K is using.
+ * Signal K is using. A connection's ID stands for all of its devices. Where more than one of them reports a value, it's
+ * the one Signal K is using, or failing that, the one heard last.
  */
 export function fromSource(items: Iterable<Item>, ref: string): Item[] {
   const found: Item[] = []
   for (const item of items) {
-    const reading = item.values[ref]
-    if (!reading) continue
+    const refs = Object.keys(item.values).filter((r) => isFrom(r, ref))
+    if (!refs.length) continue
+    const values = Object.fromEntries(refs.map((r) => [r, item.values[r]!]))
+    const chosen =
+      item.$source && refs.includes(item.$source)
+        ? item.$source
+        : refs.reduce((a, b) => ((values[b]!.heardAt ?? 0) > (values[a]!.heardAt ?? 0) ? b : a))
+    const reading = values[chosen]!
     found.push({
       ...item,
       value: reading.value,
-      $source: ref,
+      $source: chosen,
       timestamp: reading.timestamp,
       heardAt: reading.heardAt,
       timedOut: reading.timedOut,
-      values: { [ref]: reading }
+      values
     })
   }
   return found
