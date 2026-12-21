@@ -51,42 +51,52 @@ test('Back steps up the path, however you got there', async ({ page }) => {
   await expect(page).toHaveURL(/#\/data\/environment$/)
 })
 
-test('changes a value’s name and alarm limits, and goes back to the default', async ({ page }) => {
+test('adds, changes and removes an alarm limit, one at a time', async ({ page }) => {
   await page.goto('#/data/environment/depth/belowTransducer')
   const value = page.getByRole('region', { name: 'Value', exact: true })
-  const section = (title: string) => value.locator('section', { has: page.getByRole('heading', { name: title }) })
+  const limits = value.locator('section', { has: page.getByRole('heading', { name: 'Alarm limits' }) })
 
-  // Alarm limits sit right under the value, with an editor of their own.
-  await expect(section('Alarm limits').getByText('None yet')).toBeVisible()
-  await section('Alarm limits').getByRole('link', { name: 'Add' }).click()
-  await expect(value.getByLabel('Name', { exact: true })).toHaveCount(0)
-  await value.getByRole('button', { name: 'Add a limit' }).click()
-  const limit = value.getByRole('group', { name: 'Alarm limit 1' })
-  await limit.getByLabel('To').fill('3')
-  await limit.getByLabel('Message').fill('Shallow water')
+  await limits.getByRole('link', { name: 'Add a limit' }).click()
+  await value.getByLabel('To').fill('3')
+  await value.getByLabel('Message').fill('Shallow water')
+  await value.getByRole('checkbox', { name: 'Sound' }).click()
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(page.getByText('Added', { exact: true })).toBeVisible()
+  await expect(page).not.toHaveURL(/limit/)
+  // Adding is always the last row.
+  await expect(limits.getByRole('link').last()).toHaveText(/Add a limit/)
+  const shallow = limits.getByRole('link', { name: /Shallow water/ })
+  await expect(shallow).toContainText(/– 3\.0 m/)
+
+  // Each limit opens on its own.
+  await shallow.click()
+  await expect(value.getByLabel('Message')).toHaveValue('Shallow water')
+  await expect(value.getByRole('checkbox', { name: 'Sound' })).toBeChecked()
+  await value.getByLabel('Message').fill('Very shallow')
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
-  await expect(page).not.toHaveURL(/edit/)
-  await expect(section('Alarm limits').getByText('Shallow water')).toBeVisible()
-  await expect(section('Alarm limits').getByText(/– 3\.0 m/)).toBeVisible()
+  await expect(limits.getByRole('link', { name: /Very shallow/ })).toBeVisible()
 
-  // Everything else is under Details.
-  await section('Details').getByRole('link', { name: 'Edit' }).click()
-  await expect(value.getByRole('button', { name: 'Add a limit' })).toHaveCount(0)
+  await limits.getByRole('link', { name: /Very shallow/ }).click()
+  await page.getByRole('button', { name: 'Remove this limit' }).click()
+  await expect(page.getByText('Removed', { exact: true })).toBeVisible()
+  await expect(limits.getByRole('link')).toHaveCount(1)
+})
+
+test('changes a value’s name, and goes back to the default', async ({ page }) => {
+  await page.goto('#/data/environment/depth/belowTransducer')
+  const value = page.getByRole('region', { name: 'Value', exact: true })
+  const details = value.locator('section', { has: page.getByRole('heading', { name: 'Details' }) })
+  await details.getByRole('link', { name: 'Edit' }).click()
   await value.getByLabel('Name', { exact: true }).fill('Depth under the boat')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(value.getByText('Depth under the boat')).toBeVisible()
   await expect(page.getByRole('link', { name: /^Depth under the boat/ })).toBeVisible()
 
   // Clearing a field takes it back to what Signal K ships.
-  await section('Details').getByRole('link', { name: 'Edit' }).click()
+  await details.getByRole('link', { name: 'Edit' }).click()
   await value.getByLabel('Name', { exact: true }).fill('')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('link', { name: /^Below transducer/ })).toBeVisible()
-  await section('Alarm limits').getByRole('link', { name: 'Edit' }).click()
-  await value.getByRole('button', { name: 'Remove this limit' }).click()
-  await page.getByRole('button', { name: 'Save' }).click()
-  await expect(section('Alarm limits').getByText('None yet')).toBeVisible()
 })
 
 test('asks before leaving unsaved settings', async ({ page }) => {

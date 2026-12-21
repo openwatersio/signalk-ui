@@ -10,6 +10,7 @@ import {
   Folder,
   Fuel,
   Gauge,
+  Plus,
   Radio,
   Sailboat,
   Satellite,
@@ -42,6 +43,7 @@ import {
 } from '@/data/model'
 import { LEVEL_NAMES, type Level } from '@/data/meta'
 import { useBoatData, useNow } from '@/data/useBoatData'
+import { LimitEditor } from '@/pages/LimitEditor'
 import { ValueSettings } from '@/pages/ValueSettings'
 import { SAVED } from '@/settings/saved'
 import { Disclosure } from '@/settings/Disclosure'
@@ -55,8 +57,8 @@ export const dataPath = (path: string, query = '') =>
   `/data${path ? `/${path.split('.').map(encodeURIComponent).join('/')}` : ''}${query ? `?q=${encodeURIComponent(query)}` : ''}`
 
 /** Where a value's settings open, beside or in place of its page. */
-const editPath = (path: string, query = '', part?: 'alarms') =>
-  `${dataPath(path, query)}${query ? '&' : '?'}edit${part ? `=${part}` : ''}`
+const editPath = (path: string, query = '', limit?: number | 'new') =>
+  `${dataPath(path, query)}${query ? '&' : '?'}${limit === undefined ? 'edit' : `limit=${limit}`}`
 
 const ICONS: Record<string, LucideIcon> = {
   navigation: Compass,
@@ -117,8 +119,10 @@ export function DataPage() {
     ]
   }, [items, at, query, sideBySide])
   const item = at ? items.find((i) => i.path === at) : undefined
-  const isEditing = search.has('edit') && !!item
-  const editing = search.get('edit') === 'alarms' ? 'alarms' : 'settings'
+  const limitParam = search.get('limit')
+  const limit =
+    limitParam === 'new' ? 'new' : limitParam !== null && /^\d+$/.test(limitParam) ? Number(limitParam) : undefined
+  const isEditing = (search.has('edit') || limit !== undefined) && !!item
   const navigate = useNavigate()
   const strip = useFollow(trail.map(columnKey).join(' '), isPending)
 
@@ -145,21 +149,24 @@ export function DataPage() {
         : dataPath(parent.kind === 'level' ? parent.path : '')
   const showSearch = sideBySide || only.kind === 'results' || (only.kind === 'level' && only.path === '')
 
+  const close = (saved: boolean) =>
+    void navigate(dataPath(at, query), { replace: true, state: saved ? SAVED : undefined })
+
   const render = (column: Column, next?: Column) => {
     if (column.kind === 'value')
       return isEditing ? (
-        <ValueSettings
-          item={item!}
-          part={editing}
-          onClose={(saved) => void navigate(dataPath(at, query), { replace: true, state: saved ? SAVED : undefined })}
-        />
+        limit !== undefined ? (
+          <LimitEditor item={item!} limit={limit} onClose={close} />
+        ) : (
+          <ValueSettings item={item!} onClose={close} />
+        )
       ) : (
         <ItemDetail
           item={item}
           isPending={isPending}
           named={sideBySide}
           editTo={editPath(at, query)}
-          alarmsTo={editPath(at, query, 'alarms')}
+          limitTo={(which) => editPath(at, query, which)}
         />
       )
     if (column.kind === 'results')
@@ -327,11 +334,11 @@ interface ItemDetailProps {
   named: boolean
   /** Where its settings open. */
   editTo: string
-  /** Where its alarm limits open. */
-  alarmsTo: string
+  /** Where one of its alarm limits opens, or a new one. */
+  limitTo: (limit: number | 'new') => string
 }
 
-function ItemDetail({ item, isPending, named, editTo, alarmsTo }: ItemDetailProps) {
+function ItemDetail({ item, isPending, named, editTo, limitTo }: ItemDetailProps) {
   const aliases = useQuery(queries.sourceAliases).data ?? {}
   const now = useNow(1000)
   if (!item)
@@ -358,31 +365,30 @@ function ItemDetail({ item, isPending, named, editTo, alarmsTo }: ItemDetailProp
         {item.meta?.description && <p className="mt-3 text-muted-foreground">{item.meta.description}</p>}
       </Card>
       {(typeof item.value === 'number' || !!zones.length) && (
-        <Section
-          title="Alarm limits"
-          action={
-            <ButtonLink to={alarmsTo} variant="ghost" size="sm">
-              {zones.length ? 'Edit' : 'Add'}
-            </ButtonLink>
-          }
-        >
-          {zones.length ? (
-            <Card>
-              {zones.map((zone, i) => {
-                const level = LEVEL_NAMES[zone.state as Level] ?? zone.state
-                return (
-                  <Row
-                    key={i}
-                    title={zone.message || level || 'Limit'}
-                    line={zone.message ? level : undefined}
-                    end={`${zone.lower === undefined || zone.lower === null ? '' : formatValue(zone.lower, item.meta)} – ${zone.upper === undefined || zone.upper === null ? '' : formatValue(zone.upper, item.meta)}`}
-                  />
-                )
-              })}
-            </Card>
-          ) : (
-            <p className="px-1 text-muted-foreground">None yet. Add one to be alerted when it goes out of range.</p>
-          )}
+        <Section title="Alarm limits">
+          <Card>
+            {zones.map((zone, i) => {
+              const level = LEVEL_NAMES[zone.state as Level] ?? zone.state
+              return (
+                <Row
+                  key={i}
+                  to={limitTo(i)}
+                  title={zone.message || level || 'Limit'}
+                  line={zone.message ? level : undefined}
+                  end={`${zone.lower === undefined || zone.lower === null ? '' : formatValue(zone.lower, item.meta)} – ${zone.upper === undefined || zone.upper === null ? '' : formatValue(zone.upper, item.meta)}`}
+                />
+              )
+            })}
+            <Row
+              to={limitTo('new')}
+              title={
+                <span className="flex items-center gap-2 text-primary">
+                  <Plus className="size-5" />
+                  Add a limit
+                </span>
+              }
+            />
+          </Card>
         </Section>
       )}
       {sources.length > 0 && (

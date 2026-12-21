@@ -18,7 +18,7 @@ const PAGES = {
   'data search': '#/data?q=wind',
   'data item': '#/data/environment/wind/speedApparent',
   'value settings': '#/data/environment/depth/belowTransducer?edit',
-  'alarm limits': '#/data/environment/depth/belowTransducer?edit=alarms',
+  'new alarm limit': '#/data/environment/depth/belowTransducer?limit=new',
   settings: '#/settings',
   boat: '#/settings/boat',
   antennas: '#/settings/antennas',
