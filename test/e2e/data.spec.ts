@@ -17,7 +17,7 @@ test('browses the boat’s data side by side, live', async ({ page }) => {
   const value = page.getByRole('region', { name: 'Value', exact: true })
   await expect(value.getByText('Depth › Below transducer')).toBeVisible()
   await expect(value.getByText('Depth below Transducer', { exact: false })).toBeVisible()
-  await expect(value.getByText('nmea0183-sample-data.II')).toBeVisible()
+  await expect(value.getByText('Instruments', { exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: /^Depth › Below transducer/ })).toHaveAttribute('aria-current', 'page')
   // The newest column slides into view, and the first one is still there to scroll back to.
   const top = page.getByRole('region', { name: 'Data', exact: true })
@@ -99,6 +99,39 @@ test('changes a value’s name, and goes back to the default', async ({ page }) 
   await expect(page.getByRole('link', { name: /^Below transducer/ })).toBeVisible()
 })
 
+test('browses what one source reports, and renames it', async ({ page }) => {
+  await page.goto('#/data')
+  await page.getByRole('link', { name: /^nmea0183-sample-data/ }).click()
+  const devices = page.getByRole('region', { name: 'nmea0183-sample-data' })
+  await expect(devices.getByText(/updates a second/)).toBeVisible()
+  await devices.getByRole('link', { name: /^Instruments/ }).click()
+  const device = page.getByRole('region', { name: 'Instruments', exact: true })
+  await expect(device.getByText('nmea0183-sample-data.II')).toBeVisible()
+  // The sample's instruments send no position, which comes from its GPS.
+  await device.getByRole('link', { name: /^Navigation/ }).click()
+  await expect(page.getByRole('link', { name: /^Speed over ground/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /^Position/ })).toHaveCount(0)
+  await page.getByRole('link', { name: /^Speed over ground/ }).click()
+  await expect(page).toHaveURL(/#\/data\/sources\/nmea0183-sample-data\/II\/navigation\/speedOverGround$/)
+  const value = page.getByRole('region', { name: 'Value', exact: true })
+  await expect(value.getByText(/\d kn/).first()).toBeVisible()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page).toHaveURL(/II\/navigation$/)
+
+  // A name shows everywhere the source does, and clearing it goes back to what Signal K calls it.
+  await device.getByRole('button', { name: 'Rename' }).click()
+  await device.getByLabel('Name').fill('Wind and speed')
+  await device.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Renamed', { exact: true })).toBeVisible()
+  const renamed = page.getByRole('region', { name: 'Wind and speed', exact: true })
+  await expect(renamed).toBeVisible()
+  await expect(devices.getByRole('link', { name: /^Wind and speed/ })).toBeVisible()
+  await renamed.getByRole('button', { name: 'Rename' }).click()
+  await renamed.getByLabel('Name').fill('')
+  await renamed.getByRole('button', { name: 'Save' }).click()
+  await expect(device).toBeVisible()
+})
+
 test('asks before leaving unsaved settings', async ({ page }) => {
   await page.goto('#/data/environment/depth/belowTransducer?edit')
   await page.getByLabel('Short name').fill('DBT')
@@ -124,6 +157,18 @@ test.describe('on a phone', () => {
       await page.getByRole('button', { name: 'Back' }).click()
       await expect(page.getByRole('heading', { level: 1, name: level })).toBeVisible()
     }
+    await page.getByRole('button', { name: 'Back' }).click()
+    await expect(page.getByLabel('Search the boat’s data')).toBeVisible()
+  })
+
+  test('goes from a source to its devices to their data', async ({ page }) => {
+    await page.goto('#/data')
+    await page.getByRole('link', { name: /^nmea0183-sample-data/ }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'nmea0183-sample-data' })).toBeVisible()
+    await page.getByRole('link', { name: /^GPS/ }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'GPS' })).toBeVisible()
+    await page.getByRole('button', { name: 'Back' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'nmea0183-sample-data' })).toBeVisible()
     await page.getByRole('button', { name: 'Back' }).click()
     await expect(page.getByLabel('Search the boat’s data')).toBeVisible()
   })

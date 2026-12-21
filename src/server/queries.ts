@@ -1,3 +1,4 @@
+import type { SourcesTree } from '@/data/sources'
 import { QueryClient, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { packagePath, request, ServerError } from './http'
 import type {
@@ -106,6 +107,8 @@ export const queries = {
     queryKey: ['sourceAliases'],
     queryFn: () => request<Record<string, string>>('/skServer/sourceAliases')
   }),
+  /** What the server knows about each connection and the devices behind it. */
+  sources: queryOptions({ queryKey: ['sources'], queryFn: () => request<SourcesTree>('/signalk/v1/api/sources') }),
   connections: queryOptions({ queryKey: ['connections'], queryFn: () => request<Connection[]>('/skServer/providers') }),
   serialPorts: queryOptions({
     queryKey: ['serialPorts'],
@@ -334,6 +337,21 @@ export function useSaveServerSettings() {
   return useMutation({
     mutationFn: (settings: Partial<ServerSettings>) => request('/skServer/settings', { method: 'PUT', body: settings }),
     onSuccess: () => client.invalidateQueries({ queryKey: queries.serverSettings.queryKey })
+  })
+}
+
+/** Names people gave sources. The server keeps them all in one setting, so saving one sends the rest along. */
+export function useRenameSource() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ ref, name }: { ref: string; name: string }) => {
+      const aliases = { ...(await client.fetchQuery({ ...queries.sourceAliases, staleTime: 0 })) }
+      if (name.trim()) aliases[ref] = name.trim()
+      else delete aliases[ref]
+      await request('/skServer/sourceAliases', { method: 'PUT', body: aliases })
+      return aliases
+    },
+    onSuccess: (aliases) => client.setQueryData(queries.sourceAliases.queryKey, aliases)
   })
 }
 

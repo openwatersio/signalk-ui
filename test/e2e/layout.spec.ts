@@ -19,6 +19,8 @@ const PAGES = {
   'data item': '#/data/environment/wind/speedApparent',
   'value settings': '#/data/environment/depth/belowTransducer?edit',
   'new alarm limit': '#/data/environment/depth/belowTransducer?limit=new',
+  'data connection': '#/data/sources/nmea0183-sample-data',
+  'data device': '#/data/sources/nmea0183-sample-data/II/navigation',
   settings: '#/settings',
   boat: '#/settings/boat',
   antennas: '#/settings/antennas',
