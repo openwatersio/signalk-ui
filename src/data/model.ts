@@ -136,22 +136,22 @@ export function itemName(item: Pick<Item, 'path' | 'meta'>) {
 
 /* The tree */
 
-/** One level of the tree: the value at it, the values right under it, and the levels below. */
+/** One level of the tree: the value at it, the values right under it, and the paths of the levels below. */
 export interface Level {
   path: string
   own?: Item
   values: Item[]
-  levels: { path: string; count: number }[]
+  levels: string[]
 }
 
 /** Where each top-level group goes. Groups people look at most come first. */
 const ORDER = ['navigation', 'environment', 'electrical', 'propulsion', 'tanks', 'steering', 'performance']
 export const rank = (path: string) => (ORDER.includes(path) ? ORDER.indexOf(path) : ORDER.length)
 
-/** The level at `path` ('' is the top). Each level below counts the values it holds, however deep. */
+/** The level at `path` ('' is the top). */
 export function levelOf(items: Iterable<Item>, path: string): Level {
   const level: Level = { path, values: [], levels: [] }
-  const counts = new Map<string, number>()
+  const below = new Set<string>()
   const start = path ? `${path}.` : ''
   for (const item of items) {
     if (item.path === path) level.own = item
@@ -159,21 +159,12 @@ export function levelOf(items: Iterable<Item>, path: string): Level {
     const rest = item.path.slice(start.length)
     const dot = rest.indexOf('.')
     if (dot === -1) level.values.push(item)
-    else {
-      const below = start + rest.slice(0, dot)
-      counts.set(below, (counts.get(below) ?? 0) + 1)
-    }
+    else below.add(start + rest.slice(0, dot))
   }
   // A value with more below it is listed as a level, and shows at the top of that level.
-  level.values = level.values.filter((item) => {
-    const count = counts.get(item.path)
-    if (count !== undefined) counts.set(item.path, count + 1)
-    return count === undefined
-  })
+  level.values = level.values.filter((item) => !below.has(item.path))
   level.values.sort((a, b) => leafName(a).localeCompare(leafName(b)))
-  level.levels = [...counts]
-    .map(([below, count]) => ({ path: below, count }))
-    .sort((a, b) => rank(a.path) - rank(b.path) || levelName(a.path).localeCompare(levelName(b.path)))
+  level.levels = [...below].sort((a, b) => rank(a) - rank(b) || levelName(a).localeCompare(levelName(b)))
   return level
 }
 

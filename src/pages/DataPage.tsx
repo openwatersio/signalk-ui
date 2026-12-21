@@ -43,13 +43,6 @@ import { useBoatData, useNow } from '@/data/useBoatData'
 import { Disclosure } from '@/settings/Disclosure'
 import { queries } from '@/server/queries'
 
-/** A value counts as stale once it hasn't been heard from for this long. */
-const STALE_MS = 60_000
-const isStale = (item: Item, now: number) => {
-  const time = heardAt(item)
-  return time !== undefined && now - time > STALE_MS
-}
-
 /**
  * Where a level or value's page is: each part of the path is a step in the address, so environment.wind.speedApparent is
  * /data/environment/wind/speedApparent. Search words come along, so going back returns to the results.
@@ -91,7 +84,7 @@ const columnKey = (column: Column) => (column.kind === 'results' ? 'results' : `
 
 /**
  * The boat's data as a column view, one column for each level of its paths: electrical, then batteries, then house, then
- * a value. A level lists its own values first, then the levels below it. A phone shows one column at a time, and a wider
+ * a value. A level lists the levels below it first, then its own values. A phone shows one column at a time, and a wider
  * screen shows the last few that fit, like Finder's columns.
  */
 export function DataPage() {
@@ -109,7 +102,7 @@ export function DataPage() {
       return [{ kind: 'level', path: '' }, { kind: 'results' }, ...(at ? [{ kind: 'value', path: at } as const] : [])]
     const { levels, value } = trailTo(items, at)
     // A wide screen has room for the first group from the start, so it opens it.
-    const first = !at && sideBySide ? levelOf(items, '').levels[0]?.path : undefined
+    const first = !at && sideBySide ? levelOf(items, '').levels[0] : undefined
     return [
       ...(first ? ['', first] : levels).map((path) => ({ kind: 'level', path }) as const),
       ...(value ? [{ kind: 'value', path: value } as const] : [])
@@ -149,10 +142,9 @@ export function DataPage() {
     const open = next && next.kind !== 'results' ? next.path : undefined
     return (
       <div className="space-y-6">
-        {values.length > 0 && <Values items={values} name={leafName} open={open} query="" stay={sideBySide} />}
         {level.levels.length > 0 && (
           <Card>
-            {level.levels.map(({ path, count }) => {
+            {level.levels.map((path) => {
               const Icon = ICONS[path] ?? Folder
               return (
                 <Row
@@ -168,12 +160,12 @@ export function DataPage() {
                     )
                   }
                   title={levelName(path)}
-                  end={<span className="tabular-nums">{count}</span>}
                 />
               )
             })}
           </Card>
         )}
+        {values.length > 0 && <Values items={values} name={leafName} open={open} query="" stay={sideBySide} />}
       </div>
     )
   }
@@ -245,7 +237,6 @@ interface ValuesProps {
 }
 
 function Values({ items, name, open, query, stay }: ValuesProps) {
-  const now = useNow()
   return (
     <Card>
       {items.map((item) => (
@@ -255,13 +246,7 @@ function Values({ items, name, open, query, stay }: ValuesProps) {
           state={stay ? { stay: true } : undefined}
           current={stay && item.path === open}
           title={name(item)}
-          line={
-            isStale(item, now) ? (
-              <span className="text-destructive">Last heard {ago(heardAt(item), now)}</span>
-            ) : (
-              item.$source
-            )
-          }
+          line={item.$source}
           end={
             <span className="max-w-[45cqw] truncate text-base text-foreground tabular-nums">
               {formatValue(item.value, item.meta)}

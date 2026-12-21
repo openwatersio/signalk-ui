@@ -130,17 +130,13 @@ describe('the tree', () => {
     at('notifications.mob.extra')
   ]
 
-  it('lists the values at a level, then the levels below with how much each holds', () => {
+  it('lists the values at a level and the levels below', () => {
     const top = levelOf(items, '')
     expect(top.values.map((i) => i.path)).toEqual(['name'])
-    expect(top.levels).toEqual([
-      { path: 'navigation', count: 2 },
-      { path: 'electrical', count: 3 },
-      { path: 'notifications', count: 2 }
-    ])
+    expect(top.levels).toEqual(['navigation', 'electrical', 'notifications'])
     const batteries = levelOf(items, 'electrical.batteries')
     expect(batteries.values).toEqual([])
-    expect(batteries.levels.map((l) => l.path)).toEqual(['electrical.batteries.house', 'electrical.batteries.start'])
+    expect(batteries.levels).toEqual(['electrical.batteries.house', 'electrical.batteries.start'])
     expect(levelOf(items, 'electrical.batteries.house').values.map(leafName)).toEqual(['Current', 'Voltage'])
   })
 
@@ -150,7 +146,7 @@ describe('the tree', () => {
     expect(mob.values.map((i) => i.path)).toEqual(['notifications.mob.extra'])
     expect(levelOf(items, 'notifications')).toMatchObject({
       values: [],
-      levels: [{ path: 'notifications.mob', count: 2 }]
+      levels: ['notifications.mob']
     })
   })
 
