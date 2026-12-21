@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card } from '@/components/Card'
@@ -14,6 +15,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { changesBetween, LEVEL_NAMES, LEVELS, problemWith, toForm, type MetaForm, type ZoneForm } from '@/data/meta'
 import { leafName, type Item } from '@/data/model'
 import { useSaveMeta, useUnits } from '@/data/useValueSettings'
+import { queries } from '@/server/queries'
 import { Disclosure } from '@/settings/Disclosure'
 
 interface ValueSettingsProps {
@@ -30,6 +32,9 @@ export function ValueSettings({ item, onClose }: ValueSettingsProps) {
   return <Editor key={item.path} item={item} units={units} onClose={onClose} />
 }
 
+/** The server's own default when Settings › Data timeouts has none. */
+const DEFAULT_TIMEOUT_SECONDS = 60
+
 const NEW_ZONE: ZoneForm = { lower: '', upper: '', level: 'alarm', message: '', delay: '' }
 
 function Editor({ item, units, onClose }: ValueSettingsProps & { units: ReturnType<typeof useUnits> }) {
@@ -45,6 +50,9 @@ function Editor({ item, units, onClose }: ValueSettingsProps & { units: ReturnTy
     set({ zones: form.zones.map((zone, i) => (i === index ? { ...zone, ...patch } : zone)) })
   const choices = Object.entries(units.choices)
   const defaultUnit = units.preferredSymbol ?? preference.targetUnit
+  const staleness = useQuery(queries.serverSettings).data?.staleness
+  const seconds = staleness?.useDefaultTimeouts === false ? 0 : (staleness?.defaultTimeout ?? DEFAULT_TIMEOUT_SECONDS)
+  const defaultTimeout = seconds === 0 ? 'never' : `${seconds} s`
 
   return (
     <div className="*:first:mt-0">
@@ -288,7 +296,7 @@ function Editor({ item, units, onClose }: ValueSettingsProps & { units: ReturnTy
                   value={form.timeout}
                   onChange={(timeout) => set({ timeout: timeout as MetaForm['timeout'] })}
                   options={[
-                    ['', 'The default, from Settings › Data timeouts'],
+                    ['', `Default (${defaultTimeout})`],
                     ['auto', 'Learn from how often it arrives'],
                     ['seconds', 'A set time'],
                     ['never', 'Never']
