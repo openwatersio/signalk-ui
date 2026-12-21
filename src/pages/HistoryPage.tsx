@@ -4,18 +4,23 @@ import { Card, Row } from '@/components/Card'
 import { Loading, Message } from '@/components/Message'
 import { Page } from '@/components/Page'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { useHistoryProviders } from '@/extensions/useHistoryProviders'
+import { useCanChooseHistory, useHistoryProviders } from '@/extensions/useHistoryProviders'
 import { useChooseHistoryProvider } from '@/server/queries'
 
 export function HistoryPage() {
   const { isKnown, providers, inUse, missing } = useHistoryProviders()
   const choose = useChooseHistoryProvider()
+  const canChoose = useCanChooseHistory()
   return (
     <Page title="History" back="/settings">
       <p className="max-w-prose px-1 pb-5 text-muted-foreground">
         Apps that show trends and past trips ask Signal K what happened. An extension keeps that history and answers.
       </p>
-      {!isKnown ? (
+      {!canChoose ? (
+        <Message title="Needs a newer Signal K">
+          This version of Signal K doesn’t say which extensions keep history. Update Signal K to choose one here.
+        </Message>
+      ) : !isKnown ? (
         <Loading />
       ) : !providers.length ? (
         <Message

@@ -270,3 +270,15 @@ test('chooses which extension answers for history, and says when the chosen one 
   await expect(page.getByText('Saved')).toBeVisible()
   expect(chosen).toEqual(['one'])
 })
+
+test('leaves History out on a Signal K too old to say what keeps it', async ({ page }) => {
+  await page.route('**/signalk', (route) =>
+    route.fulfill({ json: { server: { id: 'signalk-server-node', version: '2.30.0' } } })
+  )
+  await page.goto('#/settings')
+  await expect(page.getByRole('link', { name: /^Data timeouts/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /^History/ })).toBeHidden()
+  await page.goto('#/settings/history')
+  await expect(page.getByText('Needs a newer Signal K')).toBeVisible()
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
