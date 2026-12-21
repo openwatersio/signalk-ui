@@ -3,6 +3,7 @@ import { cn } from 'cn'
 import { NavLink, Outlet, useLocation, useNavigationType } from 'react-router'
 import { useConnectionState } from '@/server/connection'
 import { Spinner } from '@/components/Message'
+import { Logo } from './Logo'
 import { NAVIGATION } from './navigation'
 
 /** The menu around every page: a bar at the bottom on a phone, icons down the side on a small tablet, a full list on anything wider. */
@@ -14,7 +15,10 @@ export function Shell() {
         aria-label="Main"
         className="grid flex-none auto-cols-fr grid-flow-col border-t bg-card pb-[env(safe-area-inset-bottom)] md:flex md:w-24 md:flex-col md:gap-1 md:border-t-0 md:border-r md:p-3 lg:w-60"
       >
-        <p className="hidden px-2 pt-3 pb-4 text-lg font-bold lg:block">Signal K</p>
+        <p className="hidden justify-center px-2 pt-3 pb-4 md:flex lg:justify-start">
+          <Logo className="h-8 lg:hidden" />
+          <Logo name className="hidden h-8 lg:block" />
+        </p>
         {NAVIGATION.map(({ label, icon: Icon, to, href }) => {
           const className = cn(
             'flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset',

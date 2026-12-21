@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Card } from '@/components/Card'
+import { Logo } from './Logo'
 import { Spinner } from '@/components/Message'
 import { useLogin, useSignIn } from '@/server/queries'
 
@@ -19,7 +20,7 @@ export function SignIn() {
   return (
     <main className="grid min-h-full place-items-center px-4 py-8">
       <div className="w-full max-w-sm">
-        <img src="./icon.svg" alt="" className="mx-auto size-16 rounded-card" />
+        <Logo className="mx-auto h-16" />
         <h1 className="mt-4 mb-6 text-center text-[26px] font-bold tracking-tight">Sign in to Signal K</h1>
         <Card>
           <form onSubmit={submit} className="space-y-4 p-5">

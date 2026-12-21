@@ -62,9 +62,12 @@
   --border: #e6e9ee;
   --muted: #e8ebf0;
   --shadow-card-value: 0 1px 2px rgb(16 24 40 / 0.08);
-  --primary: #0b7a75;
+  /* Signal K blue and yellow, as in its logo. */
+  --primary: #003399;
   --primary-foreground: #ffffff;
   --destructive: #c2331f;
+  --logo-ink: #003399;
+  --logo-sail: #ffcc00;
 }
 [data-theme='dark'] {
   color-scheme: dark;
@@ -74,8 +77,10 @@
   --muted-foreground: #98a3b0;
   --border: #2a323a;
   --muted: #272f37;
-  --primary: #45c9bf;
-  --primary-foreground: #06211f;
+  /* Signal K blue is too dark to read here, so this is the same blue made lighter. */
+  --primary: #86a8ff;
+  --primary-foreground: #00163f;
+  --logo-ink: #ffffff;
   --destructive: #ff8a75;
 }
 [data-theme='night'] {
@@ -88,6 +93,8 @@
   --muted: #2a0907;
   --primary: #c9412d;
   --primary-foreground: #140000;
+  --logo-ink: var(--foreground);
+  --logo-sail: var(--muted-foreground);
   --destructive: #f0705a;
 }
 :root,
