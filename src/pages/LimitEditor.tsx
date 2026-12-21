@@ -46,6 +46,7 @@ function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: Ret
   const changes = changesBetween(initial, form, conversion, preference)
   const isChanged = isNew || Object.keys(changes).length > 0
   const problem = problemWith(form)
+  const hasRange = zone.lower.trim() !== '' || zone.upper.trim() !== ''
   const set = (patch: Partial<ZoneForm>) => setZone({ ...zone, ...patch })
   // Signal K keeps how alerts sound for each level, not for each limit.
   const sharesLevel = zones.filter((z) => z.level === zone.level).length > 1
@@ -146,7 +147,7 @@ function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: Ret
           status={save.isPending ? 'Saving…' : (problem ?? (isNew ? 'Not added yet' : 'Not saved yet'))}
           label={isNew ? 'Add' : 'Save'}
           isSaving={save.isPending}
-          disabled={!!problem}
+          disabled={!!problem || !hasRange}
           onUndo={isNew ? undefined : () => (setZone(existing!), setMethods(initial.methods))}
           onSave={() => saveForm(form, isNew ? 'Added' : 'Saved')}
         />

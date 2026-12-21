@@ -72,7 +72,6 @@ describe('value settings', () => {
     const form = toForm({})
     const zone = { lower: '', upper: '', level: 'alarm' as const, message: '', delay: '' }
     expect(problemWith(form)).toBeUndefined()
-    expect(problemWith({ ...form, zones: [zone] })).toMatch(/starts or ends/)
     expect(problemWith({ ...form, zones: [{ ...zone, lower: '5', upper: '2' }] })).toMatch(/starts above/)
     expect(problemWith({ ...form, zones: [{ ...zone, upper: 'deep' }] })).toMatch(/numbers/)
     expect(problemWith({ ...form, timeout: 'seconds', timeoutSeconds: '0' })).toMatch(/more than 0/)
