@@ -222,7 +222,11 @@ export function DataPage() {
                 aria-label={
                   column.kind === 'value' ? 'Value' : column.kind === 'results' ? 'Results' : levelName(column.path)
                 }
-                className={cn('min-w-0', sideBySide && 'snap-start overflow-y-auto fade-top px-1 pb-4')}
+                className={cn(
+                  'min-w-0',
+                  // Columns scroll without a bar, as in Finder. Being cut off at the bottom shows there's more.
+                  sideBySide && 'snap-start [scrollbar-width:none] overflow-y-auto fade-top px-1 pb-4'
+                )}
               >
                 {render(column, shown[i + 1])}
               </section>
