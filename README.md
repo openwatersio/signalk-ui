@@ -69,4 +69,4 @@ The [plan](docs/PLAN.md) covers what comes next, [structure](docs/structure.md) 
 
 ## License
 
-[MIT](LICENSE)
+[Apache-2.0](LICENSE)
