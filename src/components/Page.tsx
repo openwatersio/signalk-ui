@@ -15,6 +15,8 @@ interface PageProps {
   aside?: ReactNode
   /** Where Back goes when there is nothing to go back to, such as after opening a link. */
   back?: string
+  /** Back always goes to `back`, one level up, wherever the last page was, as in a column view. */
+  backGoesUp?: boolean
   /** Buttons for the page's most common things to do. */
   actions?: ReactNode
   /** The page's own items in the More menu. */
@@ -29,7 +31,7 @@ interface PageProps {
  * menu. The large title scrolls away with the page, and then the bar shows a small one. Children can use container queries
  * such as `@3xl:`.
  */
-export function Page({ title, heading, aside, back, actions, menu, fill, children }: PageProps) {
+export function Page({ title, heading, aside, back, backGoesUp, actions, menu, fill, children }: PageProps) {
   const bar = useRef<HTMLDivElement>(null)
   const large = useRef<HTMLDivElement>(null)
   const isScrolledAway = useIsUnder(bar, large, title)
@@ -39,7 +41,7 @@ export function Page({ title, heading, aside, back, actions, menu, fill, childre
         ref={bar}
         className="page-bar sticky top-0 z-20 -mx-4 flex items-center gap-3 px-4 pt-4 pb-1 md:-mx-8 md:px-8"
       >
-        {back && <BackButton to={back} />}
+        {back && <BackButton to={back} up={backGoesUp} />}
         <div
           aria-hidden
           data-slot="bar-title"
@@ -88,7 +90,7 @@ function useIsUnder(bar: RefObject<HTMLElement | null>, large: RefObject<HTMLEle
   return isUnder
 }
 
-function BackButton({ to }: { to: string }) {
+function BackButton({ to, up }: { to: string; up?: boolean }) {
   const navigate = useNavigate()
   // The first page of a visit has the key "default".
   const isFirstPage = useLocation().key === 'default'
@@ -97,7 +99,7 @@ function BackButton({ to }: { to: string }) {
       variant="raised"
       size="icon"
       aria-label="Back"
-      onClick={() => void (isFirstPage ? navigate(to, { replace: true }) : navigate(-1))}
+      onClick={() => void (up ? navigate(to) : isFirstPage ? navigate(to, { replace: true }) : navigate(-1))}
     >
       <ChevronLeft className="size-6" />
     </Button>

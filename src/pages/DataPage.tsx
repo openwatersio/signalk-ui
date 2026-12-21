@@ -179,7 +179,7 @@ export function DataPage() {
   }
 
   return (
-    <Page title={title} back={back} fill={sideBySide}>
+    <Page title={title} back={back} backGoesUp fill={sideBySide}>
       <div ref={frame} className={cn(sideBySide && 'flex h-full flex-col')}>
         {showSearch && (
           <SearchField
@@ -203,7 +203,7 @@ export function DataPage() {
           <div
             ref={strip}
             className={cn(
-              showSearch && 'mt-6',
+              showSearch && !sideBySide && 'mt-6',
               // Columns scroll sideways a whole column at a time, and each scrolls down on its own.
               sideBySide && '-mx-1 grid min-h-0 flex-1 snap-x snap-mandatory grid-flow-col gap-4 overflow-x-auto'
             )}
@@ -222,13 +222,13 @@ export function DataPage() {
                 aria-label={
                   column.kind === 'value' ? 'Value' : column.kind === 'results' ? 'Results' : levelName(column.path)
                 }
-                className={cn('min-w-0', sideBySide && 'snap-start overflow-y-auto px-1 pb-4')}
+                className={cn('min-w-0', sideBySide && 'snap-start overflow-y-auto fade-top px-1 pb-4')}
               >
                 {render(column, shown[i + 1])}
               </section>
             ))}
             {sideBySide && shown.length < columns && (
-              <p className="snap-start px-1 pt-8 text-center text-muted-foreground">
+              <p className="snap-start px-1 pt-14 text-center text-muted-foreground">
                 Choose something to see where it comes from.
               </p>
             )}

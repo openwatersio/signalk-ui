@@ -24,11 +24,11 @@ test('browses the boat’s data side by side, live', async ({ page }) => {
   await expect(top).not.toBeInViewport()
   await top.evaluate((column) => column.parentElement!.scrollTo({ left: 0 }))
   await expect(top).toBeInViewport()
-  // Back steps up a level too.
+  // Back steps up a level too, back to the results.
   await page.getByRole('button', { name: 'Back' }).click()
   await expect(page).toHaveURL(/#\/data\?q=below/)
   await expect(page.getByRole('region', { name: 'Value', exact: true })).toHaveCount(0)
-  await page.goForward()
+  await page.getByRole('link', { name: /^Depth › Below transducer/ }).click()
   // Only the columns scroll down, never the page.
   expect(await page.locator('main').evaluate((main) => main.scrollHeight <= main.clientHeight)).toBe(true)
   // New readings keep arriving, so "how long ago" stays recent.
@@ -38,6 +38,17 @@ test('browses the boat’s data side by side, live', async ({ page }) => {
   await page.getByRole('link', { name: 'Settings' }).first().click()
   await page.waitForTimeout(1500)
   await expect(page.getByText('Signal K is back')).toHaveCount(0)
+})
+
+test('Back steps up the path, however you got there', async ({ page }) => {
+  await page.goto('#/data/environment/wind/speedApparent')
+  // Jump sideways to another level first, as you might by scrolling back and picking something else.
+  await page.getByRole('link', { name: /^Depth/ }).click()
+  await page.getByRole('link', { name: /^Below transducer/ }).click()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page).toHaveURL(/#\/data\/environment\/depth$/)
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page).toHaveURL(/#\/data\/environment$/)
 })
 
 test.describe('on a phone', () => {
