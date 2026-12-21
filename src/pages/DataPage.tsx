@@ -421,25 +421,27 @@ function ItemDetail({ item, isPending, named, editTo, limitTo }: ItemDetailProps
           </Card>
         </Section>
       )}
-      <Card>
-        <Row to={editTo} title="Settings" />
-        <Disclosure title="Raw data">
-          <pre className="overflow-auto px-4 py-3 font-mono text-[13px] leading-relaxed">
-            {JSON.stringify(
-              {
-                path: item.path,
-                value: item.value,
-                $source: item.$source,
-                timestamp: item.timestamp,
-                meta: item.meta,
-                values: item.values
-              },
-              null,
-              2
-            )}
-          </pre>
-        </Disclosure>
-      </Card>
+      <Section>
+        <Card>
+          <Row to={editTo} title="Settings" />
+          <Disclosure title="Raw data">
+            <pre className="overflow-auto px-4 py-3 font-mono text-[13px] leading-relaxed">
+              {JSON.stringify(
+                {
+                  path: item.path,
+                  value: item.value,
+                  $source: item.$source,
+                  timestamp: item.timestamp,
+                  meta: item.meta,
+                  values: item.values
+                },
+                null,
+                2
+              )}
+            </pre>
+          </Disclosure>
+        </Card>
+      </Section>
     </>
   )
 }
