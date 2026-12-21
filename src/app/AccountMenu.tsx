@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
@@ -13,13 +14,15 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { useIsAdmin, useLogin, useSignOut } from '@/server/queries'
-import { setTheme, THEMES, useTheme, type Theme } from './theme'
+import type { Look } from './look'
+import { LOOKS, setTheme, useLook, useTheme } from './theme'
 
 /** `beside` is for the main menu, where it opens toward the page. */
 export function AccountMenu({ beside }: { beside?: boolean }) {
   const { data: login } = useLogin()
   const signOut = useSignOut()
   const theme = useTheme()
+  const look = useLook()
   const isAdmin = useIsAdmin()
   const canSignIn = login?.authenticationRequired && login.status !== 'loggedIn'
   return (
@@ -38,9 +41,23 @@ export function AccountMenu({ beside }: { beside?: boolean }) {
         )}
         <DropdownMenuGroup>
           <DropdownMenuLabel className="px-3 pt-2 text-sm">Appearance</DropdownMenuLabel>
-          <DropdownMenuRadioGroup value={theme} onValueChange={(value) => setTheme(value as Theme)}>
-            {Object.entries(THEMES).map(([value, label]) => (
-              <DropdownMenuRadioItem key={value} value={value} closeOnClick={false}>
+          {/* Turning it off keeps the colors as they are, until someone picks others. */}
+          <DropdownMenuCheckboxItem
+            checked={theme === 'auto'}
+            onCheckedChange={(checked) => setTheme(checked ? 'auto' : look)}
+            closeOnClick={false}
+          >
+            Automatic
+          </DropdownMenuCheckboxItem>
+          <DropdownMenuRadioGroup value={look}>
+            {Object.entries(LOOKS).map(([value, label]) => (
+              // Picking the colors already showing still turns Automatic off, which a change of value wouldn't catch.
+              <DropdownMenuRadioItem
+                key={value}
+                value={value}
+                closeOnClick={false}
+                onClick={() => setTheme(value as Look)}
+              >
                 {label}
               </DropdownMenuRadioItem>
             ))}
