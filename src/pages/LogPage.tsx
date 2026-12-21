@@ -1,11 +1,12 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useParams } from 'react-router'
 import { Card, Row } from '@/components/Card'
+import { LogLines } from '@/components/LogLines'
 import { Loading, Message } from '@/components/Message'
 import { Page } from '@/components/Page'
 import { Switch } from '@/components/ui/switch'
 import { addressOf } from '@/extensions/ExtensionList'
-import { linesAbout, plainText } from '@/extensions/log'
+import { linesAbout } from '@/extensions/log'
 import type { Extension } from '@/extensions/model'
 import { useExtension } from '@/extensions/useExtensions'
 import { useServerLog } from '@/server/connection'
@@ -25,7 +26,6 @@ function Log({ extension: e }: { extension: Extension }) {
   const [everything, setEverything] = useState(false)
   const log = useServerLog()
   const lines = everything ? log : linesAbout(log, e)
-  const list = useFollow(lines)
   return (
     <Page title={`${e.name} log`} back={addressOf(e)}>
       <Card>
@@ -36,20 +36,7 @@ function Log({ extension: e }: { extension: Extension }) {
         />
         {e.installed?.plugin && <MoreDetail plugin={e.installed.plugin} />}
       </Card>
-      <Card className="mt-4">
-        {lines.length ? (
-          <ol ref={list} className="max-h-[60dvh] min-h-40 overflow-auto p-4 font-mono text-[13px] leading-relaxed">
-            {lines.map((line, i) => (
-              <li key={i} className={`break-words whitespace-pre-wrap ${line.isError ? 'text-destructive' : ''}`}>
-                <span className="mr-3 text-muted-foreground">{line.ts}</span>
-                {plainText(line.row)}
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <Message title="Nothing logged lately">New messages appear here as they happen.</Message>
-        )}
-      </Card>
+      <LogLines lines={lines} className="mt-4" />
     </Page>
   )
 }
@@ -71,19 +58,4 @@ function MoreDetail({ plugin }: { plugin: NonNullable<NonNullable<Extension['ins
       }
     />
   )
-}
-
-/** Keeps the newest line in view, unless you have scrolled up to read. */
-function useFollow(lines: readonly unknown[]) {
-  const list = useRef<HTMLOListElement>(null)
-  const isAtEnd = useRef(true)
-  useLayoutEffect(() => {
-    const element = list.current
-    if (!element) return
-    if (isAtEnd.current) element.scrollTop = element.scrollHeight
-    const remember = () => (isAtEnd.current = element.scrollHeight - element.scrollTop - element.clientHeight < 40)
-    element.addEventListener('scroll', remember, { passive: true })
-    return () => element.removeEventListener('scroll', remember)
-  }, [lines])
-  return list
 }

@@ -86,6 +86,11 @@ export interface Store {
   updates: StoreEntry[]
   installing: StoreEntry[]
   storeAvailable?: boolean
+  /** False when Signal K was installed in a way it can't update itself, such as in Docker. */
+  canUpdateServer?: boolean
+  /** A newer version of Signal K, when there is one. */
+  serverUpdate?: string | null
+  isInDocker?: boolean
 }
 
 export interface StoreDetail {
@@ -123,4 +128,144 @@ export interface Vessel {
   height?: number | string
   gpsFromBow?: number | null
   gpsFromCenter?: number | null
+}
+
+/** One GPS antenna's place on the boat, in meters. A positive `fromCenter` is to starboard. */
+export interface GnssSensor {
+  sensorId: string
+  $source: string
+  fromBow: number | null
+  fromCenter: number | null
+}
+
+export interface GnssSettings {
+  /** Whether the server moves the reported position to the middle of the boat. */
+  correction: 'off' | 'replace' | 'both'
+  sensors: GnssSensor[]
+}
+
+/** The latest value at a path, with every source that reports it. */
+export interface PathValue {
+  value?: unknown
+  $source?: string
+  values?: Record<string, unknown>
+}
+
+export type Permission = 'readonly' | 'readwrite' | 'admin'
+
+export interface User {
+  userId: string
+  type: Permission | string
+  isOIDC?: boolean
+}
+
+export interface Device {
+  clientId: string
+  permissions: Permission | string
+  description?: string
+  /** When its access ends, in seconds since 1970. */
+  tokenExpiry?: number
+}
+
+/** Someone or something asking to be let in. It lasts until it is answered or the server restarts. */
+export interface AccessRequest {
+  requestId: string
+  accessIdentifier: string
+  accessDescription?: string
+  /** True when a device has named the permission it wants. */
+  requestedPermissions?: boolean
+  permissions?: Permission
+  ip?: string
+  date?: string
+  /** For a person asking for an account, this carries their password: never show it. */
+  clientRequest?: { accessRequest?: { clientId?: string; userId?: string; description?: string } }
+}
+
+/** Everything the server keeps about security, except users and its secret key. Saving replaces it, so send it all back. */
+export interface SecurityConfig {
+  allow_readonly?: boolean
+  expiration?: string
+  allowNewUserRegistration?: boolean
+  allowDeviceAccessRequests?: boolean
+  allowedCorsOrigins?: string
+  immutableConfig?: boolean
+  [key: string]: unknown
+}
+
+/** The server's own settings. Saving merges, but `options` has to be sent. Changes take effect after a restart. */
+export interface ServerSettings {
+  interfaces?: Record<string, boolean>
+  options: {
+    mdns?: boolean
+    wsCompression?: boolean
+    accessLogging?: boolean
+    enablePluginLogging?: boolean
+    trustProxy?: boolean
+    ssl?: boolean
+    [key: string]: unknown
+  }
+  port?: number
+  sslport?: number
+  loggingDirectory?: string
+  pruneContextsMinutes?: number
+  keepMostRecentLogsOnly?: boolean
+  logCountToKeep?: number
+  /** A service manager starts it, which also sets the ports. */
+  runFromSystemd?: boolean
+  courseApi?: { apiOnly?: boolean }
+  notifications?: { manageNotifications?: boolean }
+  staleness?: {
+    enforceDataTimeouts?: boolean
+    useDefaultTimeouts?: boolean
+    /** Seconds. */
+    defaultTimeout?: number
+  }
+}
+
+export interface DebugSettings {
+  /** Comma-separated. */
+  debugEnabled: string
+  rememberDebug: boolean
+}
+
+export interface RestoreStatus {
+  state: 'Copying Files' | 'Installing Plugins' | 'Complete' | 'error' | string
+  message?: string
+  percentComplete?: number | null
+}
+
+/** Which source wins when several report the same thing. Saving replaces all three parts. */
+export interface Priorities {
+  groups: { id: string; sources: string[]; inactive?: boolean }[]
+  /** Per path, in order. A timeout in milliseconds; negative turns a source off for that path. */
+  overrides: Record<string, { sourceRef: string; timeout: number | string }[]>
+  defaults: { fallbackMs?: number }
+}
+
+/** Sources that report the same things, as Signal K currently sees them, merged with the saved groups. */
+export interface SourceGroup {
+  id: string
+  matchedSavedId: string | null
+  sources: string[]
+  paths: string[]
+  inactive?: boolean
+}
+
+/** A connection to instruments, as the server lists it. One it can't show as a simple form has `json` instead of options. */
+export interface Connection {
+  id: string
+  type: 'NMEA2000' | 'NMEA0183' | 'SignalK' | 'Seatalk' | 'FileStream' | string
+  enabled?: boolean
+  logging?: boolean
+  options?: Record<string, unknown>
+  editable?: boolean
+  json?: string
+  /** Sent when saving under a new name. */
+  originalId?: string
+}
+
+export interface Statistics {
+  deltaRate: number
+  /** Updates a second from each connection or plugin, by id. */
+  providerStatistics?: Record<string, { deltaRate?: number; writeRate?: number }>
 }

@@ -5,7 +5,11 @@ import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/compone
 import type { Extension } from '@/extensions/model'
 import { listNames } from '@/extensions/ExtensionList'
 import { useUpdates } from '@/extensions/useUpdates'
+import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
+import { requestTitle } from '@/pages/AccessRequestsPage'
+import { queries, useLogin } from '@/server/queries'
+import type { AccessRequest } from '@/server/types'
 import { RestartNeeded, useNeedsRestart } from './Restart'
 
 interface Notification {
@@ -17,26 +21,65 @@ interface Notification {
 function useNotifications(close: () => void): Notification[] {
   const needsRestart = useNeedsRestart()
   const { available } = useUpdates()
+  const requests = useAccessRequests()
   const notifications: Notification[] = []
+  if (requests.length)
+    notifications.push({ id: 'access', content: <AccessRequested requests={requests} onOpen={close} /> })
   if (needsRestart) notifications.push({ id: 'restart', content: <RestartNeeded onRestart={close} /> })
+  const serverUpdate = useQuery(queries.store).data?.serverUpdate
+  if (serverUpdate)
+    notifications.push({
+      id: 'server',
+      content: (
+        <Item to="/settings/server" onOpen={close} title="Signal K has an update" line={`Version ${serverUpdate}`} />
+      )
+    })
   if (available.length)
     notifications.push({ id: 'updates', content: <UpdatesAvailable extensions={available} onOpen={close} /> })
   return notifications
 }
 
+/** Only there with security on. */
+function useAccessRequests() {
+  const isOn = !!useLogin().data?.authenticationRequired
+  return useQuery({ ...queries.accessRequests, enabled: isOn }).data ?? []
+}
+
+function AccessRequested({ requests, onOpen }: { requests: AccessRequest[]; onOpen: () => void }) {
+  const count = requests.length
+  return (
+    <Item
+      to="/settings/access-requests"
+      onOpen={onOpen}
+      title={count === 1 ? 'Someone is asking for access' : `${count} are asking for access`}
+      line={new Intl.ListFormat('en').format(requests.map(requestTitle))}
+    />
+  )
+}
+
 function UpdatesAvailable({ extensions, onOpen }: { extensions: Extension[]; onOpen: () => void }) {
   const count = extensions.length
   return (
-    <Link
+    <Item
       to="/extensions/updates"
+      onOpen={onOpen}
+      title={count === 1 ? '1 extension has an update' : `${count} extensions have updates`}
+      line={listNames(extensions)}
+    />
+  )
+}
+
+/** A notification that leads to the page where it is dealt with. */
+function Item({ to, onOpen, title, line }: { to: string; onOpen: () => void; title: string; line: string }) {
+  return (
+    <Link
+      to={to}
       onClick={onOpen}
       className="-m-2 flex min-w-0 flex-1 items-center gap-4 rounded-lg p-2 outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       <span className="min-w-0 flex-1">
-        <span className="block leading-snug font-medium">
-          {count === 1 ? '1 extension has an update' : `${count} extensions have updates`}
-        </span>
-        <span className="block truncate text-sm text-muted-foreground">{listNames(extensions)}</span>
+        <span className="block leading-snug font-medium">{title}</span>
+        <span className="block truncate text-sm text-muted-foreground">{line}</span>
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground/70" />
     </Link>

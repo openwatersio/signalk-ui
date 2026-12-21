@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { QueryClient } from '@tanstack/react-query'
 import { queries } from './queries'
-import type { LogLine, Status, Store } from './types'
+import type { AccessRequest, DebugSettings, LogLine, RestoreStatus, Statistics, Status, Store } from './types'
 
 export type ConnectionState = 'connecting' | 'open' | 'lost'
 interface ServerMessage {
@@ -86,10 +86,29 @@ class Connection {
         client.setQueryData(queries.statuses.queryKey, data as Status[])
         break
       case 'APP_STORE_CHANGED': {
-        const { installed, installing, updates } = data as Store
-        client.setQueryData(queries.store.queryKey, (store) => store && { ...store, installed, installing, updates })
+        const { installed, installing, updates, serverUpdate, canUpdateServer } = data as Store
+        client.setQueryData(
+          queries.store.queryKey,
+          (store) => store && { ...store, installed, installing, updates, serverUpdate, canUpdateServer }
+        )
         break
       }
+      case 'ACCESS_REQUEST':
+        client.setQueryData(queries.accessRequests.queryKey, data as AccessRequest[])
+        break
+      case 'SERVERSTATISTICS':
+        client.setQueryData(queries.statistics.queryKey, data as Statistics)
+        break
+      case 'DEBUG_SETTINGS':
+        client.setQueryData(queries.debug.queryKey, data as DebugSettings)
+        break
+      case 'RESTORESTATUS':
+        client.setQueryData(queries.restore.queryKey, data as RestoreStatus)
+        break
+      case 'LOG_CLEARED':
+        this.log = []
+        this.notify()
+        break
       case 'PLUGINS_CHANGED':
         void client.invalidateQueries({ queryKey: queries.plugins.queryKey })
         break

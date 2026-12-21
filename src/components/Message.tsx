@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { LoaderCircle } from 'lucide-react'
 import { cn } from 'cn'
+import { Button } from '@/components/ui/button'
 
 /** Says why a page or list has nothing to show, and what to do about it. */
 export function Message({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
@@ -27,3 +28,23 @@ export const Loading = ({ label = 'Loading' }: { label?: string }) => (
     <Spinner className="size-7" />
   </div>
 )
+
+/** Shows what a query read, or why it couldn't, with a way to try again. */
+export function Loaded<T>({
+  query: { data, error, refetch },
+  what,
+  children
+}: {
+  query: { data: T | undefined; error: Error | null; refetch: () => unknown }
+  /** Finishes "Couldn’t load…", such as "the users". */
+  what: string
+  children: (data: T) => ReactNode
+}) {
+  if (data !== undefined) return children(data)
+  if (!error) return <Loading />
+  return (
+    <Message title={`Couldn’t load ${what}`} action={<Button onClick={() => void refetch()}>Try again</Button>}>
+      {error.message}
+    </Message>
+  )
+}

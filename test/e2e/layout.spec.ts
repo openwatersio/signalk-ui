@@ -13,7 +13,24 @@ const PAGES = {
   'own settings screen': '#/extensions/%40signalk%2Fapp-dock',
   log: '#/extensions/%40mxtommy%2Fkip/log',
   settings: '#/settings',
-  boat: '#/settings/boat'
+  boat: '#/settings/boat',
+  antennas: '#/settings/antennas',
+  users: '#/settings/users',
+  user: '#/settings/users/admin',
+  'new user': '#/settings/users/new',
+  devices: '#/settings/devices',
+  'access requests': '#/settings/access-requests',
+  security: '#/settings/security',
+  connections: '#/settings/connections',
+  connection: '#/settings/connections/nmea0183-sample-data',
+  'new connection': '#/settings/connections/new',
+  priority: '#/settings/priority',
+  timeouts: '#/settings/timeouts',
+  server: '#/settings/server',
+  'server log': '#/settings/server/log',
+  'log detail': '#/settings/server/log/detail',
+  'data logs': '#/settings/server/data-logs',
+  backups: '#/settings/server/backups'
 }
 
 for (const [name, address] of Object.entries(PAGES)) {

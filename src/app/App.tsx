@@ -9,8 +9,19 @@ import { AboutPage } from '@/pages/AboutPage'
 import { ExtensionPage } from '@/pages/ExtensionPage'
 import { ExtensionsPage } from '@/pages/ExtensionsPage'
 import { LogPage } from '@/pages/LogPage'
+import { AntennasPage } from '@/pages/AntennasPage'
 import { BoatPage } from '@/pages/BoatPage'
 import { SettingsPage } from '@/pages/SettingsPage'
+import { AccessRequestsPage } from '@/pages/AccessRequestsPage'
+import { DevicePage, DevicesPage } from '@/pages/DevicesPage'
+import { SecurityPage } from '@/pages/SecurityPage'
+import { BackupsPage } from '@/pages/BackupsPage'
+import { DataLogsPage } from '@/pages/DataLogsPage'
+import { DebugPage, ServerLogPage } from '@/pages/ServerLogPage'
+import { ServerPage } from '@/pages/ServerPage'
+import { PriorityPage, TimeoutsPage } from '@/pages/DataPages'
+import { ConnectionPage, ConnectionsPage } from '@/pages/ConnectionsPage'
+import { NewUserPage, UserPage, UsersPage } from '@/pages/UsersPage'
 import { UpdatesPage } from '@/pages/UpdatesPage'
 import { connection } from '@/server/connection'
 import { ServerError } from '@/server/http'
@@ -53,7 +64,25 @@ const router = createHashRouter([
         errorElement: <ErrorPage />,
         children: [
           { index: true, element: <SettingsPage /> },
-          { path: 'boat', element: <BoatPage /> }
+          { path: 'boat', element: <BoatPage /> },
+          { path: 'antennas', element: <AntennasPage /> },
+          { path: 'users', element: <UsersPage /> },
+          { path: 'users/new', element: <NewUserPage /> },
+          { path: 'users/:id', element: <UserPage /> },
+          { path: 'devices', element: <DevicesPage /> },
+          { path: 'devices/:id', element: <DevicePage /> },
+          { path: 'access-requests', element: <AccessRequestsPage /> },
+          { path: 'security', element: <SecurityPage /> },
+          { path: 'server', element: <ServerPage /> },
+          { path: 'server/log', element: <ServerLogPage /> },
+          { path: 'server/log/detail', element: <DebugPage /> },
+          { path: 'server/data-logs', element: <DataLogsPage /> },
+          { path: 'server/backups', element: <BackupsPage /> },
+          { path: 'priority', element: <PriorityPage /> },
+          { path: 'timeouts', element: <TimeoutsPage /> },
+          { path: 'connections', element: <ConnectionsPage /> },
+          { path: 'connections/new', element: <ConnectionPage /> },
+          { path: 'connections/:id', element: <ConnectionPage /> }
         ]
       },
       { path: '*', element: <Navigate to="/extensions" replace /> }

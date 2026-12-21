@@ -1,0 +1,114 @@
+import { lazy, Suspense, useState } from 'react'
+import type { RJSFSchema } from '@rjsf/utils'
+import { useQuery } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { needsRestartFor, RestartButton } from '@/app/Restart'
+import { Card } from '@/components/Card'
+import { Loaded, Loading, Message } from '@/components/Message'
+import { Page } from '@/components/Page'
+import { queries, useEnableSecurity, useLogin, useSaveSecurity } from '@/server/queries'
+import { securitySchema, securityToForm, securityToServer } from '@/settings/security'
+
+const SettingsForm = lazy(() => import('@/settings/SettingsForm'))
+
+export function SecurityPage() {
+  const { data: login } = useLogin()
+  return (
+    <Page title="Security" back="/settings">
+      {login?.authenticationRequired ? <SecuritySettings /> : <TurnOn />}
+    </Page>
+  )
+}
+
+const firstAdminSchema: RJSFSchema = {
+  type: 'object',
+  required: ['userId', 'password'],
+  properties: {
+    userId: { type: 'string', title: 'Username', pattern: '^[^/\\\\]+$' },
+    password: { type: 'string', title: 'Password' },
+    allow_readonly: {
+      type: 'boolean',
+      title: 'Let anyone see the boat’s data',
+      description: 'Without signing in. They can’t change anything.',
+      default: true
+    }
+  }
+}
+
+/** Security starts with one admin, and takes effect when Signal K next starts. */
+function TurnOn() {
+  const enable = useEnableSecurity()
+  const [admin, setAdmin] = useState<string>()
+  if (admin)
+    return (
+      <Message title="Restart Signal K to finish" action={<RestartButton />}>
+        Security turns on when Signal K starts again. Then sign in as {admin}.
+      </Message>
+    )
+  return (
+    <>
+      <Card className="mb-6 p-4">
+        <p className="font-medium">Security is off</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Anyone on the boat’s network can change settings, install extensions and control equipment. Turn it on to have
+          people sign in. You’ll be the first admin.
+        </p>
+      </Card>
+      <Suspense fallback={<Loading />}>
+        <SettingsForm
+          schema={firstAdminSchema}
+          uiSchema={{ password: { 'ui:widget': 'password', 'ui:options': { autocomplete: 'new-password' } } }}
+          configuration={{}}
+          isSaving={enable.isPending}
+          isFirstTime={false}
+          saveLabel="Turn on security"
+          onSave={(form) => {
+            const body = form as { userId: string; password: string; allow_readonly: boolean }
+            enable.mutate(body, {
+              onSuccess: () => {
+                needsRestartFor('Security')
+                setAdmin(body.userId)
+              },
+              onError: (problem) => toast.error('Couldn’t turn on security', { description: problem.message })
+            })
+          }}
+        />
+      </Suspense>
+    </>
+  )
+}
+
+function SecuritySettings() {
+  const config = useQuery(queries.security)
+  const save = useSaveSecurity()
+  return (
+    <Loaded query={config} what="the security settings">
+      {(current) =>
+        current.immutableConfig ? (
+          <Message title="These settings are fixed">
+            Signal K was started with its admin set from outside, so security can’t be changed here.
+          </Message>
+        ) : (
+          <Suspense fallback={<Loading />}>
+            <SettingsForm
+              schema={securitySchema(current)}
+              configuration={securityToForm(current)}
+              isSaving={save.isPending}
+              isFirstTime={false}
+              onSave={(form) =>
+                save.mutate(securityToServer(current, form), {
+                  onSuccess: () => {
+                    if ((form.allowedCorsOrigins ?? '') !== (current.allowedCorsOrigins ?? ''))
+                      needsRestartFor('Security')
+                    toast.success('Saved')
+                  },
+                  onError: (problem) => toast.error('Couldn’t save', { description: problem.message })
+                })
+              }
+            />
+          </Suspense>
+        )
+      }
+    </Loaded>
+  )
+}

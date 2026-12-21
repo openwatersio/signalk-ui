@@ -19,6 +19,21 @@ import { connection } from '@/server/connection'
 import { ServerError } from '@/server/http'
 import { restartServer, useLogin } from '@/server/queries'
 
+/** Settings saved since the last restart that only take effect after one, by name. */
+let waiting: readonly string[] = []
+const watchers = new Set<() => void>()
+const watchWaiting = (notify: () => void) => {
+  watchers.add(notify)
+  return () => watchers.delete(notify)
+}
+function setWaiting(next: readonly string[]) {
+  waiting = next
+  for (const notify of watchers) notify()
+}
+/** Call after saving something that only takes effect when Signal K restarts, such as "Server settings". */
+export const needsRestartFor = (name: string) => !waiting.includes(name) && setWaiting([...waiting, name])
+const useWaiting = () => useSyncExternalStore(watchWaiting, () => waiting)
+
 type State = 'idle' | 'asking' | 'restarting' | 'slow' | 'refused'
 const SLOW_MS = 90_000
 
@@ -36,7 +51,9 @@ export function RestartProvider({ children }: { children: ReactNode }) {
   // Also true when someone restarts it by hand after a refusal.
   if (isWaiting && returns > returnsBefore) setState('idle')
   useEffect(() => {
-    if (returns) toast.success('Signal K is back')
+    if (!returns) return
+    toast.success('Signal K is back')
+    setWaiting([])
   }, [returns])
   useEffect(() => {
     if (state !== 'restarting') return
@@ -125,18 +142,23 @@ export function useCanRestart() {
 }
 
 const isDone = ({ change }: Extension) => change?.step === 'done'
-export const useNeedsRestart = () => useExtensions().changed.some(isDone)
+export function useNeedsRestart() {
+  const extensions = useExtensions().changed.some(isDone)
+  return useWaiting().length > 0 || extensions
+}
 
 /** What is waiting for a restart, and the button for it. One restart finishes any number of changes. */
 export function RestartNeeded({ onRestart }: { onRestart?: () => void }) {
   const { changed } = useExtensions()
   const busy = changed.filter(isBusy)
+  const settings = useWaiting()
+  const done = listNames([...changed.filter(isDone), ...settings.map((name) => ({ name }))])
   return (
     <>
       <div className="min-w-0 flex-1">
         <p className="leading-snug font-medium">Restart Signal K to finish</p>
         <p className="truncate text-sm text-muted-foreground">
-          {busy.length ? `Still working on ${listNames(busy)}` : listNames(changed.filter(isDone))}
+          {busy.length ? `Still working on ${listNames(busy)}` : done}
         </p>
       </div>
       <RestartButton onClick={onRestart} />

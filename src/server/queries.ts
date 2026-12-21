@@ -1,6 +1,29 @@
 import { QueryClient, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { packagePath, request, ServerError } from './http'
-import type { Vessel, LoginStatus, Plugin, PluginOptions, Status, Store, StoreDetail, Webapp } from './types'
+import type {
+  AccessRequest,
+  Connection,
+  Statistics,
+  Priorities,
+  SourceGroup,
+  DebugSettings,
+  RestoreStatus,
+  ServerSettings,
+  Device,
+  GnssSettings,
+  Permission,
+  SecurityConfig,
+  User,
+  PathValue,
+  Vessel,
+  LoginStatus,
+  Plugin,
+  PluginOptions,
+  Status,
+  Store,
+  StoreDetail,
+  Webapp
+} from './types'
 
 export function createQueryClient() {
   return new QueryClient({
@@ -23,6 +46,92 @@ export const queries = {
   login: queryOptions({ queryKey: ['login'], queryFn: () => request<LoginStatus>('/skServer/loginStatus') }),
   plugins: queryOptions({ queryKey: ['plugins'], queryFn: () => request<Plugin[]>('/skServer/plugins') }),
   vessel: queryOptions({ queryKey: ['vessel'], queryFn: () => request<Vessel>('/skServer/vessel') }),
+  antennas: queryOptions({
+    queryKey: ['antennas'],
+    queryFn: () => request<GnssSettings>('/signalk/v2/api/vessels/self/sensors/gnss')
+  }),
+  /** Every source that reports the boat's position. */
+  positionSources: queryOptions({
+    queryKey: ['positionSources'],
+    queryFn: async () => {
+      const position = await request<PathValue>('/signalk/v1/api/vessels/self/navigation/position').catch(
+        (): PathValue => ({})
+      )
+      return [...new Set([...Object.keys(position.values ?? {}), ...(position.$source ? [position.$source] : [])])]
+    }
+  }),
+  users: queryOptions({ queryKey: ['users'], queryFn: () => request<User[]>('/skServer/security/users') }),
+  devices: queryOptions({ queryKey: ['devices'], queryFn: () => request<Device[]>('/skServer/security/devices') }),
+  /** Kept current by server events once read. */
+  accessRequests: queryOptions({
+    queryKey: ['accessRequests'],
+    queryFn: () => request<AccessRequest[]>('/skServer/security/access/requests')
+  }),
+  security: queryOptions({
+    queryKey: ['security'],
+    queryFn: () => request<SecurityConfig>('/skServer/security/config')
+  }),
+  serverSettings: queryOptions({
+    queryKey: ['serverSettings'],
+    queryFn: () => request<ServerSettings>('/skServer/settings')
+  }),
+  version: queryOptions({
+    queryKey: ['version'],
+    staleTime: Infinity,
+    queryFn: async () => (await request<{ server?: { version?: string } }>('/signalk')).server?.version ?? ''
+  }),
+  debugKeys: queryOptions({ queryKey: ['debugKeys'], queryFn: () => request<string[]>('/skServer/debugKeys') }),
+  dataLogs: queryOptions({ queryKey: ['dataLogs'], queryFn: () => request<string[]>('/skServer/logfiles/') }),
+  /** Filled by server events, never fetched. */
+  debug: queryOptions({
+    queryKey: ['debug'],
+    queryFn: (): DebugSettings | null => null,
+    staleTime: Infinity,
+    enabled: false
+  }),
+  restore: queryOptions({
+    queryKey: ['restore'],
+    queryFn: (): RestoreStatus | null => null,
+    staleTime: Infinity,
+    enabled: false
+  }),
+  priorities: queryOptions({ queryKey: ['priorities'], queryFn: () => request<Priorities>('/skServer/priorities') }),
+  sourceGroups: queryOptions({
+    queryKey: ['sourceGroups'],
+    queryFn: () => request<SourceGroup[]>('/skServer/reconciledGroups')
+  }),
+  sourceAliases: queryOptions({
+    queryKey: ['sourceAliases'],
+    queryFn: () => request<Record<string, string>>('/skServer/sourceAliases')
+  }),
+  connections: queryOptions({ queryKey: ['connections'], queryFn: () => request<Connection[]>('/skServer/providers') }),
+  serialPorts: queryOptions({
+    queryKey: ['serialPorts'],
+    staleTime: 0,
+    queryFn: async () => {
+      const found = await request<{
+        byId?: string[]
+        byPath?: string[]
+        byOpenPlotter?: string[]
+        serialports?: { path: string }[]
+      }>('/skServer/serialports')
+      return [
+        ...new Set([
+          ...(found.byOpenPlotter ?? []),
+          ...(found.byId ?? []),
+          ...(found.byPath ?? []),
+          ...(found.serialports ?? []).map((p) => p.path)
+        ])
+      ]
+    }
+  }),
+  /** Filled by server events, never fetched. */
+  statistics: queryOptions({
+    queryKey: ['statistics'],
+    queryFn: (): Statistics | null => null,
+    staleTime: Infinity,
+    enabled: false
+  }),
   webapps: queryOptions({ queryKey: ['webapps'], queryFn: () => request<Webapp[]>('/skServer/webapps') }),
   store: queryOptions({
     queryKey: ['store'],
@@ -100,6 +209,181 @@ export function useSaveVessel() {
   return useMutation({
     mutationFn: (vessel: Vessel) => request('/skServer/vessel', { method: 'PUT', body: vessel }),
     onSuccess: () => client.invalidateQueries({ queryKey: queries.vessel.queryKey })
+  })
+}
+
+export function useSaveAntennas() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ correction, sensors }: GnssSettings) =>
+      request('/signalk/v2/api/vessels/self/sensors/gnss', { method: 'PUT', body: { correction, sensors } }),
+    onSuccess: () => client.invalidateQueries({ queryKey: queries.antennas.queryKey })
+  })
+}
+
+const user = (id: string) => `/skServer/security/users/${encodeURIComponent(id)}`
+const device = (id: string) => `/skServer/security/devices/${encodeURIComponent(id)}`
+
+/** Every change to security comes back as plain text, and the lists are read again. */
+function useSecurityChange<T>(key: readonly unknown[], mutationFn: (input: T) => Promise<unknown>) {
+  const client = useQueryClient()
+  return useMutation({ mutationFn, onSuccess: () => client.invalidateQueries({ queryKey: key }) })
+}
+
+export const useAddUser = () =>
+  useSecurityChange(
+    queries.users.queryKey,
+    ({ userId, ...body }: { userId: string; type: Permission; password: string }) =>
+      request(user(userId), { method: 'POST', body })
+  )
+
+/** A blank password leaves it as it is. */
+export const useUpdateUser = () =>
+  useSecurityChange(
+    queries.users.queryKey,
+    ({ userId, ...body }: { userId: string; type: Permission; password?: string }) =>
+      request(user(userId), { method: 'PUT', body })
+  )
+
+export const useDeleteUser = () =>
+  useSecurityChange(queries.users.queryKey, (userId: string) => request(user(userId), { method: 'DELETE' }))
+
+export const useUpdateDevice = () =>
+  useSecurityChange(
+    queries.devices.queryKey,
+    ({ clientId, ...body }: { clientId: string; permissions: Permission; description?: string }) =>
+      request(device(clientId), { method: 'PUT', body })
+  )
+
+export const useDeleteDevice = () =>
+  useSecurityChange(queries.devices.queryKey, (clientId: string) => request(device(clientId), { method: 'DELETE' }))
+
+export function useAnswerRequest() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      id,
+      approve,
+      ...body
+    }: {
+      id: string
+      approve: boolean
+      permissions: Permission
+      expiration: string
+    }) =>
+      request(`/skServer/security/access/requests/${encodeURIComponent(id)}/${approve ? 'approved' : 'denied'}`, {
+        method: 'PUT',
+        body
+      }),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: queries.accessRequests.queryKey }),
+        client.invalidateQueries({ queryKey: queries.devices.queryKey }),
+        client.invalidateQueries({ queryKey: queries.users.queryKey })
+      ])
+  })
+}
+
+/** The server replaces the whole file with what it is sent, so start from all of what it gave. */
+export const useSaveSecurity = () =>
+  useSecurityChange(queries.security.queryKey, (config: SecurityConfig) =>
+    request('/skServer/security/config', { method: 'PUT', body: config })
+  )
+
+/** Only offered while there are no users. It takes effect when Signal K next starts. */
+export const useEnableSecurity = () =>
+  useMutation({
+    mutationFn: (body: { userId: string; password: string; allow_readonly: boolean }) =>
+      request('/skServer/enableSecurity', { method: 'POST', body })
+  })
+
+/** Takes effect when Signal K restarts. */
+export function useSaveServerSettings() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (settings: Partial<ServerSettings>) => request('/skServer/settings', { method: 'PUT', body: settings }),
+    onSuccess: () => client.invalidateQueries({ queryKey: queries.serverSettings.queryKey })
+  })
+}
+
+/** The server restarts just that connection. A new one is added; one with `originalId` replaces it. */
+export function useSaveConnection() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (c: Connection) =>
+      c.originalId
+        ? request(`/skServer/providers/${encodeURIComponent(c.originalId)}`, { method: 'PUT', body: c })
+        : request('/skServer/providers', { method: 'POST', body: c }),
+    onSuccess: () => client.invalidateQueries({ queryKey: queries.connections.queryKey })
+  })
+}
+
+export function useDeleteConnection() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => request(`/skServer/providers/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    onSuccess: () => client.invalidateQueries({ queryKey: queries.connections.queryKey })
+  })
+}
+
+/** Takes effect right away. */
+export function useSavePriorities() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (priorities: Priorities) => request('/skServer/priorities', { method: 'PUT', body: priorities }),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: queries.priorities.queryKey }),
+        client.invalidateQueries({ queryKey: queries.sourceGroups.queryKey })
+      ])
+  })
+}
+
+/** Replaces the whole list. The server answers with an event, which updates `queries.debug`. */
+export const useSetDebug = () =>
+  useMutation({
+    mutationFn: (keys: string[]) => request('/skServer/debug', { method: 'POST', body: { value: keys.join(',') } })
+  })
+
+export const useRememberDebug = () =>
+  useMutation({
+    mutationFn: (value: boolean) => request('/skServer/rememberDebug', { method: 'POST', body: { value } })
+  })
+
+export const useClearLog = () => useMutation({ mutationFn: () => request('/skServer/log', { method: 'DELETE' }) })
+
+/** Unpacks a backup on the server and lists what's in it. The server remembers it for 15 minutes. */
+export const useCheckBackup = () =>
+  useMutation({
+    mutationFn: async (file: File) => {
+      const form = new FormData()
+      form.append('file', file)
+      const response = await fetch('/skServer/validateBackup', {
+        method: 'POST',
+        body: form,
+        credentials: 'same-origin'
+      })
+      const text = await response.text()
+      if (!response.ok) throw new ServerError(response.status, text || response.statusText)
+      // Sent as plain text, but it's JSON.
+      return JSON.parse(text) as string[]
+    }
+  })
+
+/** Copies what was chosen from the checked backup. Progress arrives in `queries.restore`. */
+export const useRestore = () =>
+  useMutation({
+    mutationFn: (names: string[]) =>
+      request('/skServer/restore', { method: 'POST', body: Object.fromEntries(names.map((n) => [n, true])) })
+  })
+
+export function useUpdateServer() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationKey: ['install'],
+    mutationFn: (version: string) =>
+      request(`/skServer/appstore/install/signalk-server/${encodeURIComponent(version)}`, { method: 'POST' }),
+    onSuccess: () => refreshStore(client)
   })
 }
 

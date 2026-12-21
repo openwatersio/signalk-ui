@@ -1,0 +1,246 @@
+import type { RJSFSchema } from '@rjsf/utils'
+import type { Connection } from '@/server/types'
+
+type Field =
+  'device' | 'baudrate' | 'host' | 'port' | 'interface' | 'selfHandling' | 'selfsignedcert' | 'gpio' | 'gpioInvert'
+
+interface Kind {
+  title: string
+  fields: Field[]
+  /** Defaults for a new connection of this kind. */
+  defaults?: Record<string, unknown>
+}
+
+/** How each type of connection can reach its data, and what that needs. These follow what the server's streams accept. */
+const KINDS: Record<string, { title: string; kinds: Record<string, Kind> }> = {
+  NMEA2000: {
+    title: 'NMEA 2000',
+    kinds: {
+      'ngt-1-canboatjs': {
+        title: 'Actisense NGT-1, over USB',
+        fields: ['device', 'baudrate'],
+        defaults: { baudrate: 115200 }
+      },
+      'ikonvert-canboatjs': { title: 'Digital Yacht iKonvert, over USB', fields: ['device'] },
+      'ydwg02-usb-canboatjs': { title: 'Yacht Devices YDNU-02 or YDWG-02, over USB', fields: ['device'] },
+      'ydwg02-canboatjs': { title: 'Yacht Devices YDWG-02 or YDEN-02, over TCP', fields: ['host', 'port'] },
+      'ydwg02-udp-canboatjs': { title: 'Yacht Devices YDWG-02 or YDEN-02, over UDP', fields: ['host', 'port'] },
+      'navlink2-tcp-canboatjs': { title: 'Digital Yacht NavLink 2, over TCP', fields: ['host', 'port'] },
+      'w2k-1-n2k-ascii-canboatjs': { title: 'Actisense W2K-1, N2K ASCII', fields: ['host', 'port'] },
+      'w2k-1-n2k-actisense-canboatjs': { title: 'Actisense W2K-1, Actisense format', fields: ['host', 'port'] },
+      'canbus-canboatjs': {
+        title: 'CAN bus on this computer (SocketCAN)',
+        fields: ['interface'],
+        defaults: { interface: 'can0' }
+      }
+    }
+  },
+  NMEA0183: {
+    title: 'NMEA 0183',
+    kinds: {
+      serial: { title: 'Serial port or USB', fields: ['device', 'baudrate'], defaults: { baudrate: 4800 } },
+      tcp: { title: 'TCP, from another device', fields: ['host', 'port'], defaults: { port: 10110 } },
+      udp: { title: 'UDP', fields: ['port'], defaults: { port: 10110 } },
+      gpsd: { title: 'gpsd', fields: ['host', 'port'], defaults: { host: 'localhost', port: 2947 } }
+    }
+  },
+  SignalK: {
+    title: 'Signal K',
+    kinds: {
+      ws: { title: 'WebSocket', fields: ['host', 'port', 'selfHandling'], defaults: { port: 3000 } },
+      wss: {
+        title: 'Secure WebSocket',
+        fields: ['host', 'port', 'selfHandling', 'selfsignedcert'],
+        defaults: { port: 3443 }
+      },
+      tcp: { title: 'TCP', fields: ['host', 'port', 'selfHandling'], defaults: { port: 8375 } },
+      udp: { title: 'UDP', fields: ['port', 'selfHandling'] }
+    }
+  },
+  Seatalk: {
+    title: 'SeaTalk 1, through GPIO',
+    kinds: {
+      gpiod: { title: 'gpiod', fields: ['gpio', 'gpioInvert'] },
+      pigpio: { title: 'pigpio', fields: ['gpio', 'gpioInvert'] }
+    }
+  }
+}
+
+const FILE_TYPES = [
+  { const: 'NMEA0183', title: 'NMEA 0183' },
+  { const: 'NMEA2000JS', title: 'NMEA 2000, canboat JSON' },
+  { const: 'NMEA2000YD', title: 'NMEA 2000, Yacht Devices' },
+  { const: 'NMEA2000IK', title: 'NMEA 2000, iKonvert' },
+  { const: 'SignalK', title: 'Signal K' },
+  { const: 'Multiplexed', title: 'Multiplexed' }
+]
+
+export const typeTitle = (c: Pick<Connection, 'type' | 'options'>) => {
+  if (c.type === 'FileStream') return 'Playback from a file'
+  const type = KINDS[c.type]
+  const kind = type?.kinds[String(c.options?.type)]
+  return [type?.title ?? c.type, kind?.title].filter(Boolean).join(' · ')
+}
+
+const fieldSchemas = (ports: string[]): Record<Field, RJSFSchema> => ({
+  device: {
+    type: 'string',
+    title: 'Port',
+    ...(ports.length && { examples: ports }),
+    description: 'Such as /dev/ttyUSB0. Names under /dev/serial/by-id stay the same after a restart.'
+  },
+  baudrate: { type: 'integer', title: 'Speed (baud)' },
+  host: { type: 'string', title: 'Address', description: 'Its IP address or name on the network.' },
+  port: { type: 'integer', title: 'Network port', minimum: 1, maximum: 65535 },
+  interface: { type: 'string', title: 'Interface', description: 'Such as can0.' },
+  selfHandling: {
+    type: 'string',
+    title: 'The other server’s boat',
+    default: 'useRemoteSelf',
+    oneOf: [
+      { const: 'useRemoteSelf', title: 'Is this boat' },
+      { const: 'noSelf', title: 'Is another boat' }
+    ]
+  },
+  selfsignedcert: { type: 'boolean', title: 'Accept a self-signed certificate' },
+  gpio: { type: 'string', title: 'GPIO pin', description: 'Such as GPIO4.' },
+  gpioInvert: { type: 'boolean', title: 'Invert the signal' }
+})
+
+/**
+ * One form for every type: choosing a type, then how it connects, brings up the fields that need. A current setting this
+ * form doesn't know stays a choice, so opening and saving changes nothing.
+ */
+export function connectionSchema(ports: string[], current?: Connection): RJSFSchema {
+  const fields = fieldSchemas(ports)
+  const known = { ...KINDS }
+  if (
+    current &&
+    current.type in KINDS &&
+    current.options?.type &&
+    !(String(current.options.type) in KINDS[current.type]!.kinds)
+  )
+    known[current.type] = {
+      ...KINDS[current.type]!,
+      kinds: {
+        ...KINDS[current.type]!.kinds,
+        [String(current.options.type)]: { title: String(current.options.type), fields: [] }
+      }
+    }
+  const types = [
+    ...Object.entries(known).map(([value, t]): RJSFSchema => ({ const: value, title: t.title })),
+    { const: 'FileStream', title: 'Playback from a file' }
+  ]
+  return {
+    type: 'object',
+    required: ['id', 'type'],
+    properties: {
+      id: {
+        type: 'string',
+        title: 'Name',
+        description: 'Shown as the start of its data’s source.',
+        pattern: '^[^.\\s]+$'
+      },
+      enabled: { type: 'boolean', title: 'On', default: true },
+      logging: {
+        type: 'boolean',
+        title: 'Record its data',
+        description: 'In the data logs, under Server.',
+        default: false
+      },
+      type: { type: 'string', title: 'Type', oneOf: types }
+    },
+    dependencies: {
+      type: {
+        oneOf: [
+          ...Object.entries(known).map(([value, t]): RJSFSchema => ({
+            properties: {
+              type: { const: value },
+              kind: {
+                type: 'string',
+                title: 'Connects through',
+                oneOf: Object.entries(t.kinds).map(([k, kind]) => ({ const: k, title: kind.title }))
+              }
+            },
+            required: ['kind'],
+            dependencies: {
+              kind: {
+                oneOf: Object.entries(t.kinds).map(([k, kind]): RJSFSchema => ({
+                  properties: {
+                    kind: { const: k },
+                    ...Object.fromEntries(
+                      kind.fields.map((f) => [
+                        f,
+                        { ...fields[f], ...(kind.defaults?.[f] !== undefined && { default: kind.defaults[f] }) }
+                      ])
+                    )
+                  },
+                  required: kind.fields.filter(
+                    (f) => f === 'device' || f === 'host' || f === 'interface' || f === 'gpio'
+                  )
+                }))
+              }
+            }
+          })),
+          {
+            properties: {
+              type: { const: 'FileStream' },
+              dataType: { type: 'string', title: 'What’s in it', default: 'NMEA0183', oneOf: FILE_TYPES },
+              filename: { type: 'string', title: 'File', description: 'Its full path on this computer.' }
+            },
+            required: ['dataType', 'filename']
+          }
+        ]
+      }
+    }
+  }
+}
+
+export type ConnectionForm = {
+  id?: string
+  enabled?: boolean
+  logging?: boolean
+  type?: string
+  kind?: string
+} & Record<string, unknown>
+
+export function toForm(c: Connection): ConnectionForm {
+  const { type: kind, ...options } = c.options ?? {}
+  return {
+    ...options,
+    id: c.id,
+    enabled: c.enabled,
+    logging: c.logging,
+    type: c.type,
+    kind: kind as string | undefined
+  }
+}
+
+/** The fields a type and kind shows, so a value typed for another kind isn't sent. */
+function shownFields(type?: string, kind?: string): string[] {
+  if (type === 'FileStream') return ['dataType', 'filename']
+  return KINDS[type ?? '']?.kinds[kind ?? '']?.fields ?? []
+}
+
+/**
+ * The server merges options into what it has, and drops all of them when the kind changes. Lists it keeps whole, such as
+ * talker groups, go back as they were.
+ */
+export function toServer(form: ConnectionForm, original?: Connection): Connection {
+  const { id = '', enabled = true, logging = false, type = '', kind } = form
+  const sameKind = original && original.type === type && original.options?.type === kind
+  const defaults = KINDS[type]?.kinds[kind ?? '']?.defaults ?? {}
+  const shown = Object.fromEntries(shownFields(type, kind).map((f) => [f, form[f] ?? defaults[f]]))
+  return {
+    id,
+    enabled,
+    logging,
+    type,
+    options: {
+      ...(sameKind ? original.options : {}),
+      ...(kind !== undefined && { type: kind }),
+      ...shown
+    },
+    ...(original && { originalId: original.id })
+  }
+}

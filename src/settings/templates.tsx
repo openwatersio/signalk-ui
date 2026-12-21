@@ -347,8 +347,10 @@ function BaseInputTemplate(props: BaseInputTemplateProps) {
     onBlur,
     onFocus
   } = props
-  return (
+  const suggestions = Array.isArray(schema.examples) ? (schema.examples as unknown[]).map(String) : []
+  const input = (
     <Input
+      list={suggestions.length ? `${id}-suggestions` : undefined}
       id={id}
       name={htmlName || id}
       aria-label={label}
@@ -358,7 +360,7 @@ function BaseInputTemplate(props: BaseInputTemplateProps) {
       disabled={disabled}
       readOnly={readonly}
       placeholder={placeholder || undefined}
-      autoComplete="off"
+      autoComplete={typeof options.autocomplete === 'string' ? options.autocomplete : 'off'}
       {...getInputProps(schema, type, options)}
       value={(value as string | number | undefined) ?? ''}
       onChange={
@@ -367,6 +369,17 @@ function BaseInputTemplate(props: BaseInputTemplateProps) {
       onBlur={(event) => onBlur(id, event.target.value)}
       onFocus={(event) => onFocus(id, event.target.value)}
     />
+  )
+  if (!suggestions.length) return input
+  return (
+    <>
+      {input}
+      <datalist id={`${id}-suggestions`}>
+        {suggestions.map((s) => (
+          <option key={s} value={s} />
+        ))}
+      </datalist>
+    </>
   )
 }
 

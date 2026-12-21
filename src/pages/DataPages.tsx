@@ -1,0 +1,202 @@
+import { lazy, Suspense, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { ArrowDown, ArrowUp } from 'lucide-react'
+import { toast } from 'sonner'
+import { needsRestartFor } from '@/app/Restart'
+import { Card, Row } from '@/components/Card'
+import { Loaded, Loading, Message } from '@/components/Message'
+import { Page, Section } from '@/components/Page'
+import { SaveBar } from '@/components/SaveBar'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
+import { queries, useSavePriorities, useSaveServerSettings } from '@/server/queries'
+import type { Priorities, SourceGroup } from '@/server/types'
+import { groupTitle, move, prioritiesToServer, timeoutsSchema, timeoutsToForm, timeoutsToServer } from '@/settings/data'
+
+const SettingsForm = lazy(() => import('@/settings/SettingsForm'))
+const DEFAULT_FALLBACK_MS = 15_000
+
+export function TimeoutsPage() {
+  const settings = useQuery(queries.serverSettings)
+  const save = useSaveServerSettings()
+  return (
+    <Page title="Data timeouts" back="/settings">
+      <p className="mb-4 px-1 text-muted-foreground">
+        How long a value counts as current after it stops arriving. Changes take effect when Signal K restarts.
+      </p>
+      <Loaded query={settings} what="the data timeouts">
+        {(current) => (
+          <Suspense fallback={<Loading />}>
+            <SettingsForm
+              schema={timeoutsSchema}
+              configuration={timeoutsToForm(current)}
+              isSaving={save.isPending}
+              isFirstTime={false}
+              onSave={(form) =>
+                save.mutate(timeoutsToServer(form), {
+                  onSuccess: () => {
+                    needsRestartFor('Data timeouts')
+                    toast.success('Saved. Restart Signal K to use them.')
+                  },
+                  onError: (problem) => toast.error('Couldn’t save', { description: problem.message })
+                })
+              }
+            />
+          </Suspense>
+        )}
+      </Loaded>
+    </Page>
+  )
+}
+
+export function PriorityPage() {
+  const priorities = useQuery(queries.priorities)
+  const groups = useQuery(queries.sourceGroups)
+  return (
+    <Page title="Source priority" back="/settings">
+      <p className="mb-2 px-1 text-muted-foreground">
+        When more than one device reports the same thing, such as the position, Signal K uses the first one in the list
+        that is working.
+      </p>
+      <Loaded query={priorities} what="the priorities">
+        {(saved) => (
+          <Loaded query={groups} what="the sources">
+            {(found) => <Priority saved={saved} found={found} />}
+          </Loaded>
+        )}
+      </Loaded>
+    </Page>
+  )
+}
+
+function Priority({ saved, found }: { saved: Priorities; found: SourceGroup[] }) {
+  const save = useSavePriorities()
+  const aliases = useQuery(queries.sourceAliases).data ?? {}
+  const [edits, setEdits] = useState<Record<string, SourceGroup>>({})
+  const [fallback, setFallback] = useState<number>()
+  const groups = found.map((g) => edits[g.id] ?? g)
+  const fallbackMs = saved.defaults.fallbackMs ?? DEFAULT_FALLBACK_MS
+  const isChanged = Object.keys(edits).length > 0 || (fallback !== undefined && fallback !== fallbackMs)
+  const overrides = Object.keys(saved.overrides).length
+  const change = (group: SourceGroup) => setEdits({ ...edits, [group.id]: group })
+  const undo = () => {
+    setEdits({})
+    setFallback(undefined)
+  }
+
+  return (
+    <>
+      {groups.length ? (
+        <div className="grid gap-6 @3xl:grid-cols-2">
+          {groups.map((g) => (
+            <Group key={g.id} group={g} aliases={aliases} onChange={change} />
+          ))}
+        </div>
+      ) : (
+        <Message title="Nothing to choose between">
+          Each thing is reported by only one device. When two report the same, they show up here.
+        </Message>
+      )}
+      <Section title="Switching">
+        <Card>
+          <Row
+            title="Wait before switching (seconds)"
+            line="How long a source can be quiet before the next one takes over."
+            htmlFor="fallback"
+            end={
+              <Input
+                id="fallback"
+                type="number"
+                min={1}
+                className="w-24 text-right"
+                value={(fallback ?? fallbackMs) / 1000}
+                onChange={(event) => setFallback(Math.round(Number(event.target.value) * 1000))}
+              />
+            }
+          />
+          {overrides > 0 && (
+            <Row
+              href="/admin/#/data/priorities"
+              title={`${overrides} ${overrides === 1 ? 'value has' : 'values have'} an order of their own`}
+              line="Change them in the standard admin UI"
+            />
+          )}
+        </Card>
+      </Section>
+      {(isChanged || save.isPending) && (
+        <SaveBar
+          status={save.isPending ? 'Saving…' : 'Not saved yet'}
+          isSaving={save.isPending}
+          onUndo={undo}
+          onSave={() =>
+            save.mutate(prioritiesToServer(saved, groups, new Set(Object.keys(edits)), fallback), {
+              onSuccess: () => {
+                undo()
+                toast.success('Saved')
+              },
+              onError: (problem) => toast.error('Couldn’t save', { description: problem.message })
+            })
+          }
+        />
+      )}
+    </>
+  )
+}
+
+function Group({
+  group: g,
+  aliases,
+  onChange
+}: {
+  group: SourceGroup
+  aliases: Record<string, string>
+  onChange: (group: SourceGroup) => void
+}) {
+  const title = groupTitle(g.paths)
+  return (
+    <section aria-label={title} className="min-w-0">
+      <div className="mb-2 flex items-center gap-3 px-1">
+        <h2 className="min-w-0 flex-1 truncate text-[17px] font-semibold" title={g.paths.join(', ')}>
+          {title}
+        </h2>
+        <label className="flex items-center gap-2 text-sm text-muted-foreground">
+          In order
+          <Switch checked={!g.inactive} onCheckedChange={(on) => onChange({ ...g, inactive: !on })} />
+        </label>
+      </div>
+      <Card className={g.inactive ? 'opacity-60' : undefined}>
+        {g.sources.map((source, i) => (
+          <Row
+            key={source}
+            media={<span className="w-6 text-center font-semibold text-muted-foreground tabular-nums">{i + 1}</span>}
+            title={aliases[source] ?? source}
+            line={aliases[source] ? source : undefined}
+            end={
+              <>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Move ${source} up`}
+                  disabled={i === 0}
+                  onClick={() => onChange({ ...g, sources: move(g.sources, i, -1) })}
+                >
+                  <ArrowUp />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Move ${source} down`}
+                  disabled={i === g.sources.length - 1}
+                  onClick={() => onChange({ ...g, sources: move(g.sources, i, 1) })}
+                >
+                  <ArrowDown />
+                </Button>
+              </>
+            }
+          />
+        ))}
+      </Card>
+    </section>
+  )
+}
