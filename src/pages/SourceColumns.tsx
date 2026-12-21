@@ -3,12 +3,15 @@ import { useQuery } from '@tanstack/react-query'
 import { Cable, Puzzle } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, Row } from '@/components/Card'
+import { LeaveGuard } from '@/components/LeaveGuard'
+import { Section } from '@/components/Page'
+import { SaveBar } from '@/components/SaveBar'
 import { addressOf } from '@/extensions/ExtensionList'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ago, heardAt, type Item } from '@/data/model'
 import { connectionOf, deviceInfo, deviceLine, deviceName, deviceOf } from '@/data/sources'
 import { useNow } from '@/data/useBoatData'
+import { Field } from '@/pages/ValueSettings'
 import { queries, useRenameSource } from '@/server/queries'
 
 /** Where a connection's devices are listed. */
@@ -177,18 +180,27 @@ export function ConnectionColumn({ connection, refs, open }: { connection: strin
  * The top of a device's data: what it is, when it was last heard, and its name. When it's the only device on its
  * connection, the connection's health and settings are here too, since there's no column for the connection.
  */
-export function DeviceCard({ source, items, isOnly }: { source: string; items: readonly Item[]; isOnly: boolean }) {
+export function DeviceCard({
+  source,
+  items,
+  isOnly,
+  editTo
+}: {
+  source: string
+  items: readonly Item[]
+  isOnly: boolean
+  /** Where its settings open. */
+  editTo: string
+}) {
   const aliases = useAliases()
   const info = deviceInfo(useQuery(queries.sources).data, source)
   const login = useQuery(queries.login).data
-  const canRename = !!login && (!login.authenticationRequired || login.userLevel === 'admin')
+  const canEdit = !!login && (!login.authenticationRequired || login.userLevel === 'admin')
   const now = useNow(1000)
   const connection = connectionOf(source)
-  const { name: connectionName, packageName } = useConnectionName()(connection)
+  const { name: connectionName } = useConnectionName()(connection)
   const health = useHealth(connection)
-  const [draft, setDraft] = useState<string>()
   const name = deviceOf(source) ? deviceName(source, aliases, info) : (aliases[source] ?? connectionName)
-  const fallback = deviceOf(source) ? deviceName(source, {}, info) : connectionName
   const last = Math.max(...items.map((item) => heardAt(item) ?? 0))
   const n2k = info?.n2k
   const details = [
@@ -201,11 +213,7 @@ export function DeviceCard({ source, items, isOnly }: { source: string; items: r
   return (
     <Card className="mb-6">
       <div className="px-4 pt-4 pb-2">
-        {draft === undefined ? (
-          <p className="text-base font-medium break-words">{name}</p>
-        ) : (
-          <Rename source={source} draft={draft} setDraft={setDraft} fallback={fallback} />
-        )}
+        <p className="text-base font-medium break-words">{name}</p>
         <p className="mt-1 text-sm text-muted-foreground">
           {[deviceOf(source) && !isOnly && connectionName, last > 0 && `Last heard ${ago(last, now)}`]
             .filter(Boolean)
@@ -221,66 +229,65 @@ export function DeviceCard({ source, items, isOnly }: { source: string; items: r
         <Row key={String(title)} title={title} end={String(value)} />
       ))}
       <Row title="Source" end={<span className="font-mono text-sm break-all">{source}</span>} />
-      {isOnly && <Row to={settingsOf(connection, packageName)} title="Settings" />}
-      {canRename && draft === undefined && (
-        <button
-          type="button"
-          className="flex min-h-14 w-full items-center px-4 text-left text-base outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset active:bg-muted"
-          onClick={() => setDraft(aliases[source] ?? '')}
-        >
-          Rename
-        </button>
-      )}
+      {canEdit && <Row to={editTo} title="Settings" />}
     </Card>
   )
 }
 
-/** Changing a device's name. Clearing it goes back to the name Signal K gives it. */
-function Rename({
-  source,
-  draft,
-  setDraft,
-  fallback
-}: {
-  source: string
-  draft: string
-  setDraft: (draft?: string) => void
-  fallback: string
-}) {
+/**
+ * A device's settings: its name, which shows wherever its data does, and a way to its connection's own settings. Clearing
+ * the name goes back to the one Signal K gives it.
+ */
+export function DeviceSettings({ source, onClose }: { source: string; onClose: (saved: boolean) => void }) {
+  const aliases = useAliases()
+  const info = deviceInfo(useQuery(queries.sources).data, source)
+  const connection = connectionOf(source)
+  const { name: connectionName, isExtension, packageName } = useConnectionName()(connection)
   const rename = useRenameSource()
-  const save = () =>
-    rename.mutate(
-      { ref: source, name: draft },
-      {
-        onSuccess: () => {
-          setDraft(undefined)
-          toast.success('Renamed')
-        },
-        onError: (error) => toast.error('Couldn’t rename it', { description: error.message })
-      }
-    )
+  const initial = aliases[source] ?? ''
+  const [name, setName] = useState(initial)
+  const isChanged = name.trim() !== initial
   return (
-    <form
-      className="flex items-center gap-2"
-      onSubmit={(event) => {
-        event.preventDefault()
-        save()
-      }}
-    >
-      <Input
-        autoFocus
-        aria-label="Name"
-        placeholder={fallback}
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        onKeyDown={(event) => event.key === 'Escape' && setDraft(undefined)}
-      />
-      <Button type="button" variant="ghost" size="sm" onClick={() => setDraft(undefined)}>
-        Cancel
-      </Button>
-      <Button type="submit" size="sm" disabled={rename.isPending}>
-        Save
-      </Button>
-    </form>
+    <div className="*:first:mt-0">
+      <Section title="Name">
+        <Card>
+          <Field label="Name" hint="Shown wherever this device’s data is.">
+            {(id) => (
+              <Input
+                id={id}
+                value={name}
+                placeholder={deviceOf(source) ? deviceName(source, {}, info) : connectionName}
+                onChange={(event) => setName(event.target.value)}
+              />
+            )}
+          </Field>
+        </Card>
+      </Section>
+      <Section title={isExtension ? 'Extension' : 'Connection'}>
+        <Card>
+          <Row to={settingsOf(connection, packageName)} title={connectionName} />
+        </Card>
+      </Section>
+      {(isChanged || rename.isPending) && (
+        <SaveBar
+          status={rename.isPending ? 'Saving…' : 'Not saved yet'}
+          isSaving={rename.isPending}
+          onUndo={() => setName(initial)}
+          onSave={() =>
+            rename.mutate(
+              { ref: source, name },
+              {
+                onSuccess: () => {
+                  toast.success('Saved')
+                  onClose(true)
+                },
+                onError: (error) => toast.error('Couldn’t save', { description: error.message })
+              }
+            )
+          }
+        />
+      )}
+      <LeaveGuard when={isChanged && !rename.isPending} />
+    </div>
   )
 }

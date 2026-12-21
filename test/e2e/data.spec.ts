@@ -119,17 +119,17 @@ test('browses what one source reports, and renames it', async ({ page }) => {
   await expect(page).toHaveURL(/II\/navigation$/)
 
   // A name shows everywhere the source does, and clearing it goes back to what Signal K calls it.
-  await device.getByRole('button', { name: 'Rename' }).click()
-  await device.getByLabel('Name').fill('Wind and speed')
-  await device.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Renamed', { exact: true })).toBeVisible()
+  await device.getByRole('link', { name: 'Settings', exact: true }).click()
+  await device.getByLabel('Name', { exact: true }).fill('Wind and speed')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
   const renamed = page.getByRole('region', { name: 'Wind and speed', exact: true })
-  await expect(renamed).toBeVisible()
+  await expect(renamed.getByRole('link', { name: 'Settings', exact: true })).toBeVisible()
   await expect(devices.getByRole('link', { name: /^Wind and speed/ })).toBeVisible()
-  await renamed.getByRole('button', { name: 'Rename' }).click()
-  await renamed.getByLabel('Name').fill('')
-  await renamed.getByRole('button', { name: 'Save' }).click()
-  await expect(device).toBeVisible()
+  await renamed.getByRole('link', { name: 'Settings', exact: true }).click()
+  await renamed.getByLabel('Name', { exact: true }).fill('')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(device.getByRole('link', { name: 'Settings', exact: true })).toBeVisible()
 })
 
 test('asks before leaving unsaved settings', async ({ page }) => {

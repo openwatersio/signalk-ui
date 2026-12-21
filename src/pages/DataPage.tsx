@@ -47,6 +47,7 @@ import {
   ConnectionColumn,
   connectionPath,
   DeviceCard,
+  DeviceSettings,
   refFrom,
   SourcesList,
   sourcePath,
@@ -179,6 +180,7 @@ export function DataPage() {
   const limit =
     limitParam === 'new' ? 'new' : limitParam !== null && /^\d+$/.test(limitParam) ? Number(limitParam) : undefined
   const isEditing = (search.has('edit') || limit !== undefined) && !!item
+  const isEditingDevice = search.has('edit') && !!source && !at
   const navigate = useNavigate()
   const strip = useFollow(trail.map(columnKey).join(' '), isPending)
 
@@ -200,7 +202,7 @@ export function DataPage() {
           : item
             ? itemName(item)
             : at
-  const back = isEditing ? dataPath(at, query, source) : parent && columnPath(parent, query)
+  const back = isEditing || isEditingDevice ? dataPath(at, query, source) : parent && columnPath(parent, query)
   const showSearch =
     sideBySide || only.kind === 'results' || (only.kind === 'level' && only.path === '' && !only.source)
 
@@ -246,6 +248,8 @@ export function DataPage() {
           open={sideBySide && next?.kind === 'level' ? next.source : undefined}
         />
       )
+    if (column.source && !column.path && isEditingDevice)
+      return <DeviceSettings source={column.source} onClose={close} />
     const level = levelOf(column.source ? items : everything, column.path)
     const values = level.own ? [level.own, ...level.values] : level.values
     const open = sideBySide && next && (next.kind === 'level' || next.kind === 'value') ? next.path : undefined
@@ -259,7 +263,12 @@ export function DataPage() {
     return (
       <div className="space-y-6">
         {column.source && !column.path && (
-          <DeviceCard source={column.source} items={items} isOnly={devices.length === 1} />
+          <DeviceCard
+            source={column.source}
+            items={items}
+            isOnly={devices.length === 1}
+            editTo={`${sourcePath(column.source)}?edit`}
+          />
         )}
         {level.levels.length > 0 && (
           <Card>

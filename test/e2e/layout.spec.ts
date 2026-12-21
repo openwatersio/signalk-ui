@@ -21,6 +21,7 @@ const PAGES = {
   'new alarm limit': '#/data/environment/depth/belowTransducer?limit=new',
   'data connection': '#/data/sources/nmea0183-sample-data',
   'data device': '#/data/sources/nmea0183-sample-data/II/navigation',
+  'device settings': '#/data/sources/nmea0183-sample-data/II?edit',
   settings: '#/settings',
   boat: '#/settings/boat',
   antennas: '#/settings/antennas',
