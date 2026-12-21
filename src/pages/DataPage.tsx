@@ -218,7 +218,9 @@ export function DataPage() {
           >
             {shown.map((column, i) => (
               <section
-                key={columnKey(column)}
+                // Keyed by depth, so picking something else at the same depth changes the column in place. Replacing
+                // it would make the browser re-snap the strip to another column, then slide back.
+                key={i}
                 aria-label={
                   column.kind === 'value' ? 'Value' : column.kind === 'results' ? 'Results' : levelName(column.path)
                 }
@@ -250,6 +252,8 @@ function useFollow(trail: string, isPending: boolean) {
   useEffect(() => {
     const element = strip.current
     if (!element) return
+    // Already showing the end, as after picking something else in the last column. Scrolling anyway makes Safari re-snap.
+    if (hasScrolled.current && element.scrollLeft + element.clientWidth >= element.scrollWidth - 1) return
     // The first time it jumps. After that it slides, unless motion is turned down.
     const slides = hasScrolled.current && !matchMedia('(prefers-reduced-motion: reduce)').matches
     element.scrollTo({ left: element.scrollWidth, behavior: slides ? 'smooth' : 'instant' })
@@ -352,7 +356,7 @@ function ItemDetail({ item, isPending, named }: { item?: Item; isPending: boolea
               end={`${zone.lower === undefined ? '' : formatValue(zone.lower, item.meta)} – ${zone.upper === undefined ? '' : formatValue(zone.upper, item.meta)}`}
             />
           ))}
-          <Disclosure title="As Signal K sends it">
+          <Disclosure title="Raw data">
             <pre className="overflow-auto px-4 py-3 font-mono text-[13px] leading-relaxed">
               {JSON.stringify(
                 {
