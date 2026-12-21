@@ -190,6 +190,7 @@ function Overview({ extension: e }: { extension: Extension }) {
           </p>
         </div>
       )}
+      {plugin && <Row title="Data" to={`/data?source=${encodeURIComponent(plugin.id)}`} />}
       {plugin && <Row title="Log" to={addressOf(e, 'log')} />}
       <Row title="About" to={addressOf(e, 'about')} end={version} />
     </Card>

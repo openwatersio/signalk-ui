@@ -13,6 +13,7 @@ import { Switch } from '@/components/ui/switch'
 import { queries, useDeleteConnection, useSaveConnection } from '@/server/queries'
 import type { Connection } from '@/server/types'
 import { connectionSchema, toForm, toServer, typeTitle, type ConnectionForm } from '@/settings/connections'
+import { ConnectionDevices } from '@/pages/SourcePage'
 import { SAVED } from '@/settings/saved'
 
 const SettingsForm = lazy(() => import('@/settings/SettingsForm'))
@@ -129,6 +130,11 @@ export function ConnectionPage() {
           isNew || (connection && connection.editable !== false) ? (
             <Suspense fallback={<Loading />}>
               {connection && <Health connection={connection} />}
+              {connection && (
+                <div className="mb-6 *:first:mt-0">
+                  <ConnectionDevices connection={connection.id} />
+                </div>
+              )}
               <SettingsForm
                 schema={connectionSchema(ports, connection)}
                 configuration={connection ? toForm(connection) : { enabled: true, logging: false }}

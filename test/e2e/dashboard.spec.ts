@@ -73,8 +73,10 @@ test.describe('for people who aren’t admins', () => {
     const refused: string[] = []
     crew.on('response', (response) => response.status() === 401 && refused.push(response.url()))
     await crew.goto('#/data/environment/wind/speedApparent')
-    await expect(crew.getByText('Path', { exact: true })).toBeVisible()
-    await expect(crew.getByRole('link', { name: 'Edit' })).toHaveCount(0)
+    await expect(crew.getByText('Raw data')).toBeVisible()
+    await expect(
+      crew.getByRole('main').getByRole('link', { name: /Settings|Source priority|Add a limit/ })
+    ).toHaveCount(0)
     expect(refused).toEqual([])
     await context.close()
   })

@@ -1,20 +1,18 @@
 import { useId, useState, type ReactNode } from 'react'
-import { Plus, Trash2 } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Card } from '@/components/Card'
 import { LeaveGuard } from '@/components/LeaveGuard'
 import { Loading } from '@/components/Message'
 import { Section } from '@/components/Page'
 import { SaveBar } from '@/components/SaveBar'
-import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import { changesBetween, LEVEL_NAMES, LEVELS, problemWith, toForm, type MetaForm, type ZoneForm } from '@/data/meta'
+import { changesBetween, problemWith, toForm, type MetaForm } from '@/data/meta'
 import { leafName, type Item } from '@/data/model'
 import { useSaveMeta, useUnits } from '@/data/useValueSettings'
-import { Disclosure } from '@/settings/Disclosure'
+import { queries } from '@/server/queries'
 
 interface ValueSettingsProps {
   item: Item
@@ -22,7 +20,7 @@ interface ValueSettingsProps {
   onClose: (saved: boolean) => void
 }
 
-/** A value's settings: its names, units, alarm limits, gauge range and how it times out. */
+/** A value's settings: names, units, gauge range and how it updates. Alarm limits have an editor of their own. */
 export function ValueSettings({ item, onClose }: ValueSettingsProps) {
   const units = useUnits(item)
   // The form starts from the units the server prefers, so it waits for them.
@@ -30,7 +28,8 @@ export function ValueSettings({ item, onClose }: ValueSettingsProps) {
   return <Editor key={item.path} item={item} units={units} onClose={onClose} />
 }
 
-const NEW_ZONE: ZoneForm = { lower: '', upper: '', level: 'alarm', message: '', delay: '' }
+/** The server's own default when Settings › Data timeouts has none. */
+const DEFAULT_TIMEOUT_SECONDS = 60
 
 function Editor({ item, units, onClose }: ValueSettingsProps & { units: ReturnType<typeof useUnits> }) {
   const { conversion, preference, symbol } = units
@@ -41,10 +40,11 @@ function Editor({ item, units, onClose }: ValueSettingsProps & { units: ReturnTy
   const isChanged = Object.keys(changes).length > 0
   const problem = problemWith(form)
   const set = (patch: Partial<MetaForm>) => setForm({ ...form, ...patch })
-  const setZone = (index: number, patch: Partial<ZoneForm>) =>
-    set({ zones: form.zones.map((zone, i) => (i === index ? { ...zone, ...patch } : zone)) })
   const choices = Object.entries(units.choices)
   const defaultUnit = units.preferredSymbol ?? preference.targetUnit
+  const staleness = useQuery(queries.serverSettings).data?.staleness
+  const seconds = staleness?.useDefaultTimeouts === false ? 0 : (staleness?.defaultTimeout ?? DEFAULT_TIMEOUT_SECONDS)
+  const defaultTimeout = seconds === 0 ? 'never' : `${seconds} s`
 
   return (
     <div className="*:first:mt-0">
@@ -130,90 +130,6 @@ function Editor({ item, units, onClose }: ValueSettingsProps & { units: ReturnTy
         </Card>
       </Section>
 
-      <Section
-        title="Alarm limits"
-        description="Signal K raises an alert while the value is inside one of these ranges."
-      >
-        {form.zones.map((zone, i) => (
-          <Card key={i} role="group" aria-label={`Alarm limit ${i + 1}`} className="mb-3 divide-y">
-            <div className="flex items-center gap-3 px-4 py-3">
-              <Choice
-                label="Level"
-                value={zone.level}
-                onChange={(level) => setZone(i, { level: level as ZoneForm['level'] })}
-                options={LEVELS.map((level): [string, string] => [level, LEVEL_NAMES[level]])}
-              />
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Remove this limit"
-                onClick={() => set({ zones: form.zones.filter((_, j) => j !== i) })}
-              >
-                <Trash2 className="size-5" />
-              </Button>
-            </div>
-            <div className="flex items-center gap-2 px-4 py-3">
-              <Input
-                aria-label="From"
-                inputMode="decimal"
-                placeholder="Lowest"
-                value={zone.lower}
-                onChange={(event) => setZone(i, { lower: event.target.value })}
-              />
-              <span className="text-muted-foreground">to</span>
-              <Input
-                aria-label="To"
-                inputMode="decimal"
-                placeholder="Highest"
-                value={zone.upper}
-                onChange={(event) => setZone(i, { upper: event.target.value })}
-              />
-              {symbol && <span className="flex-none text-muted-foreground">{symbol}</span>}
-            </div>
-            <Field label="Message" hint="Such as “Shallow water”.">
-              {(id) => (
-                <Input id={id} value={zone.message} onChange={(event) => setZone(i, { message: event.target.value })} />
-              )}
-            </Field>
-            <Field label="Wait before alerting (seconds)">
-              {(id) => (
-                <Input
-                  id={id}
-                  inputMode="numeric"
-                  placeholder="Alert straight away"
-                  value={zone.delay}
-                  onChange={(event) => setZone(i, { delay: event.target.value })}
-                />
-              )}
-            </Field>
-          </Card>
-        ))}
-        <Button variant="outline" onClick={() => set({ zones: [...form.zones, NEW_ZONE] })}>
-          <Plus className="size-5" />
-          Add a limit
-        </Button>
-        <Card className="mt-3">
-          <Disclosure title="How each level alerts">
-            {LEVELS.map((level) => (
-              <div key={level} className="flex items-center gap-4 border-t px-4 py-3">
-                <span className="flex-1 font-medium">{LEVEL_NAMES[level]}</span>
-                {(['sound', 'visual'] as const).map((method) => (
-                  <label key={method} className="flex items-center gap-2">
-                    <Checkbox
-                      checked={form.methods[level][method]}
-                      onCheckedChange={(checked) =>
-                        set({ methods: { ...form.methods, [level]: { ...form.methods[level], [method]: checked } } })
-                      }
-                    />
-                    {method === 'sound' ? 'Sound' : 'On screen'}
-                  </label>
-                ))}
-              </div>
-            ))}
-          </Disclosure>
-        </Card>
-      </Section>
-
       <Section title="Gauge range" description="The ends of the scale a gauge draws.">
         <Card className="divide-y">
           <div className="flex items-center gap-2 px-4 py-3">
@@ -288,7 +204,7 @@ function Editor({ item, units, onClose }: ValueSettingsProps & { units: ReturnTy
                   value={form.timeout}
                   onChange={(timeout) => set({ timeout: timeout as MetaForm['timeout'] })}
                   options={[
-                    ['', 'The default, from Settings › Data timeouts'],
+                    ['', `Default (${defaultTimeout})`],
                     ['auto', 'Learn from how often it arrives'],
                     ['seconds', 'A set time'],
                     ['never', 'Never']
@@ -335,7 +251,15 @@ function Editor({ item, units, onClose }: ValueSettingsProps & { units: ReturnTy
 }
 
 /** A label above its control, with a hint below. */
-function Field({ label, hint, children }: { label: string; hint?: string; children: (id: string) => ReactNode }) {
+export function Field({
+  label,
+  hint,
+  children
+}: {
+  label: string
+  hint?: string
+  children: (id: string) => ReactNode
+}) {
   const id = useId()
   return (
     <div className="px-4 py-3">
@@ -357,7 +281,7 @@ interface ChoiceProps {
   onChange: (value: string) => void
 }
 
-function Choice({ id, label, value, options, onChange }: ChoiceProps) {
+export function Choice({ id, label, value, options, onChange }: ChoiceProps) {
   return (
     <Select items={Object.fromEntries(options)} value={value} onValueChange={(next) => onChange(next ?? '')}>
       <SelectTrigger id={id} aria-label={label} className="w-full">

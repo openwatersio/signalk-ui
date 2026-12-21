@@ -1,0 +1,162 @@
+import { useState } from 'react'
+import { toast } from 'sonner'
+import { Card } from '@/components/Card'
+import { LeaveGuard } from '@/components/LeaveGuard'
+import { Loading, Message } from '@/components/Message'
+import { Section } from '@/components/Page'
+import { SaveBar } from '@/components/SaveBar'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
+import { changesBetween, LEVEL_NAMES, LEVELS, problemWith, toForm, type MetaForm, type ZoneForm } from '@/data/meta'
+import type { Item } from '@/data/model'
+import { useSaveMeta, useUnits } from '@/data/useValueSettings'
+import { Choice, Field } from './ValueSettings'
+
+interface LimitEditorProps {
+  item: Item
+  /** Which of the value's limits, by position, or a new one. */
+  limit: number | 'new'
+  /** Leaves the editor, saying whether something was saved. */
+  onClose: (saved: boolean) => void
+}
+
+/** One alarm limit on a value: its range, level, message, wait, and how its level alerts. */
+export function LimitEditor(props: LimitEditorProps) {
+  const units = useUnits(props.item)
+  // Limits are typed in the units the value is shown in, so it waits for them.
+  if (!units.isReady) return <Loading />
+  return <Editor key={`${props.item.path} ${props.limit}`} {...props} units={units} />
+}
+
+const NEW_ZONE: ZoneForm = { lower: '', upper: '', level: 'alarm', message: '', delay: '' }
+
+function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: ReturnType<typeof useUnits> }) {
+  const { conversion, preference, symbol } = units
+  const [initial] = useState(() => toForm(item.meta, conversion, preference))
+  const isNew = limit === 'new'
+  const existing = isNew ? undefined : initial.zones[limit]
+  const [zone, setZone] = useState<ZoneForm>(existing ?? NEW_ZONE)
+  const [methods, setMethods] = useState(initial.methods)
+  const save = useSaveMeta(item.path)
+  if (!isNew && !existing) return <Message title="This limit is gone">It may have been removed somewhere else.</Message>
+
+  const zones = isNew ? [...initial.zones, zone] : initial.zones.map((z, i) => (i === limit ? zone : z))
+  const form: MetaForm = { ...initial, zones, methods }
+  const changes = changesBetween(initial, form, conversion, preference)
+  const isChanged = isNew || Object.keys(changes).length > 0
+  const problem = problemWith(form)
+  const hasRange = zone.lower.trim() !== '' || zone.upper.trim() !== ''
+  const set = (patch: Partial<ZoneForm>) => setZone({ ...zone, ...patch })
+  // Signal K keeps how alerts sound for each level, not for each limit.
+  const sharesLevel = zones.filter((z) => z.level === zone.level).length > 1
+
+  const saveForm = (next: MetaForm, done: string) =>
+    save.mutate(changesBetween(initial, next, conversion, preference), {
+      onSuccess: () => {
+        toast.success(done)
+        onClose(true)
+      },
+      onError: (error) => toast.error('Couldn’t save', { description: error.message })
+    })
+
+  return (
+    <div className="*:first:mt-0">
+      <Section title={isNew ? 'New alarm limit' : 'Alarm limit'}>
+        <Card className="divide-y">
+          <Field label="Level">
+            {(id) => (
+              <Choice
+                id={id}
+                value={zone.level}
+                onChange={(level) => set({ level: level as ZoneForm['level'] })}
+                options={LEVELS.map((level): [string, string] => [level, LEVEL_NAMES[level]])}
+              />
+            )}
+          </Field>
+          <div className="px-4 py-3">
+            <p className="mb-1.5 font-medium">When it’s between</p>
+            <div className="flex items-center gap-2">
+              <Input
+                aria-label="From"
+                inputMode="decimal"
+                placeholder="Lowest"
+                value={zone.lower}
+                onChange={(event) => set({ lower: event.target.value })}
+              />
+              <span className="text-muted-foreground">and</span>
+              <Input
+                aria-label="To"
+                inputMode="decimal"
+                placeholder="Highest"
+                value={zone.upper}
+                onChange={(event) => set({ upper: event.target.value })}
+              />
+              {symbol && <span className="flex-none text-muted-foreground">{symbol}</span>}
+            </div>
+          </div>
+          <Field label="Message" hint="Such as “Shallow water”.">
+            {(id) => <Input id={id} value={zone.message} onChange={(event) => set({ message: event.target.value })} />}
+          </Field>
+          <Field label="Wait before alerting (seconds)">
+            {(id) => (
+              <Input
+                id={id}
+                inputMode="numeric"
+                placeholder="Alert straight away"
+                value={zone.delay}
+                onChange={(event) => set({ delay: event.target.value })}
+              />
+            )}
+          </Field>
+          <div className="px-4 py-3">
+            <p className="mb-2 font-medium">Alert with</p>
+            <div className="flex gap-6">
+              {(['sound', 'visual'] as const).map((method) => (
+                <label key={method} className="flex items-center gap-2">
+                  <Checkbox
+                    checked={methods[zone.level][method]}
+                    onCheckedChange={(checked) =>
+                      setMethods({ ...methods, [zone.level]: { ...methods[zone.level], [method]: checked } })
+                    }
+                  />
+                  {method === 'sound' ? 'Sound' : 'On screen'}
+                </label>
+              ))}
+            </div>
+            {sharesLevel && (
+              <p className="mt-2 text-sm text-muted-foreground">
+                For every {LEVEL_NAMES[zone.level].toLowerCase()} limit on this value.
+              </p>
+            )}
+          </div>
+        </Card>
+      </Section>
+      {!isNew && (
+        <Button
+          variant="destructive"
+          className="mt-6"
+          disabled={save.isPending}
+          onClick={() => saveForm({ ...initial, zones: initial.zones.filter((_, i) => i !== limit) }, 'Removed')}
+        >
+          Remove this limit
+        </Button>
+      )}
+      {(isChanged || save.isPending) && (
+        <SaveBar
+          status={save.isPending ? 'Saving…' : (problem ?? (isNew ? 'Not added yet' : 'Not saved yet'))}
+          label={isNew ? 'Add' : 'Save'}
+          isSaving={save.isPending}
+          disabled={!!problem || !hasRange}
+          onUndo={isNew ? undefined : () => (setZone(existing!), setMethods(initial.methods))}
+          onSave={() => saveForm(form, isNew ? 'Added' : 'Saved')}
+        />
+      )}
+      <LeaveGuard when={isChanged && !save.isPending && !isNewAndEmpty(isNew, zone)} />
+    </div>
+  )
+}
+
+/** A new limit nobody has typed into yet has nothing to lose. */
+const isNewAndEmpty = (isNew: boolean, zone: ZoneForm) =>
+  isNew && !zone.lower && !zone.upper && !zone.message && !zone.delay

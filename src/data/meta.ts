@@ -123,7 +123,6 @@ const isNumber = (text: string) => text.trim() === '' || Number.isFinite(Number(
 export function problemWith(form: MetaForm): string | undefined {
   for (const zone of form.zones) {
     if (!isNumber(zone.lower) || !isNumber(zone.upper)) return 'Alarm limits need numbers'
-    if (zone.lower.trim() === '' && zone.upper.trim() === '') return 'Give each alarm limit a lower or upper end'
     const lower = number(zone.lower)
     const upper = number(zone.upper)
     if (lower !== undefined && upper !== undefined && lower > upper) return 'An alarm limit starts above where it ends'

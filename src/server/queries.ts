@@ -1,4 +1,13 @@
-import { QueryClient, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { SourcesTree } from '@/data/sources'
+import {
+  QueryClient,
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryKey,
+  type UseQueryOptions
+} from '@tanstack/react-query'
 import { packagePath, request, ServerError } from './http'
 import type {
   AccessRequest,
@@ -106,6 +115,8 @@ export const queries = {
     queryKey: ['sourceAliases'],
     queryFn: () => request<Record<string, string>>('/skServer/sourceAliases')
   }),
+  /** What the server knows about each connection and the devices behind it. */
+  sources: queryOptions({ queryKey: ['sources'], queryFn: () => request<SourcesTree>('/signalk/v1/api/sources') }),
   connections: queryOptions({ queryKey: ['connections'], queryFn: () => request<Connection[]>('/skServer/providers') }),
   serialPorts: queryOptions({
     queryKey: ['serialPorts'],
@@ -218,6 +229,15 @@ export const useLogin = () => useQuery(queries.login)
 export function useIsAdmin() {
   const { data: login } = useLogin()
   return !!login && (!login.authenticationRequired || login.userLevel === 'admin')
+}
+
+/**
+ * A query the server answers for admins alone, such as extensions, connections and the names given to sources. Anyone
+ * else gets no data and makes no request, so pages they can open fall back to what the boat's data says.
+ */
+export function useAdminQuery<T, K extends QueryKey>(options: UseQueryOptions<T, Error, T, K>) {
+  const isAdmin = useIsAdmin()
+  return useQuery({ ...options, enabled: isAdmin })
 }
 
 /* Changing */
@@ -359,6 +379,21 @@ export function useSaveServerSettings() {
   return useMutation({
     mutationFn: (settings: Partial<ServerSettings>) => request('/skServer/settings', { method: 'PUT', body: settings }),
     onSuccess: () => client.invalidateQueries({ queryKey: queries.serverSettings.queryKey })
+  })
+}
+
+/** Names people gave sources. The server keeps them all in one setting, so saving one sends the rest along. */
+export function useRenameSource() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ ref, name }: { ref: string; name: string }) => {
+      const aliases = { ...(await client.fetchQuery({ ...queries.sourceAliases, staleTime: 0 })) }
+      if (name.trim()) aliases[ref] = name.trim()
+      else delete aliases[ref]
+      await request('/skServer/sourceAliases', { method: 'PUT', body: aliases })
+      return aliases
+    },
+    onSuccess: (aliases) => client.setQueryData(queries.sourceAliases.queryKey, aliases)
   })
 }
 
