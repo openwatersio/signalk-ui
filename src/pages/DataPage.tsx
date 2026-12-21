@@ -111,10 +111,11 @@ export function DataPage() {
   const item = at ? items.find((i) => i.path === at) : undefined
   const strip = useFollow(trail.map(columnKey).join(' '), isPending)
 
-  // Side by side, every column is there to scroll back to. A phone shows the last one, with Back to go up.
+  // Side by side, every column is there to scroll back to. A phone shows the last one.
   const shown = sideBySide ? trail : trail.slice(-1)
   const only = shown[0]!
-  const parent = sideBySide ? undefined : trail.at(-2)
+  // Back steps up one level everywhere, for anyone who doesn't think to scroll sideways.
+  const parent = sideBySide && !at ? undefined : trail.at(-2)
   const title = sideBySide
     ? 'Data'
     : only.kind === 'level'

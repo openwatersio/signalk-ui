@@ -24,6 +24,11 @@ test('browses the boat’s data side by side, live', async ({ page }) => {
   await expect(top).not.toBeInViewport()
   await top.evaluate((column) => column.parentElement!.scrollTo({ left: 0 }))
   await expect(top).toBeInViewport()
+  // Back steps up a level too.
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page).toHaveURL(/#\/data\?q=below/)
+  await expect(page.getByRole('region', { name: 'Value', exact: true })).toHaveCount(0)
+  await page.goForward()
   // Only the columns scroll down, never the page.
   expect(await page.locator('main').evaluate((main) => main.scrollHeight <= main.clientHeight)).toBe(true)
   // New readings keep arriving, so "how long ago" stays recent.
