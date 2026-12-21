@@ -13,7 +13,7 @@ This is a plan for a prototype. Where things live is in [structure.md](structure
 
 ## Stages
 
-Nothing is published until it covers most of the stock admin UI: the "must" rows of the [parity table](research/01-admin-ui.md#parity). Until then, testers run it from the repository.
+Nothing is released to npm until it covers most of the stock admin UI: the "must" rows of the [parity table](research/01-admin-ui.md#parity). Until then, testers install a [preview build](../README.md#previews-and-releases) or run it from the repository.
 
 | Stage | Delivers | Done when |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ Stages 2 and 3 are outlines. What testers say about each stage shapes the next.
 
 ## Where it stands
 
-Extensions and most of Settings are built. Data is in progress. Testers run it from the repository against their own server.
+Extensions and most of Settings are built. Data is in progress. Testers install a preview build or run it from the repository, against their own server.
 
 ### By area
 
@@ -47,7 +47,7 @@ Extensions and most of Settings are built. Data is in progress. Testers run it f
 
 ### Parity
 
-The [parity table](research/01-admin-ui.md#parity), row by row. Nothing is published until every "must" is done.
+The [parity table](research/01-admin-ui.md#parity), row by row. Nothing is released to npm until every "must" is done.
 
 | Feature | Level | State |
 | --- | --- | --- |

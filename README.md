@@ -37,6 +37,12 @@ To work against another Signal K server, skip `npm run server`, copy [.env.examp
 
 Each checkout runs the browser tests on its own ports, so test runs in different worktrees can go at the same time without sharing servers. The first run in a checkout claims a free slot from 1 to 99 in `.git/e2e-port-slots/`, which all worktrees share, and keeps it. The test server is at port 3100 plus the slot, and the UI at 3200 plus the slot. CI uses slot 0. To choose the slot yourself, set `E2E_PORT_SLOT`. [test/ports.ts](test/ports.ts) has the details.
 
+## Previews and releases
+
+Every push to `main`, and every pull request from a branch of this repository, is published to [pkg.pr.new](https://pkg.pr.new) so it can be installed on a Signal K server before it's released. The install command is in a comment on the pull request and in the Preview workflow's log. Pull requests from forks get no preview.
+
+To release, publish a GitHub release from the tip of `main` with a tag like `v1.2.3`, higher than the version on npm. The Release workflow publishes that version to npm, then commits the version number to `main`. If that commit fails after the publish, re-run the `version` job.
+
 ## Where things are
 
 | Folder                                       | What's in it                                                                                                    |
