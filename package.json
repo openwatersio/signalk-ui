@@ -60,6 +60,7 @@
     "jsdom": "^31.3.0",
     "lucide-react": "^1.94.0",
     "oxlint": "^1.98.0",
+    "pkg-pr-new": "^0.0.96",
     "prettier": "^3.10.3",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "react": "^19.3.1",
@@ -77,5 +78,9 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/openwatersio/signalk-ui.git"
   }
 }
