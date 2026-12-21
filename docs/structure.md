@@ -16,10 +16,11 @@ This document covers the second: what the sections are, what they're called, and
 - **Dashboard**: the landing page for everyday users
 - **Data**: the home for the boat's data
   - Browse by path, in columns that drill down
-  - Browse by source: connections and the equipment behind them
+  - Search and a source filter, which both narrow the same tree
 - **Extensions** (admins): what's installed, and a place to add more
 - **Settings** (admins)
   - **Boat**: name, MMSI, dimensions, ship type, sensor offsets
+  - **Connections**: each connection and its health, the devices behind it, and later NMEA 2000 instances and Bluetooth
   - **Data**: alerts, priority, data timeouts, and which extension answers questions about the past
   - **Users**
   - **Devices**: the tablets, displays and apps that sign in
@@ -43,7 +44,9 @@ A richer interface to the boat's data. Normal users can browse it when they're l
 
 **A piece of data** opens into a richer view of it. Admins can set its metadata, alerts and source priority there. Any sensor offsets that affect it are visible, with a context menu link for admins to edit them in Settings. The raw JSON is available but isn't the default.
 
-**Sources** is one interface for connections and the boat's equipment, whatever they connect through. Maybe you can filter it by protocol (NMEA, Bluetooth and so on). From a connection you can view its status and browse the data coming through it. Admins can add a new connection, and turn Bluetooth on or off.
+**Search and the source filter** narrow the tree instead of opening a separate view. Search for depth and only the levels with something about depth are left. Pick a source and the tree shows only what it reports. The filter lists the connections first, with every other source (extensions, apps and Signal K's own data) behind one row. A connection or extension with several devices opens its own list, with All at the top. The chosen source shows as a chip in the search field.
+
+**Devices** live under Settings > Connections, each under the connection it comes through. A device's page says what it is and when it was last heard, links to its data, and is where an admin names it. The name shows wherever its data does.
 
 ## Search
 
@@ -87,19 +90,19 @@ Every page in the stock UI.
 | Webapps | Merges with the new Dashboard |
 | Data > Browser | Becomes **Data**, the home for data |
 | Data > Metadata | Folds into Data. Admins set metadata and alerts on the piece of data itself. Every alert is also listed under **Settings > Data > Alerts** |
-| Data > Connections | You get to connections from Data |
-| Data > NMEA Discovery | Becomes part of Data, probably as a "Sources" view |
+| Data > Connections | **Settings > Connections** |
+| Data > NMEA Discovery | **Settings > Connections**, with the devices behind each NMEA 2000 connection |
 | Data > Priorities | On the piece of data itself, and also under **Settings > Data > Priority** |
 | Data > Preferences: sensor offsets | **Settings > Boat**. Also visible in Data on each piece of data they affect, with a context menu link for admins to the settings page |
 | Data > Preferences: units | **User preferences**. Admins can also set the default for all users |
 | Data > Fiddler | **Settings > Developer tools**. Maybe also in a context menu on the Data page |
-| Data > BLE Manager | Part of the same Sources view in Data |
+| Data > BLE Manager | **Settings > Connections**, alongside the other connections |
 | Apps & Plugins > Store, Configuration | **Extensions** (probable name), one landing page in the main menu, only visible to admins |
 | Apps & Plugins > Store: versions | **Choose a version** in an extension's More menu. The list comes from npm, so it needs the internet |
 | Apps & Plugins > Configuration: default history provider | **Settings > History**. Notifications says when the chosen extension isn't running. A running extension that keeps history links there from its own page |
 | Server > Settings: the boat | **Settings > Boat**, with the sensor offsets |
 | Server > Settings: server options | **Settings > Server**, with the technical ones under "Advanced" and explained in plain words |
-| Server > Settings: Bluetooth | With sources in Data |
+| Server > Settings: Bluetooth | **Settings > Connections** |
 | Server > Settings: data logs | With the server logs |
 | Server > Settings: data timeouts | **Settings > Data**, next to Priority |
 | Server > Server Logs | **Settings > Server > Logs**, with search and filters, and the data logs alongside. Extensions and connections link to the log filtered to their own messages |
@@ -121,7 +124,8 @@ A check on the outline. Each should have one obvious answer.
 | I want to | I'd look in |
 | --- | --- |
 | Change a plugin's settings | Extensions |
-| Add my NMEA 2000 gateway | Data, by source |
+| Add my NMEA 2000 gateway | Settings > Connections |
+| See what one device sends | Data, filtered to that source. Also its page in Settings > Connections |
 | Find out why there's no wind | Data |
 | Choose which GPS to use | Data, on position. Also Settings > Data > Priority |
 | Set a low battery alarm | Data, on the battery. Also Settings > Data > Alerts |
@@ -133,12 +137,11 @@ A check on the outline. Each should have one obvious answer.
 
 ## Open questions
 
-1. **Names.** "Extensions" is probable. "Sources" is a working name.
-2. **How do you see how old a value is?** The stock UI uses a fading color. The pattern has to separate "hasn't changed lately" from "should have updated by now". For now a value shows as timed out only when the server says so, using the timeout set for that path. Anything more waits for a policy, which Signal K is still discussing.
-3. **How do boat alarms and housekeeping share Notifications?** A dragging anchor and an available update are very different.
-4. **Is there a "status" widget**, and where does it live?
-5. **What do admins land on?** The Dashboard is the landing page for everyday users.
-6. **How do you move between the extension list and one extension?** The list has to be easy to get around and the settings pleasant to read.
+1. **How do you see how old a value is?** The stock UI uses a fading color. The pattern has to separate "hasn't changed lately" from "should have updated by now". For now a value shows as timed out only when the server says so, using the timeout set for that path. Anything more waits for a policy, which Signal K is still discussing.
+2. **How do boat alarms and housekeeping share Notifications?** A dragging anchor and an available update are very different.
+3. **Is there a "status" widget**, and where does it live?
+4. **What do admins land on?** The Dashboard is the landing page for everyday users.
+5. **How do you move between the extension list and one extension?** The list has to be easy to get around and the settings pleasant to read.
 
 ## Later
 
