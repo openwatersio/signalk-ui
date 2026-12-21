@@ -236,7 +236,9 @@ export function useIsAdmin() {
  */
 export function useAdminQuery<T, K extends QueryKey>(options: UseQueryOptions<T, Error, T, K>) {
   const isAdmin = useIsAdmin()
-  return useQuery({ ...options, enabled: isAdmin })
+  const query = useQuery({ ...options, enabled: isAdmin })
+  // What an admin loaded stays cached under the same key, and isn't for whoever uses this browser next.
+  return { data: isAdmin ? query.data : undefined }
 }
 
 /* Changing */

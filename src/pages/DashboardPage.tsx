@@ -49,7 +49,7 @@ export function DashboardPage() {
     return () => removeEventListener('keydown', onKey)
   }, [isChanged])
   // Editing what hasn't loaded would save an empty Dashboard over the real one.
-  const isReady = !!apps.data && !layout.isPending && !layout.error && !layout.isGuess
+  const isReady = !!apps.data && !layout.isPending && !layout.error && !layout.isUnsure
   const edit = () => {
     if (!isReady) return
     setFrom(layout.pages)

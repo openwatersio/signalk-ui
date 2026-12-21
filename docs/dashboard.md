@@ -43,7 +43,7 @@ An app opens inside this UI, beside the main menu. The way back is probably the 
 
 Apps made to live inside the stock admin UI open the same way, showing their page there.
 
-An app can't take over the whole tab on its own, because that would leave no way back. A link you touch inside the app still can. App Dock refuses to be shown inside another page, and offers a link that opens it on its own.
+An app can't take over the whole tab on its own by accident, because that would leave no way back. This isn't a security boundary: an app is served from the same address as this UI and signed in as the same person, so it's trusted as much as this UI is, as it is in the stock admin UI. A link you touch inside the app still can. App Dock refuses to be shown inside another page, and offers a link that opens it on its own.
 
 Open questions:
 
@@ -97,7 +97,7 @@ A search button on the Dashboard, and a keyboard shortcut, open the launcher. It
 
 When an app was last used is kept with the layout.
 
-When someone's own layout can't be read from the server, the Dashboard says so and offers to try again, because showing every app would look like their arrangement was gone. When only the boat's layout can't be read, every app shows, and someone following the boat's layout can't change the Dashboard until it loads.
+When someone's own layout can't be read from the server, the Dashboard says so and offers to try again, because showing every app would look like their arrangement was gone. When only the boat's layout can't be read, every app shows, and someone following the boat's layout can't change the Dashboard until it loads. The same holds after a later read of either layout fails: the last one read keeps showing, and can't be changed until a read works again.
 
 A layout kept in the browser belongs to that browser, not to a person: everyone who uses it without being able to save on the server shares it, and it shows in place of the boat's layout there.
 

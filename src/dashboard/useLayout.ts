@@ -130,9 +130,12 @@ export function useLayout(apps: App[] = []) {
      * falls back to every app, which still opens them all.
      */
     error: savesOnServer && !ownQuery.data ? ownQuery.error : null,
-    retry: () => void Promise.all([ownQuery.refetch(), hasServerCopy && !boatQuery.data && boatQuery.refetch()]),
-    /** Every app is showing only because the boat's layout couldn't be read. Saving that would replace the real one. */
-    isGuess: hasServerCopy && !boatQuery.data && !!boatQuery.error && !own.pages,
+    retry: () => void Promise.all([ownQuery.refetch(), !!boatQuery.error && boatQuery.refetch()]),
+    /**
+     * The last read of a layout failed, so what shows may be old, or every app standing in for a boat layout that
+     * couldn't be read. Saving it could replace something newer. The next read that works clears this.
+     */
+    isUnsure: (savesOnServer && !!ownQuery.error) || (hasServerCopy && !!boatQuery.error && !own.pages),
     setPages: useCallback((next: DashboardPage[]) => change('pages', () => next), [change]),
     /** Back to the boat's layout, or to every app. */
     reset: useCallback(() => change('pages', () => undefined), [change]),
