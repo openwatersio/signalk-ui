@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { request, ServerError } from '@/server/http'
 import { connection } from '@/server/connection'
+import { useActiveUnits } from '@/data/unitPresets'
 import { queries } from '@/server/queries'
 import type { Conversion, Preference } from './meta'
 import type { Item, Meta } from './model'
@@ -65,19 +66,18 @@ export function useUnits(item: Item) {
   const units = item.meta?.units
   const shown = item.meta?.displayUnits
   const definitionsQuery = useQuery(queries.unitDefinitions)
-  const activeQuery = useQuery(queries.activeUnits)
+  const active = useActiveUnits()
   const categoriesQuery = useQuery(queries.unitCategories)
   const needsCategory = !!units && !shown?.category
   const fallbackQuery = useQuery({ ...queries.defaultCategory(item.path), enabled: needsCategory })
   const definitions = definitionsQuery.data
-  const active = activeQuery.data
   const categories = categoriesQuery.data
   const fallback = fallbackQuery.data
   const category =
     shown?.category ??
     fallback?.category ??
     Object.entries(categories?.categoryToBaseUnit ?? {}).find(([, base]) => base === units)?.[0]
-  const chosen = category ? active?.categories?.[category] : undefined
+  const chosen = category ? active.categories[category] : undefined
   const preference: Preference = { category, targetUnit: chosen?.targetUnit, displayFormat: chosen?.displayFormat }
   const { formula, inverseFormula } = shown ?? {}
   const conversion: Conversion =
@@ -88,7 +88,7 @@ export function useUnits(item: Item) {
     // A server without unit preferences still gets the form, once it has said so.
     isReady:
       definitionsQuery.isFetched &&
-      activeQuery.isFetched &&
+      active.isFetched &&
       categoriesQuery.isFetched &&
       (!needsCategory || fallbackQuery.isFetched),
     conversion,

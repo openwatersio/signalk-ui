@@ -1,4 +1,4 @@
-import { CircleHelp, LogIn, LogOut, MonitorCog, User } from 'lucide-react'
+import { CircleHelp, LogIn, LogOut, MonitorCog, SlidersHorizontal, User } from 'lucide-react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import {
@@ -64,6 +64,9 @@ export function AccountMenu({ beside }: { beside?: boolean }) {
           </DropdownMenuRadioGroup>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
+        <DropdownMenuItem render={<Link to="/preferences" />}>
+          <SlidersHorizontal /> Preferences
+        </DropdownMenuItem>
         <DropdownMenuItem render={<a href="/documentation/" target="_blank" rel="noreferrer" />}>
           <CircleHelp /> Help
         </DropdownMenuItem>
