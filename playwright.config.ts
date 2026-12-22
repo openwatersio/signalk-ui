@@ -27,7 +27,12 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], viewport: { width: 1180, height: 820 } },
       dependencies: ['sign in']
     },
-    { name: 'phone', testMatch: 'layout.spec.ts', use: { ...devices['Pixel 7'] }, dependencies: ['sign in'] }
+    {
+      name: 'phone',
+      testMatch: ['layout.spec.ts', 'window.spec.ts'],
+      use: { ...devices['Pixel 7'] },
+      dependencies: ['sign in']
+    }
   ],
   webServer: [
     {
