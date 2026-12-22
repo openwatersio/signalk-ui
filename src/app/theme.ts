@@ -39,9 +39,9 @@ export function applyTheme() {
   for (const listener of listeners) listener()
 }
 
-/** The device's status bar, and the window's title bar once the UI is installed, take the page's color. */
+/** The device's status bar, and the window's title bar once the UI is installed, take the page's color, even while a photo covers it. */
 function colorWindow() {
-  const color = getComputedStyle(document.documentElement).getPropertyValue('--background').trim()
+  const color = getComputedStyle(document.documentElement).getPropertyValue('--page').trim()
   if (!color) return
   let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
   if (!meta) {
