@@ -54,3 +54,10 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **What happens:** a value past a limit has a notification. Remove the limits with `DELETE /signalk/v1/api/vessels/self/<path>/meta/zones` and the notification stays, at its last level, until the server restarts or limits are set again.
 - **Evidence:** reproduced on 2.38.2. After the `DELETE`, `GET /signalk/v2/api/notifications` still lists it and no delta arrives. A `PUT` of `[]` sends `state: normal` at once.
 - **In this UI:** removing a value's last limit sets an empty list first, then removes it.
+
+## Application data keeps only objects
+
+- **Where:** `POST /signalk/v1/applicationData/<scope>/<app>/<version>/<path>`.
+- **What happens:** a body that is a bare string or number is answered as saved and stored as `{}`.
+- **Evidence:** reproduced on a dev server by saving a string to a path and reading it back.
+- **In this UI:** the Home background is saved as an object, `{ "kind": "auto" }`, where a string would do.

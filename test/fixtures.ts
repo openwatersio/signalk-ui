@@ -1,0 +1,24 @@
+import { test as base, type BrowserContext } from '@playwright/test'
+
+export * from '@playwright/test'
+
+// The smallest JPEG there is.
+const JPEG = Buffer.from(
+  '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/yQALCAABAAEBAREA/8wABgAQEAX/2gAIAQEAAD8A0s8g/9k=',
+  'base64'
+)
+
+/** Answers for Home's background photos, which the test server would otherwise fetch from Pexels. */
+export const stubPhotos = (context: BrowserContext) =>
+  context.route('**/signalk-ui/backgrounds/*.jpg', (route) => route.fulfill({ contentType: 'image/jpeg', body: JPEG }))
+
+/** Playwright's `test`, with the background photos answered for in every page it opens. */
+export const test = base.extend<{ photos: void }>({
+  photos: [
+    async ({ context }, use) => {
+      await stubPhotos(context)
+      await use()
+    },
+    { auto: true }
+  ]
+})

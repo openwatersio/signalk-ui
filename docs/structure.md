@@ -31,7 +31,7 @@ This document covers the second: what the sections are, what they're called, and
 **On every page**
 
 - **Notifications**: everything that needs attention or action
-- **Current user**: preferences (including units), help, sign in and sign out
+- **Current user**: preferences (including units and the Home background), help, sign in and sign out
 - **Search**: one search for the whole app. See [Search](#search)
 
 On a tablet or laptop the main menu runs down the side, with Home, Data and Add-ons at the top and Settings, Notifications and the account at the bottom. On a wide screen each shows its icon and label, and Notifications shows a count. On a narrower screen, or while an app is open, the menu is a narrow strip: each item is an icon with a small label under it, and the bell has a dot when something is waiting.

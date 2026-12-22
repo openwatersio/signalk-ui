@@ -165,6 +165,44 @@
   filter: invert(1) grayscale(1) brightness(0.55) sepia(1) hue-rotate(-42deg) saturate(5);
   mix-blend-mode: screen;
 }
+/*
+ * Over Home's photo everything is dark glass with white words: the menu, buttons, and what they open. Dark reads on a
+ * bright beach and on a storm alike, so it is the same in the light and dark looks.
+ */
+html[data-photo] {
+  color-scheme: dark;
+  --background: transparent;
+  --foreground: #fff;
+  --card: rgb(16 24 34 / 0.4);
+  --popover: rgb(16 24 34 / 0.62);
+  --muted: rgb(255 255 255 / 0.16);
+  --muted-foreground: rgb(255 255 255 / 0.8);
+  --border: rgb(255 255 255 / 0.2);
+  --primary: #fff;
+  --primary-foreground: #0c1420;
+  --logo-ink: #fff;
+  --destructive: #ffb3a4;
+}
+html[data-photo]
+  :is(
+    nav[aria-label='Main'],
+    [data-slot='button'],
+    [data-glass],
+    [data-slot='popover-content'],
+    [data-slot='dropdown-menu-content'],
+    [data-slot='alert-dialog-content'],
+    [role='dialog']
+  ) {
+  backdrop-filter: blur(24px) saturate(1.6);
+}
+/* The glass already sets the menu apart from the photo, and a line along its edge reads as a scratch. */
+html[data-photo] nav[aria-label='Main'] {
+  border-color: transparent;
+}
+/* Words that sit straight on the photo need an edge. */
+html[data-photo] main :is(h1, [data-on-photo], ul:not([aria-label='Now']) a, [data-credit]) {
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.7);
+}
 html,
 body,
 #root {

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../fixtures'
 import { SERVER_URL } from '../ports'
 
 test('saves the boat, and keeps what was left empty empty', async ({ page }) => {
@@ -23,6 +23,9 @@ test('saves the boat, and keeps what was left empty empty', async ({ page }) => 
   const vessel = await (await page.request.get('/skServer/vessel')).json()
   expect(vessel).toMatchObject({ name: 'Wren', mmsi: '366123456', length: 11.6 })
   expect(vessel.draft).toBeUndefined()
+  // Home is headed by the boat's name.
+  await page.getByRole('link', { name: 'Home' }).click()
+  await expect(page.getByRole('heading', { name: 'Wren' })).toBeVisible()
 })
 
 test('places a GPS antenna', async ({ page }) => {
