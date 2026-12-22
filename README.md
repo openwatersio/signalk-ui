@@ -48,7 +48,7 @@ The colors follow the boat. By day the UI is light. At night it is dark, and it 
 
 Every screen works from a phone up to a helm display, with touch-sized controls.
 
-Add it to a home screen and it gets the Signal K icon and name. Browsers that install web apps also give it a window of its own, which Chrome does only over HTTPS.
+Add it to a home screen and it gets the Signal K icon and name. Browsers that install web apps also give it a window of its own, which Chrome does only over HTTPS. The device's status bar and the window's title bar take the color of the page, or of the top of Home's photo. On an iPhone or iPad's home screen the photo itself runs under the status bar.
 
 | Home                                                                          | Data                                                                             | Add-ons                                                                            |
 | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |

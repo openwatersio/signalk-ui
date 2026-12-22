@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { cn } from 'cn'
 import { Link, Outlet, useLocation, useNavigationType } from 'react-router'
 import { useConnectionState } from '@/server/connection'
@@ -9,6 +9,8 @@ import { AccountMenu } from './AccountMenu'
 import { Logo } from './Logo'
 import { menuIcon, menuItem, NAVIGATION, SETTINGS } from './navigation'
 import { Notifications } from './Notifications'
+import { setWindowColor } from './theme'
+import { mix, parse, scrimFor, shade, toHex, topOf, type Rgb } from './windowColor'
 
 /**
  * The menu around every page: a bar at the bottom on a phone, icons down the side on a small tablet, a full list on
@@ -27,7 +29,7 @@ export function Shell() {
       <nav
         aria-label="Main"
         className={cn(
-          'grid flex-none auto-cols-fr grid-flow-col border-t bg-card pb-[env(safe-area-inset-bottom)] md:flex md:w-24 md:flex-col md:gap-1 md:border-t-0 md:border-r md:p-3',
+          'grid flex-none auto-cols-fr grid-flow-col border-t bg-card pb-[env(safe-area-inset-bottom)] md:flex md:w-24 md:flex-col md:gap-1 md:border-t-0 md:border-r md:p-3 md:pt-[calc(0.75rem+env(safe-area-inset-top))]',
           isWide && 'lg:w-60'
         )}
       >
@@ -45,7 +47,8 @@ export function Shell() {
           <AccountMenu isWide={isWide} />
         </div>
       </nav>
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      {/* Pages keep clear of a status bar the page runs under. Only the photo goes behind it. */}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col pt-[env(safe-area-inset-top)]">
         <ConnectionNotice />
         <main ref={main} className="min-h-0 flex-1 scroll-pt-24 overflow-y-auto">
           <BackgroundProvider value={photo}>
@@ -58,6 +61,8 @@ export function Shell() {
 }
 
 const FADE_MS = 1000
+// How much black the backdrop lays over the very top of a photo. It matches the gradient's `from-black/45`.
+const TOP_SHADE = 0.45
 
 /**
  * Home's photo, behind the menu as well as the page, so both can be glass over it. While it shows, the whole document
@@ -82,20 +87,50 @@ function Backdrop({ photo }: { photo: NonNullable<ReturnType<typeof useBackgroun
     const timer = setTimeout(() => setSettled(arriving.current), FADE_MS)
     return () => clearTimeout(timer)
   }, [hasLoaded, photo.src])
+  // The color along the top of each photo that has loaded, as the page crops it.
+  const box = useRef<HTMLDivElement>(null)
+  const [tops, setTops] = useState<Record<string, Rgb>>({})
+  const measure = useCallback(() => {
+    const { clientWidth, clientHeight } = box.current!
+    const found: Record<string, Rgb> = {}
+    for (const image of box.current!.querySelectorAll('img')) {
+      const color = topOf(image, clientWidth, clientHeight)
+      if (color) found[image.getAttribute('src')!] = color
+    }
+    setTops(found)
+  }, [])
+  useEffect(() => {
+    addEventListener('resize', measure)
+    return () => removeEventListener('resize', measure)
+  }, [measure])
+  // The photo on top: the new one from the moment it starts to fade in.
+  const front = hasLoaded || !settled ? photo : settled
+  const top = shade(shade(tops[front.src] ?? parse(front.color), TOP_SHADE), photo.dim)
+  useWindowColor(top)
   return (
     <div
+      ref={box}
       className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
       style={{ backgroundColor: (settled ?? photo).color }}
     >
       {settled && (
-        <img key={settled.src} src={settled.src} alt="" className="absolute inset-0 size-full object-cover" />
+        <img
+          key={settled.src}
+          src={settled.src}
+          alt=""
+          onLoad={measure}
+          className="absolute inset-0 size-full object-cover"
+        />
       )}
       {isArriving && (
         <img
           key={photo.src}
           src={photo.src}
           alt=""
-          onLoad={() => setLoaded(photo.src)}
+          onLoad={() => {
+            setLoaded(photo.src)
+            measure()
+          }}
           onError={() => void photoFailed(photo.id)}
           className={cn(
             'absolute inset-0 size-full object-cover transition-opacity duration-1000 ease-in-out motion-reduce:duration-0',
@@ -106,8 +141,35 @@ function Backdrop({ photo }: { photo: NonNullable<ReturnType<typeof useBackgroun
       <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-black/5 to-black/40" />
       {/* After dark a photo of a bright day would light up the cabin, so it is brought down to a limit. */}
       <div className="absolute inset-0 bg-black transition-opacity duration-1000" style={{ opacity: photo.dim }} />
+      {/* Where the photo runs under the device's status bar, a bright sky is darkened until the bar's white words read. */}
+      <div
+        className="absolute inset-x-0 top-0 h-[calc(env(safe-area-inset-top)*1.6)] bg-linear-to-b from-black from-60% to-transparent transition-opacity duration-1000"
+        style={{ opacity: scrimFor(top) }}
+      />
     </div>
   )
+}
+
+/** Colors the window to match the top of the photo, moving to each new color in the time a photo takes to fade in. */
+function useWindowColor(color: Rgb) {
+  const shown = useRef<Rgb>(undefined)
+  const hex = toHex(color)
+  useEffect(() => {
+    const [from, to] = [shown.current, parse(hex)]
+    const show = (next: Rgb) => {
+      shown.current = next
+      setWindowColor(toHex(next))
+    }
+    if (!from || matchMedia('(prefers-reduced-motion: reduce)').matches) return show(to)
+    const started = performance.now()
+    let frame = requestAnimationFrame(function step(now) {
+      const share = Math.min(1, (now - started) / FADE_MS)
+      show(mix(from, to, share))
+      if (share < 1) frame = requestAnimationFrame(step)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [hex])
+  useEffect(() => () => setWindowColor(), [])
 }
 
 function Destination({
