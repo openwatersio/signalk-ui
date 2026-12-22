@@ -5,6 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <title>Signal K</title>
+    <script>
+      // The colors the page last had, or the device's, before anything is drawn: a page that opened light would spoil night vision.
+      // src/app/theme.ts takes over once it loads, and saves both.
+      {
+        const looks = ['light', 'dark', 'night']
+        const saved = [localStorage.getItem('signalk-ui.theme'), localStorage.getItem('signalk-ui.look')]
+        const look = saved.find((value) => looks.includes(value))
+        const device = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        document.documentElement.dataset.theme = look ?? device
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

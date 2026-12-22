@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import type { QueryClient } from '@tanstack/react-query'
+import { CONDITION_PATHS, readConditions, type Conditions } from '@/app/look'
 import { applyDelta, flatten, type Item, type Meta } from '@/data/model'
+import { request, ServerError } from './http'
 import { queries } from './queries'
 import type {
   AccessRequest,
@@ -49,6 +51,13 @@ class Connection {
   private items = new Map<string, Item>()
   /** The boat's data, kept current while a page is reading it. */
   data: readonly Item[] = []
+  /**
+   * What decides the colors when the boat chooses them, kept current whenever connected, whatever page is showing.
+   * Missing until the boat has been asked.
+   */
+  conditions?: Conditions
+  /** The connection that is sending changes to them. */
+  private followsConditions?: WebSocket
 
   /** Open it after signing in: the server decides what a connection may see when it opens. */
   start(client: QueryClient) {
@@ -57,6 +66,8 @@ class Connection {
     // What the last person could see isn't for the next one.
     this.items = new Map()
     this.data = []
+    this.conditions = undefined
+    this.notify()
     this.open()
     return () => {
       clearTimeout(this.retry)
@@ -77,6 +88,7 @@ class Connection {
       const wasLost = this.state === 'lost'
       this.set('open')
       if (wasLost) void this.refresh(socket)
+      void this.askForConditions(socket)
       if (this.logReaders) this.askForLog()
       if (this.dataReaders) this.askForData()
     }
@@ -106,6 +118,11 @@ class Connection {
     // The server also sends warnings as plain text.
     if (typeof message !== 'object' || message === null) return
     if ('updates' in message) {
+      const conditions = this.conditions && readConditions(this.conditions, message)
+      if (conditions !== this.conditions) {
+        this.conditions = conditions
+        this.notify()
+      }
       if (this.dataReaders && applyDelta(this.items, message)) this.redrawData()
       return
     }
@@ -184,6 +201,47 @@ class Connection {
     for (const listener of this.dataListeners) listener()
   }
 
+  /**
+   * Reads each one, then asks for changes. The server sends nothing for a value it doesn't have, so only reading them
+   * tells a boat that doesn't say from one that hasn't answered yet.
+   */
+  private async askForConditions(socket: WebSocket) {
+    const isCurrent = () => this.socket === socket && this.state === 'open'
+    if (!isCurrent()) return
+    const read = await Promise.all(
+      Object.entries(CONDITION_PATHS).map(async ([key, path]) => {
+        try {
+          const url = `/signalk/v1/api/vessels/self/${path.replaceAll('.', '/')}/value`
+          return { [key]: await request(url, { signal: AbortSignal.timeout(ATTEMPT_LIMIT_MS) }) }
+        } catch (error) {
+          // The boat doesn't say, or won't say to this person. Anything it said before the server went away is kept,
+          // because a server that has just started answers the same way until it hears the value again.
+          if (error instanceof ServerError && [401, 403, 404].includes(error.status)) return {}
+          return undefined
+        }
+      })
+    )
+    if (!isCurrent()) return
+    // An answer that didn't come says nothing about the boat, so the colors stay as they are until one does.
+    if (read.includes(undefined)) {
+      setTimeout(() => void this.askForConditions(socket), RETRY_MS)
+      return
+    }
+    this.conditions = Object.assign({}, this.conditions, ...read) as Conditions
+    this.notify()
+    this.followsConditions = socket
+    this.subscribeToConditions()
+  }
+
+  private subscribeToConditions() {
+    this.socket?.send(
+      JSON.stringify({
+        context: 'vessels.self',
+        subscribe: Object.values(CONDITION_PATHS).map((path) => ({ path, policy: 'instant' }))
+      })
+    )
+  }
+
   private askForData() {
     this.socket?.send(
       JSON.stringify({
@@ -209,9 +267,12 @@ class Connection {
     if (this.dataReaders++ === 0 && this.state === 'open') this.askForData()
     return () => {
       this.dataListeners.delete(notify)
-      if (--this.dataReaders === 0 && this.state === 'open')
+      if (--this.dataReaders === 0 && this.state === 'open') {
         // The only unsubscribe the server accepts for data. Anything else ends the connection.
         this.socket?.send(JSON.stringify({ context: '*', unsubscribe: [{ path: '*' }] }))
+        // It ends every subscription, so the one the colors rely on starts again.
+        if (this.followsConditions === this.socket) this.subscribeToConditions()
+      }
     }
   }
 
