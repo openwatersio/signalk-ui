@@ -152,19 +152,20 @@ export const queries = {
    * A vessel's whole data tree, with descriptions and units, by its context. Live updates come from the connection. Any
    * other vessel the server no longer hears has no data.
    */
-  vesselData: (context: string) =>
-    queryOptions({
-      queryKey: ['vesselData', context],
-      staleTime: Infinity,
-      // The server compares the ID as it arrives, so its colons can't be escaped.
-      queryFn: () =>
-        request<Record<string, unknown>>(`/signalk/v1/api/${encodeURI(context.replaceAll('.', '/'))}`).catch(
-          (error: unknown): Record<string, unknown> => {
-            if (context !== SELF && error instanceof ServerError && error.status === 404) return {}
-            throw error
-          }
-        )
-    }),
+  vesselData: (context: string) => ({
+    queryKey: ['vesselData', context],
+    staleTime: Infinity,
+    // The connection tells a tree it has loaded by its identity.
+    structuralSharing: false,
+    // The server compares the ID as it arrives, so its colons can't be escaped.
+    read: () =>
+      request<Record<string, unknown>>(`/signalk/v1/api/${encodeURI(context.replaceAll('.', '/'))}`).catch(
+        (error: unknown): Record<string, unknown> => {
+          if (context !== SELF && error instanceof ServerError && error.status === 404) return {}
+          throw error
+        }
+      )
+  }),
   /** For each unit Signal K stores in, the units it can be shown in, with how to convert both ways. */
   unitDefinitions: queryOptions({
     queryKey: ['unitDefinitions'],

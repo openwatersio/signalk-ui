@@ -8,7 +8,8 @@ import { SELF } from './vessels'
 
 /** A vessel's data, your own unless it says otherwise. Reading it starts live updates; they stop when no page is reading. */
 export function useBoatData(context = SELF) {
-  const tree = useQuery(queries.vesselData(context))
+  const query = queries.vesselData(context)
+  const tree = useQuery({ ...query, queryFn: () => connection.feed(context).loadFrom(query.read) })
   useEffect(() => {
     if (tree.data) connection.feed(context).load(tree.data)
   }, [context, tree.data])

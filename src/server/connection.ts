@@ -86,6 +86,8 @@ class Feed {
    * tree's, which a server without SignalK/signalk-server#3475 keeps at those of the first request after it started.
    */
   private meta = new Map<string, Meta>()
+  /** What has come while the tree is being read, and when. The tree can be older than it. */
+  private since?: [Delta, number][]
   readonly live: Live<readonly Item[]>
 
   constructor(
@@ -100,6 +102,7 @@ class Feed {
     this.items = new Map()
     this.tree = undefined
     this.meta = new Map()
+    this.since = undefined
     this.live.redraw()
   }
 
@@ -114,8 +117,26 @@ class Feed {
   }
 
   apply(delta: Delta) {
-    const options = { newestWins: this.context !== SELF, meta: this.meta }
-    if (applyDelta(this.items, delta, Date.now(), options)) this.live.redrawSoon(DATA_REDRAW_MS)
+    const now = Date.now()
+    this.since?.push([delta, now])
+    if (this.change(delta, now)) this.live.redrawSoon(DATA_REDRAW_MS)
+  }
+
+  private change(delta: Delta, at: number) {
+    return applyDelta(this.items, delta, at, { newestWins: this.context !== SELF, meta: this.meta })
+  }
+
+  /** Reads the server's whole tree and starts over from it, then makes the changes that came meanwhile again. */
+  async loadFrom(read: () => Promise<Record<string, unknown>>) {
+    const since: [Delta, number][] = []
+    this.since = since
+    try {
+      const tree = await read()
+      if (this.since === since) this.load(tree)
+      return tree
+    } finally {
+      if (this.since === since) this.since = undefined
+    }
   }
 
   /**
@@ -131,6 +152,7 @@ class Feed {
         return [item.path, displayUnits ? { ...item, meta: { ...item.meta, displayUnits } } : item]
       })
     )
+    for (const [delta, at] of this.since ?? []) this.change(delta, at)
     this.live.redraw()
   }
 

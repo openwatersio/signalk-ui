@@ -125,3 +125,20 @@ it('doesn’t go back to a tree it has already loaded', () => {
   feed.load(tree)
   expect(speedOf(OTHER)).toBe(9)
 })
+
+it('keeps what came while the tree was being read, which can be older', async () => {
+  const feed = connection.feed(OTHER)
+  read(feed.live)
+  let answer!: (tree: Record<string, unknown>) => void
+  const loading = feed.loadFrom(() => new Promise((resolve) => (answer = resolve)))
+  socket.receive(speed(OTHER, 9))
+  answer({
+    navigation: { speedOverGround: { value: 1, $source: 'ais.AI' }, headingTrue: { value: 2, $source: 'ais.AI' } }
+  })
+  await loading
+  expect(speedOf(OTHER)).toBe(9)
+  expect(feed.live.data.find((item) => item.path === 'navigation.headingTrue')?.value).toBe(2)
+  // Only what came during that read. The next tree is newer than it.
+  await feed.loadFrom(() => Promise.resolve({ navigation: { speedOverGround: { value: 4, $source: 'ais.AI' } } }))
+  expect(speedOf(OTHER)).toBe(4)
+})
