@@ -35,7 +35,30 @@ export function applyTheme() {
   if (current === 'auto' && connection.conditions) localStorage.setItem(LAST_KEY, look)
   document.documentElement.dataset.theme = look
   document.documentElement.classList.toggle('dark', look !== 'light')
+  colorWindow()
   for (const listener of listeners) listener()
+}
+
+/** The device's status bar, and the window's title bar once the UI is installed, take the page's color. */
+function colorWindow() {
+  const read = (element: Element) => getComputedStyle(element).getPropertyValue('--background').trim()
+  let color = read(document.documentElement)
+  if (color === 'transparent') {
+    // Over Home's photo the page has no color of its own and everything is dark glass, so the bar is dark too.
+    const dark = document.createElement('div')
+    dark.dataset.theme = look === 'night' ? 'night' : 'dark'
+    document.documentElement.append(dark)
+    color = read(dark)
+    dark.remove()
+  }
+  if (!color) return
+  let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+  if (!meta) {
+    meta = document.createElement('meta')
+    meta.name = 'theme-color'
+    document.head.append(meta)
+  }
+  meta.content = color
 }
 
 export function setTheme(theme: Theme) {

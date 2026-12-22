@@ -48,6 +48,8 @@ The colors follow the boat. By day the UI is light. At night it is dark, and it 
 
 Every screen works from a phone up to a helm display, with touch-sized controls.
 
+Add it to a home screen and it gets the Signal K icon and name. Browsers that install web apps also give it a window of its own, which Chrome does only over HTTPS.
+
 | Home                                                                          | Data                                                                             | Add-ons                                                                            |
 | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | <img src="docs/screenshots/phone-home.png" alt="Home on a phone" width="200"> | <img src="docs/screenshots/phone-data.png" alt="A value on a phone" width="200"> | <img src="docs/screenshots/phone-addons.png" alt="Add-ons on a phone" width="200"> |
