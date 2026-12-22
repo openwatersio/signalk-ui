@@ -98,7 +98,9 @@
   /* Signal K blue is too dark to read here, so this is the same blue made lighter. */
   --primary: #86a8ff;
   --primary-foreground: #00163f;
-  --logo-ink: #ffffff;
+  /* The logo's own blue and yellow, as signalk.org shows them on a dark page: lighter blue so it shows, softer yellow so it doesn't glare. */
+  --logo-ink: #2a4bcc;
+  --logo-sail: #d1ad45;
   --destructive: #ff8a75;
 }
 [data-theme='night'] {
