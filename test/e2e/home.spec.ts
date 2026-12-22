@@ -1,14 +1,18 @@
-import { expect, test, type APIRequestContext, type Browser } from '@playwright/test'
+import { expect, stubPhotos, test, type APIRequestContext, type Browser } from '../fixtures'
 
 const MENU = ['Home', 'Data', 'Add-ons', 'Settings']
 
 /** A visitor with no session, as on a tablet that has never signed in. */
-const stranger = (browser: Browser) => browser.newContext({ storageState: { cookies: [], origins: [] } })
+const stranger = async (browser: Browser) => {
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
+  await stubPhotos(context)
+  return context
+}
 
 test('opens an app beside the menu, and Home leads back', async ({ page }) => {
   await page.goto('./')
   const menu = page.getByRole('navigation', { name: 'Main' })
-  await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Find an app' })).toBeVisible()
   await expect(menu.getByRole('link')).toHaveText(MENU)
   // This UI is an app to the server too, and isn't one of its own.
   await expect(page.getByRole('link', { name: 'Signal K UI' })).toHaveCount(0)
@@ -24,7 +28,7 @@ test('opens an app beside the menu, and Home leads back', async ({ page }) => {
   await expect(menu.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
 
   await menu.getByRole('link', { name: 'Home' }).click()
-  await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Find an app' })).toBeVisible()
   await expect(app).toHaveCount(0)
 })
 
@@ -56,7 +60,7 @@ test('says so when an app isn’t there', async ({ page }) => {
   await page.goto('#/apps/not-installed')
   await expect(page.getByText('This app isn’t here')).toBeVisible()
   await page.getByRole('link', { name: 'See the boat’s apps' }).click()
-  await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Find an app' })).toBeVisible()
 })
 
 test.describe('for people who aren’t admins', () => {
@@ -118,7 +122,7 @@ test.describe('for people who aren’t admins', () => {
     await visitor.getByRole('button', { name: 'Account and appearance' }).click()
     await visitor.getByRole('menuitem', { name: 'Sign in' }).click()
     await visitor.getByRole('link', { name: 'Not now' }).click()
-    await expect(visitor.getByRole('heading', { name: 'Home' })).toBeVisible()
+    await expect(visitor.getByRole('button', { name: 'Find an app' })).toBeVisible()
 
     // A page that needs an admin asks, then carries on to where they were going.
     await visitor.goto('#/settings/users')

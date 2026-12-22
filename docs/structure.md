@@ -31,7 +31,7 @@ This document covers the second: what the sections are, what they're called, and
 **On every page**
 
 - **Notifications** (admins): everything that needs attention or action
-- **Current user**: preferences (including units), help, sign in and sign out
+- **Current user**: preferences (including units and the Home background), help, sign in and sign out
 - **Search**: one search for the whole app. See [Search](#search)
 
 On a tablet or laptop the main menu runs down the side, with Home, Data and Add-ons at the top and Settings, Notifications and the account at the bottom. On a wide screen each shows its icon and label, and Notifications shows a count. On a narrower screen, or while an app is open, the menu is a narrow strip: each item is an icon with a small label under it, and the bell has a dot when something is waiting.
@@ -51,6 +51,8 @@ For now it could be the app list. Eventually it should be customizable. If it do
 A richer interface to the boat's data. Normal users can browse it when they're looking for something specific. Admins can also change settings.
 
 **A piece of data** opens into a richer view of it. Admins can set its metadata, alerts and source priority there. Any sensor offsets that affect it are visible, with a context menu link for admins to edit them in Settings. The raw JSON is available but isn't the default.
+
+**Other vessels** are a list at the end of Data's first level: other boats, navigation aids, aircraft and anything else on AIS, nearest first. Each opens into its own data, which you browse like the boat's own but can't change. The page names whose data it is.
 
 **Search and the source filter** narrow the tree instead of opening a separate view. Search for depth and only the levels with something about depth are left. Pick a source and the tree shows only what it reports. The filter lists the connections first, with every other source (add-ons, apps and Signal K's own data) behind one row. A connection or add-on with several devices opens its own list, with All at the top. The chosen source shows as a chip in the search field.
 

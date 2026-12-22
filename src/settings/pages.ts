@@ -52,8 +52,8 @@ const FOUND_ONLY: SettingsPage[] = [
     // It opens from the account menu too, where there's nothing to go back to.
     to: '/preferences?from=settings',
     title: 'Preferences',
-    line: 'The units values are shown in',
-    keywords: 'metric imperial nautical knots feet meters fahrenheit celsius'
+    line: 'Units, and what is behind Home',
+    keywords: 'background photo picture metric imperial nautical knots feet meters fahrenheit celsius'
   }
 ]
 

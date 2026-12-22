@@ -35,7 +35,23 @@ for (const signal of ['SIGINT', 'SIGTERM'])
     child?.kill(signal)
   })
 
+/**
+ * This checkout is installed as the plugin it is, so its server side runs too. The pages still come from `npm run dev`.
+ * Installing another plugin makes npm remove it, as something the config's package.json doesn't list, so it is put
+ * back before every start.
+ */
+function link() {
+  const plugin = path.join(configDir, 'node_modules/signalk-ui')
+  // A link left by a checkout that has moved points nowhere, and one from another checkout runs the wrong code.
+  if (fs.lstatSync(plugin, { throwIfNoEntry: false })?.isSymbolicLink()) {
+    if (fs.readlinkSync(plugin) === root) return
+    fs.unlinkSync(plugin)
+  }
+  if (!fs.existsSync(plugin)) fs.symlinkSync(root, plugin, 'dir')
+}
+
 function start() {
+  link()
   const started = Date.now()
   child = spawn(process.execPath, [bin, '-c', configDir, '--sample-nmea0183-data'], {
     cwd: serverDir,

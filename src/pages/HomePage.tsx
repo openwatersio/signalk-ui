@@ -3,7 +3,19 @@ import { DndContext, MouseSensor, TouchSensor, closestCenter, useSensor, useSens
 import { SortableContext, rectSortingStrategy, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { cn } from 'cn'
-import { ArrowLeft, ArrowRight, CircleMinus, Minus, Pencil, Plus, RotateCcw, Search, User, Users } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  CircleMinus,
+  Minus,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Search,
+  SkipForward,
+  User,
+  Users
+} from 'lucide-react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { ButtonLink } from '@/components/ButtonLink'
@@ -12,6 +24,8 @@ import { LeaveGuard } from '@/components/LeaveGuard'
 import { Page } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { nextPhoto, useShownBackground } from '@/home/backgrounds'
+import { Header, useBoatName } from '@/home/Header'
 import { Launcher } from '@/home/Launcher'
 import { move, remove } from '@/home/layout'
 import { appPath, type App, type LayoutPage as Pages } from '@/home/model'
@@ -27,6 +41,8 @@ const TILE =
 
 export function HomePage() {
   const apps = useApps()
+  const background = useShownBackground()
+  const boat = useBoatName()
   const layout = useLayout(apps.data)
   // What's being arranged. Nothing is saved until Done, so an admin can say who it's for.
   const [draft, setDraft] = useState<Pages[]>()
@@ -72,97 +88,130 @@ export function HomePage() {
     )
   }
   return (
-    <Page
-      title="Home"
-      isBusy={!!draft}
-      actions={
-        draft ? (
-          <>
-            <Button variant="raised" size="icon" aria-label="Add apps" onClick={() => setIsFinding(true)}>
-              <Plus />
-            </Button>
-            {isChanged && (
-              <Button variant="raised" onClick={() => setDraft(undefined)}>
-                Cancel
+    <div className="flex min-h-full flex-col">
+      <Page
+        title={boat ?? 'Home'}
+        heading={<Header />}
+        isBusy={!!draft}
+        actions={
+          draft ? (
+            <>
+              <Button variant="raised" size="icon" aria-label="Add apps" onClick={() => setIsFinding(true)}>
+                <Plus />
               </Button>
-            )}
-            {isChanged && saveForBoat ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger render={<Button />}>Done</DropdownMenuTrigger>
-                <DropdownMenuContent align="end" aria-label="Save this layout">
-                  <DropdownMenuItem onClick={saveForMe}>
-                    <User /> Save for me
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={saveForEveryone}>
-                    <Users /> Save for everyone
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : (
-              <Button onClick={saveForMe}>Done</Button>
+              {isChanged && (
+                <Button variant="raised" onClick={() => setDraft(undefined)}>
+                  Cancel
+                </Button>
+              )}
+              {isChanged && saveForBoat ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger render={<Button />}>Done</DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" aria-label="Save this layout">
+                    <DropdownMenuItem onClick={saveForMe}>
+                      <User /> Save for me
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={saveForEveryone}>
+                      <Users /> Save for everyone
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : (
+                <Button onClick={saveForMe}>Done</Button>
+              )}
+            </>
+          ) : (
+            <Button variant="raised" size="icon" aria-label="Find an app" onClick={() => setIsFinding(true)}>
+              <Search />
+            </Button>
+          )
+        }
+        menu={
+          <>
+            <DropdownMenuItem disabled={!isReady} onClick={edit}>
+              <Pencil /> Edit Home
+            </DropdownMenuItem>
+            {layout.isArranged && (
+              <DropdownMenuItem onClick={layout.reset}>
+                <RotateCcw /> Undo my changes
+              </DropdownMenuItem>
             )}
           </>
-        ) : (
-          <Button variant="raised" size="icon" aria-label="Find an app" onClick={() => setIsFinding(true)}>
-            <Search />
-          </Button>
-        )
-      }
-      menu={
-        <>
-          <DropdownMenuItem disabled={!isReady} onClick={edit}>
-            <Pencil /> Edit Home
-          </DropdownMenuItem>
-          {layout.isArranged && (
-            <DropdownMenuItem onClick={layout.reset}>
-              <RotateCcw /> Undo my changes
-            </DropdownMenuItem>
-          )}
-        </>
-      }
-    >
-      <Loaded query={apps} what="the apps">
-        {(found) => {
-          if (layout.isPending) return <Loading />
-          if (layout.error)
-            return (
-              <Message title="Couldn’t load Home" action={<Button onClick={layout.retry}>Try again</Button>}>
-                {layout.error.message}
-              </Message>
-            )
-          if (!found.length) return <NoApps />
-          const shown = appsOn(pages, found)
-          return (
-            <>
-              {shown.length ? (
-                <Grid
-                  apps={shown}
-                  pages={pages}
-                  isEditing={!!draft}
-                  onEdit={isReady ? edit : undefined}
-                  onChange={setDraft}
-                />
-              ) : draft ? (
-                <Message title="Nothing on Home">Add puts an app back.</Message>
-              ) : (
-                <Message title="Nothing on Home" action={<Button onClick={() => setIsFinding(true)}>Add apps</Button>}>
-                  Every app is still a search away.
+        }
+      >
+        <Loaded query={apps} what="the apps">
+          {(found) => {
+            if (layout.isPending) return <Loading />
+            if (layout.error)
+              return (
+                <Message title="Couldn’t load Home" action={<Button onClick={layout.retry}>Try again</Button>}>
+                  {layout.error.message}
                 </Message>
-              )}
-              <LeaveGuard when={isChanged}>Your changes to Home will be lost.</LeaveGuard>
-              <Launcher
-                open={isFinding}
-                onOpenChange={setIsFinding}
-                apps={found}
-                pages={pages}
-                lastUsed={layout.lastUsed}
-                onChange={draft ? setDraft : isReady ? layout.setPages : undefined}
-              />
-            </>
-          )
-        }}
-      </Loaded>
-    </Page>
+              )
+            if (!found.length) return <NoApps />
+            const shown = appsOn(pages, found)
+            return (
+              <>
+                {shown.length ? (
+                  <Grid
+                    apps={shown}
+                    pages={pages}
+                    isEditing={!!draft}
+                    onEdit={isReady ? edit : undefined}
+                    onChange={setDraft}
+                  />
+                ) : draft ? (
+                  <Message title="Nothing on Home">Add puts an app back.</Message>
+                ) : (
+                  <Message
+                    title="Nothing on Home"
+                    action={<Button onClick={() => setIsFinding(true)}>Add apps</Button>}
+                  >
+                    Every app is still a search away.
+                  </Message>
+                )}
+                <LeaveGuard when={isChanged}>Your changes to Home will be lost.</LeaveGuard>
+                <Launcher
+                  open={isFinding}
+                  onOpenChange={setIsFinding}
+                  apps={found}
+                  pages={pages}
+                  lastUsed={layout.lastUsed}
+                  onChange={draft ? setDraft : isReady ? layout.setPages : undefined}
+                />
+              </>
+            )
+          }}
+        </Loaded>
+      </Page>
+      {background && <Credit photo={background} />}
+    </div>
+  )
+}
+
+/** Who took the photo behind Home, which Pexels asks to be shown with it. */
+function Credit({ photo }: { photo: NonNullable<ReturnType<typeof useShownBackground>> }) {
+  return (
+    <p data-credit className="mt-auto flex items-center justify-end gap-1 px-5 pb-3 text-xs text-foreground/55 md:px-9">
+      <span>
+        Photo by {/* The name leads to the photo's page on Pexels, which is the link Pexels asks for. */}
+        <a href={photo.url} target="_blank" rel="noreferrer" className="hover:text-foreground hover:underline">
+          {photo.by}
+        </a>
+      </span>
+      {/* A photo someone picked stays until they pick another. */}
+      {!photo.isChosen && (
+        <button
+          type="button"
+          aria-label="Next photo"
+          title="Next photo"
+          onClick={nextPhoto}
+          className="-my-2 -mr-2 flex size-9 items-center justify-center rounded-full outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <SkipForward className="size-4" />
+        </button>
+      )}
+    </p>
   )
 }
 
@@ -375,7 +424,7 @@ function GridTile({ app, isEditing, isFixed, onEarlier, onLater, onRemove }: Gri
             type="button"
             aria-label={`Remove ${app.name}`}
             onClick={onRemove}
-            className="absolute top-0.5 left-1/2 -ml-[42px] flex size-7 items-center justify-center rounded-full bg-muted text-foreground shadow-sm ring-1 ring-border outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="absolute top-0.5 left-1/2 -ml-[42px] flex size-7 items-center justify-center rounded-full bg-muted text-foreground shadow-sm ring-1 ring-border outline-none focus-visible:ring-3 focus-visible:ring-ring/50 in-data-photo:bg-black/55 in-data-photo:backdrop-blur-md"
           >
             <Minus className="size-4" strokeWidth={3} />
           </button>

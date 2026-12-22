@@ -15,7 +15,7 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **Where:** `src/interfaces/rest.js`, `sendResult`. For `GET /signalk/v1/api/` and `GET /signalk/v1/api/vessels`, the path passed to unit resolution keeps the `vessels.<id>` prefix.
 - **What happens:** the lookup of each path's listed category misses, so units fall back to the unit's primary category. Depth comes out in the distance unit, which is nautical miles under the default preset. Contexts other than vessels (aircraft, atons, sar, shore) are never resolved.
 - **Evidence:** found by reading the code, not yet reproduced.
-- **In this UI:** not reached. Data reads `/vessels/self`.
+- **In this UI:** not reached for vessels, which Data reads one at a time. For the others, units come from the live connection.
 
 ## Some metadata endpoints serve units resolved for someone else
 
@@ -42,8 +42,29 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **What happens:** a delta doesn't say whether its source is the one the server prefers. `livePreferredSources` does, but it is admin-only and empty without priorities. For everyone else the REST tree's `$source` is the only answer, and reading the tree sets off the sticking units above.
 - **In this UI:** Data still loads the tree for values and sources.
 
+## Escaped characters in a REST path aren't decoded
+
+- **Where:** `src/interfaces/rest.js`, the handler for `/signalk/v1/api/*`, which splits `req.path` as it arrives.
+- **What happens:** `GET /signalk/v1/api/vessels/urn%3Amrn%3Aimo%3Ammsi%3A230000001` answers 404, while the same address with plain colons works. Clients that escape each part of a path, as `encodeURIComponent` does, can't read any vessel by its ID.
+- **Evidence:** seen on 2.38.2 while building this UI.
+- **In this UI:** it leaves the colons as they are.
+
+## One subscription can't be ended alone
+
+- **Where:** `src/subscriptionmanager.ts` in 2.38.2.
+- **What happens:** the only unsubscribe it accepts ends every subscription, and any other closes the connection.
+- **In this UI:** a vessel's updates go on until no page is reading any data.
+- **Status:** fixed by [#3288](https://github.com/SignalK/signalk-server/pull/3288), which isn't released yet.
+
 ## The symbol for feet is "foot"
 
 - **Where:** the server's unit definitions give the foot conversion the symbol `foot`.
 - **What happens:** depth reads "5.4 foot" where "5.4 ft" is usual. Preset samples read "kn · foot · °F · inHg".
 - **In this UI:** shows the server's symbol as it is.
+
+## Application data keeps only objects
+
+- **Where:** `POST /signalk/v1/applicationData/<scope>/<app>/<version>/<path>`.
+- **What happens:** a body that is a bare string or number is answered as saved and stored as `{}`.
+- **Evidence:** reproduced on a dev server by saving a string to a path and reading it back.
+- **In this UI:** the Home background is saved as an object, `{ "kind": "auto" }`, where a string would do.

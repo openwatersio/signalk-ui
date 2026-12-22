@@ -8,13 +8,13 @@ It's a prototype and isn't on npm yet.
 
 ### Home
 
-Every app on the boat, one tap away. Tiles can be rearranged.
+Every app on the boat, one tap away, under the boat's name and a glance at how it is doing. Tiles can be rearranged. Behind it is a photo to suit the weather, the light and what the boat is doing, or one you choose.
 
 <img src="docs/screenshots/home.png" alt="Home, with a tile for each app" width="720">
 
 ### Data
 
-Browse everything the boat reports, level by level, with values that update live. Search by name, or filter to one source. Each value shows where it comes from, and can have its own units, name and alarm limits.
+Browse everything the boat reports, level by level, with values that update live. Search by name, or filter to one source. Each value shows where it comes from, and can have its own units, name and alarm limits. Other vessels on AIS are there too, nearest first.
 
 | Browsing                                                                                            | A value                                                                                                          | Adding an alarm limit                                                                         |
 | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
@@ -120,3 +120,5 @@ The [plan](docs/PLAN.md) covers what comes next, [home](docs/home.md) covers Hom
 ## License
 
 [Apache-2.0](LICENSE)
+
+Home's background photos are provided by [Pexels](https://www.pexels.com) under its own license. They aren't part of this package: a boat fetches them from Pexels.

@@ -70,6 +70,14 @@ describe('readSaved', () => {
     })
   })
 
+  it('keeps a background that is one of the choices', () => {
+    for (const background of [{ kind: 'auto' }, { kind: 'none' }, { kind: 'photo', id: 1234 }])
+      expect(readSaved({ background })).toEqual({ background })
+    // An empty object is what a choice that was taken back is saved as.
+    for (const background of [{}, 'auto', { kind: 'photo' }, { kind: 'photo', id: 1.5 }, null])
+      expect(readSaved({ background })).toEqual({})
+  })
+
   it('keeps the first of anything that is there twice', () => {
     const app = { type: 'app', id: 'a' }
     expect(readSaved({ pages: [{ items: [app, { type: 'app', id: 'b' }, app] }, { items: [app] }] }).pages).toEqual([
