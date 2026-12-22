@@ -1,4 +1,4 @@
-import source from '../../docs/starter-set.md?raw'
+import source from './starter-set.md?raw'
 
 export interface StarterEntry {
   name: string
@@ -6,7 +6,7 @@ export interface StarterEntry {
   category: number
 }
 
-/** Names, short lines and categories we wrote. docs/starter-set.md is the only copy, so editing that table changes the UI. */
+/** Names, short lines and categories we wrote. starter-set.md is the only copy, so editing that table changes the UI. */
 export function parseStarterSet(markdown: string) {
   const categories: string[] = []
   const entries = new Map<string, StarterEntry>()

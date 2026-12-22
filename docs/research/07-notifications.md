@@ -1,6 +1,6 @@
 # Notifications
 
-Research input for [notifications.md](../notifications.md). It says "alert" for any of them, as most of its sources do. Facts are dated 2026-12-21 and come from reading source and documents; nothing was run. "Inference" marks my reading of the evidence. The released server is 2.38.2.
+Research input for [notifications.md](../specs/notifications.md). It says "alert" for any of them, as most of its sources do. Facts are dated 2026-12-21 and come from reading source and documents; nothing was run. "Inference" marks my reading of the evidence. The released server is 2.38.2.
 
 ## Summary
 
@@ -8,7 +8,7 @@ Research input for [notifications.md](../notifications.md). It says "alert" for 
 - **Sound has two settings: off, and a loop.** KIP and Skip loop an MP3 for each level. Freeboard-SK loops a siren for alarm and emergency and plays one ding for the rest. None has a volume control, a soft start or a step in between.
 - **Nothing uses time.** No app delays an alert, repeats a quiet one, or raises its voice when nobody answers. The only timed escalation in the ecosystem is in the proposed Alerts API (a warning becomes an alarm after 300 seconds) and in the Dead Man's Switch plugin.
 - **The server shares silence and acknowledge between devices, and nothing else.** It keeps alerts in memory, so a restart forgets what was acknowledged. It has no history, no timed silence, no snooze and no record of who acted.
-- **Other fields solved this long ago.** Ship bridges, aircraft, hospitals and process plants all separate how serious a condition is from how hard the system is trying to get attention, and all climb in steps when nobody responds.
+- **Other fields have worked on this for decades.** Ship bridges, aircraft, hospitals and process plants all separate how serious a condition is from how hard the system is trying to get attention, and all climb in steps when nobody responds.
 
 ## What Signal K provides
 
@@ -89,7 +89,7 @@ It does not bridge the two trees. Limits, NMEA 2000 and every existing plugin ke
 - **Alert Center separates delivery from the alert**, with a queue that survives being offline, quiet hours by service, and a snooze that can apply only at anchor or moored.
 - **The alert console says when an acknowledge is local**, on a display that can't reach the server.
 
-### Problems people report
+### What people ask to improve
 
 - Acknowledged alerts come back ([Kip#282](https://github.com/SK-Addons/Kip/issues/282), [Kip#317](https://github.com/SK-Addons/Kip/issues/317)).
 - Stale alarms after a restart, with actions that fail ([freeboard-sk#1327](https://github.com/SignalK/freeboard-sk/issues/1327), [skip#151](https://github.com/halos-org/skip/issues/151)).
@@ -99,7 +99,7 @@ It does not bridge the two trees. Limits, NMEA 2000 and every existing plugin ke
 - Apps disagree on paths, so they miss each other's alarms ([freeboard-sk#261](https://github.com/SignalK/freeboard-sk/issues/261)).
 - Connection messages are too noisy ([Kip#730](https://github.com/SK-Addons/Kip/issues/730)).
 
-### Traps in the code
+### Behavior to allow for
 
 Read, not reproduced.
 
