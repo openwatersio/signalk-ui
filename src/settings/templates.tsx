@@ -1,4 +1,4 @@
-import { createContext, use, useState, type ReactNode } from 'react'
+import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   getInputProps,
   getUiOptions,
@@ -16,13 +16,14 @@ import {
 } from '@rjsf/utils'
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
 import Markdown from 'react-markdown'
+import { useLocation } from 'react-router'
 import { cn } from 'cn'
 import { Card } from '@/components/Card'
 import { Section } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Disclosure } from './Disclosure'
-import { FindContext } from './find'
+import { FindContext, SoughtContext } from './find'
 import { hasErrors, isGroup, itemName, mentions, summaryOf, titleOf } from './schema'
 
 /*
@@ -48,6 +49,7 @@ const Description = ({ children }: { children?: ReactNode }) =>
 function ObjectFieldTemplate(props: ObjectFieldTemplateProps) {
   const { properties, fieldPathId, schema, uiSchema, registry, formData, errorSchema } = props
   const find = use(FindContext).trim()
+  const sought = use(SoughtContext)
   const isTop = fieldPathId.path.length === 0
   const value = (formData ?? {}) as Record<string, unknown>
 
@@ -89,7 +91,11 @@ function ObjectFieldTemplate(props: ObjectFieldTemplateProps) {
       title={titleOf(p.name, p.schema, p.uiSchema)}
       description={description(p)}
       summary={summaryOf(value[p.name])}
-      forceOpen={hasErrors(errorSchema?.[p.name]) || (isTop && !!find && shown.length <= 3)}
+      forceOpen={
+        hasErrors(errorSchema?.[p.name]) ||
+        (isTop && !!find && shown.length <= 3) ||
+        !!sought?.startsWith(`${fieldPathId.$id}_${p.name}_`)
+      }
     >
       {p.content}
     </Disclosure>
@@ -126,6 +132,9 @@ function ObjectFieldTemplate(props: ObjectFieldTemplateProps) {
   )
 }
 
+/** Visits that have gone to their setting. Coming back to one returns to where the page was scrolled instead. */
+const arrived = new Set<string>()
+
 function FieldTemplate(props: FieldTemplateProps) {
   const {
     id,
@@ -143,6 +152,18 @@ function FieldTemplate(props: FieldTemplateProps) {
     fieldPathId,
     registry
   } = props
+  const isSought = use(SoughtContext) === id
+  const row = useRef<HTMLDivElement>(null)
+  // An address typed into the browser has no key of its own, so the setting tells those apart.
+  const visit = `${useLocation().key} ${id}`
+  // An effect, so it comes after the shell has scrolled a new page to its top. It focuses the row rather than its control,
+  // so the row stands out until something else is touched and no on-screen keyboard opens.
+  useEffect(() => {
+    if (!isSought || arrived.has(visit)) return
+    arrived.add(visit)
+    row.current?.focus({ preventScroll: true })
+    row.current?.scrollIntoView({ block: 'center' })
+  }, [isSought, visit])
   if (hidden) return <div hidden>{children}</div>
   if (isGroup(schema))
     return (
@@ -178,10 +199,13 @@ function FieldTemplate(props: FieldTemplateProps) {
   return (
     <WrapIfAdditional {...props}>
       <div
+        ref={row}
+        tabIndex={isSought ? -1 : undefined}
         className={cn(
           'flex min-h-14 gap-x-6 gap-y-2 px-4 py-2.5',
           isSwitch ? 'items-center' : 'flex-col justify-center',
-          !isSwitch && !isWide && '@xl:flex-row @xl:items-center'
+          !isSwitch && !isWide && '@xl:flex-row @xl:items-center',
+          isSought && 'transition-colors outline-none focus:bg-primary/15'
         )}
       >
         {displayLabel || isSwitch ? text : null}

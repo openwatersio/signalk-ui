@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query'
 import { cn } from 'cn'
 import {
   ArrowUpDown,
@@ -16,7 +15,6 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router'
 import { useBoatData, useNow } from '@/data/useBoatData'
-import { queries } from '@/server/queries'
 import { glances, status, type Glance } from './readings'
 
 const ICONS: Record<Glance['key'], LucideIcon> = {
@@ -35,7 +33,7 @@ const ICONS: Record<Glance['key'], LucideIcon> = {
 
 /** The boat's name, or nothing on a server that hasn't been given one. */
 export function useBoatName() {
-  const name = useQuery(queries.selfData).data?.name
+  const { name } = useBoatData()
   return typeof name === 'string' && name ? name : undefined
 }
 

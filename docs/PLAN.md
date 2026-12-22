@@ -36,7 +36,7 @@ Add-ons and most of Settings are built. Data is in progress. Testers install a p
 | **Data** | Browsing by path in columns, search and a source filter that narrow the tree, live values in the preferred units, sources for each value, timed-out values, a value's settings (names, units, gauge range, updates, timeout), alarm limits with how each one alerts, each person's choice of units with a default for the boat, and the data of other vessels and everything else on AIS | Changing the unit for one kind of value, custom units, seeing one path across every vessel, pausing the live values |
 | **Notifications** | Notifications in the main menu for admins, with add-on updates, a Signal K update, access requests and a history add-on that isn't running | Data alarms, and the open question of how they share the space with housekeeping |
 | **Home** | The installed apps, which people can arrange, and a launcher that finds any of them | Custom screens, widgets and several pages |
-| **Search** | Search within Data | Search across the whole app. See [structure.md](structure.md#search) |
+| **Search** | Search within Data, within Settings down to single settings, and within Add-ons | Search across the whole app. See [structure.md](structure.md#search) |
 | **Restart** | A restart notice in the title area, shared by every change that needs one and kept through a reload, and a Restart button for admins | The notice is kept in each browser, so another device doesn't see it. Nothing tests a full restart end to end |
 
 ### Data, in order

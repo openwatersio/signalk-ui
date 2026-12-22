@@ -8,6 +8,7 @@ import { Loaded, Loading } from '@/components/Message'
 import { Page, Section } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { queries, useSaveServerSettings, useUpdateServer } from '@/server/queries'
+import { SERVER_PAGES } from '@/settings/pages'
 import { serverSchema, toForm, toServer } from '@/settings/server'
 
 const SettingsForm = lazy(() => import('@/settings/SettingsForm'))
@@ -20,9 +21,9 @@ export function ServerPage() {
     <Page title="Server" back="/settings">
       <Card>
         <Version />
-        <Row to="/settings/server/log" title="Server log" line="What Signal K is doing, and its problems" />
-        <Row to="/settings/server/data-logs" title="Data logs" line="Recordings of what connections receive" />
-        <Row to="/settings/server/backups" title="Backups" line="Save the settings, or bring them back" />
+        {SERVER_PAGES.map(({ to, title, line }) => (
+          <Row key={to} to={to} title={title} line={line} />
+        ))}
       </Card>
       <Section title="Options" description="Changes take effect when Signal K restarts.">
         <Loaded query={settings} what="the server settings">
