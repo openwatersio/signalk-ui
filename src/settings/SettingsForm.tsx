@@ -22,7 +22,8 @@ interface SettingsFormProps {
   configuration: unknown
   isSaving: boolean
   isFirstTime: boolean
-  onSave: (configuration: Record<string, unknown>) => void
+  /** Returns false when nothing was sent, such as when it asks something first. */
+  onSave: (configuration: Record<string, unknown>) => void | false
   /** Rewords validation errors that would otherwise read as rules. */
   transformErrors?: ErrorTransformer
   /** For a form that makes something new, such as "Add user". The button then always shows. */
@@ -83,8 +84,7 @@ export default function SettingsForm({
             onChange={(event) => setData(event.formData as Record<string, unknown>)}
             onError={() => setFind('')}
             onSubmit={(event) => {
-              setSent(event.formData)
-              onSave(event.formData as Record<string, unknown>)
+              if (onSave(event.formData as Record<string, unknown>) !== false) setSent(event.formData)
             }}
           >
             {/* An empty child stops the form adding its own button. */}

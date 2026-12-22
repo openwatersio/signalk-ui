@@ -60,8 +60,8 @@ function Details({ addon: e }: { addon: Addon }) {
       {e.installed?.cantRun && (
         <Notice>
           This add-on can’t run, because WebAssembly is turned off on this server.{' '}
-          <Link className="font-medium text-primary" to="/settings/server">
-            Open the server’s settings
+          <Link className="font-medium text-primary" to="/settings/features?setting=addons_wasm">
+            Open Server features
           </Link>
         </Notice>
       )}

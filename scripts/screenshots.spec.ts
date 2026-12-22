@@ -22,7 +22,7 @@ const SCREENS = {
   settings: '#/settings',
   'source-device': '#/settings/connections/nmea0183-sample-data/devices/II',
   security: '#/settings/security',
-  'server-log': '#/settings/server/log'
+  'server-log': '#/settings/server-log'
 }
 
 /** Waits until the page has what it asked for, and nothing is still moving into place. */

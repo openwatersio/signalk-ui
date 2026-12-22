@@ -25,16 +25,32 @@ export const timeoutsSchema: RJSFSchema = {
       minimum: 0,
       maximum: 86400,
       default: 60
+    },
+    otherBoats: {
+      type: 'object',
+      title: 'Other boats',
+      properties: {
+        pruneContextsMinutes: {
+          type: 'integer',
+          title: 'Forget after (minutes)',
+          description: 'Boats and other targets that haven’t been heard from for this long.',
+          minimum: 1
+        }
+      }
     }
   }
 }
 
-export const timeoutsToForm = ({ staleness = {} }: ServerSettings) => staleness
+export const timeoutsToForm = ({ staleness, pruneContextsMinutes }: ServerSettings) => ({
+  ...staleness,
+  otherBoats: { pruneContextsMinutes }
+})
 
 /** Saving server settings needs `options`; an empty one changes none of them. */
-export const timeoutsToServer = (form: Record<string, unknown>): Partial<ServerSettings> => ({
+export const timeoutsToServer = ({ otherBoats, ...staleness }: Record<string, unknown>): Partial<ServerSettings> => ({
   options: {},
-  staleness: form as ServerSettings['staleness']
+  staleness,
+  ...(otherBoats as Pick<ServerSettings, 'pruneContextsMinutes'>)
 })
 
 /* Source priority */

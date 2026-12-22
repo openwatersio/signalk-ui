@@ -6,7 +6,7 @@ import { boatSchema } from './boat'
 import { timeoutsSchema } from './data'
 import { settingAddress } from './find'
 import { securitySchema } from './security'
-import { serverSchema } from './server'
+import { ACCESS_LOGGING, COURSE_API_ONLY, dataLogs, features, network, singleSchema } from './server'
 
 export interface SettingsPage {
   to: string
@@ -20,34 +20,64 @@ export interface SettingsPage {
 
 export interface SettingsGroup {
   title?: string
+  /** Starts with Signal K's version and its update. */
+  hasVersion?: boolean
   pages: SettingsPage[]
 }
 
-/** The pages that Server leads to. */
-export const SERVER_PAGES: SettingsPage[] = [
+/** Without settings that don't show until another is turned on, unless it is. */
+const searchable = (schema: RJSFSchema, isOn: boolean): RJSFSchema =>
+  isOn ? schema : { ...schema, dependencies: undefined }
+
+/** What the version's row is called in an address, as a setting is. */
+export const VERSION = 'version'
+export const VERSION_ADDRESS = settingAddress('/settings', [VERSION])
+
+/** Pages about the server itself. Their settings are only known once it has answered. */
+const serverPages = (server?: ServerSettings): SettingsPage[] => [
   {
-    to: '/settings/server/log',
+    to: '/settings/network',
+    title: 'Network',
+    line: 'Ports, HTTPS and being found',
+    schema: server && network.schema(server)
+  },
+  {
+    to: '/settings/server-log',
     title: 'Server log',
     line: 'What Signal K is doing, and its problems',
-    keywords: 'debug errors record more detail'
+    keywords: 'debug errors record more detail',
+    schema: singleSchema(ACCESS_LOGGING)
   },
   {
-    to: '/settings/server/data-logs',
+    to: '/settings/data-logs',
     title: 'Data logs',
     line: 'Recordings of what connections receive',
-    keywords: 'download'
+    keywords: 'download',
+    schema: server && searchable(dataLogs.schema(server), server.keepMostRecentLogsOnly !== false)
   },
   {
-    to: '/settings/server/backups',
+    to: '/settings/backups',
     title: 'Backups',
     line: 'Save the settings, or bring them back',
     keywords: 'restore export import'
+  },
+  {
+    to: '/settings/features',
+    title: 'Server features',
+    line: 'What runs, such as plugins and apps',
+    keywords: 'interfaces options',
+    schema: server && features.schema(server)
   }
 ]
 
-/** Pages that search finds, though Settings doesn't list them itself. */
+/** What search finds besides the pages Settings lists. */
 const FOUND_ONLY: SettingsPage[] = [
-  ...SERVER_PAGES,
+  {
+    to: VERSION_ADDRESS,
+    title: 'Signal K version',
+    line: 'Which one is running, and its update',
+    keywords: 'server upgrade'
+  },
   {
     // It opens from the account menu too, where there's nothing to go back to.
     to: '/preferences?from=settings',
@@ -134,12 +164,13 @@ export function settingsGroups({ isSecure, waiting, canChooseHistory, security, 
           to: '/settings/priority',
           title: 'Source priority',
           line: 'Which device to use when several report the same',
-          keywords: 'order switching wait before fallback'
+          keywords: 'order switching wait before fallback',
+          schema: server?.courseApi && singleSchema(COURSE_API_ONLY)
         },
         {
           to: '/settings/timeouts',
           title: 'Data timeouts',
-          line: 'When a value that stops arriving is cleared',
+          line: 'When old values and other boats are cleared',
           keywords: 'stale old',
           schema: timeoutsSchema
         },
@@ -155,18 +186,7 @@ export function settingsGroups({ isSecure, waiting, canChooseHistory, security, 
           : [])
       ]
     },
-    {
-      title: 'Signal K',
-      pages: [
-        {
-          to: '/settings/server',
-          title: 'Server',
-          line: 'Version, options, logs and backups',
-          keywords: 'update upgrade',
-          schema: server && serverSchema(server)
-        }
-      ]
-    }
+    { title: 'Server', hasVersion: true, pages: serverPages(server) }
   ]
 }
 
@@ -188,8 +208,20 @@ export function createSettingsSearch(groups: SettingsGroup[]) {
   )
 }
 
+/** With the ones that only show when another setting asks for them. */
+const propertiesOf = ({ properties, dependencies = {} }: RJSFSchema): NonNullable<RJSFSchema['properties']> =>
+  Object.assign(
+    {},
+    ...Object.values(dependencies).flatMap((d) =>
+      typeof d === 'object' && 'oneOf' in d
+        ? (d.oneOf ?? []).map((o) => (typeof o === 'object' ? o.properties : {}))
+        : []
+    ),
+    properties
+  )
+
 function settingsIn(page: SettingsPage, schema: RJSFSchema, path: string[] = [], section?: string): Found[] {
-  return Object.entries(schema.properties ?? {}).flatMap(([name, child]) => {
+  return Object.entries(propertiesOf(schema)).flatMap(([name, child]) => {
     if (typeof child !== 'object') return []
     const at = [...path, name]
     if (child.properties) return settingsIn(page, child, at, child.title)

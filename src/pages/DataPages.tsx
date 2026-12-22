@@ -1,54 +1,34 @@
-import { lazy, Suspense, useState } from 'react'
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { toast } from 'sonner'
-import { needsRestartFor } from '@/app/Restart'
 import { Card, Row } from '@/components/Card'
-import { Loaded, Loading, Message } from '@/components/Message'
+import { Confirm } from '@/components/Confirm'
+import { Loaded, Message } from '@/components/Message'
 import { Page, Section } from '@/components/Page'
 import { SaveBar } from '@/components/SaveBar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
-import { queries, useSavePriorities, useSaveServerSettings } from '@/server/queries'
+import { queries, useSaveCourseSource, useSavePriorities } from '@/server/queries'
 import type { Priorities, SourceGroup } from '@/server/types'
 import { groupTitle, move, prioritiesToServer, timeoutsSchema, timeoutsToForm, timeoutsToServer } from '@/settings/data'
+import { COURSE_API_ONLY } from '@/settings/server'
+import { ServerSettingsForm } from '@/settings/ServerSettingsForm'
+import { SwitchSetting } from '@/settings/SwitchSetting'
 
-const SettingsForm = lazy(() => import('@/settings/SettingsForm'))
 const DEFAULT_FALLBACK_MS = 15_000
 
-export function TimeoutsPage() {
-  const settings = useQuery(queries.serverSettings)
-  const save = useSaveServerSettings()
-  return (
-    <Page title="Data timeouts" back="/settings">
-      <p className="mb-4 px-1 text-muted-foreground">
-        How long a value counts as current after it stops arriving. Changes take effect when Signal K restarts.
-      </p>
-      <Loaded query={settings} what="the data timeouts">
-        {(current) => (
-          <Suspense fallback={<Loading />}>
-            <SettingsForm
-              schema={timeoutsSchema}
-              configuration={timeoutsToForm(current)}
-              isSaving={save.isPending}
-              isFirstTime={false}
-              onSave={(form) =>
-                save.mutate(timeoutsToServer(form), {
-                  onSuccess: () => {
-                    needsRestartFor('Data timeouts')
-                    toast.success('Saved. Restart Signal K to use them.')
-                  },
-                  onError: (problem) => toast.error('Couldn’t save', { description: problem.message })
-                })
-              }
-            />
-          </Suspense>
-        )}
-      </Loaded>
-    </Page>
-  )
-}
+const timeouts = { schema: () => timeoutsSchema, toForm: timeoutsToForm, toServer: timeoutsToServer }
+
+export const TimeoutsPage = () => (
+  <Page title="Data timeouts" back="/settings">
+    <p className="mb-4 px-1 text-muted-foreground">
+      How long a value counts as current after it stops arriving. Changes take effect when Signal K restarts.
+    </p>
+    <ServerSettingsForm form={timeouts} name="Data timeouts" />
+  </Page>
+)
 
 export function PriorityPage() {
   const priorities = useQuery(queries.priorities)
@@ -66,7 +46,42 @@ export function PriorityPage() {
           </Loaded>
         )}
       </Loaded>
+      <Courses />
     </Page>
+  )
+}
+
+/** Whether instruments can set the course, or only apps. */
+function Courses() {
+  const course = useQuery(queries.serverSettings).data?.courseApi
+  const save = useSaveCourseSource()
+  const [isAsking, setIsAsking] = useState(false)
+  const set = (apiOnly: boolean) =>
+    save.mutate(apiOnly, {
+      onError: (problem) => toast.error('Couldn’t change it', { description: problem.message })
+    })
+  if (!course) return null
+  return (
+    <Section title="Courses">
+      <Card>
+        <SwitchSetting
+          {...COURSE_API_ONLY}
+          checked={!!course.apiOnly}
+          disabled={save.isPending}
+          onChange={(apiOnly) => (apiOnly ? setIsAsking(true) : set(false))}
+        />
+      </Card>
+      <Confirm
+        open={isAsking}
+        title="Ignore courses from instruments?"
+        action="Ignore them"
+        onConfirm={() => set(true)}
+        onClose={() => setIsAsking(false)}
+      >
+        If a chart plotter or other instrument set the course the boat is on now, it’s cleared right away. An autopilot
+        following it through Signal K loses it.
+      </Confirm>
+    </Section>
   )
 }
 
