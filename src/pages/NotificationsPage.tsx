@@ -63,30 +63,29 @@ function Notifications({ housekeeping = NONE }: { housekeeping?: ReturnType<type
   )
 }
 
-/** One thing on the boat, leading to the value it's about. Its answers move underneath when there isn't room beside. */
+/**
+ * One thing on the boat. The whole row leads to the value it's about, and its answers sit on top of that, before the
+ * chevron as on every other row.
+ */
 function BoatRow({ notification, now }: { notification: BoatNotification; now: number }) {
   return (
     <div
       role="listitem"
       className={cn(
-        'flex flex-wrap items-center justify-end gap-x-3 gap-y-1 px-4 py-2.5',
+        'relative flex min-h-16 items-center gap-3 px-4 py-2.5 hover:bg-muted/50',
         notification.isAcknowledged && 'text-muted-foreground'
       )}
     >
+      <LevelIcon level={notification.level} className={cn(notification.isAcknowledged && 'opacity-60')} />
       <Link
         to={dataPath(subjectOf(notification))}
-        className="-mx-2 flex min-h-11 min-w-56 flex-1 items-center gap-3 rounded-lg px-2 outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="min-w-0 flex-1 outline-none after:absolute after:inset-0 focus-visible:after:ring-3 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset"
       >
-        <LevelIcon level={notification.level} className={cn(notification.isAcknowledged && 'opacity-60')} />
-        <span className="min-w-0 flex-1">
-          <span className="block leading-snug font-medium">{titleOf(notification)}</span>
-          <span className="block truncate text-sm leading-snug text-muted-foreground">
-            {standing(notification, now)}
-          </span>
-        </span>
-        <ChevronRight className="size-5 flex-none text-muted-foreground/70" />
+        <span className="block leading-snug font-medium">{titleOf(notification)}</span>
+        <span className="block truncate text-sm leading-snug text-muted-foreground">{standing(notification, now)}</span>
       </Link>
-      <Answers notification={notification} />
+      <Answers notification={notification} iconsOnly className="relative" />
+      <ChevronRight className="size-5 flex-none text-muted-foreground/70" />
     </div>
   )
 }

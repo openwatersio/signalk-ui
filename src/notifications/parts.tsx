@@ -1,5 +1,5 @@
 import { cn } from 'cn'
-import { Info, OctagonAlert, Siren, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { BellOff, Check, Info, OctagonAlert, Siren, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/Card'
@@ -45,9 +45,17 @@ function whyNot(error: Error) {
 
 /**
  * Acknowledge and Silence, for whoever may use them. An answer goes to the server and comes back to every device, so
- * nothing changes here until it does.
+ * nothing changes here until it does. In a list they are icons alone, which the card on a value's page spells out.
  */
-export function Answers({ notification, className }: { notification: BoatNotification; className?: string }) {
+export function Answers({
+  notification,
+  iconsOnly,
+  className
+}: {
+  notification: BoatNotification
+  iconsOnly?: boolean
+  className?: string
+}) {
   const canWrite = useCanWrite()
   const answer = useAnswerNotification()
   const { id, canAcknowledge, canSilence } = notification
@@ -65,13 +73,29 @@ export function Answers({ notification, className }: { notification: BoatNotific
   return (
     <span className={cn('flex flex-none gap-2', className)}>
       {canSilence && (
-        <Button variant="outline" size="sm" disabled={answer.isPending} onClick={() => send('silence')}>
-          Silence
+        <Button
+          variant="outline"
+          size={iconsOnly ? 'icon' : 'sm'}
+          aria-label={iconsOnly ? 'Silence' : undefined}
+          title={iconsOnly ? 'Silence' : undefined}
+          disabled={answer.isPending}
+          onClick={() => send('silence')}
+        >
+          <BellOff className="size-5" />
+          {!iconsOnly && 'Silence'}
         </Button>
       )}
       {canAcknowledge && (
-        <Button variant="secondary" size="sm" disabled={answer.isPending} onClick={() => send('acknowledge')}>
-          Acknowledge
+        <Button
+          variant="secondary"
+          size={iconsOnly ? 'icon' : 'sm'}
+          aria-label={iconsOnly ? 'Acknowledge' : undefined}
+          title={iconsOnly ? 'Acknowledge' : undefined}
+          disabled={answer.isPending}
+          onClick={() => send('acknowledge')}
+        >
+          <Check className="size-5" />
+          {!iconsOnly && 'Acknowledge'}
         </Button>
       )}
     </span>
