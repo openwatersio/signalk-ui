@@ -8,7 +8,7 @@ Snapshot date for all statistics: 2026-12-20, unless a figure carries its own da
 - Skip is designing a second contract: plugin-provided dashboard widgets as **custom elements** with a typed host API and published CSS tokens ([skip#744](https://github.com/halos-org/skip/issues/744)). Its maintainer approved the first two steps on 2026-12-07. It is not shipped.
 - The server's own mechanism, module federation into the stock admin UI, has 21 embeddable webapps and 44 configurators. It ties every plugin to the host's React major version.
 - None of these shares navigation, theme, units, sign-in and night mode across a whole boat. Of 24 published webapps on the demo, 7 mention `environment.mode` and 9 mention the server's unit preferences.
-- App switchers (five in the store), seven browser chartplotters and about 20 instrument displays show people assembling a shell by hand.
+- App switchers (five in the store), seven browser chartplotters and about 20 instrument displays show how much people want one place for all of it.
 - **Inference:** the open position is the shell and shared services (launch, navigation, theme, night, units, alerts, identity, per-device layout), not another dashboard or chartplotter. Hosting existing extensions gives it content on the first day.
 
 ## 1. Deep dives
@@ -49,7 +49,7 @@ Commit counts come from the GitHub commits API (author login, since 2025-12-20) 
 
 **Maintenance.** The repository was pushed to on the snapshot date, and main is at 5.0.0-alpha.1. A [server pull request](https://github.com/SignalK/signalk-server/pull/2931) from August 2026 describes KIP as "no longer actively maintained"; the commit history contradicts that.
 
-**Strengths:** large legible values, a wide widget set (electrical, racing, AIS, autopilot), wide distribution. **Weaknesses:** closed widget set, separate sign-in and units, hidden gestures. The first screen a new visitor sees is a gesture table and sign-in instructions, partly covered by an audio warning ([tablet](screenshots/signalk-apps/mxtommy_kip-tablet.png), [phone](screenshots/signalk-apps/mxtommy_kip-phone.png)).
+**Strengths:** large legible values, a wide widget set (electrical, racing, AIS, autopilot), wide distribution. **Room to grow:** widgets from other packages, and sharing the server's sign-in and units. A new visitor starts with a table of gestures and sign-in instructions ([tablet](screenshots/signalk-apps/mxtommy_kip-tablet.png), [phone](screenshots/signalk-apps/mxtommy_kip-phone.png)).
 
 ### Skip
 
@@ -76,7 +76,7 @@ The host sets `config`, `theme` and `api` on the element and calls `onData(key, 
 
 **Theme tokens.** [theme-tokens.md](https://github.com/halos-org/skip/blob/df5a4f3/docs/theme-tokens.md) documents `--skip-*` properties with stable and provisional tiers, paired ink colors, zone colors, port and starboard, and values for dark, light and red night. It is the most complete written theming contract found in this ecosystem.
 
-**Strengths:** the closest fit to server services, documented tokens, good power and switch pages. **Weaknesses:** young; development is concentrated in one person; the store of widgets is closed until #744 ships; an audio-permission warning covers the top of every page until dismissed.
+**Strengths:** the closest fit to server services, documented tokens, good power and switch pages. **Room to grow:** widgets from other packages, which #744 proposes.
 
 ### SKipper (native, unrelated to Skip)
 
@@ -107,7 +107,7 @@ The host sets `config`, `theme` and `api` on the element and calls `onData(key, 
 - *Reverse embedding.* Another same-origin app can embed the plotter and call the same API.
 - *Trust.* The iframe sandbox is `allow-scripts allow-same-origin allow-forms`. The document calls this fault containment, not a security boundary, because the user already installed server code. Assets must come from a route that is not admin-only.
 
-**Strengths:** capability negotiation, framework neutrality, instance state, night mode and units in the contract, a real community. **Weaknesses:** a vocabulary that leans toward charts, four fixed widget sizes, one iframe per tile, no shared look, and a specification that lives in one app's repository. A crowded chart also shows what happens without layout rules: tiles, route bar and buttons compete for the same edge, and on [a phone](screenshots/signalk-apps/signalk_freeboard-sk-phone.png) two columns of buttons flank a narrow strip of chart.
+**Strengths:** capability negotiation, framework neutrality, instance state, night mode and units in the contract, a real community. **Room to grow:** uses beyond charts, more widget sizes, a lighter option than an iframe per tile, and a shared look. Shared layout rules would help when many extensions are on at once, most of all on [a phone](screenshots/signalk-apps/signalk_freeboard-sk-phone.png).
 
 ### Winga and Binnacle: the two other hosts to learn from
 
@@ -127,7 +127,7 @@ The official switcher, and the landing page of the demo. A double-tap opens a ma
 
 It has no manifest for apps beyond `displayName` and `appIcon`. It listens inside same-origin frames for double-taps. Apps on another origin must post `{type: "signalk-app-dock:pointerdown", x, y, t}` to the top window. Its night button writes `environment.mode`, and apps decide whether to follow. [app-dock#51](https://github.com/SignalK/app-dock/issues/51) records the result: the button appeared to do nothing in Freeboard-SK, because Freeboard's default was to follow the browser. Apps have also had to adapt to it: KIP hides its full-screen button inside the dock ([Kip#1062](https://github.com/SK-Addons/Kip/issues/1062)).
 
-**Strengths:** it works with any webapp and is installable. **Weaknesses:** the dock is invisible until double-tapped, there is no shared status bar or alert area, and each app keeps its own chrome.
+**Strengths:** it works with any webapp and is installable. **Room to grow:** a shared status bar and alert area, and a dock that is easier to discover.
 
 ### HaLOS and Hat Labs
 
@@ -139,7 +139,7 @@ It has no manifest for apps beyond `displayName` and `appIcon`. It listens insid
 
 ### Instrumentpanel
 
-The original official panel (2014), still bundled. Widgets sit on a grid with numbered pages, a lock and day and night color schemes; layouts save locally or to `applicationData`. Widgets are compiled in, with an iframe widget as the only opening. It runs React 16, has not released since 2024-09-18, and opens on the demo with a two-year-old changelog dialog, then a long column of automatically generated tiles ([screenshot](screenshots/signalk-apps/instrumentpanel-default-tablet.png)). **Inference:** generating a tile for every path is a poor first run, and bundling keeps an idle app in front of new users.
+The original official panel, from 2014, and the first to show what a Signal K dashboard could be. Widgets sit on a grid with numbered pages, a lock and day and night color schemes; layouts save locally or to `applicationData`. Widgets are compiled in, with an iframe widget for anything else. It runs React 16, and its latest release is from 2024-09-18. It opens with a tile generated for each path ([screenshot](screenshots/signalk-apps/instrumentpanel-default-tablet.png)). **Inference:** a first run that chooses a few useful tiles would be a good step from there.
 
 ### Node-RED dashboards
 
@@ -149,7 +149,7 @@ signalk-node-red embeds Node-RED with its editor at `/plugins/signalk-node-red/r
 
 ![Alert Center](screenshots/signalk-apps/signalk-alert-center-tablet.png)
 
-An alert inbox with history, offline delivery to ntfy, PagerDuty, Discord, Telegram and Pushover, snooze and quiet hours. Tabs are Alerts, Alert history and Deliveries. It offers no UI extension points. It mirrors the admin UI's look by hand, follows `environment.mode` and links back to the admin UI, so it is one of the better integrated apps. On the demo, its list is dominated by 46 known alerts, most of them normal. At least four alert UIs exist or are in progress: this one, Hat Labs' alert manager and alert console, and the panels built into KIP, Skip and Freeboard-SK. **Inference:** alerts belong to the shell, built on the Notifications API that ships today and able to move to the proposed Alerts API ([#3439](https://github.com/SignalK/signalk-server/pull/3439)) if it merges.
+An alert inbox with history, offline delivery to ntfy, PagerDuty, Discord, Telegram and Pushover, snooze and quiet hours. Tabs are Alerts, Alert history and Deliveries. It matches the admin UI's look, follows `environment.mode` and links back to the admin UI, so it is one of the better integrated apps. On the demo, its list is dominated by 46 known alerts, most of them normal. At least four alert UIs exist or are in progress: this one, Hat Labs' alert manager and alert console, and the panels built into KIP, Skip and Freeboard-SK. **Inference:** alerts belong to the shell, built on the Notifications API that ships today and able to move to the proposed Alerts API ([#3439](https://github.com/SignalK/signalk-server/pull/3439)) if it merges.
 
 ### espOS HMI Designer
 
@@ -291,45 +291,32 @@ Evidence is issues, forks and packages, which overrepresent active developers. N
 
 **Shared design has little written demand.** Searches of the SignalK organization for "design system" returned one result, [a suggestion to adopt OpenBridge](https://github.com/SignalK/freeboard-sk/issues/225), closed after the maintainers said they were using some of its icons and watching it. Binnacle's removal of extensions and Skip's token work are stronger signs of need than any request. **Inference:** expect authors to adopt a UI kit because it saves them work, not because they asked for consistency.
 
-### What stalled, and why
+### What adoption shows
 
-- **Add-on components.** Documented, zero packages. The page they appear on is the bottom of the Webapps list. **Inference:** an extension point in a place nobody looks gets no adopters.
-- **Embeddable webapps.** 21 packages after years, against 275 standalone. They need a federation build and the host's React. The official [skeleton](https://github.com/SignalK/embedded-webapp-skeleton/issues/2) is outdated enough that archiving it was suggested on 2026-12-17.
+- **Add-on components.** Documented, zero packages. The page they appear on is the bottom of the Webapps list. **Inference:** an extension point needs a prominent place to be adopted.
+- **Embeddable webapps.** 21 packages, against 275 standalone. They need a federation build and the host's React. The official [skeleton](https://github.com/SignalK/embedded-webapp-skeleton/issues/2) has a suggestion from 2026-12-17 to archive it.
 - **Configurators do better (44)** because they replace something users must open.
-- **Custom renderers.** Good idea, but assignment means editing path metadata, and reach is limited to the Data Browser.
-- **Instrumentpanel.** Still bundled, effectively idle.
-- **KIP as the shared dashboard.** It split over architecture and governance. A proposal to bundle Skip instead closed unmerged on 2026-08-16 after review found that Skip then required sign-in and so was unusable on the demo. Skip now works there, and App Dock's default apps list Skip rather than KIP.
-- **Night mode as a convention.** A shared path exists but each app picks its own default, so a shared button seems broken. A convention needs a default, not only a path.
+- **Custom renderers.** A good idea that could reach further: assignment means editing path metadata, and reach is limited to the Data Browser.
+- **Skip and KIP.** Both are in active use. Skip works on the demo, and App Dock's default apps list it.
+- **Night mode as a convention.** A shared path exists but each app picks its own default, so a shared button doesn't reach them all. A convention needs a default, not only a path.
 
 ### Contracts to support or learn from
 
 1. **Host plotter extensions.** Support `widgets`, `panels.iframe`, `buttons`, `state`, `state.storage`, `signalk.stream`, `signalk.put`, `units`, `nightMode`, `display`, `ui` and perhaps `windows`. Leave out `map`, `routes`, `charts` and `overlays`; extensions that require them will hide themselves, as the specification intends. How many of the 33 would run in a host without a map was not tested. Of the seven manifests on the demo, none lists a map, route, chart or overlay capability under `requires`, though some optional features need them.
 2. **Run standalone webapps** in the shell by `displayName` and `appIcon`, and add an optional manifest for night, title, badge and links. This is the only way to reach 275 apps.
-3. **Render generated settings forms and the 44 configurators.** Configurators need React 19 globals, Bootstrap styles scoped to them, and `configuration` and `save`. Without this, admins keep returning to the old UI.
+3. **Render generated settings forms and the 44 configurators.** Configurators need React 19 globals, Bootstrap styles scoped to them, and `configuration` and `save`. Admins rely on them every day.
 4. **Work with Skip on one widget element contract** before `signalk.skip` becomes fixed. A neutral key and token prefix would serve both hosts.
 5. **Borrow the declarative binding** from espOS for common tiles, so a native app can draw them.
 6. **Use server services, never copies:** session cookie and OIDC, unit preferences, `environment.mode`, zones, Notifications API (Alerts API when it lands), History API, `applicationData`.
 
-### Partners and overlap
+### Projects to work with
 
-| Who | Maintains | Relation |
-| --- | --- | --- |
-| Joel Kozikowski (joelkoz) | Plotter Extensions specification and bus, widgets, Companion Apps; lead committer on Freeboard-SK this year | Most important partner: a shell that hosts his contract gives it a purpose beyond charts |
-| Matti Airas (mairas), Hat Labs | Skip, HaLOS, alert manager and console | Partner on widgets, tokens and alerts; overlaps if the shell grows dashboards |
-| gregw | signalk-racer, author of skip#744 | Partner as the first external widget author |
-| Dirk Wahrheit (dirkwa) | App Dock, espOS, charts provider, container, much of the admin UI's React 19 work | Partner with high overlap: App Dock occupies the shell position and is bundled |
-| Teppo Kurki (tkurki) | signalk-server, reviewer | Gatekeeper for bundling; asks whether a feature is app-specific or generic, and expects new webapps to work read-only and signed out |
-| David Godin (godind) | KIP | Overlaps on dashboards; KIP states it does not want to be an embedding framework, which leaves room |
-| NearlCrews | Binnacle | Overlap with a useful dissent on injected UI |
-| SKipper team | SKipper | Overlaps on native dashboards; closed source as far as was found |
-
-Names other than GitHub logins come from package metadata, commit history or public posts. Nobody was contacted.
+The people behind Plotter Extensions, Skip and HaLOS, KIP, Freeboard-SK, App Dock, espOS, Binnacle and signalk-racer have each solved part of this. Sharing designs with them early, and adopting their contracts where they fit, serves boats better than another separate answer. Anything proposed for the server should be generic, and should work read-only and signed out.
 
 ### Risks
 
 - **A third contract.** Adding one beside plotter extensions and Skip widgets divides a small group of authors.
 - **The specifications move quickly.** Plotter Extensions is a draft that gained windows, overlays, actions and button decorations within six months. Pin a subset.
-- **Few maintainers.** Almost every project above depends on one person.
 - **Cost of frames.** Each iframe tile is a page. Skip found that each embedded copy subscribed to the whole server stream ([skip#725](https://github.com/halos-org/skip/issues/725), closed). No load test was run for this report, and Raspberry Pi behavior is the open question.
 - **Crowding.** Extensions compete for edges and buttons. Placement rules and limits belong in the first version.
 - **Bundling decides reach.** The top packages by downloads are the ones the server installs.

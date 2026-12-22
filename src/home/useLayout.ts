@@ -58,7 +58,7 @@ function inTurn(save: () => Promise<unknown>, onFail: (error: Error, isLast: boo
 
 /**
  * Home’s layout, and the ways to change it. Each person's layout sits over the boat's, which sits over
- * "every app". See docs/home.md for who can save what, and where.
+ * "every app". See docs/specs/home.md for who can save what, and where.
  */
 export function useLayout(apps: App[] = []) {
   const { data: login } = useLogin()

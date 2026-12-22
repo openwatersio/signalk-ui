@@ -1,0 +1,3 @@
+# Shared Node version for local development and GitHub Actions.
+[tools]
+node = "24"

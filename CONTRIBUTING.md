@@ -1,10 +1,76 @@
 # Contributing
 
-[README.md](README.md) covers setting up, running and testing. This page covers what a pull request needs.
+Every change follows the Open Waters [rigor rules](https://github.com/openwatersio/.github/blob/main/docs/agents/rigor.md). The first of them: when something fails or looks wrong, find the cause and fix it there instead of working around it. When the cause is in Signal K server, write it down in [docs/server-issues.md](docs/server-issues.md).
+
+Use the relevant [marketing skills](https://github.com/openwatersio/.github/blob/main/docs/agents/marketing.md) for marketing work, including copy, SEO, App Store listings, launches, pricing, onboarding, and analytics.
+
+## Layout
+
+| Folder                                       | What's in it                                                                                                    |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| [src/styles/theme.css](src/styles/theme.css) | Colors, corners, shadows and type, for light, dark and night                                                    |
+| [src/components](src/components)             | Pages, cards, rows and other shared parts. [ui](src/components/ui) has the [shadcn](https://ui.shadcn.com) ones |
+| [src/app](src/app)                           | The menu, signing in and restarting                                                                             |
+| [src/pages](src/pages)                       | One file for each page                                                                                          |
+| [src/home](src/home)                         | The apps on Home                                                                                                |
+| [src/addons](src/addons)                     | What an add-on is, plus search and categories                                                                   |
+| [src/notifications](src/notifications)       | What a notification is, and the parts that show and answer one                                                  |
+| [src/settings](src/settings)                 | The form made from a plugin's settings                                                                          |
+| [src/panel](src/panel)                       | The frame for plugins that bring their own settings screen                                                      |
+| [src/server](src/server)                     | The only code that talks to Signal K                                                                            |
+| [plugin](plugin)                             | The Signal K plugin                                                                                             |
+
+Names, descriptions and categories for well-known add-ons come from [src/addons/starter-set.md](src/addons/starter-set.md).
+
+## Docs
+
+[docs/README.md](docs/README.md) lists them, and says what goes where: features, specs, plans and research are kept apart.
+
+Many people have built Signal K and its apps, and they read these docs. Say what a better experience looks like and why. Where a shortcoming matters, state it as a fact with its evidence, and leave out judgments of the work or the people behind it.
+
+## Getting started
+
+You need Node.js 22.12 or later. CI uses the version in [mise.toml](mise.toml), which `mise install` installs.
+
+```sh
+npm install
+npm run server   # a local Signal K server with sample data, at http://localhost:3000
+npm run dev      # this UI with live reload, at http://localhost:5173/ui/
+```
+
+Run the last two in separate terminals, and sign in as `admin` with the password `admin`. The first `npm run server` installs the latest Signal K server into `.signalk/`.
+
+To work against another Signal K server, skip `npm run server`, copy [.env.example](.env.example) to `.env.local` and set `SIGNALK_URL`. Anything you install or change in the UI then happens on that server.
+
+## Commands
+
+| Command                           | What it does                                                                                                                                                                            |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check`                   | Checks types, lint and formatting                                                                                                                                                       |
+| `npm run format`                  | Formats everything                                                                                                                                                                      |
+| `npm test`                        | Runs the unit tests                                                                                                                                                                     |
+| `npm run test:e2e`                | Runs the browser tests on their own server, including a real install, restart and uninstall. Needs `npx playwright install chromium` once, and the internet                             |
+| `npm run screenshots`             | Takes the README's screenshots again, into [docs/screenshots](docs/screenshots), using the browser tests' server. [scripts/screenshots.spec.ts](scripts/screenshots.spec.ts) lists them |
+| `npm run build`                   | Builds the UI into `dist/`, which is what the plugin serves                                                                                                                             |
+| `npm run server -- --no-security` | Runs the local server with security off                                                                                                                                                 |
+
+Each checkout runs the browser tests on its own ports, so test runs in different worktrees can go at the same time without sharing servers. The first run in a checkout claims a free slot from 1 to 99 in `.git/e2e-port-slots/`, which all worktrees share, and keeps it. The test server is at port 3100 plus the slot, and the UI at 3200 plus the slot. CI uses slot 0. To choose the slot yourself, set `E2E_PORT_SLOT`. [test/ports.ts](test/ports.ts) has the details.
+
+## Checks
+
+CI runs `npm run check`, `npm test`, `npm run build` and `npm pack --dry-run` in one job, and `npm run test:e2e` in another. It also checks that `package-lock.json` matches `package.json` and only names packages from npm, that workflow actions match their lockfile, and runs Signal K's shared [plugin CI](.github/workflows/plugin-ci.yml), which installs, builds and tests the plugin on Linux x64 and arm64.
+
+## Previews
+
+Every push to `main`, and every pull request from a branch of this repository, is published to [pkg.pr.new](https://pkg.pr.new) so it can be installed on a Signal K server before it's released. The install command is in a comment on the pull request and in the Preview workflow's log. Pull requests from forks get no preview.
 
 ## Pull requests
 
-Run `npm run check`, `npm test` and `npx playwright test` before opening one, and say in the description what ran.
+Run `npm run check`, `npm test` and `npm run test:e2e` before opening one, and say in the description what ran.
+
+- Commit `package-lock.json` with any dependency change, made with the npm that comes with the Node version in [mise.toml](mise.toml). CI regenerates the file with that npm and expects no difference.
+- After adding a workflow or changing an action in one, run `gh actions-lock` and commit [actions.lock](.github/workflows/actions.lock) with it. Install it with `gh extension install github/gh-actions-lock`. If a Dependabot pull request fails the lockfile check, do the same on its branch.
+- The lockfile doesn't cover the reusable workflow in [plugin-ci.yml](.github/workflows/plugin-ci.yml). Review what changed in Signal K's copy before moving its commit.
 
 ### Screenshots
 
@@ -18,3 +84,22 @@ A pull request that notably changes what people see or touch includes screenshot
 - Take them from the branch as it stands, and replace them when later commits change what they show.
 
 Changes nobody would notice by looking, such as a refactor, a test or a one-pixel fix, don't need one. When unsure, include one.
+
+## Releases
+
+The version in `package.json` is the version that gets published. The [Release workflow](.github/workflows/release.yml) runs when a GitHub release is published, checks that its tag matches that version and is higher than the one on npm, and publishes with npm trusted publishing. It never writes to `main`.
+
+1. Open a pull request that runs `npm version <version> --no-git-tag-version`, which updates `package.json` and `package-lock.json`, with the checklist below done.
+2. Merge it once CI passes.
+3. Publish a GitHub release from that commit on `main`, tagged `v` and the version, such as `v1.2.3`. Write the title and notes for the people who use it, following the [release notes guidance](https://github.com/openwatersio/.github/blob/main/docs/agents/releases.md#release-notes).
+4. Check that the workflow passed and that `npm view signalk-ui version` shows the new version.
+
+Prereleases aren't published. Use a [preview](#previews) for those.
+
+Before each release:
+
+- [ ] Review the specs and plans from this release cycle, and any carried forward.
+- [ ] Move lasting guidance into [docs/features](docs/features), and put what people will notice in the release notes.
+- [ ] Delete the specs and plans that are built and merged, and trim the roadmap to what remains.
+- [ ] Have a person review those changes in the release pull request.
+- [ ] Install the preview on a real boat's server, and try installing an add-on, restarting and uninstalling.
