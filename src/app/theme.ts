@@ -35,7 +35,21 @@ export function applyTheme() {
   if (current === 'auto' && connection.conditions) localStorage.setItem(LAST_KEY, look)
   document.documentElement.dataset.theme = look
   document.documentElement.classList.toggle('dark', look !== 'light')
+  colorWindow()
   for (const listener of listeners) listener()
+}
+
+/** The device's status bar, and the window's title bar once the UI is installed, take the page's color. */
+function colorWindow() {
+  const color = getComputedStyle(document.documentElement).getPropertyValue('--background').trim()
+  if (!color) return
+  let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+  if (!meta) {
+    meta = document.createElement('meta')
+    meta.name = 'theme-color'
+    document.head.append(meta)
+  }
+  meta.content = color
 }
 
 export function setTheme(theme: Theme) {

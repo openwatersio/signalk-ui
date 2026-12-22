@@ -8,8 +8,8 @@ const FILES = path.join(__dirname, '../dist')
 /**
  * Serves the UI at /ui/, can make it the page the server opens with, and keeps Home's background photos.
  *
- * The server mounts every webapp's public/ at its package name, here /signalk-ui/. Ours holds only the icon
- * that lists of webapps show, so everything else asked for there reaches the redirect below.
+ * The server mounts every webapp's public/ at its package name, here /signalk-ui/. Ours holds only icons and the
+ * home screen manifest, which /ui/ serves too, so everything else asked for there reaches the redirect below.
  */
 module.exports = function (app) {
   let running = false
