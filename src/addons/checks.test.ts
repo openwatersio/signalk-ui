@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { byPlatform, describeCheck, isTested } from './checks'
+import { byPlatform, describeCheck, hasChecks, isTested } from './checks'
 
 it('says what a registry check found in plain words', () => {
   const check = { id: 'activates', status: 'fail', title: 'Activates', subtitle: 'start() did not complete' } as const
@@ -45,6 +45,13 @@ it('names a result the registry has no word for, and copes with a run that lists
   const job = { platform: 'macos', node: 24, conclusion: 'timed_out' as never }
   expect(byPlatform([job])[0]!.jobs[0]!.outcome).toBe('timed out')
   expect(byPlatform(undefined)).toEqual([])
+})
+
+it('has something to show when there are only numbers, but not for a date alone', () => {
+  expect(hasChecks({ indicators: { rawMetrics: { stars: 0 } } })).toBe(true)
+  expect(hasChecks({ indicators: { checks: [], rawMetrics: { lastReleaseDate: '2026-01-02' } as object } })).toBe(false)
+  expect(hasChecks({ pluginCi: { status: 'no-run' } })).toBe(true)
+  expect(hasChecks(undefined)).toBe(false)
 })
 
 it('groups test jobs by the computer they ran on', () => {

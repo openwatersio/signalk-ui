@@ -465,6 +465,15 @@ test('leaves out What’s new and Checks when the catalog has neither', async ({
   await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
+test('shows how much an add-on is used when that is all the catalog has', async ({ page }) => {
+  await detailed(page, { indicators: { rawMetrics: { stars: 12 } }, pluginCi: undefined })
+  await page.getByRole('link', { name: 'Checks' }).click()
+  const numbers = page.locator('section', { has: page.getByRole('heading', { name: 'In numbers' }) })
+  await expect(numbers.getByText('12')).toBeVisible()
+  await expect(page.getByText('No checks')).toBeHidden()
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
 test('still says how the checks went when the details can’t be loaded', async ({ page }) => {
   await page.route('**/skServer/appstore/available/', async (route) => {
     const response = await route.fetch()

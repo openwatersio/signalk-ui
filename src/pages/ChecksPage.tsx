@@ -3,7 +3,7 @@ import { Card } from '@/components/Card'
 import { Message } from '@/components/Message'
 import { Section } from '@/components/Page'
 import { Fact } from '@/addons/About'
-import { byPlatform, describeCheck, isTested, type Result } from '@/addons/checks'
+import { byPlatform, describeCheck, hasChecks, isTested, type Result } from '@/addons/checks'
 import { DetailPage } from '@/addons/DetailPage'
 import { webAddress } from '@/addons/model'
 import type { StoreDetail, TestRun } from '@/server/types'
@@ -19,7 +19,7 @@ export function ChecksPage() {
     <DetailPage title="Checks">
       {(detail, addon) => {
         const checks = detail.indicators?.checks ?? []
-        if (!checks.length && !detail.pluginCi)
+        if (!hasChecks(detail))
           return <Message title="No checks">Nothing has tested {addon.name} automatically.</Message>
         const registry = (
           <a href={REGISTRY} target="_blank" rel="noreferrer" className={LINK}>

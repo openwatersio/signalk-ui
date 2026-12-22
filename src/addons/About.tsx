@@ -7,7 +7,7 @@ import { queries } from '@/server/queries'
 import type { StoreDetail } from '@/server/types'
 import { AddonIcon } from './AddonIcon'
 import { addressOf } from './AddonList'
-import { isTested } from './checks'
+import { hasChecks, isTested } from './checks'
 import { webAddress, type Addon } from './model'
 import { Screenshots } from './Screenshots'
 import { useAddons } from './useAddons'
@@ -20,7 +20,7 @@ export function About({ addon: e }: { addon: Addon }) {
   const website = webAddress(detail.data?.githubUrl) ?? e.website
   const { changelog, changelogFormat, indicators, pluginCi } = detail.data ?? {}
   const hasChanges = changelogFormat === 'markdown' && !!changelog?.trim()
-  const hasChecks = !!indicators?.checks?.length || !!pluginCi
+  const showsChecks = hasChecks(detail.data)
   const tests = e.starts ? 'Installs and starts' : <span className="text-destructive">Problems found</span>
   return (
     <div className="@3xl:grid @3xl:grid-cols-[minmax(0,1fr)_20rem] @3xl:gap-x-8 @[88rem]:grid-cols-[minmax(0,1fr)_26rem]">
@@ -43,7 +43,7 @@ export function About({ addon: e }: { addon: Addon }) {
         <Section title="Details">
           <Card className="divide-y">
             {/* The list still knows how the registry's tests went when the details can't be loaded. */}
-            {e.starts !== undefined && !hasChecks && !detail.isPending && <Fact label="Checks">{tests}</Fact>}
+            {e.starts !== undefined && !showsChecks && !detail.isPending && <Fact label="Checks">{tests}</Fact>}
             {e.author && <Fact label="Made by">{e.author}</Fact>}
             {e.updated && (
               <Fact label="Updated">{new Date(e.updated).toLocaleDateString(undefined, { dateStyle: 'long' })}</Fact>
@@ -71,9 +71,9 @@ export function About({ addon: e }: { addon: Addon }) {
               </Fact>
             )}
           </Card>
-          {(hasChecks || hasChanges) && (
+          {(showsChecks || hasChanges) && (
             <Card className="mt-4">
-              {hasChecks && (
+              {showsChecks && (
                 <Row
                   title="Checks"
                   to={addressOf(e, 'checks')}

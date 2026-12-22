@@ -1,4 +1,4 @@
-import type { Check, TestJob } from '@/server/types'
+import type { Check, StoreDetail, TestJob } from '@/server/types'
 
 export type Result = 'passed' | 'warning' | 'failed' | 'unknown'
 
@@ -57,6 +57,13 @@ const OUTCOMES: Record<string, string> = {
   skipped: 'skipped',
   cancelled: 'cancelled',
   in_progress: 'still running'
+}
+
+/** Whether the Checks page has anything to show: checks, the author's test results, or how much the add-on is used. */
+export function hasChecks({ indicators, pluginCi }: Pick<StoreDetail, 'indicators' | 'pluginCi'> = {}) {
+  const { stars, downloadsPerWeek, openIssues, contributors } = indicators?.rawMetrics ?? {}
+  const hasNumbers = [stars, downloadsPerWeek, openIssues, contributors].some((n) => n != null)
+  return !!indicators?.checks?.length || !!pluginCi || hasNumbers
 }
 
 /** Whether these come from the registry's tests. Without them the server judges the package by its description alone. */
