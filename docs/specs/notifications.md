@@ -2,7 +2,7 @@
 
 **Status: partly built.** Stage 1 is built, and the rest is a proposal.
 
-How this UI tells people that something needs them, from a low tank to a dragging anchor. The evidence is in [research/07-notifications.md](../research/07-notifications.md), where the Notifications list sits is in [structure.md](structure.md), and how it looks is in [look.md](../features/look.md).
+How this UI tells people that something needs them, from a low tank to a dragging anchor. The evidence is in [research/07-notifications.md](../research/07-notifications.md), where the Notifications list sits is in [structure.md](../structure.md), and how it looks is in [look.md](../look.md).
 
 ## Why
 
@@ -167,7 +167,7 @@ Notifications is a page of its own, which the bell in the main menu opens. It ha
 | **Boat** | Data notifications, most urgent first | Everyone |
 | **Signal K** | Updates, access requests, restarts, add-on errors | Admins |
 
-Everything under Signal K is Listed and stays there. An update never chimes. This is a proposed answer to the open question in [structure.md](structure.md#open-questions) about how a dragging anchor and an available update share one place.
+Everything under Signal K is Listed and stays there. An update never chimes. This is a proposed answer to the open question in [structure.md](../structure.md#open-questions) about how a dragging anchor and an available update share one place.
 
 A device also lists the notifications that ended since it opened the page, so one that came and went isn't missed. A lasting history needs the server.
 

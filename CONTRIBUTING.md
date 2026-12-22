@@ -22,7 +22,7 @@ Names, descriptions and categories for well-known add-ons come from [src/addons/
 
 ## Docs
 
-[docs/README.md](docs/README.md) lists them, and says what goes where: features, specs, plans and research are kept apart.
+[docs/README.md](docs/README.md) lists them, and says what goes where: the core docs come first, and features, specs, plans and research each have a folder.
 
 Many people have built Signal K and its apps, and they read these docs. Say what a better experience looks like and why. Where a shortcoming matters, state it as a fact with its evidence, and leave out judgments of the work or the people behind it.
 
@@ -97,7 +97,7 @@ Prereleases aren't published. Use a [preview](#previews) for those.
 Before each release:
 
 - [ ] Review the specs and plans from this release cycle, and any carried forward.
-- [ ] Move lasting guidance into [docs/features](docs/features), and put what people will notice in the release notes.
+- [ ] Move lasting guidance into the core docs or [docs/features](docs/features), and put what people will notice in the release notes.
 - [ ] Delete the specs and plans that are built and merged, and trim the roadmap to what remains.
 - [ ] Have a person review those changes in the release pull request.
 - [ ] Install the preview on a real boat's server, and try installing an add-on, restarting and uninstalling.

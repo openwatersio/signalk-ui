@@ -1,6 +1,6 @@
 # Where things live
 
-**Status: mostly built.** Developer tools, the search for the whole app and a list of every alert are not. The [roadmap](../plans/roadmap.md) has what remains.
+This is how the UI is organized. Developer tools, the search for the whole app and a list of every alert are not built yet. The [roadmap](plans/roadmap.md) has what remains.
 
 ## Goal
 
@@ -9,7 +9,7 @@ Two needs come first:
 1. **It's a pleasure to look at.**
 2. **I can find what I'm looking for.**
 
-This document covers the second: what the sections are, what they're called, and where each thing goes. How it looks comes after.
+This document covers the second: what the sections are, what they're called, and where each thing goes. The first is in [how it looks](look.md).
 
 ## Outline
 
@@ -46,7 +46,7 @@ Add-ons and Settings are for admins only. Other people see Home, Data, Notificat
 
 ## Home
 
-For now it could be the app list. Eventually it should be customizable. If it doesn't show every app, there has to be a way to get to the full list. How is open; maybe something like the Apps launcher on a Mac. The plan for it is in [home.md](home.md).
+For now it could be the app list. Eventually it should be customizable. If it doesn't show every app, there has to be a way to get to the full list. How is open; maybe something like the Apps launcher on a Mac. The plan for it is in [home.md](specs/home.md).
 
 ## Data
 
@@ -155,7 +155,7 @@ A check on the outline. Each should have one obvious answer.
 ## Open questions
 
 1. **How do you see how old a value is?** The stock UI uses a fading color. The pattern has to separate "hasn't changed lately" from "should have updated by now". For now a value shows as timed out only when the server says so, using the timeout set for that path. Anything more waits for a policy, which Signal K is still discussing.
-2. **How do boat alarms and housekeeping share Notifications?** A dragging anchor and an available update are very different. They are two sections of one list today, and [notifications.md](notifications.md) proposes the rest.
+2. **How do boat alarms and housekeeping share Notifications?** A dragging anchor and an available update are very different. They are two sections of one list today, and [notifications.md](specs/notifications.md) proposes the rest.
 3. **Is there a "status" widget**, and where does it live?
 4. **What do admins land on?** Home is the landing page for everyday users.
 5. **How do you move between the add-on list and one add-on?** The list has to be easy to get around and the settings pleasant to read.

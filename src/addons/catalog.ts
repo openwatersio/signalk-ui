@@ -6,7 +6,7 @@ const SHORT_LIST = 12
 /**
  * Weekly downloads, GitHub stars, and how many other add-ons recommend it, weighted equally.
  * Each is on a log scale and measured against the highest, so one huge number can't decide it.
- * See docs/features/adding-add-ons.md.
+ * See docs/features/add-ons.md.
  */
 export function rankAddons(addons: Addon[]): Map<string, number> {
   const recommendations = new Map<string, number>()

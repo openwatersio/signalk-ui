@@ -1,6 +1,12 @@
 # Docs
 
-Each kind of document has its own folder, so it's clear what is built, what is proposed and what is background.
+The core docs, which guide everything in the UI, are in this folder:
+
+- [Where things live](structure.md): the sections, their names and where each thing goes
+- [How it looks](look.md): the look, the design system and why
+- [Server issues](server-issues.md): what this UI runs into in Signal K server, each meant to become an issue or pull request there
+
+The rest have a folder for each kind, so it's clear what is built, what is proposed and what is background.
 
 | Folder | What's in it | How to read it |
 | --- | --- | --- |
@@ -13,12 +19,10 @@ What the UI does, with pictures, is in the [README](../README.md#features).
 
 ## Features
 
-- [Adding an add-on](features/adding-add-ons.md): how people find one among hundreds
-- [How it looks](features/look.md): the look, the design system and why
+- [Add-ons](features/add-ons.md): how people find one among hundreds
 
 ## Specs
 
-- [Where things live](specs/structure.md): the sections, their names and where each thing goes. Mostly built
 - [Home](specs/home.md): apps, the header and background are built. Widgets and pages are not
 - [Widgets](specs/widgets.md): the format for widgets. A draft
 - [Notifications](specs/notifications.md): the first stage is built. Sound and escalation are not
@@ -38,7 +42,3 @@ What the UI does, with pictures, is in the [README](../README.md#features).
 - [Notifications](research/07-notifications.md): what Signal K does with them, and how ships, aircraft and hospitals do
 - [App stores](research/08-app-stores.md): how they present what they have, and what our catalog holds
 - [Design systems](research/09-design-systems.md): the comparison behind how it looks
-
-## Signal K server
-
-[Server issues](server-issues.md) lists what this UI runs into in Signal K server, each meant to become an issue or pull request there.

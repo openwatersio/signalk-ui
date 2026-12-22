@@ -12,7 +12,7 @@ interface Destination {
   admins?: boolean
 }
 
-/** The top of the main menu. See docs/specs/structure.md. */
+/** The top of the main menu. See docs/structure.md. */
 export const NAVIGATION: Destination[] = [
   { label: 'Home', icon: House, to: '/', also: '/apps/' },
   { label: 'Data', icon: Database, to: '/data' },

@@ -1,6 +1,6 @@
 # Starter set
 
-Our own names, short lines and categories for the add-ons people are most likely to want: 100 add-ons in 10 categories. A draft to check. See [Adding an add-on](../../docs/features/adding-add-ons.md) for why.
+Our own names, short lines and categories for the add-ons people are most likely to want: 100 add-ons in 10 categories. A draft to check. See [add-ons](../../docs/features/add-ons.md) for why.
 
 Chosen from the catalog on 2026-12-20, mostly by downloads, GitHub stars and how many other add-ons recommend them, plus some for jobs that would otherwise be missing. The short lines come from each project's own description. The add-ons haven't been installed or tried.
 

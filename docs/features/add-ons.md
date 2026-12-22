@@ -1,4 +1,4 @@
-# Adding an add-on
+# Add-ons
 
 How people find something to add, out of about 760 add-ons. The reasons behind it are in [app stores and the Signal K catalog](../research/08-app-stores.md).
 

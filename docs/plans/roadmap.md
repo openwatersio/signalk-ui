@@ -1,6 +1,6 @@
 # Roadmap
 
-One place for everyone aboard to run the boat: captain and crew see how it is doing and open their apps, and admins set it up and look after it. It installs as a plugin on a released Signal K server and runs beside the stock admin UI, whose features and ideas it builds on. Add-ons can build on it in turn. Where things live is in [structure.md](../specs/structure.md), and how it looks is in [look.md](../features/look.md). If this plan disagrees with them, they win.
+One place for everyone aboard to run the boat: captain and crew see how it is doing and open their apps, and admins set it up and look after it. It installs as a plugin on a released Signal K server and runs beside the stock admin UI, whose features and ideas it builds on. Add-ons can build on it in turn. Where things live is in [structure.md](../structure.md), and how it looks is in [look.md](../look.md). If this plan disagrees with them, they win.
 
 ## Two needs come first
 
@@ -32,7 +32,7 @@ Add-ons and most of Settings are built. Data is in progress.
 | **Data** | Browsing by path in columns, search and a source filter that narrow the tree, live values in the preferred units, sources for each value, timed-out values, a value's settings (names, units, gauge range, updates, timeout), alarm limits with how each one alerts, each person's choice of units with a default for the boat, and the data of other vessels and everything else on AIS | Changing the unit for one kind of value, custom units, seeing one path across every vessel, pausing the live values |
 | **Notifications** | Notifications in the main menu for everyone, with what the boat's data raises, most urgent first, and acknowledge and silence shared by every device. Admins also get add-on updates, a Signal K update, access requests and a history add-on that isn't running. Values with a notification are marked in Data | Sound, a banner, and getting louder when nobody answers. See [notifications.md](../specs/notifications.md) |
 | **Home** | The installed apps, which people can arrange, and a launcher that finds any of them | Custom screens, widgets and several pages |
-| **Search** | Search within Data, within Settings down to single settings, and within Add-ons | Search across the whole app. See [structure.md](../specs/structure.md#search) |
+| **Search** | Search within Data, within Settings down to single settings, and within Add-ons | Search across the whole app. See [structure.md](../structure.md#search) |
 | **Restart** | A restart notice in the title area, shared by every change that needs one and kept through a reload, and a Restart button for admins | The notice is kept in each browser, so another device doesn't see it. Nothing tests a full restart end to end |
 
 ### Data, in order
@@ -114,7 +114,7 @@ Open and save the settings of the 100 most relevant add-ons unchanged, and compa
 
 ## Stage 2: Full admin
 
-Everything else in [structure.md](../specs/structure.md). The "must" rows of the [parity table](../research/01-admin-ui.md#parity) come first, so everyday jobs can be done in one place.
+Everything else in [structure.md](../structure.md). The "must" rows of the [parity table](../research/01-admin-ui.md#parity) come first, so everyday jobs can be done in one place.
 
 ## Stage 3: The boat
 
@@ -125,7 +125,7 @@ Add-ons can add to it. How they do that is open. Skip ([skip#744](https://github
 ## How it's built
 
 - **An ordinary Signal K plugin.** It needs no server changes.
-- **[shadcn](https://ui.shadcn.com)**, which brings React and Tailwind. See [why](../features/look.md#choosing-a-design-system).
+- **[shadcn](https://ui.shadcn.com)**, which brings React and Tailwind. See [why](../look.md#choosing-a-design-system).
 - **Colors, corners, spacing and type are set in one place**, so light, dark and night work from the start and themes can come later.
 - **Custom settings screens run in their own frame**, with React 19 and the Bootstrap styles they expect. Their styles then can't affect the rest of the UI. The frame separates styles and scripts, and is not a security boundary.
 - **One module talks to the server.** The admin endpoints are undocumented and can change.
