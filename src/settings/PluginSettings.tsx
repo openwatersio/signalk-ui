@@ -26,6 +26,7 @@ export function PluginSettings({ plugin }: { plugin: Plugin }) {
           configuration={plugin.data?.configuration}
           isSaving={save.isPending}
           isFirstTime={isFirstTime}
+          canSearch
           onSave={(configuration) =>
             save.mutate(
               { ...plugin.data, configuration, ...(isFirstTime && { enabled: true }) },

@@ -60,15 +60,6 @@ export const queries = {
   login: queryOptions({ queryKey: ['login'], queryFn: () => request<LoginStatus>('/skServer/loginStatus') }),
   plugins: queryOptions({ queryKey: ['plugins'], queryFn: () => request<Plugin[]>('/skServer/plugins') }),
   vessel: queryOptions({ queryKey: ['vessel'], queryFn: () => request<Vessel>('/skServer/vessel') }),
-  /** The boat's name as its data has it, which anyone can read. Nothing on a server that hasn't been given one. */
-  boatName: queryOptions({
-    queryKey: ['boatName'],
-    queryFn: () =>
-      request<unknown>('/signalk/v1/api/vessels/self/name').catch((error: unknown) => {
-        if (error instanceof ServerError && error.status === 404) return null
-        throw error
-      })
-  }),
   antennas: queryOptions({
     queryKey: ['antennas'],
     queryFn: () => request<GnssSettings>('/signalk/v2/api/vessels/self/sensors/gnss')

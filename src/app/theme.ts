@@ -39,18 +39,9 @@ export function applyTheme() {
   for (const listener of listeners) listener()
 }
 
-/** The device's status bar, and the window's title bar once the UI is installed, take the page's color. */
+/** The device's status bar, and the window's title bar once the UI is installed, take the page's color, even while a photo covers it. */
 function colorWindow() {
-  const read = (element: Element) => getComputedStyle(element).getPropertyValue('--background').trim()
-  let color = read(document.documentElement)
-  if (color === 'transparent') {
-    // Over Home's photo the page has no color of its own and everything is dark glass, so the bar is dark too.
-    const dark = document.createElement('div')
-    dark.dataset.theme = look === 'night' ? 'night' : 'dark'
-    document.documentElement.append(dark)
-    color = read(dark)
-    dark.remove()
-  }
+  const color = getComputedStyle(document.documentElement).getPropertyValue('--page').trim()
   if (!color) return
   let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
   if (!meta) {

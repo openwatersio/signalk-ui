@@ -14,7 +14,13 @@ export function useBoatData(context = SELF) {
     if (tree.data) connection.feed(context).load(tree.data)
   }, [context, tree.data])
   const items = useLiveData(context)
-  return { items, isPending: tree.isPending && !items.length, error: tree.error, refetch: tree.refetch }
+  return {
+    items,
+    name: tree.data?.name,
+    isPending: tree.isPending && !items.length,
+    error: tree.error,
+    refetch: tree.refetch
+  }
 }
 
 /** Turns meters into the unit you see distances in, once it's known. */

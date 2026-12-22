@@ -123,6 +123,58 @@ test('saves server options, which then wait for a restart', async ({ page }) => 
   await expect(page.getByText('Server options')).toBeVisible()
 })
 
+test('finds a setting from the Settings page, and goes to it', async ({ page }) => {
+  await page.goto('#/settings')
+  const search = page.getByLabel('Search settings')
+  await search.fill('log files keep')
+  await page.getByRole('link', { name: /^Data log files to keep\s*Server · Logging/ }).click()
+  await expect(page.getByLabel('Data log files to keep')).toBeInViewport()
+  await expect(page.locator('main div:focus')).toContainText('Data log files to keep')
+  await expect(page.getByLabel('Search these settings')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(search).toHaveValue('log files keep')
+  // Everything is loaded by now, so the page opens with its form in place.
+  await search.fill('chart plotters')
+  await page.getByRole('link', { name: /^Show apps on chart plotters/ }).click()
+  await expect(page.getByRole('switch', { name: 'Show apps on chart plotters' })).toBeInViewport()
+
+  // Coming back to the page returns to where it was left, not to the setting.
+  await page.locator('main').evaluate((main) => main.scrollTo(0, 0))
+  await page.getByRole('link', { name: /^Backups/ }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Backups' })).toBeVisible()
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Server' })).toBeInViewport()
+  await expect(page.getByRole('switch', { name: 'Show apps on chart plotters' })).not.toBeInViewport()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await search.fill('submarine pizza')
+  await expect(page.getByRole('link', { name: 'Search add-ons' })).toBeVisible()
+  await search.fill('units')
+  await page.getByRole('link', { name: /^Preferences/ }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Preferences' })).toBeVisible()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(search).toHaveValue('units')
+  await search.fill('mmsi')
+  await expect(page.getByRole('link', { name: /^MMSI\s*Boat/ })).toBeVisible()
+  await search.press('Enter')
+  await expect(page.getByLabel('MMSI')).toBeInViewport()
+})
+
+test('says when it couldn’t search every setting', async ({ page }) => {
+  await page.route('**/skServer/settings', (route) => route.fulfill({ status: 500, body: 'No' }))
+  await page.goto('#/settings?q=compress')
+  await expect(page.getByText('Couldn’t search every setting')).toBeVisible()
+  await page.getByLabel('Search settings').fill('log')
+  await expect(page.getByRole('link', { name: /^Server log/ })).toBeVisible()
+  await expect(page.getByText('Couldn’t search every setting')).toBeVisible()
+  await page.getByLabel('Search settings').fill('compress')
+  await page.unroute('**/skServer/settings')
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByRole('link', { name: /^Compress live data/ })).toBeVisible()
+  await page.getByLabel('Search settings').fill('-')
+  await expect(page.getByRole('heading', { name: 'People and devices' })).toBeVisible()
+})
+
 test('records more detail in the server log', async ({ page }) => {
   await page.goto('#/settings/server/log')
   await page.getByRole('link', { name: /^Record more detail/ }).click()

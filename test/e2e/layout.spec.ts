@@ -26,6 +26,7 @@ const PAGES = {
   'a vessel not heard': '#/data/vessels/urn:mrn:imo:mmsi:200000000/navigation',
   'source device': '#/settings/connections/nmea0183-sample-data/devices/II',
   settings: '#/settings',
+  'settings search': '#/settings?q=port',
   boat: '#/settings/boat',
   antennas: '#/settings/antennas',
   users: '#/settings/users',

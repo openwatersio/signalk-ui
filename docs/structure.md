@@ -65,7 +65,9 @@ One search for the whole app: data paths, Settings pages, installed add-ons and 
 - **Wide screens:** a search field in the bar at the top of every page.
 - **Phone:** the main menu as a floating bar of tabs at the bottom, with a round search button beside it, as in iOS apps.
 
-It comes after the rest of the stock UI is covered. It might arrive with Home, as part of an app launcher. That's undecided.
+Settings has a search of its own at the top of its first page. It finds the pages and the single settings on them, and a result leads straight to its setting. The pages below it don't repeat the search. Add-ons' settings aren't in it, and a long add-on form has a search box of its own.
+
+The search for the whole app comes after the rest of the stock UI is covered. It might arrive with Home, as part of an app launcher. That's undecided.
 
 ## Add-ons
 
