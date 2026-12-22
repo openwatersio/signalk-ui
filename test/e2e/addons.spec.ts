@@ -346,3 +346,198 @@ test('still shows the last problem after an add-on has recovered', async ({ page
   await expect(page.getByText(/^Last problem, .*: EADDRINUSE: port 10110 is taken$/)).toBeVisible()
   await expect(page.getByText('Started', { exact: true })).toBeHidden()
 })
+
+/** An add-on of its own in the catalog, with everything the catalog can say about one. */
+const detailed = async (page: Page, detail: object = {}) => {
+  const picture = (color: string) =>
+    `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500"><rect width="800" height="500" fill="${color}"/></svg>`)}`
+  const entry = {
+    name: 'signalk-detailed',
+    version: '2.0.0',
+    isPlugin: true,
+    isWebapp: true,
+    categories: ['AIS', 'Utility'],
+    npmUrl: 'https://www.npmjs.com/package/signalk-detailed',
+    screenshots: [picture('teal'), picture('navy')]
+  }
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    const store = await response.json()
+    await route.fulfill({ response, json: { ...store, available: [...store.available, entry] } })
+  })
+  await page.route('**/skServer/appstore/plugin/signalk-detailed', (route) =>
+    route.fulfill({
+      json: {
+        ...entry,
+        readme: 'It does things.',
+        changelog: '## [v2.0.0](https://example.com/v2)\n\n# Highlights\n\n- Charts the fog',
+        changelogFormat: 'markdown',
+        indicators: {
+          score: 60,
+          checks: [
+            { id: 'compatible', status: 'ok', title: 'Installs successfully', subtitle: 'npm install succeeded' },
+            { id: 'activates', status: 'fail', title: 'Activates', subtitle: 'start() did not complete' },
+            { id: 'plotter-extension', status: 'ok', title: 'Plotter extension', subtitle: 'Registers one or more' }
+          ],
+          rawMetrics: { stars: 12, downloadsPerWeek: 3400 }
+        },
+        pluginCi: {
+          status: 'ok',
+          commit_url: 'https://example.com/commit',
+          workflow_run_url: 'https://example.com/run',
+          tested_at: '2026-03-04T05:06:07Z',
+          jobs: [
+            { platform: 'linux-arm64', node: 24, conclusion: 'success', job_url: 'https://example.com/job/1' },
+            { platform: 'linux-arm64', node: 26, conclusion: 'failure', job_url: 'https://example.com/job/2' },
+            { platform: 'windows', node: 24, conclusion: 'skipped' }
+          ]
+        },
+        ...detail
+      }
+    })
+  )
+  await page.goto('#/addons/signalk-detailed')
+}
+
+test('says what kind of add-on it is, and links to its package', async ({ page }) => {
+  await detailed(page)
+  const details = page.locator('section', { has: page.getByRole('heading', { name: 'Details' }) })
+  await expect(details.getByText('Plugin with an app')).toBeVisible()
+  await expect(details.getByText('AIS, Utility')).toBeVisible()
+  await expect(details.getByRole('link', { name: 'signalk-detailed' })).toHaveAttribute(
+    'href',
+    'https://www.npmjs.com/package/signalk-detailed'
+  )
+  await expect(page.getByText(/what the server last saved/)).toBeHidden()
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+test('says when the details are ones the server saved earlier', async ({ page }) => {
+  await detailed(page, { fromCache: true, storeAvailable: false, fetchedAt: Date.UTC(2026, 0, 2, 12) })
+  await expect(page.getByText(/what the server last saved on January 2, 2026/)).toBeVisible()
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+test('fills the screen with a screenshot, and moves between them', async ({ page }) => {
+  await detailed(page)
+  await page.getByRole('button', { name: 'Screenshot 2 of Detailed' }).click()
+  const viewer = page.getByRole('dialog', { name: 'Screenshots of Detailed' })
+  const first = viewer.getByRole('img', { name: 'Screenshot 1 of Detailed' })
+  const second = viewer.getByRole('img', { name: 'Screenshot 2 of Detailed' })
+  // It opens on the one that was pressed.
+  await expect(second).toBeInViewport()
+  await expect(first).not.toBeInViewport()
+  await viewer.getByRole('button', { name: 'Previous screenshot' }).click()
+  await expect(first).toBeInViewport()
+  await expect(second).not.toBeInViewport()
+  await page.keyboard.press('ArrowRight')
+  await expect(second).toBeInViewport()
+  await page.keyboard.press('Escape')
+  await expect(viewer).toBeHidden()
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+test('shows what changed in each version', async ({ page }) => {
+  await detailed(page)
+  await page.getByRole('link', { name: 'What’s new' }).click()
+  await expect(page.getByRole('heading', { name: 'What’s new' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'v2.0.0' })).toBeVisible()
+  // A heading the author gave their notes isn't taken for the page's title.
+  await expect(page.getByRole('heading', { name: 'Highlights' })).toBeVisible()
+  await expect(page.getByText('Charts the fog')).toBeVisible()
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+test('leaves out What’s new and Checks when the catalog has neither', async ({ page }) => {
+  await detailed(page, {
+    changelog: '2.0.0\n1.0.0',
+    changelogFormat: 'synthesized',
+    indicators: undefined,
+    pluginCi: undefined
+  })
+  await expect(page.getByText('It does things.')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'What’s new' })).toBeHidden()
+  await expect(page.getByRole('link', { name: 'Checks' })).toBeHidden()
+  await page.goto('#/addons/signalk-detailed/changes')
+  await expect(page.getByText('No release notes')).toBeVisible()
+  await page.goto('#/addons/signalk-detailed/checks')
+  await expect(page.getByText('No checks')).toBeVisible()
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+test('still says how the checks went when the details can’t be loaded', async ({ page }) => {
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    const store = await response.json()
+    const checks = ['compatible', 'loads', 'activates'].map((id) => ({ id, status: id === 'loads' ? 'fail' : 'ok' }))
+    const lost = { name: 'signalk-lost', version: '1.0.0', indicators: { checks } }
+    await route.fulfill({ response, json: { ...store, available: [...store.available, lost] } })
+  })
+  await page.route('**/skServer/appstore/plugin/signalk-lost', (route) =>
+    route.fulfill({ status: 404, json: { error: 'Plugin not found' } })
+  )
+  await page.goto('#/addons/signalk-lost')
+  const details = page.locator('section', { has: page.getByRole('heading', { name: 'Details' }) })
+  await expect(details.getByText('Problems found')).toBeVisible()
+  // Nothing to open, so it isn't a link.
+  await expect(page.getByRole('link', { name: /Checks/ })).toBeHidden()
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+test('says so when only the server has looked at an add-on', async ({ page }) => {
+  // What the server sends for a package the registry doesn't know: its own reading, and no test results.
+  const checks = [
+    { id: 'tests-pass', status: 'warn', title: 'Plugin test suite', subtitle: 'Unable to determine', unknown: true },
+    { id: 'documentation', status: 'warn', title: 'Documentation coverage', subtitle: 'README is present but brief' }
+  ]
+  await detailed(page, { indicators: { score: 50, checks, rawMetrics: {} }, pluginCi: undefined })
+  await page.getByRole('link', { name: 'Checks' }).click()
+  await expect(page.getByText(/hasn’t tried Detailed yet/)).toBeVisible()
+  await expect(page.getByText('README is present but brief')).toBeVisible()
+  await expect(page.getByText('Not known')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'The author’s tests' })).toBeHidden()
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+test('waits for the catalog before saying an add-on can’t be found', async ({ page }) => {
+  await detailed(page, { fromCache: true, storeAvailable: false, fetchedAt: Date.UTC(2026, 0, 2, 12) })
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  // Added last, so it runs first and then hands over to the route that adds the add-on.
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    await held
+    await route.fallback()
+  })
+  await page.goto('#/addons/signalk-detailed/checks')
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Checks' })).toBeVisible()
+  await expect(page.getByRole('status', { name: 'Loading' })).toBeVisible()
+  await expect(page.getByText('Can’t find this add-on')).toBeHidden()
+  release()
+  await expect(page.getByText('It didn’t start with its default settings')).toBeVisible()
+  // Saved details say so here too, not only on About.
+  await expect(page.getByText(/what the server last saved on January 2, 2026/)).toBeVisible()
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+test('shows what automatic tests found', async ({ page }) => {
+  await detailed(page)
+  await page.getByRole('link', { name: 'Checks' }).click()
+  await expect(page.getByRole('heading', { name: 'Checks' })).toBeVisible()
+  // Plain words for the checks this UI knows, and the registry's own for the rest.
+  await expect(page.getByText('npm installed it without errors')).toBeVisible()
+  await expect(page.getByText('It didn’t start with its default settings')).toBeVisible()
+  await expect(page.getByText('Registers one or more')).toBeVisible()
+
+  const tests = page.locator('section', { has: page.getByRole('heading', { name: 'The author’s tests' }) })
+  await expect(tests.getByText('March 4, 2026')).toBeVisible()
+  await expect(tests.getByText('Linux on ARM, such as a Raspberry Pi')).toBeVisible()
+  await expect(tests.getByRole('link', { name: 'passed Node 24' })).toHaveAttribute('href', 'https://example.com/job/1')
+  await expect(tests.getByRole('link', { name: 'failed Node 26' })).toBeVisible()
+  await expect(tests.getByText('Node 24, skipped')).toBeVisible()
+
+  const numbers = page.locator('section', { has: page.getByRole('heading', { name: 'In numbers' }) })
+  await expect(numbers.getByText('3,400')).toBeVisible()
+  await expect(numbers.getByText('Open issues')).toBeHidden()
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})

@@ -89,6 +89,25 @@ describe('buildAddons', () => {
     expect(hasProblem(e)).toBe(true)
   })
 
+  it('says what kind of thing it is, from what is installed or what the catalog says', () => {
+    expect(only({ plugins: [plugin('a')] }).kind).toBe('plugin')
+    expect(only({ plugins: [plugin('a', { type: 'wasm' })] })).toMatchObject({ kind: 'plugin', isWasm: true })
+    expect(only({ plugins: [plugin('a')], webapps: [{ name: 'a' }] }).kind).toBe('both')
+    expect(only({ store: store({ available: [entry('a', { isWebapp: true })] }) }).kind).toBe('app')
+    expect(only({ store: store({ available: [entry('a')] }) }).kind).toBeUndefined()
+  })
+
+  it('links to npm only for a package the catalog found there', () => {
+    const npmUrl = 'https://www.npmjs.com/package/a'
+    expect(
+      only({ store: store({ available: [entry('a', { npmUrl, categories: ['AIS', 'Utility'] })] }) })
+    ).toMatchObject({ npm: npmUrl, categories: ['AIS', 'Utility'] })
+    expect(only({ plugins: [plugin('a')] })).toMatchObject({ npm: undefined, categories: [] })
+    // An author can put anything in a package's addresses.
+    const unsafe = entry('a', { npmUrl: 'javascript:alert(1)', githubUrl: 'javascript:alert(2)' })
+    expect(only({ store: store({ available: [unsafe] }) })).toMatchObject({ npm: undefined, website: undefined })
+  })
+
   it('keeps an update the server has turned off apart from ones it offers', () => {
     const updates = [entry('a', { version: '2.0.0', updateDisabled: true })]
     const e = only({ plugins: [plugin('a')], store: store({ updates }) })

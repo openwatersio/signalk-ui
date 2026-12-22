@@ -107,6 +107,8 @@ Every page in the stock UI.
 | Data > BLE Manager | **Settings > Connections**, alongside the other connections |
 | Apps & Plugins > Store, Configuration | **Add-ons**, one landing page in the main menu, only visible to admins |
 | Apps & Plugins > Store: versions | **Choose a version** in an add-on's More menu. The list comes from npm, so it needs the internet |
+| Apps & Plugins > Store: changelog | **What's new** under an add-on's About, when its author has written release notes |
+| Apps & Plugins > Store: indicators | **Checks** under an add-on's About: what the plugin registry found, or what the server can tell from the package when the registry hasn't tried it, the author's test results on each kind of computer, and how much it's used. The composite score is left out |
 | Apps & Plugins > Configuration: default history provider | **Settings > History**. Notifications says when the chosen add-on isn't running. A running add-on that keeps history links there from its own page |
 | Server > Settings: the boat | **Settings > Boat**, with the sensor offsets |
 | Server > Settings: server options | **Settings > Server**, with the technical ones under "Advanced" and explained in plain words |

@@ -47,3 +47,27 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **Where:** the server's unit definitions give the foot conversion the symbol `foot`.
 - **What happens:** depth reads "5.4 foot" where "5.4 ft" is usual. Preset samples read "kn · foot · °F · inHg".
 - **In this UI:** shows the server's symbol as it is.
+
+## An add-on's last release date is the date it was last tested
+
+- **Where:** `src/interfaces/appstore.js`, where the detail of one package is put together. When the plugin registry knows the package, `indicators.rawMetrics.lastReleaseDate` is set from the registry's `last_tested`.
+- **What happens:** the stock UI shows that date as "Last release" on the Indicators tab. The registry tests packages again without a new release, so the date can be later than the newest version's.
+- **Evidence:** found by reading the code of 2.38.2, not yet reproduced.
+- **In this UI:** not shown. An add-on's About gives the date of its newest version from the catalog's `updated`.
+- **Status:** not reported.
+
+## Release notes come from the whole repository
+
+- **Where:** `src/appstore/github-releases.ts`, `parseGithubSlug`. It keeps the owner and repository of a package's GitHub address and drops any folder after them.
+- **What happens:** for a package that lives in a folder of a larger repository, the changelog in its detail is every release of that repository, including releases of other packages.
+- **Evidence:** found by reading the code of 2.38.2, not yet reproduced.
+- **In this UI:** What's new shows them as the add-on's release notes.
+- **Status:** not reported.
+
+## An add-on the registry hasn't tested is reported as failing to install
+
+- **Where:** `src/appstore/registry.ts`, `badgesToIndicators`. A registry entry without `badges_stable` gets an empty set of badges, and the `compatible` check is `fail` whenever that badge is missing.
+- **What happens:** an add-on the registry lists but has no stable results for is shown with "Plugin failed to install", in the list and in its detail.
+- **Evidence:** found by reading the code of 2.38.2, not yet reproduced.
+- **In this UI:** such an add-on shows "Problems found" and a failed Installs check.
+- **Status:** not reported.
