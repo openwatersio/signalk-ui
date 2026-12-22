@@ -2,15 +2,17 @@
 
 A new user interface for [Signal K](https://signalk.org) and everyone aboard. Open the boat's apps, watch its data, answer its notifications, and look after its add-ons and settings, on a phone, a tablet or a helm display. It's a Signal K plugin that runs beside the standard admin UI, and it needs no changes to the server.
 
-## Try it
+## Install
 
-There is no release on npm yet. To try the latest build, run this in your Signal K configuration folder (usually `~/.signalk`) and restart the server:
+In the Signal K admin UI, open the app store, find Signal K UI, install it and restart the server. Or run this in your Signal K configuration folder (usually `~/.signalk`) and restart:
 
 ```sh
-npm install https://pkg.pr.new/signalk-ui@main
+npm install signalk-ui
 ```
 
-It opens at `/ui/`, and becomes the page the server's address opens. See [where it lives](#where-it-lives) to change that. To remove it, run `npm uninstall signalk-ui` in the same folder and restart.
+It opens at `/ui/`, and becomes the page the server's address opens. See [where it lives](#where-it-lives) to change that. To remove it, uninstall it from the app store, or run `npm uninstall signalk-ui` in the same folder, and restart.
+
+To try what's on `main` before it's released, install `https://pkg.pr.new/signalk-ui@main` instead.
 
 ## Features
 

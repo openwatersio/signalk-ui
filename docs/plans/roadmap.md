@@ -9,7 +9,7 @@ One place for everyone aboard to run the boat: captain and crew see how it is do
 
 ## Stages
 
-Nothing is released to npm until it covers most of the stock admin UI: the "must" rows of the [parity table](../research/01-admin-ui.md#parity). Until then, testers install a [preview build](../../CONTRIBUTING.md#previews) or run it from the repository.
+Releases go to npm as the work lands, so people can use what is ready beside the stock admin UI. Anything on `main` can be tried first as a [preview build](../../CONTRIBUTING.md#previews).
 
 | Stage | Delivers | Done when |
 | --- | --- | --- |
@@ -21,7 +21,7 @@ Stages 2 and 3 are outlines. What testers say about each stage shapes the next.
 
 ## Where it stands
 
-Add-ons and most of Settings are built. Data is in progress. Testers install a preview build or run it from the repository, against their own server.
+Add-ons and most of Settings are built. Data is in progress.
 
 ### By area
 
@@ -45,7 +45,7 @@ The stock UI's other Data pages land elsewhere: NMEA Discovery and the BLE Manag
 
 ### Parity
 
-The [parity table](../research/01-admin-ui.md#parity), row by row. Nothing is released to npm until every "must" is done.
+The [parity table](../research/01-admin-ui.md#parity), row by row, with every "must" first.
 
 | Feature | Level | State |
 | --- | --- | --- |
@@ -167,7 +167,7 @@ Bugs found in the server, rather than features it lacks, are in [server-issues.m
 | Decision | Proposal |
 | --- | --- |
 | Name and address | Working name `signalk-ui`, served at `/ui` |
-| When to tell the Signal K maintainers | Before the first npm release, with a preview to try |
+| When to tell the Signal K maintainers | With the first npm release |
 
 ## Research
 
