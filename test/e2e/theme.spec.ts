@@ -53,7 +53,7 @@ test('the boat chooses the colors, until someone turns that off', async ({ page 
     await page.goto('#/data')
     await expect(page.getByRole('link', { name: /^Navigation/ })).toBeVisible()
     await page.goto('#/')
-    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible()
     await page.waitForTimeout(500)
     await report(page, { 'navigation.state': 'moored' })
     await expect(html).toHaveAttribute('data-theme', 'dark')

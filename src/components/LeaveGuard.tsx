@@ -3,6 +3,11 @@ import { useBlocker } from 'react-router'
 import { Confirm } from '@/components/Confirm'
 import type { SAVED } from '@/settings/saved'
 
+let guarding = 0
+
+/** Whether a page has changes that leaving it would lose. For ways out that aren't a change of page, such as signing out. */
+export const hasUnsaved = () => guarding > 0
+
 /** Asks before leaving with unsaved changes, unless the navigation says they were just saved. */
 export function LeaveGuard({ when, children }: { when: boolean; children?: ReactNode }) {
   const blocker = useBlocker(
@@ -16,7 +21,11 @@ export function LeaveGuard({ when, children }: { when: boolean; children?: React
     if (!when) return
     const warn = (event: BeforeUnloadEvent) => event.preventDefault()
     addEventListener('beforeunload', warn)
-    return () => removeEventListener('beforeunload', warn)
+    guarding++
+    return () => {
+      removeEventListener('beforeunload', warn)
+      guarding--
+    }
   }, [when])
   return (
     <Confirm

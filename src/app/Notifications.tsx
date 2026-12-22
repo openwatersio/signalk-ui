@@ -1,16 +1,17 @@
 import { useState, type ReactNode } from 'react'
+import { cn } from 'cn'
 import { Bell, ChevronRight } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/components/ui/popover'
-import type { Extension } from '@/extensions/model'
-import { listNames } from '@/extensions/ExtensionList'
-import { useHistoryProviders } from '@/extensions/useHistoryProviders'
-import { useUpdates } from '@/extensions/useUpdates'
+import type { Addon } from '@/addons/model'
+import { listNames } from '@/addons/AddonList'
+import { useHistoryProviders } from '@/addons/useHistoryProviders'
+import { useUpdates } from '@/addons/useUpdates'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { requestTitle } from '@/pages/AccessRequestsPage'
 import { queries, useLogin } from '@/server/queries'
 import type { AccessRequest } from '@/server/types'
+import { menuIcon, menuItem, useIsBeside } from './navigation'
 import { RestartNeeded, useNeedsRestart } from './Restart'
 
 interface Notification {
@@ -37,7 +38,7 @@ function useNotifications(close: () => void): Notification[] {
       )
     })
   if (available.length)
-    notifications.push({ id: 'updates', content: <UpdatesAvailable extensions={available} onOpen={close} /> })
+    notifications.push({ id: 'updates', content: <UpdatesAvailable addons={available} onOpen={close} /> })
   // One that was uninstalled isn't coming back, so there is nothing to wait for.
   if (history.missing?.isInstalled)
     notifications.push({
@@ -72,14 +73,14 @@ function AccessRequested({ requests, onOpen }: { requests: AccessRequest[]; onOp
   )
 }
 
-function UpdatesAvailable({ extensions, onOpen }: { extensions: Extension[]; onOpen: () => void }) {
-  const count = extensions.length
+function UpdatesAvailable({ addons, onOpen }: { addons: Addon[]; onOpen: () => void }) {
+  const count = addons.length
   return (
     <Item
-      to="/extensions/updates"
+      to="/addons/updates"
       onOpen={onOpen}
-      title={count === 1 ? '1 extension has an update' : `${count} extensions have updates`}
-      line={listNames(extensions)}
+      title={count === 1 ? '1 add-on has an update' : `${count} add-ons have updates`}
+      line={listNames(addons)}
     />
   )
 }
@@ -101,27 +102,42 @@ function Item({ to, onOpen, title, line }: { to: string; onOpen: () => void; tit
   )
 }
 
-/** `beside` is for the main menu, where it opens toward the page. */
-export function Notifications({ beside }: { beside?: boolean }) {
+/** The bell in the main menu. Its list opens beside the menu, or above it on a phone. */
+export function Notifications({ isWide }: { isWide: boolean }) {
   const [isOpen, setIsOpen] = useState(false)
   const notifications = useNotifications(() => setIsOpen(false))
+  const isBeside = useIsBeside()
   const count = notifications.length
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger
         render={
-          <Button
-            variant="raised"
-            size="icon"
-            className="relative"
+          <button
+            type="button"
+            className={menuItem(isWide)}
             aria-label={count ? `Notifications, ${count} waiting` : 'Notifications'}
           />
         }
       >
-        <Bell />
-        {count > 0 && <span className="absolute top-2.5 right-2.5 size-2.5 rounded-full bg-primary ring-2 ring-card" />}
+        <span className="relative flex-none">
+          <Bell className={menuIcon(isWide)} />
+          {count > 0 && (
+            <span
+              className={cn(
+                'absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-primary ring-2 ring-card',
+                isWide && 'lg:hidden'
+              )}
+            />
+          )}
+        </span>
+        <span className="max-w-full truncate">Notifications</span>
+        {count > 0 && isWide && (
+          <span className="ml-auto hidden min-w-6 rounded-full bg-primary px-2 text-center text-sm font-medium text-primary-foreground lg:block">
+            {count}
+          </span>
+        )}
       </PopoverTrigger>
-      <PopoverContent align="end" side={beside ? 'right' : 'bottom'}>
+      <PopoverContent align="end" side={isBeside ? 'right' : 'top'}>
         <PopoverTitle>Notifications</PopoverTitle>
         {count ? (
           <ul className="mt-2 divide-y">

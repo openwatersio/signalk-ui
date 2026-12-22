@@ -12,9 +12,9 @@ import {
 import { Button } from '@/components/ui/button'
 import { Confirm } from '@/components/Confirm'
 import { Spinner } from '@/components/Message'
-import { listNames } from '@/extensions/ExtensionList'
-import type { Extension } from '@/extensions/model'
-import { useExtensions } from '@/extensions/useExtensions'
+import { listNames } from '@/addons/AddonList'
+import type { Addon } from '@/addons/model'
+import { useAddons } from '@/addons/useAddons'
 import { connection } from '@/server/connection'
 import { ServerError } from '@/server/http'
 import { queries, restartServer, useLogin } from '@/server/queries'
@@ -112,11 +112,11 @@ export function RestartProvider({ children }: { children: ReactNode }) {
   )
 }
 
-const isBusy = ({ change }: Extension) => change?.step === 'working' || change?.step === 'waiting'
+const isBusy = ({ change }: Addon) => change?.step === 'working' || change?.step === 'waiting'
 
 /** Waits for other installs, because a restart would cut them off. Not there when Signal K would refuse. */
 export function RestartButton({ onClick, label = 'Restart' }: { onClick?: () => void; label?: string }) {
-  const { changed } = useExtensions()
+  const { changed } = useAddons()
   const { ask } = useRestart()
   const canRestart = useCanRestart()
   if (!canRestart) return null
@@ -140,15 +140,15 @@ export function useCanRestart() {
   return !!login?.authenticationRequired && login.userLevel === 'admin'
 }
 
-const isDone = ({ change }: Extension) => change?.step === 'done'
+const isDone = ({ change }: Addon) => change?.step === 'done'
 export function useNeedsRestart() {
-  const extensions = useExtensions().changed.some(isDone)
-  return useWaiting().length > 0 || extensions
+  const addons = useAddons().changed.some(isDone)
+  return useWaiting().length > 0 || addons
 }
 
 /** What is waiting for a restart, and the button for it. One restart finishes any number of changes. */
 export function RestartNeeded({ onRestart }: { onRestart?: () => void }) {
-  const { changed } = useExtensions()
+  const { changed } = useAddons()
   const busy = changed.filter(isBusy)
   const settings = useWaiting()
   const done = listNames([...changed.filter(isDone), ...settings.map(({ name }) => ({ name }))])
