@@ -24,6 +24,7 @@ import { DataLogsPage } from '@/pages/DataLogsPage'
 import { DebugPage, ServerLogPage } from '@/pages/ServerLogPage'
 import { ServerPage } from '@/pages/ServerPage'
 import { PriorityPage, TimeoutsPage } from '@/pages/DataPages'
+import { PreferencesPage } from '@/pages/PreferencesPage'
 import { SourcePage } from '@/pages/SourcePage'
 import { ConnectionPage, ConnectionsPage } from '@/pages/ConnectionsPage'
 import { DataPage } from '@/pages/DataPage'
@@ -53,6 +54,7 @@ const router = createHashRouter([
       // An error on a page leaves the menu working.
       { index: true, element: <HomePage />, errorElement: <ErrorPage /> },
       { path: 'apps/:id', element: <AppPage />, errorElement: <ErrorPage /> },
+      { path: 'preferences', element: <PreferencesPage />, errorElement: <ErrorPage /> },
       {
         path: 'addons',
         element: <AdminsOnly />,

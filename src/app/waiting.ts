@@ -1,19 +1,81 @@
 import { useSyncExternalStore } from 'react'
 
-/** Settings saved since the last restart that only take effect after one, by name, with when they were saved. */
-let waiting: readonly { name: string; at: number }[] = []
+type Waiting = readonly { name: string; at: number }[]
+
+/** Each notice is kept under its own key, so two tabs saving different ones at once can't overwrite each other. */
+const PREFIX = 'signalk-ui.waiting.'
+
+/** Undefined when the browser won't say. */
+function readSaved(): Waiting | undefined {
+  try {
+    const saved: { name: string; at: number }[] = []
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i)
+      const at = Number(key?.startsWith(PREFIX) && localStorage.getItem(key))
+      if (key?.startsWith(PREFIX) && at) saved.push({ name: key.slice(PREFIX.length), at })
+    }
+    return saved.sort((a, b) => a.at - b.at)
+  } catch {
+    return undefined
+  }
+}
+
+/** Notices the browser wouldn't store, kept here until the page closes. */
+const unsaved = new Map<string, number>()
+
+function save(name: string, at: number) {
+  try {
+    localStorage.setItem(PREFIX + name, String(at))
+    unsaved.delete(name)
+  } catch {
+    unsaved.set(name, at)
+  }
+}
+
+/** Forgets one, unless another tab has saved it again since. */
+function forget({ name, at }: { name: string; at: number }) {
+  unsaved.delete(name)
+  try {
+    if (localStorage.getItem(PREFIX + name) === String(at)) localStorage.removeItem(PREFIX + name)
+  } catch {
+    // Nothing was stored.
+  }
+}
+
+/** What is stored, with what couldn't be. */
+function current(): Waiting | undefined {
+  const saved = readSaved()
+  if (!saved) return undefined
+  const stored = new Set(saved.map((w) => w.name))
+  return [...saved, ...[...unsaved].filter(([name]) => !stored.has(name)).map(([name, at]) => ({ name, at }))]
+}
+
+/**
+ * Settings saved since the last restart that only take effect after one, by name, with when they were saved. Kept
+ * through a reload: the first uptime after connecting drops any saved before Signal K last started.
+ */
+let waiting: Waiting = readSaved() ?? []
 const watchers = new Set<() => void>()
 const watchWaiting = (notify: () => void) => {
   watchers.add(notify)
   return () => watchers.delete(notify)
 }
-function setWaiting(next: readonly { name: string; at: number }[]) {
-  waiting = next
+const notifyAll = () => {
   for (const notify of watchers) notify()
 }
+// Another tab saving or restarting changes the same notice.
+window.addEventListener('storage', (event) => {
+  if (event.key !== null && !event.key.startsWith(PREFIX)) return
+  waiting = current() ?? waiting
+  notifyAll()
+})
 /** Call after saving something that only takes effect when Signal K restarts, such as "Server settings". */
-export const needsRestartFor = (name: string) =>
-  setWaiting([...waiting.filter((w) => w.name !== name), { name, at: Date.now() }])
+export function needsRestartFor(name: string) {
+  const at = Date.now()
+  save(name, at)
+  waiting = [...(current() ?? waiting).filter((w) => w.name !== name), { name, at }]
+  notifyAll()
+}
 let lastUptime: number | undefined
 /** The next uptime is the first since the page connected, or connected again. */
 let isFresh = true
@@ -32,6 +94,10 @@ export function sawUptime(uptime: number, now = Date.now()) {
   lastUptime = uptime
   if (!restarted) return
   const started = now - uptime * 1000
-  if (waiting.some((w) => w.at < started)) setWaiting(waiting.filter((w) => w.at >= started))
+  const old = waiting.filter((w) => w.at < started)
+  if (!old.length) return
+  for (const w of old) forget(w)
+  waiting = waiting.filter((w) => w.at >= started)
+  notifyAll()
 }
 export const useWaiting = () => useSyncExternalStore(watchWaiting, () => waiting)

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { cn } from 'cn'
-import { CircleHelp, Image, LogIn, LogOut, MonitorCog, User } from 'lucide-react'
+import { CircleHelp, Image, LogIn, LogOut, MonitorCog, SlidersHorizontal, User } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
 import { Confirm } from '@/components/Confirm'
 import { hasUnsaved } from '@/components/LeaveGuard'
@@ -92,6 +92,9 @@ export function AccountMenu({ isWide }: { isWide: boolean }) {
               <SETTINGS.icon /> {SETTINGS.label}
             </DropdownMenuItem>
           )}
+          <DropdownMenuItem render={<Link to="/preferences" />}>
+            <SlidersHorizontal /> Preferences
+          </DropdownMenuItem>
           <DropdownMenuItem render={<a href="/documentation/" target="_blank" rel="noreferrer" />}>
             <CircleHelp /> Help
           </DropdownMenuItem>

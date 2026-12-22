@@ -1,0 +1,56 @@
+# Server issues
+
+Problems in Signal K server that this UI runs into, each with where it is, how it shows, what the UI does about it, and whether a fix is upstream yet. Each one is meant to become an issue or pull request on [SignalK/signalk-server](https://github.com/SignalK/signalk-server). Features the server lacks are in [PLAN.md](PLAN.md#server-changes-to-propose-later).
+
+## Display units stick in the REST tree
+
+- **Where:** `src/interfaces/rest.js`, `enhanceTreeMetadata`. It came in with [#2436](https://github.com/SignalK/signalk-server/pull/2436) in v2.25.0. [#2580](https://github.com/SignalK/signalk-server/pull/2580) in v2.26.0 cloned each `meta` but still assigned the clone back.
+- **What happens:** on a server without ACLs, `GET /signalk/v1/api/vessels/self`, or any part of the tree under it, resolves display units on the live data model and writes them back. The resolved `targetUnit` then reads as a path-specific override. Until a restart, REST ignores a change of the boat's preset and every user's own.
+- **Evidence:** a test on a clean server: no override, then one GET, then `{targetUnit: "m"}` on every path.
+- **In this UI:** Data takes display units from the live connection, so it isn't affected. Its tree request still pins units for other apps that read REST.
+- **Status:** fixed by [#3475](https://github.com/SignalK/signalk-server/pull/3475), which is open.
+
+## The root and vessels listings resolve units with the wrong path
+
+- **Where:** `src/interfaces/rest.js`, `sendResult`. For `GET /signalk/v1/api/` and `GET /signalk/v1/api/vessels`, the path passed to unit resolution keeps the `vessels.<id>` prefix.
+- **What happens:** the lookup of each path's listed category misses, so units fall back to the unit's primary category. Depth comes out in the distance unit, which is nautical miles under the default preset. Contexts other than vessels (aircraft, atons, sar, shore) are never resolved.
+- **Evidence:** found by reading the code, not yet reproduced.
+- **In this UI:** not reached. Data reads `/vessels/self`.
+
+## Some metadata endpoints serve units resolved for someone else
+
+- **Where:** `src/interfaces/rest.js`, the `…/meta/<field>` branch and the snapshot handler.
+- **What happens:** `GET …/meta/displayUnits` returns the stored field as it is. After a metadata PUT that holds the resolution made at PUT time, for the user who saved it, with its `override` field, whatever preset the reader has. The snapshot endpoint returns metadata without resolving it at all.
+- **Evidence:** found by reading the code, not yet reproduced.
+- **In this UI:** not used. Value settings read `…/meta`, which resolves for the reader.
+
+## A metadata save sends one user's units to everyone
+
+- **What happens:** see [#2998](https://github.com/SignalK/signalk-server/issues/2998). The meta delta from a metadata PUT carries the saving user's resolved display units to every client.
+- **In this UI:** saving a value's settings can briefly show other people the saver's units, until their connection's next units update.
+- **Status:** open upstream.
+
+## The boat's unit preset can only be saved as a whole file
+
+- **Where:** `PUT /signalk/v1/unitpreferences/config` replaces `config.json`. There is no field update or patch, unlike application data.
+- **What happens:** a client has to read the file, change the preset and write it all back. Two admins saving at once lose whichever change lands first, along with anything else in the file.
+- **In this UI:** it reads and writes back, and stops if the read fails. Each person's own preset is saved as a JSON Patch on application data, which the server applies under a file lock.
+
+## Only the REST tree says which source is in use
+
+- **Where:** the stream (`sourcePolicy=preferred` or `all`) and `/skServer/livePreferredSources`.
+- **What happens:** a delta doesn't say whether its source is the one the server prefers. `livePreferredSources` does, but it is admin-only and empty without priorities. For everyone else the REST tree's `$source` is the only answer, and reading the tree sets off the sticking units above.
+- **In this UI:** Data still loads the tree for values and sources.
+
+## The symbol for feet is "foot"
+
+- **Where:** the server's unit definitions give the foot conversion the symbol `foot`.
+- **What happens:** depth reads "5.4 foot" where "5.4 ft" is usual. Preset samples read "kn · foot · °F · inHg".
+- **In this UI:** shows the server's symbol as it is.
+
+## Application data keeps only objects
+
+- **Where:** `POST /signalk/v1/applicationData/<scope>/<app>/<version>/<path>`.
+- **What happens:** a body that is a bare string or number is answered as saved and stored as `{}`.
+- **Evidence:** reproduced on a dev server by saving a string to a path and reading it back.
+- **In this UI:** the Home background is saved as an object, `{ "kind": "auto" }`, where a string would do.
