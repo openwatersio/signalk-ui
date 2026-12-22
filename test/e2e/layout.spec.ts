@@ -23,6 +23,7 @@ const PAGES = {
   'data from one source': '#/data/navigation?q=speed&source=nmea0183-sample-data.II',
   'source device': '#/settings/connections/nmea0183-sample-data/devices/II',
   settings: '#/settings',
+  'settings search': '#/settings?q=port',
   boat: '#/settings/boat',
   antennas: '#/settings/antennas',
   users: '#/settings/users',
