@@ -237,6 +237,11 @@ body,
     height: 100vh;
   }
 }
+
+/* The document never scrolls, only parts of it do. Without this, iOS drags the whole UI along with a swipe that starts on the menu. Vertical only, since browsers use a sideways swipe to go back. */
+html {
+  overscroll-behavior-y: none;
+}
 body {
   -webkit-font-smoothing: antialiased;
 }
