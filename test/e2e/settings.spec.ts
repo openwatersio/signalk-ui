@@ -90,7 +90,7 @@ test('lets in a device that asks, from Notifications', async ({ page, playwright
   expect(asked.status()).toBe(202)
 
   await page.goto('#/settings')
-  await page.getByRole('button', { name: /^Notifications, \d+ waiting/ }).click()
+  await page.getByRole('link', { name: /^Notifications, \d+ waiting/ }).click()
   await page.getByRole('link', { name: /asking for access/ }).click()
   const card = page.getByRole('group', { name: 'Helm display' })
   await card.getByRole('combobox', { name: 'Permission' }).click()
@@ -98,7 +98,10 @@ test('lets in a device that asks, from Notifications', async ({ page, playwright
   await card.getByRole('button', { name: 'Let in' }).click()
   await expect(page.getByText('Nobody is waiting')).toBeVisible()
 
+  // Back leads to where it was opened from.
   await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page.getByRole('heading', { name: 'Notifications', level: 1 })).toBeVisible()
+  await page.goto('#/settings')
   await page.getByRole('link', { name: /^Devices/ }).click()
   await expect(page.getByRole('link', { name: /^Helm display\s*Read and write · Never expires/ })).toBeVisible()
   await device.dispose()
@@ -113,7 +116,7 @@ test('saves server options, which then wait for a restart', async ({ page }) => 
   await expect(page.getByText('Saved. Restart Signal K to use them.')).toBeVisible()
   const settings = await (await page.request.get('/skServer/settings')).json()
   expect(settings).toMatchObject({ pruneContextsMinutes: 90, options: { mdns: true } })
-  await page.getByRole('button', { name: /^Notifications, \d+ waiting/ }).click()
+  await page.getByRole('link', { name: /^Notifications, \d+ waiting/ }).click()
   await expect(page.getByText('Server options')).toBeVisible()
 })
 
@@ -253,9 +256,8 @@ test('chooses which add-on answers for history, and says when the chosen one is 
   await page.goto('#/settings')
   await page.getByRole('link', { name: /^History/ }).click()
   await expect(page.getByText(/isn’t running, so two is answering for now/)).toBeVisible()
-  await page.getByRole('button', { name: /^Notifications, \d waiting/ }).click()
-  await expect(page.getByRole('link', { name: /isn’t keeping history/ })).toBeVisible()
-  await page.keyboard.press('Escape')
+  await page.getByRole('link', { name: /^Notifications, \d waiting/ }).click()
+  await page.getByRole('link', { name: /isn’t keeping history/ }).click()
 
   // One that was uninstalled can't be turned back on, so nothing waits on it.
   configuredId = 'gone'

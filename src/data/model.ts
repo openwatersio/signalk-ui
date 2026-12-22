@@ -99,7 +99,7 @@ interface Delta {
 }
 
 /** The `$source` the server would give an update that names its source the older way. */
-const sourceOf = (u: NonNullable<Delta['updates']>[number]) =>
+export const sourceOf = (u: Pick<NonNullable<Delta['updates']>[number], '$source' | 'source'>) =>
   u.$source ?? [u.source?.label, u.source?.src ?? u.source?.talker].filter(Boolean).join('.')
 
 /**
@@ -149,7 +149,7 @@ const GROUPS: Record<string, string> = {
   communication: 'Communication',
   design: 'Boat',
   sensors: 'Sensors',
-  notifications: 'Alerts',
+  notifications: 'Notifications',
   providers: 'Connections'
 }
 

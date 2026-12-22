@@ -102,6 +102,7 @@ To release, publish a GitHub release from the tip of `main` with a tag like `v1.
 | [src/pages](src/pages)                       | One file for each page                                                                                          |
 | [src/home](src/home)                         | The apps on Home                                                                                                |
 | [src/addons](src/addons)                     | What an add-on is, plus search and categories                                                                   |
+| [src/notifications](src/notifications)       | What a notification is, and the parts that show and answer one                                                  |
 | [src/settings](src/settings)                 | The form made from a plugin's settings                                                                          |
 | [src/panel](src/panel)                       | The frame for plugins that bring their own settings screen                                                      |
 | [src/server](src/server)                     | The only code that talks to Signal K                                                                            |

@@ -47,3 +47,10 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **Where:** the server's unit definitions give the foot conversion the symbol `foot`.
 - **What happens:** depth reads "5.4 foot" where "5.4 ft" is usual. Preset samples read "kn · foot · °F · inHg".
 - **In this UI:** shows the server's symbol as it is.
+
+## Removing a value's limits leaves its notification going
+
+- **Where:** `src/zones.ts`. It ends a value's notification when its `zones` are set to `null` or to an empty list. A `DELETE` of `…/meta/zones` reaches it as neither.
+- **What happens:** a value past a limit has a notification. Remove the limits with `DELETE /signalk/v1/api/vessels/self/<path>/meta/zones` and the notification stays, at its last level, until the server restarts or limits are set again.
+- **Evidence:** reproduced on 2.38.2. After the `DELETE`, `GET /signalk/v2/api/notifications` still lists it and no delta arrives. A `PUT` of `[]` sends `state: normal` at once.
+- **In this UI:** removing a value's last limit sets an empty list first, then removes it.

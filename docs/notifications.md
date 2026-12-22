@@ -1,0 +1,294 @@
+# Notifications
+
+A proposal for how this UI tells people that something needs them, from a low tank to a dragging anchor. Stage 1 is built, and the rest is a proposal. The evidence is in [research/06-notifications.md](research/06-notifications.md), where the Notifications list sits is in [structure.md](structure.md), and how it looks is in [look.md](look.md).
+
+## The problem
+
+- **Notifications in today's apps are loud and sudden.** That suits a dragging anchor. It doesn't suit most of what a boat reports.
+- **Sound has two settings: off, and a loop.** No app has a volume, a soft start, or a step between a silent badge and a siren.
+- **Nothing uses time.** A notification is as loud in its first second as after ten minutes, whether or not anyone has seen it.
+- **Every app builds its own.** Freeboard-SK, KIP, Skip and five others each have a list, a badge and a sound. Two of them open at once both sound, and each has its own mute.
+- **The stock UI has nothing.** Its only view of a notification is a row in the Data Browser ([#1263](https://github.com/SignalK/signalk-server/issues/1263)).
+
+## Goals
+
+1. **Calm by default.** Most notifications start as something you can see, and get louder only when nobody answers or things get worse.
+2. **Never quiet when it matters.** A man overboard, a fire or a dragging anchor is immediate, everywhere, with no steps to climb.
+3. **One answer for the whole boat.** Acknowledge on a phone and the helm display stops too.
+4. **One notification system an add-on can rely on** in place of building its own.
+5. **The same on every client.** A browser tab, the installed web app and a native app agree on what a notification is and how urgent it has become.
+
+## Two rules
+
+1. **It works on the Signal K server people run today.** The design looks further ahead than that, and says which parts wait for the server.
+2. **Signal K holds every fact about a notification.** This UI adds no store of its own. What the server can't hold today is a change to propose to the server, not something to keep beside it.
+
+The second rule is what lets other clients join in. An add-on, the installed web app and a native app all read the same notifications from the same place, and none of them needs this UI's plugin to understand them.
+
+## Three separate things
+
+Today's apps treat these as one. Keeping them apart is what makes room for escalation.
+
+| | Question | Where it comes from |
+| --- | --- | --- |
+| **Priority** | How serious is it? | Whatever raised the notification. Signal K's `state` |
+| **Status** | Has anyone answered? | The crew. Signal K's silenced and acknowledged |
+| **Attention** | How hard are we trying to reach someone? | Worked out from the other two and the time |
+
+Attention is never stored. Every client works it out from the same three facts, so they agree without talking to each other.
+
+### Priority
+
+Four, with Signal K's names.
+
+| Priority | Signal K state | Means | Example |
+| --- | --- | --- | --- |
+| **Alert** | alert | Worth knowing | Fresh water under a quarter |
+| **Warning** | warn | Needs attention soon | Battery at 20% |
+| **Alarm** | alarm | Needs action now | Shallow water, anchor dragging |
+| **Emergency** | emergency | Danger to life or the boat | Man overboard, fire, flooding |
+
+## The ladder
+
+Five levels of attention. Each notification starts on one, and climbs while nobody answers.
+
+| Level | Means |
+| --- | --- |
+| **1. Listed** | There for whoever looks |
+| **2. Shown** | Put in front of whoever is at a screen, once, gently |
+| **3. Asking** | Asking again, more often |
+| **4. Sounding** | An alarm on everything that can make sound |
+| **5. Reaching out** | Everything aboard, and people who aren't |
+
+### Where each priority starts
+
+The times are starting points, to be tuned on a boat.
+
+| Priority | Starts at | Climbs while unanswered | Stops at |
+| --- | --- | --- | --- |
+| **Alert** | Listed | Never by time alone | Listed |
+| **Warning** | Shown | Asking after 1 minute, Sounding after 5 | Sounding |
+| **Alarm** | Sounding | Reaching out after 1 minute | Reaching out |
+| **Emergency** | Reaching out | | |
+
+The five minutes come from IMO's rule for ship bridges, where a warning nobody acknowledges repeats or becomes an alarm within five minutes. The proposed Alerts API uses 300 seconds too.
+
+A notification whose level has sound turned off in the value's settings stops at Listed. That is how an admin says "never make a sound for this one" today, and it's a setting Signal K already holds.
+
+### What stops the climb
+
+- **Someone silences or acknowledges it**, on any device.
+- **The condition ends.**
+
+### What makes it jump
+
+- **The priority rises.** Signal K clears silence and acknowledge when a warning becomes an alarm, so it starts again from Sounding.
+- **Time is short.** When the value is heading for its alarm limit and will get there before the ladder would, the notification starts higher. Depth at 4 m and steady is an alert. Depth at 4 m and shoaling to the limit in 40 seconds is an alarm. Each client works this out from the live value.
+- **It's an emergency.** No steps.
+
+### The clock
+
+The climb is timed from when the notification was raised. Signal K says so reliably for some notifications and not others.
+
+| Notification from | When it was raised |
+| --- | --- |
+| A limit on a value | Known. The server reports a limit's notification once, when the value crosses |
+| The Notifications API, with a created time | Known. Every emergency raised through it has one |
+| A source that repeats its notification, such as NMEA 2000 or an anchor alarm | Not known. Each repeat carries a new time |
+
+For the last kind, a device counts from when it first saw the notification. One that was connected when the notification was raised is exact. One that wakes later starts the clock late and climbs late. A created time on every notification is the first thing to ask of the server.
+
+## What each client does
+
+A level means the same thing everywhere. What it looks and sounds like depends on what the client can do.
+
+| Level | In a browser | Installed web app | Native app |
+| --- | --- | --- | --- |
+| **Listed** | In Notifications, a count on the bell, color on the value | The same, and a count on its icon | A quiet notification |
+| **Shown** | A banner along one edge of every page, and one soft chime | The same, and a notification when it isn't in front | A notification |
+| **Asking** | The banner stays, and the chime repeats, closer together | The same | A notification that breaks through Focus |
+| **Sounding** | The banner grows to hold the notification's actions, with an alarm sound that builds | The same while it's open | A critical alert, with sound in the background |
+| **Reaching out** | It takes over the screen | The same | The same, repeated |
+
+A browser tab only does any of this while it's open and awake. Reaching a device that is asleep is covered in [Asleep and away](#asleep-and-away).
+
+## Answering
+
+Two answers, and both mean what Signal K means by them.
+
+| Action | What it does | Ends |
+| --- | --- | --- |
+| **Silence** | Stops the sound. The notification stays where it is, still unanswered | When the priority rises |
+| **Acknowledge** | "I've seen it." Sound and motion stop, and the notification stays listed while the condition lasts | When the priority rises |
+
+- **Shared.** Signal K sends an answer to every client, so one device answers for all.
+- **One at a time.** Acknowledge is per notification, since one that covers everything hides the notification that arrived a moment before the tap. Silence can cover everything.
+- **An emergency can't be silenced**, only acknowledged. That is Signal K's rule.
+- **Quiet this device** is separate and local: it stops sound on the device in your hand for a few minutes and tells nobody else. It's what someone who is signed out, or can't write to the server, gets in place of Silence, and the notification says it's only quiet there.
+
+## Fewer notifications
+
+Softer sound doesn't fix a notification that shouldn't have fired.
+
+| Tool | What it does | Today |
+| --- | --- | --- |
+| **One situation, one notification** | Two sources reporting the same low battery show as one notification, with both sources inside it | Each client is to group them. This one lists one for each source |
+| **Settling in** | After a device reconnects, notifications it has already sounded don't sound again | Each client remembers until its page reloads |
+| **Wait** | The value has to stay past the limit for a set time. A tank that sloshes raises nothing | Merged in the server, not released. The limit editor offers it only when the server has it |
+| **Margin** | The value has to come back past the limit by some amount before the notification ends | Needs the server |
+| **Lost data** | A value with a limit that stops arriving is a warning of its own, so a dead sensor doesn't look like safe water | Needs the server |
+
+## Sound
+
+- **Urgency comes from the pattern.** Two slow notes for a warning, three quicker ones for an alarm, a continuous pattern for an emergency. Pitch, speed and rhythm carry it, so nothing needs full volume to be understood.
+- **No sudden starts.** Every sound fades in. An alarm starts at a moderate level and reaches full over several seconds. An emergency fades in over a fraction of a second, enough to take the edge off without costing time.
+- **Able to wake someone.** The alarm and emergency sounds are low and rich in harmonics. In the one study found, a tone like that woke far more sleepers than a high beep.
+- **One notification sounds at a time**, the most urgent unanswered one.
+- **Each device has a volume**, a switch for whether it makes sound at all, and a test button. These are the device's own settings and stay on it.
+- **Made in the browser**, not played from a file, so a phone doesn't show a media player for it.
+- **A device that can't play sound says so**, with one touch to fix it. A browser won't play sound until someone has touched the page.
+
+## On screen
+
+- **The bell is for everyone.** It takes the color of the most urgent unanswered notification, with a count beside it where there's room.
+- **The banner belongs to the shell.** It sits over any open app, at an edge, and doesn't take focus or block touches below it. Past three notifications, the rest collapse into "and 4 more".
+- **The value shows it too.** In Data, and later in widgets, a value with a notification takes its color and an icon.
+- **Taking over the screen is for emergencies and alarms nobody answered.** It has the message, the time and two or three large actions.
+- **A notification links to where it's dealt with:** the value in Data, the chart for an anchor or a nearby vessel, the add-on that raised it.
+- **At night**, nothing flashes the whole screen. A notification is told apart by shape, position and motion as well as color, because a red notification disappears in a red theme.
+
+### The list
+
+Notifications is a page of its own, which the bell in the main menu opens. It has an address, so a banner or a phone's notification can lead straight to it, and Back returns to where you were. It has two sections.
+
+| Section | Holds | Who sees it |
+| --- | --- | --- |
+| **Boat** | Data notifications, most urgent first | Everyone |
+| **Signal K** | Updates, access requests, restarts, add-on errors | Admins |
+
+Everything under Signal K is Listed and stays there. An update never chimes. This is a proposed answer to the open question in [structure.md](structure.md#open-questions) about how a dragging anchor and an available update share one place.
+
+A device also lists the notifications that ended since it opened the page, so one that came and went isn't missed. A lasting history needs the server.
+
+## Asleep and away
+
+A ladder worked out by each client only climbs where a client is awake. Three things reach past that.
+
+| Route | How | Needs |
+| --- | --- | --- |
+| **A wired sounder** | The plugin turns on a switch the admin picked while an alarm or emergency is unanswered, and turns it off when someone answers | Nothing new. The plugin reads Signal K each time and remembers nothing |
+| **The native app** | A critical alert sounds through silent mode and Focus | Push, below |
+| **The installed web app** | A notification, with the phone's own sound | Push, below |
+
+**Push** needs something on the boat to know which phones to send to. Signal K has no place for that today, and it's the one thing here that can't be done within the second rule. The proposal is to leave it for last, and until the server has a place for it, to hand off-boat delivery to an add-on that already does it, such as Alert Center or ntfy.
+
+Who is aboard changes what's right: under way, at anchor overnight and nobody aboard are three different cases. Signal K has a place for whether the boat is under way, anchored or moored, which an add-on or the crew sets. Using it, for instance to hold alerts and warnings until morning at anchor, comes after everything else here.
+
+## Add-ons
+
+This section is a plan for later. Nothing in it is built until this UI's own notifications work well.
+
+### Raising a notification
+
+Unchanged. An add-on raises a notification the way it does today, and says honestly how serious it is. The ladder decides how loud.
+
+### Showing notifications
+
+A small library gives an add-on what this UI uses itself:
+
+- the active notifications, with their priority, status and attention level
+- the notification for a given value, for coloring a gauge
+- silence and acknowledge
+- whether something else on the page already has the sound
+
+It reads Signal K's own Notifications API and nothing of ours, so an add-on can use it whether or not this UI is installed.
+
+- **Inside this UI**, an add-on's page learns that the shell has the banner, the list and the sound, and stays quiet.
+- **On its own**, such as a mast display showing only KIP, the same library draws the banner, the list and the sound as a web component. A web component works in any framework, including the Angular that KIP, Skip and Freeboard-SK use.
+
+A native app follows the same ladder from the same facts. The ladder is written down as a short specification with test cases, so two implementations can be checked against each other.
+
+### Adding to notifications
+
+An add-on can attach to notifications of a kind:
+
+- **Actions.** Freeboard-SK's Next point and Stop on arrival, End MOB, Locate.
+- **A place to open.** "Show on chart" on an anchor alarm opens Freeboard-SK there, and a marker on the chart can open the notification.
+
+How an add-on declares these is open. It should follow whatever comes of Skip's widget format ([skip#744](https://github.com/halos-org/skip/issues/744)) and Plotter Extensions ([#2773](https://github.com/SignalK/signalk-server/pull/2773)).
+
+### What it has to match
+
+For an add-on to rely on this, it has to do what theirs does today.
+
+| Today | Needed here |
+| --- | --- |
+| Freeboard-SK draws notifications on the chart and gives them actions | Positions and details on every notification, links both ways, and actions from add-ons |
+| Freeboard-SK raises man overboard, and shows it when the server can't be reached | Raising an emergency from the shell on every page, with the same fallback |
+| KIP and Skip color gauges by notification | The notification for a value, live |
+| KIP and Skip can mute each level | Sound for each level is already a setting on the value. Each device has its own volume and switch |
+| Skip holds notifications steady through a reconnect | Settling in |
+| All of them run on their own too | The web component |
+
+## How it's built
+
+- **Notifications come from the Notifications API** (server 2.28 and later), and silence and acknowledge go back through it. Apps that already use it stay in step.
+- **The ladder is a function**: priority, status, when it was raised and the time now go in, and a level comes out. It holds nothing, so it can run in a browser, a native app or the plugin and give the same answer.
+- **The plugin remembers nothing about notifications.** Its one job here is the wired sounder.
+- **Nothing rewrites a notification.** Plugins that edit `method` or `state` leave the server's own status out of step.
+- **Preferences live where Signal K keeps them.** A device's volume stays on the device. Anything a person sets for themselves goes in their application data on the server, beside their Home layout.
+- **One module reads notifications**, so the proposed Alerts API ([PR 3439](https://github.com/SignalK/signalk-server/pull/3439)) can feed the same list when it lands. Both sources will exist for a long time, because limits, NMEA 2000 and existing plugins keep raising notifications.
+
+## Stages
+
+| Stage | Delivers | State |
+| --- | --- | --- |
+| **1. See them** | The Notifications page with the boat's notifications for everyone, the bell showing the most urgent, a mark on values in Data and on the levels that lead to them, the notification on its value's page, acknowledge and silence. No sound | Built |
+| **2. The ladder** | The banner, sound with a volume for each device, the climb, settling in, and what ended since the page opened | Not started |
+| **3. Asleep and away** | The wired sounder, then notifications from the installed web app and the native app | Not started |
+| **Later** | Raising man overboard from the shell, and the library, web component, actions and links for add-ons | Not started |
+
+Stage 1 covers the "Notifications and alarms" row of the [parity table](research/01-admin-ui.md#parity).
+
+## What needs the server
+
+Each of these is part of the design and can't be built under the second rule. Until the server has it, the UI goes without. In the order the design needs them:
+
+| Change | What it allows | In the proposed Alerts API |
+| --- | --- | --- |
+| **A created time on every notification** | A device that wakes late climbs on time | Yes |
+| **Silence that ends** | Silence comes back after 2 minutes, or 30 seconds for an emergency | Yes |
+| **Answers kept across a restart** | A restart at anchor doesn't sound everything again | Yes |
+| **History, with who answered** | A list of what happened overnight, and how often each notification fires | Yes |
+| **A wait, released** | Limits that ignore a brief dip | Merged separately ([#3367](https://github.com/SignalK/signalk-server/pull/3367)) |
+| **A margin on limits** | A value hovering at a limit gives one notification | No |
+| **A notification for lost data** | A dead depth sounder is a warning | Close: it marks a notification whose source went quiet |
+| **Snooze** | Hide a notification for an hour, 8 hours, or until it's next back to normal, visibly | No |
+| **Ladder settings for each notification** | An admin changes where one notification starts and how fast it climbs | No |
+| **Silence for people who can't write** | A display that isn't signed in can stop a siren ([#2528](https://github.com/SignalK/signalk-server/issues/2528)) | Not checked |
+| **Where to send push** | Reaching a phone that is asleep or ashore | No |
+| **Today's notifications in the Alerts API** | Limits, NMEA 2000 and existing plugins get everything above | No. It leaves them in `notifications.*` |
+
+Most of the list is in the Alerts API, for notifications raised through it. The last row matters most: without it, the notifications a boat has today get none of the rest.
+
+## Limits
+
+- **A late device climbs late** for notifications from sources that repeat, as in [The clock](#the-clock).
+- **Silence doesn't come back.** Until the server times it, a silenced warning stays quiet until someone looks or it becomes an alarm.
+- **A restart forgets every answer.** Notifications that were acknowledged sound again on every device.
+- **A browser can't be relied on to wake anyone.** A sleeping tablet or a phone on silent plays nothing. The wired sounder is the dependable route until push exists.
+- **A sound that grows over seconds is untested.** The evidence for fading in covers fractions of a second. Whether a slow rise wakes a sleeping crew as fast as a sudden one has to be tried on a boat before it's the default for alarms.
+- **An acknowledge doesn't reach NMEA 2000 devices.** The chart plotter that raised a notification keeps sounding. The Alarm Silencer plugin sends it back today.
+- **With the server's notification handling turned off**, notifications carry nothing to answer with, so they are listed without Acknowledge or Silence. Saying so, with a link to the setting, is still to do.
+
+## Open decisions
+
+| Decision | Proposal |
+| --- | --- |
+| Where the ladder's times are set | Fixed to begin with. Later, one set for the boat in application data, the way unit preferences are kept |
+| What a late device does when it can't tell how old a notification is | Count from when it first saw it. The other choice, assuming it's old, makes a tablet sound the moment it wakes |
+| Whether an alarm starts at full volume or builds | Build over about 10 seconds, and test it against a sudden start |
+| Phones off the boat | Hand over to an add-on that already delivers, before asking the server for a place to keep phones |
+| The oldest server supported | 2.28, the first with silence and acknowledge |
+| When to raise the server changes | With the design for stage 2, on the Alerts API pull request, while its shape is still open |
+| When to show Hat Labs, KIP and Freeboard-SK | Before the library's shape is fixed, which is after stage 3 |

@@ -259,6 +259,12 @@ export function useIsAdmin() {
   return !!login && (!login.authenticationRequired || login.userLevel === 'admin')
 }
 
+/** Whether the server lets this person change anything on the boat, such as answering a notification. */
+export function useCanWrite() {
+  const { data: login } = useLogin()
+  return !!login && (!login.authenticationRequired || login.userLevel === 'admin' || login.userLevel === 'readwrite')
+}
+
 /**
  * A query the server answers for admins alone, such as add-ons, connections and the names given to sources. Anyone
  * else gets no data and makes no request, so pages they can open fall back to what the boat's data says.
@@ -469,6 +475,13 @@ export const useSetDebug = () =>
 export const useRememberDebug = () =>
   useMutation({
     mutationFn: (value: boolean) => request('/skServer/rememberDebug', { method: 'POST', body: { value } })
+  })
+
+/** Silences or acknowledges a notification for every device. The change comes back through the connection. */
+export const useAnswerNotification = () =>
+  useMutation({
+    mutationFn: ({ id, answer }: { id: string; answer: 'silence' | 'acknowledge' }) =>
+      request(`/signalk/v2/api/notifications/${encodeURIComponent(id)}/${answer}`, { method: 'POST' })
   })
 
 export const useClearLog = () => useMutation({ mutationFn: () => request('/skServer/log', { method: 'DELETE' }) })

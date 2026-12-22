@@ -47,6 +47,7 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-warning: var(--warning);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -84,6 +85,7 @@
   --primary: #003399;
   --primary-foreground: #ffffff;
   --destructive: #c2331f;
+  --warning: #9a5a00;
   --logo-ink: #003399;
   --logo-sail: #ffcc00;
 }
@@ -102,6 +104,7 @@
   --logo-ink: #2a4bcc;
   --logo-sail: #d1ad45;
   --destructive: #ff8a75;
+  --warning: #f2b544;
 }
 [data-theme='night'] {
   color-scheme: dark;
@@ -116,6 +119,8 @@
   --logo-ink: var(--foreground);
   --logo-sail: var(--muted-foreground);
   --destructive: #f0705a;
+  /* Night keeps to reds and ambers, so a warning is told from an alarm mostly by its shape. */
+  --warning: #d98a4a;
 }
 :root,
 .dark {

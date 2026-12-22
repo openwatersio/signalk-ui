@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import type { QueryClient } from '@tanstack/react-query'
 import { CONDITION_PATHS, readConditions, type Conditions } from '@/app/look'
 import { applyDelta, flatten, type Item, type Meta } from '@/data/model'
+import { applyNotifications, inOrder, type BoatNotification } from '@/notifications/model'
 import { request, ServerError } from './http'
 import { queries } from './queries'
 import type {
@@ -64,6 +65,9 @@ class Connection {
   conditions?: Conditions
   /** The connection that is sending changes to them. */
   private followsConditions?: WebSocket
+  private notified: ReadonlyMap<string, BoatNotification> = new Map()
+  /** What on the boat needs someone, kept current whenever connected, whatever page is showing. */
+  notifications: readonly BoatNotification[] = []
 
   /** Open it after signing in: the server decides what a connection may see when it opens. */
   start(client: QueryClient) {
@@ -73,6 +77,7 @@ class Connection {
     this.items = new Map()
     this.data = []
     this.conditions = undefined
+    this.setNotified(new Map())
     this.notify()
     this.open()
     return () => {
@@ -97,6 +102,9 @@ class Connection {
       this.set('open')
       if (wasLost) void this.refresh(socket)
       void this.askForConditions(socket)
+      // The server sends every one it has when asked, so any it dropped while away go too.
+      this.setNotified(new Map())
+      this.subscribeToNotifications()
       if (this.logReaders) this.askForLog()
       if (this.dataReaders) this.askForData()
     }
@@ -134,6 +142,7 @@ class Connection {
       for (const update of message.updates ?? [])
         for (const { path, value } of update.meta ?? [])
           if (value.displayUnits) this.displayUnits.set(path, value.displayUnits)
+      this.setNotified(applyNotifications(this.notified, message))
       if (this.dataReaders && applyDelta(this.items, message)) this.redrawData()
       return
     }
@@ -259,6 +268,19 @@ class Connection {
     )
   }
 
+  private subscribeToNotifications() {
+    this.socket?.send(
+      JSON.stringify({ context: 'vessels.self', subscribe: [{ path: 'notifications.*', policy: 'instant' }] })
+    )
+  }
+
+  private setNotified(next: ReadonlyMap<string, BoatNotification>) {
+    if (next === this.notified) return
+    this.notified = next
+    this.notifications = inOrder(next.values())
+    this.notify()
+  }
+
   private askForData() {
     this.socket?.send(
       JSON.stringify({
@@ -289,6 +311,7 @@ class Connection {
         this.socket?.send(JSON.stringify({ context: '*', unsubscribe: [{ path: '*' }] }))
         // It ends every subscription, so the one the colors rely on starts again.
         if (this.followsConditions === this.socket) this.subscribeToConditions()
+        this.subscribeToNotifications()
       }
     }
   }
@@ -311,3 +334,4 @@ export const connection = new Connection()
 export const useConnectionState = () => useSyncExternalStore(connection.subscribe, () => connection.state)
 export const useServerLog = () => useSyncExternalStore(connection.readLog, () => connection.log)
 export const useLiveData = () => useSyncExternalStore(connection.readData, () => connection.data)
+export const useBoatNotifications = () => useSyncExternalStore(connection.subscribe, () => connection.notifications)
