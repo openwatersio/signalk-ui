@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../fixtures'
 
 /** Whether or not anything is waiting. */
 const NOTIFICATIONS = /^Notifications(, \d+ waiting)?$/

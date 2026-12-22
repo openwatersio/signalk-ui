@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, stubPhotos, test, type APIRequestContext, type Page } from '../fixtures'
 
 const APP_DATA = '/signalk/v1/applicationData'
 const KNOWN = ['Freeboard-SK', 'Instrument Panel', 'KIP']
@@ -138,6 +138,7 @@ test('an admin sets what everyone starts from, and someone who can’t save keep
 
   await admin.post('/skServer/security/users/crew', { data: { type: 'readonly', password: 'crew-password' } })
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
+  await stubPhotos(context)
   const crew = await context.newPage()
   const refused: string[] = []
   crew.on('response', (response) => response.status() >= 400 && refused.push(response.url()))
@@ -252,6 +253,8 @@ test.describe('by touch', () => {
       const box = (await page.locator('main ul > li', { hasText: name }).boundingBox())!
       return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
     }
+    // The header fills this short screen, so the apps start below it. A finger can only land on what is in view.
+    await page.locator('main ul > li', { hasText: from }).scrollIntoViewIfNeeded()
     const start = await center(from)
     const end = await center(to)
     await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] })
@@ -280,7 +283,7 @@ test.describe('by touch', () => {
     await page.goto('./')
     await expect.poll(() => order(page)).toEqual(KNOWN)
     const main = page.locator('main')
-    await main.evaluate((element) => element.scrollTo(0, 60))
+    await page.locator('main ul > li', { hasText: 'KIP' }).scrollIntoViewIfNeeded()
     const scrolled = await main.evaluate((element) => element.scrollTop)
     expect(scrolled).toBeGreaterThan(0)
 

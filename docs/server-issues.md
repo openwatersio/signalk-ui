@@ -47,3 +47,10 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **Where:** the server's unit definitions give the foot conversion the symbol `foot`.
 - **What happens:** depth reads "5.4 foot" where "5.4 ft" is usual. Preset samples read "kn · foot · °F · inHg".
 - **In this UI:** shows the server's symbol as it is.
+
+## Application data keeps only objects
+
+- **Where:** `POST /signalk/v1/applicationData/<scope>/<app>/<version>/<path>`.
+- **What happens:** a body that is a bare string or number is answered as saved and stored as `{}`.
+- **Evidence:** reproduced on a dev server by saving a string to a path and reading it back.
+- **In this UI:** the Home background is saved as an object, `{ "kind": "auto" }`, where a string would do.
