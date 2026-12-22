@@ -73,7 +73,8 @@
 }
 
 :root {
-  --background: #f2f4f7;
+  --page: #f2f4f7;
+  --background: var(--page);
   --card: #ffffff;
   --foreground: #15191f;
   --muted-foreground: #626b78;
@@ -89,7 +90,8 @@
 }
 [data-theme='dark'] {
   color-scheme: dark;
-  --background: #0e1216;
+  --page: #0e1216;
+  --background: var(--page);
   --card: #1a2026;
   --foreground: #f1f4f7;
   --muted-foreground: #98a3b0;
@@ -105,7 +107,8 @@
 }
 [data-theme='night'] {
   color-scheme: dark;
-  --background: #090000;
+  --page: #090000;
+  --background: var(--page);
   --card: #170403;
   --foreground: #de5a45;
   --muted-foreground: #a23f30;

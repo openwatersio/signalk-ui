@@ -6,7 +6,12 @@ import { expect, it, vi } from 'vitest'
 import { startingConfiguration } from './defaults'
 import SettingsForm from './SettingsForm'
 
-function show(schema: RJSFSchema, configuration: unknown, more: Partial<Parameters<typeof SettingsForm>[0]> = {}) {
+function show(
+  schema: RJSFSchema,
+  configuration: unknown,
+  more: Partial<Parameters<typeof SettingsForm>[0]> = {},
+  address = '/'
+) {
   const onSave = vi.fn()
   const form = (
     <SettingsForm
@@ -18,7 +23,7 @@ function show(schema: RJSFSchema, configuration: unknown, more: Partial<Paramete
       {...more}
     />
   )
-  render(<RouterProvider router={createMemoryRouter([{ path: '/', element: form }])} />)
+  render(<RouterProvider router={createMemoryRouter([{ path: '/', element: form }], { initialEntries: [address] })} />)
   return { onSave, user: userEvent.setup() }
 }
 const save = () => screen.getByRole('button', { name: 'Save' })
@@ -91,11 +96,19 @@ it('opens a closed group when something inside needs fixing', async () => {
   expect(await screen.findByLabelText(/G host/)).toBeTruthy()
 })
 
-it('gives long forms a search', async () => {
+it('opens the closed group that holds the setting in the address', () => {
+  Element.prototype.scrollIntoView = vi.fn()
+  const group: RJSFSchema = { type: 'object', properties: { host: { type: 'string', title: 'Host' } } }
+  show({ properties: Object.fromEntries([...'abcdefg'].map((name) => [name, group])) }, {}, {}, '/?setting=g_host')
+  expect(document.activeElement?.contains(screen.getByLabelText('Host'))).toBe(true)
+})
+
+it('gives long forms a search when asked to', async () => {
   const properties = Object.fromEntries(
     Array.from({ length: 25 }, (_, i) => [`s${i}`, { type: 'string', title: `Setting ${i}` } as const])
   )
-  const { user } = show({ properties: { ...properties, depth: { type: 'string', title: 'Keel depth' } } }, {})
+  const long: RJSFSchema = { properties: { ...properties, depth: { type: 'string', title: 'Keel depth' } } }
+  const { user } = show(long, {}, { canSearch: true })
   await user.type(screen.getByLabelText('Search these settings'), 'keel')
   expect(
     screen

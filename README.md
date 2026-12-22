@@ -30,7 +30,7 @@ Find add-ons, install them and set them up in one place. Installed add-ons show 
 
 ### Settings
 
-The boat's details, users and devices, security, connections to instruments, source priority, and the server's log, data logs and backups.
+The boat's details, users and devices, security, connections to instruments, source priority, and the server's log, data logs and backups. Search finds a single setting and goes straight to it.
 
 | Settings                                                                      | Security                                                                      | A device on a connection                                                                        | Server log                                                                   |
 | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |

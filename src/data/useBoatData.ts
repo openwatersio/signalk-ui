@@ -6,20 +6,21 @@ import { useActiveUnits } from './unitPresets'
 import { formatNumber } from './units'
 import { SELF } from './vessels'
 
-/** A vessel's data as the server answers it, before live updates. */
-export function useBoatTree(context = SELF) {
-  const query = queries.vesselData(context)
-  return useQuery({ ...query, queryFn: () => connection.feed(context).loadFrom(query.read) })
-}
-
 /** A vessel's data, your own unless it says otherwise. Reading it starts live updates; they stop when no page is reading. */
 export function useBoatData(context = SELF) {
-  const tree = useBoatTree(context)
+  const query = queries.vesselData(context)
+  const tree = useQuery({ ...query, queryFn: () => connection.feed(context).loadFrom(query.read) })
   useEffect(() => {
     if (tree.data) connection.feed(context).load(tree.data)
   }, [context, tree.data])
   const items = useLiveData(context)
-  return { items, isPending: tree.isPending && !items.length, error: tree.error, refetch: tree.refetch }
+  return {
+    items,
+    name: tree.data?.name,
+    isPending: tree.isPending && !items.length,
+    error: tree.error,
+    refetch: tree.refetch
+  }
 }
 
 /** Turns meters into the unit you see distances in, once it's known. */
