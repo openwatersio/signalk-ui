@@ -8,6 +8,7 @@ import { useUpdates } from '@/addons/useUpdates'
 import { Row } from '@/components/Card'
 import { requestTitle } from '@/pages/AccessRequestsPage'
 import { queries, useLogin } from '@/server/queries'
+import { VERSION_ADDRESS } from '@/settings/pages'
 import type { AccessRequest } from '@/server/types'
 
 interface Housekeeping {
@@ -39,7 +40,7 @@ export function useHousekeeping(): Housekeeping[] {
   if (serverUpdate)
     items.push({
       id: 'server',
-      content: <Row to="/settings/server" title="Signal K has an update" line={`Version ${serverUpdate}`} />
+      content: <Row to={VERSION_ADDRESS} title="Signal K has an update" line={`Version ${serverUpdate}`} />
     })
   if (available.length) items.push({ id: 'updates', content: <UpdatesAvailable addons={available} /> })
   // One that was uninstalled isn't coming back, so there is nothing to wait for.

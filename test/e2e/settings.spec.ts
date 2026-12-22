@@ -110,42 +110,151 @@ test('lets in a device that asks, from Notifications', async ({ page, playwright
   await device.dispose()
 })
 
-test('saves server options, which then wait for a restart', async ({ page }) => {
+test('saves network settings, which then wait for a restart', async ({ page }) => {
   await page.goto('#/settings')
-  await page.getByRole('link', { name: /^Server/ }).click()
-  await expect(page.getByText(/^Signal K \d/)).toBeVisible()
-  await page.getByLabel('Forget other boats after (minutes)').fill('90')
+  const before = await (await page.request.get('/skServer/settings')).json()
+  await page.getByRole('link', { name: /^Network/ }).click()
+  await page.getByRole('switch', { name: 'Compress live data' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Saved. Restart Signal K to use them.')).toBeVisible()
+  await expect(page.getByText('Not saved yet')).toHaveCount(0)
+  const read = async (): Promise<unknown> => (await page.request.get('/skServer/settings')).json()
+  // Nothing on another page changes.
+  expect(await read()).toEqual({ ...before, options: { ...before.options, wsCompression: true } })
+  await page.getByRole('link', { name: /^Notifications, \d+ waiting/ }).click()
+  await expect(page.getByText('Network settings')).toBeVisible()
+  await page.goBack()
+  await page.getByRole('switch', { name: 'Compress live data' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect.poll(read).toEqual(before)
+})
+
+test('leads to Signal K’s version from Notifications and search, and back', async ({ page }) => {
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ json: { ...(await response.json()), serverUpdate: '99.0.0', canUpdateServer: true } })
+  })
+  const row = page.locator('main div:focus')
+  await page.goto('#/')
+  await page.getByRole('link', { name: /^Notifications, \d+ waiting/ }).click()
+  await page.getByRole('link', { name: /^Signal K has an update/ }).click()
+  await expect(row).toContainText('Version 99.0.0 is available')
+  await expect(row.getByRole('button', { name: 'Update' })).toBeInViewport()
+
+  await page.getByLabel('Search settings').fill('signal k version')
+  await page.getByRole('link', { name: /^Signal K version/ }).click()
+  await expect(row).toContainText(/Signal K \d/)
+  await page.goBack()
+  await expect(page.getByLabel('Search settings')).toHaveValue('signal k version')
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+test('asks before turning off a feature this UI needs', async ({ page }) => {
+  const sent: unknown[] = []
+  await page.route('**/skServer/settings', (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback()
+    sent.push(route.request().postDataJSON())
+    return route.fulfill({ json: 'ok' })
+  })
+  await page.goto('#/settings/features')
+  await page.getByRole('switch', { name: 'Plugins', exact: true }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+  const dialog = page.getByRole('alertdialog', { name: 'Turn off Plugins?' })
+  await expect(dialog).toContainText('/admin/')
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).toBeHidden()
+  expect(sent).toEqual([])
+  await page.getByRole('switch', { name: 'Plugins', exact: true }).click()
+
+  // One it doesn't need saves without asking.
+  await page.getByRole('switch', { name: 'Playground' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Saved. Restart Signal K to use them.')).toBeVisible()
+  expect(sent).toEqual([{ options: {}, interfaces: expect.objectContaining({ playground: false, plugins: true }) }])
+
+  await page.getByRole('switch', { name: 'Web apps' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: 'Turn off' }).click()
+  await expect.poll(() => sent.length).toBe(2)
+  expect(sent[1]).toMatchObject({ interfaces: { webapps: false } })
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  // What was "saved" never reached the server, so the form still has it to save.
+  await page.getByRole('button', { name: 'Undo' }).click()
+})
+
+test('sets how data logs are kept', async ({ page }) => {
+  await page.goto('#/settings/data-logs')
+  const deleting = page.getByRole('switch', { name: 'Delete old data logs' })
+  await expect(page.getByLabel('Files to keep')).toHaveValue('24')
+  await deleting.click()
+  await expect(page.getByLabel('Files to keep')).toBeHidden()
+  await deleting.click()
+  await expect(page.getByLabel('Files to keep')).toHaveValue('24')
+  await page.getByLabel('Files to keep').fill('12')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText('Saved. Restart Signal K to use them.')).toBeVisible()
   const settings = await (await page.request.get('/skServer/settings')).json()
-  expect(settings).toMatchObject({ pruneContextsMinutes: 90, options: { mdns: true } })
-  await page.getByRole('link', { name: /^Notifications, \d+ waiting/ }).click()
-  await expect(page.getByText('Server options')).toBeVisible()
+  expect(settings).toMatchObject({ keepMostRecentLogsOnly: true, logCountToKeep: 12 })
+})
+
+test('stops logging each request, from the server log', async ({ page }) => {
+  await page.goto('#/settings/server-log')
+  const logging = page.getByRole('switch', { name: 'Log each request' })
+  const read = async () =>
+    (await (await page.request.get('/skServer/settings')).json()).options.accessLogging as boolean
+  await expect(logging).toBeChecked()
+  await logging.click()
+  await expect(page.getByText('Saved. Restart Signal K to use it.')).toBeVisible()
+  await expect(logging).not.toBeChecked()
+  expect(await read()).toBe(false)
+  await logging.click()
+  await expect.poll(read).toBe(true)
+})
+
+test('lets only apps set the course, right away', async ({ page }) => {
+  await page.goto('#/settings?q=chart+plotter')
+  await page.getByRole('link', { name: /^Ignore courses from instruments\s*Source priority/ }).click()
+  await expect(page.locator('main div:focus')).toContainText('Ignore courses from instruments')
+  const only = page.getByRole('switch', { name: 'Ignore courses from instruments' })
+  const read = async () =>
+    (await (await page.request.get('/signalk/v2/api/vessels/self/navigation/course/_config')).json()) as unknown
+  await only.click()
+  const dialog = page.getByRole('alertdialog', { name: 'Ignore courses from instruments?' })
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(only).not.toBeChecked()
+  expect(await read()).toEqual({ apiOnly: false })
+  await only.click()
+  await dialog.getByRole('button', { name: 'Ignore them' }).click()
+  await expect(only).toBeChecked()
+  expect(await read()).toEqual({ apiOnly: true })
+  await only.click()
+  await expect(only).not.toBeChecked()
+  expect(await read()).toEqual({ apiOnly: false })
 })
 
 test('finds a setting from the Settings page, and goes to it', async ({ page }) => {
   await page.goto('#/settings')
   const search = page.getByLabel('Search settings')
-  await search.fill('log files keep')
-  await page.getByRole('link', { name: /^Data log files to keep\s*Server · Logging/ }).click()
-  await expect(page.getByLabel('Data log files to keep')).toBeInViewport()
-  await expect(page.locator('main div:focus')).toContainText('Data log files to keep')
+  await search.fill('app data storage')
+  await page.getByRole('link', { name: /^App data storage\s*Server features · Add-ons and apps/ }).click()
+  await expect(page.getByRole('switch', { name: 'App data storage' })).toBeInViewport()
+  await expect(page.locator('main div:focus')).toContainText('App data storage')
   await expect(page.getByLabel('Search these settings')).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Back' }).click()
-  await expect(search).toHaveValue('log files keep')
+  await expect(search).toHaveValue('app data storage')
   // Everything is loaded by now, so the page opens with its form in place.
-  await search.fill('chart plotters')
-  await page.getByRole('link', { name: /^Show apps on chart plotters/ }).click()
-  await expect(page.getByRole('switch', { name: 'Show apps on chart plotters' })).toBeInViewport()
+  await search.fill('playground')
+  await page.getByRole('link', { name: /^Playground/ }).click()
+  await expect(page.getByRole('switch', { name: 'Playground' })).toBeInViewport()
 
   // Coming back to the page returns to where it was left, not to the setting.
   await page.locator('main').evaluate((main) => main.scrollTo(0, 0))
-  await page.getByRole('link', { name: /^Backups/ }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Backups' })).toBeVisible()
-  await page.getByRole('button', { name: 'Back', exact: true }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Server' })).toBeInViewport()
-  await expect(page.getByRole('switch', { name: 'Show apps on chart plotters' })).not.toBeInViewport()
+  await page.getByRole('link', { name: 'Home' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Server features' })).toBeHidden()
+  await page.goBack()
+  await expect(page.getByRole('heading', { level: 1, name: 'Server features' })).toBeInViewport()
+  await expect(page.getByRole('switch', { name: 'Playground' })).not.toBeInViewport()
   await page.getByRole('button', { name: 'Back' }).click()
   await search.fill('submarine pizza')
   await expect(page.getByRole('link', { name: 'Search add-ons' })).toBeVisible()
@@ -176,7 +285,7 @@ test('says when it couldn’t search every setting', async ({ page }) => {
 })
 
 test('records more detail in the server log', async ({ page }) => {
-  await page.goto('#/settings/server/log')
+  await page.goto('#/settings/server-log')
   await page.getByRole('link', { name: /^Record more detail/ }).click()
   await page.getByLabel('Search').fill('api:course')
   await page.getByRole('switch', { name: 'signalk-server:api:course' }).click()
@@ -190,7 +299,7 @@ test('records more detail in the server log', async ({ page }) => {
 })
 
 test('backs up and restores', async ({ page }) => {
-  await page.goto('#/settings/server/backups')
+  await page.goto('#/settings/backups')
   const download = page.waitForEvent('download')
   await page.getByRole('link', { name: 'Download a backup' }).click()
   const backup = await download
@@ -248,9 +357,11 @@ test('saves data timeouts', async ({ page }) => {
   await page.goto('#/settings/timeouts')
   await page.getByRole('switch', { name: 'Clear values that stop arriving' }).click()
   await page.getByLabel('Timeout (seconds)').fill('45')
+  await page.getByLabel('Forget after (minutes)').fill('90')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText('Saved. Restart Signal K to use them.')).toBeVisible()
   const settings = await (await page.request.get('/skServer/settings')).json()
+  expect(settings.pruneContextsMinutes).toBe(90)
   expect(settings.staleness).toMatchObject({ enforceDataTimeouts: true, defaultTimeout: 45 })
 })
 

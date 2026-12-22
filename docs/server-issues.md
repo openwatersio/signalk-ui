@@ -69,6 +69,14 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **Evidence:** reproduced on 2.38.2. After the `DELETE`, `GET /signalk/v2/api/notifications` still lists it and no delta arrives. A `PUT` of `[]` sends `state: normal` at once.
 - **In this UI:** removing a value's last limit sets an empty list first, then removes it.
 
+## The standard admin UI crashes when web apps are off
+
+- **Where:** `src/serverroutes.ts`, `serveIndexWithAddonScripts`. It lists `app.addons`, `app.pluginconfigurators` and `app.embeddablewebapps`, which only the `webapps` interface sets.
+- **What happens:** with `interfaces.webapps` set to `false`, `GET /admin/` throws on the unset lists inside a file callback, and the request never gets an answer. Turning the interface back on then takes another client or an edit to `settings.json`.
+- **Evidence:** a clean 2.38.2 server with only that interface off. `/admin/` gave no answer in 10 seconds and logged the stack trace. With the interface on, it answers in milliseconds.
+- **In this UI:** Server features says so before turning Web apps off, and warns that neither UI will open when Plugins is off too.
+- **Status:** not reported upstream.
+
 ## Application data keeps only objects
 
 - **Where:** `POST /signalk/v1/applicationData/<scope>/<app>/<version>/<path>`.

@@ -20,9 +20,10 @@ import { AccessRequestsPage } from '@/pages/AccessRequestsPage'
 import { DevicePage, DevicesPage } from '@/pages/DevicesPage'
 import { SecurityPage } from '@/pages/SecurityPage'
 import { BackupsPage } from '@/pages/BackupsPage'
+import { FeaturesPage } from '@/pages/FeaturesPage'
+import { NetworkPage } from '@/pages/NetworkPage'
 import { DataLogsPage } from '@/pages/DataLogsPage'
 import { DebugPage, ServerLogPage } from '@/pages/ServerLogPage'
-import { ServerPage } from '@/pages/ServerPage'
 import { PriorityPage, TimeoutsPage } from '@/pages/DataPages'
 import { NotificationsPage } from '@/pages/NotificationsPage'
 import { PreferencesPage } from '@/pages/PreferencesPage'
@@ -96,11 +97,12 @@ const router = createHashRouter([
           { path: 'devices/:id', element: <DevicePage /> },
           { path: 'access-requests', element: <AccessRequestsPage /> },
           { path: 'security', element: <SecurityPage /> },
-          { path: 'server', element: <ServerPage /> },
-          { path: 'server/log', element: <ServerLogPage /> },
-          { path: 'server/log/detail', element: <DebugPage /> },
-          { path: 'server/data-logs', element: <DataLogsPage /> },
-          { path: 'server/backups', element: <BackupsPage /> },
+          { path: 'network', element: <NetworkPage /> },
+          { path: 'features', element: <FeaturesPage /> },
+          { path: 'server-log', element: <ServerLogPage /> },
+          { path: 'server-log/detail', element: <DebugPage /> },
+          { path: 'data-logs', element: <DataLogsPage /> },
+          { path: 'backups', element: <BackupsPage /> },
           { path: 'priority', element: <PriorityPage /> },
           { path: 'timeouts', element: <TimeoutsPage /> },
           { path: 'connections', element: <ConnectionsPage /> },

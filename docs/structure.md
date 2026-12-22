@@ -21,11 +21,11 @@ This document covers the second: what the sections are, what they're called, and
 - **Settings** (admins)
   - **Boat**: name, MMSI, dimensions, ship type, sensor offsets
   - **Connections**: each connection and its health, the devices behind it, and later NMEA 2000 instances and Bluetooth
-  - **Data**: alerts, priority, data timeouts, and which add-on answers questions about the past
+  - **Data**: alerts, priority and whether instruments can set the course, data timeouts and when other boats are forgotten, and which add-on answers questions about the past
   - **Users**
   - **Devices**: the tablets, displays and apps that sign in
   - **Security**: security on or off, public viewing, who can ask for access, and single sign-on under "Advanced"
-  - **Server**: version and updates, server options, logs, backups
+  - **Server**: a section on the Settings page itself, with the version and its update, then network, the server log, data logs, backups and server features
   - **Developer tools**: Fiddler, Path Reference, OpenApi, AsyncApi
 
 **On every page**
@@ -113,11 +113,12 @@ Every page in the stock UI.
 | Apps & Plugins > Store: versions | **Choose a version** in an add-on's More menu. The list comes from npm, so it needs the internet |
 | Apps & Plugins > Configuration: default history provider | **Settings > History**. Notifications says when the chosen add-on isn't running. A running add-on that keeps history links there from its own page |
 | Server > Settings: the boat | **Settings > Boat**, with the sensor offsets |
-| Server > Settings: server options | **Settings > Server**, with the technical ones under "Advanced" and explained in plain words |
+| Server > Settings: server options | Each on the page about it. Ports, HTTPS and discovery are in **Settings > Server > Network**, with the technical ones under "Advanced". Request logging is with the server log, and API-only courses are with **Source priority** |
+| Server > Settings: interfaces | **Settings > Server > Server features**, explained in plain words. It asks before turning off one this UI needs, and says how to get back |
 | Server > Settings: Bluetooth | **Settings > Connections** |
-| Server > Settings: data logs | With the server logs |
-| Server > Settings: data timeouts | **Settings > Data**, next to Priority |
-| Server > Server Logs | **Settings > Server > Logs**, with search and filters, and the data logs alongside. Add-ons and connections link to the log filtered to their own messages |
+| Server > Settings: data logs | **Settings > Server > Data logs**, with the recordings |
+| Server > Settings: data timeouts, pruning other boats | **Settings > Data timeouts**, next to Priority |
+| Server > Server Logs | **Settings > Server > Server log**, with search and filters, and the data logs alongside. Add-ons and connections link to the log filtered to their own messages |
 | Server > Update | **Settings > Server**: current version, what's new, and one button that updates, restarts and says when it's back. Offers a backup first. If the install can't update from here, it shows the steps for that setup. Notifications tells admins when an update is available. Add-on updates stay in Add-ons |
 | Server > Backup/Restore | **Settings > Server > Backups**, showing when the last one was made. Restoring restarts the server and says when it's back. Automatic backups come later, and shouldn't only be saved on the boat's computer |
 | Security > Settings | **Settings > Security**, with single sign-on under "Advanced" |

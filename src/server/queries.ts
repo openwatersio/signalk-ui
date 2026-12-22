@@ -427,6 +427,22 @@ export function useSaveServerSettings() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: (settings: Partial<ServerSettings>) => request('/skServer/settings', { method: 'PUT', body: settings }),
+    onSuccess: () => {
+      // The folder they're in may have changed.
+      void client.invalidateQueries({ queryKey: queries.dataLogs.queryKey })
+      return client.invalidateQueries({ queryKey: queries.serverSettings.queryKey })
+    }
+  })
+}
+
+/** Whether only apps can set the course. Takes effect right away, and turning it on clears an instrument's course. */
+export function useSaveCourseSource() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (apiOnly: boolean) =>
+      request('/signalk/v2/api/vessels/self/navigation/course/_config/apiOnly', {
+        method: apiOnly ? 'POST' : 'DELETE'
+      }),
     onSuccess: () => client.invalidateQueries({ queryKey: queries.serverSettings.queryKey })
   })
 }
