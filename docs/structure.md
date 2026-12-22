@@ -52,6 +52,8 @@ A richer interface to the boat's data. Normal users can browse it when they're l
 
 **A piece of data** opens into a richer view of it. Admins can set its metadata, alerts and source priority there. Any sensor offsets that affect it are visible, with a context menu link for admins to edit them in Settings. The raw JSON is available but isn't the default.
 
+**Other vessels** are a list at the end of Data's first level: other boats, navigation aids, aircraft and anything else on AIS, nearest first. Each opens into its own data, which you browse like the boat's own but can't change. The page names whose data it is.
+
 **Search and the source filter** narrow the tree instead of opening a separate view. Search for depth and only the levels with something about depth are left. Pick a source and the tree shows only what it reports. The filter lists the connections first, with every other source (add-ons, apps and Signal K's own data) behind one row. A connection or add-on with several devices opens its own list, with All at the top. The chosen source shows as a chip in the search field.
 
 **Devices** live under Settings > Connections, each under the connection it comes through. A device's page says what it is and when it was last heard, links to its data, and is where an admin names it. The name shows wherever its data does.

@@ -47,6 +47,14 @@ describe('flatten', () => {
   })
 })
 
+it('finds the call sign and registrations, which are plain values below a group', () => {
+  const items = flatten({ communication: { callsignVhf: '7JDP' }, registrations: { imo: 'IMO 1' } })
+  expect(items.map((i) => [i.path, i.value])).toEqual([
+    ['communication.callsignVhf', '7JDP'],
+    ['registrations.imo', 'IMO 1']
+  ])
+})
+
 describe('applyDelta', () => {
   const start = () => new Map(flatten(tree).map((i) => [i.path, i] as [string, Item]))
 
@@ -80,6 +88,38 @@ describe('applyDelta', () => {
     expect(heardAt(position)).toBe(1000)
     expect(heardAt(position.values['gps.GP']!)).toBe(1000)
     expect(heardAt(items.get('environment.depth.belowTransducer')!)).toBeUndefined()
+  })
+
+  it('uses the newest reading when Signal K ranks no sources, but not another source’s timeout', () => {
+    const items = start()
+    const hear = (update: object) =>
+      applyDelta(
+        items,
+        { updates: [{ $source: 'plotter.GP', values: [{ path: 'navigation.speedOverGround', value: 9, ...update }] }] },
+        1000,
+        { newestWins: true }
+      )
+    hear({})
+    expect(items.get('navigation.speedOverGround')).toMatchObject({ value: 9, $source: 'plotter.GP' })
+    const timeout = { path: 'navigation.speedOverGround', value: null, state: { timedOut: true } }
+    applyDelta(items, { updates: [{ $source: 'gps.GP', values: [timeout] }] }, 2000, { newestWins: true })
+    expect(items.get('navigation.speedOverGround')).toMatchObject({ value: 9, timedOut: false })
+  })
+
+  it('reads a name and call sign, which come without a path', () => {
+    const items = start()
+    const value = { name: 'Heron', communication: { callsignVhf: '7JDP' }, uuid: 'x' }
+    expect(applyDelta(items, { updates: [{ $source: 'ais.AI', values: [{ path: '', value }] }] })).toBe(true)
+    expect(items.get('name')).toMatchObject({ value: 'Heron', values: {} })
+    expect(items.get('communication.callsignVhf')?.value).toBe('7JDP')
+    expect(items.has('uuid')).toBe(false)
+  })
+
+  it('gives a new value the metadata that came before it', () => {
+    const items = start()
+    const meta = new Map([['design.beam', { units: 'm' }]])
+    applyDelta(items, { updates: [{ $source: 'ais.AI', values: [{ path: 'design.beam', value: 9 }] }] }, 1, { meta })
+    expect(items.get('design.beam')?.meta).toEqual({ units: 'm' })
   })
 
   it('adds data it hasn’t seen, and names sources the older way', () => {
