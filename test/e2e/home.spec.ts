@@ -1,0 +1,132 @@
+import { expect, test, type APIRequestContext, type Browser } from '@playwright/test'
+
+const MENU = ['Home', 'Data', 'Add-ons', 'Settings']
+
+/** A visitor with no session, as on a tablet that has never signed in. */
+const stranger = (browser: Browser) => browser.newContext({ storageState: { cookies: [], origins: [] } })
+
+test('opens an app beside the menu, and Home leads back', async ({ page }) => {
+  await page.goto('./')
+  const menu = page.getByRole('navigation', { name: 'Main' })
+  await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible()
+  await expect(menu.getByRole('link')).toHaveText(MENU)
+  // This UI is an app to the server too, and isn't one of its own.
+  await expect(page.getByRole('link', { name: 'Signal K UI' })).toHaveCount(0)
+  const wide = (await menu.boundingBox())!.width
+
+  await page.getByRole('link', { name: 'Freeboard-SK' }).click()
+  const app = page.locator('iframe[title="Freeboard-SK"]')
+  await expect(app).toHaveAttribute('src', '/@signalk/freeboard-sk/')
+  await expect(page.frameLocator('iframe[title="Freeboard-SK"]').locator('body')).not.toBeEmpty()
+  // The menu gives the app its room, and nothing of ours sits above the app.
+  expect((await menu.boundingBox())!.width).toBeLessThan(wide)
+  expect((await app.boundingBox())!.y).toBe(0)
+  await expect(menu.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
+
+  await menu.getByRole('link', { name: 'Home' }).click()
+  await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible()
+  await expect(app).toHaveCount(0)
+})
+
+test('keeps Settings, notifications and the account in the menu, at every size', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('./')
+  const menu = page.getByRole('navigation', { name: 'Main' })
+  await expect(menu.getByRole('button')).toHaveText([/^Notifications/, 'Account'])
+  // The page's own bar has neither.
+  await expect(page.getByRole('main').getByRole('button', { name: /Notifications|Account/ })).toHaveCount(0)
+  await menu.getByRole('button', { name: 'Notifications' }).click()
+  await expect(page.getByText('Nothing needs your attention.')).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  // They stay while an app has the room.
+  await page.getByRole('link', { name: 'KIP' }).click()
+  await expect(page.locator('iframe[title="KIP"]')).toBeVisible()
+  await expect(menu.getByRole('button')).toHaveCount(2)
+
+  // A phone's bar has no room for Settings, so the account menu leads there.
+  await page.setViewportSize({ width: 390, height: 760 })
+  await expect(menu.getByRole('link')).toHaveText(['Home', 'Data', 'Add-ons'])
+  await menu.getByRole('button', { name: 'Account and appearance' }).click()
+  await page.getByRole('menuitem', { name: 'Settings' }).click()
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+})
+
+test('says so when an app isn’t there', async ({ page }) => {
+  await page.goto('#/apps/not-installed')
+  await expect(page.getByText('This app isn’t here')).toBeVisible()
+  await page.getByRole('link', { name: 'See the boat’s apps' }).click()
+  await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible()
+})
+
+test.describe('for people who aren’t admins', () => {
+  // Owned by the hooks, so the server is put back even when a test times out.
+  let admin: APIRequestContext
+  test.beforeEach(async ({ playwright, baseURL }) => {
+    admin = await playwright.request.newContext({ baseURL, storageState: 'test-results/signed-in.json' })
+    await admin.delete('/skServer/security/users/crew')
+  })
+  test.afterEach(async () => {
+    await admin.delete('/skServer/security/users/crew')
+    const config = await (await admin.get('/skServer/security/config')).json()
+    await admin.put('/skServer/security/config', { data: { ...config, allow_readonly: false } })
+    await admin.dispose()
+  })
+
+  test('someone who isn’t an admin gets Home, and none of the admin pages', async ({ browser }) => {
+    const made = await admin.post('/skServer/security/users/crew', {
+      data: { type: 'readonly', password: 'crew-password' }
+    })
+    expect(made.ok()).toBe(true)
+    const context = await stranger(browser)
+    const crew = await context.newPage()
+    await crew.goto('./')
+    await crew.getByLabel('User name').fill('crew')
+    await crew.getByLabel('Password').fill('crew-password')
+    await crew.getByRole('button', { name: 'Sign in' }).click()
+    await expect(crew.getByRole('link', { name: 'Freeboard-SK' })).toBeVisible()
+    await expect(crew.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['Home', 'Data'])
+    await expect(crew.getByRole('button', { name: /^Notifications/ })).toHaveCount(0)
+    await crew.getByRole('button', { name: 'More' }).click()
+    await expect(crew.getByRole('menuitem', { name: 'Edit Home' })).toBeVisible()
+    await expect(crew.getByRole('menuitem', { name: 'Restart Signal K' })).toHaveCount(0)
+    await crew.keyboard.press('Escape')
+
+    await crew.goto('#/settings/users')
+    await expect(crew.getByText('This part is for admins')).toBeVisible()
+    const refused: string[] = []
+    crew.on('response', (response) => response.status() === 401 && refused.push(response.url()))
+    await crew.goto('#/data/environment/wind/speedApparent')
+    await expect(crew.getByText('Raw data')).toBeVisible()
+    await expect(
+      crew.getByRole('main').getByRole('link', { name: /Settings|Source priority|Add a limit/ })
+    ).toHaveCount(0)
+    expect(refused).toEqual([])
+    await context.close()
+  })
+
+  test('a boat with public viewing shows Home without signing in', async ({ browser }) => {
+    const config = await (await admin.get('/skServer/security/config')).json()
+    const saved = await admin.put('/skServer/security/config', { data: { ...config, allow_readonly: true } })
+    expect(saved.ok()).toBe(true)
+    const context = await stranger(browser)
+    const visitor = await context.newPage()
+    await visitor.goto('./')
+    await expect(visitor.getByRole('link', { name: 'Freeboard-SK' })).toBeVisible()
+    await expect(visitor.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['Home', 'Data'])
+
+    await visitor.getByRole('button', { name: 'Account and appearance' }).click()
+    await visitor.getByRole('menuitem', { name: 'Sign in' }).click()
+    await visitor.getByRole('link', { name: 'Not now' }).click()
+    await expect(visitor.getByRole('heading', { name: 'Home' })).toBeVisible()
+
+    // A page that needs an admin asks, then carries on to where they were going.
+    await visitor.goto('#/settings/users')
+    await visitor.getByLabel('User name').fill('admin')
+    await visitor.getByLabel('Password').fill('admin')
+    await visitor.getByRole('button', { name: 'Sign in' }).click()
+    await expect(visitor.getByRole('heading', { name: 'Users' })).toBeVisible()
+    await expect(visitor.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(MENU)
+    await context.close()
+  })
+})

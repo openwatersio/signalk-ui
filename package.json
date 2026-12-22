@@ -1,7 +1,7 @@
 {
   "name": "signalk-ui",
   "version": "0.1.0",
-  "description": "A new user interface for Signal K, starting with extensions: find them, install them and set them up in one place",
+  "description": "A new user interface for Signal K, starting with add-ons: find them, install them and set them up in one place",
   "license": "Apache-2.0",
   "type": "module",
   "main": "plugin/index.cjs",

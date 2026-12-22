@@ -38,7 +38,7 @@ jobs:
       - run: npm run build
 
   # Runs the built UI against a Signal K server installed for the run,
-  # including a real install, restart and uninstall of an extension.
+  # including a real install, restart and uninstall of an add-on.
   e2e:
     name: Browser tests
     runs-on: ubuntu-latest

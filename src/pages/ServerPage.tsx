@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { needsRestartFor, RestartButton } from '@/app/Restart'
-import { useExtension } from '@/extensions/useExtensions'
+import { useAddon } from '@/addons/useAddons'
 import { Card, Row } from '@/components/Card'
 import { Loaded, Loading } from '@/components/Message'
 import { Page, Section } from '@/components/Page'
@@ -56,8 +56,8 @@ function Version() {
   const version = useQuery(queries.version).data
   const store = useQuery(queries.store).data
   const update = useUpdateServer()
-  // npm runs after the server answers. The store lists the server's own install while it works, like an extension's.
-  const step = useExtension(SERVER).extension?.change?.step
+  // npm runs after the server answers. The store lists the server's own install while it works, like an add-on's.
+  const step = useAddon(SERVER).addon?.change?.step
   const next = store?.serverUpdate
   const line = !next
     ? store

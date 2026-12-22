@@ -12,7 +12,7 @@ export function useTurnOn(plugin: Plugin) {
       const { configuration, isComplete } = startingConfiguration(plugin.schema)
       if (!isComplete) {
         toast.error('Fill in the settings first', {
-          description: 'This extension needs a few details before it can start.'
+          description: 'This add-on needs a few details before it can start.'
         })
         return
       }

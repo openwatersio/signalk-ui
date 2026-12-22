@@ -91,7 +91,7 @@ class Problem extends Component<{ children: ReactNode }, { error?: Error }> {
 
 const Failed = ({ message }: { message: string }) => (
   <div className="py-4 text-center">
-    <p className="fw-semibold mb-1">This extension’s settings screen won’t load</p>
+    <p className="fw-semibold mb-1">This add-on’s settings screen won’t load</p>
     <p className="small text-secondary">{message}</p>
     <a href={`/admin/#/apps/configuration/${encodeURIComponent(pluginId)}`} target="_top">
       Open it in the standard admin UI

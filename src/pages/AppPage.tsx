@@ -2,8 +2,8 @@ import { useEffect } from 'react'
 import { useParams } from 'react-router'
 import { ButtonLink } from '@/components/ButtonLink'
 import { Loaded, Message } from '@/components/Message'
-import { useApps } from '@/dashboard/useApps'
-import { useLayout } from '@/dashboard/useLayout'
+import { useApps } from '@/home/useApps'
+import { useLayout } from '@/home/useLayout'
 
 // Everything a page can normally do, except replace this UI in the tab on its own, which would leave no way back.
 // A link someone touches still can: App Dock refuses to be framed and offers one.
@@ -22,7 +22,7 @@ const SANDBOX = [
   'allow-top-navigation-by-user-activation'
 ].join(' ')
 
-/** An app, filling everything beside the menu. Dashboard in the menu is the way back. */
+/** An app, filling everything beside the menu. Home in the menu is the way back. */
 export function AppPage() {
   const { id } = useParams()
   const apps = useApps()

@@ -6,12 +6,13 @@ import { useIsAdmin } from '@/server/queries'
 import { Spinner } from '@/components/Message'
 import { AccountMenu } from './AccountMenu'
 import { Logo } from './Logo'
-import { NAVIGATION } from './navigation'
+import { menuIcon, menuItem, NAVIGATION, SETTINGS } from './navigation'
 import { Notifications } from './Notifications'
 
 /**
  * The menu around every page: a bar at the bottom on a phone, icons down the side on a small tablet, a full list on
- * anything wider. An open app gets the room, so the list stays as icons.
+ * anything wider. An open app gets the room, so the list stays as icons. Settings, notifications and the account sit
+ * at its foot, so they are there whatever the page is.
  */
 export function Shell() {
   const main = useScrollMemory()
@@ -31,32 +32,16 @@ export function Shell() {
           <Logo className={cn('h-8', isWide && 'lg:hidden')} />
           {isWide && <Logo name className="hidden h-8 lg:block" />}
         </p>
-        {NAVIGATION.filter((destination) => isAdmin || !destination.admins).map(({ label, icon: Icon, to, also }) => {
-          const isCurrent = to === '/' ? pathname === '/' : pathname === to || pathname.startsWith(`${to}/`)
-          return (
-            <Link
-              key={label}
-              to={to}
-              aria-current={isCurrent || (also && pathname.startsWith(also)) ? 'page' : undefined}
-              className={cn(
-                'flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset',
-                'aria-[current=page]:text-primary md:h-16 md:rounded-xl md:hover:bg-muted/60 md:aria-[current=page]:bg-muted',
-                isWide &&
-                  'lg:h-11 lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-base lg:font-normal lg:text-foreground lg:aria-[current=page]:text-primary'
-              )}
-            >
-              <Icon className={cn('size-6', isWide && 'lg:size-5')} />
-              {label}
-            </Link>
-          )
-        })}
-        {/* An open app has no page bar, so what every page keeps there moves here. */}
-        {!isWide && (
-          <div className="mt-auto hidden flex-col items-center gap-2 pb-1 md:flex">
-            {isAdmin && <Notifications beside />}
-            <AccountMenu beside />
-          </div>
-        )}
+        {NAVIGATION.filter((destination) => isAdmin || !destination.admins).map((destination) => (
+          <Destination key={destination.to} {...destination} isWide={isWide} />
+        ))}
+        {/* One row with the rest on a phone, and pushed to the foot of the side menu. */}
+        <div className="contents md:mt-auto md:flex md:flex-col md:gap-1">
+          {isAdmin && <Destination {...SETTINGS} isWide={isWide} className="hidden md:flex" />}
+          {/* Everything it lists so far is an admin's to deal with. */}
+          {isAdmin && <Notifications isWide={isWide} />}
+          <AccountMenu isWide={isWide} />
+        </div>
       </nav>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <ConnectionNotice />
@@ -65,6 +50,28 @@ export function Shell() {
         </main>
       </div>
     </div>
+  )
+}
+
+function Destination({
+  label,
+  icon: Icon,
+  to,
+  also,
+  isWide,
+  className
+}: (typeof NAVIGATION)[number] & { isWide: boolean; className?: string }) {
+  const { pathname } = useLocation()
+  const isCurrent = to === '/' ? pathname === '/' : pathname === to || pathname.startsWith(`${to}/`)
+  return (
+    <Link
+      to={to}
+      aria-current={isCurrent || (also && pathname.startsWith(also)) ? 'page' : undefined}
+      className={cn(menuItem(isWide), className)}
+    >
+      <Icon className={menuIcon(isWide)} />
+      {label}
+    </Link>
   )
 }
 

@@ -1,0 +1,208 @@
+import type { Plugin, Status, Store, StoreEntry, Webapp } from '@/server/types'
+import { STARTER_ENTRIES } from './starterSet'
+
+/** What is happening to an add-on's package. Everything after `done` needs a restart to take effect. */
+export type Change =
+  | { step: 'waiting' | 'working' | 'done'; kind: 'install' | 'update' | 'uninstall' }
+  | { step: 'failed'; kind: 'install' | 'update' | 'uninstall' }
+
+/** One installable thing, put together from everything the server knows about it. */
+export interface Addon {
+  /** Package name. */
+  id: string
+  name: string
+  line: string
+  category?: number
+  inStarterSet: boolean
+  icon?: string
+  version: string
+  author: string
+  about: string
+  keywords: string[]
+  updated?: string
+  screenshots: string[]
+  website?: string
+  deprecated?: string | true
+  /** False for one the server's store doesn't list, such as one installed by hand. */
+  isListed: boolean
+  /** Other add-ons it can't work without. Installing it installs them. */
+  requires: string[]
+  recommends: string[]
+  downloads: number
+  stars: number
+  /** From the registry's own tests: whether it installs, loads and starts. Undefined when not checked. */
+  starts?: boolean
+  installed?: {
+    version: string
+    bundled: boolean
+    plugin?: Plugin
+    /** Where its own page is, when it has one and is on. */
+    open?: string
+    /** Only plugins turn on and off. `setup` is one with settings that has never been set up or turned on. */
+    state?: 'on' | 'off' | 'setup'
+    /** A WebAssembly plugin on a server with WebAssembly turned off. */
+    cantRun: boolean
+    status?: Pick<Status, 'message' | 'type' | 'lastError' | 'lastErrorTimeStamp'>
+    update?: string
+    /** A newer version the server has been told not to offer. */
+    blockedUpdate?: string
+  }
+  change?: Change
+}
+
+interface Sources {
+  plugins?: Plugin[]
+  webapps?: Webapp[]
+  store?: Store
+  statuses?: Status[]
+}
+
+const HIDDEN = new Set(['@signalk/server-admin-ui'])
+// The server reports which plugins it comes with, but not webapps.
+const BUNDLED_WEBAPPS = new Set(['@signalk/instrumentpanel'])
+
+// Only the catalog's specific categories match one of ours. The rest, such as "Utility", say nothing useful.
+const CATALOG_CATEGORIES: Record<string, number> = {
+  'Chart Plotters': 0,
+  'Plotter Extensions': 0,
+  AIS: 2,
+  Weather: 3,
+  Instruments: 4,
+  Cloud: 7,
+  Notifications: 8,
+  'Digital Switching': 8,
+  'NMEA 2000': 9,
+  'NMEA 0183': 9,
+  'Database & History': 9
+}
+
+export function buildAddons({ plugins = [], webapps = [], store, statuses = [] }: Sources): Addon[] {
+  const entries = new Map<string, StoreEntry>()
+  for (const list of [store?.available, store?.installed, store?.installing]) {
+    for (const entry of list ?? []) entries.set(entry.name, { ...entries.get(entry.name), ...entry })
+  }
+  const updates = new Map(store?.updates.map((e) => [e.name, e]))
+  const changing = new Map(store?.installing.map((e) => [e.name, e]))
+  const onServer = new Map(store?.installed.map((e) => [e.name, e]))
+  const pluginOf = new Map(plugins.map((p) => [p.packageName, p]))
+  const webappOf = new Map(webapps.map((w) => [w.name, w]))
+  const statusOf = new Map(statuses.filter((s) => s.statusType === 'plugin').map((s) => [s.id, s]))
+
+  const names = new Set([...pluginOf.keys(), ...webappOf.keys(), ...entries.keys()])
+  return [...names]
+    .filter((id) => !HIDDEN.has(id))
+    .map((id): Addon => {
+      const entry = entries.get(id)
+      const plugin = pluginOf.get(id)
+      const webapp = webappOf.get(id)
+      const starter = STARTER_ENTRIES.get(id)
+      const about = entry?.description || plugin?.description || webapp?.description || ''
+      const given = entry?.displayName || webapp?.signalk?.displayName
+      const checks = ['compatible', 'loads', 'activates'].map(
+        (check) => entry?.indicators?.checks?.find((c) => c.id === check)?.status
+      )
+      const installedVersion = plugin?.version ?? webapp?.version ?? onServer.get(id)?.installedVersion
+      const isOpenable = webapp && (!plugin || plugin.data?.enabled)
+      return {
+        id,
+        name: nameOf(id, given, plugin?.name),
+        line: starter?.line ?? shorten(about),
+        category:
+          starter?.category ?? entry?.categories?.map((c) => CATALOG_CATEGORIES[c]).find((c) => c !== undefined),
+        inStarterSet: !!starter,
+        // The server only serves an add-on's own files once it has started with it.
+        icon: (installedVersion && entry?.installedIconUrl) || iconOf(webapp) || entry?.appIcon,
+        version: entry?.version ?? installedVersion ?? '',
+        author: (entry?.author ?? '').replace(/\s*[<(].*$/, ''),
+        about,
+        keywords: (entry?.keywords ?? []).filter((k) => !k.startsWith('signalk-')),
+        updated: entry?.updated,
+        screenshots: entry?.screenshots ?? [],
+        website: entry?.githubUrl || entry?.npmUrl || undefined,
+        deprecated: entry?.deprecated ? entry.deprecationMessage || true : undefined,
+        isListed: !!entry,
+        requires: entry?.requires ?? [],
+        recommends: entry?.recommends ?? [],
+        downloads: entry?.indicators?.rawMetrics?.downloadsPerWeek ?? 0,
+        stars: entry?.indicators?.rawMetrics?.stars ?? 0,
+        starts: checks.every((c) => c === 'ok') ? true : checks.includes('fail') ? false : undefined,
+        installed: installedVersion
+          ? {
+              version: installedVersion,
+              bundled: plugin?.bundled ?? BUNDLED_WEBAPPS.has(id),
+              plugin,
+              open: isOpenable ? openAddress(webapp) : undefined,
+              state: plugin && stateOf(plugin),
+              cantRun: plugin?.type === 'wasm' && plugin.state === 'disabled',
+              status:
+                plugin &&
+                (statusOf.get(plugin.id) ?? (plugin.statusMessage ? { message: plugin.statusMessage } : undefined)),
+              update: updates.get(id)?.updateDisabled ? undefined : updates.get(id)?.version,
+              blockedUpdate: updates.get(id)?.updateDisabled ? updates.get(id)?.version : undefined
+            }
+          : undefined,
+        change: changeOf(changing.get(id), !!installedVersion)
+      }
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+}
+
+/** A newer version that isn't on its way yet. One that failed can be tried again. */
+export const hasUpdate = (e: Addon) => !!e.installed?.update && (!e.change || e.change.step === 'failed')
+
+export const hasProblem = (e: Addon) =>
+  e.change?.step === 'failed' || !!e.installed?.cantRun || e.installed?.status?.type === 'error'
+
+function stateOf(plugin: Plugin) {
+  if (plugin.data?.enabled) return 'on'
+  const hasSettings = Object.keys(plugin.schema?.properties ?? {}).length > 0
+  // What comes with the server is there whether or not anyone means to use it.
+  return hasSettings && !plugin.bundled && plugin.data?.configuration == null ? 'setup' : 'off'
+}
+
+function changeOf(entry: StoreEntry | undefined, installed: boolean): Change | undefined {
+  if (!entry) return undefined
+  const kind = entry.isRemove || entry.isRemoving ? 'uninstall' : installed ? 'update' : 'install'
+  if (entry.isWaiting) return { step: 'waiting', kind }
+  if (entry.isInstalling || entry.isRemoving) return { step: 'working', kind }
+  return { step: entry.installFailed ? 'failed' : 'done', kind }
+}
+
+export const iconOf = (webapp?: Webapp) =>
+  webapp?.signalk?.appIcon && `/${webapp.name}/${webapp.signalk.appIcon.replace(/^\.?\//, '')}`
+
+/** Webapps made to live inside the stock UI have no page of their own, so they open there. */
+export const openAddress = (webapp: Webapp) =>
+  webapp.keywords?.includes('signalk-webapp') ? `/${webapp.name}/` : `/admin/#/e/${webapp.name.replace(/[-@/]/g, '_')}`
+
+/* Making the best of names and descriptions nobody has cleaned up. */
+
+const tidy = (s: string) => s.replace(/\s+/g, ' ').trim()
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
+/** "Signal K Tides" becomes "Tides". "SignalK to SeaTalk" stays, since "to SeaTalk" isn't a name. */
+export const withoutPrefix = (name: string) =>
+  tidy(name).replace(/^signal ?k[- ]+(?=[A-Z0-9])/i, (prefix, at: number, all: string) =>
+    /[A-Z0-9]/.test(all.charAt(at + prefix.length)) ? '' : prefix
+  )
+
+/** What a package is called: the name we wrote, then its own, then one made from the package name. */
+export const nameOf = (id: string, given?: string, fallback?: string) =>
+  STARTER_ENTRIES.get(id)?.name ?? (given ? withoutPrefix(given) : fallback || nameFromPackage(id))
+
+export const nameFromPackage = (id: string) =>
+  capital(
+    id
+      .replace(/^@[^/]+\//, '')
+      .replace(/^signalk-/, '')
+      .replace(/-(plugin|signalk)$/, '')
+      .replace(/[-_]+/g, ' ')
+  )
+
+/** "Signal K plugin that logs trips" becomes "Logs trips". Anything that wouldn't read as a sentence is left alone. */
+export const shorten = (about: string) =>
+  capital(
+    withoutPrefix(
+      tidy(about).replace(/^(an? |the )?(signal ?k )?(node )?(server )?(plugin|webapp)( (that|to|which))[:\s-]+/i, '')
+    )
+  )
