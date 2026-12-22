@@ -32,7 +32,7 @@ This document covers the second: what the sections are, what they're called, and
 
 **On every page**
 
-- **Notifications**: everything that needs attention or action
+- **Notifications**: one place for everything on the boat that needs the crew's attention
 - **Current user**: preferences (including units and the Home background), help, sign in and sign out
 - **Search**: one search for the whole app. See [Search](#search)
 
@@ -77,7 +77,7 @@ One landing page with what you have and a place to add more. An add-on's setting
 
 ## Notifications
 
-Things that need attention or action appear on one page, which the bell in the main menu opens. What you see depends on who you are:
+The goal is one place for everything on the boat that needs the crew's attention. It's one page, which the bell in the main menu opens. How it works is in [notifications.md](features/notifications.md). What you see depends on who you are:
 
 | | Examples |
 | --- | --- |

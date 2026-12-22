@@ -21,12 +21,13 @@ What the UI does, with pictures, is in the [README](../README.md#features).
 ## Features
 
 - [Add-ons](features/add-ons.md): how people find one among hundreds
+- [Notifications](features/notifications.md): one place for everything on the boat that needs the crew's attention
 
 ## Specs
 
 - [Home](specs/home.md): apps, the header and background are built. Widgets and pages are not
 - [Widgets](specs/widgets.md): the format for widgets. A draft
-- [Notifications](specs/notifications.md): the first stage is built. Sound and escalation are not
+- [Notifications](specs/notifications.md): the page is [built](features/notifications.md). This is the design for what comes next, such as sound and escalation
 
 ## Plans
 

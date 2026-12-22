@@ -1,8 +1,8 @@
 # Notifications
 
-**Status: partly built.** Stage 1 is built, and the rest is a proposal.
+**Status: the page is built, and the rest is a proposal.** What works today is in [features/notifications.md](../features/notifications.md).
 
-How this UI tells people that something needs them, from a low tank to a dragging anchor. The evidence is in [research/07-notifications.md](../research/07-notifications.md), where the Notifications list sits is in [structure.md](../structure.md), and how it looks is in [look.md](../look.md).
+The goal is **one place for everything on the boat that needs the crew's attention**, from a low tank to a dragging anchor. This is the design for reaching it: how something gets noticed, how loud it is, and how it's answered. The evidence is in [research/07-notifications.md](../research/07-notifications.md), where the Notifications list sits is in [structure.md](../structure.md), and how it looks is in [look.md](../look.md).
 
 ## Why
 
@@ -13,11 +13,12 @@ How this UI tells people that something needs them, from a low tank to a draggin
 
 ## Goals
 
-1. **Calm by default.** Most notifications start as something you can see, and get louder only when nobody answers or things get worse.
-2. **Never quiet when it matters.** A man overboard, a fire or a dragging anchor is immediate, everywhere, with no steps to climb.
-3. **One answer for the whole boat.** Acknowledge on a phone and the helm display stops too.
-4. **One notification system an add-on can rely on** in place of building its own.
-5. **The same on every client.** A browser tab, the installed web app and a native app agree on what a notification is and how urgent it has become.
+1. **One place.** Everything that needs the crew is here, whatever raised it. Nobody has to check each app.
+2. **Calm by default.** Most notifications start as something you can see, and get louder only when nobody answers or things get worse.
+3. **Never quiet when it matters.** A man overboard, a fire or a dragging anchor is immediate, everywhere, with no steps to climb.
+4. **One answer for the whole boat.** Acknowledge on a phone and the helm display stops too.
+5. **One notification system an add-on can rely on** in place of building its own.
+6. **The same on every client.** A browser tab, the installed web app and a native app agree on what a notification is and how urgent it has become.
 
 ## Two rules
 
@@ -248,8 +249,6 @@ For an add-on to rely on this, it has to do what theirs does today.
 | **2. The ladder** | The banner, sound with a volume for each device, the climb, settling in, and what ended since the page opened | Not started |
 | **3. Asleep and away** | The wired sounder, then notifications from the installed web app and the native app | Not started |
 | **Later** | Raising man overboard from the shell, and the library, web component, actions and links for add-ons | Not started |
-
-Stage 1 covers the "Notifications and alarms" row of the [parity table](../research/01-admin-ui.md#parity).
 
 ## What needs the server
 

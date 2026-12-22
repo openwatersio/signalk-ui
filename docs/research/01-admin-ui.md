@@ -388,7 +388,6 @@ This UI depends on the server features behind these screens, and on ideas the sc
 | Units | must | Both audiences |
 | Priorities | must | Common on boats with two GPS sources |
 | Logs with debug switches | must | Support depends on it |
-| Notifications and alarms | must | Needed by crew |
 | NMEA 2000 devices and instance conflicts | should | High value, mainly installers |
 | Metadata and zones | should | Recast as alarm limits |
 | Backup and restore | should | Can link to the stock UI at first |

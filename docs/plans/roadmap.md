@@ -14,16 +14,18 @@ Releases go to npm as the work lands, so people can use what is ready beside the
 | Stage | Delivers | Done when |
 | --- | --- | --- |
 | **1. Add-ons** | What's installed, adding more, and their settings, in one place | Admins do everyday add-on work in it |
-| **2. Full admin** | Data, Settings and Notifications | Testers go a month without opening `/admin/` |
-| **3. The boat** | Home that people can customize, and places for add-ons to add to it | It can be the default Signal K UI |
+| **2. Full admin** | Data and Settings | Testers go a month without opening `/admin/` |
+| **3. The boat** | Notifications, one place for everything on the boat that needs the crew's attention. Home that people can customize, and places for add-ons to add to it | It can be the default Signal K UI |
 
 Stage 3 is the destination. Stages 1 and 2 are how to get there: admins decide what a boat runs, so the UI has to do their everyday work first.
+
+The stages overlap: the Notifications page and Home's apps are built while stage 2 goes on.
 
 Stages 2 and 3 are outlines. What testers say about each stage shapes the next.
 
 ## Where it stands
 
-Add-ons and most of Settings are built. Data is in progress.
+Add-ons, most of Settings, the Notifications page and Home's apps are built. Data is in progress.
 
 ### By area
 
@@ -32,7 +34,7 @@ Add-ons and most of Settings are built. Data is in progress.
 | **Add-ons** | The installed list, each add-on's page with its settings, status, log and about, on and off, the catalog by category, install, update, uninstall, choosing a version, the install log, what an add-on needs, its release notes, the registry's checks and the author's test results, full-screen screenshots, and plugins' own settings screens in a frame | Plugins' settings screens that need React 16 link to the stock UI |
 | **Settings** | Boat, GPS antennas, users, devices, access requests, security and the first admin, connections with their health and the devices behind them, naming those devices, source priority, data timeouts, network settings, server features, server update, logs with debug switches, data logs, the history provider, backups and restore | NMEA 2000 instances and conflicts, Bluetooth, single sign-on settings, developer tools, and a list of every alert under Settings > Data |
 | **Data** | Browsing by path in columns, search and a source filter that narrow the tree, live values in the preferred units, sources for each value, timed-out values, a value's settings (names, units, gauge range, updates, timeout), alarm limits with how each one alerts, each person's choice of units with a default for the boat, and the data of other vessels and everything else on AIS | Changing the unit for one kind of value, custom units, seeing one path across every vessel, pausing the live values |
-| **Notifications** | Notifications in the main menu for everyone, with what the boat's data raises, most urgent first, and acknowledge and silence shared by every device. Admins also get add-on updates, a Signal K update, access requests and a history add-on that isn't running. Values with a notification are marked in Data | Sound, a banner, and getting louder when nobody answers. See [notifications.md](../specs/notifications.md) |
+| **Notifications** | Notifications in the main menu for everyone, with what the boat's data raises, most urgent first, and acknowledge and silence shared by every device. Admins also get add-on updates, a Signal K update, access requests and a history add-on that isn't running. Values with a notification are marked in Data | Sound, a banner, and getting louder when nobody answers. See [what is built](../features/notifications.md) and [the design](../specs/notifications.md) |
 | **Home** | The installed apps, which people can arrange, and a launcher that finds any of them | Custom screens, widgets and several pages |
 | **Search** | Search within Data, within Settings down to single settings, and within Add-ons | Search across the whole app. See [structure.md](../structure.md#search) |
 | **Restart** | A restart notice in the title area, shared by every change that needs one and kept through a reload, and a Restart button for admins | The notice is kept in each browser, so another device doesn't see it. Nothing tests a full restart end to end |
@@ -47,7 +49,7 @@ The stock UI's other Data pages land elsewhere: NMEA Discovery and the BLE Manag
 
 ### Parity
 
-The [parity table](../research/01-admin-ui.md#parity), row by row, with every "must" first.
+The [parity table](../research/01-admin-ui.md#parity), row by row, with every "must" first. It covers what the stock admin UI does, so it leaves out new work such as Notifications.
 
 | Feature | Level | State |
 | --- | --- | --- |
@@ -66,7 +68,6 @@ The [parity table](../research/01-admin-ui.md#parity), row by row, with every "m
 | Units | must | Each value's unit, each person's preset and the boat's. Changing one kind of value and custom units are still to do |
 | Priorities | must | Done |
 | Logs with debug switches | must | Done |
-| Notifications and alarms | must | Done: seeing and answering them. Sound and escalation are still to do |
 | NMEA 2000 devices and instance conflicts | should | Not started |
 | Metadata and zones | should | Done, as a value's settings and its alarm limits |
 | Backup and restore | should | Done |
@@ -119,6 +120,16 @@ Open and save the settings of the 100 most relevant add-ons unchanged, and compa
 Everything else in [structure.md](../structure.md). The "must" rows of the [parity table](../research/01-admin-ui.md#parity) come first, so everyday jobs can be done in one place.
 
 ## Stage 3: The boat
+
+This is new work, beyond what the stock admin UI does.
+
+### Notifications
+
+The goal is **one place for everything on the boat that needs the crew's attention**. The page is built: it lists what the boat's data, add-ons and Signal K raise, and an answer on one device reaches them all. See [how it works](../features/notifications.md).
+
+Next are a banner, sound that starts gently, and getting louder when nobody answers. After that comes reaching people who aren't at a screen. The [design](../specs/notifications.md#stages) has the stages.
+
+### Home
 
 Home starts as the app list and grows into something people can customize. Its milestones are in [home.md](../specs/home.md). KIP and Skip are a good guide to what people want: gauges, wind, batteries, tanks, switches, trends and night mode.
 

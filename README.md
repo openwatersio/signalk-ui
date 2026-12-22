@@ -38,6 +38,12 @@ Browse everything the boat reports, level by level, with values that update live
 | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | <img src="docs/screenshots/data-group.png" alt="Wind values listed beside their group" width="260"> | <img src="docs/screenshots/data.png" alt="Depth below transducer, with its source and alarm limits" width="260"> | <img src="docs/screenshots/alarm-limit.png" alt="The form for a new alarm limit" width="260"> |
 
+### Notifications
+
+One place for everything on the boat that needs the crew's attention: a low battery, shallow water, a man overboard, or anything an add-on reports, most urgent first. Acknowledge or silence it on one device and every device knows. Admins also see updates, access requests and a restart that's needed. There is no sound yet.
+
+<img src="docs/screenshots/notifications.png" alt="Notifications, with an alarm, a warning and an alert waiting" width="720">
+
 ### Add-ons
 
 Find add-ons, install them and set them up in one place. Installed add-ons show whether they are on, and each has its settings, its data and its log together.
