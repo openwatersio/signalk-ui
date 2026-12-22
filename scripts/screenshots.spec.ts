@@ -45,11 +45,9 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
 })
 
-test.afterAll(async ({ browser }) => {
-  const page = await browser.newPage()
-  await page.goto('./')
+// Leaves the server as it was found, saying nothing about the light or whether the boat is moving.
+test.afterEach(async ({ page }) => {
   await report(page, { ...DAY, 'environment.mode': null, 'navigation.state': null })
-  await page.close()
 })
 
 for (const [name, address] of Object.entries(SCREENS))
