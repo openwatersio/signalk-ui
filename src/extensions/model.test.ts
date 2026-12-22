@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { entry, plugin, store } from '@/test/samples'
-import { buildExtensions, hasUpdate, nameFromPackage, shorten, withoutPrefix } from './model'
+import { buildExtensions, hasProblem, hasUpdate, nameFromPackage, shorten, withoutPrefix } from './model'
 
 const only = (sources: Parameters<typeof buildExtensions>[0]) => buildExtensions(sources)[0]!
 
@@ -65,6 +65,35 @@ describe('buildExtensions', () => {
       statuses: [{ id: 'a', message: 'No GPS', type: 'error', statusType: 'plugin' }]
     })
     expect(e.installed?.status).toMatchObject({ message: 'No GPS', type: 'error' })
+  })
+
+  const settings = { type: 'object' as const, properties: { port: { type: 'string' as const } } }
+  it.each([
+    ['on', { data: { enabled: true } }, 'on'],
+    ['off once it has been set up', { schema: settings, data: { enabled: false, configuration: {} } }, 'off'],
+    ['in need of setup when its settings were never saved', { schema: settings, data: null }, 'setup'],
+    ['off when it has no settings to save', { data: null }, 'off'],
+    ['off when it came with the server', { schema: settings, data: null, bundled: true }, 'off']
+  ])('calls a plugin %s', (_name, more, state) => {
+    expect(only({ plugins: [plugin('a', more)] }).installed?.state).toBe(state)
+  })
+
+  it('gives a webapp nothing to turn on', () => {
+    expect(only({ webapps: [{ name: 'a', version: '1.0.0' }] }).installed?.state).toBeUndefined()
+  })
+
+  it("knows a WebAssembly plugin can't run when the server didn't load it", () => {
+    expect(only({ plugins: [plugin('a', { type: 'wasm' })] }).installed?.cantRun).toBe(false)
+    const e = only({ plugins: [plugin('a', { type: 'wasm', state: 'disabled' })] })
+    expect(e.installed?.cantRun).toBe(true)
+    expect(hasProblem(e)).toBe(true)
+  })
+
+  it('keeps an update the server has turned off apart from ones it offers', () => {
+    const updates = [entry('a', { version: '2.0.0', updateDisabled: true })]
+    const e = only({ plugins: [plugin('a')], store: store({ updates }) })
+    expect(e.installed).toMatchObject({ blockedUpdate: '2.0.0' })
+    expect(hasUpdate(e)).toBe(false)
   })
 })
 

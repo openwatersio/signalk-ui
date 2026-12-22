@@ -18,7 +18,13 @@ export function useExtensions() {
   })
   const statuses = useQuery(queries.statuses)
   const all = useMemo(
-    () => buildExtensions({ plugins: plugins.data, webapps: webapps.data, store: store.data, statuses: statuses.data }),
+    () =>
+      buildExtensions({
+        plugins: plugins.data,
+        webapps: webapps.data,
+        store: store.data,
+        statuses: statuses.data
+      }),
     [plugins.data, webapps.data, store.data, statuses.data]
   )
   return {

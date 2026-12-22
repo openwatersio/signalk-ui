@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/components/ui/popover'
 import type { Extension } from '@/extensions/model'
 import { listNames } from '@/extensions/ExtensionList'
+import { useHistoryProviders } from '@/extensions/useHistoryProviders'
 import { useUpdates } from '@/extensions/useUpdates'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
@@ -22,6 +23,7 @@ function useNotifications(close: () => void): Notification[] {
   const needsRestart = useNeedsRestart()
   const { available } = useUpdates()
   const requests = useAccessRequests()
+  const history = useHistoryProviders()
   const notifications: Notification[] = []
   if (requests.length)
     notifications.push({ id: 'access', content: <AccessRequested requests={requests} onOpen={close} /> })
@@ -36,6 +38,19 @@ function useNotifications(close: () => void): Notification[] {
     })
   if (available.length)
     notifications.push({ id: 'updates', content: <UpdatesAvailable extensions={available} onOpen={close} /> })
+  // One that was uninstalled isn't coming back, so there is nothing to wait for.
+  if (history.missing?.isInstalled)
+    notifications.push({
+      id: 'history',
+      content: (
+        <Item
+          to="/settings/history"
+          onOpen={close}
+          title={`${history.missing.name} isn’t keeping history`}
+          line={history.inUse ? `${history.inUse.name} is answering for now` : 'Nothing else can answer'}
+        />
+      )
+    })
   return notifications
 }
 

@@ -53,7 +53,7 @@ export function ExtensionList({
   )
 }
 
-export const addressOf = (e: Pick<Extension, 'id'>, page?: 'about' | 'log') =>
+export const addressOf = (e: Pick<Extension, 'id'>, page?: 'about' | 'log' | 'versions') =>
   `/extensions/${encodeURIComponent(e.id)}${page ? `/${page}` : ''}`
 
 /** Where an update goes from and to. */

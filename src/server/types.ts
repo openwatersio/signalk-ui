@@ -35,6 +35,10 @@ export interface Plugin {
   statusMessage?: string
   data: PluginOptions | null
   bundled?: boolean
+  /** `wasm` for a WebAssembly plugin. */
+  type?: string
+  /** `disabled` for one the server found but didn't load. */
+  state?: string
 }
 
 export interface Webapp {
@@ -106,6 +110,19 @@ export interface Status {
   message: string
   type?: 'status' | 'error' | 'warning' | string
   statusType?: 'plugin' | 'provider' | string
+  /** The error before the current message, and when it was reported. */
+  lastError?: string
+  lastErrorTimeStamp?: string
+}
+
+/** Which plugins can answer the History API. Ids are plugin ids. */
+export interface HistoryProviders {
+  ids: string[]
+  /** The one answering now. */
+  defaultId?: string
+  /** The one chosen, which may not be running. */
+  configuredId?: string
+  configuredAvailable: boolean
 }
 
 export interface LogLine {
