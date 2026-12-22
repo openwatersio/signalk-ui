@@ -2,6 +2,14 @@
 
 A new user interface for [Signal K](https://signalk.org) and everyone aboard. Open the boat's apps, watch its data, answer its notifications, and look after its add-ons and settings, on a phone, a tablet or a helm display. It's a Signal K plugin that runs beside the standard admin UI, and it needs no changes to the server.
 
+## Why it exists
+
+Signal K connects a boat's instruments to each other. This UI connects them to the people aboard. It's meant to be the first screen you open on the boat.
+
+Most plugins shouldn't need their own map, webapp or shell. They should provide data and widgets that flow into a few shared places: Home, a chart, notifications and settings. Plugin authors then have less to build, and everyone aboard has one interface to learn.
+
+Notifications and settings work this way today. Widgets are [designed but not built](docs/specs/widgets.md). [The philosophy](docs/philosophy.md) explains the rest.
+
 ## Install
 
 In the Signal K admin UI, open the app store, find Signal K UI, install it and restart the server. Or run this in your Signal K configuration folder (usually `~/.signalk`) and restart:

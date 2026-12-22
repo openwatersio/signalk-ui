@@ -2,6 +2,7 @@
 
 The core docs, which guide everything in the UI, are in this folder:
 
+- [Philosophy](philosophy.md): what this UI is for, and what plugins and interfaces each do
 - [Where things live](structure.md): the sections, their names and where each thing goes
 - [How it looks](look.md): the look, the design system and why
 - [Server issues](server-issues.md): what this UI runs into in Signal K server, each meant to become an issue or pull request there

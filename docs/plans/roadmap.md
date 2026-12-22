@@ -1,6 +1,6 @@
 # Roadmap
 
-One place for everyone aboard to run the boat: captain and crew see how it is doing and open their apps, and admins set it up and look after it. It installs as a plugin on a released Signal K server and runs beside the stock admin UI, whose features and ideas it builds on. Add-ons can build on it in turn. Where things live is in [structure.md](../structure.md), and how it looks is in [look.md](../look.md). If this plan disagrees with them, they win.
+One place for everyone aboard to run the boat: captain and crew see how it is doing and open their apps, and admins set it up and look after it. It installs as a plugin on a released Signal K server and runs beside the stock admin UI, whose features and ideas it builds on. Add-ons can build on it in turn. Why it exists is in [philosophy.md](../philosophy.md), where things live is in [structure.md](../structure.md), and how it looks is in [look.md](../look.md). If this plan disagrees with them, they win.
 
 ## Two needs come first
 
@@ -16,6 +16,8 @@ Releases go to npm as the work lands, so people can use what is ready beside the
 | **1. Add-ons** | What's installed, adding more, and their settings, in one place | Admins do everyday add-on work in it |
 | **2. Full admin** | Data, Settings and Notifications | Testers go a month without opening `/admin/` |
 | **3. The boat** | Home that people can customize, and places for add-ons to add to it | It can be the default Signal K UI |
+
+Stage 3 is the destination. Stages 1 and 2 are how to get there: admins decide what a boat runs, so the UI has to do their everyday work first.
 
 Stages 2 and 3 are outlines. What testers say about each stage shapes the next.
 

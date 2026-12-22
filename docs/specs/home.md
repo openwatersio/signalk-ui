@@ -6,6 +6,8 @@ Home is the landing page for everyday users. Eventually it's the interface to a 
 
 It works like the home screen on a phone or tablet, with apps and widgets on pages you swipe between. The [Victron Cerbo GX](../research/05-marine-displays.md) shows the kind of screens it should be able to display.
 
+The grid of apps is where Home starts. Widgets are where it's going, so that what plugins know shows on Home itself. The reasons are in the [philosophy](../philosophy.md).
+
 Where Home sits among the other sections is in [structure.md](../structure.md), and how it looks is in [look.md](../look.md).
 
 ## Milestones

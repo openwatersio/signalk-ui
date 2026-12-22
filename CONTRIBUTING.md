@@ -2,6 +2,15 @@
 
 Every change follows the Open Waters [rigor rules](https://github.com/openwatersio/.github/blob/main/docs/agents/rigor.md). The first of them: when something fails or looks wrong, find the cause and fix it there instead of working around it. When the cause is in Signal K server, write it down in [docs/server-issues.md](docs/server-issues.md).
 
+## What belongs here
+
+The [philosophy](docs/philosophy.md) says what this UI is for. Before adding something, ask:
+
+- Does it help someone aboard, or only an admin? If only an admin, does it belong in Settings or Add-ons?
+- Could a plugin provide it as data or a widget?
+- Is it specific to one plugin? If so, what general extension point would cover it?
+- Would another app need the same fact? If so, it belongs in Signal K.
+
 ## Layout
 
 | Folder                                       | What's in it                                                                                                    |
