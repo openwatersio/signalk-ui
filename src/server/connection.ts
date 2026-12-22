@@ -3,6 +3,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { CONDITION_PATHS, readConditions, type Conditions } from '@/app/look'
 import { applyDelta, flatten, type Delta, type Item, type Meta } from '@/data/model'
 import { forgetSilent, LISTED_PATHS, SELF, updateVessels, type Vessel } from '@/data/vessels'
+import { applyNotifications, inOrder, type BoatNotification } from '@/notifications/model'
 import { request, ServerError } from './http'
 import { queries } from './queries'
 import type {
@@ -205,6 +206,9 @@ class Connection {
   conditions?: Conditions
   /** The connection that is sending changes to them. */
   private followsConditions?: WebSocket
+  private notified: ReadonlyMap<string, BoatNotification> = new Map()
+  /** What on the boat needs someone, kept current whenever connected, whatever page is showing. */
+  notifications: readonly BoatNotification[] = []
 
   /** Open it after signing in: the server decides what a connection may see when it opens. */
   start(client: QueryClient) {
@@ -215,6 +219,7 @@ class Connection {
     this.listed = new Map()
     this.vessels.reset(undefined)
     this.conditions = undefined
+    this.setNotified(new Map())
     this.notify()
     this.open()
     return () => {
@@ -239,6 +244,9 @@ class Connection {
       this.set('open')
       if (wasLost) void this.refresh(socket)
       void this.askForConditions(socket)
+      // The server sends every one it has when asked, so any it dropped while away go too.
+      this.setNotified(new Map())
+      this.subscribeToNotifications()
       if (this.logReaders) this.askForLog()
       this.follow()
     }
@@ -324,6 +332,8 @@ class Connection {
         this.conditions = conditions
         this.notify()
       }
+      // Only your own boat's. Others' arrive too while their data is being read.
+      this.setNotified(applyNotifications(this.notified, delta))
     } else if (this.followed.has(LIST) && updateVessels(this.listed, delta)) this.vessels.redrawSoon(LIST_REDRAW_MS)
     const feed = this.feeds.get(context)
     feed?.keepMeta(delta)
@@ -394,6 +404,17 @@ class Connection {
     )
   }
 
+  private subscribeToNotifications() {
+    this.socket?.send(JSON.stringify({ context: SELF, subscribe: [{ path: 'notifications.*', policy: 'instant' }] }))
+  }
+
+  private setNotified(next: ReadonlyMap<string, BoatNotification>) {
+    if (next === this.notified) return
+    this.notified = next
+    this.notifications = inOrder(next.values())
+    this.notify()
+  }
+
   /**
    * Asks for what pages are reading and this connection doesn't follow yet. The server can only end every subscription
    * at once, so one that is no longer read goes on until nothing is.
@@ -416,6 +437,7 @@ class Connection {
       this.followed = new Set()
       // It ends every subscription, so the one the colors rely on starts again.
       if (this.followsConditions === this.socket) this.subscribeToConditions()
+      this.subscribeToNotifications()
     }
     for (const name of wanted) {
       if (this.followed.has(name)) continue
@@ -460,3 +482,4 @@ export const useLiveData = (context: string) => {
 }
 /** Everything Signal K hears besides your own boat, or undefined until it has answered. */
 export const useVessels = () => useSyncExternalStore(connection.vessels.read, () => connection.vessels.data)
+export const useBoatNotifications = () => useSyncExternalStore(connection.subscribe, () => connection.notifications)

@@ -29,7 +29,7 @@ Milestones 1 and 2 come before the first release. The rest comes after it.
 
 ### Everyone can get in
 
-Home is at `/`, and an address that doesn't exist leads there. Add-ons, Settings and Notifications are for admins, and aren't in the menu for anyone else. On a boat that allows public viewing, Home shows without signing in.
+Home is at `/`, and an address that doesn't exist leads there. Add-ons and Settings are for admins, and aren't in the menu for anyone else. On a boat that allows public viewing, Home shows without signing in.
 
 ### The grid
 

@@ -93,7 +93,7 @@ test('lets in a device that asks, from Notifications', async ({ page, playwright
   expect(asked.status()).toBe(202)
 
   await page.goto('#/settings')
-  await page.getByRole('button', { name: /^Notifications, \d+ waiting/ }).click()
+  await page.getByRole('link', { name: /^Notifications, \d+ waiting/ }).click()
   await page.getByRole('link', { name: /asking for access/ }).click()
   const card = page.getByRole('group', { name: 'Helm display' })
   await card.getByRole('combobox', { name: 'Permission' }).click()
@@ -101,7 +101,10 @@ test('lets in a device that asks, from Notifications', async ({ page, playwright
   await card.getByRole('button', { name: 'Let in' }).click()
   await expect(page.getByText('Nobody is waiting')).toBeVisible()
 
+  // Back leads to where it was opened from.
   await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page.getByRole('heading', { name: 'Notifications', level: 1 })).toBeVisible()
+  await page.goto('#/settings')
   await page.getByRole('link', { name: /^Devices/ }).click()
   await expect(page.getByRole('link', { name: /^Helm display\s*Read and write · Never expires/ })).toBeVisible()
   await device.dispose()
@@ -118,9 +121,9 @@ test('saves network settings, which then wait for a restart', async ({ page }) =
   const read = async (): Promise<unknown> => (await page.request.get('/skServer/settings')).json()
   // Nothing on another page changes.
   expect(await read()).toEqual({ ...before, options: { ...before.options, wsCompression: true } })
-  await page.getByRole('button', { name: /^Notifications, \d+ waiting/ }).click()
+  await page.getByRole('link', { name: /^Notifications, \d+ waiting/ }).click()
   await expect(page.getByText('Network settings')).toBeVisible()
-  await page.keyboard.press('Escape')
+  await page.goBack()
   await page.getByRole('switch', { name: 'Compress live data' }).click()
   await page.getByRole('button', { name: 'Save' }).click()
   await expect.poll(read).toEqual(before)
@@ -133,7 +136,7 @@ test('leads to Signal K’s version from Notifications and search, and back', as
   })
   const row = page.locator('main div:focus')
   await page.goto('#/')
-  await page.getByRole('button', { name: /^Notifications, \d+ waiting/ }).click()
+  await page.getByRole('link', { name: /^Notifications, \d+ waiting/ }).click()
   await page.getByRole('link', { name: /^Signal K has an update/ }).click()
   await expect(row).toContainText('Version 99.0.0 is available')
   await expect(row.getByRole('button', { name: 'Update' })).toBeInViewport()
@@ -419,9 +422,8 @@ test('chooses which add-on answers for history, and says when the chosen one is 
   await page.goto('#/settings')
   await page.getByRole('link', { name: /^History/ }).click()
   await expect(page.getByText(/isn’t running, so two is answering for now/)).toBeVisible()
-  await page.getByRole('button', { name: /^Notifications, \d waiting/ }).click()
-  await expect(page.getByRole('link', { name: /isn’t keeping history/ })).toBeVisible()
-  await page.keyboard.press('Escape')
+  await page.getByRole('link', { name: /^Notifications, \d waiting/ }).click()
+  await page.getByRole('link', { name: /isn’t keeping history/ }).click()
 
   // One that was uninstalled can't be turned back on, so nothing waits on it.
   configuredId = 'gone'

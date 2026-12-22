@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { compareVersions } from '@/addons/versions'
 import { Card } from '@/components/Card'
 import { LeaveGuard } from '@/components/LeaveGuard'
 import { Loading, Message } from '@/components/Message'
@@ -11,6 +13,7 @@ import { Input } from '@/components/ui/input'
 import { changesBetween, LEVEL_NAMES, LEVELS, problemWith, toForm, type MetaForm, type ZoneForm } from '@/data/meta'
 import type { Item } from '@/data/model'
 import { useSaveMeta, useUnits } from '@/data/useValueSettings'
+import { queries } from '@/server/queries'
 import { Choice, Field } from './ValueSettings'
 
 interface LimitEditorProps {
@@ -29,6 +32,12 @@ export function LimitEditor(props: LimitEditorProps) {
   return <Editor key={`${props.item.path} ${props.limit}`} {...props} units={units} />
 }
 
+/**
+ * The first Signal K expected to wait before raising a limit's notification, test versions of it included. Older ones
+ * keep the number and ignore it. The wait is merged and unreleased, so this is the release after the newest one.
+ */
+const WAITS_SINCE = '2.39.0-0'
+
 const NEW_ZONE: ZoneForm = { lower: '', upper: '', level: 'alarm', message: '', delay: '' }
 
 function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: ReturnType<typeof useUnits> }) {
@@ -39,6 +48,9 @@ function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: Ret
   const [zone, setZone] = useState<ZoneForm>(existing ?? NEW_ZONE)
   const [methods, setMethods] = useState(initial.methods)
   const save = useSaveMeta(item.path)
+  const version = useQuery(queries.version).data
+  // A wait someone already set stays in view, so it can be seen and taken off.
+  const canWait = (!!version && compareVersions(version, WAITS_SINCE) >= 0) || !!existing?.delay
   if (!isNew && !existing) return <Message title="This limit is gone">It may have been removed somewhere else.</Message>
 
   const zones = isNew ? [...initial.zones, zone] : initial.zones.map((z, i) => (i === limit ? zone : z))
@@ -98,17 +110,19 @@ function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: Ret
           <Field label="Message" hint="Such as “Shallow water”.">
             {(id) => <Input id={id} value={zone.message} onChange={(event) => set({ message: event.target.value })} />}
           </Field>
-          <Field label="Wait before alerting (seconds)">
-            {(id) => (
-              <Input
-                id={id}
-                inputMode="numeric"
-                placeholder="Alert straight away"
-                value={zone.delay}
-                onChange={(event) => set({ delay: event.target.value })}
-              />
-            )}
-          </Field>
+          {canWait && (
+            <Field label="Wait before alerting (seconds)">
+              {(id) => (
+                <Input
+                  id={id}
+                  inputMode="numeric"
+                  placeholder="Alert straight away"
+                  value={zone.delay}
+                  onChange={(event) => set({ delay: event.target.value })}
+                />
+              )}
+            </Field>
+          )}
           <div className="px-4 py-3">
             <p className="mb-2 font-medium">Alert with</p>
             <div className="flex gap-6">

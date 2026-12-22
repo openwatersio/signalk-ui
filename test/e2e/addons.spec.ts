@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from '../fixtures'
 /** Small, has a few settings, and needs nothing else. */
 const ADDON = { id: 'signalk-anchoralarm-plugin', name: 'Anchor Alarm' }
 
-/** The page of the add-on that changed has a Restart button, and so does Notifications on every page. */
+/** The page of the add-on that changed has a Restart button, and so does Notifications. */
 const restart = async (page: Page, from: Locator) => {
   await from.getByRole('button', { name: 'Restart' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Restart' }).click()
@@ -35,9 +35,10 @@ test('finds, installs, sets up and removes an add-on', async ({ page }) => {
   await page.getByRole('checkbox').check()
   await page.getByRole('button', { name: 'Uninstall' }).click()
   await expect(page.getByRole('button', { name: 'Restart to finish' })).toBeVisible({ timeout: 90_000 })
-  const waiting = page.getByRole('button', { name: /^Notifications, \d waiting/ })
-  await waiting.click()
-  await restart(page, page.getByRole('dialog', { name: 'Notifications' }))
+  await page.getByRole('link', { name: /^Notifications, \d waiting/ }).click()
+  await expect(page.getByRole('heading', { name: 'Notifications', level: 1 })).toBeVisible()
+  await restart(page, page.getByRole('main'))
+  await page.goBack()
   await expect(page.getByRole('button', { name: 'Install' })).toBeVisible()
 })
 
@@ -91,13 +92,12 @@ test('updates an add-on from Notifications', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Restart to finish' })).toBeVisible({ timeout: 90_000 })
   await restart(page, page.getByRole('main'))
 
-  await page.getByRole('button', { name: /^Notifications, \d waiting/ }).click()
+  await page.getByRole('link', { name: /^Notifications, \d waiting/ }).click()
   await page
-    .getByRole('dialog', { name: 'Notifications' })
+    .getByRole('main')
     .getByRole('link', { name: /update/ })
     .click()
   await expect(page.getByRole('heading', { name: 'Updates', level: 1 })).toBeVisible()
-  await expect(page.getByRole('dialog', { name: 'Notifications' })).toBeHidden()
   await page.getByRole('button', { name: `Update ${name}` }).click()
   await expect(page.getByRole('link', { name: new RegExp(`^${name}.*Needs restart`) })).toBeVisible({ timeout: 90_000 })
   await restart(page, page.getByRole('main'))
