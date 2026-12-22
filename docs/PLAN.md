@@ -189,3 +189,4 @@ Bugs found in the server, rather than features it lacks, are in [server-issues.m
 - [Platform constraints](research/03-platform-constraints.md): what a plugin can do on today's server
 - [Comparable platforms](research/04-comparable-platforms.md): Home Assistant and others
 - [Marine displays](research/05-marine-displays.md): Zeus, Garmin, Raymarine, Victron and OpenBridge
+- [Widgets](research/06-widgets.md): how KIP, Skip, Freeboard-SK, Home Assistant and the phone systems define widgets, and ways to make custom ones
