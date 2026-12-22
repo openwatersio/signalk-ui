@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { DndContext, MouseSensor, TouchSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core'
 import { SortableContext, rectSortingStrategy, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
@@ -134,10 +134,16 @@ export function DashboardPage() {
           const shown = appsOn(pages, found)
           return (
             <>
-              {draft ? (
-                <Arrange apps={shown} pages={draft} onChange={setDraft} />
-              ) : shown.length ? (
-                <Apps apps={shown} onLongPress={edit} />
+              {shown.length ? (
+                <Grid
+                  apps={shown}
+                  pages={pages}
+                  isEditing={!!draft}
+                  onEdit={isReady ? edit : undefined}
+                  onChange={setDraft}
+                />
+              ) : draft ? (
+                <Message title="Nothing on the Dashboard">Add puts an app back.</Message>
               ) : (
                 <Message
                   title="Nothing on the Dashboard"
@@ -182,99 +188,105 @@ function Tile({ app }: { app: App }) {
   )
 }
 
-const LONG_PRESS_MS = 500
-const SLIP_PX = 8
-
-function Apps({ apps, onLongPress }: { apps: App[]; onLongPress: () => void }) {
-  const press = useLongPress(onLongPress)
-  return (
-    <ul className={GRID}>
-      {apps.map((app) => (
-        <li key={app.id} className="min-w-0">
-          <Link to={appPath(app.id)} className={cn('group [-webkit-touch-callout:none]', TILE)} {...press}>
-            <Tile app={app} />
-          </Link>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-/** Holding a finger still on something, as on a phone's home screen. The touch that did it doesn't also open the app. */
-function useLongPress(onLongPress: () => void) {
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const start = useRef({ x: 0, y: 0, isTouch: false, fired: false })
-  const cancel = () => clearTimeout(timer.current)
-  useEffect(() => cancel, [])
-  return {
-    onPointerDown: ({ clientX: x, clientY: y, button, pointerType }: PointerEvent) => {
-      if (button !== 0) return
-      start.current = { x, y, isTouch: pointerType === 'touch', fired: false }
-      cancel()
-      timer.current = setTimeout(() => {
-        start.current.fired = true
-        onLongPress()
-      }, LONG_PRESS_MS)
-    },
-    onPointerMove: ({ clientX, clientY }: PointerEvent) => {
-      if (Math.hypot(clientX - start.current.x, clientY - start.current.y) > SLIP_PX) cancel()
-    },
-    onPointerUp: cancel,
-    onPointerCancel: cancel,
-    onPointerLeave: cancel,
-    onClick: (event: MouseEvent) => {
-      if (start.current.fired) event.preventDefault()
-      start.current.fired = false
-    },
-    // A held finger also asks the browser for its own menu for the link.
-    onContextMenu: (event: MouseEvent) => {
-      if (start.current.isTouch) event.preventDefault()
-    }
-  }
-}
-
-interface ArrangeProps {
+interface GridProps {
   apps: App[]
   pages: Pages[]
+  isEditing: boolean
+  /** Starts editing, when a held app is picked up. Missing while the Dashboard can't be changed. */
+  onEdit?: () => void
   onChange: (pages: Pages[]) => void
 }
 
-/** The Dashboard while it's being edited: drag an app, or touch it for the same moves without dragging. */
-function Arrange({ apps, pages, onChange }: ArrangeProps) {
-  // A press has to travel or stay a moment before it drags, so a touch still opens the menu and a swipe still scrolls.
+// As long as a phone's home screen asks for, and just short of the browser's own menu for a held link.
+const HOLD_MS = 400
+const SLIP_PX = 8
+
+/**
+ * The apps on the Dashboard. Touching one opens it, and holding one picks it up and starts editing, in the same press.
+ * While editing, an app drags at once, and touching it offers the same moves without dragging.
+ */
+function Grid({ apps, pages, isEditing, onEdit, onChange }: GridProps) {
+  // The press that started editing keeps the constraint it began with until it lets go.
+  const [isFirstHold, setIsFirstHold] = useState(false)
+  const isQuick = isEditing && !isFirstHold
+  const hold = { delay: HOLD_MS, tolerance: SLIP_PX }
+  // Outside editing a press has to stay a moment before it drags, so a touch still opens the app and a swipe still
+  // scrolls. While editing an app follows the finger as soon as it moves, the way a home screen does, and the page
+  // scrolls from the space around the apps or when an app is dragged to its edge.
+  const move6 = { distance: 6 }
   const sensors = useSensors(
-    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 6 } })
+    useSensor(MouseSensor, { activationConstraint: isQuick ? move6 : hold }),
+    useSensor(TouchSensor, { activationConstraint: isQuick ? move6 : hold })
   )
+  const droppedRef = useSuppressedClick()
+  // A drop's click comes right behind it. A drag that ends without one must not take a later click, such as Enter on
+  // a button, which no press comes before.
+  const release = () => setTimeout(() => (droppedRef.current = false), 100)
   const items = pages[0]?.items ?? []
   const at = (id: unknown) => items.findIndex((item) => item.id === id)
   const swap = (app: App, neighbor?: App) => neighbor && onChange(move(pages, at(app.id), at(neighbor.id)))
   return (
-    <>
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCenter}
-        onDragEnd={({ active, over }) => {
-          if (over && active.id !== over.id) onChange(move(pages, at(active.id), at(over.id)))
-        }}
-      >
-        <SortableContext items={apps.map((app) => app.id)} strategy={rectSortingStrategy}>
-          <ul className={GRID}>
-            {apps.map((app, index) => (
-              <ArrangeTile
-                key={app.id}
-                app={app}
-                onEarlier={index > 0 ? () => swap(app, apps[index - 1]) : undefined}
-                onLater={index < apps.length - 1 ? () => swap(app, apps[index + 1]) : undefined}
-                onRemove={() => onChange(remove(pages, app.id))}
-              />
-            ))}
-          </ul>
-        </SortableContext>
-      </DndContext>
-      {!apps.length && <Message title="Nothing on the Dashboard">Add puts an app back.</Message>}
-    </>
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      onDragStart={() => {
+        droppedRef.current = true
+        if (isEditing) return
+        setIsFirstHold(true)
+        onEdit?.()
+      }}
+      onDragCancel={() => {
+        setIsFirstHold(false)
+        release()
+      }}
+      onDragEnd={({ active, over }) => {
+        setIsFirstHold(false)
+        release()
+        if (over && active.id !== over.id) onChange(move(pages, at(active.id), at(over.id)))
+      }}
+    >
+      <SortableContext items={apps.map((app) => app.id)} strategy={rectSortingStrategy}>
+        <ul className={GRID}>
+          {apps.map((app, index) => (
+            <GridTile
+              key={app.id}
+              app={app}
+              isEditing={isEditing}
+              isFixed={!isEditing && !onEdit}
+              onEarlier={index > 0 ? () => swap(app, apps[index - 1]) : undefined}
+              onLater={index < apps.length - 1 ? () => swap(app, apps[index + 1]) : undefined}
+              onRemove={() => onChange(remove(pages, app.id))}
+            />
+          ))}
+        </ul>
+      </SortableContext>
+    </DndContext>
   )
+}
+
+/**
+ * Letting go of a dragged app is also a click on it, which would open it. The drag library stops that click from
+ * reaching the page but not from following the link, so it is stopped here, before anything else hears it.
+ */
+function useSuppressedClick() {
+  const dropped = useRef(false)
+  useEffect(() => {
+    const onClick = (event: Event) => {
+      if (!dropped.current) return
+      dropped.current = false
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    // A drag can end without a click, and the next press is then a new one.
+    const onDown = () => (dropped.current = false)
+    addEventListener('click', onClick, true)
+    addEventListener('pointerdown', onDown, true)
+    return () => {
+      removeEventListener('click', onClick, true)
+      removeEventListener('pointerdown', onDown, true)
+    }
+  }, [])
+  return dropped
 }
 
 /** Each app's own speed and starting point, so the grid doesn't sway as one. The same every time for the same app. */
@@ -290,17 +302,23 @@ function wiggle(id: string): CSSProperties {
   }
 }
 
-interface ArrangeTileProps {
+interface GridTileProps {
   app: App
+  isEditing: boolean
+  /** Can't be picked up. */
+  isFixed: boolean
   onEarlier?: () => void
   onLater?: () => void
   onRemove: () => void
 }
 
-function ArrangeTile({ app, onEarlier, onLater, onRemove }: ArrangeTileProps) {
+function GridTile({ app, isEditing, isFixed, onEarlier, onLater, onRemove }: GridTileProps) {
   const [isOpen, setIsOpen] = useState(false)
-  const button = useRef<HTMLButtonElement>(null)
-  const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: app.id })
+  // A menu left open when editing ends would open by itself the next time.
+  if (!isEditing && isOpen) setIsOpen(false)
+  const link = useRef<HTMLAnchorElement>(null)
+  const isTouch = useRef(false)
+  const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: app.id, disabled: isFixed })
   return (
     <li
       ref={setNodeRef}
@@ -308,30 +326,54 @@ function ArrangeTile({ app, onEarlier, onLater, onRemove }: ArrangeTileProps) {
       className={cn('flex min-w-0', isDragging && 'relative z-10')}
     >
       <div
-        style={wiggle(app.id)}
+        style={isEditing ? wiggle(app.id) : undefined}
         className={cn(
           'relative flex w-full motion-reduce:animate-none',
-          isDragging || isOpen ? 'animate-none' : 'animate-wiggle'
+          isEditing && !isDragging && !isOpen && 'animate-wiggle'
         )}
       >
-        {/* Not the menu's own trigger, which opens on the press that starts a drag. A drag ends without a click. */}
-        <button
-          ref={button}
-          type="button"
-          aria-label={`Arrange ${app.name}`}
-          aria-haspopup="menu"
-          aria-expanded={isOpen}
+        {/*
+          The same link in both modes, because a finger's drag ends when the element under it is replaced. While
+          editing it acts as a button for the menu, which isn't its own trigger: that opens on the press that starts a
+          drag.
+        */}
+        <Link
+          ref={link}
+          to={appPath(app.id)}
+          // The browser's own drag of a link or its picture would take the press.
+          draggable={false}
+          {...(isEditing && {
+            role: 'button',
+            'aria-label': `Arrange ${app.name}`,
+            'aria-haspopup': 'menu',
+            'aria-expanded': isOpen
+          })}
           {...listeners}
-          onClick={() => setIsOpen(true)}
+          onPointerDown={(event) => (isTouch.current = event.pointerType === 'touch')}
+          onClick={(event) => {
+            if (!isEditing) return
+            event.preventDefault()
+            setIsOpen(true)
+          }}
+          onKeyDown={(event) => {
+            if (!isEditing || event.key !== ' ') return
+            event.preventDefault()
+            setIsOpen(true)
+          }}
+          // A held finger also asks the browser for its own menu for the link.
+          onContextMenu={(event) => isTouch.current && event.preventDefault()}
           className={cn(
-            'cursor-grab touch-manipulation transition-transform select-none [-webkit-touch-callout:none] motion-reduce:transition-none',
+            'transition-transform select-none [-webkit-touch-callout:none] [-webkit-user-drag:none] motion-reduce:transition-none',
             TILE,
+            // While editing, a finger moving on an app is a drag, not a scroll.
+            // The icon answers a pointer only where a touch opens the app.
+            isEditing ? 'cursor-grab touch-none' : 'group touch-manipulation',
             isDragging && 'scale-110 cursor-grabbing'
           )}
         >
           <Tile app={app} />
-        </button>
-        {!isDragging && (
+        </Link>
+        {isEditing && !isDragging && (
           <button
             type="button"
             aria-label={`Remove ${app.name}`}
@@ -342,8 +384,8 @@ function ArrangeTile({ app, onEarlier, onLater, onRemove }: ArrangeTileProps) {
           </button>
         )}
       </div>
-      <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
-        <DropdownMenuContent align="center" anchor={button} finalFocus={button} aria-label={`Arrange ${app.name}`}>
+      <DropdownMenu open={isEditing && isOpen} onOpenChange={setIsOpen}>
+        <DropdownMenuContent align="center" anchor={link} finalFocus={link} aria-label={`Arrange ${app.name}`}>
           <DropdownMenuItem disabled={!onEarlier} onClick={onEarlier}>
             <ArrowLeft /> Move earlier
           </DropdownMenuItem>

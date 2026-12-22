@@ -76,7 +76,7 @@ Nothing yet. The grid is built from a list of pages, each a list of items, and a
 
 ### Editing
 
-A long press, or "Edit" in the page's menu, starts editing. The apps wiggle, unless the device asks for less motion, and the bar shows only Add and Done, and Cancel once something has changed. Apps can be dragged into a new order, and a button on the corner of each icon removes it. Everything a drag does can also be done without one (move earlier, move later, remove), because drags fail on a wet screen.
+Holding an app picks it up and starts editing in the same press, so it can be dragged straight to its new place. "Edit" in the page's menu starts editing too. The apps wiggle, unless the device asks for less motion, and the bar shows only Add and Done, and Cancel once something has changed. While editing, an app follows a finger as soon as it moves, and the page scrolls from the space around the apps or when an app is dragged to the edge. A button on the corner of each icon removes it. Everything a drag does can also be done without one (move earlier, move later, remove), because drags fail on a wet screen.
 
 Nothing is saved until Done, and Cancel leaves the Dashboard as it was. Leaving the page with changes asks first. Editing waits until the saved layout has loaded. For an admin, Done asks whether to save for them or for everyone.
 
