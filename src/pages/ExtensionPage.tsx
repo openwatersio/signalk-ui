@@ -247,19 +247,23 @@ function Overview({ extension: e }: { extension: Extension }) {
   const { plugin, status, version, blockedUpdate } = e.installed!
   const history = useQuery(queries.history).data
   const lastError = status?.lastError !== status?.message && status?.lastError
+  // "Started" says nothing the switch doesn't. The last problem is worth knowing even once it has passed.
+  const hasNews = !!status?.message && status.message !== 'Started' && !!plugin?.data?.enabled
   return (
     <Card>
       {plugin && <TurnedOn plugin={plugin} />}
-      {status?.message && status.message !== 'Started' && plugin?.data?.enabled && (
+      {status && (hasNews || lastError) && (
         <div className="relative px-4 py-3 after:absolute after:right-0 after:bottom-0 after:left-4 after:h-px after:bg-border">
           <p className="font-medium">Status</p>
-          <p
-            className={`mt-0.5 text-sm break-words ${status.type === 'error' ? 'text-destructive' : 'text-muted-foreground'}`}
-          >
-            {status.message}
-          </p>
+          {hasNews && (
+            <p
+              className={`mt-0.5 text-sm break-words ${status.type === 'error' ? 'text-destructive' : 'text-muted-foreground'}`}
+            >
+              {status.message}
+            </p>
+          )}
           {lastError && (
-            <p className="mt-1 text-sm break-words text-muted-foreground">
+            <p className="mt-0.5 text-sm break-words text-muted-foreground">
               Last problem{status.lastErrorTimeStamp && `, ${formatTime(status.lastErrorTimeStamp)}`}: {lastError}
             </p>
           )}

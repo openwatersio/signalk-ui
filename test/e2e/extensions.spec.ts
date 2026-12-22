@@ -329,3 +329,20 @@ test('says what an extension needs, and asks before installing it too', async ({
   await expect.poll(() => asked).toEqual(['signalk-needy'])
   await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
+
+test('still shows the last problem after an extension has recovered', async ({ page }) => {
+  await page.routeWebSocket('**/signalk/v1/stream**', (socket) => {
+    const status = {
+      id: 'udp-nmea-sender',
+      statusType: 'plugin',
+      type: 'status',
+      message: 'Started',
+      lastError: 'EADDRINUSE: port 10110 is taken',
+      lastErrorTimeStamp: '2026-01-02T03:04:05.000Z'
+    }
+    socket.send(JSON.stringify({ type: 'PROVIDERSTATUS', data: [status] }))
+  })
+  await page.goto('#/extensions/%40signalk%2Fudp-nmea-plugin')
+  await expect(page.getByText(/^Last problem, .*: EADDRINUSE: port 10110 is taken$/)).toBeVisible()
+  await expect(page.getByText('Started', { exact: true })).toBeHidden()
+})
