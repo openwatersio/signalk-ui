@@ -147,7 +147,7 @@ export function useNeedsRestart() {
 }
 
 /** What is waiting for a restart, and the button for it. One restart finishes any number of changes. */
-export function RestartNeeded({ onRestart }: { onRestart?: () => void }) {
+export function RestartNeeded() {
   const { changed } = useAddons()
   const busy = changed.filter(isBusy)
   const settings = useWaiting()
@@ -160,7 +160,7 @@ export function RestartNeeded({ onRestart }: { onRestart?: () => void }) {
           {busy.length ? `Still working on ${listNames(busy)}` : done}
         </p>
       </div>
-      <RestartButton onClick={onRestart} />
+      <RestartButton />
     </>
   )
 }

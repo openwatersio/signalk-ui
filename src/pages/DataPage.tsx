@@ -44,10 +44,12 @@ import { connectionOf, deviceOf, fromSource } from '@/data/sources'
 import { useBoatData, useNow } from '@/data/useBoatData'
 import { addressOf, asPosition, LIST_ADDRESS, matchesVessel, placeAt, SELF, vesselName } from '@/data/vessels'
 import { devicePath, SourceFilter, useConnectionName, useSourceName } from '@/pages/SourcePage'
+import { about, subjectName, subjectOf, type BoatNotification } from '@/notifications/model'
+import { LevelIcon as NotificationIcon, NotificationCard } from '@/notifications/parts'
 import { LimitEditor } from '@/pages/LimitEditor'
 import { ValueSettings } from '@/pages/ValueSettings'
 import { VesselList } from '@/pages/VesselList'
-import { useVessels } from '@/server/connection'
+import { useBoatNotifications, useVessels } from '@/server/connection'
 import { useIsAdmin } from '@/server/queries'
 import { SAVED } from '@/settings/saved'
 import { Disclosure } from '@/settings/Disclosure'
@@ -58,6 +60,21 @@ import { Disclosure } from '@/settings/Disclosure'
  * search words and the one source being shown come along, so they stay while
  * you move around.
  */
+const NONE: readonly BoatNotification[] = []
+const aboutOnly = (notifications: readonly BoatNotification[], path: string) =>
+  notifications.filter((n) => subjectOf(n) === path)
+
+function NotificationCards({ notifications }: { notifications: readonly BoatNotification[] }) {
+  const now = useNow(1000)
+  return (
+    <div className="space-y-4">
+      {notifications.map((n) => (
+        <NotificationCard key={n.key} notification={n} now={now} />
+      ))}
+    </div>
+  )
+}
+
 export const dataPath = (path: string, query = '', source?: string, context = SELF) => {
   const filters = new URLSearchParams()
   if (query) filters.set('q', query)
@@ -129,6 +146,7 @@ export function DataPage() {
   // A search or source can hide where you are. Without either, a path that nothing reports says so.
   const at = useMemo(() => (query || source ? within(items, asked) : asked), [items, asked, query, source])
   const sourceName = useSourceName()
+  const notifications = useBoatNotifications()
   const frame = useRef<HTMLDivElement>(null)
   const columns = useColumns(frame)
   const sideBySide = columns > 1
@@ -158,6 +176,8 @@ export function DataPage() {
   const value = trail.at(-1)?.kind === 'value' ? at : undefined
   const item = value ? reported.find((i) => i.path === value) : undefined
   const all = source && value ? everything.find((i) => i.path === value) : undefined
+  // Several can be about one thing, such as two people overboard.
+  const notified = value ? aboutOnly(notifications, value) : NONE
   const limitParam = search.get('limit')
   const limit =
     limitParam === 'new' ? 'new' : limitParam !== null && /^\d+$/.test(limitParam) ? Number(limitParam) : undefined
@@ -187,7 +207,7 @@ export function DataPage() {
       : column.kind === 'value'
         ? item
           ? itemName(item)
-          : at
+          : (notified[0] && subjectName(notified[0])) || at
         : column.path || column.context === SELF
           ? levelName(column.path)
           : vessel!
@@ -275,6 +295,7 @@ export function DataPage() {
         <ItemDetail
           item={item}
           all={all}
+          notifications={notified}
           source={source}
           query={query}
           isPending={isPending}
@@ -290,8 +311,12 @@ export function DataPage() {
     const open = sideBySide && next && next.kind !== 'vessels' ? next.path : undefined
     const to = (path: string) => pathOf({ ...column, path })
     const isTop = column.context === SELF && !column.path
+    // One can be about a whole level, such as the anchor. Notifications are your own boat's.
+    const isOwn = column.context === SELF
+    const here = isOwn && column.path ? aboutOnly(notifications, column.path) : NONE
     return (
       <div className="space-y-6">
+        {here.length > 0 && <NotificationCards notifications={here} />}
         {level.levels.length > 0 && (
           <Card>
             {level.levels.map((path) => {
@@ -303,12 +328,22 @@ export function DataPage() {
                   current={path === open}
                   media={column.path === '' && <LevelIcon icon={Icon} />}
                   title={levelName(path)}
+                  end={isOwn && <Notified notification={about(notifications, path, true)} />}
                 />
               )
             })}
           </Card>
         )}
-        {values.length > 0 && <Values items={values} name={leafName} open={open} to={to} line={line} />}
+        {values.length > 0 && (
+          <Values
+            items={values}
+            name={leafName}
+            open={open}
+            to={to}
+            line={line}
+            notifications={isOwn ? notifications : NONE}
+          />
+        )}
         {isTop && hasOthers && (
           <Card>
             <Row
@@ -428,9 +463,17 @@ interface ValuesProps {
   to: (path: string) => string
   /** The second line of each value. */
   line: (item: Item) => ReactNode
+  notifications: readonly BoatNotification[]
 }
 
-function Values({ items, name, open, to, line }: ValuesProps) {
+/** Marks a row that has a notification, or leads to one. */
+function Notified({ notification }: { notification?: BoatNotification }) {
+  return notification && !notification.isAcknowledged ? (
+    <NotificationIcon level={notification.level} className="size-5" />
+  ) : null
+}
+
+function Values({ items, name, open, to, line, notifications }: ValuesProps) {
   return (
     <Card>
       {items.map((item) => (
@@ -441,9 +484,12 @@ function Values({ items, name, open, to, line }: ValuesProps) {
           title={name(item)}
           line={line(item)}
           end={
-            <span className="max-w-[45cqw] truncate text-base text-foreground tabular-nums">
-              {formatValue(item.value, item.meta)}
-            </span>
+            <>
+              <Notified notification={about(notifications, item.path)} />
+              <span className="max-w-[45cqw] truncate text-base text-foreground tabular-nums">
+                {formatValue(item.value, item.meta)}
+              </span>
+            </>
           }
         />
       ))}
@@ -455,6 +501,8 @@ interface ItemDetailProps {
   item?: Item
   /** The value from every source, when `item` is one source's reading. */
   all?: Item
+  /** What Signal K is saying about it, if anything. */
+  notifications: readonly BoatNotification[]
   /** The one source being shown. */
   source?: string
   query: string
@@ -469,7 +517,7 @@ interface ItemDetailProps {
   limitTo: (limit: number | 'new') => string
 }
 
-function ItemDetail({ item, all, query, isPending, named, context, editTo, limitTo }: ItemDetailProps) {
+function ItemDetail({ item, all, notifications, query, isPending, named, context, editTo, limitTo }: ItemDetailProps) {
   const sourceName = useSourceName()
   const connectionName = useConnectionName()
   const isOwn = context === SELF
@@ -478,6 +526,9 @@ function ItemDetail({ item, all, query, isPending, named, context, editTo, limit
   if (!item)
     return isPending ? (
       <Loading />
+    ) : notifications.length ? (
+      // Some are about no value at all, such as a man overboard.
+      <NotificationCards notifications={notifications} />
     ) : (
       <Message title="Nothing is reporting this">It may have stopped, or never started.</Message>
     )
@@ -488,6 +539,11 @@ function ItemDetail({ item, all, query, isPending, named, context, editTo, limit
   const others = all ? Object.keys(all.values).length - 1 : 0
   return (
     <>
+      {notifications.length > 0 && (
+        <div className="mb-4">
+          <NotificationCards notifications={notifications} />
+        </div>
+      )}
       <Card className="p-5">
         <p className={named ? 'text-base font-medium' : 'text-sm text-muted-foreground'}>
           {named ? itemName(item) : groupName(groupOf(item.path))}

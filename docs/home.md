@@ -12,7 +12,9 @@ Where Home sits among the other sections is in [structure.md](structure.md), and
 | --- | --- |
 | **1. Apps** | An icon for every installed app, in place of the stock Webapps page |
 | **2. Arrange and launch** | Editing and moving the apps, and a launcher that searches and browses every installed app |
-| **Later** | Custom screens, widgets and several pages |
+| **3. Widgets** | Tiles that show and control the boat's data, beside the apps |
+| **4. Pages** | Several pages to swipe between, and ready-made pages that find the boat's devices |
+| **Later** | A layout for each device, widgets from add-ons, and choosing what opens first |
 
 Milestones 1 and 2 come before the first release. The rest comes after it.
 
@@ -27,7 +29,7 @@ Milestones 1 and 2 come before the first release. The rest comes after it.
 
 ### Everyone can get in
 
-Home is at `/`, and an address that doesn't exist leads there. Add-ons, Settings and Notifications are for admins, and aren't in the menu for anyone else. On a boat that allows public viewing, Home shows without signing in.
+Home is at `/`, and an address that doesn't exist leads there. Add-ons and Settings are for admins, and aren't in the menu for anyone else. On a boat that allows public viewing, Home shows without signing in.
 
 ### The grid
 
@@ -106,7 +108,7 @@ Home is headed by the boat's name, or "Home" on a server that hasn't been given 
 
 A row of readings follows, each one a link to its path in Data. Only what the boat reports is shown, eight at most. Under way the row leads with speed, course, wind and depth. At rest it leads with position, wind, depth, tide and weather. Battery, fresh water and fuel follow, and an alarm or warning comes before everything. Values are in the units the owner chose on the server, and otherwise in knots, meters, degrees Celsius and percent.
 
-The readings are fixed. Widgets someone can choose and arrange are under [Later](#later).
+The readings are fixed. Widgets someone can choose and arrange are [milestone 3](#milestone-3-widgets).
 
 ## Background
 
@@ -139,17 +141,93 @@ Each photo is credited to its photographer, with a link to its page on Pexels.
 
 [scripts/backgrounds.mjs](../scripts/backgrounds.mjs) builds the list. `gather` searches Pexels, which needs `PEXELS_API_KEY`, and lays the candidates out in sheets to review. `build` turns the chosen photos and their tags into the list.
 
+## Milestone 3: Widgets
+
+A widget is a tile on Home that shows or controls something on the boat: a number, a gauge, a tank, a battery, a switch, a trend. Widgets sit in the same grid as the apps, in a few fixed sizes, and are added, moved and removed the same way. The number is the biggest thing in a tile.
+
+The format, the first types and the order they'd be built in are in [widgets.md](widgets.md). The readings in the header become the first widgets.
+
+KIP and Skip are a good guide to what people want from widgets: gauges, wind, batteries, tanks, switches, trends and night mode.
+
+## Milestone 4: Pages
+
+Home has several pages, side by side, as a phone's home screen does.
+
+### Moving between pages
+
+- A swipe sideways moves to the next page, with a row of dots at the bottom showing how many there are and which is showing. A touch on a dot goes to its page.
+- With a mouse or keyboard, arrows at the sides of the page and the left and right arrow keys do the same.
+- Each page has a name and an icon, which show in its heading. The first page is headed by [the boat's name and readings](#the-header).
+- The address holds the page, so a page can be bookmarked or set as what a helm display opens on.
+- The background photo stays put behind every page.
+
+### Arranging pages
+
+- Editing Home adds "Add page" after the last page. Dragging an app or widget to the edge of the screen carries it to the next page.
+- A page can be renamed, moved and removed from its menu while editing. Removing a page that has things on it asks first.
+- Pages are saved with the layout, in the same places and for the same people as in [Saving](#saving). An admin's "Save for everyone" gives the whole boat the same pages to start from.
+
+### Ready-made pages
+
+"Add page" offers an empty page and a list of ready-made ones. A ready-made page looks at what the boat reports and lays out a widget for everything it finds, so nobody has to add a battery at a time.
+
+| Page | Finds | Shows |
+| --- | --- | --- |
+| **Electrical** | Batteries, solar chargers, chargers, inverters, alternators and AC under `electrical` | A summary of what is coming in and going out, then each device: a battery's charge, current, voltage and temperature; a solar charger's power and yield today; a charger's output and mode |
+| **Tanks** | Everything under `tanks` | A level for each tank, grouped by what it holds, with what is left |
+| **Engines** | Everything under `propulsion` | Revolutions, temperatures, oil pressure and hours for each engine |
+| **Sailing** | Wind, speed, heading and performance paths | A wind instrument, speeds, and depth |
+| **Weather** | `environment` outside the boat, and the weather API's forecast | Barometer with its trend, temperatures, wind and the forecast |
+
+Electrical is built first.
+
+- **Only pages with something to show are offered.** A boat with no tanks isn't offered Tanks.
+- **Names come from the boat.** A device is called by its `name` in the data, then its metadata's `displayName`, then its key, such as "house".
+- **A page keeps up with the boat.** A battery monitor added next month appears on the Electrical page without anyone editing it, and a device that is gone leaves it.
+- **A page can lead with a summary.** Victron's Brief page is the example to learn from: one picture of every level on board, with power in on one side and out on the other, readable from across a cabin. See [marine displays](research/05-marine-displays.md).
+- **Making it your own.** On a ready-made page a person can hide a device, change its order and change a widget's size, and those choices are saved on top of what the page finds. "Make this my own page" turns it into an ordinary page with its widgets as they stand, which then stops keeping up.
+
+A ready-made page is data, like a widget. It is a list of rules, each naming where to look and which widget to make for what is found:
+
+```json
+{
+  "preset": "electrical",
+  "name": "Electrical",
+  "icon": "battery",
+  "sections": [
+    { "title": "Batteries", "each": "electrical.batteries.*", "widget": "battery", "size": "2x1" },
+    { "title": "Solar", "each": "electrical.solar.*", "widget": "solar-charger", "size": "2x1" },
+    { "title": "Chargers", "each": "electrical.chargers.*", "widget": "charger", "size": "2x1" }
+  ]
+}
+```
+
+Each match becomes a widget [rooted](widgets.md#an-instance) at the device's path, so one `battery` type serves every battery. An add-on can ship a ready-made page for its own data the same way it ships widget types.
+
+What is saved for a page:
+
+| Field | Meaning |
+| --- | --- |
+| `id`, `name`, `icon` | The page |
+| `items` | Its apps and widgets, in order. An ordinary page has only these |
+| `preset` | The ready-made page it follows, if any |
+| `hidden`, `order`, `sizes` | What the person changed on a ready-made page, by device path |
+
+### Open questions
+
+- Whether the header's readings show on every page or only the first. On a phone they take a third of the screen.
+- Whether a swipe is safe beside dragging while editing, and beside the browser's own back swipe on a phone.
+- Whether a page can come forward on its own, such as Sailing when the boat gets under way. Skip has a page say which path and value bring it up.
+- How a ready-made page is laid out on a wide screen: one grid that flows, or a column for each section as an instrument panel has.
+- What "everything under `electrical`" misses. Boats name and nest these paths in ways the specification doesn't, and the first version should be tried against several real boats' data.
+
 ## Later
 
 In the order they'd likely be built:
 
-1. **Widgets of our own**, on the data the Data page already reads: a number, a gauge, a tank, a battery, a switch. A few fixed sizes, such as 1×1, 2×1, 1×2 and 2×2. The number is the biggest thing in the tile.
-2. **Pages** you swipe between, with a page of the boat's systems as the first example.
-3. **A layout for each device**, so a helm display and a phone can differ. The server has nowhere to keep one yet.
-4. **Widgets from add-ons.** The format is open. Skip ([skip#744](https://github.com/halos-org/skip/issues/744)) and Plotter Extensions ([#2773](https://github.com/SignalK/signalk-server/pull/2773)) are working on related formats worth sharing.
-5. **Opening first.** The server has a setting for the page it opens on, and no way to change it from a UI.
-
-KIP and Skip are a good guide to what people want from widgets: gauges, wind, batteries, tanks, switches, trends and night mode.
+1. **A layout for each device**, so a helm display and a phone can differ. The server has nowhere to keep one yet.
+2. **Widgets from add-ons.** [widgets.md](widgets.md) has an add-on ship widget types as data. Skip ([skip#744](https://github.com/halos-org/skip/issues/744)) and Plotter Extensions ([#2773](https://github.com/SignalK/signalk-server/pull/2773)) are working on related formats worth sharing.
+3. **Opening first.** The server has a setting for the page it opens on, and no way to change it from a UI.
 
 ## Open decisions
 

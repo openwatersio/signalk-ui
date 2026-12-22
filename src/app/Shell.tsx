@@ -41,8 +41,7 @@ export function Shell() {
         {/* One row with the rest on a phone, and pushed to the foot of the side menu. */}
         <div className="contents md:mt-auto md:flex md:flex-col md:gap-1">
           {isAdmin && <Destination {...SETTINGS} isWide={isWide} className="hidden md:flex" />}
-          {/* Everything it lists so far is an admin's to deal with. */}
-          {isAdmin && <Notifications isWide={isWide} />}
+          <Notifications isWide={isWide} />
           <AccountMenu isWide={isWide} />
         </div>
       </nav>

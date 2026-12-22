@@ -34,7 +34,7 @@ Add-ons and most of Settings are built. Data is in progress. Testers install a p
 | **Add-ons** | The installed list, each add-on's page with its settings, status, log and about, on and off, the catalog by category, install, update, uninstall, choosing a version, the install log, what an add-on needs, its release notes, the registry's checks and the author's test results, full-screen screenshots, and plugins' own settings screens in a frame | Plugins' settings screens that need React 16 link to the stock UI |
 | **Settings** | Boat, GPS antennas, users, devices, access requests, security and the first admin, connections with their health and the devices behind them, naming those devices, source priority, data timeouts, network settings, server features, server update, logs with debug switches, data logs, the history provider, backups and restore | NMEA 2000 instances and conflicts, Bluetooth, single sign-on settings, developer tools, and a list of every alert under Settings > Data |
 | **Data** | Browsing by path in columns, search and a source filter that narrow the tree, live values in the preferred units, sources for each value, timed-out values, a value's settings (names, units, gauge range, updates, timeout), alarm limits with how each one alerts, each person's choice of units with a default for the boat, and the data of other vessels and everything else on AIS | Changing the unit for one kind of value, custom units, seeing one path across every vessel, pausing the live values |
-| **Notifications** | Notifications in the main menu for admins, with add-on updates, a Signal K update, access requests and a history add-on that isn't running | Data alarms, and the open question of how they share the space with housekeeping |
+| **Notifications** | Notifications in the main menu for everyone, with what the boat's data raises, most urgent first, and acknowledge and silence shared by every device. Admins also get add-on updates, a Signal K update, access requests and a history add-on that isn't running. Values with a notification are marked in Data | Sound, a banner, and getting louder when nobody answers. See [notifications.md](notifications.md) |
 | **Home** | The installed apps, which people can arrange, and a launcher that finds any of them | Custom screens, widgets and several pages |
 | **Search** | Search within Data, within Settings down to single settings, and within Add-ons | Search across the whole app. See [structure.md](structure.md#search) |
 | **Restart** | A restart notice in the title area, shared by every change that needs one and kept through a reload, and a Restart button for admins | The notice is kept in each browser, so another device doesn't see it. Nothing tests a full restart end to end |
@@ -68,7 +68,7 @@ The [parity table](research/01-admin-ui.md#parity), row by row. Nothing is relea
 | Units | must | Each value's unit, each person's preset and the boat's. Changing one kind of value and custom units are still to do |
 | Priorities | must | Done |
 | Logs with debug switches | must | Done |
-| Notifications and alarms | must | Updates and access requests only. No data alarms |
+| Notifications and alarms | must | Done: seeing and answering them. Sound and escalation are still to do |
 | NMEA 2000 devices and instance conflicts | should | Not started |
 | Metadata and zones | should | Done, as a value's settings and its alarm limits |
 | Backup and restore | should | Done |
@@ -173,6 +173,7 @@ Bugs found in the server, rather than features it lacks, are in [server-issues.m
 4. Connection types described as data, so a second UI doesn't have to copy the forms
 5. Labels on every log line, so logs can be filtered by add-on or connection
 6. Whether a restart is needed, kept by the server, so every browser and device sees the same notice. The UI keeps it in the browser until then
+7. What notifications need: a created time, silence that ends, answers kept across a restart, history and more, listed in [notifications.md](notifications.md#what-needs-the-server)
 
 ## Open decisions
 
@@ -189,3 +190,5 @@ Bugs found in the server, rather than features it lacks, are in [server-issues.m
 - [Platform constraints](research/03-platform-constraints.md): what a plugin can do on today's server
 - [Comparable platforms](research/04-comparable-platforms.md): Home Assistant and others
 - [Marine displays](research/05-marine-displays.md): Zeus, Garmin, Raymarine, Victron and OpenBridge
+- [Widgets](research/06-widgets.md): how KIP, Skip, Freeboard-SK, Home Assistant and the phone systems define widgets, and ways to make custom ones
+- [Notifications](research/07-notifications.md): what Signal K and its apps do with notifications and alarms, and how ships, aircraft and hospitals handle them
