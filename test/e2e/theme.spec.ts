@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../fixtures'
 import { report } from '../report'
 
 test.use({ colorScheme: 'light' })
@@ -6,17 +6,28 @@ test.use({ colorScheme: 'light' })
 test('the boat chooses the colors, until someone turns that off', async ({ page }) => {
   await page.goto('./')
   const html = page.locator('html')
+  // The device's status bar takes the page's color.
+  const bar = page.locator('meta[name="theme-color"]')
+  const response = await page.request.get('./manifest.webmanifest')
+  const manifest = await response.json()
+  // The installed window holds this UI alone: a page outside it that took the window over would have no way back.
+  expect(new URL(manifest.scope, response.url()).pathname).toBe('/ui/')
   const nothing = { 'environment.displayMode': null, 'environment.mode': null, 'navigation.state': null }
   try {
     // A boat that says nothing leaves it to the device.
     await report(page, nothing)
     await expect(html).toHaveAttribute('data-theme', 'light')
+    await expect(bar).toHaveAttribute('content', '#f2f4f7')
 
     await report(page, { 'environment.mode': 'night', 'navigation.state': 'anchored' })
     await expect(html).toHaveAttribute('data-theme', 'dark')
+    // The home screen's launch screen is dark too, whatever the colors turn out to be.
+    await expect(bar).toHaveAttribute('content', manifest.theme_color)
+    expect(manifest.background_color).toBe(manifest.theme_color)
     // Underway at night, red keeps night vision.
     await report(page, { 'navigation.state': 'sailing' })
     await expect(html).toHaveAttribute('data-theme', 'night')
+    await expect(bar).toHaveAttribute('content', '#090000')
     // It opens that way too, before the page has loaded enough to ask the boat.
     await page.route('**/assets/*.js', (route) => route.abort())
     await page.reload()
@@ -53,7 +64,7 @@ test('the boat chooses the colors, until someone turns that off', async ({ page 
     await page.goto('#/data')
     await expect(page.getByRole('link', { name: /^Navigation/ })).toBeVisible()
     await page.goto('#/')
-    await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Find an app' })).toBeVisible()
     await page.waitForTimeout(500)
     await report(page, { 'navigation.state': 'moored' })
     await expect(html).toHaveAttribute('data-theme', 'dark')

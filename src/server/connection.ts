@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import type { QueryClient } from '@tanstack/react-query'
 import { CONDITION_PATHS, readConditions, type Conditions } from '@/app/look'
-import { applyDelta, flatten, type Item, type Meta } from '@/data/model'
+import { applyDelta, flatten, type Delta, type Item, type Meta } from '@/data/model'
+import { forgetSilent, LISTED_PATHS, SELF, updateVessels, type Vessel } from '@/data/vessels'
 import { request, ServerError } from './http'
 import { queries } from './queries'
 import type {
@@ -16,10 +17,11 @@ import type {
 } from './types'
 
 export type ConnectionState = 'connecting' | 'open' | 'lost'
-interface ServerMessage {
+interface ServerMessage extends Delta {
   type?: string
   data?: unknown
-  updates?: Parameters<typeof applyDelta>[1]['updates']
+  /** Your own boat's context, in the first message of a connection. */
+  self?: string
 }
 
 const RETRY_MS = 2000
@@ -30,6 +32,142 @@ const ATTEMPT_LIMIT_MS = 5000
 const LOG_LINES = 1000
 /** Live data redraws at most this often, however fast it arrives. */
 const DATA_REDRAW_MS = 500
+/** A busy harbor has hundreds of vessels, and nothing in their list needs to be quicker. */
+const LIST_REDRAW_MS = 2000
+/** How often to drop vessels that have gone silent, for when nothing else is heard to redraw the list. */
+const FORGET_EVERY_MS = 60_000
+
+/** Something pages read that changes often. It redraws now and then, and says when its first reader comes and last goes. */
+class Live<T> {
+  private listeners = new Set<() => void>()
+  private timer?: ReturnType<typeof setTimeout>
+  readers = 0
+
+  constructor(
+    public data: T,
+    private collect: () => T,
+    private onReaders: () => void
+  ) {}
+
+  readonly read = (notify: () => void) => {
+    this.listeners.add(notify)
+    this.readers++
+    this.onReaders()
+    return () => {
+      this.listeners.delete(notify)
+      this.readers--
+      this.onReaders()
+    }
+  }
+
+  redrawSoon(ms: number) {
+    this.timer ??= setTimeout(() => this.redraw(), ms)
+  }
+
+  redraw() {
+    this.reset(this.collect())
+  }
+
+  reset(data: T) {
+    clearTimeout(this.timer)
+    this.timer = undefined
+    this.data = data
+    for (const listener of this.listeners) listener()
+  }
+}
+
+/** One vessel's data. */
+class Feed {
+  private items = new Map<string, Item>()
+  private tree?: Record<string, unknown>
+  /**
+   * Each path's metadata as the stream sends it, with display units for whoever is signed in. The server sends it once
+   * per connection and again when units change, so it is kept while no page reads the data. Its units win over the
+   * tree's, which a server without SignalK/signalk-server#3475 keeps at those of the first request after it started.
+   */
+  private meta = new Map<string, Meta>()
+  /** What has come while the tree is being read, and when. The tree can be older than it. */
+  private since?: [Delta, number][]
+  readonly live: Live<readonly Item[]>
+
+  constructor(
+    readonly context: string,
+    onReaders: () => void
+  ) {
+    this.live = new Live<readonly Item[]>([], () => [...this.items.values()], onReaders)
+  }
+
+  /** What the last person could see isn't for the next one. */
+  reset() {
+    this.items = new Map()
+    this.tree = undefined
+    this.meta = new Map()
+    this.since = undefined
+    this.live.redraw()
+  }
+
+  /** A new connection is sent each path's metadata again. */
+  forgetMeta() {
+    this.meta = new Map()
+  }
+
+  keepMeta(delta: Delta) {
+    for (const update of delta.updates ?? [])
+      for (const { path, value } of update.meta ?? []) this.meta.set(path, { ...this.meta.get(path), ...value })
+  }
+
+  apply(delta: Delta) {
+    const now = Date.now()
+    this.since?.push([delta, now])
+    if (this.change(delta, now)) this.live.redrawSoon(DATA_REDRAW_MS)
+  }
+
+  private change(delta: Delta, at: number) {
+    return applyDelta(this.items, delta, at, { newestWins: this.context !== SELF, meta: this.meta })
+  }
+
+  /** Reads the server's whole tree and starts over from it, then makes the changes that came meanwhile again. */
+  async loadFrom(read: () => Promise<Record<string, unknown>>) {
+    const since: [Delta, number][] = []
+    this.since = since
+    try {
+      const tree = await read()
+      if (this.since === since) this.load(tree)
+      return tree
+    } finally {
+      if (this.since === since) this.since = undefined
+    }
+  }
+
+  /**
+   * Starts over from the server's whole tree, which also brings each item's description and units. A tree already loaded
+   * is older than the changes since, so it does nothing.
+   */
+  load(tree: Record<string, unknown>) {
+    if (tree === this.tree) return
+    this.tree = tree
+    this.items = new Map(
+      flatten(tree).map((item) => {
+        const displayUnits = this.meta.get(item.path)?.displayUnits
+        return [item.path, displayUnits ? { ...item, meta: { ...item.meta, displayUnits } } : item]
+      })
+    )
+    for (const [delta, at] of this.since ?? []) this.change(delta, at)
+    this.live.redraw()
+  }
+
+  /** Replaces one value's metadata, such as after saving its settings. A meta update from the server only adds fields. */
+  setMeta(path: string, meta: Meta) {
+    this.meta.set(path, meta)
+    const item = this.items.get(path)
+    if (!item) return
+    this.items.set(path, { ...item, meta })
+    this.live.redraw()
+  }
+}
+
+/** The subscription behind the list of other vessels, among those named by a context. */
+const LIST = 'list'
 
 /**
  * The live connection. It keeps the cached data current, so pages read queries and never handle messages.
@@ -45,18 +183,21 @@ class Connection {
   /** Goes up each time the server has been away, is back, and has been read again. */
   returns = 0
   log: readonly LogLine[] = []
-  private dataReaders = 0
-  private dataListeners = new Set<() => void>()
-  private dataRedraw?: ReturnType<typeof setTimeout>
-  private items = new Map<string, Item>()
-  /**
-   * Each path's display units as the stream sends them, for whoever is signed in. The server sends them once per
-   * connection and again when units change, so they are kept while no page reads the data. They win over the tree's,
-   * which a server without SignalK/signalk-server#3475 keeps at those of the first request after it started.
-   */
-  private displayUnits = new Map<string, Meta['displayUnits']>()
-  /** The boat's data, kept current while a page is reading it. */
-  data: readonly Item[] = []
+  private self?: string
+  private feeds = new Map<string, Feed>()
+  /** What this connection has asked to follow: contexts, and the list. */
+  private followed = new Set<string>()
+  private listed = new Map<string, Vessel>()
+  private forgetting?: ReturnType<typeof setInterval>
+  /** Everything else Signal K hears, kept current while a page is reading it. Undefined until it has been asked. */
+  readonly vessels = new Live<readonly Vessel[] | undefined>(
+    undefined,
+    () => {
+      forgetSilent(this.listed)
+      return [...this.listed.values()]
+    },
+    () => this.follow()
+  )
   /**
    * What decides the colors when the boat chooses them, kept current whenever connected, whatever page is showing.
    * Missing until the boat has been asked.
@@ -70,8 +211,9 @@ class Connection {
     this.client = client
     this.state = 'connecting'
     // What the last person could see isn't for the next one.
-    this.items = new Map()
-    this.data = []
+    for (const feed of this.feeds.values()) feed.reset()
+    this.listed = new Map()
+    this.vessels.reset(undefined)
     this.conditions = undefined
     this.notify()
     this.open()
@@ -88,8 +230,8 @@ class Connection {
     url.protocol = url.protocol.replace('http', 'ws')
     const socket = new WebSocket(url)
     this.socket = socket
-    // A new connection is sent each path's units again.
-    this.displayUnits = new Map()
+    this.followed = new Set()
+    for (const feed of this.feeds.values()) feed.forgetMeta()
     const limit = setTimeout(() => socket.close(), ATTEMPT_LIMIT_MS)
     socket.onopen = () => {
       clearTimeout(limit)
@@ -98,7 +240,7 @@ class Connection {
       if (wasLost) void this.refresh(socket)
       void this.askForConditions(socket)
       if (this.logReaders) this.askForLog()
-      if (this.dataReaders) this.askForData()
+      this.follow()
     }
     socket.onmessage = (message: MessageEvent<string>) => {
       if (this.socket === socket) this.receive(JSON.parse(message.data) as ServerMessage)
@@ -125,16 +267,9 @@ class Connection {
   private receive(message: ServerMessage) {
     // The server also sends warnings as plain text.
     if (typeof message !== 'object' || message === null) return
+    if (typeof message.self === 'string') this.self = message.self
     if ('updates' in message) {
-      const conditions = this.conditions && readConditions(this.conditions, message)
-      if (conditions !== this.conditions) {
-        this.conditions = conditions
-        this.notify()
-      }
-      for (const update of message.updates ?? [])
-        for (const { path, value } of update.meta ?? [])
-          if (value.displayUnits) this.displayUnits.set(path, value.displayUnits)
-      if (this.dataReaders && applyDelta(this.items, message)) this.redrawData()
+      this.receiveDelta(message)
       return
     }
     const { type, data } = message
@@ -180,10 +315,25 @@ class Connection {
     }
   }
 
+  private receiveDelta(delta: Delta) {
+    const isSelf = !delta.context || delta.context === SELF || delta.context === this.self
+    const context = isSelf ? SELF : delta.context!
+    if (isSelf) {
+      const conditions = this.conditions && readConditions(this.conditions, delta)
+      if (conditions !== this.conditions) {
+        this.conditions = conditions
+        this.notify()
+      }
+    } else if (this.followed.has(LIST) && updateVessels(this.listed, delta)) this.vessels.redrawSoon(LIST_REDRAW_MS)
+    const feed = this.feeds.get(context)
+    feed?.keepMeta(delta)
+    if (this.followed.has(context)) feed?.apply(delta)
+  }
+
   /** The server sends its recent log, then each new line. It only does so while a page is showing it. */
   private askForLog() {
     this.log = []
-    this.socket?.send(JSON.stringify({ context: 'vessels.self', subscribe: [{ path: 'log' }] }))
+    this.socket?.send(JSON.stringify({ context: SELF, subscribe: [{ path: 'log' }] }))
   }
 
   readonly readLog = (notify: () => void) => {
@@ -192,30 +342,15 @@ class Connection {
     return () => {
       stop()
       if (--this.logReaders === 0 && this.state === 'open')
-        this.socket?.send(JSON.stringify({ context: 'vessels.self', unsubscribe: [{ path: 'log' }] }))
+        this.socket?.send(JSON.stringify({ context: SELF, unsubscribe: [{ path: 'log' }] }))
     }
   }
 
-  /** Starts over from the server's whole tree, which also brings each item's description and units. */
-  loadData(tree: Record<string, unknown>) {
-    this.items = new Map(
-      flatten(tree).map((item) => {
-        const displayUnits = this.displayUnits.get(item.path)
-        return [item.path, displayUnits ? { ...item, meta: { ...item.meta, displayUnits } } : item]
-      })
-    )
-    this.data = [...this.items.values()]
-    for (const listener of this.dataListeners) listener()
-  }
-
-  /** Replaces one value's metadata, such as after saving its settings. A meta update from the server only adds fields. */
-  setMeta(path: string, meta: Meta) {
-    if (meta.displayUnits) this.displayUnits.set(path, meta.displayUnits)
-    const item = this.items.get(path)
-    if (!item) return
-    this.items.set(path, { ...item, meta })
-    this.data = [...this.items.values()]
-    for (const listener of this.dataListeners) listener()
+  /** One vessel's data, kept current while a page is reading it. */
+  feed(context: string) {
+    let feed = this.feeds.get(context)
+    if (!feed) this.feeds.set(context, (feed = new Feed(context, () => this.follow())))
+    return feed
   }
 
   /**
@@ -253,42 +388,51 @@ class Connection {
   private subscribeToConditions() {
     this.socket?.send(
       JSON.stringify({
-        context: 'vessels.self',
+        context: SELF,
         subscribe: Object.values(CONDITION_PATHS).map((path) => ({ path, policy: 'instant' }))
       })
     )
   }
 
-  private askForData() {
-    this.socket?.send(
-      JSON.stringify({
-        context: 'vessels.self',
-        // Every update, as it happens. A period would resend old values, which hides a source that has stopped, and a
-        // minimum period applies to the whole stream, which drops most paths.
-        subscribe: [{ path: '*', policy: 'instant' }]
-      })
-    )
-  }
-
-  private redrawData() {
-    if (this.dataRedraw) return
-    this.dataRedraw = setTimeout(() => {
-      this.dataRedraw = undefined
-      this.data = [...this.items.values()]
-      for (const listener of this.dataListeners) listener()
-    }, DATA_REDRAW_MS)
-  }
-
-  readonly readData = (notify: () => void) => {
-    this.dataListeners.add(notify)
-    if (this.dataReaders++ === 0 && this.state === 'open') this.askForData()
-    return () => {
-      this.dataListeners.delete(notify)
-      if (--this.dataReaders === 0 && this.state === 'open') {
-        // The only unsubscribe the server accepts for data. Anything else ends the connection.
-        this.socket?.send(JSON.stringify({ context: '*', unsubscribe: [{ path: '*' }] }))
-        // It ends every subscription, so the one the colors rely on starts again.
-        if (this.followsConditions === this.socket) this.subscribeToConditions()
+  /**
+   * Asks for what pages are reading and this connection doesn't follow yet. The server can only end every subscription
+   * at once, so one that is no longer read goes on until nothing is.
+   */
+  private follow() {
+    if (!this.vessels.readers) {
+      clearInterval(this.forgetting)
+      this.forgetting = undefined
+    } else
+      this.forgetting ??= setInterval(() => {
+        // Nothing has been asked for yet, so an empty list would say there are none.
+        if (this.vessels.data) this.vessels.redraw()
+      }, FORGET_EVERY_MS)
+    if (this.state !== 'open') return
+    const wanted = [...this.feeds.values()].filter((feed) => feed.live.readers).map((feed) => feed.context)
+    if (this.vessels.readers) wanted.push(LIST)
+    if (!wanted.length && this.followed.size) {
+      // The only unsubscribe the server accepts for data. Anything else ends the connection.
+      this.socket?.send(JSON.stringify({ context: '*', unsubscribe: [{ path: '*' }] }))
+      this.followed = new Set()
+      // It ends every subscription, so the one the colors rely on starts again.
+      if (this.followsConditions === this.socket) this.subscribeToConditions()
+    }
+    for (const name of wanted) {
+      if (this.followed.has(name)) continue
+      this.followed.add(name)
+      const paths = name === LIST ? LISTED_PATHS : ['*']
+      this.socket?.send(
+        JSON.stringify({
+          context: name === LIST ? '*' : name,
+          // Every update, as it happens. A period would resend old values, which hides a source that has stopped, and a
+          // minimum period applies to the whole stream, which drops most paths.
+          subscribe: paths.map((path) => ({ path, policy: 'instant' }))
+        })
+      )
+      if (name === LIST) {
+        this.listed = new Map()
+        // Soon even if nothing comes, because the server says nothing when there are no others.
+        this.vessels.redrawSoon(DATA_REDRAW_MS)
       }
     }
   }
@@ -310,4 +454,9 @@ class Connection {
 export const connection = new Connection()
 export const useConnectionState = () => useSyncExternalStore(connection.subscribe, () => connection.state)
 export const useServerLog = () => useSyncExternalStore(connection.readLog, () => connection.log)
-export const useLiveData = () => useSyncExternalStore(connection.readData, () => connection.data)
+export const useLiveData = (context: string) => {
+  const { live } = connection.feed(context)
+  return useSyncExternalStore(live.read, () => live.data)
+}
+/** Everything Signal K hears besides your own boat, or undefined until it has answered. */
+export const useVessels = () => useSyncExternalStore(connection.vessels.read, () => connection.vessels.data)

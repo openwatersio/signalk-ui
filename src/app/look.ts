@@ -21,12 +21,16 @@ const SAYS_NOTHING = /^(reserved|not defined)/i
 const isUnderway = (state: unknown) =>
   typeof state === 'string' && !NOT_UNDERWAY.has(state.toLowerCase()) && !SAYS_NOTHING.test(state)
 
+/** A chartplotter's display mode comes as a word, or with its backlight level as `{ mode, backlight }`. */
+const modeOf = (displayMode: unknown) =>
+  typeof displayMode === 'object' && displayMode ? (displayMode as { mode?: unknown }).mode : displayMode
+
 /**
  * The colors to use when the boat decides. The display's own mode comes first, then day or night outside, then what the
  * device prefers. Night is dark, and the red that keeps night vision while underway.
  */
 export function lookFor({ displayMode, mode, state }: Conditions, devicePrefersDark: boolean): Look {
-  const light = [displayMode, mode].find((value) => value === 'day' || value === 'night')
+  const light = [modeOf(displayMode), mode].find((value) => value === 'day' || value === 'night')
   if (!light) return devicePrefersDark ? 'dark' : 'light'
   if (light === 'day') return 'light'
   return isUnderway(state) ? 'night' : 'dark'

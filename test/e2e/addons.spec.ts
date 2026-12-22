@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '../fixtures'
 
 /** Small, has a few settings, and needs nothing else. */
 const ADDON = { id: 'signalk-anchoralarm-plugin', name: 'Anchor Alarm' }

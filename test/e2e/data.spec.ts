@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../fixtures'
 
 test('browses the boat’s data side by side, live', async ({ page }) => {
   await page.goto('#/addons')

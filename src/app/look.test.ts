@@ -29,6 +29,7 @@ describe('lookFor', () => {
 
   it('passes over a value that is neither day nor night', () => {
     expect(lookFor({ displayMode: null, mode: 'night' }, false)).toBe('dark')
+    expect(lookFor({ displayMode: { mode: 'day', backlight: 5 }, mode: 'night' }, true)).toBe('light')
     expect(lookFor({ mode: 'restricted visibility' }, true)).toBe('dark')
     expect(lookFor({ mode: 'restricted visibility' }, false)).toBe('light')
   })

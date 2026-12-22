@@ -6,6 +6,7 @@ import { queries } from '@/server/queries'
 import type { Conversion, Preference } from './meta'
 import type { Item, Meta } from './model'
 import { convert } from './units'
+import { SELF } from './vessels'
 
 const metaUrl = (path: string) =>
   `/signalk/v1/api/vessels/self/${path.split('.').map(encodeURIComponent).join('/')}/meta`
@@ -52,7 +53,7 @@ export function useSaveMeta(path: string) {
       }
       return request<Meta>(metaUrl(path))
     },
-    onSuccess: (meta) => connection.setMeta(path, meta)
+    onSuccess: (meta) => connection.feed(SELF).setMeta(path, meta)
   })
 }
 

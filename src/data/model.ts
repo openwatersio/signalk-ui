@@ -56,6 +56,9 @@ export interface Item {
 type Tree = Record<string, unknown>
 const isObject = (v: unknown): v is Tree => typeof v === 'object' && v !== null && !Array.isArray(v)
 
+/** What a vessel is, which Signal K keeps as plain values: no source, time or units. */
+const isIdentity = (path: string) => /^(name$|mmsi$|communication\.callsignVhf$|registrations\.)/.test(path)
+
 /** The server marks a value it stopped hearing with a state, and sends null for it. */
 const isTimedOut = (node: unknown) => isObject(node) && isObject(node.state) && node.state.timedOut === true
 
@@ -65,8 +68,8 @@ export function flatten(tree: Tree, prefix = ''): Item[] {
   for (const [key, node] of Object.entries(tree)) {
     const path = prefix ? `${prefix}.${key}` : key
     if (!isObject(node)) {
-      // Such as the boat's name and MMSI at the top.
-      if (!prefix && key !== 'uuid') items.push({ path, value: node, values: {} })
+      // Such as the boat's name and MMSI at the top, or its call sign.
+      if ((!prefix && key !== 'uuid') || isIdentity(path)) items.push({ path, value: node, values: {} })
       continue
     }
     if ('value' in node || 'values' in node) {
@@ -87,7 +90,7 @@ export function flatten(tree: Tree, prefix = ''): Item[] {
   return items
 }
 
-interface Delta {
+export interface Delta {
   context?: string
   updates?: {
     $source?: string
@@ -102,21 +105,46 @@ interface Delta {
 const sourceOf = (u: NonNullable<Delta['updates']>[number]) =>
   u.$source ?? [u.source?.label, u.source?.src ?? u.source?.talker].filter(Boolean).join('.')
 
+/** The plain values inside an update with an empty path, such as { communication: { callsignVhf: '7JDP' } }. */
+function identityIn(value: unknown, prefix = ''): { path: string; value: unknown }[] {
+  if (!isObject(value)) return []
+  return Object.entries(value).flatMap(([key, inner]) => {
+    const path = prefix ? `${prefix}.${key}` : key
+    return isObject(inner) ? identityIn(inner, path) : isIdentity(path) ? [{ path, value: inner }] : []
+  })
+}
+
+interface DeltaOptions {
+  /** Signal K ranks the sources of your own boat only, so for any other vessel the newest reading is the value. */
+  newestWins?: boolean
+  /** Metadata by path. The server sends it just before the first value, when there is no item to keep it. */
+  meta?: ReadonlyMap<string, Meta>
+}
+
 /**
  * Brings items up to date with a delta. The newest reading becomes the value; which source the server prefers isn't in a
  * delta, so the one in use only changes when it is the one reporting.
  */
-export function applyDelta(items: Map<string, Item>, delta: Delta, now = Date.now()): boolean {
+export function applyDelta(
+  items: Map<string, Item>,
+  delta: Delta,
+  now = Date.now(),
+  options: DeltaOptions = {}
+): boolean {
   let changed = false
   for (const u of delta.updates ?? []) {
     const source = sourceOf(u)
     for (const update of u.values ?? []) {
       const { path, value } = update
-      // An empty path carries a whole object, such as the boat's name.
-      if (!path) continue
-      const item = items.get(path) ?? { path, value, values: {} }
-      const isInUse = !item.$source || item.$source === source
+      const identity = !path ? identityIn(value) : isIdentity(path) ? [update] : []
+      for (const { path, value } of identity) {
+        items.set(path, { ...items.get(path), path, value, values: {} })
+        changed = true
+      }
+      if (!path || identity.length) continue
+      const item = items.get(path) ?? { path, value, meta: options.meta?.get(path), values: {} }
       const timedOut = isTimedOut(update)
+      const isInUse = !item.$source || item.$source === source || (!!options.newestWins && !timedOut)
       // A timeout isn't a reading, so it doesn't count as hearing from the source.
       const heard = timedOut ? {} : { heardAt: now }
       const reading: Reading = { ...item.values[source], value, timestamp: u.timestamp, ...heard, timedOut }

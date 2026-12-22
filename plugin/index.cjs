@@ -1,19 +1,21 @@
 const path = require('node:path')
+const backgrounds = require('./backgrounds.cjs')
 
 const ADDRESS = '/ui/'
 const WEBAPP = '/signalk-ui'
 const FILES = path.join(__dirname, '../dist')
 
 /**
- * Serves the UI at /ui/ and can make it the page the server opens with.
+ * Serves the UI at /ui/, can make it the page the server opens with, and keeps Home's background photos.
  *
- * The server mounts every webapp's public/ at its package name, here /signalk-ui/. Ours holds only the icon
- * that lists of webapps show, so everything else asked for there reaches the redirect below.
+ * The server mounts every webapp's public/ at its package name, here /signalk-ui/. Ours holds only icons and the
+ * home screen manifest, which /ui/ serves too, so everything else asked for there reaches the redirect below.
  */
 module.exports = function (app) {
   let running = false
   let registered = false
   const settings = () => app.config?.settings
+  const photos = backgrounds(app)
 
   return {
     id: 'signalk-ui',
@@ -35,6 +37,7 @@ module.exports = function (app) {
       const wanted = options?.landingPage !== false
       if (wanted && settings() && !settings().landingPage) settings().landingPage = ADDRESS
       if (!wanted) releaseLandingPage()
+      photos.start()
       if (registered) return
       registered = true
       // Express can't remove a route, so it stays and steps aside while the plugin is off.
@@ -48,11 +51,14 @@ module.exports = function (app) {
       })
       app.use(WEBAPP, (req, res, next) => {
         if (!running || !['GET', 'HEAD'].includes(req.method)) return next()
+        // Kept outside /ui/, so a development build that serves the pages itself still reaches them here.
+        if (req.path.startsWith('/backgrounds')) return photos.handle(req, res, next)
         res.redirect(ADDRESS.slice(0, -1) + req.url)
       })
     },
     stop() {
       running = false
+      photos.stop()
       releaseLandingPage()
     }
   }

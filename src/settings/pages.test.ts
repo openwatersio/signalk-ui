@@ -27,7 +27,8 @@ it.each([
   ['restore', '/settings/backups'],
   ['conections', '/settings/connections'],
   ['units', '/preferences?from=settings'],
-  ['upgrade', '/settings?setting=version']
+  ['upgrade', '/settings?setting=version'],
+  ['background', '/preferences?from=settings']
 ])('finds %s', (query, to) => expect(find(query)).toContain(to))
 
 it('finds a page by its name without everything on it', () => {
