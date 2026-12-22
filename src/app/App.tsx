@@ -25,6 +25,7 @@ import { DebugPage, ServerLogPage } from '@/pages/ServerLogPage'
 import { ServerPage } from '@/pages/ServerPage'
 import { PriorityPage, TimeoutsPage } from '@/pages/DataPages'
 import { PreferencesPage } from '@/pages/PreferencesPage'
+import { PresetPage } from '@/pages/PresetPage'
 import { SourcePage } from '@/pages/SourcePage'
 import { ConnectionPage, ConnectionsPage } from '@/pages/ConnectionsPage'
 import { DataPage } from '@/pages/DataPage'
@@ -55,6 +56,7 @@ const router = createHashRouter([
       { index: true, element: <HomePage />, errorElement: <ErrorPage /> },
       { path: 'apps/:id', element: <AppPage />, errorElement: <ErrorPage /> },
       { path: 'preferences', element: <PreferencesPage />, errorElement: <ErrorPage /> },
+      { path: 'preferences/units/:id', element: <PresetPage />, errorElement: <ErrorPage /> },
       {
         path: 'addons',
         element: <AdminsOnly />,

@@ -47,3 +47,23 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **Where:** the server's unit definitions give the foot conversion the symbol `foot`.
 - **What happens:** depth reads "5.4 foot" where "5.4 ft" is usual. Preset samples read "kn · foot · °F · inHg".
 - **In this UI:** shows the server's symbol as it is.
+
+## Saving or deleting a preset doesn't update open pages
+
+- **Where:** `src/interfaces/unitpreferences-api.js`. `PUT` and `DELETE` on `/presets/custom/:name` clear the server's preset cache but don't emit `unitpreferencesChanged`, unlike saving the boat's preset, custom units or a person's own choice.
+- **What happens:** a page connected with `sendMeta=all` keeps the display units it was sent, so it shows the old units until it reconnects. REST answers do use the change.
+- **Evidence:** with Data open on depth under a custom preset, a `PUT` that changes depth from fathoms to feet left the page on fathoms for the four seconds we watched. The same change saved through this UI showed feet within a second.
+- **In this UI:** after saving or deleting a preset, it saves the boat's setting again unchanged, which makes the server send every connection its units afresh. That rewrite of `config.json` has the risk described above.
+
+## A custom preset can hide a built-in one
+
+- **Where:** `PUT /signalk/v1/unitpreferences/presets/custom/:name` refuses only `metric`, `imperial-us` and `imperial-uk`. The server has six built-in presets, and it looks a name up among custom presets first.
+- **What happens:** a custom preset saved as `nautical-metric` takes the built-in one's place for everyone, and the presets list shows both under one name. Upload refuses every built-in name, so only `PUT` lets it through.
+- **Evidence:** found by reading the code, not yet reproduced.
+- **In this UI:** new presets and imported ones always get an ID that no preset uses.
+
+## Only admins can change one kind of value
+
+- **Where:** custom presets are admin-only (`addAdminMiddleware` on `/presets/custom/:name`) and shared by everyone. A person's own file, `applicationData/user/unitpreferences`, holds only `activePreset` and `primaryCategories`.
+- **What happens:** someone who isn't an admin can choose a preset but can't change one kind of value for themselves, such as showing depth in feet while keeping the rest. They need an admin to make a preset for them, which everyone else can then also see and choose.
+- **In this UI:** admins copy a built-in preset and change it. Everyone else can see what each preset shows, kind by kind, before choosing. A fix would let a person's own file override single categories on top of their preset.

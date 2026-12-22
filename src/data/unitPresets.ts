@@ -1,4 +1,4 @@
-import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { request, ServerError } from '@/server/http'
 import { queries, useAdminQuery, useIsAdmin, useLogin } from '@/server/queries'
 import type { UnitDefinition, UnitPreference } from '@/server/types'
@@ -17,11 +17,73 @@ export interface PresetSummary {
 }
 
 export interface Preset {
+  /** The format's version, which the server requires, such as "1.0.0". */
+  version?: string
   /** What people see, such as "Nautical (Metric)". */
   name?: string
   description?: string
   categories?: Record<string, UnitPreference>
 }
+
+/** Names for the server's categories, most familiar first. Others, such as one an admin adds, use their own name. */
+const CATEGORY_NAMES: Record<string, string> = {
+  speed: 'Speed',
+  depth: 'Depth',
+  distance: 'Distance',
+  length: 'Length',
+  temperature: 'Temperature',
+  pressure: 'Pressure',
+  angle: 'Angle',
+  angleDegrees: 'Angle given in degrees',
+  angularVelocity: 'Rate of turn',
+  volume: 'Volume',
+  volumeRate: 'Flow',
+  voltage: 'Voltage',
+  current: 'Current',
+  power: 'Power',
+  energy: 'Energy',
+  charge: 'Charge',
+  percentage: 'Ratio',
+  frequency: 'Frequency',
+  time: 'Duration',
+  mass: 'Weight',
+  area: 'Area',
+  dataSize: 'Data size',
+  dateTime: 'Date and time',
+  epoch: 'Time since 1970',
+  boolean: 'On or off',
+  unitless: 'Without a unit'
+}
+
+export const categoryName = (category: string) =>
+  CATEGORY_NAMES[category] ?? category.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase())
+
+/** Puts the categories people change most often first. */
+export const byFamiliarity = (a: string, b: string) => {
+  const order = Object.keys(CATEGORY_NAMES)
+  const rank = (c: string) => (order.includes(c) ? order.indexOf(c) : order.length)
+  return rank(a) - rank(b) || categoryName(a).localeCompare(categoryName(b))
+}
+
+/** The units a category can be shown in, as [unit, label]: the stored unit itself and each conversion. */
+export function unitChoices(baseUnit: string, definitions?: Record<string, UnitDefinition>): [string, string][] {
+  const definition = definitions?.[baseUnit]
+  if (!definition) return [[baseUnit, baseUnit]]
+  const label = (unit: string, longName?: string, symbol?: string) => {
+    const shown = symbol || unit
+    return longName && longName !== shown ? `${longName} (${shown})` : shown
+  }
+  const choices = Object.entries(definition.conversions).map(([unit, c]): [string, string] => [
+    unit,
+    label(unit, c.longName, c.symbol)
+  ])
+  return choices.some(([unit]) => unit === baseUnit)
+    ? choices
+    : [[baseUnit, label(baseUnit, definition.longName, baseUnit)], ...choices]
+}
+
+/** Decimal places as a display format, such as "0.0" for one. Other formats, such as a time layout, aren't counted. */
+export const DECIMALS = ['0', '0.0', '0.00', '0.000']
 
 /** What the server keeps for one person: their preset, and settings this UI doesn't change but keeps. */
 type OwnUnits = { activePreset?: string } & Record<string, unknown>
@@ -133,6 +195,98 @@ export function useSetBoatUnits() {
       await request(`${BASE}/config`, { method: 'PUT', body: { ...current, activePreset: preset } })
     },
     onSuccess: refresh
+  })
+}
+
+/** A preset ID the server accepts, such as `nautical-metric-feet`, made from what people call it. */
+export function presetId(displayName: string, taken: string[]) {
+  const base =
+    displayName
+      .normalize('NFKD')
+      .replace(/[^a-zA-Z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .toLowerCase() || 'preset'
+  // The server stops a custom preset from replacing only some built-in ones, and one with the same ID hides the other.
+  let id = base
+  for (let n = 2; taken.includes(id); n++) id = `${base}-${n}`
+  return id
+}
+
+/** Every category in a preset needs these, or the server refuses it. */
+const isPreset = (value: unknown): value is Preset & { name: string } =>
+  !!value &&
+  typeof value === 'object' &&
+  typeof (value as Preset).name === 'string' &&
+  !!(value as Preset).categories &&
+  typeof (value as Preset).categories === 'object'
+
+/** Reads a preset someone has saved to a file, such as one exported from another boat. */
+export async function readPresetFile(file: File) {
+  let value: unknown
+  try {
+    value = JSON.parse(await file.text())
+  } catch {
+    throw new Error('This file isn’t a unit preset.')
+  }
+  if (!isPreset(value)) throw new Error('This file isn’t a unit preset.')
+  return value
+}
+
+/** Downloads a preset as a file another boat can import. */
+export function exportPreset(id: string, preset: Preset) {
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(preset, null, 2)], { type: 'application/json' }))
+  link.download = `${id}.json`
+  link.click()
+  URL.revokeObjectURL(link.href)
+}
+
+/**
+ * Saving or deleting a preset doesn't tell open pages, which keep the units they were sent (see
+ * docs/server-issues.md). Saving the boat's setting again makes the server send every page its units afresh.
+ */
+async function resendUnits(client: QueryClient) {
+  const current = await client.fetchQuery({ ...unitQueries.config, staleTime: 0 })
+  await request(`${BASE}/config`, { method: 'PUT', body: current })
+}
+
+/** Saves a custom preset, new or changed. Admins only. */
+export function useSavePreset() {
+  const client = useQueryClient()
+  const refresh = useRefresh()
+  return useMutation({
+    mutationFn: async ({ id, preset }: { id: string; preset: Preset }) => {
+      await request(`${BASE}/presets/custom/${encodeURIComponent(id)}`, { method: 'PUT', body: preset })
+      await resendUnits(client)
+    },
+    onSuccess: (_, { id }) =>
+      Promise.all([
+        refresh(),
+        client.invalidateQueries({ queryKey: unitQueries.presets.queryKey }),
+        client.invalidateQueries({ queryKey: unitQueries.preset(id).queryKey })
+      ])
+  })
+}
+
+/**
+ * Deletes a custom preset. Anyone who chose it goes back to the boat's. If the boat used it, the boat goes back to the
+ * default, rather than keep naming a preset that's gone. Admins only.
+ */
+export function useDeletePreset() {
+  const client = useQueryClient()
+  const refresh = useRefresh()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const config = await client.fetchQuery({ ...unitQueries.config, staleTime: 0 })
+      if (config.activePreset === id)
+        await request(`${BASE}/config`, { method: 'PUT', body: { ...config, activePreset: DEFAULT_PRESET } })
+      await request(`${BASE}/presets/custom/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch((error) => {
+        // Already gone, as asked.
+        if (!(error instanceof ServerError && error.status === 404)) throw error
+      })
+      await resendUnits(client)
+    },
+    onSuccess: () => Promise.all([refresh(), client.invalidateQueries({ queryKey: unitQueries.presets.queryKey })])
   })
 }
 

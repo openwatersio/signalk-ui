@@ -33,7 +33,7 @@ Add-ons and most of Settings are built. Data is in progress. Testers install a p
 | --- | --- | --- |
 | **Add-ons** | The installed list, each add-on's page with its settings, status, log and about, on and off, the catalog by category, install, update, uninstall, choosing a version, the install log, what an add-on needs, and plugins' own settings screens in a frame | Plugins' settings screens that need React 16 link to the stock UI |
 | **Settings** | Boat, GPS antennas, users, devices, access requests, security and the first admin, connections with their health and the devices behind them, naming those devices, source priority, data timeouts, server options, server update, logs with debug switches, data logs, the history provider, backups and restore | NMEA 2000 instances and conflicts, Bluetooth, single sign-on settings, developer tools, and a list of every alert under Settings > Data |
-| **Data** | Browsing by path in columns, search and a source filter that narrow the tree, live values in the preferred units, sources for each value, timed-out values, a value's settings (names, units, gauge range, updates, timeout), alarm limits with how each one alerts, and each person's choice of units with a default for the boat | Changing the unit for one kind of value, custom units, other vessels, pausing the live values |
+| **Data** | Browsing by path in columns, search and a source filter that narrow the tree, live values in the preferred units, sources for each value, timed-out values, a value's settings (names, units, gauge range, updates, timeout), alarm limits with how each one alerts, each person's choice of units with a default for the boat, and presets to view kind by kind, copy, change, import, export and delete | Custom units, other vessels, pausing the live values |
 | **Notifications** | Notifications in the main menu for admins, with add-on updates, a Signal K update, access requests and a history add-on that isn't running | Data alarms, and the open question of how they share the space with housekeeping |
 | **Home** | The installed apps, which people can arrange, and a launcher that finds any of them | Custom screens, widgets and several pages |
 | **Search** | Search within Data | Search across the whole app. See [structure.md](structure.md#search) |
@@ -41,7 +41,7 @@ Add-ons and most of Settings are built. Data is in progress. Testers install a p
 
 ### Data, in order
 
-1. **Unit preferences:** the server's presets, a default for the boat and each user's own are built. Still to do: changing the unit for one kind of value, such as depth, and custom conversions.
+1. **Unit preferences:** the server's presets, a default for the boat, each user's own, and custom presets that change one kind of value, such as depth, are built. Still to do: custom units, with conversions of their own.
 2. **Other vessels:** browsing what AIS and other boats report, the same way as your own.
 3. **Pause:** holding the live values still, as the stock Data Browser can.
 
@@ -65,7 +65,7 @@ The [parity table](research/01-admin-ui.md#parity), row by row. Nothing is relea
 | Data Browser | must | Done by path, with search and a source filter. Other vessels and pause are still to do |
 | Restart and restart-required state | must | Done, with the limits under Restart above |
 | Vessel identity and dimensions | must | Done |
-| Units | must | Each value's unit, each person's preset and the boat's. Changing one kind of value and custom units are still to do |
+| Units | must | Each value's unit, each person's preset and the boat's, and custom presets with import, export and delete. Custom units are still to do |
 | Priorities | must | Done |
 | Logs with debug switches | must | Done |
 | Notifications and alarms | must | Updates and access requests only. No data alarms |
@@ -93,7 +93,8 @@ Browsing other vessels isn't a row in the table, but the stock Data Browser has 
 - **A user or connection named "new"** can't be opened, because `new` is the address for adding one.
 - **The More menu's Restart** doesn't first check that the server can restart itself.
 - **Units stick for other apps on older servers.** This UI's request for the boat's data sets off a server bug that pins display units in REST responses. Data takes units from the live connection, so it isn't affected. See [server-issues.md](server-issues.md#display-units-stick-in-the-rest-tree).
-- **The boat's unit preset is saved as a whole file**, so two admins saving at the same moment can lose one change. See [server-issues.md](server-issues.md#the-boats-unit-preset-can-only-be-saved-as-a-whole-file).
+- **The boat's unit preset is saved as a whole file**, so two admins saving at the same moment can lose one change. Saving or deleting a preset saves that file again, so open pages get the new units. See [server-issues.md](server-issues.md#the-boats-unit-preset-can-only-be-saved-as-a-whole-file).
+- **Only admins can change one kind of value**, in a preset everyone shares. See [server-issues.md](server-issues.md#only-admins-can-change-one-kind-of-value).
 
 ## Stage 1: Add-ons
 
