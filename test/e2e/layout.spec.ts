@@ -21,6 +21,8 @@ const PAGES = {
   'value settings': '#/data/environment/depth/belowTransducer?edit',
   'new alarm limit': '#/data/environment/depth/belowTransducer?limit=new',
   'data from one source': '#/data/navigation?q=speed&source=nmea0183-sample-data.II',
+  'other vessels': '#/data/vessels',
+  'a vessel not heard': '#/data/vessels/urn:mrn:imo:mmsi:200000000/navigation',
   'source device': '#/settings/connections/nmea0183-sample-data/devices/II',
   settings: '#/settings',
   boat: '#/settings/boat',

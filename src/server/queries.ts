@@ -1,4 +1,5 @@
 import { listVersions, type Packument } from '@/addons/versions'
+import { SELF } from '@/data/vessels'
 import type { SourcesTree } from '@/data/sources'
 import {
   QueryClient,
@@ -147,11 +148,23 @@ export const queries = {
     staleTime: Infinity,
     enabled: false
   }),
-  /** The boat's whole data tree, with descriptions and units. Live updates come from the connection. */
-  selfData: queryOptions({
-    queryKey: ['selfData'],
+  /**
+   * A vessel's whole data tree, with descriptions and units, by its context. Live updates come from the connection. Any
+   * other vessel the server no longer hears has no data.
+   */
+  vesselData: (context: string) => ({
+    queryKey: ['vesselData', context],
     staleTime: Infinity,
-    queryFn: () => request<Record<string, unknown>>('/signalk/v1/api/vessels/self')
+    // The connection tells a tree it has loaded by its identity.
+    structuralSharing: false,
+    // The server compares the ID as it arrives, so its colons can't be escaped.
+    read: () =>
+      request<Record<string, unknown>>(`/signalk/v1/api/${encodeURI(context.replaceAll('.', '/'))}`).catch(
+        (error: unknown): Record<string, unknown> => {
+          if (context !== SELF && error instanceof ServerError && error.status === 404) return {}
+          throw error
+        }
+      )
   }),
   /** For each unit Signal K stores in, the units it can be shown in, with how to convert both ways. */
   unitDefinitions: queryOptions({

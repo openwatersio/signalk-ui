@@ -2,15 +2,35 @@ import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { connection, useLiveData } from '@/server/connection'
 import { queries } from '@/server/queries'
+import { useActiveUnits } from './unitPresets'
+import { formatNumber } from './units'
+import { SELF } from './vessels'
 
-/** The boat's data, kept current. Reading it starts live updates; they stop when no page is reading. */
-export function useBoatData() {
-  const tree = useQuery(queries.selfData)
+/** A vessel's data as the server answers it, before live updates. */
+export function useBoatTree(context = SELF) {
+  const query = queries.vesselData(context)
+  return useQuery({ ...query, queryFn: () => connection.feed(context).loadFrom(query.read) })
+}
+
+/** A vessel's data, your own unless it says otherwise. Reading it starts live updates; they stop when no page is reading. */
+export function useBoatData(context = SELF) {
+  const tree = useBoatTree(context)
   useEffect(() => {
-    if (tree.data) connection.loadData(tree.data)
-  }, [tree.data])
-  const items = useLiveData()
+    if (tree.data) connection.feed(context).load(tree.data)
+  }, [context, tree.data])
+  const items = useLiveData(context)
   return { items, isPending: tree.isPending && !items.length, error: tree.error, refetch: tree.refetch }
+}
+
+/** Turns meters into the unit you see distances in, once it's known. */
+export function useDistance() {
+  const active = useActiveUnits()
+  const definitions = useQuery(queries.unitDefinitions)
+  const { targetUnit, symbol } = active.categories.distance ?? {}
+  const formula = targetUnit ? definitions.data?.m?.conversions[targetUnit]?.formula : undefined
+  const isReady = active.isFetched && definitions.isFetched
+  // Without the preference's own number of decimals, which can show everything nearby as 0.0.
+  return (meters: number) => (isReady ? formatNumber(Math.round(meters), { formula, symbol }, 'm') : undefined)
 }
 
 /** The time, moved on every few seconds, so "how long ago" stays true. */

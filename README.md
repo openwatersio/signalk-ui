@@ -14,7 +14,7 @@ Every app on the boat, one tap away, under the boat's name and a glance at how i
 
 ### Data
 
-Browse everything the boat reports, level by level, with values that update live. Search by name, or filter to one source. Each value shows where it comes from, and can have its own units, name and alarm limits.
+Browse everything the boat reports, level by level, with values that update live. Search by name, or filter to one source. Each value shows where it comes from, and can have its own units, name and alarm limits. Other vessels on AIS are there too, nearest first.
 
 | Browsing                                                                                            | A value                                                                                                          | Adding an alarm limit                                                                         |
 | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
@@ -47,6 +47,8 @@ The colors follow the boat. By day the UI is light. At night it is dark, and it 
 ### Phones, tablets and helm displays
 
 Every screen works from a phone up to a helm display, with touch-sized controls.
+
+Add it to a home screen and it gets the Signal K icon and name. Browsers that install web apps also give it a window of its own, which Chrome does only over HTTPS.
 
 | Home                                                                          | Data                                                                             | Add-ons                                                                            |
 | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
