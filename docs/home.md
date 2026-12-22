@@ -129,7 +129,7 @@ Foul weather on its way wins over a fair sky now. The photos that fit best take 
 
 ### Choosing
 
-"Home background" in the account menu offers Automatic, None, or one photo from the list, which can be narrowed to a kind of scene. A choice takes effect at once. An admin can make theirs the background for everyone, and a person's own choice wins over the boat's. The choice is kept with the layout, in the same places and for the same people as in [Saving](#saving).
+"Home background" on the Preferences page, which the account menu leads to, offers Automatic, None, or one photo from the list, which can be narrowed to a kind of scene. A choice takes effect at once. An admin can make theirs the background for everyone, and a person's own choice wins over the boat's. The choice is kept with the layout, in the same places and for the same people as in [Saving](#saving).
 
 ### Where photos come from
 

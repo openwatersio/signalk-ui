@@ -21,8 +21,8 @@ test.afterEach(async () => {
 const backdrop = (page: Page) => page.locator('img[src*="/signalk-ui/backgrounds/"]:not([src*="small"])').last()
 const open = async (page: Page) => {
   await page.getByRole('button', { name: 'Account and appearance' }).click()
-  await page.getByRole('menuitem', { name: 'Home background…' }).click()
-  return page.getByRole('dialog', { name: 'Home background' })
+  await page.getByRole('menuitem', { name: 'Preferences' }).click()
+  return page.getByRole('group', { name: 'Home background' })
 }
 
 test('chooses what is behind Home, and keeps it', async ({ page }) => {
@@ -32,21 +32,20 @@ test('chooses what is behind Home, and keeps it', async ({ page }) => {
   await expect(html).toHaveAttribute('data-photo', '')
   await expect(page.getByRole('button', { name: 'Next photo' })).toBeVisible()
 
-  const dialog = await open(page)
-  await expect(dialog.getByRole('radio', { name: /^Automatic/ })).toBeChecked()
-  await dialog.getByRole('radio', { name: /^None/ }).click()
-  await expect(html).not.toHaveAttribute('data-photo')
+  const settings = await open(page)
+  await expect(settings.getByRole('radio', { name: /^Automatic/ })).toBeChecked()
+  await settings.getByRole('radio', { name: /^None/ }).click()
   await expect.poll(() => saved('user')).toEqual({ kind: 'none' })
 
   // Narrowing leaves fewer photos, and picking one shows it.
-  const photos = dialog.getByRole('list', { name: 'Photos' }).getByRole('button')
-  await dialog.getByRole('button', { name: 'Fog' }).click()
-  await expect(dialog.getByRole('button', { name: 'Show more' })).toBeVisible()
+  const photos = settings.getByRole('list', { name: 'Photos' }).getByRole('button')
+  await settings.getByRole('button', { name: 'Fog' }).click()
+  await expect(settings.getByRole('button', { name: 'Show more' })).toBeVisible()
   await photos.first().click()
   await expect(photos.first()).toHaveAttribute('aria-pressed', 'true')
   await expect.poll(() => saved('user')).toMatchObject({ kind: 'photo' })
   const { id } = (await saved('user')) as { id: number }
-  await dialog.getByRole('button', { name: 'Done' }).click()
+  await page.goto('./')
   await expect(backdrop(page)).toHaveAttribute('src', new RegExp(`/${id}\\.jpg$`))
   // A picked photo stays, so there is no next one.
   await expect(page.getByText('Photo by')).toBeVisible()
@@ -59,20 +58,24 @@ test('chooses what is behind Home, and keeps it', async ({ page }) => {
 test('an admin chooses for everyone, and a person’s own choice still wins', async ({ page }) => {
   await page.goto('./')
   const html = page.locator('html')
-  const dialog = await open(page)
-  await dialog.getByRole('radio', { name: /^None/ }).click()
-  await dialog.getByRole('button', { name: 'Use for everyone' }).click()
+  const settings = await open(page)
+  await settings.getByRole('radio', { name: /^None/ }).click()
+  await settings.getByRole('button', { name: 'Use for everyone' }).click()
   await expect(page.getByText('Saved for everyone')).toBeVisible()
   expect(await saved('global')).toEqual({ kind: 'none' })
 
   // Their own choice over the boat's.
-  await dialog.getByRole('radio', { name: /^Automatic/ }).click()
+  await settings.getByRole('radio', { name: /^Automatic/ }).click()
+  await expect(settings.getByRole('radio', { name: /^Automatic/ })).toBeChecked()
+  await page.goto('./')
   await expect(html).toHaveAttribute('data-photo', '')
   // And back to the boat's, which is offered once it differs from Automatic.
-  await dialog.getByRole('radio', { name: /^The boat’s/ }).click()
+  await open(page)
+  await settings.getByRole('radio', { name: /^Same as the boat/ }).click()
+  await expect(settings.getByRole('radio', { name: /^Same as the boat/ })).toBeChecked()
+  await expect(settings.getByRole('button', { name: 'Use for everyone' })).toHaveCount(0)
+  await page.goto('./')
   await expect(html).not.toHaveAttribute('data-photo')
-  await expect(dialog.getByRole('radio', { name: /^The boat’s/ })).toBeChecked()
-  await expect(dialog.getByRole('button', { name: 'Use for everyone' })).toBeDisabled()
 })
 
 const LIST = '**/signalk-ui/backgrounds'
