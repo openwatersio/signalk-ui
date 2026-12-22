@@ -4,15 +4,15 @@ import { expect, test } from '@playwright/test'
 const NOTIFICATIONS = /^Notifications(, \d+ waiting)?$/
 
 const PAGES = {
-  dashboard: '#/',
-  list: '#/extensions',
-  add: '#/extensions/add',
-  updates: '#/extensions/updates',
-  category: '#/extensions/add/category/1',
-  'not installed': '#/extensions/signalk-tides',
-  'long settings': '#/extensions/signalk-to-nmea2000',
-  'own settings screen': '#/extensions/%40signalk%2Fapp-dock',
-  log: '#/extensions/%40mxtommy%2Fkip/log',
+  home: '#/',
+  list: '#/addons',
+  add: '#/addons/add',
+  updates: '#/addons/updates',
+  category: '#/addons/add/category/1',
+  'not installed': '#/addons/signalk-tides',
+  'long settings': '#/addons/signalk-to-nmea2000',
+  'own settings screen': '#/addons/%40signalk%2Fapp-dock',
+  log: '#/addons/%40mxtommy%2Fkip/log',
   data: '#/data',
   'data group': '#/data/environment',
   'data level': '#/data/environment/wind',
@@ -67,7 +67,7 @@ for (const [name, address] of Object.entries(PAGES)) {
 }
 
 test('the bar stays, and takes over the title once it scrolls away', async ({ page }) => {
-  await page.goto('#/extensions/signalk-to-nmea2000')
+  await page.goto('#/addons/signalk-to-nmea2000')
   const small = page.locator('[data-slot=bar-title]')
   await expect(page.getByLabel('Search these settings')).toBeVisible()
   await expect(small).toHaveCSS('opacity', '0')

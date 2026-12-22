@@ -1,4 +1,4 @@
-import { listVersions, type Packument } from '@/extensions/versions'
+import { listVersions, type Packument } from '@/addons/versions'
 import type { SourcesTree } from '@/data/sources'
 import {
   QueryClient,
@@ -247,7 +247,7 @@ export type AppDataScope = 'user' | 'global'
 // The server only has this with security on. People who can write save their own, and admins save the boat's.
 const appData = (scope: AppDataScope) => `/signalk/v1/applicationData/${scope}/signalk-ui/1.0.0`
 
-/** Replaces one part, such as `dashboard/pages`, and leaves the others as they are. */
+/** Replaces one part, such as `home/pages`, and leaves the others as they are. */
 export const saveAppData = (scope: AppDataScope, part: string, value: unknown) =>
   request(`${appData(scope)}/${part}`, { method: 'POST', body: value })
 
@@ -260,7 +260,7 @@ export function useIsAdmin() {
 }
 
 /**
- * A query the server answers for admins alone, such as extensions, connections and the names given to sources. Anyone
+ * A query the server answers for admins alone, such as add-ons, connections and the names given to sources. Anyone
  * else gets no data and makes no request, so pages they can open fall back to what the boat's data says.
  */
 export function useAdminQuery<T, K extends QueryKey>(options: UseQueryOptions<T, Error, T, K>) {

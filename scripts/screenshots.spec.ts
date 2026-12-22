@@ -12,13 +12,13 @@ const PHONE = { ...pixel, viewport: { width: 390, height: 760 } }
 const DAY = { 'environment.displayMode': null, 'environment.mode': 'day', 'navigation.state': 'sailing' }
 
 const SCREENS = {
-  dashboard: '#/',
+  home: '#/',
   data: '#/data/environment/depth/belowTransducer',
   'data-group': '#/data/environment/wind',
   'alarm-limit': '#/data/environment/depth/belowTransducer?limit=new',
-  extensions: '#/extensions',
-  'add-extensions': '#/extensions/add',
-  'extension-settings': '#/extensions/signalk-to-nmea2000',
+  addons: '#/addons',
+  'add-addons': '#/addons/add',
+  'addon-settings': '#/addons/signalk-to-nmea2000',
   settings: '#/settings',
   'source-device': '#/settings/connections/nmea0183-sample-data/devices/II',
   security: '#/settings/security',
@@ -73,7 +73,7 @@ test('the colors the boat chooses', async ({ page }) => {
 
 test.describe('on a phone', () => {
   test.use(PHONE)
-  for (const name of ['dashboard', 'data', 'extensions'] as const)
+  for (const name of ['home', 'data', 'addons'] as const)
     test(`${name} on a phone`, async ({ page }) => {
       await page.goto(SCREENS[name])
       await shoot(page, `phone-${name}`)

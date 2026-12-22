@@ -15,7 +15,7 @@ const INTERFACES: Record<string, string> = {
   'nmea-tcp': 'NMEA 0183 over TCP, on port 10110',
   'n2k-discovery': 'Find NMEA 2000 devices',
   mfd_webapp: 'Show apps on chart plotters',
-  appstore: 'Extension store',
+  appstore: 'Add-on store',
   plugins: 'Plugins',
   webapps: 'Web apps',
   providers: 'Connections',
@@ -63,7 +63,7 @@ export function serverSchema(settings: ServerSettings): RJSFSchema {
         title: 'Logging',
         properties: {
           accessLogging: on('Log each request', 'Every page and app that uses Signal K.'),
-          enablePluginLogging: on('Let extensions log'),
+          enablePluginLogging: on('Let add-ons log'),
           loggingDirectory: {
             type: 'string',
             title: 'Data log folder',
@@ -77,7 +77,7 @@ export function serverSchema(settings: ServerSettings): RJSFSchema {
         interfaces: {
           type: 'object',
           title: 'Parts of Signal K',
-          description: 'Turning one off can stop apps and extensions that use it.',
+          description: 'Turning one off can stop apps and add-ons that use it.',
           properties: Object.fromEntries(interfaces.map((name) => [name, on(INTERFACES[name] ?? name)]))
         }
       })

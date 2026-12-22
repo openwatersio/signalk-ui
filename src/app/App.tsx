@@ -7,9 +7,9 @@ import { Loading, Message } from '@/components/Message'
 import { AddPage, AllPage, CategoryPage } from '@/pages/AddPage'
 import { AboutPage } from '@/pages/AboutPage'
 import { AppPage } from '@/pages/AppPage'
-import { DashboardPage } from '@/pages/DashboardPage'
-import { ExtensionPage } from '@/pages/ExtensionPage'
-import { ExtensionsPage } from '@/pages/ExtensionsPage'
+import { HomePage } from '@/pages/HomePage'
+import { AddonPage } from '@/pages/AddonPage'
+import { AddonsPage } from '@/pages/AddonsPage'
 import { HistoryPage } from '@/pages/HistoryPage'
 import { LogPage } from '@/pages/LogPage'
 import { VersionsPage } from '@/pages/VersionsPage'
@@ -51,19 +51,19 @@ const router = createHashRouter([
     errorElement: <ErrorPage />,
     children: [
       // An error on a page leaves the menu working.
-      { index: true, element: <DashboardPage />, errorElement: <ErrorPage /> },
+      { index: true, element: <HomePage />, errorElement: <ErrorPage /> },
       { path: 'apps/:id', element: <AppPage />, errorElement: <ErrorPage /> },
       {
-        path: 'extensions',
+        path: 'addons',
         element: <AdminsOnly />,
         errorElement: <ErrorPage />,
         children: [
-          { index: true, element: <ExtensionsPage /> },
+          { index: true, element: <AddonsPage /> },
           { path: 'add', element: <AddPage /> },
           { path: 'add/all', element: <AllPage /> },
           { path: 'add/category/:index', element: <CategoryPage /> },
           { path: 'updates', element: <UpdatesPage /> },
-          { path: ':id', element: <ExtensionPage /> },
+          { path: ':id', element: <AddonPage /> },
           { path: ':id/about', element: <AboutPage /> },
           { path: ':id/versions', element: <VersionsPage /> },
           { path: ':id/log', element: <LogPage /> }
@@ -174,7 +174,7 @@ function SignInPage() {
   )
 }
 
-/** Extensions and Settings are for admins. */
+/** Add-ons and Settings are for admins. */
 function AdminsOnly() {
   const { data: login } = useLogin()
   const isAdmin = useIsAdmin()

@@ -2,7 +2,7 @@ import type { RJSFSchema } from '@rjsf/utils'
 import type { Device, Permission, SecurityConfig, User } from '@/server/types'
 
 export const PERMISSIONS: { value: Permission; title: string; line: string }[] = [
-  { value: 'admin', title: 'Admin', line: 'Can change everything, including settings and extensions' },
+  { value: 'admin', title: 'Admin', line: 'Can change everything, including settings and add-ons' },
   { value: 'readwrite', title: 'Read and write', line: 'Can see the boat’s data and change it, such as steering' },
   { value: 'readonly', title: 'Read only', line: 'Can see the boat’s data' }
 ]

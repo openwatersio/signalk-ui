@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Card, Row } from '@/components/Card'
 import { Page, Section } from '@/components/Page'
-import { useCanChooseHistory } from '@/extensions/useHistoryProviders'
+import { useCanChooseHistory } from '@/addons/useHistoryProviders'
 import { queries, useLogin } from '@/server/queries'
 
 export function SettingsPage() {
@@ -50,7 +50,7 @@ export function SettingsPage() {
           />
           <Row to="/settings/timeouts" title="Data timeouts" line="When a value that stops arriving is cleared" />
           {canChooseHistory && (
-            <Row to="/settings/history" title="History" line="Which extension answers questions about the past" />
+            <Row to="/settings/history" title="History" line="Which add-on answers questions about the past" />
           )}
         </Card>
       </Section>

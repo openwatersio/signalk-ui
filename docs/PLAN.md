@@ -1,8 +1,8 @@
 # Signal K UI plan
 
-A replacement for the Signal K admin UI, starting with its weakest part: finding, installing and configuring extensions. It installs as a plugin on a released Signal K server and runs beside the stock UI until people choose it.
+A replacement for the Signal K admin UI, starting with its weakest part: finding, installing and configuring add-ons. It installs as a plugin on a released Signal K server and runs beside the stock UI until people choose it.
 
-Admins decide what gets installed on a boat, so the first release has to win them. Once they use it every day, it can become the place captain and crew run the boat, and a UI that extensions build on.
+Admins decide what gets installed on a boat, so the first release has to win them. Once they use it every day, it can become the place captain and crew run the boat, and a UI that add-ons build on.
 
 This is a plan for a prototype. Where things live is in [structure.md](structure.md), and how it looks is in [look.md](look.md). If this plan disagrees with them, they win.
 
@@ -17,25 +17,25 @@ Nothing is released to npm until it covers most of the stock admin UI: the "must
 
 | Stage | Delivers | Done when |
 | --- | --- | --- |
-| **1. Extensions** | What's installed, adding more, and their settings, in one place | Admins prefer it to the stock pages |
+| **1. Add-ons** | What's installed, adding more, and their settings, in one place | Admins prefer it to the stock pages |
 | **2. Full admin** | Data, Settings and Notifications | Testers go a month without opening `/admin/` |
-| **3. The boat** | A Dashboard people can customize, and places for extensions to add to it | It can be the default Signal K UI |
+| **3. The boat** | Home that people can customize, and places for add-ons to add to it | It can be the default Signal K UI |
 
 Stages 2 and 3 are outlines. What testers say about each stage shapes the next.
 
 ## Where it stands
 
-Extensions and most of Settings are built. Data is in progress. Testers install a preview build or run it from the repository, against their own server.
+Add-ons and most of Settings are built. Data is in progress. Testers install a preview build or run it from the repository, against their own server.
 
 ### By area
 
 | Area | Built | Still to do |
 | --- | --- | --- |
-| **Extensions** | The installed list, each extension's page with its settings, status, log and about, on and off, the catalog by category, install, update, uninstall, choosing a version, the install log, what an extension needs, and plugins' own settings screens in a frame | Plugins' settings screens that need React 16 link to the stock UI |
+| **Add-ons** | The installed list, each add-on's page with its settings, status, log and about, on and off, the catalog by category, install, update, uninstall, choosing a version, the install log, what an add-on needs, and plugins' own settings screens in a frame | Plugins' settings screens that need React 16 link to the stock UI |
 | **Settings** | Boat, GPS antennas, users, devices, access requests, security and the first admin, connections with their health and the devices behind them, naming those devices, source priority, data timeouts, server options, server update, logs with debug switches, data logs, the history provider, backups and restore | NMEA 2000 instances and conflicts, Bluetooth, single sign-on settings, developer tools, and a list of every alert under Settings > Data |
 | **Data** | Browsing by path in columns, search and a source filter that narrow the tree, live values in the preferred units, sources for each value, timed-out values, a value's settings (names, units, gauge range, updates, timeout), and alarm limits with how each one alerts | Unit preferences, other vessels, pausing the live values |
-| **Notifications** | A bell on every page, with extension updates, a Signal K update, access requests and a history extension that isn't running | Data alarms, and the open question of how they share the space with housekeeping |
-| **Dashboard** | The installed apps, which people can arrange, and a launcher that finds any of them | Custom screens, widgets and several pages |
+| **Notifications** | Notifications in the main menu for admins, with add-on updates, a Signal K update, access requests and a history add-on that isn't running | Data alarms, and the open question of how they share the space with housekeeping |
+| **Home** | The installed apps, which people can arrange, and a launcher that finds any of them | Custom screens, widgets and several pages |
 | **Search** | Search within Data | Search across the whole app. See [structure.md](structure.md#search) |
 | **Restart** | A restart notice in the title area, shared by every change that needs one, and a Restart button for admins | The notice is forgotten when the page reloads, and nothing tests a full restart end to end |
 
@@ -76,7 +76,7 @@ The [parity table](research/01-admin-ui.md#parity), row by row. Nothing is relea
 | GNSS antenna positions | should | Done |
 | BLE gateways and devices | should | Not started |
 | Embedded webapps and addons | should | Not started |
-| Webapp ordering | should | Done, on the Dashboard |
+| Webapp ordering | should | Done, on Home |
 | OIDC | should | Signing in works. Its settings are in the stock UI |
 | Default history provider | should | Done |
 | Data log download | should | Done |
@@ -89,32 +89,32 @@ Browsing other vessels isn't a row in the table, but the stock Data Browser has 
 - **Alert methods belong to a level, not a limit.** Signal K stores Sound and On screen for each level of a value. Two limits at the same level share them, and the limit's page says so.
 - **A timeout from Signal K's schema shows as "A set time"**, because the UI can't tell it apart from one an admin set.
 - **No warnings that data is old.** A value shows as timed out only when the server says so, using the timeout set for that path. A general rule for how old is too old needs a policy first, and Signal K is still discussing one.
-- **The server shows up as an extension** in the installed list.
+- **The server shows up as an add-on** in the installed list.
 - **A user or connection named "new"** can't be opened, because `new` is the address for adding one.
 - **The More menu's Restart** doesn't first check that the server can restart itself.
 
-## Stage 1: Extensions
+## Stage 1: Add-ons
 
-Today, installing, setting up and turning on one plugin takes about nine steps over three or four pages. Here it happens in one place, and each extension has one page for its settings, status, updates and log.
+Today, installing, setting up and turning on one plugin takes about nine steps over three or four pages. Here it happens in one place, and each add-on has one page for its settings, status, updates and log.
 
 ### What it has to handle
 
 | Case | Why it's hard |
 | --- | --- |
 | **Long settings** | One plugin has 241 fields. Errors have to show next to the field, and Save has to be easy to find |
-| **Settings screens made by the extension** | 44 packages have one, including App Dock, which comes with the server. Some only work with React 16, and those link to the stock UI |
-| **Restarts** | The server only loads new extensions when it starts. The restart has to be clear, shared between several installs, and bring you back to where you were |
+| **Settings screens made by the add-on** | 44 packages have one, including App Dock, which comes with the server. Some only work with React 16, and those link to the stock UI |
+| **Restarts** | The server only loads new add-ons when it starts. The restart has to be clear, shared between several installs, and bring you back to where you were |
 | **Servers that can't restart themselves** | The server refuses when security is off, and some setups have nothing to start it again |
 | **A big catalog** | About 760 packages. 319 have no display name, and only 96 have download numbers, so popularity can't drive the order |
 | **No internet** | What's installed, and its settings, still work |
 
-Existing extensions work without their authors changing anything. Settings the form doesn't recognize are kept, not dropped.
+Existing add-ons work without their authors changing anything. Settings the form doesn't recognize are kept, not dropped.
 
 ### Steps
 
 1. **Design the hard cases.** Clickable designs for the table above, for phone and tablet. No production code until these are agreed.
-2. **Test against real extensions.** Open and save the settings of the 100 most relevant ones unchanged, and compare the results. Try every custom settings screen. Try install and restart on a Raspberry Pi, in Docker, and on a server without security.
-3. **Build what's installed:** the list, an extension's page, its settings, and on/off.
+2. **Test against real add-ons.** Open and save the settings of the 100 most relevant ones unchanged, and compare the results. Try every custom settings screen. Try install and restart on a Raspberry Pi, in Docker, and on a server without security.
+3. **Build what's installed:** the list, an add-on's page, its settings, and on/off.
 4. **Build adding more:** the catalog, install, restart, update and uninstall.
 
 Steps 1 and 2 can overlap, because what breaks in testing feeds the designs.
@@ -129,9 +129,9 @@ Notifications comes after those. The stock UI has nothing like it, so it's where
 
 ## Stage 3: The boat
 
-The Dashboard starts as the app list and grows into something people can customize. Its milestones are in [dashboard.md](dashboard.md). KIP and Skip are a good guide to what people want: gauges, wind, batteries, tanks, switches, trends and night mode.
+Home starts as the app list and grows into something people can customize. Its milestones are in [home.md](home.md). KIP and Skip are a good guide to what people want: gauges, wind, batteries, tanks, switches, trends and night mode.
 
-Extensions can add to it. How they do that is open. Skip ([skip#744](https://github.com/halos-org/skip/issues/744)) and Plotter Extensions ([#2773](https://github.com/SignalK/signalk-server/pull/2773)) are working on related formats worth sharing.
+Add-ons can add to it. How they do that is open. Skip ([skip#744](https://github.com/halos-org/skip/issues/744)) and Plotter Extensions ([#2773](https://github.com/SignalK/signalk-server/pull/2773)) are working on related formats worth sharing.
 
 ## How it's built
 
@@ -147,27 +147,27 @@ Current browsers only: Safari 16.4, Chrome 111 or Firefox 128 and later, which i
 
 ## Testing
 
-- **Extensions:** the settings and custom screens from step 2, on every change.
+- **Add-ons:** the settings and custom screens from step 2, on every change.
 - **Full flow:** install, restart, set up, turn on, update and uninstall, against the current released server.
 - **Accessibility:** readable contrast in every theme, and full keyboard use.
-- **Speed:** on a Raspberry Pi with 30 or more extensions, and on a real tablet and phone.
+- **Speed:** on a Raspberry Pi with 30 or more add-ons, and on a real tablet and phone.
 
 ## Risks
 
 | Risk | Response |
 | --- | --- |
 | The stock UI improves the same screens, since it's under active development | Share designs early, and offer useful parts upstream |
-| Unusual settings don't work | Test real extensions first, and link to the stock page for any that fail |
-| A bug damages an extension's settings | Compare before and after in tests, and keep a copy of the last settings |
+| Unusual settings don't work | Test real add-ons first, and link to the stock page for any that fail |
+| A bug damages an add-on's settings | Compare before and after in tests, and keep a copy of the last settings |
 | Two admin UIs confuse people | Link between them clearly, and store nothing in a new place |
 
 ## Server changes to propose later
 
-1. Load new extensions without a restart
+1. Load new add-ons without a restart
 2. A setting for which UI opens first
 3. A smaller, faster catalog ([#3463](https://github.com/SignalK/signalk-server/issues/3463), [#3295](https://github.com/SignalK/signalk-server/issues/3295))
 4. Connection types described as data, so a second UI doesn't have to copy the forms
-5. Labels on every log line, so logs can be filtered by extension or connection
+5. Labels on every log line, so logs can be filtered by add-on or connection
 
 ## Open decisions
 

@@ -22,30 +22,30 @@ const CONTENTS: Record<string, string> = {
   'baseDeltas.json': 'The boat’s details',
   'defaults.json': 'The boat’s details, as older versions keep them',
   'priorities.json': 'Data priority',
-  'plugin-config-data': 'Extension settings',
-  'appstore-cache': 'The extension store’s list, saved for use offline',
+  'plugin-config-data': 'Add-on settings',
+  'appstore-cache': 'The add-on store’s list, saved for use offline',
   serverState: 'Things Signal K remembers between restarts',
-  'package.json': 'Which extensions are installed',
-  node_modules: 'Extensions themselves',
+  'package.json': 'Which add-ons are installed',
+  node_modules: 'Add-ons themselves',
   applicationData: 'Apps’ saved data',
   resources: 'Routes, waypoints and other resources',
   'unitpreferences.json': 'Unit preferences'
 }
 
 export function BackupsPage() {
-  const [withExtensions, setWithExtensions] = useState(false)
+  const [withAddons, setWithAddons] = useState(false)
   return (
     <Page title="Backups" back="/settings/server">
       <Section title="Back up" description="Keep it somewhere other than this computer.">
         <Card>
           <Row
-            title="Include extensions"
+            title="Include add-ons"
             line="Not needed to bring them back: they install again from the store. Makes it much larger."
-            htmlFor="with-extensions"
-            end={<Switch id="with-extensions" checked={withExtensions} onCheckedChange={setWithExtensions} />}
+            htmlFor="with-addons"
+            end={<Switch id="with-addons" checked={withAddons} onCheckedChange={setWithAddons} />}
           />
           <div className="flex justify-end p-4 pt-2">
-            <ButtonLink href={`/skServer/backup?includePlugins=${withExtensions}`} download>
+            <ButtonLink href={`/skServer/backup?includePlugins=${withAddons}`} download>
               <Download /> Download a backup
             </ButtonLink>
           </div>
