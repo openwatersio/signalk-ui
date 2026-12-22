@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { pathName } from '@/lib/names'
-import { groupTitle, move, prioritiesToServer, timeoutsToServer } from './data'
+import { groupTitle, move, prioritiesToServer, timeoutsToForm, timeoutsToServer } from './data'
 
 describe('pathName', () => {
   it('turns the last part of a path into words', () => {
@@ -57,5 +57,10 @@ describe('timeoutsToServer', () => {
       options: {},
       staleness: { enforceDataTimeouts: true }
     })
+  })
+
+  it('keeps when other boats are forgotten apart from the timeouts', () => {
+    const settings = { options: {}, staleness: { defaultTimeout: 45 }, pruneContextsMinutes: 90 }
+    expect(timeoutsToServer(timeoutsToForm(settings))).toEqual(settings)
   })
 })

@@ -9,6 +9,7 @@ import { useUpdates } from '@/addons/useUpdates'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { requestTitle } from '@/pages/AccessRequestsPage'
+import { VERSION_ADDRESS } from '@/settings/pages'
 import { queries, useLogin } from '@/server/queries'
 import type { AccessRequest } from '@/server/types'
 import { menuIcon, menuItem, useIsBeside } from './navigation'
@@ -34,7 +35,7 @@ function useNotifications(close: () => void): Notification[] {
     notifications.push({
       id: 'server',
       content: (
-        <Item to="/settings/server" onOpen={close} title="Signal K has an update" line={`Version ${serverUpdate}`} />
+        <Item to={VERSION_ADDRESS} onOpen={close} title="Signal K has an update" line={`Version ${serverUpdate}`} />
       )
     })
   if (available.length)

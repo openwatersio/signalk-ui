@@ -39,11 +39,12 @@ const PAGES = {
   'new connection': '#/settings/connections/new',
   priority: '#/settings/priority',
   timeouts: '#/settings/timeouts',
-  server: '#/settings/server',
-  'server log': '#/settings/server/log',
-  'log detail': '#/settings/server/log/detail',
-  'data logs': '#/settings/server/data-logs',
-  backups: '#/settings/server/backups'
+  network: '#/settings/network',
+  'server features': '#/settings/features',
+  'server log': '#/settings/server-log',
+  'log detail': '#/settings/server-log/detail',
+  'data logs': '#/settings/data-logs',
+  backups: '#/settings/backups'
 }
 
 for (const [name, address] of Object.entries(PAGES)) {

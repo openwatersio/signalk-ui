@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { needsRestartFor } from '@/app/Restart'
 import { Card, Row } from '@/components/Card'
 import { LogLines } from '@/components/LogLines'
 import { Loaded } from '@/components/Message'
@@ -10,18 +11,22 @@ import { SearchField } from '@/components/SearchField'
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { Switch } from '@/components/ui/switch'
 import { useServerLog } from '@/server/connection'
-import { queries, useClearLog, useRememberDebug, useSetDebug } from '@/server/queries'
+import { queries, useClearLog, useRememberDebug, useSaveServerSettings, useSetDebug } from '@/server/queries'
+import { ACCESS_LOGGING } from '@/settings/server'
+import { SwitchSetting } from '@/settings/SwitchSetting'
 
 const enabledKeys = (debugEnabled?: string) => (debugEnabled ?? '').split(',').filter(Boolean)
 
 export function ServerLogPage() {
   const log = useServerLog()
   const clear = useClearLog()
+  const settings = useQuery(queries.serverSettings).data
+  const save = useSaveServerSettings()
   const count = enabledKeys(useQuery(queries.debug).data?.debugEnabled).length
   return (
     <Page
       title="Server log"
-      back="/settings/server"
+      back="/settings"
       menu={
         <>
           <DropdownMenuItem
@@ -35,10 +40,27 @@ export function ServerLogPage() {
     >
       <Card>
         <Row
-          to="/settings/server/log/detail"
+          to="/settings/server-log/detail"
           title="Record more detail"
           line={
             count ? `For ${count} ${count === 1 ? 'part' : 'parts'} of Signal K` : 'Useful when reporting a problem'
+          }
+        />
+        <SwitchSetting
+          {...ACCESS_LOGGING}
+          checked={settings?.options.accessLogging !== false}
+          disabled={!settings || save.isPending}
+          onChange={(accessLogging) =>
+            save.mutate(
+              { options: { accessLogging } },
+              {
+                onSuccess: () => {
+                  needsRestartFor('Server log')
+                  toast.success('Saved. Restart Signal K to use it.')
+                },
+                onError: (problem) => toast.error('Couldn’t change it', { description: problem.message })
+              }
+            )
           }
         />
       </Card>
@@ -57,7 +79,7 @@ export function DebugPage() {
   const enabled = enabledKeys(debug?.debugEnabled)
   const failed = (problem: Error) => toast.error('Couldn’t change it', { description: problem.message })
   return (
-    <Page title="Record more detail" back="/settings/server/log">
+    <Page title="Record more detail" back="/settings/server-log">
       <Card>
         <Row
           title="Keep recording after a restart"

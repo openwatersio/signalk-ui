@@ -10,6 +10,7 @@ import { SearchField } from '@/components/SearchField'
 import { useCanChooseHistory } from '@/addons/useHistoryProviders'
 import { queries, useLogin } from '@/server/queries'
 import { createSettingsSearch, settingsGroups } from '@/settings/pages'
+import { ServerVersion } from '@/settings/ServerVersion'
 
 export function SettingsPage() {
   const canChooseHistory = useCanChooseHistory()
@@ -58,9 +59,10 @@ export function SettingsPage() {
         </Card>
       )}
       {!isSearching ? (
-        groups.map(({ title, pages }) => (
+        groups.map(({ title, hasVersion, pages }) => (
           <Section key={title ?? ''} title={title}>
             <Card>
+              {hasVersion && <ServerVersion />}
               {pages.map(({ to, title, line }) => (
                 <Row key={to} to={to} title={title} line={line} />
               ))}
