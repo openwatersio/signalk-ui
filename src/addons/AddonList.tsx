@@ -47,7 +47,7 @@ export function AddonList({ addons, short, line = (e) => e.line, end = installSt
   )
 }
 
-export const addressOf = (e: Pick<Addon, 'id'>, page?: 'about' | 'log' | 'versions') =>
+export const addressOf = (e: Pick<Addon, 'id'>, page?: 'about' | 'log' | 'versions' | 'changes' | 'checks') =>
   `/addons/${encodeURIComponent(e.id)}${page ? `/${page}` : ''}`
 
 /** Where an update goes from and to. */

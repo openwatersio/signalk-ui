@@ -22,6 +22,13 @@ export interface Addon {
   updated?: string
   screenshots: string[]
   website?: string
+  /** Its page on npm. */
+  npm?: string
+  /** The catalog's own categories, which are not the ones this UI browses by. */
+  categories: string[]
+  kind?: 'plugin' | 'app' | 'both'
+  /** A plugin built as WebAssembly. */
+  isWasm: boolean
   deprecated?: string | true
   /** False for one the server's store doesn't list, such as one installed by hand. */
   isListed: boolean
@@ -118,7 +125,11 @@ export function buildAddons({ plugins = [], webapps = [], store, statuses = [] }
         keywords: (entry?.keywords ?? []).filter((k) => !k.startsWith('signalk-')),
         updated: entry?.updated,
         screenshots: entry?.screenshots ?? [],
-        website: entry?.githubUrl || entry?.npmUrl || undefined,
+        website: webAddress(entry?.githubUrl) ?? webAddress(entry?.npmUrl),
+        npm: webAddress(entry?.npmUrl),
+        categories: entry?.categories ?? [],
+        kind: kindOf(!!plugin || !!entry?.isPlugin, !!webapp || !!entry?.isWebapp),
+        isWasm: plugin?.type === 'wasm' || !!entry?.isWasm,
         deprecated: entry?.deprecated ? entry.deprecationMessage || true : undefined,
         isListed: !!entry,
         requires: entry?.requires ?? [],
@@ -152,6 +163,20 @@ export const hasUpdate = (e: Addon) => !!e.installed?.update && (!e.change || e.
 
 export const hasProblem = (e: Addon) =>
   e.change?.step === 'failed' || !!e.installed?.cantRun || e.installed?.status?.type === 'error'
+
+/** Addresses come from package authors, so only ones a browser opens as a web page become links. */
+export function webAddress(url?: string | null) {
+  if (!url || !/^https?:\/\//i.test(url)) return undefined
+  try {
+    void new URL(url)
+    return url
+  } catch {
+    return undefined
+  }
+}
+
+const kindOf = (isPlugin: boolean, isApp: boolean) =>
+  isPlugin && isApp ? 'both' : isPlugin ? 'plugin' : isApp ? 'app' : undefined
 
 function stateOf(plugin: Plugin) {
   if (plugin.data?.enabled) return 'on'
