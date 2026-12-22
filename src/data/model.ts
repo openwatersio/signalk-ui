@@ -1,4 +1,4 @@
-import { pathName } from '@/lib/names'
+import { inCodeOrder, pathName } from '@/lib/names'
 import { formatNumber, type DisplayUnits } from './units'
 
 /** A range of values with an alarm level. Bounds are in the units the value is stored in, and either can be open. */
@@ -222,8 +222,10 @@ export function levelOf(items: Iterable<Item>, path: string): Level {
   }
   // A value with more below it is listed as a level, and shows at the top of that level.
   level.values = level.values.filter((item) => !below.has(item.path))
-  level.values.sort((a, b) => leafName(a).localeCompare(leafName(b)))
-  level.levels = [...below].sort((a, b) => rank(a) - rank(b) || levelName(a).localeCompare(levelName(b)))
+  level.values.sort((a, b) => leafName(a).localeCompare(leafName(b)) || inCodeOrder(a.path, b.path))
+  level.levels = [...below].sort(
+    (a, b) => rank(a) - rank(b) || levelName(a).localeCompare(levelName(b)) || inCodeOrder(a, b)
+  )
   return level
 }
 
@@ -255,15 +257,19 @@ export function levelName(path: string) {
 
 /** A value's name within its level: environment.wind.speedApparent is "Speed apparent". */
 export const leafName = (item: Pick<Item, 'path' | 'meta'>) =>
-  item.meta?.displayName ?? pathName(item.path.slice(item.path.lastIndexOf('.') + 1))
+  item.meta?.displayName || pathName(item.path.slice(item.path.lastIndexOf('.') + 1))
 
 /* Values */
 
 function degrees(value: number, positive: string, negative: string) {
   const abs = Math.abs(value)
-  const whole = Math.floor(abs)
-  const minutes = (abs - whole) * 60
-  return `${whole}°${minutes.toFixed(3).padStart(6, '0')}′ ${value < 0 ? negative : positive}`
+  let whole = Math.floor(abs)
+  let minutes = ((abs - whole) * 60).toFixed(3)
+  if (minutes === '60.000') {
+    whole += 1
+    minutes = '0.000'
+  }
+  return `${whole}°${minutes.padStart(6, '0')}′ ${value < 0 ? negative : positive}`
 }
 
 /** A value as people read it: in the units they prefer, a position in degrees and minutes. */
@@ -273,8 +279,10 @@ export function formatValue(value: unknown, meta?: Meta): string {
   if (typeof value === 'boolean') return value ? 'Yes' : 'No'
   if (typeof value === 'string') return value
   if (isObject(value)) {
-    if (typeof value.latitude === 'number' && typeof value.longitude === 'number')
-      return `${degrees(value.latitude, 'N', 'S')}  ${degrees(value.longitude, 'E', 'W')}`
+    const { latitude, longitude } = value
+    if (typeof latitude === 'number' && typeof longitude === 'number')
+      if (Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180)
+        return `${degrees(latitude, 'N', 'S')}  ${degrees(longitude, 'E', 'W')}`
     if (typeof value.message === 'string') return value.message
     const entries = Object.entries(value).filter(([, v]) => v !== null && typeof v !== 'object')
     if (entries.length && entries.length <= 3) return entries.map(([k, v]) => `${pathName(k)} ${String(v)}`).join(', ')
