@@ -1,3 +1,4 @@
+import { listVersions, type Packument } from '@/extensions/versions'
 import type { SourcesTree } from '@/data/sources'
 import {
   QueryClient,
@@ -20,6 +21,7 @@ import type {
   ServerSettings,
   Device,
   GnssSettings,
+  HistoryProviders,
   Permission,
   SecurityConfig,
   User,
@@ -204,14 +206,41 @@ export const queries = {
       queryFn: () =>
         request<{ totalBytes: number; hasData: boolean }>(`/skServer/appstore/datasize/${packagePath(name)}`)
     }),
+  /** What npm printed the last time this was installed or removed. The server forgets it when it restarts. */
   installLog: (name: string) =>
     queryOptions({
       queryKey: ['installLog', name],
       staleTime: 0,
-      queryFn: () => request<{ log: string }>(`/skServer/appstore/installLog/${packagePath(name)}`)
+      retry: false,
+      queryFn: () => request<{ log: string; code?: number }>(`/skServer/appstore/installLog/${packagePath(name)}`)
+    }),
+  /** Straight from npm, because the server doesn't list them. */
+  versions: (name: string) =>
+    queryOptions({
+      queryKey: ['versions', name],
+      staleTime: 10 * 60_000,
+      retry: false,
+      queryFn: async () => {
+        const response = await fetch(`https://registry.npmjs.org/${name.replace('/', '%2f')}`, {
+          // The short form leaves out each version's readme and files.
+          headers: { Accept: 'application/vnd.npm.install-v1+json' },
+          // A boat with no way out can leave the request hanging for minutes.
+          signal: AbortSignal.timeout(15_000)
+        })
+        if (response.status === 404) return listVersions({})
+        if (!response.ok) throw new Error(`npm answered ${response.status}`)
+        return listVersions((await response.json()) as Packument)
+      }
     }),
   /** Filled by server events, never fetched. */
-  statuses: queryOptions({ queryKey: ['statuses'], queryFn: (): Status[] => [], staleTime: Infinity, enabled: false })
+  statuses: queryOptions({ queryKey: ['statuses'], queryFn: (): Status[] => [], staleTime: Infinity, enabled: false }),
+  /** Filled by server events, never fetched. */
+  history: queryOptions({
+    queryKey: ['history'],
+    queryFn: (): HistoryProviders => ({ ids: [], configuredAvailable: true }),
+    staleTime: Infinity,
+    enabled: false
+  })
 }
 
 export type AppDataScope = 'user' | 'global'
@@ -512,5 +541,12 @@ export function useCheckForUpdates() {
     onSuccess: () => client.invalidateQueries({ queryKey: queries.store.queryKey })
   })
 }
+
+/** The server answers with an event, which is what updates the page. */
+export const useChooseHistoryProvider = () =>
+  useMutation({
+    mutationFn: (id: string) =>
+      request(`/signalk/v2/api/history/_providers/_default/${encodeURIComponent(id)}`, { method: 'POST' })
+  })
 
 export const restartServer = () => request('/skServer/restart', { method: 'PUT' })

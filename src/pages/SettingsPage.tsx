@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { Card, Row } from '@/components/Card'
 import { Page, Section } from '@/components/Page'
+import { useCanChooseHistory } from '@/extensions/useHistoryProviders'
 import { queries, useLogin } from '@/server/queries'
 
 export function SettingsPage() {
+  const canChooseHistory = useCanChooseHistory()
   const isSecure = !!useLogin().data?.authenticationRequired
   const waiting = useQuery({ ...queries.accessRequests, enabled: isSecure }).data?.length ?? 0
   return (
@@ -47,6 +49,9 @@ export function SettingsPage() {
             line="Which device to use when several report the same"
           />
           <Row to="/settings/timeouts" title="Data timeouts" line="When a value that stops arriving is cleared" />
+          {canChooseHistory && (
+            <Row to="/settings/history" title="History" line="Which extension answers questions about the past" />
+          )}
         </Card>
       </Section>
       <Section title="Signal K">

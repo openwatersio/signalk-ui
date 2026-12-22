@@ -21,7 +21,7 @@ This document covers the second: what the sections are, what they're called, and
 - **Settings** (admins)
   - **Boat**: name, MMSI, dimensions, ship type, sensor offsets
   - **Connections**: each connection and its health, the devices behind it, and later NMEA 2000 instances and Bluetooth
-  - **Data**: alerts, priority, data timeouts
+  - **Data**: alerts, priority, data timeouts, and which extension answers questions about the past
   - **Users**
   - **Devices**: the tablets, displays and apps that sign in
   - **Security**: security on or off, public viewing, who can ask for access, and single sign-on under "Advanced"
@@ -98,6 +98,8 @@ Every page in the stock UI.
 | Data > Fiddler | **Settings > Developer tools**. Maybe also in a context menu on the Data page |
 | Data > BLE Manager | **Settings > Connections**, alongside the other connections |
 | Apps & Plugins > Store, Configuration | **Extensions** (probable name), one landing page in the main menu, only visible to admins |
+| Apps & Plugins > Store: versions | **Choose a version** in an extension's More menu. The list comes from npm, so it needs the internet |
+| Apps & Plugins > Configuration: default history provider | **Settings > History**. Notifications says when the chosen extension isn't running. A running extension that keeps history links there from its own page |
 | Server > Settings: the boat | **Settings > Boat**, with the sensor offsets |
 | Server > Settings: server options | **Settings > Server**, with the technical ones under "Advanced" and explained in plain words |
 | Server > Settings: Bluetooth | **Settings > Connections** |
