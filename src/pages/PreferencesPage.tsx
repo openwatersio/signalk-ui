@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Check } from 'lucide-react'
+import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { Card } from '@/components/Card'
 import { Page, Section } from '@/components/Page'
@@ -17,6 +18,7 @@ const SAMPLE = ['speed', 'depth', 'temperature', 'pressure']
  */
 export function PreferencesPage() {
   const { presets, boat, own, canChooseOwn, canSetBoat, isPending, who } = useUnitChoice()
+  const isFromSettings = useSearchParams()[0].get('from') === 'settings'
   const chooseOwn = useChooseOwnUnits()
   const setBoat = useSetBoatUnits()
   const isSaving = chooseOwn.isPending || setBoat.isPending
@@ -27,7 +29,7 @@ export function PreferencesPage() {
     else if (preset) setBoat.mutate(preset, { onError: failed })
   }
   return (
-    <Page title="Preferences" isBusy={isPending}>
+    <Page title="Preferences" back={isFromSettings ? '/settings' : undefined} isBusy={isPending}>
       <Section
         title="Units"
         description={

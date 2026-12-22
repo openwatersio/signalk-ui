@@ -22,7 +22,7 @@ it.each([
   ['nmea 2000', '/settings/connections'],
   ['restore', '/settings/server/backups'],
   ['conections', '/settings/connections'],
-  ['units', '/preferences']
+  ['units', '/preferences?from=settings']
 ])('finds %s', (query, to) => expect(find(query)).toContain(to))
 
 it('finds a page by its name without everything on it', () => {

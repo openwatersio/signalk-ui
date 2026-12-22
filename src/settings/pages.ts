@@ -49,7 +49,8 @@ export const SERVER_PAGES: SettingsPage[] = [
 const FOUND_ONLY: SettingsPage[] = [
   ...SERVER_PAGES,
   {
-    to: '/preferences',
+    // It opens from the account menu too, where there's nothing to go back to.
+    to: '/preferences?from=settings',
     title: 'Preferences',
     line: 'The units values are shown in',
     keywords: 'metric imperial nautical knots feet meters fahrenheit celsius'
