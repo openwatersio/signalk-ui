@@ -1,0 +1,127 @@
+import { QueryClient } from '@tanstack/react-query'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { SELF } from '@/data/vessels'
+import { connection } from './connection'
+
+const OWN = 'vessels.urn:mrn:signalk:uuid:own'
+const OTHER = 'vessels.urn:mrn:imo:mmsi:244710820'
+
+class FakeSocket {
+  static last: FakeSocket
+  sent: { context: string; subscribe?: { path: string }[]; unsubscribe?: unknown }[] = []
+  onopen?: () => void
+  onmessage?: (event: { data: string }) => void
+  onclose?: () => void
+  constructor() {
+    FakeSocket.last = this
+  }
+  send(text: string) {
+    this.sent.push(JSON.parse(text) as (typeof this.sent)[number])
+  }
+  close() {}
+  receive(message: object) {
+    this.onmessage?.({ data: JSON.stringify(message) })
+  }
+}
+
+const speed = (context: string, value: number) => ({
+  context,
+  updates: [{ $source: 'ais.AI', values: [{ path: 'navigation.speedOverGround', value }] }]
+})
+const speedOf = (context: string) =>
+  connection.feed(context).live.data.find((item) => item.path === 'navigation.speedOverGround')?.value
+
+let stop: () => void
+let socket: FakeSocket
+const reading: (() => void)[] = []
+const read = (live: { read: (notify: () => void) => () => void }) => {
+  const done = live.read(() => {})
+  reading.push(done)
+  return () => {
+    reading.splice(reading.indexOf(done), 1)
+    done()
+  }
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.stubGlobal('WebSocket', FakeSocket)
+  vi.stubGlobal('location', { href: 'http://localhost/ui/' })
+  vi.stubGlobal('fetch', () => Promise.resolve(new Response('null', { status: 404 })))
+  stop = connection.start(new QueryClient())
+  socket = FakeSocket.last
+  socket.onopen!()
+  socket.receive({ self: OWN })
+})
+
+afterEach(() => {
+  for (const done of reading.splice(0)) done()
+  stop()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+it('keeps each vessel’s data to itself, and your own under either of its names', () => {
+  read(connection.feed(SELF).live)
+  read(connection.feed(OTHER).live)
+  socket.receive(speed(OWN, 3))
+  socket.receive(speed(OTHER, 9))
+  socket.receive(speed('vessels.urn:mrn:imo:mmsi:1', 20))
+  vi.runOnlyPendingTimers()
+  expect(speedOf(SELF)).toBe(3)
+  expect(speedOf(OTHER)).toBe(9)
+})
+
+it('lists other vessels, never your own', () => {
+  read(connection.vessels)
+  expect(connection.vessels.data).toBeUndefined()
+  for (const context of [OWN, OTHER]) socket.receive({ context, updates: [{ values: [{ path: 'name', value: 'x' }] }] })
+  vi.advanceTimersByTime(2500)
+  expect(connection.vessels.data?.map((v) => v.context)).toEqual([OTHER])
+})
+
+it('drops vessels that go silent, even when nothing else is heard', () => {
+  read(connection.vessels)
+  socket.receive({ context: OTHER, updates: [{ values: [{ path: 'name', value: 'x' }] }] })
+  vi.advanceTimersByTime(50 * 60_000)
+  expect(connection.vessels.data).toHaveLength(1)
+  vi.advanceTimersByTime(12 * 60_000)
+  expect(connection.vessels.data).toEqual([])
+})
+
+it('doesn’t say there are no others before the server could answer', () => {
+  socket.onclose!()
+  read(connection.vessels)
+  vi.advanceTimersByTime(70_000)
+  expect(connection.vessels.data).toBeUndefined()
+})
+
+it('says there are no others when nothing comes', () => {
+  read(connection.vessels)
+  vi.advanceTimersByTime(2500)
+  expect(connection.vessels.data).toEqual([])
+})
+
+it('asks once for each vessel, and ends them all together when nothing is read', () => {
+  const doneOwn = read(connection.feed(SELF).live)
+  read(connection.feed(OTHER).live)()
+  read(connection.feed(OTHER).live)()
+  const sent = () => socket.sent.filter((m) => m.subscribe?.[0]?.path === '*').map((m) => m.context)
+  expect(sent()).toEqual([SELF, OTHER])
+  expect(socket.sent.some((m) => m.unsubscribe)).toBe(false)
+  doneOwn()
+  expect(socket.sent).toContainEqual({ context: '*', unsubscribe: [{ path: '*' }] })
+  read(connection.feed(OTHER).live)
+  expect(sent()).toEqual([SELF, OTHER, OTHER])
+})
+
+it('doesn’t go back to a tree it has already loaded', () => {
+  const feed = connection.feed(OTHER)
+  const tree = { navigation: { speedOverGround: { value: 1, $source: 'ais.AI' } } }
+  read(feed.live)
+  feed.load(tree)
+  socket.receive(speed(OTHER, 9))
+  vi.runOnlyPendingTimers()
+  feed.load(tree)
+  expect(speedOf(OTHER)).toBe(9)
+})
