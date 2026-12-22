@@ -1,6 +1,6 @@
 # Notifications
 
-A proposal for how this UI tells people that something needs them, from a low tank to a dragging anchor. Stage 1 is built, and the rest is a proposal. The evidence is in [research/06-notifications.md](research/06-notifications.md), where the Notifications list sits is in [structure.md](structure.md), and how it looks is in [look.md](look.md).
+A proposal for how this UI tells people that something needs them, from a low tank to a dragging anchor. Stage 1 is built, and the rest is a proposal. The evidence is in [research/07-notifications.md](research/07-notifications.md), where the Notifications list sits is in [structure.md](structure.md), and how it looks is in [look.md](look.md).
 
 ## The problem
 
