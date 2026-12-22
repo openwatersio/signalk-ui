@@ -35,7 +35,7 @@ const CONTENTS: Record<string, string> = {
 export function BackupsPage() {
   const [withAddons, setWithAddons] = useState(false)
   return (
-    <Page title="Backups" back="/settings/server">
+    <Page title="Backups" back="/settings">
       <Section title="Back up" description="Keep it somewhere other than this computer.">
         <Card>
           <Row

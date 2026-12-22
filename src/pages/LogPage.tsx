@@ -68,7 +68,7 @@ function Recording({ plugin }: { plugin: NonNullable<NonNullable<Addon['installe
       />
       <Row
         title="Keep a data log"
-        line={isAllowed ? 'Hourly files that can fill the disk' : 'Turned off in the server’s settings'}
+        line={isAllowed ? 'Hourly files that can fill the disk' : 'Turned off in Settings › Data logs'}
         htmlFor="data-log"
         end={
           <Switch

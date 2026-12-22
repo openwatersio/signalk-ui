@@ -140,3 +140,18 @@ it('can be saved when a list of choices is empty', () => {
   const given: RJSFSchema = { properties: { nodes: { type: 'array', items: node } } }
   expect(startingConfiguration(given)).toEqual({ configuration: { nodes: [] }, isComplete: true })
 })
+
+it('keeps what was typed when saving only asked something', async () => {
+  const onSave = vi.fn(() => false as const)
+  const form = (name: string) => (
+    <SettingsForm schema={schema} configuration={{ name }} isSaving={false} isFirstTime={false} onSave={onSave} />
+  )
+  const router = (name: string) => createMemoryRouter([{ path: '/', element: form(name) }])
+  const user = userEvent.setup()
+  const { rerender } = render(<RouterProvider router={router('Bow')} />)
+  await user.type(screen.getByLabelText(/^Name/), ' anchor')
+  await user.click(save())
+  expect(onSave).toHaveBeenCalled()
+  rerender(<RouterProvider router={router('Stern')} />)
+  expect(screen.getByLabelText(/^Name/)).toHaveProperty('value', 'Bow anchor')
+})
