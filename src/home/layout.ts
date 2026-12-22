@@ -6,13 +6,26 @@ export interface Saved {
   pages?: LayoutPage[]
   /** When each app was last opened here, in milliseconds. */
   lastUsed?: Record<string, number>
+  /** Missing until someone chooses one. */
+  background?: Background
   [key: string]: unknown
+}
+
+/**
+ * What is behind Home: a photo to suit the conditions, nothing, or one photo by its id. An object, because the server
+ * stores nothing simpler.
+ */
+export type Background = { kind: 'auto' | 'none' } | { kind: 'photo'; id: number }
+
+const isBackground = (value: unknown): value is Background => {
+  const { kind, id } = (value ?? {}) as { kind?: unknown; id?: unknown }
+  return kind === 'auto' || kind === 'none' || (kind === 'photo' && Number.isInteger(id))
 }
 
 /** Anything can be in storage, so only what has the right shape gets through. */
 export function readSaved(value: unknown): Saved {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
-  const { pages, lastUsed, ...rest } = value as Record<string, unknown>
+  const { pages, lastUsed, background, ...rest } = value as Record<string, unknown>
   const saved: Saved = rest
   if (Array.isArray(pages)) {
     // An app can be on Home once. Twice would also break dragging.
@@ -36,6 +49,7 @@ export function readSaved(value: unknown): Saved {
     saved.lastUsed = Object.fromEntries(
       Object.entries(lastUsed).filter((entry): entry is [string, number] => typeof entry[1] === 'number')
     )
+  if (isBackground(background)) saved.background = background
   return saved
 }
 

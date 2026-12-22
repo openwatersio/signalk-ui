@@ -71,3 +71,10 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **Evidence:** found by reading the code of 2.38.2, not yet reproduced.
 - **In this UI:** such an add-on shows "Problems found" and a failed Installs check.
 - **Status:** not reported.
+
+## Application data keeps only objects
+
+- **Where:** `POST /signalk/v1/applicationData/<scope>/<app>/<version>/<path>`.
+- **What happens:** a body that is a bare string or number is answered as saved and stored as `{}`.
+- **Evidence:** reproduced on a dev server by saving a string to a path and reading it back.
+- **In this UI:** the Home background is saved as an object, `{ "kind": "auto" }`, where a string would do.
