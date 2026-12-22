@@ -236,3 +236,81 @@ test('says so when someone’s own layout can’t be read', async ({ page }) => 
   await page.getByRole('button', { name: 'Try again' }).click()
   await expect.poll(() => order(page)).toEqual(KNOWN)
 })
+
+test.describe('by touch', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 420 } })
+
+  /** A finger held on an app, then slid to another and lifted. */
+  const touchDrag = async (page: Page, from: string, to: string, holdMs: number) => {
+    const touch = await page.context().newCDPSession(page)
+    const center = async (name: string) => {
+      const box = (await page.locator('main ul > li', { hasText: name }).boundingBox())!
+      return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
+    }
+    const start = await center(from)
+    const end = await center(to)
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] })
+    await page.waitForTimeout(holdMs)
+    for (let step = 1; step <= 10; step++) {
+      const point = {
+        x: Math.round(start.x + ((end.x - start.x) * step) / 10),
+        y: Math.round(start.y + ((end.y - start.y) * step) / 10)
+      }
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point] })
+      await page.waitForTimeout(20)
+    }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  }
+
+  test('drags an app while editing', async ({ page }) => {
+    await page.goto('./')
+    await edit(page)
+    // No hold: the app follows the finger at once.
+    await touchDrag(page, 'KIP', 'Freeboard-SK', 0)
+    await expect.poll(() => order(page)).toEqual(['KIP', 'Freeboard-SK', 'Instrument Panel'])
+    await expect(page.getByRole('menu')).toHaveCount(0)
+  })
+
+  test('holding an app picks it up where the page is scrolled to', async ({ page }) => {
+    await page.goto('./')
+    await expect.poll(() => order(page)).toEqual(KNOWN)
+    const main = page.locator('main')
+    await main.evaluate((element) => element.scrollTo(0, 60))
+    const scrolled = await main.evaluate((element) => element.scrollTop)
+    expect(scrolled).toBeGreaterThan(0)
+
+    await touchDrag(page, 'KIP', 'Freeboard-SK', 600)
+    await expect.poll(() => order(page)).toEqual(['KIP', 'Freeboard-SK', 'Instrument Panel'])
+    await expect(page.getByRole('button', { name: 'Done' })).toBeVisible()
+    // Still on the Dashboard, not in the app that was held, and not back at the top.
+    expect(page.url()).not.toContain('/apps/')
+    expect(await main.evaluate((element) => element.scrollTop)).toBe(scrolled)
+  })
+
+  test('holding an app without moving starts editing and leaves the app closed', async ({ page }) => {
+    await page.goto('./')
+    await expect.poll(() => order(page)).toEqual(KNOWN)
+    await touchDrag(page, 'KIP', 'KIP', 600)
+    await expect(page.getByRole('button', { name: 'Done' })).toBeVisible()
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    expect(page.url()).not.toContain('/apps/')
+    expect(await order(page)).toEqual(KNOWN)
+  })
+
+  test('the keyboard works straight after a drag', async ({ page }) => {
+    await page.goto('./')
+    await edit(page)
+    await touchDrag(page, 'KIP', 'Freeboard-SK', 0)
+    await expect.poll(() => order(page)).toEqual(['KIP', 'Freeboard-SK', 'Instrument Panel'])
+    // A touch drag ends without a click, so nothing is left waiting to take this one.
+    await page.waitForTimeout(150)
+    await page.getByRole('button', { name: 'Cancel' }).press('Enter')
+    await expect.poll(() => order(page)).toEqual(KNOWN)
+  })
+
+  test('a touch still opens an app', async ({ page }) => {
+    await page.goto('./')
+    await page.getByRole('link', { name: 'KIP' }).tap()
+    await expect(page.locator('iframe[title="KIP"]')).toBeVisible()
+  })
+})
