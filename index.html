@@ -4,6 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <!-- Added to a home screen, the UI opens in a window of its own. Pages outside the UI, such as the stock admin UI or an app opened on its own, are outside it, so the device shows a way back from them. -->
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <title>Signal K</title>
     <script>
       // The colors the page last had, or the device's, before anything is drawn: a page that opened light would spoil night vision.
