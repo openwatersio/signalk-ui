@@ -42,12 +42,13 @@ Home's layout is a list of pages, each a list of items. An app is `{ "type": "ap
 | `widget` | The type's id. See [Type ids](#type-ids) |
 | `size` | One of the type's sizes. Left out, the type's default |
 | `root` | A path every slot's path is under, for a widget about one device: `electrical.batteries.house` |
-| `paths` | The slots the person filled, by slot name. Each is `{ path, source? }` |
+| `paths` | The slots the person filled, by slot name. Each is `{ path, source?, unit?, scale?, ignoreZones? }` |
 | `options` | Only the options the person changed |
 
 - **Only choices are saved.** Defaults stay with the type, so a better default reaches every widget that never changed it.
 - **Paths are relative to the boat itself.** `navigation.speedOverGround`, with no `self.` or `vessels.self.` in front. A field inside an object value is named with a JSON Pointer after a `#`: `navigation.attitude#/roll`.
 - **`source`** is left out to follow the server's priorities, or names one `$source`.
+- **`unit`, `scale` and `ignoreZones`** are the person's changes to one slot, each left out to follow the path's metadata. `unit` is one of the server's unit names for the slot's category. `scale` is `{ lower, upper }` in SI. `ignoreZones` is `true` to draw the slot without its alarm bands.
 - **An instance whose type is missing** keeps everything it has and shows a placeholder naming the type. Nothing is dropped on save.
 
 ## A type
@@ -143,7 +144,7 @@ Units follow the server's display units, which each person chooses in Preference
 | `unit` | The SI unit a number is in, so the form shows and takes the person's own unit |
 | `default` | Used until the person changes it |
 
-Every type gets `label`, and every slot gets a unit, a range and "ignore zones", without declaring them. The form is made by the host. A type can't supply its own.
+Every type gets `label` without declaring it, saved in the instance's `options`. Every slot gets a unit, a range and "ignore zones" the same way, saved [with the slot](#an-instance). The form is made by the host. A type can't supply its own.
 
 ## Body
 
@@ -282,7 +283,9 @@ Nothing is written back to either app.
 
 ### Plotter Extensions
 
-A widget from a [Plotter Extension](https://github.com/SignalK/freeboard-sk/blob/master/docs/api/plotter-extensions-api.md) can be added as a `plotterext:` type. It is an iframe, so the [same limits](#an-iframe) apply. Home answers the parts of its bus that aren't about a chart: `signalk.subscribe`, `signalk.put`, `state`, `units`, `display` and `nightMode`. An extension that requires a chart capability isn't offered, by that specification's own rule.
+A widget from a [Plotter Extension](https://github.com/SignalK/freeboard-sk/blob/master/docs/api/plotter-extensions-api.md) can be added as a `plotterext:` type. It is an iframe, so the [same limits](#an-iframe) apply. Home answers the parts of its bus that aren't about a chart and don't change the boat: `signalk.subscribe`, `state`, `units`, `display` and `nightMode`. An extension that requires a capability Home doesn't have isn't offered, by that specification's own rule.
+
+Home doesn't offer `signalk.put`. That call names any path and value, with no slot declared for the host to check or confirm, so it can't be held to the rules in [Actions](#actions). An extension that lists it as optional shows without its controls.
 
 ### An iframe
 
@@ -291,7 +294,9 @@ The `iframe` type shows a web address in a tile. It is the way out when nothing 
 - It is last in the list people add from, with a line saying it is slower and won't show in the phone and tablet apps.
 - It loads when the tile comes on screen and unloads when it leaves.
 - A native app shows a tile that opens the address, in place of the page.
-- It gets no data from the host beyond what its own page fetches.
+- The host hands it nothing: no data, settings or theme.
+- **A page from another address** is sandboxed and, as any page from another origin, can't reach into this UI.
+- **A page from the boat's own server** is trusted as an app is. It is signed in as the same person and served from the same address as this UI, so the frame is not a security boundary, as with [opening an app](home.md#opening-an-app). Giving it an origin of its own would sign it out of the server, and it could show nothing. It is sandboxed as an app is, so it can't replace the whole tab.
 
 ## Versions
 
