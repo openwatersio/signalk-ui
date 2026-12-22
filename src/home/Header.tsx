@@ -35,7 +35,7 @@ const ICONS: Record<Glance['key'], LucideIcon> = {
 
 /** The boat's name, or nothing on a server that hasn't been given one. */
 export function useBoatName() {
-  const name = useQuery(queries.selfData).data?.name
+  const name = useQuery(queries.boatName).data
   return typeof name === 'string' && name ? name : undefined
 }
 

@@ -33,7 +33,7 @@ Add-ons and most of Settings are built. Data is in progress. Testers install a p
 | --- | --- | --- |
 | **Add-ons** | The installed list, each add-on's page with its settings, status, log and about, on and off, the catalog by category, install, update, uninstall, choosing a version, the install log, what an add-on needs, and plugins' own settings screens in a frame | Plugins' settings screens that need React 16 link to the stock UI |
 | **Settings** | Boat, GPS antennas, users, devices, access requests, security and the first admin, connections with their health and the devices behind them, naming those devices, source priority, data timeouts, server options, server update, logs with debug switches, data logs, the history provider, backups and restore | NMEA 2000 instances and conflicts, Bluetooth, single sign-on settings, developer tools, and a list of every alert under Settings > Data |
-| **Data** | Browsing by path in columns, search and a source filter that narrow the tree, live values in the preferred units, sources for each value, timed-out values, a value's settings (names, units, gauge range, updates, timeout), alarm limits with how each one alerts, and each person's choice of units with a default for the boat | Changing the unit for one kind of value, custom units, other vessels, pausing the live values |
+| **Data** | Browsing by path in columns, search and a source filter that narrow the tree, live values in the preferred units, sources for each value, timed-out values, a value's settings (names, units, gauge range, updates, timeout), alarm limits with how each one alerts, each person's choice of units with a default for the boat, and the data of other vessels and everything else on AIS | Changing the unit for one kind of value, custom units, seeing one path across every vessel, pausing the live values |
 | **Notifications** | Notifications in the main menu for everyone, with what the boat's data raises, most urgent first, and acknowledge and silence shared by every device. Admins also get add-on updates, a Signal K update, access requests and a history add-on that isn't running. Values with a notification are marked in Data | Sound, a banner, and getting louder when nobody answers. See [notifications.md](notifications.md) |
 | **Home** | The installed apps, which people can arrange, and a launcher that finds any of them | Custom screens, widgets and several pages |
 | **Search** | Search within Data | Search across the whole app. See [structure.md](structure.md#search) |
@@ -42,7 +42,7 @@ Add-ons and most of Settings are built. Data is in progress. Testers install a p
 ### Data, in order
 
 1. **Unit preferences:** the server's presets, a default for the boat and each user's own are built. Still to do: changing the unit for one kind of value, such as depth, and custom conversions.
-2. **Other vessels:** browsing what AIS and other boats report, the same way as your own.
+2. **Across vessels:** one path from every vessel at once, such as everyone's speed, which the stock Data Browser shows as "ALL". Browsing one vessel at a time is built.
 3. **Pause:** holding the live values still, as the stock Data Browser can.
 
 The stock UI's other Data pages land elsewhere: NMEA Discovery and the BLE Manager in Settings > Connections, Metadata as a list of every alert in Settings > Data, and the Fiddler in Settings > Developer tools.
@@ -62,7 +62,7 @@ The [parity table](research/01-admin-ui.md#parity), row by row. Nothing is relea
 | Plugin configuration from JSON Schema | must | Done |
 | Plugin-supplied configuration panels | must | Done for React 19. Older ones link to the stock UI |
 | Opening all existing webapps | must | Done. Apps open inside this UI |
-| Data Browser | must | Done by path, with search and a source filter. Other vessels and pause are still to do |
+| Data Browser | must | Done by path, with search and a source filter, for the boat and for other vessels. One path across every vessel and pause are still to do |
 | Restart and restart-required state | must | Done, with the limits under Restart above |
 | Vessel identity and dimensions | must | Done |
 | Units | must | Each value's unit, each person's preset and the boat's. Changing one kind of value and custom units are still to do |
@@ -82,13 +82,13 @@ The [parity table](research/01-admin-ui.md#parity), row by row. Nothing is relea
 | Data log download | should | Done |
 | Path Reference, OpenApi, AsyncApi, Documentation | should | Not started |
 
-Browsing other vessels isn't a row in the table, but the stock Data Browser has it, so it's needed too.
-
 ### Known limitations
 
 - **Alert methods belong to a level, not a limit.** Signal K stores Sound and On screen for each level of a value. Two limits at the same level share them, and the limit's page says so.
 - **A timeout from Signal K's schema shows as "A set time"**, because the UI can't tell it apart from one an admin set.
 - **No warnings that data is old.** A value shows as timed out only when the server says so, using the timeout set for that path. A general rule for how old is too old needs a policy first, and Signal K is still discussing one.
+- **Other vessels are read-only.** Signal K's settings, alarm limits and source priority are for your own boat's data.
+- **The list of other vessels drops one an hour after it last arrived in the browser.** The server doesn't say when it lets go of a vessel, so one can stay listed a while after that, or go early on a server set to keep them longer. Opening Data again brings back what the server still has.
 - **The server shows up as an add-on** in the installed list.
 - **A user or connection named "new"** can't be opened, because `new` is the address for adding one.
 - **The More menu's Restart** doesn't first check that the server can restart itself.

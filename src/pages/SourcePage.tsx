@@ -10,7 +10,7 @@ import { SaveBar } from '@/components/SaveBar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/components/ui/popover'
-import { ago, heardAt } from '@/data/model'
+import { ago, heardAt, type Item } from '@/data/model'
 import {
   connectionOf,
   connectionsOf,
@@ -69,8 +69,7 @@ export function useSourceName() {
  * with its devices. A label with devices that no add-on or the server owns counts as a connection too, because some
  * connections label their data with their bus, like can0, instead of their ID.
  */
-function useSourceGroups() {
-  const { items } = useBoatData()
+function useSourceGroups(items: readonly Item[]) {
   const plugins = useAdminQuery(queries.plugins).data
   const configured = useAdminQuery(queries.connections).data
   return useMemo(() => {
@@ -98,8 +97,17 @@ const opens = ({ refs }: Group) => refs.length > 1 || (!!deviceOf(refs[0]!) && !
  * with every other source behind one row, and each opens its own list, so a boat with dozens of devices and add-ons
  * still fits.
  */
-export function SourceFilter({ source, onChange }: { source?: string; onChange: (source?: string) => void }) {
-  const { connections, others } = useSourceGroups()
+export function SourceFilter({
+  items,
+  source,
+  onChange
+}: {
+  /** The data whose sources to pick from. */
+  items: readonly Item[]
+  source?: string
+  onChange: (source?: string) => void
+}) {
+  const { connections, others } = useSourceGroups(items)
   const sourceName = useSourceName()
   const connectionName = useConnectionName()
   const [isOpen, setIsOpen] = useState(false)
