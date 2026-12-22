@@ -79,7 +79,9 @@ export function useUnitChoice() {
     config?.activePreset ??
     presets.find((p) => active?.name && p.displayName === active.name)?.name ??
     (isAdmin ? DEFAULT_PRESET : undefined)
-  const own = canChooseOwn ? ownQuery.data?.activePreset : undefined
+  const saved = canChooseOwn ? ownQuery.data?.activePreset : undefined
+  // A preset that has gone, such as a deleted custom one, leaves the server using the boat's.
+  const own = saved && (!presetsQuery.isSuccess || presets.some((p) => p.name === saved)) ? saved : undefined
   return {
     presets,
     isPending: presetsQuery.isPending || (canChooseOwn && ownQuery.isPending),
@@ -107,10 +109,14 @@ export function useChooseOwnUnits() {
   const { data: login } = useLogin()
   return useMutation({
     mutationFn: async (preset: string | undefined) => {
-      // The server keeps other settings in the same place, and saving replaces all of them.
-      const current = await client.fetchQuery({ ...unitQueries.own(login?.username), staleTime: 0 })
-      const { activePreset: _, ...rest } = current as OwnUnits
-      await request(OWN, { method: 'POST', body: preset ? { ...rest, activePreset: preset } : rest })
+      // A patch changes only the preset, so other settings kept in the same place, and a save from another device, stay.
+      if (preset) return request(OWN, { method: 'POST', body: [{ op: 'add', path: '/activePreset', value: preset }] })
+      const read = () => client.fetchQuery({ ...unitQueries.own(login?.username), staleTime: 0 })
+      if (!(await read()).activePreset) return
+      // Removing one another device has just removed fails, though the result is what was asked for.
+      await request(OWN, { method: 'POST', body: [{ op: 'remove', path: '/activePreset' }] }).catch(async (error) => {
+        if ((await read()).activePreset) throw error
+      })
     },
     onSuccess: refresh
   })

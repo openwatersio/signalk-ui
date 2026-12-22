@@ -95,17 +95,50 @@ describe('settings waiting for a restart', () => {
       vi.setSystemTime(700_000)
       act(() => page.sawUptime(30))
       expect(result.current).toEqual([])
-      expect(localStorage.getItem('signalk-ui.waiting')).toBeNull()
+      expect(localStorage.getItem('signalk-ui.waiting.Server options')).toBeNull()
     })
   })
 
   it('follows another tab', () => {
     const { result } = renderHook(useWaiting)
-    const saved = JSON.stringify([{ name: 'Backup', at: Date.now() }])
     act(() => {
-      localStorage.setItem('signalk-ui.waiting', saved)
-      window.dispatchEvent(new StorageEvent('storage', { key: 'signalk-ui.waiting', newValue: saved }))
+      localStorage.setItem('signalk-ui.waiting.Backup', String(Date.now()))
+      window.dispatchEvent(new StorageEvent('storage', { key: 'signalk-ui.waiting.Backup' }))
     })
     expect(result.current.map((w) => w.name)).toEqual(['Backup'])
+  })
+
+  it('keeps what another tab saved just before, while its storage event is on the way', () => {
+    const { result } = renderHook(useWaiting)
+    localStorage.setItem('signalk-ui.waiting.Backup', String(Date.now()))
+    act(() => needsRestartFor('Security'))
+    expect(result.current.map((w) => w.name).sort()).toEqual(['Backup', 'Security'])
+    expect(localStorage.getItem('signalk-ui.waiting.Backup')).not.toBeNull()
+  })
+
+  it('keeps a newer one another tab saved when this tab sees the restart', () => {
+    vi.useFakeTimers({ now: 100_000 })
+    const { result } = renderHook(useWaiting)
+    act(() => needsRestartFor('Security'))
+    // Signal K restarted at 150 s, and another tab saved Security again at 190 s.
+    localStorage.setItem('signalk-ui.waiting.Security', '190000')
+    vi.setSystemTime(200_000)
+    act(() => sawUptime(50))
+    expect(result.current).toEqual([])
+    expect(localStorage.getItem('signalk-ui.waiting.Security')).toBe('190000')
+    localStorage.removeItem('signalk-ui.waiting.Security')
+  })
+
+  it('keeps one the browser would not store when another tab changes storage', () => {
+    const { result } = renderHook(useWaiting)
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError')
+    })
+    act(() => needsRestartFor('Security'))
+    setItem.mockRestore()
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: 'signalk-ui.waiting.Other' }))
+    })
+    expect(result.current.map((w) => w.name)).toEqual(['Security'])
   })
 })

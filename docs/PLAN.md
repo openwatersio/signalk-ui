@@ -92,7 +92,8 @@ Browsing other vessels isn't a row in the table, but the stock Data Browser has 
 - **The server shows up as an extension** in the installed list.
 - **A user or connection named "new"** can't be opened, because `new` is the address for adding one.
 - **The More menu's Restart** doesn't first check that the server can restart itself.
-- **Units stick for other apps on older servers.** Signal K before [#3475](https://github.com/SignalK/signalk-server/pull/3475) keeps the display units of the first request for the boat's data until it restarts, and this UI makes that request. Data itself takes units from the live connection, so it shows each change at once; other apps that read units over REST may not.
+- **Units stick for other apps on older servers.** This UI's request for the boat's data sets off a server bug that pins display units in REST responses. Data takes units from the live connection, so it isn't affected. See [server-issues.md](server-issues.md#display-units-stick-in-the-rest-tree).
+- **The boat's unit preset is saved as a whole file**, so two admins saving at the same moment can lose one change. See [server-issues.md](server-issues.md#the-boats-unit-preset-can-only-be-saved-as-a-whole-file).
 
 ## Stage 1: Extensions
 
@@ -163,6 +164,8 @@ Current browsers only: Safari 16.4, Chrome 111 or Firefox 128 and later, which i
 | Two admin UIs confuse people | Link between them clearly, and store nothing in a new place |
 
 ## Server changes to propose later
+
+Bugs found in the server, rather than features it lacks, are in [server-issues.md](server-issues.md).
 
 1. Load new extensions without a restart
 2. A setting for which UI opens first
