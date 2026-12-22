@@ -100,6 +100,45 @@ When someone's own layout can't be read from the server, Home says so and offers
 
 A layout kept in the browser belongs to that browser, not to a person: everyone who uses it without being able to save on the server shares it, and it shows in place of the boat's layout there.
 
+## The header
+
+Home is headed by the boat's name, or "Home" on a server that hasn't been given one. Beside it are the time and date, and under it a line saying what the boat is doing.
+
+A row of readings follows, each one a link to its path in Data. Only what the boat reports is shown, eight at most. Under way the row leads with speed, course, wind and depth. At rest it leads with position, wind, depth, tide and weather. Battery, fresh water and fuel follow, and an alarm or warning comes before everything. Values are in the units the owner chose on the server, and otherwise in knots, meters, degrees Celsius and percent.
+
+The readings are fixed. Widgets someone can choose and arrange are under [Later](#later).
+
+## Background
+
+A photo shows behind Home and its menu, and the page and menu turn to glass over it. The Night colors show no photo, to keep night vision.
+
+### Which photo
+
+Until someone chooses, the photo suits what the boat reports:
+
+| Part of the scene | Read from |
+| --- | --- |
+| Sky | Weather warnings, then the forecast for the next 12 hours, then a low barometer |
+| Light | `environment.sun`, then `environment.mode` |
+| Sea | Wave height, then wind speed |
+| What the boat is doing | `navigation.state` |
+| Setting | Water temperature: warm is the tropics and cold the high latitudes |
+| Moon | `environment.moon.fraction`, at night |
+
+Foul weather on its way wins over a fair sky now. The photos that fit best take turns, one a day, and a button beside the credit moves on to the next. At night only dim photos are chosen. From dusk to dawn any photo is dimmed to the same limit, and so is one on a boat that doesn't say how light it is, when the colors are Dark.
+
+### Choosing
+
+"Home background" in the account menu offers Automatic, None, or one photo from the list, which can be narrowed to a kind of scene. A choice takes effect at once. An admin can make theirs the background for everyone, and a person's own choice wins over the boat's. The choice is kept with the layout, in the same places and for the same people as in [Saving](#saving).
+
+### Where photos come from
+
+The photos are from [Pexels](https://www.pexels.com), chosen by hand and tagged with the scene each shows. Its license doesn't allow handing the files on, so the package holds only the list, in [plugin/backgrounds.json](../plugin/backgrounds.json). The boat fetches a photo from Pexels the first time a device asks for it, and keeps it in the plugin's data folder, so every device on board gets it from the boat from then on. When the boat can't reach Pexels for a photo, it is taken to be offline for an hour: Home chooses among the photos already kept, and shows none when there are none. A photo Pexels no longer has is left out, and the next best shows.
+
+Each photo is credited to its photographer, with a link to its page on Pexels.
+
+[scripts/backgrounds.mjs](../scripts/backgrounds.mjs) builds the list. `gather` searches Pexels, which needs `PEXELS_API_KEY`, and lays the candidates out in sheets to review. `build` turns the chosen photos and their tags into the list.
+
 ## Later
 
 In the order they'd likely be built:

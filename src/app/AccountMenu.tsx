@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { cn } from 'cn'
-import { CircleHelp, LogIn, LogOut, MonitorCog, User } from 'lucide-react'
+import { CircleHelp, Image, LogIn, LogOut, MonitorCog, User } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
 import { Confirm } from '@/components/Confirm'
 import { hasUnsaved } from '@/components/LeaveGuard'
@@ -16,6 +16,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
+import { BackgroundPicker } from '@/home/BackgroundPicker'
 import { useIsAdmin, useLogin, useSignOut } from '@/server/queries'
 import type { Look } from './look'
 import { menuIcon, menuItem, SETTINGS, useIsBeside } from './navigation'
@@ -30,6 +31,7 @@ export function AccountMenu({ isWide }: { isWide: boolean }) {
   const isAdmin = useIsAdmin()
   const isBeside = useIsBeside()
   const [isAsking, setIsAsking] = useState(false)
+  const [isPicking, setIsPicking] = useState(false)
   // A phone has no room for Settings in the bar, so it is in this menu there and this is where it shows as current.
   const isInSettings = useLocation().pathname.startsWith(SETTINGS.to)
   const canSignIn = login?.authenticationRequired && login.status !== 'loggedIn'
@@ -80,6 +82,9 @@ export function AccountMenu({ isWide }: { isWide: boolean }) {
                 </DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>
+            <DropdownMenuItem onClick={() => setIsPicking(true)}>
+              <Image /> Home background…
+            </DropdownMenuItem>
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
           {isAdmin && (
@@ -108,6 +113,7 @@ export function AccountMenu({ isWide }: { isWide: boolean }) {
           )}
         </DropdownMenuContent>
       </DropdownMenu>
+      <BackgroundPicker open={isPicking} onClose={() => setIsPicking(false)} />
       <Confirm
         open={isAsking}
         title="Sign out without saving?"

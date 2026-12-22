@@ -4,6 +4,7 @@ import { Link, Outlet, useLocation, useNavigationType } from 'react-router'
 import { useConnectionState } from '@/server/connection'
 import { useIsAdmin } from '@/server/queries'
 import { Spinner } from '@/components/Message'
+import { BackgroundProvider, photoFailed, useBackground } from '@/home/backgrounds'
 import { AccountMenu } from './AccountMenu'
 import { Logo } from './Logo'
 import { menuIcon, menuItem, NAVIGATION, SETTINGS } from './navigation'
@@ -19,8 +20,10 @@ export function Shell() {
   const { pathname } = useLocation()
   const isAdmin = useIsAdmin()
   const isWide = !pathname.startsWith('/apps/')
+  const photo = useBackground(pathname === '/')
   return (
-    <div className="flex h-full flex-col-reverse md:flex-row">
+    <div className="relative isolate flex h-full flex-col-reverse md:flex-row">
+      {photo && <Backdrop photo={photo} />}
       <nav
         aria-label="Main"
         className={cn(
@@ -46,9 +49,64 @@ export function Shell() {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <ConnectionNotice />
         <main ref={main} className="min-h-0 flex-1 scroll-pt-24 overflow-y-auto">
-          <Outlet />
+          <BackgroundProvider value={photo}>
+            <Outlet />
+          </BackgroundProvider>
         </main>
       </div>
+    </div>
+  )
+}
+
+const FADE_MS = 1000
+
+/**
+ * Home's photo, behind the menu as well as the page, so both can be glass over it. While it shows, the whole document
+ * takes the glass colors in theme.css, which reaches menus and dialogs drawn outside this tree.
+ */
+function Backdrop({ photo }: { photo: NonNullable<ReturnType<typeof useBackground>> }) {
+  // The photo that has finished fading in. It stays underneath while the next one loads and fades in over it.
+  const [settled, setSettled] = useState<typeof photo>()
+  const [loaded, setLoaded] = useState<string>()
+  useLayoutEffect(() => {
+    document.documentElement.dataset.photo = ''
+    return () => void delete document.documentElement.dataset.photo
+  }, [])
+  const isArriving = settled?.src !== photo.src
+  // The photo is a new object on every draw, and the timer must not start over with each.
+  const arriving = useRef(photo)
+  useEffect(() => void (arriving.current = photo))
+  const hasLoaded = loaded === photo.src
+  // Timed, not taken from the fade ending, since a device set to reduce motion has no fade to end.
+  useEffect(() => {
+    if (!hasLoaded) return
+    const timer = setTimeout(() => setSettled(arriving.current), FADE_MS)
+    return () => clearTimeout(timer)
+  }, [hasLoaded, photo.src])
+  return (
+    <div
+      className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
+      style={{ backgroundColor: (settled ?? photo).color }}
+    >
+      {settled && (
+        <img key={settled.src} src={settled.src} alt="" className="absolute inset-0 size-full object-cover" />
+      )}
+      {isArriving && (
+        <img
+          key={photo.src}
+          src={photo.src}
+          alt=""
+          onLoad={() => setLoaded(photo.src)}
+          onError={() => void photoFailed(photo.id)}
+          className={cn(
+            'absolute inset-0 size-full object-cover transition-opacity duration-1000 ease-in-out motion-reduce:duration-0',
+            !hasLoaded && 'opacity-0'
+          )}
+        />
+      )}
+      <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-black/5 to-black/40" />
+      {/* After dark a photo of a bright day would light up the cabin, so it is brought down to a limit. */}
+      <div className="absolute inset-0 bg-black transition-opacity duration-1000" style={{ opacity: photo.dim }} />
     </div>
   )
 }
