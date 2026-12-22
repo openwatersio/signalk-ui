@@ -10,7 +10,7 @@ import { Logo } from './Logo'
 import { menuIcon, menuItem, NAVIGATION, SETTINGS } from './navigation'
 import { Notifications } from './Notifications'
 import { setWindowColor } from './theme'
-import { mix, parse, scrimFor, shade, toHex, topOf, type Rgb } from './windowColor'
+import { mix, parse, scrimFor, shade, toHex, topOf, type Rgb, type Top } from './windowColor'
 
 /**
  * The menu around every page: a bar at the bottom on a phone, icons down the side on a small tablet, a full list on
@@ -89,15 +89,16 @@ function Backdrop({ photo }: { photo: NonNullable<ReturnType<typeof useBackgroun
   }, [hasLoaded, photo.src])
   // The color along the top of each photo that has loaded, as the page crops it.
   const box = useRef<HTMLDivElement>(null)
-  const [tops, setTops] = useState<Record<string, Rgb>>({})
+  const [tops, setTops] = useState<Record<string, Top>>({})
   const measure = useCallback(() => {
     const { clientWidth, clientHeight } = box.current!
-    const found: Record<string, Rgb> = {}
+    const found: Record<string, Top> = {}
     for (const image of box.current!.querySelectorAll('img')) {
-      const color = topOf(image, clientWidth, clientHeight)
-      if (color) found[image.getAttribute('src')!] = color
+      const top = topOf(image, clientWidth, clientHeight)
+      if (top) found[image.getAttribute('src')!] = top
     }
-    setTops(found)
+    // A window being dragged to a new size measures many times over, mostly to find the same colors.
+    setTops((tops) => (JSON.stringify(tops) === JSON.stringify(found) ? tops : found))
   }, [])
   useEffect(() => {
     addEventListener('resize', measure)
@@ -105,8 +106,11 @@ function Backdrop({ photo }: { photo: NonNullable<ReturnType<typeof useBackgroun
   }, [measure])
   // The photo on top: the new one from the moment it starts to fade in.
   const front = hasLoaded || !settled ? photo : settled
-  const top = shade(shade(tops[front.src] ?? parse(front.color), TOP_SHADE), photo.dim)
+  const under = (color: Rgb) => shade(shade(color, TOP_SHADE), photo.dim)
+  const top = under(tops[front.src]?.average ?? parse(front.color))
   useWindowColor(top)
+  // A bright cloud behind the clock needs more darkening than the sky around it.
+  const scrim = scrimFor(under(tops[front.src]?.brightest ?? parse(front.color)))
   return (
     <div
       ref={box}
@@ -144,7 +148,7 @@ function Backdrop({ photo }: { photo: NonNullable<ReturnType<typeof useBackgroun
       {/* Where the photo runs under the device's status bar, a bright sky is darkened until the bar's white words read. */}
       <div
         className="absolute inset-x-0 top-0 h-[calc(env(safe-area-inset-top)*1.6)] bg-linear-to-b from-black from-60% to-transparent transition-opacity duration-1000"
-        style={{ opacity: scrimFor(top) }}
+        style={{ opacity: scrim }}
       />
     </div>
   )

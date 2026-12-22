@@ -8,9 +8,28 @@ const PHOTO =
   '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#4080c0"/></svg>'
 // That color under the black the backdrop lays over the top of a photo.
 const UNDER_PHOTO = '#23466a'
+// And under the black that brings a photo this bright down to what a cabin can take after dark.
+const UNDER_DIMMED_PHOTO = '#09121a'
+// The one photo the boat has to choose from, so its brightness is known too.
+const PHOTOS = [
+  {
+    id: 1,
+    sky: 'clear',
+    light: 'day',
+    sea: 'calm',
+    activity: 'none',
+    setting: 'ocean',
+    moon: 'none',
+    brightness: 0.8,
+    color: '#4080c0',
+    by: 'Someone',
+    url: 'https://www.pexels.com/photo/1/'
+  }
+]
 const PAGE = '#f2f4f7'
 
 test('the status bar takes the color of Home’s photo, and the page’s color elsewhere', async ({ page }) => {
+  await page.route('**/signalk-ui/backgrounds', (route) => route.fulfill({ json: { photos: PHOTOS } }))
   await page.route('**/signalk-ui/backgrounds/*.jpg', (route) =>
     route.fulfill({ contentType: 'image/svg+xml', body: PHOTO })
   )
@@ -43,12 +62,7 @@ test('the status bar takes the color of Home’s photo, and the page’s color e
     await report(page, { 'environment.mode': 'night', 'navigation.state': 'anchored' })
     await expect(html).toHaveAttribute('data-theme', 'dark')
     await expect(html).toHaveAttribute('data-photo', '')
-    await expect(bar).not.toHaveAttribute('content', UNDER_PHOTO)
-    await expect(bar).not.toHaveAttribute('content', '#0e1216')
-    const [red, green, blue] = await bar.evaluate((meta: HTMLMetaElement) =>
-      [1, 3, 5].map((at) => Number.parseInt(meta.content.slice(at, at + 2), 16))
-    )
-    expect(red! + green! + blue!).toBeLessThan(0x23 + 0x46 + 0x6a)
+    await expect(bar).toHaveAttribute('content', UNDER_DIMMED_PHOTO)
     // The Night look shows no photo.
     await report(page, { 'navigation.state': 'sailing' })
     await expect(html).toHaveAttribute('data-theme', 'night')
@@ -70,4 +84,20 @@ test('pages keep clear of a status bar they run under', async ({ page }) => {
   // Chromium has no status bar to run under, so the inset the device would report is set by hand.
   await page.addStyleTag({ content: '.pt-\\[env\\(safe-area-inset-top\\)\\] { padding-top: 50px }' })
   expect(await top()).toBe(before + 50)
+})
+
+test('a bright patch along the top of a dark photo is darkened for the status bar’s words', async ({ page }) => {
+  // Dark on the whole, with one white stripe where a clock could sit.
+  const striped =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#101010"/><rect x="3" width="1" height="8" fill="#fff"/></svg>'
+  await page.route('**/signalk-ui/backgrounds', (route) => route.fulfill({ json: { photos: PHOTOS } }))
+  await page.route('**/signalk-ui/backgrounds/*.jpg', (route) =>
+    route.fulfill({ contentType: 'image/svg+xml', body: striped })
+  )
+  await page.goto('./')
+  await expect(page.locator('html')).toHaveAttribute('data-photo', '')
+  // The bar's own color comes from the whole of the top, which is dark at any width the photo is cropped to.
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', /^#([0-3][0-9a-f]){3}$/)
+  const scrim = page.locator('div[class*="safe-area-inset-top"][class*="from-black"]')
+  await expect.poll(() => scrim.evaluate((layer) => Number(getComputedStyle(layer).opacity))).toBeGreaterThan(0.1)
 })

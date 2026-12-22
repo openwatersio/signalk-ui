@@ -26,8 +26,9 @@ export const luminance = (color: Rgb) => {
   return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!
 }
 
-// The brightest a color may be under white words for them to read, at a contrast of 4.5 to 1.
-const READABLE = 0.18
+// The brightest a color may be under white words for them to read. A contrast of 4.5 to 1 allows 0.18; the rest is
+// room for what the estimate misses, such as the black over a photo thinning just below its top edge.
+const READABLE = 0.15
 
 /** How much black to lay over a color before white words on it can be read, from 0 to 1. */
 export const scrimFor = (color: Rgb) => {
@@ -39,18 +40,27 @@ export const scrimFor = (color: Rgb) => {
 // How much of a photo's height counts as its top edge: about what a phone's status bar covers.
 const EDGE = 0.07
 
+/** The top of a photo: its average color, and its brightest part, which is where words are hardest to read. */
+export interface Top {
+  average: Rgb
+  brightest: Rgb
+}
+
+const COLUMNS = 16
+const ROWS = 2
+
 /**
- * The average color along the top of a photo, as far as a box it covers shows it. A photo is cropped to fill the
- * box, so what is at the top depends on the box's shape. Nothing for a photo that hasn't loaded or can't be read.
+ * The colors along the top of a photo, as far as a box it covers shows it. A photo is cropped to fill the box, so
+ * what is at the top depends on the box's shape. Nothing for a photo that hasn't loaded or can't be read.
  */
-export function topOf(image: HTMLImageElement, width: number, height: number): Rgb | undefined {
+export function topOf(image: HTMLImageElement, width: number, height: number): Top | undefined {
   const { naturalWidth, naturalHeight } = image
   if (!image.complete || !naturalWidth || !naturalHeight || !width || !height) return undefined
   const scale = Math.max(width / naturalWidth, height / naturalHeight)
   const [shownWidth, shownHeight] = [width / scale, height / scale]
   const canvas = document.createElement('canvas')
-  canvas.width = 16
-  canvas.height = 2
+  canvas.width = COLUMNS
+  canvas.height = ROWS
   const context = canvas.getContext('2d', { willReadFrequently: true })
   if (!context) return undefined
   try {
@@ -67,11 +77,24 @@ export function topOf(image: HTMLImageElement, width: number, height: number): R
       canvas.height
     )
     const { data } = context.getImageData(0, 0, canvas.width, canvas.height)
-    const sum = [0, 0, 0]
-    for (let at = 0; at < data.length; at += 4) for (const part of [0, 1, 2]) sum[part]! += data[at + part]!
-    return sum.map((part) => part / (data.length / 4)) as unknown as Rgb
+    return summarize(data)
   } catch {
     // A photo from somewhere else can be drawn but not read.
     return undefined
   }
+}
+
+/** The average and the brightest column of the pixels drawn from the top of a photo. */
+export function summarize(data: ArrayLike<number>): Top {
+  const columns = Array.from({ length: COLUMNS }, (_, column) => {
+    const sum = [0, 0, 0]
+    for (let row = 0; row < ROWS; row++)
+      for (const part of [0, 1, 2]) sum[part]! += data[(row * COLUMNS + column) * 4 + part]!
+    return sum.map((part) => part / ROWS) as unknown as Rgb
+  })
+  const average = [0, 1, 2].map(
+    (part) => columns.reduce((sum, column) => sum + column[part]!, 0) / COLUMNS
+  ) as unknown as Rgb
+  const brightest = columns.reduce((found, column) => (luminance(column) > luminance(found) ? column : found))
+  return { average, brightest }
 }

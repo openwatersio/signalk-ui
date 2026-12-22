@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { luminance, mix, parse, scrimFor, shade, toHex } from './windowColor'
+import { luminance, mix, parse, scrimFor, shade, summarize, toHex } from './windowColor'
 
 describe('colors', () => {
   it('reads and writes hex', () => {
@@ -29,7 +29,20 @@ describe('scrimFor', () => {
       const scrim = scrimFor(color)
       expect(scrim).toBeGreaterThan(0)
       // White on the result has a contrast of at least 4.5 to 1.
-      expect(1.05 / (luminance(shade(color, scrim)) + 0.05)).toBeGreaterThanOrEqual(4.4)
+      expect(1.05 / (luminance(shade(color, scrim)) + 0.05)).toBeGreaterThanOrEqual(4.5)
     }
+  })
+})
+
+describe('summarize', () => {
+  it('finds the average and the brightest column of a strip', () => {
+    // Two rows of sixteen pixels, dark but for one white column.
+    const pixels = Array.from({ length: 32 }, (_, at) => (at % 16 === 5 ? [255, 255, 255, 255] : [15, 15, 15, 255]))
+    const { average, brightest } = summarize(pixels.flat())
+    expect(average).toEqual([30, 30, 30])
+    expect(brightest).toEqual([255, 255, 255])
+    // The strip is dark on the whole, and the clock may still sit on its bright part.
+    expect(scrimFor(average)).toBe(0)
+    expect(scrimFor(brightest)).toBeGreaterThan(0)
   })
 })
