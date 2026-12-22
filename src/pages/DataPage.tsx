@@ -260,7 +260,7 @@ export function DataPage() {
             {error.message}
           </Message>
         ) : !everything.length ? (
-          <Message title="No data yet">Data shows up here as connections and extensions send it.</Message>
+          <Message title="No data yet">Data shows up here as connections and add-ons send it.</Message>
         ) : !items.length ? (
           <Message title="Nothing matches">
             {query ? 'Try another word, or part of a path.' : 'This source isn’t sending anything right now.'}

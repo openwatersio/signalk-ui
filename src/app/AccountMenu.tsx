@@ -1,6 +1,9 @@
-import { CircleHelp, LogIn, LogOut, MonitorCog, User } from 'lucide-react'
-import { Link } from 'react-router'
-import { Button } from '@/components/ui/button'
+import { useState } from 'react'
+import { cn } from 'cn'
+import { CircleHelp, LogIn, LogOut, MonitorCog, SlidersHorizontal, User } from 'lucide-react'
+import { Link, useLocation } from 'react-router'
+import { Confirm } from '@/components/Confirm'
+import { hasUnsaved } from '@/components/LeaveGuard'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -15,74 +18,110 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useIsAdmin, useLogin, useSignOut } from '@/server/queries'
 import type { Look } from './look'
+import { menuIcon, menuItem, SETTINGS, useIsBeside } from './navigation'
 import { LOOKS, setTheme, useLook, useTheme } from './theme'
 
-/** `beside` is for the main menu, where it opens toward the page. */
-export function AccountMenu({ beside }: { beside?: boolean }) {
+/** Who is signed in, in the main menu. Its menu opens beside the main menu, or above it on a phone. */
+export function AccountMenu({ isWide }: { isWide: boolean }) {
   const { data: login } = useLogin()
   const signOut = useSignOut()
   const theme = useTheme()
   const look = useLook()
   const isAdmin = useIsAdmin()
+  const isBeside = useIsBeside()
+  const [isAsking, setIsAsking] = useState(false)
+  // A phone has no room for Settings in the bar, so it is in this menu there and this is where it shows as current.
+  const isInSettings = useLocation().pathname.startsWith(SETTINGS.to)
   const canSignIn = login?.authenticationRequired && login.status !== 'loggedIn'
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="raised" size="icon" aria-label="Account and appearance" />}>
-        <User />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" side={beside ? 'right' : 'bottom'}>
-        {login?.username && (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <button
+              type="button"
+              aria-label="Account and appearance"
+              className={cn(menuItem(isWide), isInSettings && 'max-md:text-primary')}
+            />
+          }
+        >
+          <User className={menuIcon(isWide)} />
+          <span className="max-w-full truncate">Account</span>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" side={isBeside ? 'right' : 'top'}>
+          {login?.username && (
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="truncate px-3 py-2 text-base text-foreground">
+                {login.username}
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+            </DropdownMenuGroup>
+          )}
           <DropdownMenuGroup>
-            <DropdownMenuLabel className="truncate px-3 py-2 text-base text-foreground">
-              {login.username}
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="px-3 pt-2 text-sm">Appearance</DropdownMenuLabel>
+            {/* Turning it off keeps the colors as they are, until someone picks others. */}
+            <DropdownMenuCheckboxItem
+              checked={theme === 'auto'}
+              onCheckedChange={(checked) => setTheme(checked ? 'auto' : look)}
+              closeOnClick={false}
+            >
+              Automatic
+            </DropdownMenuCheckboxItem>
+            <DropdownMenuRadioGroup value={look}>
+              {Object.entries(LOOKS).map(([value, label]) => (
+                // Picking the colors already showing still turns Automatic off, which a change of value wouldn't catch.
+                <DropdownMenuRadioItem
+                  key={value}
+                  value={value}
+                  closeOnClick={false}
+                  onClick={() => setTheme(value as Look)}
+                >
+                  {label}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
           </DropdownMenuGroup>
-        )}
-        <DropdownMenuGroup>
-          <DropdownMenuLabel className="px-3 pt-2 text-sm">Appearance</DropdownMenuLabel>
-          {/* Turning it off keeps the colors as they are, until someone picks others. */}
-          <DropdownMenuCheckboxItem
-            checked={theme === 'auto'}
-            onCheckedChange={(checked) => setTheme(checked ? 'auto' : look)}
-            closeOnClick={false}
-          >
-            Automatic
-          </DropdownMenuCheckboxItem>
-          <DropdownMenuRadioGroup value={look}>
-            {Object.entries(LOOKS).map(([value, label]) => (
-              // Picking the colors already showing still turns Automatic off, which a change of value wouldn't catch.
-              <DropdownMenuRadioItem
-                key={value}
-                value={value}
-                closeOnClick={false}
-                onClick={() => setTheme(value as Look)}
-              >
-                {label}
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem render={<a href="/documentation/" target="_blank" rel="noreferrer" />}>
-          <CircleHelp /> Help
-        </DropdownMenuItem>
-        {isAdmin && (
-          <DropdownMenuItem render={<a href="/admin/" />}>
-            <MonitorCog /> Standard admin UI
+          <DropdownMenuSeparator />
+          {isAdmin && (
+            <DropdownMenuItem className="md:hidden" render={<Link to={SETTINGS.to} />}>
+              <SETTINGS.icon /> {SETTINGS.label}
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem render={<Link to="/preferences" />}>
+            <SlidersHorizontal /> Preferences
           </DropdownMenuItem>
-        )}
-        {canSignIn && (
-          <DropdownMenuItem render={<Link to="/sign-in" />}>
-            <LogIn /> Sign in
+          <DropdownMenuItem render={<a href="/documentation/" target="_blank" rel="noreferrer" />}>
+            <CircleHelp /> Help
           </DropdownMenuItem>
-        )}
-        {login?.status === 'loggedIn' && (
-          <DropdownMenuItem onClick={() => signOut.mutate()}>
-            <LogOut /> Sign out
-          </DropdownMenuItem>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+          {isAdmin && (
+            <DropdownMenuItem render={<a href="/admin/" />}>
+              <MonitorCog /> Standard admin UI
+            </DropdownMenuItem>
+          )}
+          {canSignIn && (
+            <DropdownMenuItem render={<Link to="/sign-in" />}>
+              <LogIn /> Sign in
+            </DropdownMenuItem>
+          )}
+          {login?.status === 'loggedIn' && (
+            // Signing out isn't a change of page, so nothing else asks about what would be lost.
+            <DropdownMenuItem onClick={() => (hasUnsaved() ? setIsAsking(true) : signOut.mutate())}>
+              <LogOut /> Sign out
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Confirm
+        open={isAsking}
+        title="Sign out without saving?"
+        action="Sign out"
+        cancel="Keep editing"
+        destructive
+        onConfirm={() => signOut.mutate()}
+        onClose={() => setIsAsking(false)}
+      >
+        Your changes will be lost.
+      </Confirm>
+    </>
   )
 }

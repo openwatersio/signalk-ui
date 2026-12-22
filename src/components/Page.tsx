@@ -2,11 +2,8 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 import { cn } from 'cn'
 import { ChevronLeft } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router'
-import { AccountMenu } from '@/app/AccountMenu'
 import { MoreMenu } from '@/app/MoreMenu'
-import { Notifications } from '@/app/Notifications'
 import { Button } from '@/components/ui/button'
-import { useIsAdmin } from '@/server/queries'
 
 interface PageProps {
   title?: string
@@ -30,15 +27,14 @@ interface PageProps {
 }
 
 /**
- * The frame of every page. The bar at the top always stays: Back, actions, the More menu, notifications and the account
- * menu, or the actions alone while the page is busy. The large title scrolls away with the page, and then the bar shows a small one. Children can use container queries
- * such as `@3xl:`.
+ * The frame of every page. The bar at the top always stays: Back, actions and the More menu, or the actions alone while
+ * the page is busy. The large title scrolls away with the page, and then the bar shows a small one. Children can use
+ * container queries such as `@3xl:`.
  */
 export function Page({ title, heading, aside, back, backGoesUp, actions, menu, isBusy, fill, children }: PageProps) {
   const bar = useRef<HTMLDivElement>(null)
   const large = useRef<HTMLDivElement>(null)
   const isScrolledAway = useIsUnder(bar, large, title)
-  const isAdmin = useIsAdmin()
   return (
     <div className={cn('@container px-4 md:px-8', fill ? 'flex h-full flex-col' : 'pb-8')}>
       <div
@@ -58,14 +54,7 @@ export function Page({ title, heading, aside, back, backGoesUp, actions, menu, i
         </div>
         <div className="flex flex-none items-center gap-2">
           {actions}
-          {!isBusy && (
-            <>
-              <MoreMenu>{menu}</MoreMenu>
-              {/* Everything it lists so far is an admin's to deal with. */}
-              {isAdmin && <Notifications />}
-              <AccountMenu />
-            </>
-          )}
+          {!isBusy && <MoreMenu>{menu}</MoreMenu>}
         </div>
       </div>
       <div ref={large} className="flex items-center gap-3 pt-4 pb-4">

@@ -1,16 +1,16 @@
 # Signal K UI
 
-A new user interface for [Signal K](https://signalk.org), starting with extensions: find them, install them and set them up in one place. It's a Signal K plugin that runs beside the standard admin UI, and it needs no changes to the server.
+A new user interface for [Signal K](https://signalk.org), starting with add-ons: find them, install them and set them up in one place. It's a Signal K plugin that runs beside the standard admin UI, and it needs no changes to the server.
 
 It's a prototype and isn't on npm yet.
 
 ## Features
 
-### Dashboard
+### Home
 
 Every app on the boat, one tap away. Tiles can be rearranged.
 
-<img src="docs/screenshots/dashboard.png" alt="The Dashboard, with a tile for each app" width="720">
+<img src="docs/screenshots/home.png" alt="Home, with a tile for each app" width="720">
 
 ### Data
 
@@ -20,13 +20,13 @@ Browse everything the boat reports, level by level, with values that update live
 | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | <img src="docs/screenshots/data-group.png" alt="Wind values listed beside their group" width="260"> | <img src="docs/screenshots/data.png" alt="Depth below transducer, with its source and alarm limits" width="260"> | <img src="docs/screenshots/alarm-limit.png" alt="The form for a new alarm limit" width="260"> |
 
-### Extensions
+### Add-ons
 
-Find extensions, install them and set them up in one place. Installed extensions show whether they are on, and each has its settings, its data and its log together.
+Find add-ons, install them and set them up in one place. Installed add-ons show whether they are on, and each has its settings, its data and its log together.
 
-| Installed                                                                                      | Adding one                                                                                                    | Settings                                                                                                          |
-| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| <img src="docs/screenshots/extensions.png" alt="The list of installed extensions" width="260"> | <img src="docs/screenshots/add-extensions.png" alt="Popular extensions and categories to browse" width="260"> | <img src="docs/screenshots/extension-settings.png" alt="Settings for the NMEA 2000 Output extension" width="260"> |
+| Installed                                                                               | Adding one                                                                                             | Settings                                                                                                   |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| <img src="docs/screenshots/addons.png" alt="The list of installed add-ons" width="260"> | <img src="docs/screenshots/add-addons.png" alt="Popular add-ons and categories to browse" width="260"> | <img src="docs/screenshots/addon-settings.png" alt="Settings for the NMEA 2000 Output add-on" width="260"> |
 
 ### Settings
 
@@ -50,9 +50,9 @@ Every screen works from a phone up to a helm display, with touch-sized controls.
 
 Add it to a home screen and it gets the Signal K icon and name. Browsers that install web apps also give it a window of its own, which Chrome does only over HTTPS.
 
-| Dashboard                                                                                   | Data                                                                             | Extensions                                                                                |
-| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| <img src="docs/screenshots/phone-dashboard.png" alt="The Dashboard on a phone" width="200"> | <img src="docs/screenshots/phone-data.png" alt="A value on a phone" width="200"> | <img src="docs/screenshots/phone-extensions.png" alt="Extensions on a phone" width="200"> |
+| Home                                                                          | Data                                                                             | Add-ons                                                                            |
+| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| <img src="docs/screenshots/phone-home.png" alt="Home on a phone" width="200"> | <img src="docs/screenshots/phone-data.png" alt="A value on a phone" width="200"> | <img src="docs/screenshots/phone-addons.png" alt="Add-ons on a phone" width="200"> |
 
 ## Where it lives
 
@@ -102,14 +102,14 @@ To release, publish a GitHub release from the tip of `main` with a tag like `v1.
 | [src/components](src/components)             | Pages, cards, rows and other shared parts. [ui](src/components/ui) has the [shadcn](https://ui.shadcn.com) ones |
 | [src/app](src/app)                           | The menu, signing in and restarting                                                                             |
 | [src/pages](src/pages)                       | One file for each page                                                                                          |
-| [src/dashboard](src/dashboard)               | The apps on the Dashboard                                                                                       |
-| [src/extensions](src/extensions)             | What an extension is, plus search and categories                                                                |
+| [src/home](src/home)                         | The apps on Home                                                                                                |
+| [src/addons](src/addons)                     | What an add-on is, plus search and categories                                                                   |
 | [src/settings](src/settings)                 | The form made from a plugin's settings                                                                          |
 | [src/panel](src/panel)                       | The frame for plugins that bring their own settings screen                                                      |
 | [src/server](src/server)                     | The only code that talks to Signal K                                                                            |
 | [plugin](plugin)                             | The Signal K plugin                                                                                             |
 
-Names, descriptions and categories for well-known extensions come from [docs/starter-set.md](docs/starter-set.md).
+Names, descriptions and categories for well-known add-ons come from [docs/starter-set.md](docs/starter-set.md).
 
 ## Plugins with their own settings screen
 
@@ -117,7 +117,7 @@ They get React 19. A screen that only works with an older React shows a link to 
 
 ## Design
 
-The [plan](docs/PLAN.md) covers what comes next, [dashboard](docs/dashboard.md) covers the Dashboard, [structure](docs/structure.md) says where things live, and [look](docs/look.md) and [browsing](docs/browsing.md) explain the design.
+The [plan](docs/PLAN.md) covers what comes next, [home](docs/home.md) covers Home, [structure](docs/structure.md) says where things live, and [look](docs/look.md) and [browsing](docs/browsing.md) explain the design.
 
 ## License
 

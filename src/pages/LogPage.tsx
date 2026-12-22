@@ -6,25 +6,23 @@ import { LogLines } from '@/components/LogLines'
 import { Loading, Message } from '@/components/Message'
 import { Page } from '@/components/Page'
 import { Switch } from '@/components/ui/switch'
-import { addressOf } from '@/extensions/ExtensionList'
-import { linesAbout } from '@/extensions/log'
-import type { Extension } from '@/extensions/model'
-import { useExtension } from '@/extensions/useExtensions'
+import { addressOf } from '@/addons/AddonList'
+import { linesAbout } from '@/addons/log'
+import type { Addon } from '@/addons/model'
+import { useAddon } from '@/addons/useAddons'
 import { useServerLog } from '@/server/connection'
 import { useQuery } from '@tanstack/react-query'
 import { queries, useSavePlugin } from '@/server/queries'
 
 export function LogPage() {
   const id = useParams().id!
-  const { extension, isPending } = useExtension(id)
-  if (!extension?.installed)
-    return (
-      <Page back="/extensions">{isPending ? <Loading /> : <Message title="This extension isn’t installed" />}</Page>
-    )
-  return <Log extension={extension} />
+  const { addon, isPending } = useAddon(id)
+  if (!addon?.installed)
+    return <Page back="/addons">{isPending ? <Loading /> : <Message title="This add-on isn’t installed" />}</Page>
+  return <Log addon={addon} />
 }
 
-function Log({ extension: e }: { extension: Extension }) {
+function Log({ addon: e }: { addon: Addon }) {
   const [everything, setEverything] = useState(false)
   const log = useServerLog()
   const lines = everything ? log : linesAbout(log, e)
@@ -44,9 +42,9 @@ function Log({ extension: e }: { extension: Extension }) {
 }
 
 /** What the server records for a plugin, beyond what it logs anyway. */
-function Recording({ plugin }: { plugin: NonNullable<NonNullable<Extension['installed']>['plugin']> }) {
+function Recording({ plugin }: { plugin: NonNullable<NonNullable<Addon['installed']>['plugin']> }) {
   const save = useSavePlugin(plugin.id)
-  // The server keeps no extension's data log while this is off, whatever the extension's own switch says.
+  // The server keeps no add-on's data log while this is off, whatever the add-on's own switch says.
   const isAllowed = useQuery(queries.serverSettings).data?.options.enablePluginLogging !== false
   const set = (options: { enableDebug: boolean } | { enableLogging: boolean }) =>
     save.mutate(

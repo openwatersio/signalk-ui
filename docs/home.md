@@ -1,0 +1,121 @@
+# Home
+
+Home is the landing page for everyday users. Eventually it's the interface to a boat and its data: from it you open apps and see how the boat's systems are doing.
+
+It works like the home screen on a phone or tablet, with apps and widgets on pages you swipe between. The [Victron Cerbo GX](research/05-marine-displays.md) shows the kind of screens it should be able to display.
+
+Where Home sits among the other sections is in [structure.md](structure.md), and how it looks is in [look.md](look.md).
+
+## Milestones
+
+| Milestone | Delivers |
+| --- | --- |
+| **1. Apps** | An icon for every installed app, in place of the stock Webapps page |
+| **2. Arrange and launch** | Editing and moving the apps, and a launcher that searches and browses every installed app |
+| **Later** | Custom screens, widgets and several pages |
+
+Milestones 1 and 2 come before the first release. The rest comes after it.
+
+## What the server gives us
+
+- **The app list.** `/skServer/webapps` returns every enabled app with its name, icon and address. Anyone who can read the boat's data can read it, and it needs no internet.
+- **Apps can be shown in a frame.** The server sends nothing that stops it, and a frame on the same address shares the sign-in.
+- **Somewhere to keep a layout.** The server's application data has a copy for each user and a copy for the whole boat. Users who can write can save their own, and only admins can save the boat's. It doesn't exist when security is off, and people who can only read, or who aren't signed in, can't save.
+- **Nothing about when an app was last used.** We keep track of that ourselves.
+
+## Milestone 1: Apps
+
+### Everyone can get in
+
+Home is at `/`, and an address that doesn't exist leads there. Add-ons, Settings and Notifications are for admins, and aren't in the menu for anyone else. On a boat that allows public viewing, Home shows without signing in.
+
+### The grid
+
+Each app is an icon and a name, in alphabetical order. A tile is at least 56 px, and the grid is designed for a phone first, then tablet, laptop and helm display. It works in light, dark and night.
+
+Names and icons come from what the app says about itself, by the same rules Add-ons uses for that. Add-ons can also draw on the store's listing, which only admins can read, so the two can differ for an app that names itself only there. An app without an icon gets the icon of its category. This UI and the stock admin UI aren't listed.
+
+The list comes from the server's app list alone, so it loads for people who aren't admins and when there is no internet.
+
+### Opening an app
+
+An app opens inside this UI, beside the main menu. The way back is probably the menu itself: it collapses to its icons when an app opens, and touching Home again returns to the app list. The app gets the rest of the screen, with no bar of ours above it.
+
+Apps made to live inside the stock admin UI open the same way, showing their page there.
+
+An app can't take over the whole tab on its own by accident, because that would leave no way back. This isn't a security boundary: an app is served from the same address as this UI and signed in as the same person, so it's trusted as much as this UI is, as it is in the stock admin UI. A link you touch inside the app still can. App Dock refuses to be shown inside another page, and offers a link that opens it on its own.
+
+Open questions:
+
+- What to do with apps made for the stock admin UI. Its own menu and header show inside the frame, beside ours.
+- What the menu does on a phone, where it's already a bar of icons along the bottom and takes height from the app.
+- Where "Open in new tab" goes, with no page bar to hold a menu.
+- Whether an app keeps running after you go back, so returning to it is instant. Every open app is a whole page, which adds up on a slow device.
+- Whether the app's own address shows in the address bar, so a page inside an app can be bookmarked.
+
+### When there's nothing to show
+
+| Case | What you see |
+| --- | --- |
+| No apps installed | A short explanation. Admins also get a link to Add-ons |
+| The list won't load | What went wrong, and a way to try again |
+
+### What gets stored
+
+Nothing yet. The grid is built from a list of pages, each a list of items, and an item is `{ type: 'app', id }`. Milestone 2 saves that list, and widgets are another type of item.
+
+### Tests
+
+- The app list: names, icons, what's hidden, and the order.
+- Home at phone, tablet and laptop sizes, with the other pages.
+- Opening an app and coming back.
+- Signed in as someone who isn't an admin, and signed out on a boat with public viewing.
+
+## Milestone 2: Arrange and launch
+
+### Editing
+
+Holding an app picks it up and starts editing in the same press, so it can be dragged straight to its new place. "Edit" in the page's menu starts editing too. The apps wiggle, unless the device asks for less motion, and the page bar shows only Add and Done, and Cancel once something has changed. While editing, an app follows a finger as soon as it moves, and the page scrolls from the space around the apps or when an app is dragged to the edge. A button on the corner of each icon removes it. Everything a drag does can also be done without one (move earlier, move later, remove), because drags fail on a wet screen.
+
+Nothing is saved until Done, and Cancel leaves Home as it was. Leaving the page with changes asks first. Editing waits until the saved layout has loaded. For an admin, Done asks whether to save for them or for everyone.
+
+Once it has been edited, Home shows the apps someone chose. Removing an app takes it off Home and leaves it installed.
+
+### Launcher
+
+A search button on Home, and a keyboard shortcut, open the launcher. It lists every installed app, by name or by when it was last used, and typing narrows the list. Each app can be opened or added to Home.
+
+### Saving
+
+| Who | Where the layout is kept |
+| --- | --- |
+| A user who can write | Their own layout, on the server, so it follows them between devices |
+| An admin | Their own, or with "Save for everyone" the boat's layout, which everyone starts from |
+| Someone who can only read, or isn't signed in | In the browser |
+| Anyone, with security off | In the browser |
+
+When an app was last used is kept with the layout.
+
+When someone's own layout can't be read from the server, Home says so and offers to try again, because showing every app would look like their arrangement was gone. When only the boat's layout can't be read, every app shows, and someone following the boat's layout can't change Home until it loads. The same holds after a later read of either layout fails: the last one read keeps showing, and can't be changed until a read works again.
+
+A layout kept in the browser belongs to that browser, not to a person: everyone who uses it without being able to save on the server shares it, and it shows in place of the boat's layout there.
+
+## Later
+
+In the order they'd likely be built:
+
+1. **Widgets of our own**, on the data the Data page already reads: a number, a gauge, a tank, a battery, a switch. A few fixed sizes, such as 1×1, 2×1, 1×2 and 2×2. The number is the biggest thing in the tile.
+2. **Pages** you swipe between, with a page of the boat's systems as the first example.
+3. **A layout for each device**, so a helm display and a phone can differ. The server has nowhere to keep one yet.
+4. **Widgets from add-ons.** The format is open. Skip ([skip#744](https://github.com/halos-org/skip/issues/744)) and Plotter Extensions ([#2773](https://github.com/SignalK/signalk-server/pull/2773)) are working on related formats worth sharing.
+5. **Opening first.** The server has a setting for the page it opens on, and no way to change it from a UI.
+
+KIP and Skip are a good guide to what people want from widgets: gauges, wind, batteries, tanks, switches, trends and night mode.
+
+## Open decisions
+
+| Decision | Proposal |
+| --- | --- |
+| A layout for the whole boat when security is off | Leave it in the browser until someone asks. Keeping it on the server means this UI's plugin stores it |
+| What admins land on | Home, like everyone else |
+| Chart plotters with old browsers, such as Navico's | Not in milestones 1 or 2. They can't run the current build |

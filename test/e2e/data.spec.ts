@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 test('browses the boat’s data side by side, live', async ({ page }) => {
-  await page.goto('#/extensions')
+  await page.goto('#/addons')
   await page.getByRole('link', { name: 'Data' }).first().click()
   // A tablet has room for the first group's values from the start.
   await expect(page.getByRole('link', { name: /^Navigation/ })).toHaveAttribute('aria-current', 'page')

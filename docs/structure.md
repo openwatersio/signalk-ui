@@ -13,15 +13,15 @@ This document covers the second: what the sections are, what they're called, and
 
 **Main menu**
 
-- **Dashboard**: the landing page for everyday users
+- **Home**: the landing page for everyday users
 - **Data**: the home for the boat's data
   - Browse by path, in columns that drill down
   - Search and a source filter, which both narrow the same tree
-- **Extensions** (admins): what's installed, and a place to add more
+- **Add-ons** (admins): what's installed, and a place to add more
 - **Settings** (admins)
   - **Boat**: name, MMSI, dimensions, ship type, sensor offsets
   - **Connections**: each connection and its health, the devices behind it, and later NMEA 2000 instances and Bluetooth
-  - **Data**: alerts, priority, data timeouts, and which extension answers questions about the past
+  - **Data**: alerts, priority, data timeouts, and which add-on answers questions about the past
   - **Users**
   - **Devices**: the tablets, displays and apps that sign in
   - **Security**: security on or off, public viewing, who can ask for access, and single sign-on under "Advanced"
@@ -30,13 +30,21 @@ This document covers the second: what the sections are, what they're called, and
 
 **On every page**
 
-- **Notifications**: everything that needs attention or action. A bell at the top right of every page, with a dot when something is waiting. While an app is open it's at the foot of the main menu
-- **Current user**: preferences (including units), help, sign in and sign out. Top right on desktop, in the menu on mobile. While an app is open it's at the foot of the main menu, next to the bell
+- **Notifications** (admins): everything that needs attention or action
+- **Current user**: preferences (including units), help, sign in and sign out
 - **Search**: one search for the whole app. See [Search](#search)
 
-## Dashboard
+On a tablet or laptop the main menu runs down the side, with Home, Data and Add-ons at the top and Settings, Notifications and the account at the bottom. On a wide screen each shows its icon and label, and Notifications shows a count. On a narrower screen, or while an app is open, the menu is a narrow strip: each item is an icon with a small label under it, and the bell has a dot when something is waiting.
 
-For now it could be the app list. Eventually it should be customizable. If it doesn't show every app, there has to be a way to get to the full list. How is open; maybe something like the Apps launcher on a Mac. The plan for it is in [dashboard.md](dashboard.md).
+On a phone the menu is a bar along the bottom with Home, Data, Add-ons, Notifications and the account. Settings is in the account menu there.
+
+The bar at the top of each page holds Back, the page's actions and the More menu.
+
+Add-ons, Settings and Notifications are for admins only. Other people see Home, Data and the account.
+
+## Home
+
+For now it could be the app list. Eventually it should be customizable. If it doesn't show every app, there has to be a way to get to the full list. How is open; maybe something like the Apps launcher on a Mac. The plan for it is in [home.md](home.md).
 
 ## Data
 
@@ -44,22 +52,22 @@ A richer interface to the boat's data. Normal users can browse it when they're l
 
 **A piece of data** opens into a richer view of it. Admins can set its metadata, alerts and source priority there. Any sensor offsets that affect it are visible, with a context menu link for admins to edit them in Settings. The raw JSON is available but isn't the default.
 
-**Search and the source filter** narrow the tree instead of opening a separate view. Search for depth and only the levels with something about depth are left. Pick a source and the tree shows only what it reports. The filter lists the connections first, with every other source (extensions, apps and Signal K's own data) behind one row. A connection or extension with several devices opens its own list, with All at the top. The chosen source shows as a chip in the search field.
+**Search and the source filter** narrow the tree instead of opening a separate view. Search for depth and only the levels with something about depth are left. Pick a source and the tree shows only what it reports. The filter lists the connections first, with every other source (add-ons, apps and Signal K's own data) behind one row. A connection or add-on with several devices opens its own list, with All at the top. The chosen source shows as a chip in the search field.
 
 **Devices** live under Settings > Connections, each under the connection it comes through. A device's page says what it is and when it was last heard, links to its data, and is where an admin names it. The name shows wherever its data does.
 
 ## Search
 
-One search for the whole app: data paths, Settings pages, installed extensions and the catalog, and later web apps. It replaces the search on the Data page.
+One search for the whole app: data paths, Settings pages, installed add-ons and the catalog, and later web apps. It replaces the search on the Data page.
 
 - **Wide screens:** a search field in the bar at the top of every page.
 - **Phone:** the main menu as a floating bar of tabs at the bottom, with a round search button beside it, as in iOS apps.
 
-It comes after the rest of the stock UI is covered. It might arrive with the Dashboard, as part of an app launcher. That's undecided.
+It comes after the rest of the stock UI is covered. It might arrive with Home, as part of an app launcher. That's undecided.
 
-## Extensions
+## Add-ons
 
-One landing page with what you have and a place to add more. An extension's settings and updates are on its own page here, not under Settings. Notifications says when there are updates, and leads to a page that installs them one at a time or all at once.
+One landing page with what you have and a place to add more. An add-on's settings and updates are on its own page here, not under Settings. Notifications says when there are updates, and leads to a page that installs them one at a time or all at once.
 
 ## Notifications
 
@@ -68,13 +76,13 @@ Things that need attention or action appear in one place. What you see depends o
 | | Examples |
 | --- | --- |
 | **Everyone** | Data alerts, such as a low battery or shallow water |
-| **Admins, also** | Server and extension updates, errors, someone or something asking for access |
+| **Admins, also** | Server and add-on updates, errors, someone or something asking for access |
 
 ## Signing in
 
 | The boat is set up with | What you see |
 | --- | --- |
-| Security on, public viewing allowed | The Dashboard, without signing in. The current user link says "Sign in" |
+| Security on, public viewing allowed | Home, without signing in. The current user link says "Sign in" |
 | Security on, no public viewing | The sign-in page first |
 | Security off | No sign-in page. A notification says the boat is open to anyone on the network, with a link to turn security on |
 
@@ -86,8 +94,8 @@ Every page in the stock UI.
 
 | Today | In the new UI |
 | --- | --- |
-| Dashboard | Goes away. Connection status sits with connections, plugin status with extensions, errors in Notifications, server numbers under Settings > Server |
-| Webapps | Merges with the new Dashboard |
+| Dashboard | Goes away. Connection status sits with connections, plugin status with add-ons, errors in Notifications, server numbers under Settings > Server |
+| Webapps | Merges with Home |
 | Data > Browser | Becomes **Data**, the home for data |
 | Data > Metadata | Folds into Data. Admins set metadata and alerts on the piece of data itself. Every alert is also listed under **Settings > Data > Alerts** |
 | Data > Connections | **Settings > Connections** |
@@ -97,16 +105,16 @@ Every page in the stock UI.
 | Data > Preferences: units | **User preferences**. Admins can also set the default for all users |
 | Data > Fiddler | **Settings > Developer tools**. Maybe also in a context menu on the Data page |
 | Data > BLE Manager | **Settings > Connections**, alongside the other connections |
-| Apps & Plugins > Store, Configuration | **Extensions** (probable name), one landing page in the main menu, only visible to admins |
-| Apps & Plugins > Store: versions | **Choose a version** in an extension's More menu. The list comes from npm, so it needs the internet |
-| Apps & Plugins > Configuration: default history provider | **Settings > History**. Notifications says when the chosen extension isn't running. A running extension that keeps history links there from its own page |
+| Apps & Plugins > Store, Configuration | **Add-ons**, one landing page in the main menu, only visible to admins |
+| Apps & Plugins > Store: versions | **Choose a version** in an add-on's More menu. The list comes from npm, so it needs the internet |
+| Apps & Plugins > Configuration: default history provider | **Settings > History**. Notifications says when the chosen add-on isn't running. A running add-on that keeps history links there from its own page |
 | Server > Settings: the boat | **Settings > Boat**, with the sensor offsets |
 | Server > Settings: server options | **Settings > Server**, with the technical ones under "Advanced" and explained in plain words |
 | Server > Settings: Bluetooth | **Settings > Connections** |
 | Server > Settings: data logs | With the server logs |
 | Server > Settings: data timeouts | **Settings > Data**, next to Priority |
-| Server > Server Logs | **Settings > Server > Logs**, with search and filters, and the data logs alongside. Extensions and connections link to the log filtered to their own messages |
-| Server > Update | **Settings > Server**: current version, what's new, and one button that updates, restarts and says when it's back. Offers a backup first. If the install can't update from here, it shows the steps for that setup. Notifications tells admins when an update is available. Extension updates stay in Extensions |
+| Server > Server Logs | **Settings > Server > Logs**, with search and filters, and the data logs alongside. Add-ons and connections link to the log filtered to their own messages |
+| Server > Update | **Settings > Server**: current version, what's new, and one button that updates, restarts and says when it's back. Offers a backup first. If the install can't update from here, it shows the steps for that setup. Notifications tells admins when an update is available. Add-on updates stay in Add-ons |
 | Server > Backup/Restore | **Settings > Server > Backups**, showing when the last one was made. Restoring restarts the server and says when it's back. Automatic backups come later, and shouldn't only be saved on the boat's computer |
 | Security > Settings | **Settings > Security**, with single sign-on under "Advanced" |
 | Security > Users | **Settings > Users** |
@@ -123,7 +131,7 @@ A check on the outline. Each should have one obvious answer.
 
 | I want to | I'd look in |
 | --- | --- |
-| Change a plugin's settings | Extensions |
+| Change a plugin's settings | Add-ons |
 | Add my NMEA 2000 gateway | Settings > Connections |
 | See what one device sends | Data, filtered to that source. Also its page in Settings > Connections |
 | Find out why there's no wind | Data |
@@ -140,8 +148,8 @@ A check on the outline. Each should have one obvious answer.
 1. **How do you see how old a value is?** The stock UI uses a fading color. The pattern has to separate "hasn't changed lately" from "should have updated by now". For now a value shows as timed out only when the server says so, using the timeout set for that path. Anything more waits for a policy, which Signal K is still discussing.
 2. **How do boat alarms and housekeeping share Notifications?** A dragging anchor and an available update are very different.
 3. **Is there a "status" widget**, and where does it live?
-4. **What do admins land on?** The Dashboard is the landing page for everyday users.
-5. **How do you move between the extension list and one extension?** The list has to be easy to get around and the settings pleasant to read.
+4. **What do admins land on?** Home is the landing page for everyday users.
+5. **How do you move between the add-on list and one add-on?** The list has to be easy to get around and the settings pleasant to read.
 
 ## Later
 

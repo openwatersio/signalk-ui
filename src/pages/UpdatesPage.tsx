@@ -2,10 +2,10 @@ import { RestartButton, useNeedsRestart } from '@/app/Restart'
 import { Loading, Message, Spinner } from '@/components/Message'
 import { Page, Section } from '@/components/Page'
 import { Button } from '@/components/ui/button'
-import { CheckForUpdates } from '@/extensions/CheckForUpdates'
-import { ChangeMark, ExtensionList, versionsOf } from '@/extensions/ExtensionList'
-import { hasUpdate, type Extension } from '@/extensions/model'
-import { useUpdates } from '@/extensions/useUpdates'
+import { CheckForUpdates } from '@/addons/CheckForUpdates'
+import { ChangeMark, AddonList, versionsOf } from '@/addons/AddonList'
+import { hasUpdate, type Addon } from '@/addons/model'
+import { useUpdates } from '@/addons/useUpdates'
 
 export function UpdatesPage() {
   const { available, all, isStarting, update, updateAll, catalog } = useUpdates()
@@ -13,7 +13,7 @@ export function UpdatesPage() {
   return (
     <Page
       title="Updates"
-      back="/extensions"
+      back="/addons"
       menu={<CheckForUpdates />}
       aside={
         // What to do next, beside the title: start the updates, then restart for them.
@@ -28,12 +28,12 @@ export function UpdatesPage() {
     >
       {all.length > 0 ? (
         <Section title={available.length ? `${available.length} available` : 'Updated'}>
-          <ExtensionList
-            extensions={all}
+          <AddonList
+            addons={all}
             line={versionsOf}
             end={(e) => e.change && <ChangeMark change={e.change} />}
             action={(e) =>
-              hasUpdate(e) && <UpdateButton extension={e} isStarting={isStarting(e)} onClick={() => update(e)} />
+              hasUpdate(e) && <UpdateButton addon={e} isStarting={isStarting(e)} onClick={() => update(e)} />
             }
           />
         </Section>
@@ -50,18 +50,10 @@ export function UpdatesPage() {
   )
 }
 
-function UpdateButton({
-  extension,
-  isStarting,
-  onClick
-}: {
-  extension: Extension
-  isStarting: boolean
-  onClick: () => void
-}) {
+function UpdateButton({ addon, isStarting, onClick }: { addon: Addon; isStarting: boolean; onClick: () => void }) {
   return (
-    <Button variant="secondary" aria-label={`Update ${extension.name}`} disabled={isStarting} onClick={onClick}>
-      {isStarting && <Spinner className="text-current" />} {extension.change ? 'Try again' : 'Update'}
+    <Button variant="secondary" aria-label={`Update ${addon.name}`} disabled={isStarting} onClick={onClick}>
+      {isStarting && <Spinner className="text-current" />} {addon.change ? 'Try again' : 'Update'}
     </Button>
   )
 }

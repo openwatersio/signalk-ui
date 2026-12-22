@@ -17,12 +17,12 @@ Home Assistant, [Homey](https://homey.app) and Apple Home are the references.
 
 ## Choosing a design system
 
-**We're using [shadcn](https://ui.shadcn.com).** It's not a strong preference over MUI, since both reach the look. shadcn seems to have the most momentum, and its [Blocks](https://ui.shadcn.com/blocks) are good inspiration for people building extensions.
+**We're using [shadcn](https://ui.shadcn.com).** It's not a strong preference over MUI, since both reach the look. shadcn seems to have the most momentum, and its [Blocks](https://ui.shadcn.com/blocks) are good inspiration for people building add-ons.
 
 What comes with that choice:
 
 - There's no bottom bar or tree view, so we build or find those.
-- It only works with React. Extensions built with other tools need another way to match, such as shared colors and spacing.
+- It only works with React. Add-ons built with other tools need another way to match, such as shared colors and spacing.
 - The components are copied into the project, so we pull in fixes ourselves.
 
 What we judge them on, most important first:
@@ -30,7 +30,7 @@ What we judge them on, most important first:
 1. **Good on phones and tablets first.** Touch-sized controls, a bottom bar, panels that slide up.
 2. **Has the familiar pieces we need.** Lists, settings forms, context menus, search, a tree view.
 3. **Easy to theme.** Colors, corners, spacing and type change in one place, including for a night mode.
-4. **Extensions can use it too**, even if they're built with different tools.
+4. **Add-ons can use it too**, even if they're built with different tools.
 5. **It will last.** Actively maintained, with a license that works for an open source project.
 6. **Light enough** for a Raspberry Pi and an old tablet.
 7. **Can look like our own thing.**
@@ -57,7 +57,7 @@ Checked 2026-12-20 from component lists, docs and repositories. Nothing here has
 
 ### Samples
 
-The same two screens, the Extensions list and one extension's settings, built in Ionic, MUI and shadcn with the same content, colors and spacing. Each ran on a phone and a tablet size, in light, dark and night, in headless Chrome. They haven't been tried on a real device.
+The same two screens, the Add-ons list and one add-on's settings, built in Ionic, MUI and shadcn with the same content, colors and spacing. Each ran on a phone and a tablet size, in light, dark and night, in headless Chrome. They haven't been tried on a real device.
 
 | | Ionic | MUI | shadcn |
 | --- | --- | --- | --- |
@@ -79,7 +79,7 @@ Observations, not decisions. Home Assistant was measured in its live demo at pho
 
 **Space separates groups, not lines.** A plain heading, its tiles close together, then a bigger gap. In Home Assistant that's 8 px between tiles and 24 px between sections.
 
-**The page says what it is.** A title at the top left, and at most a few buttons at the top right: usually add, then a "…" menu for everything less common, notifications and the account menu. Those three are on every page. The bar they sit in stays put while the page scrolls under it, and shows a small title once the large one is gone. The "…" menu always has Restart.
+**The page says what it is.** A title at the top left, and at most a few buttons at the top right: usually add, then a "…" menu for everything less common. The bar at the top of each page holds Back, the page's actions and that menu. The bar stays put while the page scrolls under it, and shows a small title once the large one is gone. The "…" menu always has Restart.
 
 **Details open on top of the page.** Apple uses sheets, so you don't lose your place.
 

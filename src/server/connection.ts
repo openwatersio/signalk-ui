@@ -49,6 +49,12 @@ class Connection {
   private dataListeners = new Set<() => void>()
   private dataRedraw?: ReturnType<typeof setTimeout>
   private items = new Map<string, Item>()
+  /**
+   * Each path's display units as the stream sends them, for whoever is signed in. The server sends them once per
+   * connection and again when units change, so they are kept while no page reads the data. They win over the tree's,
+   * which a server without SignalK/signalk-server#3475 keeps at those of the first request after it started.
+   */
+  private displayUnits = new Map<string, Meta['displayUnits']>()
   /** The boat's data, kept current while a page is reading it. */
   data: readonly Item[] = []
   /**
@@ -78,10 +84,12 @@ class Connection {
   }
 
   private open() {
-    const url = new URL('/signalk/v1/stream?subscribe=none&serverevents=all', location.href)
+    const url = new URL('/signalk/v1/stream?subscribe=none&serverevents=all&sendMeta=all', location.href)
     url.protocol = url.protocol.replace('http', 'ws')
     const socket = new WebSocket(url)
     this.socket = socket
+    // A new connection is sent each path's units again.
+    this.displayUnits = new Map()
     const limit = setTimeout(() => socket.close(), ATTEMPT_LIMIT_MS)
     socket.onopen = () => {
       clearTimeout(limit)
@@ -123,6 +131,9 @@ class Connection {
         this.conditions = conditions
         this.notify()
       }
+      for (const update of message.updates ?? [])
+        for (const { path, value } of update.meta ?? [])
+          if (value.displayUnits) this.displayUnits.set(path, value.displayUnits)
       if (this.dataReaders && applyDelta(this.items, message)) this.redrawData()
       return
     }
@@ -187,13 +198,19 @@ class Connection {
 
   /** Starts over from the server's whole tree, which also brings each item's description and units. */
   loadData(tree: Record<string, unknown>) {
-    this.items = new Map(flatten(tree).map((item) => [item.path, item]))
+    this.items = new Map(
+      flatten(tree).map((item) => {
+        const displayUnits = this.displayUnits.get(item.path)
+        return [item.path, displayUnits ? { ...item, meta: { ...item.meta, displayUnits } } : item]
+      })
+    )
     this.data = [...this.items.values()]
     for (const listener of this.dataListeners) listener()
   }
 
   /** Replaces one value's metadata, such as after saving its settings. A meta update from the server only adds fields. */
   setMeta(path: string, meta: Meta) {
+    if (meta.displayUnits) this.displayUnits.set(path, meta.displayUnits)
     const item = this.items.get(path)
     if (!item) return
     this.items.set(path, { ...item, meta })

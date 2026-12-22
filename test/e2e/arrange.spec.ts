@@ -3,15 +3,14 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 const APP_DATA = '/signalk/v1/applicationData'
 const KNOWN = ['Freeboard-SK', 'Instrument Panel', 'KIP']
 
-/** The known apps on the Dashboard, in the order they show. Other specs install and remove others. */
+/** The known apps on Home, in the order they show. Other specs install and remove others. */
 const order = async (page: Page) =>
   (await page.locator('main ul > li').allInnerTexts()).map((name) => name.trim()).filter((name) => KNOWN.includes(name))
 
 // Owned by the hooks, so the server is put back even when a test times out.
 let admin: APIRequestContext
 const forget = async () => {
-  for (const scope of ['user', 'global'])
-    await admin.post(`${APP_DATA}/${scope}/signalk-ui/1.0.0/dashboard`, { data: {} })
+  for (const scope of ['user', 'global']) await admin.post(`${APP_DATA}/${scope}/signalk-ui/1.0.0/home`, { data: {} })
   await admin.delete('/skServer/security/users/crew')
 }
 test.beforeEach(async ({ playwright, baseURL }) => {
@@ -45,22 +44,22 @@ const done = async (page: Page) => {
 
 const edit = async (page: Page) => {
   await page.getByRole('button', { name: 'More' }).click()
-  await page.getByRole('menuitem', { name: 'Edit the Dashboard' }).click()
+  await page.getByRole('menuitem', { name: 'Edit Home' }).click()
 }
 
-test('arranges the Dashboard without dragging, and keeps it', async ({ page }) => {
+test('arranges Home without dragging, and keeps it', async ({ page }) => {
   await page.goto('./')
   await expect.poll(() => order(page)).toEqual(KNOWN)
   await edit(page)
   await arrange(page, 'KIP', 'Move earlier')
   await expect.poll(() => order(page)).toEqual(['Freeboard-SK', 'KIP', 'Instrument Panel'])
-  await arrange(page, 'Freeboard-SK', 'Remove from the Dashboard')
+  await arrange(page, 'Freeboard-SK', 'Remove from Home')
   await done(page)
   await expect.poll(() => order(page)).toEqual(['KIP', 'Instrument Panel'])
 
   await page.reload()
   await expect.poll(() => order(page)).toEqual(['KIP', 'Instrument Panel'])
-  // Removing an app only takes it off the Dashboard.
+  // Removing an app only takes it off Home.
   await page.goto('#/apps/%40signalk%2Ffreeboard-sk')
   await expect(page.locator('iframe[title="Freeboard-SK"]')).toBeVisible()
 
@@ -99,7 +98,7 @@ test('drags an app to a new place', async ({ page }) => {
 test('the launcher finds every app, puts one back, and lists the last used first', async ({ page }) => {
   await page.goto('./')
   await edit(page)
-  await arrange(page, 'KIP', 'Remove from the Dashboard')
+  await arrange(page, 'KIP', 'Remove from Home')
   await done(page)
   await expect(page.getByRole('link', { name: 'KIP' })).toHaveCount(0)
 
@@ -107,14 +106,14 @@ test('the launcher finds every app, puts one back, and lists the last used first
   const launcher = page.getByRole('dialog', { name: 'Apps' })
   await launcher.getByLabel('Search apps').fill('ki')
   await expect(launcher.getByRole('link')).toHaveText(['KIP'])
-  const onDashboard = launcher.getByRole('button', { name: 'KIP on the Dashboard' })
-  await expect(onDashboard).toHaveAttribute('aria-pressed', 'false')
-  await onDashboard.click()
-  await expect(onDashboard).toHaveAttribute('aria-pressed', 'true')
+  const onHome = launcher.getByRole('button', { name: 'KIP on Home' })
+  await expect(onHome).toHaveAttribute('aria-pressed', 'false')
+  await onHome.click()
+  await expect(onHome).toHaveAttribute('aria-pressed', 'true')
   await launcher.getByLabel('Search apps').press('Enter')
   await expect(page.locator('iframe[title="KIP"]')).toBeVisible()
 
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Dashboard' }).click()
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' }).click()
   await expect.poll(() => order(page)).toEqual(['Freeboard-SK', 'Instrument Panel', 'KIP'])
   await page.getByRole('button', { name: 'Find an app' }).click()
   await expect(launcher.getByRole('link').first()).toHaveText('KIP')
@@ -128,11 +127,11 @@ test('an admin sets what everyone starts from, and someone who can’t save keep
 }) => {
   await page.goto('./')
   await edit(page)
-  await arrange(page, 'Instrument Panel', 'Remove from the Dashboard')
+  await arrange(page, 'Instrument Panel', 'Remove from Home')
   await page.getByRole('button', { name: 'Done' }).click()
   await page.getByRole('menuitem', { name: 'Save for everyone' }).click()
-  await expect(page.getByText('Everyone starts from this Dashboard now')).toBeVisible()
-  // The admin follows the boat's Dashboard too, with nothing of their own over it.
+  await expect(page.getByText('Everyone starts from this layout now')).toBeVisible()
+  // The admin follows the boat's layout too, with nothing of their own over it.
   await page.getByRole('button', { name: 'More' }).click()
   await expect(page.getByRole('menuitem', { name: 'Undo my changes' })).toHaveCount(0)
   await page.keyboard.press('Escape')
@@ -165,7 +164,7 @@ test('an edit isn’t lost to Escape or to leaving the page', async ({ page }) =
   await expect(page.getByRole('button', { name: 'Done' })).toHaveCount(0)
 
   await edit(page)
-  await arrange(page, 'KIP', 'Remove from the Dashboard')
+  await arrange(page, 'KIP', 'Remove from Home')
   await page.getByRole('button', { name: 'Add apps' }).click()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog', { name: 'Apps' })).toHaveCount(0)
@@ -173,6 +172,12 @@ test('an edit isn’t lost to Escape or to leaving the page', async ({ page }) =
   await expect.poll(() => order(page)).toEqual(['Freeboard-SK', 'Instrument Panel'])
 
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Data' }).click()
+  await page.getByRole('button', { name: 'Keep editing' }).click()
+  await expect(page.getByRole('button', { name: 'Done' })).toBeVisible()
+
+  // Signing out isn't a change of page, and asks too.
+  await page.getByRole('button', { name: 'Account and appearance' }).click()
+  await page.getByRole('menuitem', { name: 'Sign out' }).click()
   await page.getByRole('button', { name: 'Keep editing' }).click()
   await expect(page.getByRole('button', { name: 'Done' })).toBeVisible()
   await page.getByRole('button', { name: 'Cancel' }).click()
@@ -185,12 +190,12 @@ test('undoes an arrangement that another device already undid', async ({ page })
   await arrange(page, 'KIP', 'Move earlier')
   await done(page)
   await expect.poll(() => order(page)).toEqual(['Freeboard-SK', 'KIP', 'Instrument Panel'])
-  await admin.post(`${APP_DATA}/user/signalk-ui/1.0.0/dashboard`, { data: {} })
+  await admin.post(`${APP_DATA}/user/signalk-ui/1.0.0/home`, { data: {} })
 
   await page.getByRole('button', { name: 'More' }).click()
   await page.getByRole('menuitem', { name: 'Undo my changes' }).click()
   await expect.poll(() => order(page)).toEqual(KNOWN)
-  await expect(page.getByText('Couldn’t save your Dashboard')).toHaveCount(0)
+  await expect(page.getByText('Couldn’t save Home')).toHaveCount(0)
   await page.reload()
   await expect.poll(() => order(page)).toEqual(KNOWN)
 })
@@ -204,7 +209,7 @@ test('can’t be edited before what was saved has loaded', async ({ page }) => {
   })
   await page.goto('./')
   await page.getByRole('button', { name: 'More' }).click()
-  await expect(page.getByRole('menuitem', { name: 'Edit the Dashboard' })).toBeDisabled()
+  await expect(page.getByRole('menuitem', { name: 'Edit Home' })).toBeDisabled()
   await page.keyboard.press('Escape')
   release()
   await expect.poll(() => order(page)).toEqual(KNOWN)
@@ -218,11 +223,11 @@ test('shows every app when the boat’s layout can’t be read', async ({ page }
   await expect.poll(() => order(page)).toEqual(KNOWN)
   // Saving what shows would replace a layout nobody could see.
   await page.getByRole('button', { name: 'More' }).click()
-  await expect(page.getByRole('menuitem', { name: 'Edit the Dashboard' })).toBeDisabled()
+  await expect(page.getByRole('menuitem', { name: 'Edit Home' })).toBeDisabled()
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Find an app' }).click()
   await expect(page.getByRole('link', { name: 'KIP' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'KIP on the Dashboard' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'KIP on Home' })).toHaveCount(0)
 })
 
 test('says so when someone’s own layout can’t be read', async ({ page }) => {
@@ -231,8 +236,86 @@ test('says so when someone’s own layout can’t be read', async ({ page }) => 
     isBroken ? route.fulfill({ status: 500, body: 'no' }) : route.continue()
   )
   await page.goto('./')
-  await expect(page.getByText('Couldn’t load your Dashboard')).toBeVisible()
+  await expect(page.getByText('Couldn’t load Home')).toBeVisible()
   isBroken = false
   await page.getByRole('button', { name: 'Try again' }).click()
   await expect.poll(() => order(page)).toEqual(KNOWN)
+})
+
+test.describe('by touch', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 420 } })
+
+  /** A finger held on an app, then slid to another and lifted. */
+  const touchDrag = async (page: Page, from: string, to: string, holdMs: number) => {
+    const touch = await page.context().newCDPSession(page)
+    const center = async (name: string) => {
+      const box = (await page.locator('main ul > li', { hasText: name }).boundingBox())!
+      return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
+    }
+    const start = await center(from)
+    const end = await center(to)
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] })
+    await page.waitForTimeout(holdMs)
+    for (let step = 1; step <= 10; step++) {
+      const point = {
+        x: Math.round(start.x + ((end.x - start.x) * step) / 10),
+        y: Math.round(start.y + ((end.y - start.y) * step) / 10)
+      }
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point] })
+      await page.waitForTimeout(20)
+    }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  }
+
+  test('drags an app while editing', async ({ page }) => {
+    await page.goto('./')
+    await edit(page)
+    // No hold: the app follows the finger at once.
+    await touchDrag(page, 'KIP', 'Freeboard-SK', 0)
+    await expect.poll(() => order(page)).toEqual(['KIP', 'Freeboard-SK', 'Instrument Panel'])
+    await expect(page.getByRole('menu')).toHaveCount(0)
+  })
+
+  test('holding an app picks it up where the page is scrolled to', async ({ page }) => {
+    await page.goto('./')
+    await expect.poll(() => order(page)).toEqual(KNOWN)
+    const main = page.locator('main')
+    await main.evaluate((element) => element.scrollTo(0, 60))
+    const scrolled = await main.evaluate((element) => element.scrollTop)
+    expect(scrolled).toBeGreaterThan(0)
+
+    await touchDrag(page, 'KIP', 'Freeboard-SK', 600)
+    await expect.poll(() => order(page)).toEqual(['KIP', 'Freeboard-SK', 'Instrument Panel'])
+    await expect(page.getByRole('button', { name: 'Done' })).toBeVisible()
+    // Still on Home, not in the app that was held, and not back at the top.
+    expect(page.url()).not.toContain('/apps/')
+    expect(await main.evaluate((element) => element.scrollTop)).toBe(scrolled)
+  })
+
+  test('holding an app without moving starts editing and leaves the app closed', async ({ page }) => {
+    await page.goto('./')
+    await expect.poll(() => order(page)).toEqual(KNOWN)
+    await touchDrag(page, 'KIP', 'KIP', 600)
+    await expect(page.getByRole('button', { name: 'Done' })).toBeVisible()
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    expect(page.url()).not.toContain('/apps/')
+    expect(await order(page)).toEqual(KNOWN)
+  })
+
+  test('the keyboard works straight after a drag', async ({ page }) => {
+    await page.goto('./')
+    await edit(page)
+    await touchDrag(page, 'KIP', 'Freeboard-SK', 0)
+    await expect.poll(() => order(page)).toEqual(['KIP', 'Freeboard-SK', 'Instrument Panel'])
+    // A touch drag ends without a click, so nothing is left waiting to take this one.
+    await page.waitForTimeout(150)
+    await page.getByRole('button', { name: 'Cancel' }).press('Enter')
+    await expect.poll(() => order(page)).toEqual(KNOWN)
+  })
+
+  test('a touch still opens an app', async ({ page }) => {
+    await page.goto('./')
+    await page.getByRole('link', { name: 'KIP' }).tap()
+    await expect(page.locator('iframe[title="KIP"]')).toBeVisible()
+  })
 })
