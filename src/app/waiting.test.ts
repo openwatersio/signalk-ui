@@ -67,4 +67,45 @@ describe('settings waiting for a restart', () => {
     act(() => sawUptime(5))
     expect(result.current.map((w) => w.name)).toEqual(['Security'])
   })
+
+  describe('after a reload', () => {
+    const reload = async () => {
+      vi.resetModules()
+      return import('./waiting')
+    }
+
+    it('stays while Signal K keeps running', async () => {
+      vi.useFakeTimers({ now: 100_000 })
+      act(() => sawUptime(50))
+      act(() => needsRestartFor('Server options'))
+      const page = await reload()
+      const { result } = renderHook(page.useWaiting)
+      expect(result.current.map((w) => w.name)).toEqual(['Server options'])
+      vi.setSystemTime(700_000)
+      act(() => page.sawUptime(650))
+      expect(result.current.map((w) => w.name)).toEqual(['Server options'])
+    })
+
+    it('goes if Signal K restarted before the page came back', async () => {
+      vi.useFakeTimers({ now: 100_000 })
+      act(() => sawUptime(50))
+      act(() => needsRestartFor('Server options'))
+      const page = await reload()
+      const { result } = renderHook(page.useWaiting)
+      vi.setSystemTime(700_000)
+      act(() => page.sawUptime(30))
+      expect(result.current).toEqual([])
+      expect(localStorage.getItem('signalk-ui.waiting')).toBeNull()
+    })
+  })
+
+  it('follows another tab', () => {
+    const { result } = renderHook(useWaiting)
+    const saved = JSON.stringify([{ name: 'Backup', at: Date.now() }])
+    act(() => {
+      localStorage.setItem('signalk-ui.waiting', saved)
+      window.dispatchEvent(new StorageEvent('storage', { key: 'signalk-ui.waiting', newValue: saved }))
+    })
+    expect(result.current.map((w) => w.name)).toEqual(['Backup'])
+  })
 })

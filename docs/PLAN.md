@@ -37,7 +37,7 @@ Extensions and most of Settings are built. Data is in progress. Testers install 
 | **Notifications** | A bell on every page, with extension updates, a Signal K update, access requests and a history extension that isn't running | Data alarms, and the open question of how they share the space with housekeeping |
 | **Dashboard** | The installed apps, which people can arrange, and a launcher that finds any of them | Custom screens, widgets and several pages |
 | **Search** | Search within Data | Search across the whole app. See [structure.md](structure.md#search) |
-| **Restart** | A restart notice in the title area, shared by every change that needs one, and a Restart button for admins | The notice is forgotten when the page reloads, and nothing tests a full restart end to end |
+| **Restart** | A restart notice in the title area, shared by every change that needs one and kept through a reload, and a Restart button for admins | The notice is kept in each browser, so another device doesn't see it. Nothing tests a full restart end to end |
 
 ### Data, in order
 
@@ -169,6 +169,7 @@ Current browsers only: Safari 16.4, Chrome 111 or Firefox 128 and later, which i
 4. Connection types described as data, so a second UI doesn't have to copy the forms
 5. Labels on every log line, so logs can be filtered by extension or connection
 
+6. Whether a restart is needed, kept by the server, so every browser and device sees the same notice. The UI keeps it in the browser until then
 ## Open decisions
 
 | Decision | Proposal |

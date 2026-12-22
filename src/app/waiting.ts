@@ -1,19 +1,51 @@
 import { useSyncExternalStore } from 'react'
 
-/** Settings saved since the last restart that only take effect after one, by name, with when they were saved. */
-let waiting: readonly { name: string; at: number }[] = []
+type Waiting = readonly { name: string; at: number }[]
+
+const KEY = 'signalk-ui.waiting'
+
+/** Undefined when the browser won't say. */
+function readSaved(): Waiting | undefined {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]')
+    return Array.isArray(saved) ? saved.filter((w) => typeof w?.name === 'string' && typeof w?.at === 'number') : []
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Settings saved since the last restart that only take effect after one, by name, with when they were saved. Kept
+ * through a reload: the first uptime after connecting drops any saved before Signal K last started.
+ */
+let waiting: Waiting = readSaved() ?? []
 const watchers = new Set<() => void>()
 const watchWaiting = (notify: () => void) => {
   watchers.add(notify)
   return () => watchers.delete(notify)
 }
-function setWaiting(next: readonly { name: string; at: number }[]) {
+function setWaiting(next: Waiting) {
   waiting = next
+  try {
+    if (next.length) localStorage.setItem(KEY, JSON.stringify(next))
+    else localStorage.removeItem(KEY)
+  } catch {
+    // A browser that won't store anything still keeps it until the page closes.
+  }
   for (const notify of watchers) notify()
 }
+// Another tab saving or restarting changes the same notice.
+window.addEventListener('storage', (event) => {
+  if (event.key !== KEY && event.key !== null) return
+  waiting = readSaved() ?? []
+  for (const notify of watchers) notify()
+})
 /** Call after saving something that only takes effect when Signal K restarts, such as "Server settings". */
-export const needsRestartFor = (name: string) =>
-  setWaiting([...waiting.filter((w) => w.name !== name), { name, at: Date.now() }])
+export function needsRestartFor(name: string) {
+  // Read again in case another tab saved one just now, before its storage event arrives here.
+  const current = readSaved() ?? waiting
+  setWaiting([...current.filter((w) => w.name !== name), { name, at: Date.now() }])
+}
 let lastUptime: number | undefined
 /** The next uptime is the first since the page connected, or connected again. */
 let isFresh = true
