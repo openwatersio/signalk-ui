@@ -2,8 +2,6 @@
 
 Every change follows the Open Waters [rigor rules](https://github.com/openwatersio/.github/blob/main/docs/agents/rigor.md). The first of them: when something fails or looks wrong, find the cause and fix it there instead of working around it. When the cause is in Signal K server, write it down in [docs/server-issues.md](docs/server-issues.md).
 
-Use the relevant [marketing skills](https://github.com/openwatersio/.github/blob/main/docs/agents/marketing.md) for marketing work, including copy, SEO, App Store listings, launches, pricing, onboarding, and analytics.
-
 ## Layout
 
 | Folder                                       | What's in it                                                                                                    |
