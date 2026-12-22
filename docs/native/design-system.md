@@ -1,0 +1,344 @@
+# The design on web, iOS and Android
+
+How each part of the web UI's design becomes native. [look.md](../look.md) says what good looks like, and [tokens.json](../../design/tokens.json) holds the values all three share. The [plan](PLAN.md) covers building the apps.
+
+## The rule
+
+**Share what it means. Use the platform for how it looks and moves.**
+
+| Shared by all three | Left to each platform |
+| --- | --- |
+| Where things live and what they're called | The menu, bars, and going back |
+| Wording, including errors and empty states | Controls: switches, buttons, menus, dialogs |
+| What color means | Neutral colors on iOS, corners, shadows and glass |
+| The order of importance on a page | Text sizes, fonts and spacing |
+| How values, units and times are written | Motion, haptics and gestures |
+| The Night colors | Icons, matched by meaning |
+
+When the two columns disagree, ask what a person would expect who uses that phone every day and has never seen the web UI. Then write the difference in the app's parity list.
+
+Three things follow:
+
+1. **Use the standard control unless it can't do the job.** Then use a standard control styled lightly. A custom one is the last choice and needs a reason in the code.
+2. **Never copy the web's imitation of native.** The web draws round floating buttons, a fading top bar and glass because it has none. The apps have the real ones.
+3. **No raw values in screens.** A color comes from the theme, a text size from the platform's scale.
+
+## Color
+
+### What the colors mean
+
+Surfaces and text are neutral. Color marks what can be acted on, what is on, and what is wrong. It is never decoration.
+
+| Web token | Meaning | iOS | Android |
+| --- | --- | --- | --- |
+| `background` | The page | `systemGroupedBackground` | `background`, `surface` |
+| `card`, `popover` | What content sits on | `secondarySystemGroupedBackground` | `surfaceContainerLowest`, `Low`, `surfaceContainer`, `High` |
+| `foreground` | Text | `label` | `onBackground`, `onSurface` |
+| `muted-foreground` | Second lines, and what's off | `secondaryLabel` | `onSurfaceVariant` |
+| `muted` | Fields and the chosen row | `tertiarySystemFill` | `surfaceContainerHighest`, `secondaryContainer` |
+| `border` | Lines between rows | `separator` | `outlineVariant` |
+| `primary` | Act here, or it's on | The app's tint | `primary`, `secondary`, `onSecondaryContainer` |
+| `primary-foreground` | Text on that | Chosen by the system | `onPrimary` |
+| `destructive` | Wrong, or can't be undone | `systemRed`, or a button's destructive role | `error` |
+| `destructive-foreground` | Text on `destructive` | Chosen by the system | `onError` |
+| `logo-ink`, `logo-sail` | The logo only | Asset colors | Theme extension |
+
+**iOS uses the system's neutrals in light and dark.** They are close to the web's (the page is `#F2F2F7` beside the web's `#F2F4F7`), and they adapt to increased contrast and raised surfaces on their own. Only the tint is ours.
+
+**Android uses our colors, not the wallpaper's.** Android can color an app from the wallpaper. Here that could give "on" and "wrong" similar colors, and it would undo Night. The Material roles are filled from our tokens instead.
+
+### Values
+
+[tokens.json](../../design/tokens.json) is the one source, and says why each color is what it is. `npm run tokens` writes the web's CSS from it, and each app's colors from that app's own copy. These are the values, and what the Android roles take.
+
+| Token | Light | Dark | Night |
+| --- | --- | --- | --- |
+| `background` | `#F2F4F7` | `#0E1216` | `#090000` |
+| `card` | `#FFFFFF` | `#1A2026` | `#170403` |
+| `foreground` | `#15191F` | `#F1F4F7` | `#DE5A45` |
+| `muted-foreground` | `#626B78` | `#98A3B0` | `#A23F30` |
+| `border` | `#E6E9EE` | `#2A323A` | `#2E0B08` |
+| `muted` | `#E8EBF0` | `#272F37` | `#2A0907` |
+| `primary` | `#003399` | `#86A8FF` | `#C9412D` |
+| `primary-foreground` | `#FFFFFF` | `#00163F` | `#140000` |
+| `destructive` | `#C2331F` | `#FF8A75` | `#F0705A` |
+| `destructive-foreground` | `#FFFFFF` | `#3A0800` | `#140000` |
+| `logo-ink` | `#003399` | `#2A4BCC` | `#DE5A45` |
+| `logo-sail` | `#FFCC00` | `#D1AD45` | `#A23F30` |
+
+On Android:
+
+- **Set every role in all three schemes.** One left out falls back to Material's own purple, which at night is a bright light in the wrong color.
+- **`outline` takes `muted-foreground`,** not `border`. It draws the edges of fields and switches, which need 3:1 contrast, and `border` has 1.1 to 1.3:1.
+- **`inverseSurface` and `inverseOnSurface`,** used by snackbars, take `foreground` and `card`, except at night. There they take `muted` and `foreground`, so a message doesn't light up the cabin.
+
+### Appearances
+
+| Setting | Web | iOS | Android |
+| --- | --- | --- | --- |
+| Automatic | The boat decides, then the device | The same rule, then the device's light or dark | The same |
+| Light, Dark | Token sets | `preferredColorScheme` | A `ColorScheme` with every role set from the tokens |
+| Night | Token set, with pictures reddened | Dark, seen through a red filter | Another `ColorScheme`, set the same way |
+
+The rule for Automatic is in [look.ts](../../src/app/look.ts), and its cases are part of the contract tests. Once an app can connect, it opens in the last colors Automatic chose, as the web does, so it never flashes white at night. Android's window is black until the first screen draws.
+
+### Night
+
+Night protects night vision, so the test is whether anything on the screen is white, blue or bright.
+
+| | iOS | Android |
+| --- | --- | --- |
+| Pages, rows and text | The system's dark colors through the filter: white becomes the Night `foreground`, and black stays black | The Night scheme |
+| Bars | The same filter. A color set on the glass menu's labels is ignored, so nothing less works | The Night scheme |
+| Pictures | Grayscale, then multiplied by red | A color matrix |
+| Web apps and add-on screens | The same treatment over the web view | The same |
+| Not ours to color | Status bar, keyboard, system alerts, share sheet | Status bar icons, keyboard, permission prompts |
+
+- **On iOS, any other color is set for the filter.** `Color(rgb:through:)` gives the color that comes out as the token. Sheets are drawn outside the filter, so each one needs it too.
+- **The filter leaves second lines dimmer than the token,** at about 2.3:1 where the web has 3.3:1. Judge both in the dark, on a device.
+- **Neither app can color the clock and battery.** They stay white, and an app can only hide them.
+- **Confirmations at night use our own sheet on iOS,** because a system alert has white text.
+- **For the rest, point to the device's own setting.** iOS can tint the whole screen red with Color Filters, and [nightwatch-ios](https://github.com/openwatersio/nightwatch-ios) shows how to set it up. Appearance links to it.
+- **Glass bends what is behind it.** Whether it stays dim enough at night has to be seen on a device. If it doesn't, Night uses solid bars.
+
+### Contrast
+
+Measured from the tokens. Small text needs 4.5:1, and large text and icons need 3:1.
+
+| Pair | Light | Dark | Night |
+| --- | --- | --- | --- |
+| Text on a card | 17.6 | 14.9 | 5.4 |
+| Second line on a card | 5.4 | 6.4 | **3.1** |
+| Second line on `muted` | 4.5 | 5.3 | **2.9** |
+| `primary` on a card | 10.9 | 7.1 | **4.1** |
+| Text on a `primary` button | 10.9 | 7.6 | **4.2** |
+
+The bold ones are too low for small text, on the web too. Night trades some contrast for darkness, but a second line often carries the state. Fix it once in the tokens, after looking at it in the dark, and all three get it.
+
+## Type
+
+The apps use the system font and its named styles, so they follow the reader's text size. Geist stays on the web.
+
+| Use | Web | iOS | Android |
+| --- | --- | --- | --- |
+| Page title | 26 to 30 px bold | Large navigation title | Large top app bar title |
+| The same, once scrolled | 18 px semibold | Inline title | The collapsed bar |
+| Section heading | 17 px semibold | List section header | `titleMedium` |
+| Row title | 16 px medium | `body` | `bodyLarge` |
+| Second line | 14 px, muted | `subheadline`, secondary | `bodyMedium`, `onSurfaceVariant` |
+| Value at the end of a row | 14 px, muted | `body`, secondary | `bodyMedium`, `onSurfaceVariant` |
+| Small label | 11 to 13 px | `footnote`, `caption` | `labelMedium` |
+| One value as the page's subject | 36 px semibold | `largeTitle`, semibold | `displaySmall` |
+| Logs and raw data | Monospaced | `.monospaced()` | `FontFamily.Monospace` |
+
+- **Live numbers use digits of equal width,** so they don't jitter: `monospacedDigit()` on iOS, the `tnum` font feature on Android.
+- **At large text sizes a row stacks,** with its value under its title. Nothing important is cut short with "…".
+
+## Space, shape and depth
+
+| | Web | iOS | Android |
+| --- | --- | --- | --- |
+| Smallest touch target | 44 px | 44 pt | 48 dp |
+| Row height | 56 px or more | The list's own | 56 dp or more |
+| Page margin | 16 px, 32 px on a tablet | The list's own | 16 dp, 24 dp on a tablet |
+| Between groups | 24 px | The list's own | 24 dp |
+| Card corner | 18 px | The list's own | `shapes.large` |
+| Button | A pill, 44 px | `.glassProminent`, `.glass` or `.bordered` | `Button`, `FilledTonalButton`, `TextButton` |
+| Depth | A faint shadow | None on content, glass on bars | Tone, not shadow |
+
+### Glass
+
+On iOS, glass belongs to what floats over content: bars, the menu, buttons in bars, and sheets. The system adds it. Rows, cards and values are content and never get glass, because translucent text is hard to read in sun and at night.
+
+Home is the one place with a photo behind it:
+
+| | Web | iOS | Android |
+| --- | --- | --- | --- |
+| Menu and bars | Blur drawn in CSS | The system's glass, with nothing added | Solid containers at high opacity. No imitation blur |
+| Readings on the photo | Dark glass | `glassEffect` in a container, tinted dark | The same solid containers |
+| Words straight on the photo | White with a shadow | The same | The same |
+| At night | No photo | No photo | No photo |
+
+With Reduce Transparency on, iOS makes the glass solid. The apps check that Home still reads.
+
+## Layout and moving around
+
+### The main menu
+
+| | Phone | Tablet |
+| --- | --- | --- |
+| **Web** | A bar at the bottom | A strip of icons, or a full list when wide |
+| **iOS** | `TabView`, a floating glass bar | The same `TabView` with `.sidebarAdaptable` |
+| **Android** | `NavigationBar` | `NavigationRail`, wide when there is room, through `NavigationSuiteScaffold` |
+
+The items match the web's: Home, Data, Add-ons, Notifications and Account. Notifications shows a badge and is for everyone, since it holds the boat's alarms. Add-ons is for admins, and joins when it's built, [last](PLAN.md#stages).
+
+**Account is a screen in the apps.** On the web it opens a menu, but a tab has to lead somewhere. It lists the server that is open and who is signed in, a way to [switch](#servers), Appearance, Preferences, Settings, Help, and Sign out. On a tablet, Settings has its own place in the menu, as on the web.
+
+An open web app hides the bar on a phone and collapses the menu on a tablet. There is always a visible way back.
+
+When search across the whole app arrives, iOS gives it the separate search tab beside the bar, as [structure.md](../structure.md#search) describes. That makes six items on a phone, so one has to move first.
+
+### Servers
+
+The web UI belongs to one server. The apps hold several, so this part has no web design to follow.
+
+| | iOS | Android |
+| --- | --- | --- |
+| Which boat is open | Its name, as the title of Home | The same |
+| Switching | Touch the title, or the first row of Account. A `Menu` with the servers and "Edit servers" | The same, as a bottom sheet |
+| The list | A `List` with a boat icon, the name, and one line of status. Swipe to remove | `ListItem`s, with remove in a menu |
+| Adding one | A sheet with the servers found nearby first, then a field for an address | A full screen, the same |
+| An alarm on another boat | A bar above the content with the boat's name, which opens it | The same |
+
+With one server, the title isn't a menu and nothing mentions switching. First run is the same screen as adding a server.
+
+### Pages
+
+| Web | iOS | Android |
+| --- | --- | --- |
+| `Page`: a large title that scrolls away under a bar | `NavigationStack`, a large title and `.toolbar` | `Scaffold` with `LargeFlexibleTopAppBar` |
+| Back, as a round button | The system's back button and swipe | The bar's back arrow, and predictive back |
+| Actions, such as Add | A toolbar button. The main one is `.glassProminent` | The main one is a floating action button, the rest are icons in the bar |
+| "…" More menu | `Menu` in the toolbar | `DropdownMenu` in the bar |
+| Data's columns side by side | `NavigationSplitView`, up to three columns. Deeper levels push in the last one | `NavigableListDetailPaneScaffold`, up to three panes |
+| Cards in two or more columns on a wide screen | One list, with the detail beside it | The same |
+
+The last row is a real difference. The web lays add-ons out in a grid of cards on a tablet. A list with its detail beside it is what tablets do, and it saves going back and forth.
+
+### Editing
+
+| | Web | iOS | Android |
+| --- | --- | --- | --- |
+| A single switch or choice | Saves at once | The same | The same |
+| A form | On the page, with a bar at the bottom while something is unsaved | A sheet with Cancel and Save at the top | A full screen with Close and Save in the bar |
+| Leaving with changes | Asks | Swiping the sheet away asks | Going back asks |
+| Reading, then doing something small | A popover | A sheet on a phone, a popover on a tablet | A bottom sheet, or a menu |
+
+A sheet keeps iOS's swipe back intact, which a page that has to stop someone leaving can't.
+
+## Alerts
+
+The five levels are the web's. Each platform already has its own idea of urgency, so a level maps to that.
+
+| Level | iOS | Android |
+| --- | --- | --- |
+| **Listed** | `.passive`: in the list, no sound | A channel with low importance |
+| **Shown** | `.active`: a banner and a soft sound | Default importance |
+| **Asking** | `.timeSensitive`: gets through Focus | High importance: pops up |
+| **Sounding** | `.critical`: sounds through silent and Focus | An alarm channel that uses the alarm volume |
+| **Reaching out** | Critical, repeated | The same, repeated, over the lock screen where allowed |
+
+- **Title, then what's wrong, then the boat.** "Anchor dragging", "42 m from the anchor, limit 30 m", "Aurora". The boat's name shows only with more than one server.
+- **Actions are Acknowledge and Silence,** as in the app, and an emergency has only Acknowledge. If the answer can't reach the boat, the notification says so and stays.
+- **Notifications group by boat,** and one that is answered or over disappears from every device.
+- **The sounds are the web's patterns,** rendered to files, since both platforms play an alert's sound from a file.
+- **Critical alerts are asked for on their own screen,** after the first server is added, with what they will do. A volume and a test button sit beside the switch.
+- **While the app is open** it shows the web's banner and full-screen alarm in place of the system's notification.
+- **At night,** the lock screen belongs to the system and can be bright. The app's own alarm screen uses the Night colors.
+
+A Live Activity and a Live Update show the same three things: the state in a word, one large value, and its limit. Green, amber and red never carry the state alone.
+
+## Components
+
+| Web | iOS | Android |
+| --- | --- | --- |
+| `Card` with `Row` | `List` in the `.insetGrouped` style | `ListItem` in groups with shared corners |
+| `Section` | `Section` with a header and footer | A heading and a group |
+| `Row` that leads somewhere | `NavigationLink`, `LabeledContent` | `ListItem` with `onClick`. No chevron, as is usual there |
+| `Row` that leaves the app | `Link` with an arrow | `ListItem` with the open-in-new icon |
+| `Option` | `Picker` in the `.inline` style | `ListItem` with a radio button |
+| `Button`, default | `.borderedProminent` | `Button` |
+| `Button`, secondary | `.bordered` | `FilledTonalButton` |
+| `Button`, ghost | `.borderless` | `TextButton` |
+| `Button`, raised | A plain toolbar item, which gets glass | `IconButton` |
+| `Button`, destructive | `role: .destructive` | `TextButton` in the error color |
+| `Switch` | `Toggle` | `Switch` |
+| `Checkbox` | `Toggle` in a list | `Checkbox` |
+| `Select` | `Picker` in the `.menu` style, or a pushed list when long | `ExposedDropdownMenuBox` |
+| `Input`, `Textarea` | `TextField`, with `axis: .vertical` | `OutlinedTextField` |
+| `SearchField` | `.searchable` | `SearchBar` |
+| The source filter, shown as a chip | A search token | `InputChip` |
+| `DropdownMenu` | `Menu`, `.contextMenu` | `DropdownMenu` |
+| `Confirm` | `.confirmationDialog`, or `.alert` when it needs explaining | `AlertDialog` |
+| `Disclosure` | `DisclosureGroup` | A `ListItem` that expands |
+| `Message` | `ContentUnavailableView` | A centered column. Material has none |
+| `Loading`, `Spinner` | `ProgressView` | `CircularProgressIndicator` |
+| `Loaded` with "Try again" | The same, plus `.refreshable` | The same, plus `PullToRefreshBox` |
+| A toast that says it worked | Show it in place, with a haptic. iOS has no toast | `Snackbar` |
+| A toast that says it failed | `.alert` | `Snackbar` with an action |
+| `ConnectionNotice` | A bar above the content | The same |
+| `RestartNeeded` | A row at the top of Notifications, and a badge | The same |
+| `AddonIcon` | An image clipped to a rounded square | The same |
+| `LogLines` | A monospaced list that follows the end | `LazyColumn`, the same |
+| `Readme` | A web view with scripts off | The same |
+| Home's grid | `LazyVGrid`. Hold to edit, and it wiggles | `LazyVerticalGrid`. Hold to edit, and the tile lifts |
+| The launcher | A search sheet | A full-screen `SearchBar` |
+
+Everything a drag does also has a menu item and an accessibility action, as on the web.
+
+Material's `LoadingIndicator` is still experimental in 1.5, so Android uses the standard spinner.
+
+### Add-on settings forms
+
+The web's rules for turning a schema into a form carry over as they are: single settings are rows, groups are sections, and more than six groups start closed. A search box appears past 20 settings. The controls are the native ones above. Rules and limits are shared through the contract cases, not reinvented.
+
+## Icons
+
+Icons match by meaning, not by shape. iOS uses SF Symbols, which scale with text. Android uses Material Symbols, rounded.
+
+| Meaning | Web, Lucide | iOS, SF Symbols | Android, Material Symbols |
+| --- | --- | --- | --- |
+| Home | `House` | `house` | `home` |
+| Data | `Database` | `cylinder.split.1x2` | `database` |
+| Add-ons | `Puzzle` | `puzzlepiece.extension` | `extension` |
+| Notifications | `Bell` | `bell` | `notifications` |
+| Account | `User` | `person.crop.circle` | `account_circle` |
+| Settings | `Settings` | `gearshape` | `settings` |
+| More | `Ellipsis` | `ellipsis` | `more_vert` |
+| Add | `Plus` | `plus` | `add` |
+| Search | `Search` | `magnifyingglass` | `search` |
+| Filter | `ListFilter` | `line.3.horizontal.decrease` | `filter_list` |
+| Remove | `Trash2` | `trash` | `delete` |
+| Restart | `RotateCw` | `arrow.clockwise` | `refresh` |
+| Update | `CircleArrowUp` | `arrow.up.circle` | `upgrade` |
+| Help | `CircleHelp` | `questionmark.circle` | `help` |
+| Navigation data | `Compass` | `location.north.line` | `explore` |
+| Environment | `CloudSun` | `cloud.sun` | `partly_cloudy_day` |
+| Electrical | `Zap` | `bolt` | `bolt` |
+| Tanks | `Fuel` | `fuelpump` | `local_gas_station` |
+| Boat | `Sailboat` | `sailboat` | `sailing` |
+
+Something with no good match, such as a ship's wheel, uses Lucide's drawing as a custom symbol. The names are checked against each library when the icon goes in.
+
+The app icon comes from Signal K's logo, in layers so that both platforms can tint it.
+
+## Motion and touch
+
+- **Use the system's transitions.** The web's fades and slides are not copied.
+- **Live values change without animation.** Movement should mean something happened.
+- **Reduced motion** stops the wiggle and the photo's fade, as on the web.
+- **Haptics** confirm picking an app up, a switch, and a finished save. Never a live value.
+
+## Words
+
+Wording is shared, exactly. These are the exceptions:
+
+| | Web | iOS | Android |
+| --- | --- | --- | --- |
+| Leaving a form | "Cancel" | "Cancel" | Close icon |
+| Where permission is given | Not needed | "Settings > Apps" | "App info > Permissions" |
+| This app | "this page" | "this app" | "this app" |
+
+## When the web's design changes
+
+| The change | What happens in the apps |
+| --- | --- |
+| A color's value | The tokens are generated again, and contrast is checked |
+| A new color or a new meaning | A row in [Color](#color) first, then the apps |
+| A new component | A row in [Components](#components) first, then the apps |
+| A new page | A row in each parity list, using what's already here |
+| Spacing, corners, fonts, shadows, motion | Usually nothing. The platform decides those |
+| Wording | The same words in both apps |
+
+A design that this page doesn't answer is a question for a person, not something the loop settles by itself.

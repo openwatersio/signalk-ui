@@ -1,0 +1,243 @@
+package io.openwaters.signalk.core
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlin.math.abs
+import kotlin.math.floor
+
+/** What Signal K says about a path besides its value: what it is, its units, and how to show it. */
+data class Meta(val fields: JsonObject) {
+    val description get() = fields["description"].string
+    val units get() = fields["units"].string
+    val displayName get() = fields["displayName"].string?.ifEmpty { null }
+    val displayUnits get() = fields["displayUnits"]?.let(DisplayUnits::from)
+}
+
+/** One reading from one source. */
+data class Reading(
+    val value: JsonElement,
+    val timestamp: String? = null,
+    /** When it last arrived here, in milliseconds. Its timestamp can't say: a replayed log carries old ones. */
+    val heardAt: Long? = null,
+    /** The server stopped hearing it for longer than its timeout. */
+    val isTimedOut: Boolean = false,
+)
+
+/** A piece of the boat's data, with every source that reports it. */
+data class Item(
+    val path: String,
+    /** The reading in use. */
+    val reading: Reading,
+    /** The source whose value is in use. */
+    val source: String? = null,
+    val meta: Meta? = null,
+    /** Every source that reports it, including the one in use. */
+    val values: Map<String, Reading> = emptyMap(),
+) {
+    val value get() = reading.value
+
+    /** The path below its group, in words: environment.depth.belowTransducer is "Depth › Below transducer". */
+    val name: String
+        get() = meta?.displayName ?: path.split('.').drop(1).ifEmpty { listOf(path) }.joinToString(" › ", transform = ::pathName)
+
+    /** Its name within its level: environment.wind.speedApparent is "Speed apparent". */
+    val leafName get() = meta?.displayName ?: pathName(path)
+
+    /** The value as people read it: in the units they prefer, a position in degrees and minutes. */
+    val text get() = BoatData.text(value, meta)
+
+    /** Searches names, paths, descriptions and sources. Every word has to match somewhere. */
+    fun matches(query: String): Boolean {
+        val group = BoatData.groupName(BoatData.groupOf(path))
+        val text = (listOf(path, name, group, meta?.description.orEmpty()) + values.keys).joinToString(" ").lowercase()
+        return query.lowercase().split(Regex("\\s+")).all { it in text }
+    }
+}
+
+/** One level of the tree: the value at it, the values right under it, and the paths of the levels below. */
+data class Level(val path: String, val own: Item?, val values: List<Item>, val levels: List<String>)
+
+/** The levels from the top down to a path, and the path itself when it is a value at the end. */
+data class Trail(val levels: List<String>, val value: String?)
+
+/** One vessel's data, by path. */
+class BoatData private constructor(val items: Map<String, Item>) {
+    constructor() : this(emptyMap())
+
+    /**
+     * The data after a delta, or the same object when nothing changed. The newest reading becomes the value; which source
+     * the server prefers isn't in a delta, so the one in use only changes when it is the one reporting.
+     *
+     * @param now the time in milliseconds.
+     * @param newestWins Signal K ranks the sources of your own boat only, so for any other vessel the newest reading is
+     *   the value.
+     * @param meta metadata by path. The server sends it just before the first value, when there is no item to keep it.
+     */
+    fun apply(delta: Delta, now: Long, newestWins: Boolean = false, meta: Map<String, Meta> = emptyMap()): BoatData {
+        if (delta.updates.all { it.values.isEmpty() && it.meta.isEmpty() }) return this
+        val items = items.toMutableMap()
+        for (update in delta.updates) {
+            val source = update.source.ifEmpty { null }
+            for (value in update.values) {
+                val identity = when {
+                    value.path.isEmpty() -> identityIn(value.value)
+                    isIdentity(value.path) -> listOf(value.path to value.value)
+                    else -> emptyList()
+                }
+                for ((path, own) in identity) {
+                    val item = items[path] ?: Item(path, Reading(own))
+                    items[path] = item.copy(reading = item.reading.copy(value = own), values = emptyMap())
+                }
+                if (value.path.isEmpty() || identity.isNotEmpty()) continue
+                var item = items[value.path] ?: Item(value.path, Reading(value.value), meta = meta[value.path])
+                // A timeout isn't a reading, so it doesn't count as hearing from the source.
+                fun readAfter(last: Reading?) =
+                    Reading(value.value, update.timestamp, if (value.isTimedOut) last?.heardAt else now, value.isTimedOut)
+                val isInUse = item.source == null || item.source == source || newestWins && !value.isTimedOut
+                if (isInUse) item = item.copy(reading = readAfter(item.reading), source = source ?: item.source)
+                if (source != null) item = item.copy(values = item.values + (source to readAfter(item.values[source])))
+                items[value.path] = item
+            }
+            for ((path, fields) in update.meta) {
+                val item = items[path] ?: continue
+                items[path] = item.copy(meta = Meta(JsonObject(item.meta?.fields.orEmpty() + fields)))
+            }
+        }
+        return BoatData(items)
+    }
+
+    /** The level at `path`. An empty path is the top. */
+    fun levelAt(path: String): Level {
+        val start = if (path.isEmpty()) "" else "$path."
+        val below = items.values.filter { it.path.startsWith(start) && it.path != path }
+        val (deeper, values) = below.partition { '.' in it.path.drop(start.length) }
+        val levels = deeper.map { start + it.path.drop(start.length).substringBefore('.') }.toSet()
+        return Level(
+            path,
+            own = items[path],
+            // A value with more below it is listed as a level, and shows at the top of that level.
+            values = values.filter { it.path !in levels }.sortedWith(compareBy<Item, String>(nameOrder) { it.leafName }.thenBy { it.path }),
+            levels = levels.sortedWith(compareBy<String> { rank(it) }.thenBy(nameOrder) { levelName(it) }.thenBy { it }),
+        )
+    }
+
+    /** Whether anything sits below the path, which makes it a level to open and not only a value. */
+    fun hasLevelsBelow(path: String) = items.keys.any { it.startsWith("$path.") }
+
+    fun trailTo(path: String): Trail {
+        val parts = if (path.isEmpty()) emptyList() else path.split('.')
+        val levels = listOf("") + parts.indices.map { parts.take(it + 1).joinToString(".") }.takeWhile(::hasLevelsBelow)
+        return Trail(levels, path.takeIf { it.isNotEmpty() && levels.last() != it })
+    }
+
+    companion object {
+        private val GROUPS = mapOf(
+            "navigation" to "Navigation", "environment" to "Environment", "electrical" to "Electrical",
+            "propulsion" to "Engines", "tanks" to "Tanks", "steering" to "Steering", "performance" to "Performance",
+            "communication" to "Communication", "design" to "Boat", "sensors" to "Sensors",
+            "notifications" to "Notifications", "providers" to "Connections",
+        )
+
+        /** Groups people look at most come first. */
+        private val ORDER =
+            listOf("navigation", "environment", "electrical", "propulsion", "tanks", "steering", "performance")
+
+        private fun rank(path: String) = ORDER.indexOf(path).let { if (it < 0) ORDER.size else it }
+
+        internal fun groupName(group: String) = GROUPS[group] ?: pathName(group)
+
+        /** The first part of a path. Paths at the top, such as name and mmsi, describe the boat. */
+        internal fun groupOf(path: String) = path.substringBefore('.', missingDelimiterValue = "design")
+
+        /** A level's name: Data at the top, a group's name, or the last part of its path in words. */
+        fun levelName(path: String) = when {
+            path.isEmpty() -> "Data"
+            '.' in path -> pathName(path)
+            else -> groupName(path)
+        }
+
+        /** Starts from the server's whole tree. */
+        fun from(tree: JsonElement) = BoatData(flatten(tree).associateBy { it.path })
+
+        /** A node in the server's tree is a piece of data when it holds a value; otherwise its keys lead further down. */
+        fun flatten(tree: JsonElement, below: String = ""): List<Item> = tree.fields.flatMap { (key, node) ->
+            val path = if (below.isEmpty()) key else "$below.$key"
+            when {
+                // Such as the boat's name and MMSI at the top, or its call sign.
+                node !is JsonObject ->
+                    if (below.isEmpty() && key != "uuid" || isIdentity(path)) listOf(Item(path, Reading(node))) else emptyList()
+                "value" in node || "values" in node -> listOf(itemFrom(path, node))
+                key == "meta" -> emptyList()
+                else -> flatten(node, path)
+            }
+        }
+
+        private fun itemFrom(path: String, node: JsonObject): Item {
+            val source = node["\$source"].string
+            val reading = Reading(node["value"] ?: JsonNull, node["timestamp"].string, isTimedOut = isTimedOut(node))
+            val values = node["values"].fields.mapValues { Reading(it.value["value"] ?: JsonNull, it.value["timestamp"].string) }
+            return Item(
+                path, reading, source, (node["meta"] as? JsonObject)?.let(::Meta),
+                if (source == null || source in values) values else values + (source to reading),
+            )
+        }
+
+        /** What a vessel is, which Signal K keeps as plain values: no source, time or units. */
+        private fun isIdentity(path: String) =
+            path in setOf("name", "mmsi", "communication.callsignVhf") || path.startsWith("registrations.")
+
+        /** The plain values inside an update with an empty path, such as { communication: { callsignVhf: '7JDP' } }. */
+        private fun identityIn(value: JsonElement, below: String = ""): List<Pair<String, JsonElement>> =
+            value.fields.flatMap { (key, inner) ->
+                val path = if (below.isEmpty()) key else "$below.$key"
+                if (inner is JsonObject) identityIn(inner, path) else if (isIdentity(path)) listOf(path to inner) else emptyList()
+            }
+
+        /** A value in words. */
+        fun text(value: JsonElement, meta: Meta? = null): String = when (value) {
+            is JsonNull -> "—"
+            is JsonArray -> value.text
+            is JsonPrimitive ->
+                value.number?.let { Units.format(it, meta?.displayUnits, meta?.units) }
+                    ?: value.bool?.let { if (it) "Yes" else "No" }
+                    ?: value.content
+            is JsonObject -> {
+                val latitude = value["latitude"].number
+                val longitude = value["longitude"].number
+                val named = value.filterValues { it is JsonPrimitive && it !is JsonNull }
+                when {
+                    latitude != null && longitude != null && abs(latitude) <= 90 && abs(longitude) <= 180 ->
+                        "${degrees(latitude, "N", "S")}  ${degrees(longitude, "E", "W")}"
+                    value["message"].string != null -> value["message"].string!!
+                    named.size in 1..3 -> named.entries.joinToString { (key, part) -> "${pathName(key)} ${part.string ?: part.text}" }
+                    else -> value.text
+                }
+            }
+        }
+
+        private fun degrees(value: Double, positive: String, negative: String): String {
+            var whole = floor(abs(value)).toInt()
+            var minutes = fixed((abs(value) - whole) * 60, 3)
+            if (minutes == "60.000") {
+                whole += 1
+                minutes = "0.000"
+            }
+            return "$whole°${minutes.padStart(6, '0')}′ ${if (value < 0) negative else positive}"
+        }
+
+        /** How long ago, in a few words. */
+        fun ago(seconds: Double): String {
+            val whole = Math.round(seconds)
+            return when {
+                whole < 5 -> "just now"
+                whole < 60 -> "$whole s ago"
+                whole < 3600 -> "${whole / 60} min ago"
+                whole < 86400 -> "${whole / 3600} h ago"
+                else -> "${whole / 86400} d ago"
+            }
+        }
+    }
+}

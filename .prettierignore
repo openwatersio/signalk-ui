@@ -4,4 +4,6 @@ docs
 .signalk
 package-lock.json
 src/components/ui
+ios
+android
 LICENSE

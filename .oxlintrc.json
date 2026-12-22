@@ -9,5 +9,5 @@
     "jsx-a11y/prefer-tag-over-role": "off",
     "jsx-a11y/no-autofocus": "off"
   },
-  "ignorePatterns": ["design", "dist", "src/components/ui", ".signalk"]
+  "ignorePatterns": ["design", "dist", "src/components/ui", ".signalk", "ios", "android"]
 }
