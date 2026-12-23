@@ -7,17 +7,14 @@ enum Appearance: String, CaseIterable {
 
     var label: String { rawValue.capitalized }
 
-    fileprivate func look(devicePrefersDark: Bool) -> Look {
-        Look(rawValue: rawValue) ?? Look(Conditions(), devicePrefersDark: devicePrefersDark)
-    }
-
-    /// Nothing for Automatic, so the device's own setting stays readable.
-    fileprivate var colorScheme: ColorScheme? {
-        switch self {
-        case .automatic: nil
-        case .light: .light
-        case .dark, .night: .dark
-        }
+    /// The colors to show, or nothing when that is up to the device. Leaving it to the system keeps the device's own
+    /// setting readable.
+    fileprivate func look(_ conditions: Conditions?, last: String) -> Look? {
+        guard self == .automatic else { return Look(rawValue: rawValue) }
+        // Until the boat answers, the colors it chose last time are the best guess. White at night would be the worst.
+        guard let conditions else { return Look(rawValue: last) }
+        let (light, dark) = (Look(conditions, devicePrefersDark: false), Look(conditions, devicePrefersDark: true))
+        return light == dark ? light : nil
     }
 }
 
@@ -40,20 +37,86 @@ private func parts(_ rgb: UInt32) -> (red: Double, green: Double, blue: Double) 
     (Double(rgb >> 16 & 0xFF) / 255, Double(rgb >> 8 & 0xFF) / 255, Double(rgb & 0xFF) / 255)
 }
 
-/// Colors everything inside. Light and dark use the system's own neutrals and take only the tint from our tokens.
+extension View {
+    /// Colors everything inside. Sheets are drawn outside whatever opened them, so each needs it too.
+    func themed() -> some View { modifier(Themed()) }
+}
+
+/// Light and dark use the system's own neutrals and take only the tint from our tokens.
 ///
 /// Night is the system's dark colors seen through a filter of our Night text color. That turns white into exactly that
 /// color and leaves black black. Setting colors one by one can't do it: the menu's labels ignore them and stay white.
-struct Themed: ViewModifier {
-    let appearance: Appearance
-    @Environment(\.colorScheme) private var deviceScheme
+private struct Themed: ViewModifier {
+    @AppStorage("appearance") private var appearance = Appearance.automatic
+    @AppStorage("lastAutomatic") private var last = ""
+    @Environment(Servers.self) private var servers
+    @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
-        let look = appearance.look(devicePrefersDark: deviceScheme == .dark)
+        let conditions = servers.open?.conditions
+        let chosen = appearance.look(conditions, last: servers.open == nil ? "" : last)
+        let look = chosen ?? (scheme == .dark ? .dark : .light)
         let filter = look == .night ? look.palette.foreground : 0xFFFFFF
         content
+            .environment(\.isNight, look == .night)
             .tint(Color(rgb: look.palette.primary, through: filter))
             .colorMultiply(Color(rgb: filter))
-            .preferredColorScheme(appearance.colorScheme)
+            .preferredColorScheme(chosen.map { $0 == .light ? .light : .dark })
+            .onChange(of: conditions, initial: true) {
+                guard appearance == .automatic, conditions != nil else { return }
+                last = chosen?.rawValue ?? ""
+            }
+    }
+}
+
+extension EnvironmentValues {
+    /// Whether the Night colors are on. Menus and system alerts are drawn outside them, in white.
+    @Entry var isNight = false
+}
+
+extension View {
+    /// Pictures and web pages keep their own colors, so at night they lose them first and then go through the filter.
+    @ViewBuilder func reddenedAtNight(_ isNight: Bool) -> some View {
+        grayscale(isNight ? 1 : 0)
+    }
+
+    /// Asks before something that can't be undone. At night a sheet of ours asks, because the system's has white text.
+    func confirm(
+        _ title: String, isPresented: Binding<Bool>, message: String, action: String, perform: @escaping () -> Void
+    ) -> some View {
+        modifier(Confirm(title: title, isPresented: isPresented, message: message, action: action, perform: perform))
+    }
+}
+
+private struct Confirm: ViewModifier {
+    let title: String
+    @Binding var isPresented: Bool
+    let message: String
+    let action: String
+    let perform: () -> Void
+    @Environment(\.isNight) private var isNight
+
+    func body(content: Content) -> some View {
+        content
+            .alert(title, isPresented: Binding { isPresented && !isNight } set: { isPresented = $0 }) {
+                Button(action, role: .destructive, action: perform)
+                Button("Cancel", role: .cancel) {}
+            } message: { Text(message) }
+            .sheet(isPresented: Binding { isPresented && isNight } set: { isPresented = $0 }) {
+                VStack(spacing: 16) {
+                    Text(title).font(.headline)
+                    Text(message).font(.subheadline).foregroundStyle(.secondary)
+                    Button(action, role: .destructive) {
+                        isPresented = false
+                        perform()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    Button("Cancel", role: .cancel) { isPresented = false }
+                }
+                .multilineTextAlignment(.center)
+                .padding()
+                .presentationDetents([.medium])
+                .themed()
+            }
     }
 }

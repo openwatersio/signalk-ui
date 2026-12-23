@@ -1,0 +1,426 @@
+{
+  "about": "Home: the apps an answer from /skServer/webapps gives, and the ones that show once someone has arranged them. An expected app lists its id, name, icon and address; no icon means the app has none.",
+  "apps": [
+    {
+      "name": "uses the name we wrote, then the app’s own, then one made from the package name",
+      "webapps": [
+        {
+          "name": "a-app",
+          "signalk": {
+            "displayName": "Signal K Barograph"
+          },
+          "keywords": ["signalk-webapp"]
+        },
+        {
+          "name": "@someone/signalk-b-thing-plugin",
+          "keywords": ["signalk-webapp"]
+        },
+        {
+          "name": "@signalk/freeboard-sk",
+          "signalk": {
+            "displayName": "Something else"
+          },
+          "keywords": ["signalk-webapp"]
+        }
+      ],
+      "expected": [
+        {
+          "id": "@someone/signalk-b-thing-plugin",
+          "name": "B thing",
+          "open": "/@someone/signalk-b-thing-plugin/"
+        },
+        {
+          "id": "a-app",
+          "name": "Barograph",
+          "open": "/a-app/"
+        },
+        {
+          "id": "@signalk/freeboard-sk",
+          "name": "Freeboard-SK",
+          "open": "/@signalk/freeboard-sk/"
+        }
+      ]
+    },
+    {
+      "name": "keeps “SignalK to” in a name, since what follows isn’t one",
+      "webapps": [
+        {
+          "name": "x",
+          "signalk": {
+            "displayName": "SignalK to SeaTalk"
+          },
+          "keywords": ["signalk-webapp"]
+        },
+        {
+          "name": "y",
+          "signalk": {
+            "displayName": "signal k  Wind   rose"
+          },
+          "keywords": ["signalk-webapp"]
+        }
+      ],
+      "expected": [
+        {
+          "id": "x",
+          "name": "SignalK to SeaTalk",
+          "open": "/x/"
+        },
+        {
+          "id": "y",
+          "name": "Wind rose",
+          "open": "/y/"
+        }
+      ]
+    },
+    {
+      "name": "finds the icon inside the app’s own files",
+      "webapps": [
+        {
+          "name": "one",
+          "signalk": {
+            "appIcon": "./assets/icon.png"
+          },
+          "keywords": ["signalk-webapp"]
+        },
+        {
+          "name": "three",
+          "signalk": {
+            "appIcon": ""
+          },
+          "keywords": ["signalk-webapp"]
+        },
+        {
+          "name": "two",
+          "signalk": {
+            "appIcon": "/icon.svg"
+          },
+          "keywords": ["signalk-webapp"]
+        }
+      ],
+      "expected": [
+        {
+          "id": "one",
+          "name": "One",
+          "icon": "/one/assets/icon.png",
+          "open": "/one/"
+        },
+        {
+          "id": "three",
+          "name": "Three",
+          "open": "/three/"
+        },
+        {
+          "id": "two",
+          "name": "Two",
+          "icon": "/two/icon.svg",
+          "open": "/two/"
+        }
+      ]
+    },
+    {
+      "name": "opens an app made to live in the stock UI there",
+      "webapps": [
+        {
+          "name": "a-own",
+          "keywords": ["signalk-webapp", "signalk-embeddable-webapp"]
+        },
+        {
+          "name": "@b/embedded-app",
+          "keywords": ["signalk-embeddable-webapp"]
+        },
+        {
+          "name": "plain"
+        }
+      ],
+      "expected": [
+        {
+          "id": "a-own",
+          "name": "A own",
+          "open": "/a-own/"
+        },
+        {
+          "id": "@b/embedded-app",
+          "name": "Embedded app",
+          "open": "/admin/#/e/_b_embedded_app"
+        },
+        {
+          "id": "plain",
+          "name": "Plain",
+          "open": "/admin/#/e/plain"
+        }
+      ]
+    },
+    {
+      "name": "leaves out the web UI and the stock admin UI",
+      "webapps": [
+        {
+          "name": "signalk-ui",
+          "keywords": ["signalk-webapp"]
+        },
+        {
+          "name": "@signalk/server-admin-ui",
+          "keywords": ["signalk-webapp"]
+        },
+        {
+          "name": "other",
+          "keywords": ["signalk-webapp"]
+        }
+      ],
+      "expected": [
+        {
+          "id": "other",
+          "name": "Other",
+          "open": "/other/"
+        }
+      ]
+    },
+    {
+      "name": "sorts by name, whatever the capitals",
+      "webapps": [
+        {
+          "name": "x",
+          "signalk": {
+            "displayName": "zulu"
+          },
+          "keywords": ["signalk-webapp"]
+        },
+        {
+          "name": "y",
+          "signalk": {
+            "displayName": "Alpha"
+          },
+          "keywords": ["signalk-webapp"]
+        },
+        {
+          "name": "z",
+          "signalk": {
+            "displayName": "mike"
+          },
+          "keywords": ["signalk-webapp"]
+        }
+      ],
+      "expected": [
+        {
+          "id": "y",
+          "name": "Alpha",
+          "open": "/y/"
+        },
+        {
+          "id": "z",
+          "name": "mike",
+          "open": "/z/"
+        },
+        {
+          "id": "x",
+          "name": "zulu",
+          "open": "/x/"
+        }
+      ]
+    },
+    {
+      "name": "has none before anything is installed",
+      "webapps": [],
+      "expected": []
+    }
+  ],
+  "shown": [
+    {
+      "name": "shows every app until someone arranges them",
+      "installed": ["a", "b", "c"],
+      "expected": ["a", "b", "c"]
+    },
+    {
+      "name": "shows the boat’s arrangement to anyone without their own",
+      "installed": ["a", "b", "c"],
+      "boat": {
+        "pages": [
+          {
+            "items": [
+              {
+                "type": "app",
+                "id": "c"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": ["c"]
+    },
+    {
+      "name": "prefers this person’s arrangement",
+      "installed": ["a", "b", "c"],
+      "own": {
+        "pages": [
+          {
+            "items": [
+              {
+                "type": "app",
+                "id": "b"
+              },
+              {
+                "type": "app",
+                "id": "a"
+              }
+            ]
+          }
+        ]
+      },
+      "boat": {
+        "pages": [
+          {
+            "items": [
+              {
+                "type": "app",
+                "id": "c"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": ["b", "a"]
+    },
+    {
+      "name": "keeps an emptied Home empty",
+      "installed": ["a"],
+      "own": {
+        "pages": [
+          {
+            "items": []
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "name": "leaves out an app that isn’t installed",
+      "installed": ["a"],
+      "own": {
+        "pages": [
+          {
+            "items": [
+              {
+                "type": "app",
+                "id": "gone"
+              },
+              {
+                "type": "app",
+                "id": "a"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": ["a"]
+    },
+    {
+      "name": "leaves out a kind of thing it doesn’t know",
+      "installed": ["a"],
+      "own": {
+        "pages": [
+          {
+            "items": [
+              {
+                "type": "widget",
+                "id": "depth"
+              },
+              {
+                "type": "app",
+                "id": "a"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": ["a"]
+    },
+    {
+      "name": "shows the first page",
+      "installed": ["a", "b"],
+      "own": {
+        "pages": [
+          {
+            "items": [
+              {
+                "type": "app",
+                "id": "b"
+              }
+            ]
+          },
+          {
+            "items": [
+              {
+                "type": "app",
+                "id": "a"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": ["b"]
+    },
+    {
+      "name": "shows an app once",
+      "installed": ["a", "b"],
+      "own": {
+        "pages": [
+          {
+            "items": [
+              {
+                "type": "app",
+                "id": "a"
+              },
+              {
+                "type": "app",
+                "id": "b"
+              },
+              {
+                "type": "app",
+                "id": "a"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": ["a", "b"]
+    },
+    {
+      "name": "passes over what has the wrong shape",
+      "installed": ["a", "b"],
+      "own": {
+        "pages": [
+          null,
+          {
+            "nothing": true
+          },
+          {
+            "items": [
+              null,
+              "b",
+              {
+                "id": "a"
+              },
+              {
+                "type": "app",
+                "id": 4
+              },
+              {
+                "type": "app",
+                "id": "b"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": ["b"]
+    },
+    {
+      "name": "takes nothing from something that isn’t an arrangement",
+      "installed": ["a"],
+      "own": ["x"],
+      "boat": {
+        "pages": "all"
+      },
+      "expected": ["a"]
+    }
+  ]
+}

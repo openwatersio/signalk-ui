@@ -150,6 +150,12 @@ public struct BoatData: Sendable {
         return changed
     }
 
+    mutating func setDisplayUnits(_ units: JSON, at path: String) {
+        guard var fields = items[path]?.meta?.fields ?? items[path].map({ _ in JSON.Object() }) else { return }
+        fields["displayUnits"] = units
+        items[path]?.meta = Meta(fields)
+    }
+
     /// What a vessel is, which Signal K keeps as plain values: no source, time or units.
     private static func isIdentity(_ path: String) -> Bool {
         ["name", "mmsi", "communication.callsignVhf"].contains(path) || path.hasPrefix("registrations.")

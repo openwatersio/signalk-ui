@@ -3,10 +3,16 @@ import PackageDescription
 
 let package = Package(
     name: "SignalKCore",
-    platforms: [.iOS(.v26), .macOS(.v15)],
-    products: [.library(name: "SignalKCore", targets: ["SignalKCore"])],
+    platforms: [.iOS("26.1"), .macOS(.v26)],
+    products: [
+        .library(name: "SignalKCore", targets: ["SignalKCore"]),
+        .library(name: "SignalKServer", targets: ["SignalKServer"])
+    ],
     targets: [
         .target(name: "SignalKCore"),
-        .testTarget(name: "SignalKCoreTests", dependencies: ["SignalKCore"])
+        // The only code that talks to Signal K. It needs Apple's networking and is empty on Linux.
+        .target(name: "SignalKServer", dependencies: ["SignalKCore"]),
+        .testTarget(name: "SignalKCoreTests", dependencies: ["SignalKCore"]),
+        .testTarget(name: "SignalKServerTests", dependencies: ["SignalKServer"])
     ]
 )

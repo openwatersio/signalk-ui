@@ -1,0 +1,114 @@
+import Foundation
+import Network
+import Observation
+import SignalKCore
+import SignalKServer
+import WebKit
+
+/// Every server this device knows, and which one is open. All stay connected while the app is in front.
+@Observable
+final class Servers {
+    private(set) var sessions: [Session] = []
+    private(set) var openID: UUID?
+    /// Where in the menu to go next, such as after touching an alert.
+    var destination: Place?
+
+    @ObservationIgnored private let secrets = Keychain()
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private var monitor: NWPathMonitor?
+    @ObservationIgnored private var network: NWPath?
+
+    private static let key = "servers"
+    private static let openKey = "openServer"
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        #if DEBUG
+        // A UI test starts from a new install.
+        if CommandLine.arguments.contains("-reset") { defaults.dictionaryRepresentation().keys.forEach(defaults.removeObject) }
+        #endif
+        let saved = defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode([SavedServer].self, from: $0) }
+        sessions = (saved ?? []).map(session)
+        openID = defaults.string(forKey: Self.openKey).flatMap(UUID.init)
+        if open == nil { openID = sessions.first?.id }
+    }
+
+    var open: Session? { sessions.first { $0.id == openID } }
+
+    private func session(_ server: SavedServer) -> Session {
+        Session(server, secrets: secrets) { [weak self] _ in self?.save() }
+    }
+
+    private func save() {
+        defaults.set(try? JSONEncoder().encode(sessions.map(\.server)), forKey: Self.key)
+        defaults.set(openID?.uuidString, forKey: Self.openKey)
+    }
+
+    func start() {
+        sessions.forEach { $0.start() }
+        guard monitor == nil else { return }
+        let monitor = NWPathMonitor()
+        // Another network can have another boat at the same address, so finding the right one starts over.
+        monitor.pathUpdateHandler = { [weak self] path in Task { @MainActor in self?.moved(to: path) } }
+        monitor.start(queue: .main)
+        self.monitor = monitor
+    }
+
+    func stop() {
+        monitor?.cancel()
+        monitor = nil
+        network = nil
+        sessions.forEach { $0.stop() }
+    }
+
+    private func moved(to path: NWPath) {
+        defer { network = path }
+        guard let network, network != path, path.status == .satisfied else { return }
+        sessions.forEach { $0.restart() }
+    }
+
+    func open(_ session: Session, at place: Place? = nil) {
+        openID = session.id
+        if let place { destination = place }
+        save()
+    }
+
+    /// Adds a server and opens it. One that is already here learns another address.
+    @discardableResult
+    func add(_ arrival: Arrival, name: String, certificate: String?) -> Session {
+        if let known = sessions.first(where: { $0.server.vessel == arrival.vessel }) {
+            known.add(arrival, certificate: certificate)
+            open(known, at: .home)
+            return known
+        }
+        let added = session(SavedServer(name: name, arrival: arrival, certificate: certificate))
+        sessions.append(added)
+        open(added, at: .home)
+        added.start()
+        return added
+    }
+
+    /// Forgets a server, with its sign-in and whatever its web apps kept here.
+    func remove(_ session: Session) {
+        session.stop()
+        secrets.setToken(nil, for: session.id)
+        sessions.removeAll { $0.id == session.id }
+        if openID == session.id { openID = sessions.first?.id }
+        save()
+        let id = session.id
+        Task { try? await WKWebsiteDataStore.remove(forIdentifier: id) }
+    }
+
+    /// The most urgent alarm on a boat that isn't open.
+    var alarmElsewhere: (session: Session, notification: BoatNotification)? {
+        sessions.filter { $0.id != openID }
+            .compactMap { session in session.urgent.map { (session, $0) } }
+            .filter { $0.1.level >= .alarm }
+            .max { $0.1.level < $1.1.level }
+    }
+}
+
+extension Session {
+    /// The most urgent notification nobody has acknowledged.
+    var urgent: BoatNotification? { notifications.first { !$0.isAcknowledged } }
+}
