@@ -84,21 +84,26 @@ test('adds a user, changes them and removes them, but never the only admin', asy
 })
 
 test.describe('access requests', () => {
+  /** Starts the ID of everyone and everything that asks here, so only they are cleaned up. */
+  const ASKING = 'asking-'
+
   // Others count what is waiting on the same server, and none should be left with access.
   test.afterEach(async ({ page }) => {
     const security = '/skServer/security'
-    const read = async (what: string) => (await page.request.get(`${security}/${what}`)).json()
-    for (const { accessIdentifier } of await read('access/requests'))
-      await page.request.put(`${security}/access/requests/${accessIdentifier}/denied`, { data: {} })
-    for (const { clientId } of await read('devices')) await page.request.delete(`${security}/devices/${clientId}`)
-    for (const { userId } of await read('users'))
-      if (userId.startsWith('deckhand-')) await page.request.delete(`${security}/users/${userId}`)
+    const idsOf = async (what: string, key: string): Promise<string[]> => {
+      const all: Record<string, string>[] = await (await page.request.get(`${security}/${what}`)).json()
+      return all.map((one) => String(one[key])).filter((id) => id.startsWith(ASKING))
+    }
+    for (const id of await idsOf('access/requests', 'accessIdentifier'))
+      await page.request.put(`${security}/access/requests/${id}/denied`, { data: {} })
+    for (const id of await idsOf('devices', 'clientId')) await page.request.delete(`${security}/devices/${id}`)
+    for (const id of await idsOf('users', 'userId')) await page.request.delete(`${security}/users/${id}`)
   })
 
   test('approves a device that asks, from Notifications', async ({ page, playwright }) => {
     // A device asks without being signed in.
     const device = await playwright.request.newContext({ baseURL: SERVER_URL })
-    const clientId = `test-${Date.now()}`
+    const clientId = `${ASKING}${Date.now()}`
     const asked = await device.post('/signalk/v1/access/requests', {
       data: { clientId, description: 'Helm display' }
     })
@@ -124,7 +129,7 @@ test.describe('access requests', () => {
     const id = Date.now()
     for (const description of ['Bridge tablet', 'Unknown phone']) {
       const asked = await device.post('/signalk/v1/access/requests', {
-        data: { clientId: `${description.replace(' ', '-')}-${id}`, description, permissions: 'readwrite' }
+        data: { clientId: `${ASKING}${description.replace(' ', '-')}-${id}`, description, permissions: 'readwrite' }
       })
       expect(asked.status()).toBe(202)
     }
@@ -152,7 +157,7 @@ test.describe('access requests', () => {
 
   test('gives an account to a person who asks', async ({ page, playwright }) => {
     const visitor = await playwright.request.newContext({ baseURL: SERVER_URL })
-    const userId = `deckhand-${Date.now()}`
+    const userId = `${ASKING}${Date.now()}`
     const asked = await visitor.post('/signalk/v1/access/requests', { data: { userId, password: 'a-password' } })
     expect(asked.status()).toBe(202)
 
