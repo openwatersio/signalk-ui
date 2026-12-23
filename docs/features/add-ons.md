@@ -21,7 +21,7 @@ Pages use the full width of the window. Lists go from one column on a phone to s
 
 **A category** lists starter set add-ons first, then others whose catalog category clearly matches, most popular first. It has its own search, which looks only inside that category and offers the whole catalog when it finds nothing. Add-ons with no useful category show up only in search and All add-ons. That's about half of them.
 
-**An add-on its author has given up on** is left out of Popular and Recently updated. Everywhere else it is listed, including among the installed ones, the line under its name says "No longer maintained" instead of what it does. A problem it is reporting takes that line first, and Updates says it after the versions.
+**An add-on its author has given up on** is left out of Popular and Recently updated. Everywhere else it is listed, including among the installed ones, its row carries the same warning mark as an add-on with any other problem, in gray because nobody can act on it, it counts as a problem in the installed list's filter, and its page says it is no longer maintained.
 
 **One add-on** shows its icon, name, short line and Install, then screenshots, the author's description, and a few facts.
 

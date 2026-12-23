@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { CheckForUpdates } from '@/addons/CheckForUpdates'
-import { ChangeMark, AddonList, lineOf } from '@/addons/AddonList'
+import { ChangeMark, AddonList } from '@/addons/AddonList'
 import { hasProblem, type Addon } from '@/addons/model'
 import { createSearch } from '@/addons/search'
 import { useAddons } from '@/addons/useAddons'
@@ -125,7 +125,7 @@ function statusLine(e: Addon) {
   const status = e.installed?.status
   if (e.installed?.cantRun) return <span className="text-destructive">WebAssembly is turned off</span>
   if (status?.type === 'error') return <span className="text-destructive">{status.message}</span>
-  return lineOf(e)
+  return e.line
 }
 
 function onOff(e: Addon) {

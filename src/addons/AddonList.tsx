@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
 import { cn } from 'cn'
+import { TriangleAlert } from 'lucide-react'
 import { Card, Row } from '@/components/Card'
 import { Spinner } from '@/components/Message'
-import type { Change, Addon } from './model'
+import { hasProblem, needsAttention, type Change, type Addon } from './model'
 import { AddonIcon } from './AddonIcon'
 
 // One card of rows on a phone, then as many columns of cards as fit.
@@ -20,7 +21,7 @@ const CELL = '@2xl:rounded-card @2xl:bg-card @2xl:shadow-card @2xl:not-last:afte
 interface AddonListProps {
   addons: Addon[]
   short?: boolean
-  /** The line under each name. Defaults to what the add-on does, or that nobody looks after it. */
+  /** The line under each name. Defaults to what the add-on does. */
   line?: (addon: Addon) => ReactNode
   /** Marks at the end of each row. Defaults to "Installed" and anything in progress. */
   end?: (addon: Addon) => ReactNode
@@ -28,21 +29,24 @@ interface AddonListProps {
   action?: (addon: Addon) => ReactNode
 }
 
-export function AddonList({ addons, short, line = lineOf, end = installState, action }: AddonListProps) {
+export function AddonList({ addons, short, line = (e) => e.line, end = installState, action }: AddonListProps) {
   return (
     <Card className={cn(LAYOUT, short && SHORT)}>
-      {addons.map((e) => (
-        <Row
-          key={e.id}
-          to={addressOf(e)}
-          media={<AddonIcon addon={e} />}
-          title={e.name}
-          line={line(e)}
-          end={end(e)}
-          action={action?.(e)}
-          className={CELL}
-        />
-      ))}
+      {addons.map((e) => {
+        const mark = end(e)
+        return (
+          <Row
+            key={e.id}
+            to={addressOf(e)}
+            media={<AddonIcon addon={e} />}
+            title={e.name}
+            line={line(e)}
+            end={withProblem(e, mark)}
+            action={action?.(e)}
+            className={CELL}
+          />
+        )
+      })}
     </Card>
   )
 }
@@ -54,10 +58,25 @@ export const addressOf = (e: Pick<Addon, 'id'>, page?: 'about' | 'log' | 'versio
 export const versionsOf = ({ installed }: Addon) =>
   installed && (installed.update ? `${installed.version} to ${installed.update}` : installed.version)
 
-export const UNMAINTAINED = 'No longer maintained'
+/** One mark for anything wrong with an add-on. Its page says what. Color is kept for what someone can act on. */
+const Problem = ({ addon }: { addon: Addon }) => (
+  <TriangleAlert
+    role="img"
+    aria-label="Has a problem"
+    className={cn('size-4', needsAttention(addon) && 'text-destructive')}
+  />
+)
 
-/** Being given up on matters more than what an add-on does, to anyone about to install or keep it. */
-export const lineOf = (e: Addon) => (e.deprecated ? UNMAINTAINED : e.line)
+/** The end of a row, led by the mark when something is wrong with the add-on. */
+export const withProblem = (e: Addon, mark: ReactNode) =>
+  hasProblem(e) ? (
+    <>
+      <Problem addon={e} />
+      {mark}
+    </>
+  ) : (
+    mark
+  )
 
 function installState(e: Addon) {
   if (e.change) return <ChangeMark change={e.change} />

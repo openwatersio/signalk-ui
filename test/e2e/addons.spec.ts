@@ -571,9 +571,9 @@ test('says which add-ons are no longer maintained, and searches inside a categor
   })
   await page.goto('#/addons/add/category/2')
   const row = (name: string) => page.getByRole('link', { name })
-  await expect(row('Given Up On')).toContainText('No longer maintained')
+  await expect(row('Given Up On').getByLabel('Has a problem')).toBeVisible()
   await expect(row('Looked After')).toBeVisible()
-  await expect(row('Looked After')).not.toContainText('No longer maintained')
+  await expect(row('Looked After').getByLabel('Has a problem')).toBeHidden()
 
   await page.getByLabel('Search AIS and radar').fill('given')
   await expect(row('Given Up On')).toBeVisible()
@@ -589,8 +589,12 @@ test('says which add-ons are no longer maintained, and searches inside a categor
 
   // One that is already installed says both, in the catalog and in the list people manage theirs from.
   await page.goto('#/addons/add?q=udp+nmea0183+sender')
-  await expect(row('UDP NMEA0183 Sender')).toContainText('No longer maintained')
+  await expect(row('UDP NMEA0183 Sender').getByLabel('Has a problem')).toBeVisible()
   await expect(row('UDP NMEA0183 Sender')).toContainText('Installed')
-  await page.goto('#/addons')
-  await expect(row('UDP NMEA0183 Sender')).toContainText('No longer maintained')
+  // It counts as a problem there, but not one to act on, so the mark stays gray.
+  await page.goto('#/addons?show=problems')
+  await expect(row('UDP NMEA0183 Sender').getByLabel('Has a problem')).not.toHaveClass(/text-destructive/)
+  // Its page is where it says what the problem is.
+  await row('UDP NMEA0183 Sender').click()
+  await expect(page.getByText('This add-on is no longer maintained.')).toBeVisible()
 })
