@@ -37,7 +37,7 @@ What we judged them on, most important first, with the comparison in [the resear
 
 ## The page bar
 
-The bar at the top of each page holds Back, the page's actions and a "…" menu for everything less common. Admins also find Restart there, on every page. It stays put while the page scrolls under it, and shows a small title once the large one is gone.
+The bar at the top of each page holds Back, the page's actions and a "…" menu for everything less common. The menu holds only what belongs to that page, and a page with nothing to put in it has no menu. Actions for the whole server or app go in the account menu, and aren't worth a menu on a page just to repeat them. When something needs doing, Notifications offers it. The bar stays put while the page scrolls under it, and shows a small title once the large one is gone.
 
 ## What's different on a boat
 

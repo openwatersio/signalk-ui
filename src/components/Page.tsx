@@ -17,7 +17,7 @@ interface PageProps {
   backGoesUp?: boolean
   /** Buttons for the page's most common things to do. */
   actions?: ReactNode
-  /** The page's own items in the More menu. */
+  /** The items in the More menu, which isn't there without any. A component that renders nothing still counts as one. */
   menu?: ReactNode
   /** Leaves only the actions in the bar, while the page is busy with one thing such as editing. */
   isBusy?: boolean
@@ -27,7 +27,7 @@ interface PageProps {
 }
 
 /**
- * The frame of every page. The bar at the top always stays: Back, actions and the More menu, or the actions alone while
+ * The frame of every page. The bar at the top always stays: Back, actions and any More menu, or the actions alone while
  * the page is busy. The large title scrolls away with the page, and then the bar shows a small one. Children can use
  * container queries such as `@3xl:`.
  */
@@ -39,7 +39,7 @@ export function Page({ title, heading, aside, back, backGoesUp, actions, menu, i
     <div className={cn('@container px-4 md:px-8', fill ? 'flex h-full flex-col' : 'pb-8')}>
       <div
         ref={bar}
-        className="page-bar sticky top-0 z-20 -mx-4 flex items-center gap-3 px-4 pt-4 pb-1 md:-mx-8 md:px-8"
+        className="page-bar sticky top-0 z-20 -mx-4 flex min-h-16 items-center gap-3 px-4 pt-4 pb-1 md:-mx-8 md:px-8"
       >
         {back && <BackButton to={back} up={backGoesUp} />}
         <div

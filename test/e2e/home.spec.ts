@@ -58,6 +58,23 @@ test('keeps Settings, notifications and the account in the menu, at every size',
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
 })
 
+test('restarting is in the account menu, not in each page’s', async ({ page }) => {
+  await page.goto('./')
+  await page.getByRole('button', { name: 'More' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Edit Home' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Restart Signal K' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Account' }).click()
+  await page.getByRole('menuitem', { name: 'Restart Signal K' }).click()
+  await expect(page.getByRole('alertdialog', { name: 'Restart Signal K?' })).toBeVisible()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+
+  // A page with nothing of its own to offer has no menu.
+  await page.goto('#/settings')
+  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'More' })).toHaveCount(0)
+})
+
 test('says so when an app isn’t there', async ({ page }) => {
   await page.goto('#/apps/not-installed')
   await expect(page.getByText('This app isn’t here')).toBeVisible()
@@ -103,6 +120,9 @@ test.describe('for people who aren’t admins', () => {
     await crew.getByRole('link', { name: 'Home' }).click()
     await crew.getByRole('button', { name: 'More' }).click()
     await expect(crew.getByRole('menuitem', { name: 'Edit Home' })).toBeVisible()
+    await crew.keyboard.press('Escape')
+    await crew.getByRole('button', { name: 'Account' }).click()
+    await expect(crew.getByRole('menuitem', { name: 'Preferences' })).toBeVisible()
     await expect(crew.getByRole('menuitem', { name: 'Restart Signal K' })).toHaveCount(0)
     await crew.keyboard.press('Escape')
 

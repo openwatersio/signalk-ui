@@ -54,7 +54,6 @@ for (const [name, address] of Object.entries(PAGES)) {
     page.on('pageerror', (error) => problems.push(error.message))
     await page.goto(address)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'More' })).toBeVisible()
     await expect(
       page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: NOTIFICATIONS })
     ).toBeVisible()

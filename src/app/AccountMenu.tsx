@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { cn } from 'cn'
-import { CircleHelp, LogIn, LogOut, MonitorCog, SlidersHorizontal, User } from 'lucide-react'
+import { CircleHelp, LogIn, LogOut, MonitorCog, RotateCw, SlidersHorizontal, User } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
 import { Confirm } from '@/components/Confirm'
 import { hasUnsaved } from '@/components/LeaveGuard'
@@ -15,12 +15,14 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useIsAdmin, useLogin, useSignOut } from '@/server/queries'
 import { menuIcon, menuItem, SETTINGS, useIsBeside } from './navigation'
+import { useRestart } from './Restart'
 
 /** Who is signed in, in the main menu. Its menu opens beside the main menu, or above it on a phone. */
 export function AccountMenu({ isWide }: { isWide: boolean }) {
   const { data: login } = useLogin()
   const signOut = useSignOut()
   const isAdmin = useIsAdmin()
+  const { ask } = useRestart()
   const isBeside = useIsBeside()
   const [isAsking, setIsAsking] = useState(false)
   // A phone has no room for Settings in the bar, so it is in this menu there and this is where it shows as current.
@@ -58,6 +60,11 @@ export function AccountMenu({ isWide }: { isWide: boolean }) {
           {isAdmin && (
             <DropdownMenuItem render={<a href="/admin/" />}>
               <MonitorCog /> Standard admin UI
+            </DropdownMenuItem>
+          )}
+          {isAdmin && (
+            <DropdownMenuItem onClick={ask}>
+              <RotateCw /> Restart Signal K
             </DropdownMenuItem>
           )}
           {canSignIn && (
