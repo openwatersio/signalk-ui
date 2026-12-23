@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Download, Trash2 } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { Card, Row } from '@/components/Card'
 import { Confirm } from '@/components/Confirm'
+import { Field } from '@/components/Field'
 import { LeaveGuard } from '@/components/LeaveGuard'
 import { Loaded, Loading, Message } from '@/components/Message'
 import { Page, Section } from '@/components/Page'
@@ -389,23 +390,16 @@ function Fields({
   definitions?: Record<string, UnitDefinition>
   note: string
 }) {
-  const nameId = useId()
   return (
     <>
       {onName && (
         <Section>
           <Card>
-            <div className="flex flex-col gap-2 px-4 py-3">
-              <label htmlFor={nameId} className="text-sm font-medium">
-                Name
-              </label>
-              <Input
-                id={nameId}
-                value={name}
-                aria-invalid={!!problem}
-                onChange={(event) => onName(event.target.value)}
-              />
-            </div>
+            <Field label="Name">
+              {(id) => (
+                <Input id={id} value={name} aria-invalid={!!problem} onChange={(event) => onName(event.target.value)} />
+              )}
+            </Field>
           </Card>
         </Section>
       )}
@@ -426,6 +420,12 @@ function Fields({
   )
 }
 
+/**
+ * The symbol at the end of a unit's label, such as "rpm" in "revolutions per minute (rpm)". One with a hyphen is the
+ * unit's ID, such as "duration-verbose", which says less than the label.
+ */
+const symbolIn = (label: string) => /\(([^()-]+)\)$/.exec(label)?.[1] ?? label
+
 /** Decimal places shown as an example, which reads more plainly than a count. */
 const EXAMPLES = ['12', '12.3', '12.34', '12.345']
 
@@ -444,12 +444,13 @@ function UnitRow({
   // A format other than decimal places, such as a time layout, stays as it is.
   const hasDecimals = !preference.displayFormat || DECIMALS.includes(preference.displayFormat)
   return (
-    <div className="relative flex flex-col gap-2 px-4 py-3 not-last:after:absolute not-last:after:right-0 not-last:after:bottom-0 not-last:after:left-4 not-last:after:h-px not-last:after:bg-border @lg:flex-row @lg:items-center">
+    <div className="relative flex flex-col gap-2 px-4 py-3 not-last:after:absolute not-last:after:right-0 not-last:after:bottom-0 not-last:after:left-4 not-last:after:h-px not-last:after:bg-border @xl:flex-row @xl:items-center">
       <span className="min-w-0 flex-1 text-base leading-snug font-medium">{label}</span>
       <div className="flex gap-2">
         <Choice
           label={`${label} unit`}
-          className="w-full @lg:w-56"
+          className="min-w-0 flex-1 @xl:w-72 @xl:flex-none"
+          shorten={symbolIn}
           value={preference.targetUnit ?? ''}
           options={unitChoices(preference.baseUnit!, definitions, preference.targetUnit)}
           onChange={(targetUnit) => onChange({ targetUnit })}
@@ -457,9 +458,12 @@ function UnitRow({
         {hasDecimals && (
           <Choice
             label={`${label} decimal places`}
-            className="w-28 flex-none"
+            className="w-32 flex-none"
             value={preference.displayFormat ?? ''}
-            options={[['', 'Any'], ...DECIMALS.map((format, places): [string, string] => [format, EXAMPLES[places]!])]}
+            options={[
+              ['', 'Automatic'],
+              ...DECIMALS.map((format, places): [string, string] => [format, EXAMPLES[places]!])
+            ]}
             onChange={(displayFormat) => onChange({ displayFormat: displayFormat || undefined })}
           />
         )}
@@ -473,18 +477,32 @@ function Choice({
   value,
   options,
   className,
+  shorten,
   onChange
 }: {
   label: string
   value: string
   options: [string, string][]
   className?: string
+  /** Says the chosen option in fewer characters, for a screen without room for all of it. */
+  shorten?: (text: string) => string
   onChange: (next: string) => void
 }) {
   return (
     <Select items={Object.fromEntries(options)} value={value} onValueChange={(next) => onChange(next ?? '')}>
       <SelectTrigger aria-label={label} className={className}>
-        <SelectValue />
+        <SelectValue className="block! truncate">
+          {(chosen: string) => {
+            const text = options.find(([option]) => option === chosen)?.[1] ?? chosen
+            if (!shorten) return text
+            return (
+              <>
+                <span className="@xl:hidden">{shorten(text)}</span>
+                <span className="hidden @xl:inline">{text}</span>
+              </>
+            )
+          }}
+        </SelectValue>
       </SelectTrigger>
       <SelectContent>
         {options.map(([option, text]) => (
