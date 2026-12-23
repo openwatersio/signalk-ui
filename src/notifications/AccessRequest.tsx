@@ -14,13 +14,16 @@ const EXPIRES = EXPIRATIONS.map((e): [string, string] => [
   e.const === 'NEVER' ? 'Never expires' : `Expires ${e.title.toLowerCase()}`
 ])
 
-const isPerson = (r: AccessRequest) => !!r.clientRequest?.accessRequest?.userId
+export const isPerson = (r: AccessRequest) => !!r.clientRequest?.accessRequest?.userId
 
-/** Who or what is asking. */
-const requesterName = (r: AccessRequest) => (!isPerson(r) && r.accessDescription?.trim()) || r.accessIdentifier
+/** Who or what is asking. A device can describe itself with anything, and the server passes it on unchecked. */
+function requesterName(r: AccessRequest) {
+  const said: unknown = r.accessDescription
+  return (!isPerson(r) && typeof said === 'string' && said.trim()) || r.accessIdentifier
+}
 
 /** What a request is for, in a few words. */
-const requestTitle = (r: AccessRequest) => `${requesterName(r)} wants ${isPerson(r) ? 'an account' : 'access'}`
+export const requestTitle = (r: AccessRequest) => `${requesterName(r)} wants ${isPerson(r) ? 'an account' : 'access'}`
 
 /** Everyone and everything asking for access. Only an admin can ask the server, and only with security on. */
 export function useAccessRequests() {
@@ -28,7 +31,7 @@ export function useAccessRequests() {
   const { data, error, isLoading, refetch } = useQuery({ ...queries.accessRequests, enabled: isOn })
   // Told apart from having none, since nowhere else shows them.
   const failed = isOn && !data && error ? { why: error.message, retry: refetch } : undefined
-  return { requests: data ?? [], isLoading, failed }
+  return { requests: data ?? [], isLoading, failed, isKnown: !isOn || !!data }
 }
 
 /** One request in the list: who is asking, what to allow, and the answer. */
