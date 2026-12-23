@@ -40,7 +40,7 @@ SIGNALK_TEST_SERVERS=http://localhost:3710,http://localhost:3720 swift test --pa
 TEST_RUNNER_SIGNALK_TEST_SERVERS=http://localhost:3710,http://localhost:3720 xcodebuild test -project SignalK.xcodeproj -scheme SignalK -destination 'platform=iOS Simulator,name=iPhone 18 Pro'
 ```
 
-To run one test, add `--filter SessionTests` to `swift test`, or `-only-testing:SignalKUITests/AppTests/testTwoBoats` to `xcodebuild test`.
+To run one test, add `--filter SessionTests/signsInAndReadsTheBoat` to the `swift test` above, with its servers, or `-only-testing:SignalKUITests/AppTests/testTwoBoats` to `xcodebuild test`.
 
 When an app test fails, look at what happened before changing anything. Add `-resultBundlePath /tmp/SignalK.xcresult` to the command. A failed CI run has the same file as `ios-test-results`. These save its screenshots, recordings and system log:
 

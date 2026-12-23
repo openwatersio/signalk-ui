@@ -11,9 +11,9 @@ permissions:
   contents: read
 
 jobs:
-  # A pull request that changes only the native apps or the docs skips the slow web tests. Pushes to main always run everything.
+  # A pull request that changes only the native apps, their tools or the docs skips the plugin CI. Pushes to main always run everything.
   changes:
-    name: Check what changed
+    name: Can it affect the plugin?
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -27,7 +27,10 @@ jobs:
           persist-credentials: false
 
       - id: changed
-        run: echo "web=$(git diff --name-only HEAD^1 HEAD | scripts/affects-web.sh)" | tee -a "$GITHUB_OUTPUT"
+        # Without --no-renames, a file moved out of src would only show up where it went.
+        run: |
+          files=$(git diff --name-only --no-renames HEAD^1 HEAD)
+          echo "web=$(scripts/affects-web.sh <<< "$files")" | tee -a "$GITHUB_OUTPUT"
 
   plugin-ci:
     needs: changes

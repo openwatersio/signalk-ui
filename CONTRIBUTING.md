@@ -51,7 +51,7 @@ npm run dev      # this UI with live reload, at http://localhost:5173/ui/
 
 Run the last two in separate terminals, and sign in as `admin` with the password `admin`. The first `npm run server` installs the latest Signal K server into `.signalk/`.
 
-Each worktree needs its own `npm install`. To read the server's source, download the version you need instead of looking for a copy: `npm pack signalk-server@2.38.2` puts it in the current folder as a `.tgz` file.
+Each worktree needs its own `npm install`. To read the server's source, download the version you need instead of looking for a copy: `npm pack signalk-server@2.38.2` puts it in the current folder as a `.tgz` file. Before relying on one of the server's defaults, check its [main branch](https://github.com/SignalK/signalk-server) too, where it may have changed since.
 
 To work against another Signal K server, skip `npm run server`, copy [.env.example](.env.example) to `.env.local` and set `SIGNALK_URL`. Anything you install or change in the UI then happens on that server.
 
@@ -69,7 +69,7 @@ To work against another Signal K server, skip `npm run server`, copy [.env.examp
 | `npm run build`                         | Builds the UI into `dist/`, which is what the plugin serves                                                                                                                              |
 | `npm run server -- --no-security`       | Runs the local server with security off                                                                                                                                                  |
 
-Name a browser test file in full, with `.spec.ts`. The name is matched against the whole path, so in a folder called `addons-page` the word `addons` runs every test.
+Name a browser test file in full, with `.spec.ts`. The name is matched against the whole path, so in a folder called `addons-page` the word `addons` runs every test. When a test fails now and then, run it alone with `--repeat-each=12` before calling it random: a real bug often shows up that way.
 
 The browser tests run in parallel, and each worker has a Signal K server of its own that keeps its state from one test to the next. Any other test may run before or after a test on the same server, so a test can't rely on what another left behind, and puts back a change that another could trip over. To use fewer workers on a busy machine, run `npm run test:e2e -- --workers=2`. The servers' logs are in `test-results/`.
 
@@ -77,7 +77,7 @@ Each checkout runs the browser tests on its own ports, so test runs in different
 
 ## Checks
 
-CI runs `npm run check`, `npm test`, `npm run build` and `npm pack --dry-run` in one job, and `npm run test:e2e` in another. The [native apps' tests](.github/workflows/native.yml) run when a change can affect them. It also checks that `package-lock.json` matches `package.json` and only names packages from npm, that workflow actions match their lockfile, and runs Signal K's shared [plugin CI](.github/workflows/plugin-ci.yml), which installs, builds and tests the plugin on Linux x64 and arm64. A pull request that changes only the native apps or the docs skips the browser tests and the plugin CI. [affects-web.sh](scripts/affects-web.sh) decides. Everything for the web UI runs on every push to `main`.
+CI runs `npm run check`, `npm test`, `npm run build` and `npm pack --dry-run` in one job, and `npm run test:e2e` in another. The [native apps' tests](.github/workflows/native.yml) run when a change can affect them. It also checks that `package-lock.json` matches `package.json` and only names packages from npm, that workflow actions match their lockfile, and runs Signal K's shared [plugin CI](.github/workflows/plugin-ci.yml), which installs, builds and tests the plugin on Linux x64 and arm64. A pull request that changes only the native apps, their tools or the docs skips the browser tests and the plugin CI. [affects-web.sh](scripts/affects-web.sh) decides. Everything for the web UI runs on every push to `main`.
 
 ## Previews
 
@@ -88,7 +88,7 @@ Every push to `main`, and every pull request from a branch of this repository, i
 While you work, run only the tests for what you are changing. Before the last review, run everything once for the side you changed, and say in the description what ran:
 
 - **The web UI or the plugin:** `npm run check`, `npm test` and `npm run test:e2e`.
-- **A native app:** the tests in its README, for [iOS](ios/README.md) or [Android](android/README.md). A change to files that both sides use, such as [design](design) or [test/contract](test/contract), needs both.
+- **A native app:** the tests in its README, for [iOS](ios/README.md) or [Android](android/README.md). Moving an app to newer shared files with `node scripts/native.mjs pin` changes that app too.
 
 A web change doesn't need the native tests, and a native change doesn't need the browser tests.
 
