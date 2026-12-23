@@ -13,6 +13,19 @@ enum Live {
     static let nowhere = "http://127.0.0.1:9"
 }
 
+@Suite struct SavedServerTests {
+    @Test func reachesAHostOneWay() {
+        var server = SavedServer(
+            name: "Boat", arrival: Arrival(address: "https://signalk.local:3443", vessel: "vessels.a"), certificate: "abc")
+        server.signedInAt = ["https://signalk.local:3443"]
+        server.add("https://boat.example.com")
+        #expect(server.addresses == ["https://boat.example.com", "https://signalk.local:3443"])
+        server.add("http://signalk.local:3000")
+        #expect(server.addresses == ["http://signalk.local:3000", "https://boat.example.com"])
+        #expect(server.certificates.isEmpty && server.signedInAt.isEmpty)
+    }
+}
+
 @Suite(.enabled(if: Live.addresses.count == 2)) struct ReachTests {
     @Test func namesTheBoatBeforeSigningIn() async throws {
         let arrival = try await reach([Live.nowhere, Live.addresses[0]])

@@ -18,7 +18,7 @@ struct AccountView: View {
                         Button("Sign out", role: .destructive) { isSigningOut = true }
                             .confirm(
                                 "Sign out of \(session.server.name)?", isPresented: $isSigningOut,
-                                message: "The boat stays in your list.", action: "Sign out") { servers.signOut(session) }
+                                message: "The boat stays in your list.", action: "Sign out") { session.signOut() }
                     } else if session.access?.canSignIn == true {
                         Button("Sign in") { isSigningIn = true }
                     }

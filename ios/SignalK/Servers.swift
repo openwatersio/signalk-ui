@@ -36,7 +36,12 @@ final class Servers {
     var open: Session? { sessions.first { $0.id == openID } }
 
     private func session(_ server: SavedServer) -> Session {
-        Session(server, secrets: secrets) { [weak self] _ in self?.save() }
+        let id = server.id
+        return Session(server, secrets: secrets) { [weak self] _ in
+            self?.save()
+        } onSignOut: {
+            Task { await WebAppPage.forgetSignIn(id) }
+        }
     }
 
     private func save() {
@@ -86,12 +91,6 @@ final class Servers {
         open(added, at: .home)
         added.start()
         return added
-    }
-
-    func signOut(_ session: Session) {
-        session.signOut()
-        let id = session.id
-        Task { await WebAppPage.forgetSignIn(id) }
     }
 
     /// Forgets a server, with its sign-in and whatever its web apps kept here.

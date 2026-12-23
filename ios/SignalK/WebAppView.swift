@@ -110,10 +110,12 @@ final class WebAppPage: NSObject {
         view?.load(URLRequest(url: url))
     }
 
-    /// Takes out every cookie, since a web app can keep a sign-in of its own. Their settings stay, as in a browser.
+    /// Takes out what the last person's web apps had fetched, and every cookie, since an app can keep a sign-in of its
+    /// own. Settings an app saved stay, as in a browser.
     static func forgetSignIn(_ server: UUID) async {
         let store = WKWebsiteDataStore(forIdentifier: server)
-        await store.removeData(ofTypes: [WKWebsiteDataTypeCookies], modifiedSince: .distantPast)
+        let settings: Set = [WKWebsiteDataTypeLocalStorage, WKWebsiteDataTypeIndexedDBDatabases]
+        await store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes().subtracting(settings), modifiedSince: .distantPast)
     }
 
     private func close() {

@@ -53,6 +53,7 @@ public final class Session: Identifiable {
 
     @ObservationIgnored private let secrets: any Secrets
     @ObservationIgnored private let onChange: (SavedServer) -> Void
+    @ObservationIgnored private let onSignOut: () -> Void
     @ObservationIgnored private var running: Task<Void, Never>?
     @ObservationIgnored private var asking: Task<Void, Never>?
     @ObservationIgnored private var socket: URLSessionWebSocketTask?
@@ -69,11 +70,16 @@ public final class Session: Identifiable {
     private static let redrawEvery = Duration.milliseconds(500)
     private static let selfContext = "vessels.self"
 
-    public init(_ server: SavedServer, secrets: any Secrets, onChange: @escaping (SavedServer) -> Void = { _ in }) {
+    /// - Parameter onSignOut: What else has to forget the sign-in, whether someone signed out or the server refused it.
+    public init(
+        _ server: SavedServer, secrets: any Secrets, onChange: @escaping (SavedServer) -> Void = { _ in },
+        onSignOut: @escaping () -> Void = {}
+    ) {
         id = server.id
         self.server = server
         self.secrets = secrets
         self.onChange = onChange
+        self.onSignOut = onSignOut
     }
 
     /// The token for where the boat is now, if someone has signed in there. Web apps sign in the same way.
@@ -146,10 +152,8 @@ public final class Session: Identifiable {
             self.access = access
             // The server answers as if to a stranger when it doesn't know the token.
             if token != nil, !access.isOpen, !access.isSignedIn {
-                secrets.setToken(nil, for: id)
-                server.signedInAt = []
+                forgetSignIn()
                 isSignedOut = true
-                forgetBoat()
                 // A boat anyone may look at still shows that much, without the token.
                 if access.canRead { return true }
             }
@@ -401,9 +405,9 @@ public final class Session: Identifiable {
     // MARK: - Signing in
 
     /// The boat, checked again just before it is told anything.
-    private func confirmed() async throws -> Connection {
+    private func confirmed(at address: String? = nil) async throws -> Connection {
         do {
-            let found = try await reach(server.addresses, vessel: server.vessel, certificates: server.certificates)
+            let found = try await reach(address.map { [$0] } ?? server.addresses, vessel: server.vessel, certificates: server.certificates)
             return Connection(address: found.address, certificate: server.certificates[found.address])
         } catch .otherBoat {
             throw ServerError(status: nil, message: "Another boat answered at this address, so your sign-in wasn’t sent.")
@@ -433,12 +437,17 @@ public final class Session: Identifiable {
     }
 
     public func signOut() {
-        secrets.setToken(nil, for: id)
-        server.signedInAt = []
+        forgetSignIn()
         access = nil
         isSignedOut = false
-        forgetBoat()
         restart()
+    }
+
+    private func forgetSignIn() {
+        secrets.setToken(nil, for: id)
+        server.signedInAt = []
+        forgetBoat()
+        onSignOut()
     }
 
     /// Asks an admin to let this device in, with no password.
@@ -448,11 +457,12 @@ public final class Session: Identifiable {
         refusal = nil
         // A new ID each time: the server refuses a second request from one it is still thinking about.
         let body = JSON.object(["clientId": .string(UUID().uuidString.lowercased()), "description": .string(device), "permissions": "readwrite"])
-        let answer = try await confirmed().json("/signalk/v1/access/requests", method: "POST", body: body)
+        let link = try await confirmed()
+        let answer = try await link.json("/signalk/v1/access/requests", method: "POST", body: body)
         guard let href = answer["href"]?.string, href.hasPrefix("/") else {
             throw ServerError(status: nil, message: "The server didn’t take the request.")
         }
-        server.asked = AskedAccess(href: href, device: device)
+        server.asked = AskedAccess(address: link.address, href: href, device: device)
         followRequest()
     }
 
@@ -468,7 +478,7 @@ public final class Session: Identifiable {
         asking = Task {
             while !Task.isCancelled {
                 do {
-                    let link = try await confirmed()
+                    let link = try await confirmed(at: asked.address)
                     let answer = try await link.json(asked.href)
                     if Task.isCancelled { return }
                     if answer["state"]?.string == "COMPLETED" {
