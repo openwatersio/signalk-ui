@@ -27,22 +27,29 @@ class DeviceStore(context: Context) : ServerStore {
     private val servers = context.getSharedPreferences("servers", Context.MODE_PRIVATE)
     private val tokens = context.getSharedPreferences("tokens", Context.MODE_PRIVATE)
 
+    /** The tokens in [tokens], so one that hasn't changed isn't at risk from a phone that can't encrypt just then. */
+    private var kept = emptyMap<String, Map<String, String>>()
+
     override fun load(): List<SavedServer> = try {
         Json.parseToJsonElement(servers.getString("all", "[]")!!).array.mapNotNull { json ->
             SavedServer.from(json, json["id"].string?.let { tokens.getString(it, null) }?.let(vault::open).orEmpty())
-        }
+        }.also { kept = tokensOf(it) }
     } catch (_: SerializationException) {
         emptyList()
     }
 
     override fun save(servers: List<SavedServer>) {
         this.servers.edit { putString("all", JsonArray(servers.map { it.json }).toString()) }
+        val new = tokensOf(servers)
         tokens.edit {
-            clear()
-            for (server in servers) if (server.signIns.isNotEmpty())
-                vault.seal(server.signIns.mapValues { it.value.token })?.let { putString(server.id, it) }
+            for (id in tokens.all.keys - new.keys) remove(id)
+            for ((id, those) in new) if (kept[id] != those) putString(id, vault.seal(those))
         }
+        kept = new
     }
+
+    private fun tokensOf(servers: List<SavedServer>) =
+        servers.filter { it.signIns.isNotEmpty() }.associate { server -> server.id to server.signIns.mapValues { it.value.token } }
 
     override var openId: String?
         get() = servers.getString("open", null)

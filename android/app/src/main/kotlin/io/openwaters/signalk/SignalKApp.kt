@@ -41,7 +41,7 @@ class SignalKApp : Application() {
         CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
             servers.all.collectLatest { all ->
                 all.map { session -> session.signOuts.map { session to it } }.merge()
-                    .collect { (session, how) -> clearWebApps(this@SignalKApp, session, andSaved = how == SignOut.CHOSEN) }
+                    .collect { (session, how) -> clearWebApps(this@SignalKApp, session, andSaved = how != SignOut.REFUSED) }
             }
         }
         alerts = Alerts(this, onChange = ::run)

@@ -31,7 +31,7 @@ data class BoatApp(
                 open = if (JsonPrimitive("signalk-webapp") in app["keywords"].array) "/$id/"
                 else "/admin/#/e/${id.replace(Regex("[-@/]"), "_")}",
             )
-        }.sortedWith(compareBy(nameOrder) { it.name })
+        }.sortedBy { plain(it.name) }
 
         /** The ones whose name has every word of [search], in any order and without minding capitals or accents. */
         fun matching(apps: List<BoatApp>, search: String): List<BoatApp> {
@@ -56,7 +56,7 @@ data class BoatApp(
             val pages = own["pages"] as? JsonArray ?: boat["pages"] as? JsonArray ?: return installed
             val first = pages.firstOrNull { it["items"] is JsonArray } ?: return emptyList()
             // An ID belongs to the first thing that has it, whatever its kind.
-            return first["items"].array.filter { it["id"].string != null }.distinctBy { it["id"].string }
+            return first["items"].array.filter { it["id"].string != null && "type" in it.fields }.distinctBy { it["id"].string }
                 .filter { it["type"].string == "app" }.mapNotNull { item -> installed.find { it.id == item["id"].string } }
         }
     }

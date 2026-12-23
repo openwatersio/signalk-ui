@@ -87,7 +87,12 @@ data class SessionState(
 }
 
 /** How a sign-in ended. */
-enum class SignOut { CHOSEN, REFUSED }
+enum class SignOut {
+    CHOSEN,
+    REFUSED,
+    /** Someone trusted another certificate at an address, so another server may be there, and could read all that was kept for it. */
+    REPLACED,
+}
 
 /** Your own boat's data, while something reads it. */
 data class DataState(val data: BoatData = BoatData(), val isLoading: Boolean = true, val error: String? = null)
@@ -538,9 +543,11 @@ class Session(
 
     /** What its web apps fetched with a sign-in goes along with the sign-in. */
     private fun change(how: (SavedServer) -> SavedServer) {
-        val before = _saved.value.signIns.keys
+        val before = _saved.value
         save(how)
-        if (!_saved.value.signIns.keys.containsAll(before)) _signOuts.tryEmit(SignOut.REFUSED)
+        val after = _saved.value
+        if (before.addresses.any { it in after.addresses && before.certificates[it] != after.certificates[it] }) _signOuts.tryEmit(SignOut.REPLACED)
+        else if (!after.signIns.keys.containsAll(before.signIns.keys)) _signOuts.tryEmit(SignOut.REFUSED)
         restartLater()
     }
 

@@ -126,7 +126,10 @@ class ServersTest {
         val trouble = session.until { it.trouble != null }.trouble as Trouble.Certificate
         assertTrue(trouble.isChanged)
         assertEquals(emptyList<String>(), second.secrets.toList())
+        val told = async { withTimeout(5.seconds) { session.signOuts.first() } }
+        delay(100.milliseconds)
         session.trust(trouble)
+        assertEquals(SignOut.REPLACED, told.await())
         session.until { it.connection == Connection.LOCKED }
         assertEquals(emptyList<String>(), second.secrets.toList())
         assertNull(session.saved.value.tokenFor(first.url))
@@ -137,6 +140,9 @@ class ServersTest {
         val saved = SavedServer("1", "boat", AURORA, signIns.keys.toList(), certificates = mapOf(SECURE to "a"), signIns = signIns)
         assertEquals(signIns, saved.trusting(SECURE, "a").signIns)
         assertEquals(signIns - SECURE, saved.trusting(SECURE, "b").signIns)
+        val asking = saved.copy(request = PendingRequest(SECURE, "/request", "1", "phone"))
+        assertEquals(asking.request, asking.trusting(SECURE, "a").request)
+        assertNull(asking.trusting(SECURE, "b").request)
         // Trusted by adding the address again.
         assertEquals(signIns - SECURE, saved.with(SECURE, "b").signIns)
         // A certificate everyone trusted gave way to a self-made one.

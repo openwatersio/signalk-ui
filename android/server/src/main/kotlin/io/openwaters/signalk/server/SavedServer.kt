@@ -56,9 +56,10 @@ data class SavedServer(
     fun reachedAt(url: String, tried: List<String>) = if (addresses == tried) copy(addresses = listOf(url) + (addresses - url)) else this
 
     /** Whoever holds another certificate than the last can be another server, so someone has to sign in there again. */
-    fun trusting(url: String, certificate: String) = copy(
+    fun trusting(url: String, certificate: String) = if (certificates[url] == certificate) this else copy(
         certificates = certificates + (url to certificate),
-        signIns = if (certificates[url] == certificate) signIns else signIns - url,
+        signIns = signIns - url,
+        request = request?.takeIf { it.url != url },
     )
 
     /** Whether an address would take https away from a host that has it. A bare host is tried without it first, so nobody chose that. */
