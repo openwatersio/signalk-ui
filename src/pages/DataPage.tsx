@@ -471,11 +471,20 @@ function PausedNotice({ at, heldAt = at, name }: { at: number; heldAt?: number; 
     // Solid by day to stand out in sunlight, and only an outline in the dark, where that much light spoils night vision.
     <div className="flex items-center gap-3 rounded-card border border-foreground bg-foreground px-4 py-2.5 text-background dark:bg-card dark:text-foreground">
       <Pause className="size-5 flex-none" />
-      <p className="flex min-w-0 flex-wrap gap-x-3">
+      <p className="flex min-w-0 flex-wrap items-baseline gap-x-3">
         <span role="status" className="font-medium">
           Paused at {clock(at)}
         </span>
-        <span>{[heldAt !== at && `${name} as of ${clock(heldAt)}`, ago(heldAt, now)].filter(Boolean).join(' · ')}</span>
+        {/* A long name is cut off, never the time after it. */}
+        <span className="flex max-w-full text-sm whitespace-pre">
+          {heldAt !== at && (
+            <>
+              <span className="truncate">{name}</span>
+              <span>{` as of ${clock(heldAt)} · `}</span>
+            </>
+          )}
+          <span>{ago(heldAt, now)}</span>
+        </span>
       </p>
     </div>
   )
