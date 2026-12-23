@@ -174,12 +174,16 @@ test('coming back from an app returns to where a turned page was scrolled', asyn
   await expect(tile(page, 'KIP')).toBeVisible()
   const main = page.locator('main')
   await main.evaluate((element) => element.scrollTo({ top: 30 }))
-  await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBe(30)
-  await tile(page, 'KIP').getByRole('link').click()
+  // A click scrolls its target clear of the bar first, so where the page stands is read once the tile is in place.
+  const link = tile(page, 'KIP').getByRole('link')
+  await link.scrollIntoViewIfNeeded()
+  const at = await main.evaluate((element) => element.scrollTop)
+  expect(at).toBeGreaterThan(0)
+  await link.click()
   await expect(page).toHaveURL(/#\/apps\//)
   await page.goBack()
   await expect(tile(page, 'KIP')).toBeVisible()
-  await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBe(30)
+  await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBe(at)
 })
 
 test('an address for a page that is gone shows the first', async ({ page }) => {
