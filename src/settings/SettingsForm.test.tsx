@@ -98,11 +98,13 @@ it('doesn’t name an item after a password', async () => {
     properties: {
       side: { type: 'string', default: 'starboard' },
       login: { type: 'string', format: 'password' },
-      authToken: { type: 'string' }
+      authToken: { type: 'string' },
+      pin: { type: 'string' }
     }
   } as const
-  const antennas = [{ side: 'starboard', login: 'hunter2', authToken: 'abc123' }]
-  show({ properties: { antennas: { type: 'array', title: 'Antennas', items } } }, { antennas })
+  const antennas = [{ side: 'starboard', login: 'hunter2', authToken: 'abc123', pin: '1234', unlisted: 'hunter3' }]
+  const uiSchema = { antennas: { items: { pin: { 'ui:widget': 'password' } } } }
+  show({ properties: { antennas: { type: 'array', title: 'Antennas', items } } }, { antennas }, { uiSchema })
   expect(screen.getByRole('button', { name: 'Item 1' })).toBeTruthy()
   expect(screen.queryByText('hunter2')).toBeNull()
 })

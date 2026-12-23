@@ -53,7 +53,8 @@ const isSecret = (key: string, schema: RJSFSchema, uiSchema?: UiSchema) =>
 
 /**
  * What to call one item of a list: its own name if it has one, or the first text in it. A default says nothing about which
- * item it is, so it isn't used. Nor is a secret, which would show in a heading what its own field hides.
+ * item it is, so it isn't used. Nor is a secret, which would show in a heading what its own field hides,
+ * or other text the schema doesn't list, which might be one.
  */
 export function itemName(value: unknown, index: number, schema: RJSFSchema = {}, uiSchema: UiSchema = {}): string {
   if (value && typeof value === 'object') {
@@ -64,7 +65,9 @@ export function itemName(value: unknown, index: number, schema: RJSFSchema = {},
         asSchema(schema.properties?.[entry[0]]).default !== entry[1] &&
         !isSecret(entry[0], asSchema(schema.properties?.[entry[0]]), uiSchema[entry[0]] as UiSchema | undefined)
     )
-    const named = entries.find(([key]) => /name|title|label/i.test(key)) ?? entries[0]
+    const named =
+      entries.find(([key]) => /name|title|label/i.test(key)) ??
+      entries.find(([key]) => !schema.properties || key in schema.properties)
     if (named) return named[1]
   }
   return `Item ${index + 1}`
