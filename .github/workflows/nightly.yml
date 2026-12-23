@@ -1,0 +1,196 @@
+# Uploads the apps to TestFlight and Google Play's internal testing. See docs/native/releasing.md.
+name: Nightly
+
+on:
+  schedule:
+    - cron: '47 10 * * *'
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Which app to upload, changed or not
+        type: choice
+        options: [both, ios, android]
+        default: both
+
+permissions: {}
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  select:
+    name: Choose what to upload
+    if: github.repository == 'openwatersio/signalk-ui' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      number: ${{ steps.choose.outputs.number }}
+      ios: ${{ steps.choose.outputs.ios }}
+      ios_notes: ${{ steps.choose.outputs.ios_notes }}
+      android: ${{ steps.choose.outputs.android }}
+      android_notes: ${{ steps.choose.outputs.android_notes }}
+    steps:
+      # An old run started again would upload its old commit.
+      - if: github.run_attempt != 1
+        run: echo "::error::Start a new run instead of running this one again." && exit 1
+
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: mise.toml
+
+      - id: choose
+        run: node scripts/release/nightly.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHOSEN: ${{ inputs.app }}
+          NIGHTLY_APPS: ${{ vars.NIGHTLY_APPS }}
+
+  test:
+    name: Test
+    needs: select
+    if: needs.select.outputs.ios == 'true' || needs.select.outputs.android == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/native.yml
+
+  # The next run looks for this job by its name.
+  ios:
+    name: Upload iOS
+    needs: [select, test]
+    if: needs.select.outputs.ios == 'true'
+    runs-on: xcode-27
+    # Apple can take most of an hour to process a build.
+    timeout-minutes: 90
+    environment: testflight
+    permissions:
+      contents: read
+    steps:
+      # An old run started again would upload its old commit.
+      - if: github.run_attempt != 1
+        run: echo "::error::Start a new run instead of running this one again." && exit 1
+
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: mise.toml
+
+      - run: scripts/release/testflight.sh
+        env:
+          NUMBER: ${{ needs.select.outputs.number }}
+          NOTES: ${{ needs.select.outputs.ios_notes }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.ASC_KEY }}
+          SIGNING_P12: ${{ secrets.SIGNING_P12 }}
+          SIGNING_P12_PASSWORD: ${{ secrets.SIGNING_P12_PASSWORD }}
+
+  # Gradle runs every plugin and dependency, so it runs here, where there is no key to read.
+  android-build:
+    name: Build Android
+    needs: [select, test]
+    if: needs.select.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v4.0.4
+        with:
+          packages: platforms;android-37.2 build-tools;37.0.0
+
+      - uses: gradle/actions/setup-gradle@v6.5.0
+
+      - run: ./gradlew :app:bundleRelease -PversionCode="$NUMBER"
+        working-directory: android
+        env:
+          NUMBER: ${{ needs.select.outputs.number }}
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: android-unsigned
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 1
+
+  # The next run looks for this job by its name.
+  android:
+    name: Upload Android
+    needs: [select, android-build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: play
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # An old run started again would upload its old commit.
+      - if: github.run_attempt != 1
+        run: echo "::error::Start a new run instead of running this one again." && exit 1
+
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: mise.toml
+
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: android-unsigned
+          path: ${{ runner.temp }}/bundle
+
+      - name: Sign the bundle
+        run: |
+          for name in UPLOAD_KEYSTORE_BASE64 UPLOAD_KEYSTORE_PASSWORD; do
+            if [ -z "${!name}" ]; then echo "::error::$name is not set. See docs/native/releasing.md."; exit 1; fi
+          done
+          bundle="$RUNNER_TEMP/bundle/app-release.aab"
+          keystore="$RUNNER_TEMP/upload.p12"
+          trap 'rm -f "$keystore"' EXIT
+          base64 --decode <<< "$UPLOAD_KEYSTORE_BASE64" > "$keystore"
+          jarsigner -keystore "$keystore" -storetype PKCS12 -storepass:env UPLOAD_KEYSTORE_PASSWORD \
+            -sigalg SHA256withRSA -digestalg SHA-256 "$bundle" upload > /dev/null
+          # It exits 0 for an unsigned file too.
+          verdict=$(jarsigner -verify "$bundle")
+          grep -q '^jar verified' <<< "$verdict"
+        env:
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+
+      # Google Play takes an app's first bundle only by hand, and this is where to get it.
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: android-signed
+          path: ${{ runner.temp }}/bundle/app-release.aab
+          if-no-files-found: error
+          retention-days: 14
+
+      - run: node scripts/release/play.mjs "$RUNNER_TEMP/bundle/app-release.aab"
+        env:
+          NUMBER: ${{ needs.select.outputs.number }}
+          NOTES: ${{ needs.select.outputs.android_notes }}
+          PLAY_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.PLAY_WORKLOAD_IDENTITY_PROVIDER }}
+          PLAY_SERVICE_ACCOUNT: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+          PLAY_RELEASE_STATUS: ${{ vars.PLAY_RELEASE_STATUS }}

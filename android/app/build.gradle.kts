@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    // A stand-in until the app's name and permanent ID are final. An ID can't change after the first upload.
+    // Permanent: Google Play never lets an app's ID change.
     namespace = "io.openwaters.signalk"
     // Compose needs 37.1 or later to compile. What the app is built to run on is targetSdk.
     compileSdk { version = release(37) { minorApiLevel = 2 } }
@@ -12,7 +12,8 @@ android {
         applicationId = "io.openwaters.signalk"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
+        // Google Play takes each code once, so the nightly gives every upload its own.
+        versionCode = providers.gradleProperty("versionCode").map { it.toInt() }.getOrElse(1)
         versionName = "0.1.0"
     }
     buildTypes.getByName("release") {

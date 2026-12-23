@@ -4,6 +4,7 @@
 //   npm run server                     sign in as admin / admin
 //   npm run server -- --no-security    security off, which also means it can't restart itself
 //   PORT=3001 npm run server
+//   SIGNALK_DEV_NAME=Aurora npm run server    names a new boat
 import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -25,6 +26,10 @@ if (!fs.existsSync(bin)) {
 if (!fs.existsSync(path.join(configDir, 'package.json'))) {
   fs.mkdirSync(path.join(configDir, 'node_modules'), { recursive: true })
   fs.writeFileSync(path.join(configDir, 'package.json'), '{"private":true,"dependencies":{}}')
+  const name = process.env.SIGNALK_DEV_NAME
+  const deltas = [{ context: 'vessels.self', updates: [{ values: [{ path: '', value: { name } }] }] }]
+  const file = path.join(configDir, 'baseDeltas.json')
+  if (name && !fs.existsSync(file)) fs.writeFileSync(file, JSON.stringify(deltas))
 }
 
 let child
