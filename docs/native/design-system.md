@@ -201,7 +201,7 @@ With one server, the title isn't a menu and nothing mentions switching. First ru
 | Back, as a round button | The system's back button and swipe | The bar's back arrow, and predictive back |
 | Actions, such as Add | A toolbar button. The main one is `.glassProminent` | The main one is a floating action button, the rest are icons in the bar |
 | "…" More menu | `Menu` in the toolbar | `DropdownMenu` in the bar |
-| Data's columns side by side | `NavigationSplitView`, up to three columns. Deeper levels push in the last one | `NavigableListDetailPaneScaffold`, up to three panes |
+| Data's columns side by side | One level at a time in a `NavigationStack`. The tablet layout is [not settled](PLAN.md#stages) | One level at a time. The same |
 | Cards in two or more columns on a wide screen | One list, with the detail beside it | The same |
 
 The last row is a real difference. The web lays add-ons out in a grid of cards on a tablet. A list with its detail beside it is what tablets do, and it saves going back and forth.

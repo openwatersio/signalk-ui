@@ -231,17 +231,22 @@ The loop is a job on the Mac and not an open Claude session, because a session's
 | Stage | Delivers | Done when |
 | --- | --- | --- |
 | **0. Foundations** | `tokens.json`, the contract cases, the two app folders with CI, and the toolchains | All three run the same contract cases, and the web UI looks the same as before |
-| **1. One slice, both apps** | Adding and switching servers, signing in or asking for access, the menu, Home opening web apps, browsing Data, and all the appearances, on phone and tablet. Beside it, a trial of an alarm reaching a locked phone | You have used both on real devices and agree with the design. **Nothing else is built until then** |
-| **2. Notifications and alerts aboard** | The Notifications page, the ladder, alerts as loud as each platform allows without special approval, acknowledging from the lock screen, and showing whether alerts work. The requests to Apple | A phone locked for a night on Wi-Fi without internet gets a test alarm. On silent too, once Apple allows it |
-| **3. Catch up** | The rest of Data, Preferences and Settings | Every row of the parity list outside Add-ons is done or explained, at one web commit |
-| **4. The loop** | The script, its limits and its notifications, with TestFlight and Play internal builds each night | It has carried a week of web changes without help |
-| **5. Alerts away, then Live Activities** | The plugin's part, the relay, and the anchor watch. Can follow the first release | An alarm on the boat reaches a phone ashore |
-| **6. Stores** | Listings, the sample boat, privacy answers, review | Public, no earlier than the web UI's own first release |
-| **7. Add-ons** | The list, installing, updating, and settings forms | The web's Add-ons redesign is merged, and every row of the parity list is done or explained |
+| **1. One slice, both apps** | Adding and switching servers, signing in or asking for access, the menu, Home opening web apps, tapping down through Data to a live value, and all the appearances, on phone and tablet. Beside it, a trial of an alarm reaching a locked phone | You have used both on real devices and agree with the design. **Nothing else is built until then** |
+| **2. Data on tablets** | One layout for Data on tablets, chosen by trying two or three on real ones with a large boat's data. Then all of browsing in that layout: search, the source filter and other vessels | You have picked the layout on a real iPad and Android tablet, both apps browse everything the web does, and it is settled whether the web changes too |
+| **3. Notifications and alerts aboard** | The Notifications page, the ladder, alerts as loud as each platform allows without special approval, acknowledging from the lock screen, and showing whether alerts work. The requests to Apple | A phone locked for a night on Wi-Fi without internet gets a test alarm. On silent too, once Apple allows it |
+| **4. Catch up** | Values' settings and alarm limits, Preferences and Settings | Every row of the parity list outside Add-ons is done or explained, at one web commit |
+| **5. The loop** | The script, its limits and its notifications, with TestFlight and Play internal builds each night | It has carried a week of web changes without help |
+| **6. Alerts away, then Live Activities** | The plugin's part, the relay, and the anchor watch. Can follow the first release | An alarm on the boat reaches a phone ashore |
+| **7. Stores** | Listings, the sample boat, privacy answers, review | Public, no earlier than the web UI's own first release |
+| **8. Add-ons** | The list, installing, updating, and settings forms | The web's Add-ons redesign is merged, and every row of the parity list is done or explained |
 
 - **Add-ons is last** because its design is about to change, and the other screens matter more to most people. Until then the apps leave it out of the menu, and Settings links to it in the web UI. Home isn't affected: it shows the web apps already installed.
-- **Stage 2 follows the web's ladder.** The page is built and the ladder isn't, so the ladder's contract cases are written first and the web uses them too.
-- **In stages 2 and 3 the pin moves by hand,** once per area. Starting the loop sooner would have it chase the web and the backlog at the same time.
+- **Data on tablets is a design of its own,** because the web's doesn't carry over. The web shows a column for every level and scrolls sideways to the earlier ones, with no limit on how deep it goes. A native tablet layout stops at three columns, and the main menu can take one. Phones aren't affected: both show one level at a time. Until this stage, tablets browse Data as phones do.
+- **The first layout to try has a fixed number of columns:** groups such as Electrical, then everything in the chosen group under headings such as "House battery", then the value. A group with hundreds of values is the risk, so it is compared with one closer to the web's columns.
+- **Data's layout is chosen for the web as well,** so the apps don't copy a page that is about to change. The web follows the result instead of leading it.
+- **Data comes before Notifications** because a notification opens the value it's about.
+- **Stage 3 follows the web's ladder.** The page is built and the ladder isn't, so the ladder's contract cases are written first and the web uses them too.
+- **In stages 2 to 4 the pin moves by hand,** once per area. Starting the loop sooner would have it chase the web and the backlog at the same time.
 - **Stage 1 answers the risky questions on purpose:** plain HTTP, the permission prompts, recognizing the right boat, the web view's sign-in, Night, and alerts. Local Push on iOS can't be tried until Apple allows it, so stage 1 tries Android's route and iOS's notifications without it.
 
 ## Testing
@@ -250,7 +255,7 @@ The loop is a job on the Mac and not an open Claude session, because a session's
 - **A real server.** UI tests sign in to a Signal K server with sample data, as the web's browser tests do.
 - **Two servers at once,** including two with the same address on different networks, and an alarm from the one that isn't open.
 - **Alerts overnight,** on real phones, on silent, in Low Power Mode, with the Wi-Fi dropping and the server restarting. Count the ones that didn't arrive.
-- **Real add-ons' settings,** in stage 7. Open and save each one unchanged, and compare.
+- **Real add-ons' settings,** in stage 8. Open and save each one unchanged, and compare.
 - **Accessibility.** VoiceOver and TalkBack, the largest text sizes, reduced motion and transparency, and contrast in each appearance.
 - **Real devices** for what a simulator can't show: Bonjour on a boat network, Night in the dark, and glass in sunlight.
 
@@ -263,10 +268,10 @@ The loop is a job on the Mac and not an open Claude session, because a session's
 | GitHub's macOS machines | Free once this repository is public. Until then the iOS app is built on the Mac Studio, and CI runs its core on Linux |
 | `signalk-ui` public | Agreed, not yet done. The license and CLA come first |
 | The app's name and permanent ID | "Signal K", with `io.openwaters.signalk` as a stand-in ID. Final before anything is submitted |
-| Critical alerts and Local Push entitlements | Requested in stage 2 from the Apple developer account |
+| Critical alerts and Local Push entitlements | Requested in stage 3 from the Apple developer account |
 | Real phones, and Wi-Fi without internet | Needed in stage 1. A simulator can't show whether an alarm wakes anyone |
-| App Store Connect and Play Console entries | Needed by stage 4 |
-| Somewhere to run the relay | Needed by stage 5 |
+| App Store Connect and Play Console entries | Needed by stage 5 |
+| Somewhere to run the relay | Needed by stage 6 |
 
 ## Risks
 
