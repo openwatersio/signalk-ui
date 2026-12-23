@@ -134,6 +134,8 @@ For each slot the host hands the body:
 
 Units follow the server's display units, which each person chooses in Preferences. A widget can override the unit for one slot.
 
+An angle measured from the bow or the centerline has the side it is on in place of its unit, such as `port` for `5°`. The `value` and `gauge` parts always show the side, even with `unit` of `none`, and shorten it to P or S where the word doesn't fit. `value` keeps its sign, for a body that draws from it, and is within half a turn either way unless the slot's scale goes further.
+
 ### Options
 
 `options` is a JSON Schema object with flat properties: `string`, `number`, `integer`, `boolean`, and `enum`. A property can add:

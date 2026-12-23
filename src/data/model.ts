@@ -1,5 +1,6 @@
 import { inCodeOrder, pathName } from '@/lib/names'
-import { formatNumber, type DisplayUnits } from './units'
+import { angleParts, DEGREES, positiveSide } from './sides'
+import { formatNumber, withUnit, type DisplayUnits } from './units'
 
 /** A range of values with an alarm level. Bounds are in the units the value is stored in, and either can be open. */
 export interface Zone {
@@ -19,6 +20,8 @@ export interface Meta {
   longName?: string
   displayUnits?: DisplayUnits
   zones?: Zone[]
+  /** What each part of a value with several parts is, such as the roll in an attitude. */
+  properties?: Record<string, Pick<Meta, 'units' | 'description'>>
   /** The range a gauge shows, in the units the value is stored in. */
   displayScale?: { lower?: number; upper?: number; type?: string; power?: number }
   /** Whether it updates regularly and so can time out (periodic), or only when something changes (event). */
@@ -330,10 +333,18 @@ function degrees(value: number, positive: string, negative: string) {
   return `${whole}°${minutes.padStart(6, '0')}′ ${value < 0 ? negative : positive}`
 }
 
-/** A value as people read it: in the units they prefer, a position in degrees and minutes. */
-export function formatValue(value: unknown, meta?: Meta): string {
+/**
+ * A value as people read it: in the units they prefer, a position in degrees and minutes, an angle from the bow with its
+ * side.
+ */
+export function formatValue(value: unknown, meta: Meta | undefined, path: string): string {
   if (value === null || value === undefined) return '—'
-  if (typeof value === 'number') return formatNumber(value, meta?.displayUnits, meta?.units)
+  if (typeof value === 'number') {
+    const positive = positiveSide(path, meta)
+    if (!positive) return formatNumber(value, meta?.displayUnits, meta?.units)
+    const { text, unit, side } = angleParts(value, positive, meta?.displayUnits)
+    return withUnit(withUnit(text, unit), side)
+  }
   if (typeof value === 'boolean') return value ? 'Yes' : 'No'
   if (typeof value === 'string') return value
   if (isObject(value)) {
@@ -343,7 +354,14 @@ export function formatValue(value: unknown, meta?: Meta): string {
         return `${degrees(latitude, 'N', 'S')}  ${degrees(longitude, 'E', 'W')}`
     if (typeof value.message === 'string') return value.message
     const entries = Object.entries(value).filter(([, v]) => v !== null && typeof v !== 'object')
-    if (entries.length && entries.length <= 3) return entries.map(([k, v]) => `${pathName(k)} ${String(v)}`).join(', ')
+    const read = (key: string, part: unknown) => {
+      const about = meta?.properties?.[key]
+      // The server has no unit preference for a part, and nobody reads radians.
+      if (typeof part !== 'number' || about?.units !== 'rad') return String(part)
+      const text = formatValue(part, { ...about, displayUnits: DEGREES }, `${path}.${key}`)
+      return text === '-0°' ? '0°' : text
+    }
+    if (entries.length && entries.length <= 3) return entries.map(([k, v]) => `${pathName(k)} ${read(k, v)}`).join(', ')
   }
   return JSON.stringify(value)
 }

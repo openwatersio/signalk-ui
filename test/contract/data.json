@@ -1,5 +1,5 @@
 {
-  "about": "The boat’s data: reading the server’s tree, following changes, finding a way through it, and putting it in words. An expected item lists only the fields that matter to the case, except that its `values` name every source. Null means there is no such item.",
+  "about": "The boat’s data: reading the server’s tree, following changes, finding a way through it, and putting it in words. An angle from the bow or the centerline is read as its size and side, and one whose sign isn’t known stays as it is. An expected item lists only the fields that matter to the case, except that its `values` name every source. Null means there is no such item.",
   "flatten": [
     {
       "name": "finds every piece of data, with its sources",
@@ -1837,6 +1837,417 @@
         "levels": ["", "navigation"],
         "value": "navigation.nothingHere"
       }
+    }
+  ],
+  "sides": [
+    {
+      "name": "an angle to port",
+      "path": "environment.wind.angleApparent",
+      "meta": {
+        "units": "rad",
+        "description": "Apparent wind angle, negative to port",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0"
+        }
+      },
+      "value": -0.0873,
+      "expected": "5° port"
+    },
+    {
+      "name": "an angle to starboard",
+      "path": "environment.wind.angleApparent",
+      "meta": {
+        "units": "rad",
+        "description": "Apparent wind angle, negative to port",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0"
+        }
+      },
+      "value": 0.0873,
+      "expected": "5° starboard"
+    },
+    {
+      "name": "dead ahead without a side",
+      "path": "environment.wind.angleApparent",
+      "meta": {
+        "units": "rad",
+        "description": "Apparent wind angle, negative to port",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0"
+        }
+      },
+      "value": 0,
+      "expected": "0°"
+    },
+    {
+      "name": "less than half a degree without a side",
+      "path": "environment.wind.angleApparent",
+      "meta": {
+        "units": "rad",
+        "description": "Apparent wind angle, negative to port",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0"
+        }
+      },
+      "value": -0.005,
+      "expected": "0°"
+    },
+    {
+      "name": "dead astern without a side",
+      "path": "environment.wind.angleApparent",
+      "meta": {
+        "units": "rad",
+        "description": "Apparent wind angle, negative to port",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0"
+        }
+      },
+      "value": -3.1416,
+      "expected": "180°"
+    },
+    {
+      "name": "almost dead astern with its side",
+      "path": "environment.wind.angleApparent",
+      "meta": {
+        "units": "rad",
+        "description": "Apparent wind angle, negative to port",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0"
+        }
+      },
+      "value": -3.124,
+      "expected": "179° port"
+    },
+    {
+      "name": "an angle all the way around as the side it is on",
+      "path": "environment.wind.angleApparent",
+      "meta": {
+        "units": "rad",
+        "description": "Apparent wind angle, negative to port",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0"
+        }
+      },
+      "value": 6.1087,
+      "expected": "10° port"
+    },
+    {
+      "name": "an angle in degrees when no unit is preferred",
+      "path": "environment.wind.angleApparent",
+      "meta": {
+        "units": "rad",
+        "description": "Apparent wind angle, negative to port"
+      },
+      "value": -0.5236,
+      "expected": "30° port"
+    },
+    {
+      "name": "an angle in the unit someone prefers",
+      "path": "environment.wind.angleApparent",
+      "meta": {
+        "units": "rad",
+        "description": "Apparent wind angle, negative to port",
+        "displayUnits": {
+          "formula": "value * 1",
+          "symbol": "rad",
+          "displayFormat": "0.00"
+        }
+      },
+      "value": -0.5236,
+      "expected": "0.52 rad port"
+    },
+    {
+      "name": "an angle with the decimals someone chose",
+      "path": "environment.wind.angleApparent",
+      "meta": {
+        "units": "rad",
+        "description": "Apparent wind angle, negative to port",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.00"
+        }
+      },
+      "value": -0.0873,
+      "expected": "5.00° port"
+    },
+    {
+      "name": "an angle in degrees when its formula can’t be read",
+      "path": "environment.wind.angleApparent",
+      "meta": {
+        "units": "rad",
+        "description": "Apparent wind angle, negative to port",
+        "displayUnits": {
+          "formula": "nope()",
+          "symbol": "°",
+          "displayFormat": "0.0"
+        }
+      },
+      "value": -0.0873,
+      "expected": "5° port"
+    },
+    {
+      "name": "a wind angle whose description someone rewrote",
+      "path": "environment.wind.angleTrueWater",
+      "meta": {
+        "units": "rad",
+        "description": "From the masthead",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0"
+        }
+      },
+      "value": -0.7854,
+      "expected": "45° port"
+    },
+    {
+      "name": "a rudder",
+      "path": "steering.rudderAngle",
+      "meta": {
+        "units": "rad",
+        "description": "Current rudder angle, +ve is rudder to Starboard",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0"
+        }
+      },
+      "value": 0.1745,
+      "expected": "10° starboard"
+    },
+    {
+      "name": "a canting keel",
+      "path": "design.keel.angle",
+      "meta": {
+        "units": "rad",
+        "description": "Angle of a canting keel; negative to port.",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0"
+        }
+      },
+      "value": -0.5236,
+      "expected": "30° port"
+    },
+    {
+      "name": "an unknown angle by its description",
+      "path": "sensors.boom.angle",
+      "meta": {
+        "units": "rad",
+        "description": "Boom angle, positive to port",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0"
+        }
+      },
+      "value": 0.5236,
+      "expected": "30° port"
+    },
+    {
+      "name": "an unknown angle whose description puts the side first",
+      "path": "sensors.boom.angle",
+      "meta": {
+        "units": "rad",
+        "description": "Boom angle, port is negative",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0"
+        }
+      },
+      "value": 0.5236,
+      "expected": "30° starboard"
+    },
+    {
+      "name": "an autopilot’s wind angle as it is when its description has the sides the other way around",
+      "path": "steering.autopilot.target.windAngleApparent",
+      "meta": {
+        "units": "rad",
+        "description": "Target angle to steer, relative to Apparent wind +port -starboard",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0"
+        }
+      },
+      "value": -0.5236,
+      "expected": "-30.0°"
+    },
+    {
+      "name": "an autopilot’s wind angle as it is without a description",
+      "path": "steering.autopilot.target.windAngleApparent",
+      "meta": {
+        "units": "rad",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0"
+        }
+      },
+      "value": -0.5236,
+      "expected": "-30.0°"
+    },
+    {
+      "name": "an autopilot’s wind angle when its description matches what they report",
+      "path": "steering.autopilot.target.windAngleApparent",
+      "meta": {
+        "units": "rad",
+        "description": "Apparent wind angle the autopilot is set to hold, negative to port.",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0"
+        }
+      },
+      "value": -0.5236,
+      "expected": "30° port"
+    },
+    {
+      "name": "a number as it is when its path and description disagree",
+      "path": "environment.wind.angleApparent",
+      "meta": {
+        "units": "rad",
+        "description": "Apparent wind angle, positive to port",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0"
+        }
+      },
+      "value": -0.5236,
+      "expected": "-30.0°"
+    },
+    {
+      "name": "a number as it is when nothing says what its sign means",
+      "path": "navigation.leewayAngle",
+      "meta": {
+        "units": "rad",
+        "description": "Leeway angle",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0"
+        }
+      },
+      "value": -0.0873,
+      "expected": "-5.0°"
+    },
+    {
+      "name": "an angle from a polar as it is",
+      "path": "performance.targetAngle",
+      "meta": {
+        "units": "rad",
+        "description": "Target true wind angle for the best VMG",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0"
+        }
+      },
+      "value": 0.7854,
+      "expected": "45.0°"
+    },
+    {
+      "name": "a compass direction as it is",
+      "path": "environment.wind.directionTrue",
+      "meta": {
+        "units": "rad",
+        "description": "The wind direction relative to true north",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0"
+        }
+      },
+      "value": 0.7854,
+      "expected": "45.0°"
+    },
+    {
+      "name": "a rate of turn as it is",
+      "path": "navigation.rateOfTurn",
+      "meta": {
+        "units": "rad/s",
+        "description": "Rate of turn (+ve is change to starboard)",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°/s",
+          "displayFormat": "0.0"
+        }
+      },
+      "value": -0.0175,
+      "expected": "-1.0 °/s"
+    },
+    {
+      "name": "a temperature below zero as it is",
+      "path": "environment.outside.temperature",
+      "meta": {
+        "units": "K",
+        "description": "Current outside air temperature",
+        "displayUnits": {
+          "formula": "value - 273.15",
+          "symbol": "°C",
+          "displayFormat": "0"
+        }
+      },
+      "value": 268.15,
+      "expected": "-5 °C"
+    },
+    {
+      "name": "heel inside an attitude",
+      "path": "navigation.attitude",
+      "meta": {
+        "properties": {
+          "roll": {
+            "units": "rad",
+            "description": "Vessel roll, +ve is list to starboard"
+          },
+          "pitch": {
+            "units": "rad",
+            "description": "Pitch, +ve is bow up"
+          },
+          "yaw": {
+            "units": "rad",
+            "description": "Yaw, +ve is heading change to starboard"
+          }
+        }
+      },
+      "value": {
+        "roll": -0.2094,
+        "pitch": -0.0349,
+        "yaw": 0.0524
+      },
+      "expected": "Roll 12° port, Pitch -2°, Yaw 3°"
+    },
+    {
+      "name": "a custom angle as it is when nothing says what its sign means",
+      "path": "sensors.wind.angleOffset",
+      "meta": {
+        "units": "rad",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0"
+        }
+      },
+      "value": -0.2,
+      "expected": "-11.5°"
     }
   ]
 }

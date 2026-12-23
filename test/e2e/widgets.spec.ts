@@ -1,4 +1,5 @@
 import { expect, SIGNED_IN, stubPhotos, test, type APIRequestContext, type Locator, type Page } from '../fixtures'
+import { report } from './boat'
 
 const APP_DATA = '/signalk/v1/applicationData'
 const HOME = 'signalk-ui/1.0.0/home'
@@ -309,4 +310,66 @@ test.describe('someone who isn’t signed in', () => {
     expect((await stored('global')).pages[0].items).toContainEqual(widget)
     await context.close()
   })
+})
+
+test('shows the side of an angle from the bow, on Home and in Data', async ({ page }) => {
+  const angle = (value: number, description: string, more = {}) => ({
+    value,
+    $source: 'test',
+    timestamp: new Date().toISOString(),
+    meta: {
+      units: 'rad',
+      description,
+      displayUnits: { formula: 'value * 57.2958', symbol: '°', displayFormat: '0.0' },
+      ...more
+    }
+  })
+  const boat = (keel: number) => ({
+    design: { keel: { angle: angle(keel, 'Angle of a canting keel; negative to port.') } },
+    steering: {
+      rudderAngle: angle(0.1745, 'Current rudder angle, positive to starboard.', {
+        displayScale: { lower: -0.6109, upper: 0.6109 },
+        zones: [{ upper: -0.5236, state: 'warn', message: 'Hard over' }]
+      })
+    }
+  })
+  await report(page, boat(-0.0873))
+  const RUDDER = 'steering.rudderAngle'
+  const widget = (id: string, type: string, path: string, size: string) => ({
+    type: 'widget',
+    id,
+    widget: type,
+    size,
+    paths: { value: { path } }
+  })
+  await seed('user', [
+    widget('w1', 'number', 'design.keel.angle', '1x1'),
+    widget('w2', 'gauge', RUDDER, '1x1'),
+    widget('w3', 'bar', RUDDER, '2x1')
+  ])
+  await page.goto('./')
+  const keel = tileOf(page, 'number')
+  await expect(keel.getByText('5°', { exact: true })).toBeVisible()
+  await expect(keel.getByText('port', { exact: true })).toBeVisible()
+  await expect(keel.getByRole('link')).toHaveAccessibleName(/: 5° port$/)
+  const gauge = tileOf(page, 'gauge')
+  // The word doesn't fit inside the smallest ring.
+  await expect(gauge.getByText('S', { exact: true })).toBeVisible()
+  await expect(gauge.getByRole('link')).toHaveAccessibleName(/: 10° starboard$/)
+  await expect(tileOf(page, 'bar').getByText('starboard', { exact: true })).toBeVisible()
+
+  // Dead astern is the longest it reads, and has no side.
+  const size = () =>
+    keel.getByText(/^\d+°$/).evaluate((number) => [getComputedStyle(number).fontSize, number.getBoundingClientRect().y])
+  const before = await size()
+  await report(page, boat(Math.PI))
+  await page.reload()
+  await expect(keel.getByRole('link')).toHaveAccessibleName(/: 180°$/)
+  expect(await size()).toEqual(before)
+
+  await page.goto(`./#/data/${RUDDER}`)
+  const main = page.getByRole('main')
+  await expect(main.getByText('10° starboard').first()).toBeVisible()
+  // A limit reads as it is typed.
+  await expect(main.getByText('– -30.0°')).toBeVisible()
 })

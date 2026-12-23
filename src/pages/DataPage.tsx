@@ -40,6 +40,7 @@ import {
   trailTo,
   type Item
 } from '@/data/model'
+import { formatNumber } from '@/data/units'
 import { LEVEL_NAMES, type Level } from '@/data/meta'
 import { connectionOf, deviceOf, fromSource } from '@/data/sources'
 import { useBoatData, useNow } from '@/data/useBoatData'
@@ -489,7 +490,7 @@ function Values({ items, name, open, to, line, notifications }: ValuesProps) {
             <>
               <Notified notification={about(notifications, item.path)} />
               <span className="max-w-[45cqw] truncate text-base text-foreground tabular-nums">
-                {formatValue(item.value, item.meta)}
+                {formatValue(item.value, item.meta, item.path)}
               </span>
             </>
           }
@@ -538,6 +539,8 @@ function ItemDetail({ item, all, notifications, query, isPending, named, context
     a === item.$source ? -1 : b === item.$source ? 1 : a.localeCompare(b)
   )
   const zones = item.meta?.zones ?? []
+  // An angle's limits keep their sign here, since that is how they are typed.
+  const limit = (value: number) => formatNumber(value, item.meta?.displayUnits, item.meta?.units)
   const others = all ? Object.keys(all.values).length - 1 : 0
   return (
     <>
@@ -551,7 +554,7 @@ function ItemDetail({ item, all, notifications, query, isPending, named, context
           {named ? itemName(item) : groupName(groupOf(item.path))}
         </p>
         <p className="mt-1 text-4xl font-semibold tracking-tight break-words tabular-nums">
-          {formatValue(item.value, item.meta)}
+          {formatValue(item.value, item.meta, item.path)}
         </p>
         {item.timedOut && <p className="mt-1 text-destructive">{timeoutText(item, now)}</p>}
         {item.meta?.description && <p className="mt-3 text-muted-foreground">{item.meta.description}</p>}
@@ -567,7 +570,7 @@ function ItemDetail({ item, all, notifications, query, isPending, named, context
                   to={isAdmin ? limitTo(i) : undefined}
                   title={zone.message || level || 'Limit'}
                   line={zone.message ? level : undefined}
-                  end={`${zone.lower === undefined || zone.lower === null ? '' : formatValue(zone.lower, item.meta)} – ${zone.upper === undefined || zone.upper === null ? '' : formatValue(zone.upper, item.meta)}`}
+                  end={`${zone.lower === undefined || zone.lower === null ? '' : limit(zone.lower)} – ${zone.upper === undefined || zone.upper === null ? '' : limit(zone.upper)}`}
                 />
               )
             })}
@@ -612,7 +615,7 @@ function ItemDetail({ item, all, notifications, query, isPending, named, context
                 }
                 end={
                   <span className="text-base text-foreground tabular-nums">
-                    {formatValue(reading.value, item.meta)}
+                    {formatValue(reading.value, item.meta, item.path)}
                   </span>
                 }
               />

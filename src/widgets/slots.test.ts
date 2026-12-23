@@ -77,6 +77,45 @@ describe('slotData', () => {
     expect(slotData({ path: course.path }, contextOf(course))).toMatchObject({ text: '180°', unit: undefined })
   })
 
+  describe('an angle from the bow', () => {
+    const read = (value: number, more?: { decimals: number }) => {
+      const wind = item('environment.wind.angleApparent', value, {
+        units: 'rad',
+        displayUnits: { formula: 'value * 57.2958', symbol: '°', displayFormat: '0.0' }
+      })
+      return slotData({ path: wind.path }, contextOf(wind), more)
+    }
+
+    it('has its side apart from its number', () => {
+      expect(read(-0.0873)).toMatchObject({ value: -0.0873, text: '5°', unit: 'port' })
+      expect(read(0.0873)).toMatchObject({ text: '5°', unit: 'starboard' })
+      expect(read(0)).toMatchObject({ text: '0°', unit: undefined })
+    })
+
+    it('is sized for the longest it reads, whatever it reads now', () => {
+      for (const value of [0, 0.0873, -3.1416]) {
+        expect(read(value).widest).toBe('180°')
+        expect(read(value, { decimals: 1 }).widest).toBe('180.0°')
+      }
+    })
+
+    it('points a dial to the side its text says', () => {
+      const wind = item('environment.wind.angleApparent', 6.1087, { units: 'rad' })
+      const dial = (lower: number, upper: number) =>
+        slotData({ path: wind.path, scale: { lower, upper } }, contextOf(wind))
+      expect(dial(-Math.PI, Math.PI)).toMatchObject({ text: '10°', unit: 'port' })
+      expect(dial(-Math.PI, Math.PI).value).toBeCloseTo(-0.1745, 3)
+      // All the way around, the needle is where the device put it, and the ends don't both read 0°.
+      const around = dial(0, 6.2832)
+      expect(around).toMatchObject({ value: 6.1087, text: '10°', unit: 'port' })
+      expect([0, 6.2832].map(around.shown)).toEqual(['0', '6.28'])
+    })
+
+    it('has the side on the ends of a scale too', () => {
+      expect([-1.0472, 0, 1.0472].map(read(0).shown)).toEqual(['60° P', '0°', '60° S'])
+    })
+  })
+
   it('takes the name someone gave it', () => {
     expect(slotData({ path: speed.path }, contextOf(speed), { label: 'Boat speed' }).name).toBe('Boat speed')
   })

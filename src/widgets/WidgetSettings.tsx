@@ -657,7 +657,7 @@ function PathPicker({ slot, items, chosen, onBack, onChoose }: PathPickerProps) 
                 <Row
                   title={`${groupName(groupOf(item.path))} › ${itemName(item)}`}
                   line={item.path}
-                  end={formatValue(item.value, item.meta)}
+                  end={formatValue(item.value, item.meta, item.path)}
                 />
               </button>
             </li>

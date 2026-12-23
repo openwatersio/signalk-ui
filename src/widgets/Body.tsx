@@ -3,7 +3,8 @@ import { cn } from 'cn'
 import type { Zone } from '@/data/model'
 import type { Size } from '@/home/model'
 import { WIDGET_ICONS } from './icons'
-import { fraction, levelOf, type SlotData, type State } from './slots'
+import type { Side } from '@/data/sides'
+import { fraction, levelOf, SIDE_LETTERS, type SlotData, type State } from './slots'
 import { isPart, roleFor, slotsIn, textOf, type Part, type Role, type Scope } from './tree'
 
 /** The color each role is drawn in. A widget names a role and never a color, so it follows light, dark and night. */
@@ -104,10 +105,22 @@ function stack(part: Part, drawing: Drawing) {
  * As large as fits the width for its length, and no taller than a share of its box. Anything up to three digits and
  * a point is sized alike, so a speed passing 10 doesn't change size.
  */
-const fit = (text: string, widthShare: number, heightShare: number): CSSProperties => ({
+const fit = (
+  { text, widest = text }: Pick<SlotData, 'text' | 'widest'>,
+  widthShare: number,
+  heightShare: number
+): CSSProperties => ({
   // A digit is about 0.6 of its size wide.
-  fontSize: `min(${(widthShare / (0.6 * Math.max(text.length, 4))).toFixed(1)}cqw, ${heightShare}cqh)`
+  fontSize: `min(${(widthShare / (0.6 * Math.max(widest.length, 4))).toFixed(1)}cqw, ${heightShare}cqh)`
 })
+
+/** A side beside its number, as a letter where the box is too narrow for the word. */
+const InlineSide = ({ side }: { side: Side }) => (
+  <>
+    <span className="@max-[12rem]:hidden">{side}</span>
+    <span className="@min-[12rem]:hidden">{SIDE_LETTERS[side]}</span>
+  </>
+)
 
 function Figure({ slot, style }: { slot: SlotData; style?: CSSProperties }) {
   return (
@@ -131,15 +144,17 @@ function value(part: Part, drawing: Drawing) {
   const slot = slotOf(part, drawing)
   if (!slot) return null
   const read = typeof part.decimals === 'number' ? slot.read(part.decimals) : slot
-  const shown: SlotData = { ...slot, text: read.text, unit: read.unit }
-  const unit = part.unit === 'inline' || part.unit === 'none' ? part.unit : 'below'
+  const shown: SlotData = { ...slot, ...read }
+  const asked = part.unit === 'inline' || part.unit === 'none' ? part.unit : 'below'
+  // Without its side an angle says something else.
+  const unit = asked === 'none' && slot.widest ? 'inline' : asked
   const align = part.align === 'start' || part.align === 'end' ? part.align : 'center'
   // The box is measured, so the number is sized to the room this part has and not to the whole tile.
   const box = { ...room(part), containerType: 'size' } as CSSProperties
   if (unit === 'below')
     return (
       <span style={box} className={cn(MEASURED, 'flex flex-col justify-center gap-[5cqh]', ITEMS[align])}>
-        <Figure slot={shown} style={fit(shown.text, 106, 64)} />
+        <Figure slot={shown} style={fit(shown, 106, 64)} />
         {/* Kept even when empty, so the number sits at the same height in every tile. */}
         <span className="h-4 flex-none text-xs leading-4 text-muted-foreground">{shown.unit}</span>
       </span>
@@ -147,8 +162,12 @@ function value(part: Part, drawing: Drawing) {
   return (
     <span style={box} className={cn(MEASURED, 'flex items-center', JUSTIFY[align])}>
       <span className="flex items-baseline gap-1">
-        <Figure slot={shown} style={fit(shown.text, shown.unit && unit === 'inline' ? 72 : 88, 72)} />
-        {unit === 'inline' && <span className="text-xs text-muted-foreground">{shown.unit}</span>}
+        <Figure slot={shown} style={fit(shown, (shown.unit || shown.widest) && unit === 'inline' ? 72 : 88, 72)} />
+        {unit === 'inline' && (
+          <span className="text-xs text-muted-foreground">
+            {shown.widest && shown.unit ? <InlineSide side={shown.unit as Side} /> : shown.unit}
+          </span>
+        )}
       </span>
     </span>
   )
@@ -287,8 +306,11 @@ function gauge(part: Part, drawing: Drawing) {
         )}
       </svg>
       <span className="absolute inset-0 flex flex-col items-center justify-center gap-[3cqh] pt-[7cqh]">
-        <Figure slot={slot} style={fit(slot.text, 46, isSmall ? 30 : 26)} />
-        <span className="text-xs leading-none text-muted-foreground">{slot.unit}</span>
+        <Figure slot={slot} style={fit(slot, 46, isSmall ? 30 : 26)} />
+        <span className={cn('text-xs leading-none text-muted-foreground', slot.widest && 'h-3 flex-none')}>
+          {/* “starboard” would run into the smallest ring. */}
+          {isSmall && slot.widest && slot.unit ? SIDE_LETTERS[slot.unit as Side] : slot.unit}
+        </span>
       </span>
     </span>
   )

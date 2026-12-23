@@ -30,6 +30,7 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 - **Names come from rules, not lists.** A name or abbreviation for every value is made by a rule that also covers values nobody has seen yet. A list is kept only for what a rule can't produce, such as the abbreviations sailors already know.
 - **Short forms are used where the full one doesn't fit, and nowhere else.** An abbreviation saves room. Where there is room, the whole word is clearer.
 - **A description says what the reader is choosing or what will happen, and says it first.** "Which source to prefer when several report the same data", not how Signal K goes through a list. How it works inside is left out, unless someone needs it to act.
+- **A value is written the way sailors say it.** A sign or code that only makes sense in the data is turned into words, such as the side a wind angle is on: "5° port", not "-5°". A sign people do say stays, as in a temperature below zero. What someone types keeps the form it is stored in.
 - **Text never repeats what is next to it.** A line under a title, label or button adds something, or isn't there.
 - **Places are named from where the reader is.** "This" and "here" mean the phone or tablet they hold. The server's machine is "the computer Signal K runs on".
 - **Text does not break at random.** A label stays on one line, or breaks where a reader would pause. Where it can't fit, it gets a shorter form before it is cut off.
