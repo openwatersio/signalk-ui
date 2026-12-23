@@ -40,4 +40,16 @@ SIGNALK_TEST_SERVERS=http://localhost:3710,http://localhost:3720 swift test --pa
 TEST_RUNNER_SIGNALK_TEST_SERVERS=http://localhost:3710,http://localhost:3720 xcodebuild test -project SignalK.xcodeproj -scheme SignalK -destination 'platform=iOS Simulator,name=iPhone 18 Pro'
 ```
 
+To run one test, add `--filter SessionTests` to `swift test`, or `-only-testing:SignalKUITests/AppTests/testTwoBoats` to `xcodebuild test`.
+
+When an app test fails, look at what happened before changing anything. Add `-resultBundlePath /tmp/SignalK.xcresult` to the command. A failed CI run has the same file as `ios-test-results`. These save its screenshots, recordings and system log:
+
+```bash
+xcrun xcresulttool export attachments --path /tmp/SignalK.xcresult --output-path /tmp/attachments
+```
+
+```bash
+xcrun xcresulttool export diagnostics --path /tmp/SignalK.xcresult --output-path /tmp/diagnostics
+```
+
 `SIGNALK_TEST_SECURE_SERVER` names the first server again behind a self-signed certificate, for the test that needs one. On a slow Mac, put `TEST_RUNNER_SIGNALK_TEST_PATIENCE=4` in front of the `xcodebuild` command to make the app tests wait four times longer.
