@@ -54,18 +54,31 @@ jobs:
           CHOSEN: ${{ inputs.app }}
           NIGHTLY_APPS: ${{ vars.NIGHTLY_APPS }}
 
-  test:
-    name: Test
+  # Each app has its own, so neither waits for the other's machines.
+  test-ios:
+    name: Test iOS
     needs: select
-    if: needs.select.outputs.ios == 'true' || needs.select.outputs.android == 'true'
+    if: needs.select.outputs.ios == 'true'
     permissions:
       contents: read
     uses: ./.github/workflows/native.yml
+    with:
+      app: ios
+
+  test-android:
+    name: Test Android
+    needs: select
+    if: needs.select.outputs.android == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/native.yml
+    with:
+      app: android
 
   # The next run looks for this job by its name.
   ios:
     name: Upload iOS
-    needs: [select, test]
+    needs: [select, test-ios]
     if: needs.select.outputs.ios == 'true'
     runs-on: xcode-27
     # Apple can take most of an hour to process a build.
@@ -99,7 +112,7 @@ jobs:
   # Gradle runs every plugin and dependency, so it runs here, where there is no key to read.
   android-build:
     name: Build Android
-    needs: [select, test]
+    needs: [select, test-android]
     if: needs.select.outputs.android == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25

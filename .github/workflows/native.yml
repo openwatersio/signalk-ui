@@ -4,14 +4,19 @@ on:
   pull_request:
   push:
     branches: [main]
-  # The nightly tests what it is about to upload. It has no commit to compare with, so both apps run.
+  # The nightly tests what it is about to upload.
   workflow_call:
+    inputs:
+      app:
+        description: The one app to test, ios or android
+        type: string
+        required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: native-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
+  group: native-${{ github.event_name }}-${{ inputs.app }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -32,12 +37,20 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - run: node scripts/native.mjs check
+      - run: node scripts/native.mjs check ${APP:+"$APP"}
+        env:
+          APP: ${{ inputs.app }}
 
       - id: changed
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          APP: ${{ inputs.app }}
         run: |
+          case "$APP" in
+            '') ;;
+            ios | android) echo "$APP=true" | tee -a "$GITHUB_OUTPUT"; exit ;;
+            *) echo "::error::There is no app called $APP."; exit 1 ;;
+          esac
           # The first push to a branch has no commit before it.
           git cat-file -e "$BASE^{commit}" 2>/dev/null || BASE=$(git hash-object -t tree /dev/null)
           files=$(git diff --name-only "$BASE" HEAD)
@@ -68,7 +81,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.ios == 'true'
     runs-on: xcode-27
-    timeout-minutes: 40
+    timeout-minutes: 60
     env:
       SIGNALK_TEST_SERVERS: http://localhost:3710,http://localhost:3720
     steps:
@@ -104,6 +117,8 @@ jobs:
           -resultBundlePath "$RUNNER_TEMP/SignalK.xcresult"
         env:
           TEST_RUNNER_SIGNALK_TEST_SERVERS: ${{ env.SIGNALK_TEST_SERVERS }}
+          # GitHub's Macs are several times slower than one on a desk.
+          TEST_RUNNER_SIGNALK_TEST_PATIENCE: 4
 
       - run: >-
           xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/SignalK.xcresult"
