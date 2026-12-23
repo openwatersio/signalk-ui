@@ -3,7 +3,7 @@ import type { ServerSettings } from '@/server/types'
 import { createSettingsSearch, settingsGroups } from './pages'
 
 const server = { options: {}, courseApi: {}, interfaces: { rest: true, 'my-part': true } } as unknown as ServerSettings
-const situation = { isSecure: true, waiting: 0, canChooseHistory: true, security: {}, server }
+const situation = { isSecure: true, canChooseHistory: true, security: {}, server }
 const find = (query: string, more: Partial<typeof situation> = {}) =>
   createSettingsSearch(settingsGroups({ ...situation, ...more }))(query).map((f) => f.to)
 
@@ -24,6 +24,7 @@ it.each([
   ['log each request', '/settings/server-log?setting=accessLogging'],
   ['courses', '/settings/priority?setting=apiOnly'],
   ['nmea 2000', '/settings/connections'],
+  ['access requests', '/settings/devices'],
   ['restore', '/settings/backups'],
   ['conections', '/settings/connections'],
   ['units', '/preferences?from=settings'],

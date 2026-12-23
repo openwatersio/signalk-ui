@@ -61,7 +61,7 @@ sealed interface Trouble {
 }
 
 /** How a request for access ended, when an admin didn't approve it. */
-enum class Refusal { TURNED_DOWN, LOST }
+enum class Refusal { DENIED, LOST }
 
 data class SessionState(
     val connection: Connection = Connection.CONNECTING,
@@ -514,7 +514,7 @@ class Session(
                         val token = answer["accessRequest"]["token"].string
                         if (answer["accessRequest"]["permission"].string == "APPROVED" && token != null)
                             return@collectLatest signedIn(token, request.description, url)
-                        refuse(Refusal.TURNED_DOWN)
+                        refuse(Refusal.DENIED)
                     }
                 } catch (error: ServerError) {
                     // Signal K 2.38 answers 500 for one it no longer has.

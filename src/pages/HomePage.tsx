@@ -119,6 +119,7 @@ export function HomePage() {
   return (
     <div className="flex min-h-full flex-col">
       <Page
+        wide
         title={boat ?? 'Home'}
         heading={<Header />}
         isBusy={!!draft}

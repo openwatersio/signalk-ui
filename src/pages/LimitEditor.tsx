@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { compareVersions } from '@/addons/versions'
 import { Card } from '@/components/Card'
+import { Choice, Field } from '@/components/Field'
 import { LeaveGuard } from '@/components/LeaveGuard'
 import { Loading, Message } from '@/components/Message'
 import { Section } from '@/components/Page'
@@ -14,7 +15,6 @@ import { changesBetween, LEVEL_NAMES, LEVELS, problemWith, toForm, type MetaForm
 import type { Item } from '@/data/model'
 import { useSaveMeta, useUnits } from '@/data/useValueSettings'
 import { queries } from '@/server/queries'
-import { Choice, Field } from './ValueSettings'
 
 interface LimitEditorProps {
   item: Item
@@ -86,27 +86,28 @@ function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: Ret
               />
             )}
           </Field>
-          <div className="px-4 py-3">
-            <p className="mb-1.5 font-medium">When it’s between</p>
-            <div className="flex items-center gap-2">
-              <Input
-                aria-label="From"
-                inputMode="decimal"
-                placeholder="Lowest"
-                value={zone.lower}
-                onChange={(event) => set({ lower: event.target.value })}
-              />
-              <span className="text-muted-foreground">and</span>
-              <Input
-                aria-label="To"
-                inputMode="decimal"
-                placeholder="Highest"
-                value={zone.upper}
-                onChange={(event) => set({ upper: event.target.value })}
-              />
-              {symbol && <span className="flex-none text-muted-foreground">{symbol}</span>}
-            </div>
-          </div>
+          <Field label="When it’s between" isGroup>
+            {() => (
+              <div className="flex items-center gap-2">
+                <Input
+                  aria-label="From"
+                  inputMode="decimal"
+                  placeholder="Lowest"
+                  value={zone.lower}
+                  onChange={(event) => set({ lower: event.target.value })}
+                />
+                <span className="text-muted-foreground">and</span>
+                <Input
+                  aria-label="To"
+                  inputMode="decimal"
+                  placeholder="Highest"
+                  value={zone.upper}
+                  onChange={(event) => set({ upper: event.target.value })}
+                />
+                {symbol && <span className="flex-none text-muted-foreground">{symbol}</span>}
+              </div>
+            )}
+          </Field>
           <Field label="Message" hint="Such as “Shallow water”.">
             {(id) => <Input id={id} value={zone.message} onChange={(event) => set({ message: event.target.value })} />}
           </Field>
@@ -123,27 +124,27 @@ function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: Ret
               )}
             </Field>
           )}
-          <div className="px-4 py-3">
-            <p className="mb-2 font-medium">Alert with</p>
-            <div className="flex gap-6">
-              {(['sound', 'visual'] as const).map((method) => (
-                <label key={method} className="flex items-center gap-2">
-                  <Checkbox
-                    checked={methods[zone.level][method]}
-                    onCheckedChange={(checked) =>
-                      setMethods({ ...methods, [zone.level]: { ...methods[zone.level], [method]: checked } })
-                    }
-                  />
-                  {method === 'sound' ? 'Sound' : 'On screen'}
-                </label>
-              ))}
-            </div>
-            {sharesLevel && (
-              <p className="mt-2 text-sm text-muted-foreground">
-                For every {LEVEL_NAMES[zone.level].toLowerCase()} limit on this value.
-              </p>
+          <Field
+            label="Alert with"
+            hint={sharesLevel && `For every ${LEVEL_NAMES[zone.level].toLowerCase()} limit on this value.`}
+            isGroup
+          >
+            {() => (
+              <div className="flex gap-6">
+                {(['sound', 'visual'] as const).map((method) => (
+                  <label key={method} className="flex items-center gap-2">
+                    <Checkbox
+                      checked={methods[zone.level][method]}
+                      onCheckedChange={(checked) =>
+                        setMethods({ ...methods, [zone.level]: { ...methods[zone.level], [method]: checked } })
+                      }
+                    />
+                    {method === 'sound' ? 'Sound' : 'On screen'}
+                  </label>
+                ))}
+              </div>
             )}
-          </div>
+          </Field>
         </Card>
       </Section>
       {!isNew && (

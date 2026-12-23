@@ -57,6 +57,7 @@ export function AddonsPage() {
   ]
   return (
     <Page
+      wide
       title="Add-ons"
       actions={
         <ButtonLink size="icon" aria-label="Add an add-on" to="/addons/add">

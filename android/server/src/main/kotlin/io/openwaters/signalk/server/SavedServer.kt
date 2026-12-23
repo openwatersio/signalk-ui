@@ -108,7 +108,7 @@ private fun hostOf(url: String) = url.substringAfter("://").replace(Regex(":\\d+
 /** Proof of who is signed in. */
 data class SignIn(
     val token: String,
-    /** A person's user name, or this device's description when an admin let it in. */
+    /** A person's user name, or this device's description when an admin approved it. */
     val user: String,
 ) {
     override fun toString() = "SignIn($user)"

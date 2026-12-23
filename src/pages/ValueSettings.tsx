@@ -1,13 +1,13 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Card } from '@/components/Card'
+import { Choice, Field } from '@/components/Field'
 import { LeaveGuard } from '@/components/LeaveGuard'
 import { Loading } from '@/components/Message'
 import { Section } from '@/components/Page'
 import { SaveBar } from '@/components/SaveBar'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { changesBetween, problemWith, toForm, type MetaForm } from '@/data/meta'
 import { leafName, type Item } from '@/data/model'
@@ -70,7 +70,7 @@ function Editor({ item, units, onClose }: ValueSettingsProps & { units: ReturnTy
               <Input id={id} value={form.longName} onChange={(event) => set({ longName: event.target.value })} />
             )}
           </Field>
-          <Field label="Description">
+          <Field label="Description" isWide>
             {(id) => (
               <Textarea
                 id={id}
@@ -132,24 +132,28 @@ function Editor({ item, units, onClose }: ValueSettingsProps & { units: ReturnTy
 
       <Section title="Gauge range" description="The ends of the scale a gauge draws.">
         <Card className="divide-y">
-          <div className="flex items-center gap-2 px-4 py-3">
-            <Input
-              aria-label="Gauge from"
-              inputMode="decimal"
-              placeholder="Lowest"
-              value={form.scaleLower}
-              onChange={(event) => set({ scaleLower: event.target.value })}
-            />
-            <span className="text-muted-foreground">to</span>
-            <Input
-              aria-label="Gauge to"
-              inputMode="decimal"
-              placeholder="Highest"
-              value={form.scaleUpper}
-              onChange={(event) => set({ scaleUpper: event.target.value })}
-            />
-            {symbol && <span className="flex-none text-muted-foreground">{symbol}</span>}
-          </div>
+          <Field label="Ends" isGroup>
+            {() => (
+              <div className="flex items-center gap-2">
+                <Input
+                  aria-label="Gauge from"
+                  inputMode="decimal"
+                  placeholder="Lowest"
+                  value={form.scaleLower}
+                  onChange={(event) => set({ scaleLower: event.target.value })}
+                />
+                <span className="text-muted-foreground">to</span>
+                <Input
+                  aria-label="Gauge to"
+                  inputMode="decimal"
+                  placeholder="Highest"
+                  value={form.scaleUpper}
+                  onChange={(event) => set({ scaleUpper: event.target.value })}
+                />
+                {symbol && <span className="flex-none text-muted-foreground">{symbol}</span>}
+              </div>
+            )}
+          </Field>
           <Field label="Scale">
             {(id) => (
               <Choice
@@ -247,53 +251,5 @@ function Editor({ item, units, onClose }: ValueSettingsProps & { units: ReturnTy
       )}
       <LeaveGuard when={isChanged && !save.isPending} />
     </div>
-  )
-}
-
-/** A label above its control, with a hint below. */
-export function Field({
-  label,
-  hint,
-  children
-}: {
-  label: string
-  hint?: string
-  children: (id: string) => ReactNode
-}) {
-  const id = useId()
-  return (
-    <div className="px-4 py-3">
-      <label htmlFor={id} className="mb-1.5 block font-medium">
-        {label}
-      </label>
-      {children(id)}
-      {hint && <p className="mt-1.5 text-sm text-muted-foreground">{hint}</p>}
-    </div>
-  )
-}
-
-interface ChoiceProps {
-  id?: string
-  /** Names it when there is no label beside it. */
-  label?: string
-  value: string
-  options: [value: string, title: string][]
-  onChange: (value: string) => void
-}
-
-export function Choice({ id, label, value, options, onChange }: ChoiceProps) {
-  return (
-    <Select items={Object.fromEntries(options)} value={value} onValueChange={(next) => onChange(next ?? '')}>
-      <SelectTrigger id={id} aria-label={label} className="w-full">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {options.map(([option, title]) => (
-          <SelectItem key={option} value={option}>
-            {title}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
   )
 }

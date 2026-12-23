@@ -33,7 +33,6 @@ const PAGES = {
   user: '#/settings/users/admin',
   'new user': '#/settings/users/new',
   devices: '#/settings/devices',
-  'access requests': '#/settings/access-requests',
   security: '#/settings/security',
   connections: '#/settings/connections',
   connection: '#/settings/connections/nmea0183-sample-data',
