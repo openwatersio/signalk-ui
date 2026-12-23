@@ -221,12 +221,16 @@ export function presetId(displayName: string, taken: string[]) {
       .normalize('NFKD')
       .replace(/[^a-zA-Z0-9]+/g, '-')
       .toLowerCase()
-      // Room for a number on the end.
-      .slice(0, MAX_ID_LENGTH - 4)
+      .slice(0, MAX_ID_LENGTH)
       .replace(/^-|-$/g, '') || 'preset'
   // The server stops a custom preset from replacing only some built-in ones, and one with the same ID hides the other.
-  let id = base
-  for (let n = 2; taken.includes(id); n++) id = `${base}-${n}`
+  // IDs are file names, which may not tell case apart, so case doesn't make an ID free.
+  const used = new Set(taken.map((id) => id.toLowerCase()))
+  let id = base.slice(0, MAX_ID_LENGTH)
+  for (let n = 2; used.has(id); n++) {
+    const suffix = `-${n}`
+    id = base.slice(0, MAX_ID_LENGTH - suffix.length).replace(/-$/, '') + suffix
+  }
   return id
 }
 
@@ -263,7 +267,10 @@ export function importTarget(fileName: string, preset: Preset & { name: string }
   const same = (a: string) => (b: string) => a.toLowerCase() === b.toLowerCase()
   const existing = custom.find((c) => c === stem) ?? custom.find(same(stem))
   const named =
-    existing ?? (VALID_ID.test(stem) && stem.length <= MAX_ID_LENGTH ? stem : presetId(stem || preset.name, []))
+    existing ??
+    (VALID_ID.test(stem) && stem.length <= MAX_ID_LENGTH
+      ? stem
+      : presetId(stem || preset.name, [...builtIn, ...custom]))
   const id = builtIn.some(same(named)) ? presetId(named, [...builtIn, ...custom]) : named
   const replaces = custom.includes(id)
   return {

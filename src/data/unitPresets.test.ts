@@ -22,11 +22,19 @@ describe('presetId', () => {
     expect(presetId('Metric', ['metric', 'metric-2'])).toBe('metric-3')
   })
 
-  it('keeps IDs short, with room for a number', () => {
-    expect(presetId('a'.repeat(300), []).length).toBeLessThanOrEqual(60)
-    expect(presetId(`${'a'.repeat(59)} b`, [])).not.toMatch(/-$/)
-    const long = presetId('a'.repeat(300), [])
-    expect(presetId('a'.repeat(300), [long]).length).toBeLessThanOrEqual(64)
+  it('treats an ID in use in other case as taken', () => {
+    expect(presetId('Metric', ['METRIC'])).toBe('metric-2')
+  })
+
+  it('keeps IDs within 64 characters, whatever number they need', () => {
+    const long = 'a'.repeat(300)
+    expect(presetId(long, [])).toHaveLength(64)
+    expect(presetId(`${'a'.repeat(62)} b`, ['a'.repeat(62) + '-b'])).not.toMatch(/--/)
+    const taken = [presetId(long, [])]
+    for (let n = 2; n <= 1000; n++) taken.push(presetId(long, taken))
+    expect(taken.at(-1)).toMatch(/-1000$/)
+    expect(taken.every((id) => id.length <= 64)).toBe(true)
+    expect(new Set(taken).size).toBe(taken.length)
   })
 })
 
@@ -49,6 +57,10 @@ describe('importTarget', () => {
     ]
   }
   const preset = { name: 'Feet', categories: { depth: { baseUnit: 'm', targetUnit: 'foot' } } }
+
+  it('gives a file whose name isn’t an ID one of its own, not a preset’s', () => {
+    expect(importTarget('feet!.json', preset, list)).toMatchObject({ id: 'feet-2', replaces: false })
+  })
 
   it('replaces the custom preset the file is named after', () => {
     expect(importTarget('feet.json', preset, list)).toEqual({
