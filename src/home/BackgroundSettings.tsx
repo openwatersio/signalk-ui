@@ -30,7 +30,7 @@ const STEP = 48
 
 /**
  * Chooses what is behind Home, on the Preferences page. A choice takes effect at once and is this person's own, over
- * whatever the boat has for everyone. See docs/home.md for where it is kept.
+ * whatever the boat has for everyone. See docs/specs/home.md for where it is kept.
  */
 export function BackgroundSettings() {
   const photos = usePhotos() ?? []

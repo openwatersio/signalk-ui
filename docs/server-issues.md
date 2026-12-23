@@ -1,6 +1,6 @@
 # Server issues
 
-Problems in Signal K server that this UI runs into, each with where it is, how it shows, what the UI does about it, and whether a fix is upstream yet. Each one is meant to become an issue or pull request on [SignalK/signalk-server](https://github.com/SignalK/signalk-server). Features the server lacks are in [PLAN.md](PLAN.md#server-changes-to-propose-later).
+Problems in Signal K server that this UI runs into, each with where it is, how it shows, what the UI does about it, and whether a fix is upstream yet. Each one is meant to become an issue or pull request on [SignalK/signalk-server](https://github.com/SignalK/signalk-server). Features the server lacks are in [the roadmap](plans/roadmap.md#server-changes-to-propose-later).
 
 ## Display units stick in the REST tree
 
