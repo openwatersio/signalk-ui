@@ -413,7 +413,24 @@
       "name": "shows what is on every page, in the order of the pages",
       "installed": ["a", "b"],
       "own": {
-        "pages": [{ "items": [{ "type": "app", "id": "b" }] }, { "items": [{ "type": "app", "id": "a" }] }]
+        "pages": [
+          {
+            "items": [
+              {
+                "type": "app",
+                "id": "b"
+              }
+            ]
+          },
+          {
+            "items": [
+              {
+                "type": "app",
+                "id": "a"
+              }
+            ]
+          }
+        ]
       },
       "expected": ["b", "a"]
     },
@@ -422,8 +439,20 @@
       "installed": ["a", "b"],
       "own": {
         "pages": [
-          { "id": "x1", "name": "Electrical", "preset": "electrical", "items": [] },
-          { "items": [{ "type": "app", "id": "b" }] }
+          {
+            "id": "x1",
+            "name": "Electrical",
+            "preset": "electrical",
+            "items": []
+          },
+          {
+            "items": [
+              {
+                "type": "app",
+                "id": "b"
+              }
+            ]
+          }
         ]
       },
       "expected": ["b"]
@@ -433,11 +462,24 @@
       "installed": ["a", "b"],
       "own": {
         "pages": [
-          { "items": [{ "type": "app", "id": "a" }] },
           {
             "items": [
-              { "type": "app", "id": "b" },
-              { "type": "app", "id": "a" }
+              {
+                "type": "app",
+                "id": "a"
+              }
+            ]
+          },
+          {
+            "items": [
+              {
+                "type": "app",
+                "id": "b"
+              },
+              {
+                "type": "app",
+                "id": "a"
+              }
             ]
           }
         ]
@@ -543,6 +585,31 @@
               {
                 "id": "a"
               },
+              {
+                "type": "app",
+                "id": "a"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": ["a"]
+    },
+    {
+      "name": "passes over a thing whose kind isn’t text, on any page",
+      "installed": ["a"],
+      "own": {
+        "pages": [
+          {
+            "items": [
+              {
+                "type": null,
+                "id": "a"
+              }
+            ]
+          },
+          {
+            "items": [
               {
                 "type": "app",
                 "id": "a"
