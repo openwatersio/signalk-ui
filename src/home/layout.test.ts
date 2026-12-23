@@ -137,6 +137,24 @@ it('lists the most recently used first, then the rest by name', () => {
 })
 
 describe('pages', () => {
+  it('puts what is added from a ready-made page on a page that holds things', () => {
+    const ready = { items: [], preset: 'electrical' }
+    const added = add([page('a'), ready], 'b', 1)
+    expect(added[0]!.items.map((each) => each.id)).toEqual(['a', 'b'])
+    expect(added[1]).toBe(ready)
+    // With no such page, one is made for it.
+    const made = add([ready], 'b', 0)
+    expect(made).toHaveLength(2)
+    expect(made[1]).toMatchObject({ name: 'Page 2', items: [{ type: 'app', id: 'b' }] })
+    // Nothing is carried to a ready-made page, where it would show nowhere.
+    const pages = [page('a'), ready]
+    expect(moveTo(pages, 'a', 1)).toBe(pages)
+    // A kind of page a newer version added holds nothing here either, or that version would never show it.
+    const newer = [page('a'), { items: [], preset: 'weather' }]
+    expect(add(newer, 'b', 1)[1]!.items).toEqual([])
+    expect(moveTo(newer, 'a', 1)).toBe(newer)
+  })
+
   const pages: LayoutPage[] = [page('a', 'b'), { ...page('c'), id: 'x1', name: 'Sailing' }, page()]
 
   it('calls a page by its id, and by its place when it has none', () => {

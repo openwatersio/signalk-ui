@@ -1,0 +1,316 @@
+import type { CSSProperties, ReactNode } from 'react'
+import { cn } from 'cn'
+import type { Zone } from '@/data/model'
+import type { Size } from '@/home/model'
+import { WIDGET_ICONS } from './icons'
+import { fraction, levelOf, type SlotData, type State } from './slots'
+import { isPart, roleFor, slotsIn, textOf, type Part, type Role, type Scope } from './tree'
+
+/** The color each role is drawn in. A widget names a role and never a color, so it follows light, dark and night. */
+const ROLE_COLORS: Record<Role, string> = {
+  text: 'var(--foreground)',
+  muted: 'var(--muted-foreground)',
+  accent: 'var(--primary)',
+  nominal: 'var(--primary)',
+  alert: 'var(--warning)',
+  warn: 'var(--warning)',
+  alarm: 'var(--destructive)',
+  emergency: 'var(--destructive)'
+}
+
+/** The color a state is drawn in. A value outside every zone takes the color of the words around it. */
+const COLORS: Record<State, string> = { normal: ROLE_COLORS.accent, ...ROLE_COLORS }
+export const isOff = (state: State) => state !== 'normal' && state !== 'nominal'
+
+export interface Drawing extends Scope {
+  size: Size
+  /** The slots a widget can do without that the boat doesn't report. What draws from one is left out. */
+  absent: ReadonlySet<string>
+}
+
+/** The slot a part shows, when it names one that the widget has. */
+const slotOf = (part: Part, { slots }: Scope) => (typeof part.value === 'string' ? slots[part.value] : undefined)
+
+// The parts that are drawn to fill what room there is. Words and marks take only what they need.
+const GROWS = new Set(['stack', 'value', 'bar', 'gauge'])
+/** How a part shares a stack's room with its siblings. */
+const room = (part: Part): CSSProperties => {
+  const grow = typeof part.grow === 'number' && part.grow >= 0 ? part.grow : GROWS.has(part.is) ? 1 : 0
+  return grow ? { flex: `${grow} 1 0` } : { flex: 'none' }
+}
+
+/**
+ * One part of a widget's body, and whatever is inside it. The list of parts is closed, and one this version doesn't
+ * know is an empty box: the rest of the widget still draws.
+ */
+export function PartView({ part, drawing }: { part: unknown; drawing: Drawing }): ReactNode {
+  if (!isPart(part) || isLeftOut(part, drawing)) return null
+  const draw = PARTS[part.is]
+  if (!draw)
+    return <span data-unknown-part={part.is} style={room(part)} className="min-h-4 rounded-md border border-dashed" />
+  return draw(part, drawing)
+}
+
+/**
+ * Whether a part has nothing to show on this boat: it draws from a slot the boat doesn't report, or everything
+ * inside it does. A battery that reports no temperature so has no gap where the temperature would be.
+ */
+function isLeftOut(part: Part, drawing: Drawing): boolean {
+  if (part.is === 'stack') {
+    // Words written into the body, such as "Oil" before a pressure, go when what they are about goes.
+    const drawn = (Array.isArray(part.children) ? part.children : []).filter((child) => slotsIn(child).length > 0)
+    return drawn.length > 0 && drawn.every((child) => !isPart(child) || isLeftOut(child, drawing))
+  }
+  return slotsIn(part).some((slot) => drawing.absent.has(slot))
+}
+
+/** Whether a body has a part this version can't draw, so the tile can say it needs a newer one. */
+export function hasUnknownPart(part: unknown): boolean {
+  if (!isPart(part)) return false
+  if (!PARTS[part.is]) return true
+  const inside = Array.isArray(part.children) ? part.children : part.child ? [part.child] : []
+  return inside.some(hasUnknownPart)
+}
+
+const ALIGN: Record<string, string> = {
+  start: 'items-start',
+  center: 'items-center',
+  end: 'items-end',
+  stretch: 'items-stretch'
+}
+
+function stack(part: Part, drawing: Drawing) {
+  const isRow = part.direction === 'row'
+  const children = Array.isArray(part.children) ? part.children : []
+  return (
+    <span
+      style={room(part)}
+      className={cn(
+        // It takes the whole of the stack it is in, so what is measured inside it has something to measure.
+        'flex min-h-0 min-w-0 gap-2 self-stretch',
+        isRow ? 'flex-row' : 'flex-col',
+        ALIGN[typeof part.align === 'string' ? part.align : ''] ?? (isRow ? 'items-center' : 'items-stretch')
+      )}
+    >
+      {children.map((child, index) => (
+        // A body's parts never change places, so where one is says which it is.
+        <PartView key={index} part={child} drawing={drawing} />
+      ))}
+    </span>
+  )
+}
+
+/**
+ * As large as fits the width for its length, and no taller than a share of its box. Anything up to three digits and
+ * a point is sized alike, so a speed passing 10 doesn't change size.
+ */
+const fit = (text: string, widthShare: number, heightShare: number): CSSProperties => ({
+  // A digit is about 0.6 of its size wide.
+  fontSize: `min(${(widthShare / (0.6 * Math.max(text.length, 4))).toFixed(1)}cqw, ${heightShare}cqh)`
+})
+
+function Figure({ slot, style }: { slot: SlotData; style?: CSSProperties }) {
+  return (
+    <span
+      style={{ ...style, color: isOff(slot.state) ? COLORS[slot.state] : undefined }}
+      className="leading-none font-semibold tracking-tight whitespace-nowrap tabular-nums"
+    >
+      {slot.text}
+    </span>
+  )
+}
+
+// A box that is measured has no size of its own, so it takes the whole of the row or column it is in. Left to the
+// stack's alignment it would be nothing tall, and what is sized from it would be nothing too.
+const MEASURED = 'min-h-0 min-w-0 self-stretch'
+
+const ITEMS = { start: 'items-start', center: 'items-center', end: 'items-end' }
+const JUSTIFY = { start: 'justify-start', center: 'justify-center', end: 'justify-end' }
+
+function value(part: Part, drawing: Drawing) {
+  const slot = slotOf(part, drawing)
+  if (!slot) return null
+  const read = typeof part.decimals === 'number' ? slot.read(part.decimals) : slot
+  const shown: SlotData = { ...slot, text: read.text, unit: read.unit }
+  const unit = part.unit === 'inline' || part.unit === 'none' ? part.unit : 'below'
+  const align = part.align === 'start' || part.align === 'end' ? part.align : 'center'
+  // The box is measured, so the number is sized to the room this part has and not to the whole tile.
+  const box = { ...room(part), containerType: 'size' } as CSSProperties
+  if (unit === 'below')
+    return (
+      <span style={box} className={cn(MEASURED, 'flex flex-col justify-center gap-[5cqh]', ITEMS[align])}>
+        <Figure slot={shown} style={fit(shown.text, 106, 64)} />
+        {/* Kept even when empty, so the number sits at the same height in every tile. */}
+        <span className="h-4 flex-none text-xs leading-4 text-muted-foreground">{shown.unit}</span>
+      </span>
+    )
+  return (
+    <span style={box} className={cn(MEASURED, 'flex items-center', JUSTIFY[align])}>
+      <span className="flex items-baseline gap-1">
+        <Figure slot={shown} style={fit(shown.text, shown.unit && unit === 'inline' ? 72 : 88, 72)} />
+        {unit === 'inline' && <span className="text-xs text-muted-foreground">{shown.unit}</span>}
+      </span>
+    </span>
+  )
+}
+
+function label(part: Part, drawing: Drawing) {
+  const role = roleFor(part.color, drawing) ?? 'muted'
+  return (
+    <span
+      style={{ ...room(part), color: ROLE_COLORS[role] }}
+      className={cn('min-w-0 truncate text-xs leading-tight', part.align === 'center' && 'text-center')}
+    >
+      {textOf(part.text, drawing)}
+    </span>
+  )
+}
+
+function icon(part: Part, drawing: Drawing) {
+  const Icon = WIDGET_ICONS[typeof part.name === 'string' ? part.name : '']
+  if (!Icon) return null
+  const role = roleFor(part.color, drawing) ?? 'muted'
+  return <Icon aria-hidden style={{ ...room(part), color: ROLE_COLORS[role] }} className="size-4" />
+}
+
+/** The parts of the zones that fall in a range, as shares of it from 0 to 1. */
+function bands(zones: readonly Zone[], scale: { lower: number; upper: number }) {
+  return zones.flatMap((zone) => {
+    const from = fraction(zone.lower ?? scale.lower, scale)
+    const to = fraction(zone.upper ?? scale.upper, scale)
+    const state = levelOf(zone)
+    return to > from && isOff(state) ? [{ from, to, color: COLORS[state] }] : []
+  })
+}
+
+function bar(part: Part, drawing: Drawing) {
+  const slot = slotOf(part, drawing)
+  if (!slot) return null
+  const isUp = part.direction === 'up'
+  const share = slot.scale && slot.value !== undefined ? fraction(slot.value, slot.scale) : undefined
+  const marks = slot.scale ? bands(slot.zones, slot.scale) : []
+  const track = (
+    <span
+      role="presentation"
+      className={cn(
+        'relative block flex-none overflow-hidden rounded-full bg-muted',
+        isUp ? 'min-h-0 w-1/3 flex-1' : 'h-3 w-full'
+      )}
+    >
+      {share !== undefined && (
+        <span
+          className="absolute rounded-full transition-[width,height] duration-500 motion-reduce:transition-none"
+          style={{
+            // Both, so the fill starts at the track's own corner whatever the text around it is aligned to.
+            left: 0,
+            [isUp ? 'bottom' : 'top']: 0,
+            [isUp ? 'height' : 'width']: `${share * 100}%`,
+            [isUp ? 'width' : 'height']: '100%',
+            background: COLORS[slot.state]
+          }}
+        />
+      )}
+    </span>
+  )
+  // A level that stands up fills the room it is given. One that lies down is as thick as a level is.
+  if (isUp)
+    return (
+      <span style={room(part)} className="flex min-h-0 flex-col items-center">
+        {track}
+      </span>
+    )
+  return (
+    <span style={{ flex: 'none' }} className="flex flex-col gap-1">
+      {track}
+      {/* Where the alarm zones are, beside the level they are about. */}
+      {marks.length > 0 && (
+        <span role="presentation" className="relative h-1 w-full flex-none">
+          {marks.map((mark) => (
+            <span
+              key={`${mark.from}-${mark.to}`}
+              className="absolute h-full rounded-full"
+              style={{ left: `${mark.from * 100}%`, width: `${(mark.to - mark.from) * 100}%`, background: mark.color }}
+            />
+          ))}
+        </span>
+      )}
+    </span>
+  )
+}
+
+/* The dial is three quarters of a circle, open at the bottom. */
+const START = 135
+const SWEEP = 270
+const point = (radius: number, degrees: number) => {
+  const radians = (degrees * Math.PI) / 180
+  return `${(50 + radius * Math.cos(radians)).toFixed(2)} ${(50 + radius * Math.sin(radians)).toFixed(2)}`
+}
+/** Part of the dial, between two shares of it from 0 to 1. */
+const arc = (radius: number, from: number, to: number) =>
+  `M ${point(radius, START + SWEEP * from)} A ${radius} ${radius} 0 ${(to - from) * SWEEP > 180 ? 1 : 0} 1 ${point(radius, START + SWEEP * to)}`
+
+function gauge(part: Part, drawing: Drawing) {
+  const slot = slotOf(part, drawing)
+  if (!slot) return null
+  const isSmall = drawing.size === '1x1'
+  const share = slot.scale && slot.value !== undefined ? fraction(slot.value, slot.scale) : undefined
+  const marks = slot.scale ? bands(slot.zones, slot.scale) : []
+  return (
+    <span style={{ ...room(part), containerType: 'size' }} className={cn(MEASURED, 'relative')}>
+      <svg viewBox="0 0 100 92" className="absolute inset-0 size-full" aria-hidden>
+        <path d={arc(40, 0, 1)} fill="none" stroke="var(--muted)" strokeWidth="7" strokeLinecap="round" />
+        {marks.map((mark) => (
+          <path
+            key={`${mark.from}-${mark.to}`}
+            d={arc(47, mark.from, mark.to)}
+            fill="none"
+            stroke={mark.color}
+            strokeWidth="2"
+          />
+        ))}
+        {!!share && (
+          <path d={arc(40, 0, share)} fill="none" stroke={COLORS[slot.state]} strokeWidth="7" strokeLinecap="round" />
+        )}
+        {slot.scale && !isSmall && (
+          <g fill="var(--muted-foreground)" fontSize="7" textAnchor="middle">
+            <text x="22" y="90">
+              {slot.shown(slot.scale.lower)}
+            </text>
+            <text x="78" y="90">
+              {slot.shown(slot.scale.upper)}
+            </text>
+          </g>
+        )}
+      </svg>
+      <span className="absolute inset-0 flex flex-col items-center justify-center gap-[3cqh] pt-[7cqh]">
+        <Figure slot={slot} style={fit(slot.text, 46, isSmall ? 30 : 26)} />
+        <span className="text-xs leading-none text-muted-foreground">{slot.unit}</span>
+      </span>
+    </span>
+  )
+}
+
+/** The zone a value is in, as a mark in its color and what the zone says. Nothing while all is well. */
+function state(part: Part, drawing: Drawing) {
+  const slot = slotOf(part, drawing)
+  if (!slot || !isOff(slot.state)) return null
+  return (
+    <span
+      style={{ ...room(part), color: COLORS[slot.state] }}
+      className="flex min-w-0 items-center gap-1.5 text-xs leading-tight"
+    >
+      <span className="size-2 flex-none rounded-full bg-current" />
+      <span className="truncate">{slot.message || slot.state}</span>
+    </span>
+  )
+}
+
+const PARTS: Record<string, (part: Part, drawing: Drawing) => ReactNode> = {
+  stack,
+  value,
+  label,
+  icon,
+  bar,
+  gauge,
+  state
+}

@@ -10,7 +10,9 @@ import {
   Check,
   CircleMinus,
   CornerUpRight,
+  Eye,
   Gauge,
+  Hand,
   Layers,
   LayoutGrid,
   Minus,
@@ -40,6 +42,7 @@ import { Launcher } from '@/home/Launcher'
 import {
   addItem,
   changePage,
+  fillsItself,
   isOn,
   move,
   movePage,
@@ -49,10 +52,14 @@ import {
   pageName,
   remove,
   removePage,
-  replace
+  replace,
+  setPage
 } from '@/home/layout'
 import { appPath, type App, type LayoutItem, type LayoutPage as Pages, type Size, type WidgetItem } from '@/home/model'
-import { PageArrows, PageDots, PageIcon, PageSettings, useSwipe } from '@/home/Pages'
+import { AddPage, PageArrows, PageDots, PageIcon, PageSettings, useSwipe } from '@/home/Pages'
+import { Found } from '@/home/Found'
+import { GRID, SPANS } from '@/home/grid'
+import { changesOf, hideFound, ownPage, presetOf, type Preset } from '@/home/presets'
 import { useApps } from '@/home/useApps'
 import { useLayout } from '@/home/useLayout'
 import { AddonIcon } from '@/addons/AddonIcon'
@@ -60,20 +67,11 @@ import { useBoatData } from '@/data/useBoatData'
 import { queries, useIsAdmin } from '@/server/queries'
 import { AddWidget } from '@/widgets/AddWidget'
 import { typeOf } from '@/widgets/catalog'
-import { choiceOf, newWidget, sizeOf, type Context } from '@/widgets/slots'
+import { newWidget, sizeOf, type Context } from '@/widgets/slots'
 import { describe, SizeIcon, Widget } from '@/widgets/Widget'
 import { dataPath } from './DataPage'
 import { SIZE_NAMES, WidgetSettings } from '@/widgets/WidgetSettings'
 
-// Rows are one height so a widget can span them, and later items fill the gaps a large one leaves.
-const GRID =
-  'grid grid-flow-dense auto-rows-[7.75rem] grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-x-2 gap-y-4 pt-2 @2xl:grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] @2xl:gap-y-6'
-const SPANS: Record<Size, string> = {
-  '1x1': '',
-  '2x1': 'col-span-2',
-  '1x2': 'row-span-2',
-  '2x2': 'col-span-2 row-span-2'
-}
 const TILE =
   'flex h-full w-full flex-col items-center gap-2 rounded-xl px-1 pt-3 pb-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
 
@@ -120,6 +118,7 @@ export function HomePage() {
     box.current?.closest('main')?.scrollTo({ top: 0 })
   }
   const [naming, setNaming] = useState(false)
+  const [isAddingPage, setIsAddingPage] = useState(false)
   const [removing, setRemoving] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   useSwipe(box, (by) => show(current + by), !!draft)
@@ -139,7 +138,7 @@ export function HomePage() {
       }
       // Escape also closes menus and the launcher, so it only leaves editing when there is nothing to lose. With a
       // widget's settings open it is for them, and leaving editing underneath would save the widget without Done.
-      const hasSheet = !!setting || isAddingWidget || naming || removing
+      const hasSheet = !!setting || isAddingWidget || isAddingPage || naming || removing
       if (event.key === 'Escape' && !isChanged && !hasSheet) setDraft(undefined)
       // The arrow keys turn pages, unless something that uses them itself has the keyboard.
       const isTurn = event.key === 'ArrowLeft' || event.key === 'ArrowRight'
@@ -156,7 +155,7 @@ export function HomePage() {
     }
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
-  }, [isChanged, setting, isAddingWidget, isFinding, naming, removing])
+  }, [isChanged, setting, isAddingWidget, isAddingPage, isFinding, naming, removing])
   // Editing what hasn't loaded would save an empty layout over the real one.
   const isReady = !!apps.data && !layout.isPending && !layout.error && !layout.isUnsure
   const edit = () => {
@@ -168,9 +167,12 @@ export function HomePage() {
     setFrom(identified)
     setDraft(identified)
   }
-  const addPage = () => {
+  const addPage = (preset?: Preset) => {
+    setIsAddingPage(false)
     if (!draft) return
-    const next = [...draft, newPage(draft)]
+    // A ready-made page starts with its own name and icon, which can be changed as any page's can.
+    const more = preset && { preset: preset.preset, name: preset.name, icon: preset.icon }
+    const next = [...draft, newPage(draft, more)]
     setDraft(next)
     show(next.length - 1, next)
   }
@@ -204,6 +206,11 @@ export function HomePage() {
   }
   const page = pages[current]
   const name = pageName(page, current)
+  // A ready-made page, which shows what it finds on the boat in place of what someone put there.
+  const preset = presetOf(page?.preset)
+  const changePreset = (next: Pages) => draft && setDraft(setPage(draft, current, next))
+  // True as well for a kind of ready-made page a newer version added, which this one can't fill.
+  const fills = fillsItself(page)
   return (
     <div ref={box} className="relative flex min-h-full flex-col">
       {!draft && (
@@ -225,13 +232,14 @@ export function HomePage() {
                   <Plus />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" aria-label="Add to Home">
-                  <DropdownMenuItem onClick={() => setIsFinding(true)}>
+                  {/* A ready-made page fills itself, so nothing is added to it by hand. */}
+                  <DropdownMenuItem disabled={fills} onClick={() => setIsFinding(true)}>
                     <LayoutGrid /> App
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setIsAddingWidget(true)}>
+                  <DropdownMenuItem disabled={fills} onClick={() => setIsAddingWidget(true)}>
                     <Gauge /> Widget
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={addPage}>
+                  <DropdownMenuItem onClick={() => setIsAddingPage(true)}>
                     <PanelTop /> Page
                   </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -250,10 +258,20 @@ export function HomePage() {
                   <DropdownMenuItem disabled={current >= pages.length - 1} onClick={() => shiftPage(1)}>
                     <ArrowRight /> Move page later
                   </DropdownMenuItem>
+                  {preset && page && changesOf(page).hidden.size > 0 && (
+                    <DropdownMenuItem onClick={() => changePreset(hideFound(page))}>
+                      <Eye /> Show what’s hidden
+                    </DropdownMenuItem>
+                  )}
+                  {preset && page && (
+                    <DropdownMenuItem onClick={() => changePreset(ownPage(preset, items, page))}>
+                      <Hand /> Make this my own page
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuItem
                     disabled={pages.length < 2}
-                    // An empty page has nothing to lose, so it goes without a question.
-                    onClick={() => (page?.items.length ? setRemoving(true) : dropPage())}
+                    // An empty page has nothing to lose, and a ready-made one is found again when it is added again.
+                    onClick={() => (page?.items.length && !fills ? setRemoving(true) : dropPage())}
                   >
                     <Trash2 /> Remove page
                   </DropdownMenuItem>
@@ -324,7 +342,20 @@ export function HomePage() {
                     turned === -1 && 'animate-page-previous'
                   )}
                 >
-                  {shown.length ? (
+                  {preset && page ? (
+                    <Found
+                      preset={preset}
+                      page={page}
+                      items={items}
+                      context={context}
+                      isEditing={!!draft}
+                      onChange={changePreset}
+                    />
+                  ) : fills ? (
+                    <Message title="This page needs a newer version">
+                      It was added by a newer version of this app, and shows there.
+                    </Message>
+                  ) : shown.length ? (
                     <Grid
                       shown={shown}
                       pages={pages}
@@ -385,6 +416,13 @@ export function HomePage() {
                     setSetting(undefined)
                   }}
                 />
+                <AddPage
+                  open={isAddingPage}
+                  onOpenChange={setIsAddingPage}
+                  pages={pages}
+                  items={items}
+                  onAdd={addPage}
+                />
                 <PageSettings
                   page={naming ? page : undefined}
                   index={current}
@@ -412,7 +450,7 @@ export function HomePage() {
       </Page>
       {/* Above whatever the page scrolls under them, and at the bottom of a page too short to scroll. */}
       <div className="pointer-events-none sticky bottom-3 z-10 mt-auto flex justify-center pt-3">
-        <PageDots pages={pages} current={current} onGo={show} onAdd={draft ? addPage : undefined} />
+        <PageDots pages={pages} current={current} onGo={show} onAdd={draft ? () => setIsAddingPage(true) : undefined} />
       </div>
       {background && <Credit photo={background} />}
     </div>
@@ -525,7 +563,10 @@ function Grid({ shown, pages, on, context, isEditing, onEdit, onChange, onSettin
   const swap = (one: Shown, neighbor?: Shown) =>
     neighbor && onChange(move(pages, at(one.item.id), at(neighbor.item.id), on))
   // The other pages something here could be carried to.
-  const others = pages.flatMap((page, index) => (index === on ? [] : [{ index, name: pageName(page, index) }]))
+  // A ready-made page fills itself, so it isn't one of them.
+  const others = pages.flatMap((page, index) =>
+    index === on || fillsItself(page) ? [] : [{ index, name: pageName(page, index) }]
+  )
   return (
     <DndContext
       sensors={sensors}
@@ -653,7 +694,7 @@ function GridTile({
   const said = widget && describe(widget, context)
   const name = app?.name ?? said?.name ?? ''
   // A widget opens the value it shows. One with nothing chosen opens its settings.
-  const choice = widget && choiceOf(widget, 'value')
+  const choice = said?.opens
   const path = choice?.path
   const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.id, disabled: isFixed })
   return (

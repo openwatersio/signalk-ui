@@ -46,6 +46,8 @@ export interface WidgetItem {
   /** The widget type's id. */
   widget: string
   size?: Size
+  /** The device a widget is about, as the path every slot's own path is under: `electrical.batteries.house`. */
+  root?: string
   paths?: Record<string, SlotChoice>
   options?: Record<string, unknown>
 }
@@ -64,6 +66,15 @@ export interface LayoutPage {
   /** One of the names in `PAGE_ICONS`. */
   icon?: string
   items: LayoutItem[]
+  /**
+   * The ready-made page this is, which shows what it finds on the boat in place of `items`. The three after it are
+   * what someone changed about what it found, each known by the path it was found at. Read them through
+   * `presetOf` and `changesOf` in home/presets.
+   */
+  preset?: string
+  hidden?: unknown
+  order?: unknown
+  sizes?: unknown
 }
 
 /** This UI and the stock admin UI are apps to the server, but opening either from here leads nowhere new. */

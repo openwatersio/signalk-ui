@@ -27,8 +27,10 @@ import { BARE, Line } from '@/components/Line'
 import { Sheet } from '@/components/Sheet'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import type { Item } from '@/data/model'
 import { pageName } from './layout'
 import type { LayoutPage } from './model'
+import { countFor, PRESETS, type Preset } from './presets'
 
 /** The icons a page can have, by the name saved with it. */
 export const PAGE_ICONS: Record<string, LucideIcon> = {
@@ -279,5 +281,60 @@ function Form({ page, index, onSave, onClose }: PageSettingsProps & { page: Layo
         </div>
       </div>
     </form>
+  )
+}
+
+interface AddPageProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  pages: LayoutPage[]
+  items: readonly Item[]
+  /** Adds an empty page, or a ready-made one. */
+  onAdd: (preset?: Preset) => void
+}
+
+/**
+ * The pages there are to add: an empty one to arrange by hand, and the ready-made ones that would have something to
+ * show on this boat and aren't on Home already.
+ */
+export function AddPage({ open, onOpenChange, pages, items, onAdd }: AddPageProps) {
+  const has = new Set(pages.map((page) => page.preset))
+  const offered = PRESETS.map((preset) => ({ preset, count: countFor(preset, items) })).filter(
+    ({ preset, count }) => count > 0 && !has.has(preset.preset)
+  )
+  const row =
+    'flex w-full items-center gap-4 px-5 py-3 text-left outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset'
+  return (
+    <Sheet label="Add a page" open={open} onOpenChange={onOpenChange}>
+      <div className="flex flex-none items-center justify-between gap-2 p-3 pl-5">
+        <h2 className="text-base font-semibold">Add a page</h2>
+        <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          Cancel
+        </Button>
+      </div>
+      <ul className="min-h-0 flex-1 divide-y overflow-y-auto border-t pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+        <li>
+          <button type="button" onClick={() => onAdd()} className={row}>
+            <Plus className="size-6 flex-none text-muted-foreground" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-base font-medium">Empty page</span>
+              <span className="mt-0.5 block text-sm text-muted-foreground">Apps and widgets you arrange yourself.</span>
+            </span>
+          </button>
+        </li>
+        {offered.map(({ preset, count }) => (
+          <li key={preset.preset}>
+            <button type="button" onClick={() => onAdd(preset)} className={row}>
+              <PageIcon page={{ icon: preset.icon, items: [] }} className="size-6 flex-none text-muted-foreground" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-base font-medium">{preset.name}</span>
+                <span className="mt-0.5 block text-sm text-pretty text-muted-foreground">{preset.description}</span>
+              </span>
+              <span className="flex-none text-sm text-muted-foreground tabular-nums">{count} found</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Sheet>
   )
 }

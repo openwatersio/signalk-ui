@@ -5,7 +5,13 @@ import { TYPES, typeOf } from './catalog'
 import {
   candidates,
   changeChoice,
+  choiceFor,
   choiceOf,
+  deviceAt,
+  deviceName,
+  deviceNames,
+  devicesOf,
+  readWidget,
   fits,
   fraction,
   isSetUp,
@@ -331,7 +337,9 @@ describe('types', () => {
     for (const type of TYPES) {
       const { item, context } = sampleOf(type)
       expect(isSetUp(item, type)).toBe(true)
-      for (const slot of Object.keys(type.slots)) {
+      // A device's sample leaves out what a device may not report, and still draws.
+      for (const slot of Object.keys(type.preview)) {
+        expect(type.slots).toHaveProperty(slot)
         const data = slotData(choiceOf(item, slot), context)
         expect(data).toMatchObject({ isKnown: true, state: 'normal' })
         expect(data.value).toBeTypeOf('number')
@@ -350,5 +358,86 @@ describe('types', () => {
     expect(unitsFor(item('a.b', 1, { units: 'm/s' }), definitions).map((unit) => unit.name)).toEqual(['kn', 'km/h'])
     expect(unitsFor(item('a.b', 1, { units: 'V' }), definitions)).toEqual([])
     expect(unitsFor(undefined, definitions)).toEqual([])
+  })
+})
+
+describe('devices', () => {
+  const battery = typeOf('battery')!
+  const tank = typeOf('tank')!
+  const boat = [
+    item('electrical.batteries.house.voltage', 12.8, { units: 'V' }),
+    item('electrical.batteries.house.capacity.stateOfCharge', 0.82, { units: 'ratio' }),
+    item('electrical.batteries.0.voltage', 12.6, { units: 'V' }),
+    item('electrical.batteries.spare.chemistry', 'LiFePO4'),
+    item('tanks.fuel.0.currentLevel', 0.6, { units: 'ratio' }),
+    item('tanks.freshWater.0.currentLevel', 0.6, { units: 'ratio' }),
+    item('tanks.freshWater.1.currentLevel', 0.2, {
+      units: 'ratio',
+      zones: [{ upper: 0.25, state: 'warn', message: 'Low' }]
+    }),
+    item('tanks.blackWater.aft.name', 'Aft holding'),
+    item('tanks.blackWater.aft.currentLevel', 0.1, { units: 'ratio' })
+  ]
+  const context: Context = { byPath: new Map(boat.map((each) => [each.path, each])) }
+  const on = (widget: string, root?: string, more: Partial<WidgetItem> = {}): WidgetItem => ({
+    type: 'widget',
+    id: 'w',
+    widget,
+    root,
+    ...more
+  })
+
+  it('are found where their kind is kept, when they report something the widget shows', () => {
+    expect(deviceAt('tanks.*.*', 'tanks.fuel.0.currentLevel')).toBe('tanks.fuel.0')
+    expect(deviceAt('tanks.*.*', 'tanks.fuel.0')).toBeUndefined()
+    expect(deviceAt('tanks.*.*', 'electrical.batteries.house.voltage')).toBeUndefined()
+    expect(devicesOf(battery, boat)).toEqual(['electrical.batteries.house', 'electrical.batteries.0'])
+    expect(devicesOf(tank, boat, 'tanks.freshWater.*')).toEqual(['tanks.freshWater.0', 'tanks.freshWater.1'])
+  })
+
+  it('are called what they report, or by where they are', () => {
+    const name = (type: typeof battery, root: string) => deviceName(root, type.device!, context.byPath)
+    expect(name(battery, 'electrical.batteries.house')).toBe('House battery')
+    // A number says nothing while it is the only one of its kind, and counts from one when it isn't.
+    expect(name(tank, 'tanks.fuel.0')).toBe('Fuel tank')
+    expect(name(tank, 'tanks.freshWater.1')).toBe('Fresh water tank 2')
+    expect(name(tank, 'tanks.blackWater.aft')).toBe('Aft holding')
+    expect(name(battery, 'electrical.batteries.0')).toBe('Battery 1')
+    // Where the name doesn't fit, what kind of thing it is goes first.
+    expect(deviceNames('tanks.freshWater.1', tank.device!, context.byPath).short).toBe('Fresh water 2')
+    expect(deviceNames('electrical.batteries.house', battery.device!, context.byPath).short).toBe('House')
+    expect(deviceNames('electrical.batteries.0', battery.device!, context.byPath).short).toBeUndefined()
+  })
+
+  it('fill a widget’s slots from under the one chosen', () => {
+    const house = on('battery', 'electrical.batteries.house')
+    expect(choiceFor(house, battery, 'charge')).toEqual({ path: 'electrical.batteries.house.capacity.stateOfCharge' })
+    expect(isSetUp(house, battery)).toBe(true)
+    expect(isSetUp(on('battery'), battery)).toBe(false)
+    // What someone set for one slot is kept over where the device would put it.
+    const pinned = on('battery', 'electrical.batteries.house', { paths: { voltage: { path: 'a.b', unit: 'mV' } } })
+    expect(choiceFor(pinned, battery, 'voltage')).toEqual({ path: 'a.b', unit: 'mV' })
+  })
+
+  it('read as one widget: its name, what it can’t show, and its worst state', () => {
+    const house = readWidget(on('battery', 'electrical.batteries.house'), battery, context)
+    expect(house.name).toBe('House battery')
+    expect([...house.absent].sort()).toEqual(['current', 'power', 'temperature'])
+    expect(house.main?.choice.path).toBe('electrical.batteries.house.capacity.stateOfCharge')
+    expect(house.state).toBe('normal')
+    const water = readWidget(on('tank', 'tanks.freshWater.1'), tank, context)
+    expect(water).toMatchObject({ state: 'warn', message: 'Low', isSet: true })
+    const named = readWidget(on('tank', 'tanks.fuel.0', { options: { label: 'Diesel' } }), tank, context)
+    expect(named.name).toBe('Diesel')
+    // A device that is gone leaves a widget with nothing to show, which the tile says.
+    const gone = readWidget(on('tank', 'tanks.fuel.9'), tank, context)
+    expect(gone.absent.size).toBe(Object.keys(tank.slots).length)
+    expect(gone.main).toBeUndefined()
+  })
+
+  it('give a value another number of decimal places where a part asks', () => {
+    const volts = slotData({ path: 'electrical.batteries.house.voltage' }, context)
+    expect(volts.read(0)).toEqual({ text: '13', unit: 'V' })
+    expect(volts.read(2).text).toBe('12.80')
   })
 })

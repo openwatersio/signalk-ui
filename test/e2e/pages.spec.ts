@@ -143,18 +143,18 @@ test('coming back from an app returns to where a turned page was scrolled', asyn
   await seed(TWO)
   await page.goto('./')
   await expect(dots(page)).toBeVisible()
-  await page.setViewportSize({ width: 1180, height: 260 })
+  await page.setViewportSize({ width: 1180, height: 220 })
   // Turning replaces the address, and the page is then known by a new one.
   await page.keyboard.press('ArrowRight')
   await expect(tile(page, 'KIP')).toBeVisible()
   const main = page.locator('main')
-  await main.evaluate((element) => element.scrollTo({ top: 60 }))
-  await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBe(60)
+  await main.evaluate((element) => element.scrollTo({ top: 30 }))
+  await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBe(30)
   await tile(page, 'KIP').getByRole('link').click()
   await expect(page).toHaveURL(/#\/apps\//)
   await page.goBack()
   await expect(tile(page, 'KIP')).toBeVisible()
-  await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBe(60)
+  await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBe(30)
 })
 
 test('an address for a page that is gone shows the first', async ({ page }) => {
@@ -179,6 +179,10 @@ test('adds a page, carries an app to it, and names it', async ({ page }) => {
   await edit(page)
   await page.getByRole('button', { name: 'Add', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Page' }).click()
+  await page
+    .getByRole('dialog', { name: 'Add a page' })
+    .getByRole('button', { name: /^Empty page/ })
+    .click()
   await expect(page.getByRole('heading', { level: 1, name: 'Page 2' })).toBeVisible()
   await expect(page.getByText('Nothing on this page')).toBeVisible()
 
@@ -214,6 +218,10 @@ test('the plus beside the dots adds a page while editing', async ({ page }) => {
   await page.goto('./')
   await edit(page)
   await dots(page).getByRole('button', { name: 'Add page' }).click()
+  await page
+    .getByRole('dialog', { name: 'Add a page' })
+    .getByRole('button', { name: /^Empty page/ })
+    .click()
   await expect(page.getByRole('heading', { level: 1, name: 'Page 2' })).toBeVisible()
   await expect(dots(page).getByRole('button', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page')
 })
