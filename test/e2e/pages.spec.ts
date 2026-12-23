@@ -133,18 +133,32 @@ test('a sideways scroll turns one page, and scrolling up and down turns none', a
   await expect(dots(page)).toBeVisible()
   const showing = (name: string) =>
     expect(dots(page).getByRole('button', { name })).toHaveAttribute('aria-current', 'page')
+  // Sent from inside the page, all at once, as a trackpad sends them. Sent one at a time from here, a slow machine
+  // leaves gaps long enough to count as the scroll coming to rest.
+  const push = (across: number, down: number, steps: number) =>
+    page.evaluate(
+      ([across, down, steps]) => {
+        const under = document.elementFromPoint(600, 400)!
+        for (let step = 0; step < steps!; step++) {
+          under.dispatchEvent(
+            new WheelEvent('wheel', { deltaX: across, deltaY: down, bubbles: true, cancelable: true })
+          )
+        }
+      },
+      [across, down, steps]
+    )
   await page.mouse.move(600, 400)
   await page.mouse.wheel(0, 300)
   await showing('Home')
   // One push across a trackpad arrives as many small scrolls, and coasts on after the fingers lift. It is one turn.
-  for (let step = 0; step < 12; step++) await page.mouse.wheel(30, 2)
+  await push(30, 2, 12)
   await showing('Sailing')
   // Once it has come to rest, another turns the next.
   await page.waitForTimeout(300)
-  for (let step = 0; step < 4; step++) await page.mouse.wheel(30, 0)
+  await push(30, 0, 4)
   await showing('Third')
   await page.waitForTimeout(300)
-  for (let step = 0; step < 4; step++) await page.mouse.wheel(-30, 0)
+  await push(-30, 0, 4)
   await showing('Sailing')
 })
 
