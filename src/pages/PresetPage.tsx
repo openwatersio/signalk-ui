@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Copy, Download, Trash2 } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router'
@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { Card, Row } from '@/components/Card'
 import { Confirm } from '@/components/Confirm'
 import { LeaveGuard } from '@/components/LeaveGuard'
-import { Loaded, Message } from '@/components/Message'
+import { Loaded, Loading, Message } from '@/components/Message'
 import { Page, Section } from '@/components/Page'
 import { SaveBar } from '@/components/SaveBar'
 import { Button } from '@/components/ui/button'
@@ -19,12 +19,16 @@ import {
   DECIMALS,
   DEFAULT_PRESET,
   exportPreset,
+  isNameTaken,
   presetId,
+  uniqueName,
   unitChoices,
   unitQueries,
   useDeletePreset,
   useSavePreset,
   useUnitChoice,
+  warnAfter,
+  type PresetList,
   type Preset
 } from '@/data/unitPresets'
 import { queries } from '@/server/queries'
@@ -41,9 +45,10 @@ const failed = (what: string) => (error: Error) => toast.error(`Couldn’t ${wha
 export function PresetPage() {
   const id = useParams().id!
   const presetQuery = useQuery({ ...unitQueries.preset(id), retry: false })
-  const list = useQuery(unitQueries.presets).data
+  const listQuery = useQuery(unitQueries.presets)
+  const list = listQuery.data
   const { boat, canSetBoat: isAdmin } = useUnitChoice()
-  const definitions = useQuery(queries.unitDefinitions).data
+  const definitionsQuery = useQuery(queries.unitDefinitions)
   const save = useSavePreset()
   const remove = useDeletePreset()
   const navigate = useNavigate()
@@ -53,17 +58,28 @@ export function PresetPage() {
   const isGone = presetQuery.error instanceof ServerError && presetQuery.error.status === 404
   const preset = presetQuery.data
   const title = preset?.name ?? id
-  const taken = [...(list?.builtIn ?? []), ...(list?.custom ?? [])].map((p) => p.name)
 
   const copy = () => {
-    if (!preset) return
-    const name = `${title} copy`
-    const newId = presetId(name, taken)
+    // Without the list, the copy could take the ID or name of a preset that's already there.
+    if (!preset || !list) return
+    const all = [...(list.builtIn ?? []), ...(list.custom ?? [])]
+    const name = uniqueName(
+      `${title} copy`,
+      all.map((p) => p.displayName ?? p.name)
+    )
+    const newId = presetId(
+      name,
+      all.map((p) => p.name)
+    )
     save.mutate(
-      { id: newId, preset: { ...preset, version: preset.version ?? '1.0.0', name } },
       {
-        onSuccess: () => {
+        id: newId,
+        preset: { ...preset, version: preset.version ?? '1.0.0', name, description: `Started from ${title}.` }
+      },
+      {
+        onSuccess: (warning) => {
           toast.success(`Made ${name}`)
+          warnAfter(warning)
           // The copy takes the original's place, so Back goes to the list.
           void navigate(`/preferences/units/${newId}`, { replace: true })
         },
@@ -79,6 +95,7 @@ export function PresetPage() {
       actions={
         isAdmin &&
         preset &&
+        listQuery.isSuccess &&
         !isCustom && (
           <Button variant="secondary" disabled={save.isPending} onClick={copy}>
             <Copy /> Make a copy
@@ -113,10 +130,18 @@ export function PresetPage() {
       ) : (
         <Loaded query={presetQuery} what="the preset">
           {(loaded) =>
-            isAdmin && isCustom ? (
-              <Editor key={JSON.stringify(loaded)} id={id} preset={loaded} definitions={definitions} />
+            // Which categories have a choice isn't known until the definitions load. Without them, every one shows.
+            definitionsQuery.isPending ? (
+              <Loading />
+            ) : isAdmin && listQuery.isPending ? (
+              // Whether an admin can change it isn't known until the list loads.
+              <Loading />
+            ) : isAdmin && isCustom && listQuery.data ? (
+              // Keyed by ID alone, so a change saved elsewhere doesn't throw away what's being typed.
+              <Editor key={id} id={id} preset={loaded} list={listQuery.data} definitions={definitionsQuery.data} />
             ) : (
-              <Units preset={loaded} definitions={definitions} canCopy={isAdmin} />
+              // Without the list, admins see it as anyone does, since copying needs the list too.
+              <Units preset={loaded} definitions={definitionsQuery.data} canCopy={isAdmin && listQuery.isSuccess} />
             )
           }
         </Loaded>
@@ -128,8 +153,9 @@ export function PresetPage() {
         destructive
         onConfirm={() =>
           remove.mutate(id, {
-            onSuccess: () => {
+            onSuccess: (warning) => {
               toast.success(`Deleted ${title}`)
+              warnAfter(warning)
               void navigate('/preferences', { replace: true, state: SAVED })
             },
             onError: failed('delete it')
@@ -151,12 +177,12 @@ const nameOf = (id: string, list?: { builtIn?: { name: string; displayName?: str
 /** The categories worth showing: the ones with more than one unit to choose from. */
 function shownCategories(preset: Preset, definitions?: Record<string, UnitDefinition>) {
   return Object.entries(preset.categories ?? {})
-    .filter(([, p]) => p.baseUnit && unitChoices(p.baseUnit, definitions).length > 1)
+    .filter(([, p]) => p.baseUnit && (!definitions || unitChoices(p.baseUnit, definitions).length > 1))
     .sort(([a], [b]) => byFamiliarity(a, b))
 }
 
 const unitLabel = (p: UnitPreference, definitions?: Record<string, UnitDefinition>) =>
-  unitChoices(p.baseUnit!, definitions).find(([unit]) => unit === p.targetUnit)?.[1] ?? p.targetUnit
+  unitChoices(p.baseUnit!, definitions, p.targetUnit).find(([unit]) => unit === p.targetUnit)?.[1]
 
 const decimalsLabel = (format?: string) => {
   const places = format ? DECIMALS.indexOf(format) : -1
@@ -191,20 +217,47 @@ function Units({
   )
 }
 
-function Editor({
+export function Editor({
   id,
   preset,
+  list,
   definitions
 }: {
   id: string
   preset: Preset
+  list: PresetList
   definitions?: Record<string, UnitDefinition>
 }) {
-  const [name, setName] = useState(preset.name ?? id)
-  const [categories, setCategories] = useState(preset.categories ?? {})
+  const fromServer = (from: Preset) => ({ name: (from.name ?? id).trim(), categories: from.categories ?? {} })
+  // What the form started from, to tell an edit from a change someone else saved.
+  const [base, setBase] = useState(() => fromServer(preset))
+  const [name, setName] = useState(base.name)
+  const [categories, setCategories] = useState(base.categories)
+  const [seen, setSeen] = useState(preset)
+  const isChanged = name.trim() !== base.name || JSON.stringify(categories) !== JSON.stringify(base.categories)
+  // The preset as it is now, for when a save finishes.
+  const latest = useRef(preset)
+  useEffect(() => {
+    latest.current = preset
+  }, [preset])
+  const reset = (from: Preset) => {
+    const next = fromServer(from)
+    setBase(next)
+    setName(next.name)
+    setCategories(next.categories)
+  }
+  // A change saved elsewhere replaces the form, unless it's being edited, when saving overwrites it.
+  if (preset !== seen) {
+    setSeen(preset)
+    if (!isChanged) reset(preset)
+  }
   const save = useSavePreset()
   const nameId = useId()
-  const isChanged = name !== preset.name || JSON.stringify(categories) !== JSON.stringify(preset.categories)
+  const problem = !name.trim()
+    ? 'Give it a name'
+    : isNameTaken(name, id, list)
+      ? 'Another preset has this name'
+      : undefined
   const change = (category: string, next: Partial<UnitPreference>) =>
     setCategories((current) => ({ ...current, [category]: { ...current[category], ...next } }))
   return (
@@ -212,9 +265,28 @@ function Editor({
       id="preset"
       onSubmit={(event) => {
         event.preventDefault()
+        const submitted = { name: name.trim(), categories }
+        const before = preset
         save.mutate(
-          { id, preset: { ...preset, version: preset.version ?? '1.0.0', name: name.trim(), categories } },
-          { onSuccess: () => toast.success('Saved'), onError: failed('save') }
+          { id, preset: { ...preset, version: preset.version ?? '1.0.0', name: submitted.name, categories } },
+          {
+            onSuccess: (warning) => {
+              // Another save may have landed after this one, and then the form shows that. A refetch that failed
+              // leaves the preset as it was before, which isn't someone else's change.
+              const now = fromServer(latest.current)
+              const isOurs =
+                now.name === submitted.name && JSON.stringify(now.categories) === JSON.stringify(categories)
+              if (latest.current !== before && !isOurs) reset(latest.current)
+              else {
+                setBase(submitted)
+                // Anything typed while saving stays.
+                setName((current) => (current === name ? submitted.name : current))
+              }
+              toast.success('Saved')
+              warnAfter(warning)
+            },
+            onError: failed('save')
+          }
         )
       }}
     >
@@ -225,7 +297,12 @@ function Editor({
             <label htmlFor={nameId} className="text-sm font-medium">
               Name
             </label>
-            <Input id={nameId} value={name} required onChange={(event) => setName(event.target.value)} />
+            <Input
+              id={nameId}
+              value={name}
+              aria-invalid={!!problem}
+              onChange={(event) => setName(event.target.value)}
+            />
           </div>
         </Card>
       </Section>
@@ -245,13 +322,10 @@ function Editor({
       {isChanged && (
         <SaveBar
           form="preset"
-          status={save.isPending ? 'Saving…' : 'Not saved yet'}
+          status={save.isPending ? 'Saving…' : (problem ?? 'Not saved yet')}
           isSaving={save.isPending}
-          disabled={!name.trim()}
-          onUndo={() => {
-            setName(preset.name ?? id)
-            setCategories(preset.categories ?? {})
-          }}
+          disabled={!!problem}
+          onUndo={() => reset(preset)}
         />
       )}
     </form>
@@ -283,7 +357,7 @@ function UnitRow({
           label={`${label} unit`}
           className="w-full @lg:w-56"
           value={preference.targetUnit ?? ''}
-          options={unitChoices(preference.baseUnit!, definitions)}
+          options={unitChoices(preference.baseUnit!, definitions, preference.targetUnit)}
           onChange={(targetUnit) => onChange({ targetUnit })}
         />
         {hasDecimals && (

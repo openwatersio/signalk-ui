@@ -75,3 +75,34 @@ test('changes one kind of value in a copy of a preset', async ({ page, context }
   await expect(units.getByRole('radio', { name: /^Nautical \(Metric\) copy/ })).toHaveCount(0)
   await expect(depth).toContainText(/\d m$/)
 })
+
+test('imports a preset, and deleting the boat’s sends the boat back to the default', async ({ page }) => {
+  // An exported built-in preset, which keeps the built-in's file name and its name.
+  const builtIn = await (await page.request.get('/signalk/v1/unitpreferences/presets/nautical-metric')).json()
+  const file = (name: string, preset: object) => ({
+    name,
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(preset))
+  })
+  await page.goto('#/preferences')
+  const units = page.getByRole('radiogroup', { name: 'Units' })
+  await expect(page.getByRole('button', { name: 'Choose file' })).toBeEnabled()
+  await page.getByLabel('Preset file').setInputFiles(file('nautical-metric.json', builtIn))
+  await expect(page.getByText('Imported Nautical (Metric) 2')).toBeVisible()
+  await expect(units.getByRole('radio', { name: /^Nautical \(Metric\) 2/ })).toBeVisible()
+
+  // The same file name again replaces it, once asked.
+  await page.getByLabel('Preset file').setInputFiles(file('nautical-metric-2.json', { ...builtIn, name: 'Replaced' }))
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Replace' }).click()
+  await expect(units.getByRole('radio', { name: /^Replaced/ })).toBeVisible()
+
+  await page.request.put('/signalk/v1/unitpreferences/config', { data: { activePreset: 'nautical-metric-2' } })
+  await page.getByRole('link', { name: 'Units in Replaced' }).click()
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: 'Delete preset' }).click()
+  await expect(page.getByRole('alertdialog')).toContainText('The boat uses it')
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
+  await expect(units.getByRole('radio', { name: /^Same as the boat/ })).toContainText('Nautical (Metric)')
+  const config = await (await page.request.get('/signalk/v1/unitpreferences/config')).json()
+  expect(config.activePreset).toBe('nautical-metric')
+})

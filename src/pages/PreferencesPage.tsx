@@ -8,7 +8,7 @@ import { Confirm } from '@/components/Confirm'
 import { Page, Section } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import {
-  presetId,
+  importTarget,
   readPresetFile,
   symbolOf,
   unitQueries,
@@ -16,6 +16,7 @@ import {
   useSavePreset,
   useSetBoatUnits,
   useUnitChoice,
+  warnAfter,
   type Preset
 } from '@/data/unitPresets'
 import { queries } from '@/server/queries'
@@ -119,25 +120,23 @@ function Sample({ preset }: { preset: string }) {
     .join(' · ')
 }
 
-/**
- * Adds a preset from a file, such as one exported from another boat. One with the name of a custom preset can replace
- * it. One with a built-in preset's name gets a name of its own, since the server would hide the built-in one behind it.
- */
+/** Adds a preset from a file, such as one exported from another boat. One with a custom preset's name can replace it. */
 function Import() {
   const input = useRef<HTMLInputElement>(null)
-  const list = useQuery(unitQueries.presets).data
+  const listQuery = useQuery(unitQueries.presets)
   const save = useSavePreset()
   const [replacing, setReplacing] = useState<{ id: string; preset: Preset }>()
   const store = (id: string, preset: Preset) =>
     save.mutate(
       { id, preset },
       {
-        onSuccess: () => toast.success(`Imported ${preset.name ?? id}`),
+        onSuccess: (warning) => {
+          toast.success(`Imported ${preset.name ?? id}`)
+          warnAfter(warning)
+        },
         onError: (error) => toast.error('Couldn’t import it', { description: error.message })
       }
     )
-  const builtIn = (list?.builtIn ?? []).map((p) => p.name)
-  const custom = (list?.custom ?? []).map((p) => p.name)
   return (
     <Section>
       <Card>
@@ -157,15 +156,11 @@ function Import() {
             onChange={async (event) => {
               const file = event.target.files?.[0]
               event.target.value = ''
-              if (!file) return
+              if (!file || !listQuery.data) return
               try {
-                const preset = await readPresetFile(file)
-                const stem = file.name.replace(/\.json$/i, '')
-                const named = /^[a-zA-Z0-9_-]+$/.test(stem) ? stem : presetId(preset.name, [])
-                const id = builtIn.includes(named) ? presetId(named, [...builtIn, ...custom]) : named
-                const complete = { ...preset, version: preset.version ?? '1.0.0' }
-                if (custom.includes(id)) setReplacing({ id, preset: complete })
-                else store(id, complete)
+                const target = importTarget(file.name, await readPresetFile(file), listQuery.data)
+                if (target.replaces) setReplacing(target)
+                else store(target.id, target.preset)
               } catch (error) {
                 toast.error('Couldn’t import it', { description: (error as Error).message })
               }
@@ -174,7 +169,8 @@ function Import() {
           <Button
             variant="secondary"
             className="self-start sm:self-auto"
-            disabled={save.isPending}
+            // Without the list, a file could replace a preset without asking, or hide a built-in one.
+            disabled={save.isPending || !listQuery.isSuccess}
             onClick={() => input.current?.click()}
           >
             <Upload /> Choose file
@@ -183,7 +179,7 @@ function Import() {
       </Card>
       <Confirm
         open={!!replacing}
-        title={`Replace ${list?.custom?.find((p) => p.name === replacing?.id)?.displayName ?? replacing?.id}?`}
+        title={`Replace ${listQuery.data?.custom?.find((p) => p.name === replacing?.id)?.displayName ?? replacing?.id}?`}
         action="Replace"
         onConfirm={() => replacing && store(replacing.id, replacing.preset)}
         onClose={() => setReplacing(undefined)}
