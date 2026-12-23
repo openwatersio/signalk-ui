@@ -107,3 +107,11 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **What happens:** a body that is a bare string or number is answered as saved and stored as `{}`.
 - **Evidence:** reproduced on a dev server by saving a string to a path and reading it back.
 - **In this UI:** the Home background is saved as an object, `{ "kind": "auto" }`, where a string would do.
+
+## Standard paths have no short name
+
+- **Where:** the metadata of any standard path, such as `/signalk/v1/api/vessels/self/navigation/speedOverGround/meta`.
+- **What happens:** the specification gives metadata a `shortName`, and the server fills none in. The usual abbreviation appears only inside the description, as "Commonly abbreviated SOG." The schema package ships `dist/i18n/en.json` with a `shortName` for about 200 paths, which the server doesn't serve, and which mixes abbreviations (`SOG`, `DBT`) with full words (`Angle Apparent`) and gives the true wind speed's `TWS` to `environment.wind.speedOverGround`.
+- **Evidence:** read from a dev server on signalk-server 2.38.2, where `navigation.speedOverGround`, `environment.wind.angleApparent` and `environment.depth.belowTransducer` each have a description, units and display units, and no names.
+- **In this UI:** [src/data/abbreviations.ts](../src/data/abbreviations.ts) lists the abbreviations sailors know on sight, and reads one from the description for a path it doesn't list. A `shortName` set on the value wins over both.
+- **Status:** not reported upstream.

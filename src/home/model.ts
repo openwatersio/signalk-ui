@@ -13,11 +13,45 @@ export interface App {
   open: string
 }
 
-/** One thing on Home. */
-export interface LayoutItem {
+export interface AppItem {
   type: 'app'
+  /** Package name. */
   id: string
 }
+
+/** What someone chose for one slot of a widget. Everything but the path follows the path's metadata when left out. */
+export interface SlotChoice {
+  path: string
+  /** One `$source`, or the one the server prefers. */
+  source?: string
+  /** One of the server's unit names for what the path is stored in. */
+  unit?: string
+  /** The range a bar or gauge shows, in the unit the value is stored in. */
+  scale?: { lower: number; upper: number }
+  ignoreZones?: boolean
+}
+
+export type Size = '1x1' | '2x1' | '1x2' | '2x2'
+
+/**
+ * A widget on Home, holding only what someone chose. Its type supplies the rest. See docs/specs/widgets.md.
+ *
+ * It is read from storage as it was saved, so any field can hold something else: a newer version's, or nonsense. Read
+ * them through `choiceOf`, `sizeOf` and `optionsOf` in widgets/slots.
+ */
+export interface WidgetItem {
+  type: 'widget'
+  /** Unique on the boat. */
+  id: string
+  /** The widget type's id. */
+  widget: string
+  size?: Size
+  paths?: Record<string, SlotChoice>
+  options?: Record<string, unknown>
+}
+
+/** One thing on Home. */
+export type LayoutItem = AppItem | WidgetItem
 
 export interface LayoutPage {
   items: LayoutItem[]

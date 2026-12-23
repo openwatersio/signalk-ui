@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { add, byLastUsed, isOn, move, pagesFor, readSaved, remove } from './layout'
+import { add, addItem, byLastUsed, isOn, move, pagesFor, readSaved, remove, replace } from './layout'
 import { buildApps, type LayoutPage } from './model'
 
 const page = (...ids: string[]): LayoutPage => ({ items: ids.map((id) => ({ type: 'app', id })) })
@@ -23,6 +23,15 @@ describe('pagesFor', () => {
 
 describe('arranging', () => {
   const pages = [page('a', 'b', 'c')]
+
+  it('adds a widget at the end, and puts a changed one where it was', () => {
+    const widget = { type: 'widget', id: 'w1', widget: 'number' } as const
+    const added = addItem(pages, widget)
+    expect(ids(added)).toEqual([['a', 'b', 'c', 'w1']])
+    const changed = replace(move(added, 3, 0), { ...widget, size: '2x1' })
+    expect(changed[0]!.items[0]).toEqual({ ...widget, size: '2x1' })
+    expect(ids(changed)).toEqual([['w1', 'a', 'b', 'c']])
+  })
 
   it('moves an app to where another is', () => {
     expect(ids(move(pages, 0, 2))).toEqual([['b', 'c', 'a']])
@@ -86,9 +95,22 @@ describe('readSaved', () => {
     ])
   })
 
-  it('keeps a kind of item it doesn’t know yet', () => {
-    const widget = { type: 'widget', id: 'depth', size: '2x1' }
+  it('keeps a widget whole, with what this version doesn’t understand', () => {
+    const widget = {
+      type: 'widget',
+      id: 'w1',
+      widget: 'ext:somewhere/tanks',
+      size: '4x2',
+      later: 'kept',
+      paths: { tanks: { paths: ['tanks.fuel.0.currentLevel'] }, value: { path: 'a.b', scale: { lower: 5, upper: 1 } } },
+      options: { label: 'Tanks', decimals: 99 }
+    }
     expect(readSaved({ pages: [{ items: [widget] }] }).pages![0]!.items).toEqual([widget])
+  })
+
+  it('keeps a kind of item it doesn’t know yet', () => {
+    const folder = { type: 'folder', id: 'tools', items: ['a'] }
+    expect(readSaved({ pages: [{ items: [folder] }] }).pages![0]!.items).toEqual([folder])
   })
 })
 

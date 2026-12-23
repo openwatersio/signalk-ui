@@ -68,7 +68,7 @@ Open questions:
 
 ### What gets stored
 
-Nothing yet. The grid is built from a list of pages, each a list of items, and an item is `{ type: 'app', id }`. Milestone 2 saves that list, and widgets are another type of item.
+Nothing yet. The grid is built from a list of pages, each a list of items. An item is an app, `{ type: 'app', id }`, or a [widget](#milestone-3-widgets). Milestone 2 saves that list.
 
 ### Tests
 
@@ -149,7 +149,23 @@ Each photo is credited to its photographer, with a link to its page on Pexels.
 
 A widget is a tile on Home that shows or controls something on the boat: a number, a gauge, a tank, a battery, a switch, a trend. Widgets sit in the same grid as the apps, in a few fixed sizes, and are added, moved and removed the same way. The number is the biggest thing in a tile.
 
-The format, the first types and the order they'd be built in are in [widgets.md](widgets.md). The readings in the header become the first widgets.
+The format, the types and the order they are built in are in [widgets.md](widgets.md).
+
+### What Home has
+
+- **Three types.** Number shows one value. Level shows how full or how far along something is, as a bar. Gauge shows a value on a dial with its alarm zones.
+- **Adding one.** While editing, Add offers "App" and "Widget". A widget is chosen from a list with a picture of each type, drawn with sample values at one shared size, then given a value from a list of what the boat reports, which can be searched. It joins Home when its settings are saved.
+- **Settings.** The top of the settings shows the widget at every size it comes in, with the chosen one marked, and each follows the other settings as they change. Each widget has a value. Under "Advanced" are its name, its value's source, unit and range, whether its alarm zones show, and decimal places. Left alone, a widget's name stays on one line. It is the value's whole name where the tile has room, such as "Apparent wind speed", the short name an instrument would use where it doesn't, such as AWS, and cut off only when there is neither. The name can also be set to always short, to always whole, which may take a second line, or written by hand. A level or gauge needs a range to draw against: the value's own, 0 to 100% for a ratio, or one set in the widget. Where there is none, the settings open at Range and say so. Anything left alone follows the value's own settings in Data, so a unit or zone changed there changes the widget too.
+- **Sizes.** An app's icon is one cell of the grid. A widget is one cell, two wide, two tall or two by two, from the sizes its type has. Rows are one height, and later items move up into the gaps a large widget leaves, so what shows can be in a different order from the list that "Move earlier" and the keyboard follow.
+- **Touching one** opens its value in Data. While editing it opens a menu with Settings, the sizes, and the same moves an app has.
+- **States.** A value in an alarm zone is drawn in the zone's color. One the server has stopped hearing shows a dimmed dash, since the server sends no value for it. A path the boat doesn't report shows a dash, and keeps its place for when it comes back.
+
+Widgets are saved in the layout as items of type `widget`, holding only what the person chose. [An instance](widgets.md#an-instance) has the fields.
+
+### What comes next
+
+- Switches and trends, then widgets made from parts, then drawings. See the [build order](widgets.md#build-order).
+- The readings in [the header](#the-header) become widgets. The header then holds a set of widgets for each thing the boat can be doing, and shows the set that fits, as it swaps its readings now.
 
 KIP and Skip are a good guide to what people want from widgets: gauges, wind, batteries, tanks, switches, trends and night mode.
 
@@ -177,13 +193,14 @@ Home has several pages, side by side, as a phone's home screen does.
 
 | Page | Finds | Shows |
 | --- | --- | --- |
+| **Overview** | Whatever the boat reports of its main systems | A summary across the boat, not a widget for each device: tank and battery levels, power coming in and going out, and anything in alarm. Victron's Brief screen is the model |
 | **Electrical** | Batteries, solar chargers, chargers, inverters, alternators and AC under `electrical` | A summary of what is coming in and going out, then each device: a battery's charge, current, voltage and temperature; a solar charger's power and yield today; a charger's output and mode |
 | **Tanks** | Everything under `tanks` | A level for each tank, grouped by what it holds, with what is left |
 | **Engines** | Everything under `propulsion` | Revolutions, temperatures, oil pressure and hours for each engine |
 | **Sailing** | Wind, speed, heading and performance paths | A wind instrument, speeds, and depth |
 | **Weather** | `environment` outside the boat, and the weather API's forecast | Barometer with its trend, temperatures, wind and the forecast |
 
-Electrical is built first.
+Electrical is built first. The list is a start, and more are expected.
 
 - **Only pages with something to show are offered.** A boat with no tanks isn't offered Tanks.
 - **Names come from the boat.** A device is called by its `name` in the data, then its metadata's `displayName`, then its key, such as "house".

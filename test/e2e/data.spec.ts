@@ -19,8 +19,8 @@ test('browses the boat’s data side by side, live', async ({ page }) => {
   await expect(page).toHaveURL(/#\/data\/environment\/depth\/belowTransducer\?q=below/)
 
   const value = page.getByRole('region', { name: 'Value', exact: true })
-  await expect(value.getByText('Depth › Below transducer')).toBeVisible()
-  await expect(value.getByText('Depth below Transducer', { exact: false })).toBeVisible()
+  await expect(value.getByText('Depth below transducer', { exact: true })).toBeVisible()
+  await expect(value.getByText('Depth below Transducer.', { exact: false })).toBeVisible()
   await expect(value.getByText('Instruments', { exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: /^Below transducer/ })).toHaveAttribute('aria-current', 'page')
   // The newest column slides into view, and the first one is still there to scroll back to.
@@ -173,7 +173,7 @@ test.describe('on a phone', () => {
     await page.getByRole('link', { name: /^Depth/ }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Depth' })).toBeVisible()
     await page.getByRole('link', { name: /^Below transducer/ }).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'Depth › Below transducer' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Depth below transducer' })).toBeVisible()
     await expect(page).toHaveURL(/#\/data\/environment\/depth\/belowTransducer$/)
     for (const level of ['Depth', 'Environment']) {
       await page.getByRole('button', { name: 'Back' }).click()
