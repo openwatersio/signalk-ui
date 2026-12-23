@@ -6,13 +6,14 @@ The core docs, which guide everything in the UI, are in this folder:
 - [What a plugin shouldn't have to build](plugins.md): the jobs every plugin shares, which belong to the interface
 - [Where things live](structure.md): the sections, their names and where each thing goes
 - [How it looks](look.md): the look, the design system and why
-- [Design guidelines](design.md): the rules a screen is checked against
+- [Design guidelines](design/README.md): the rules a screen is checked against, with a page each for the [web](design/web.md), [iOS](design/ios.md) and [Android](design/android.md)
 - [Server issues](server-issues.md): what this UI runs into in Signal K server, each meant to become an issue or pull request there
 
 The rest have a folder for each kind, so it's clear what is built, what is proposed and what is background.
 
 | Folder | What's in it | How to read it |
 | --- | --- | --- |
+| [design](design) | What a screen has to get right, shared and on each platform | The rules to check a screen against |
 | [features](features) | How something built works, and why | True of the UI today |
 | [specs](specs) | What something should do | The design to build to. Each says at the top how much is built |
 | [plans](plans) | What gets built, and in what order | Where things stand and what's next |

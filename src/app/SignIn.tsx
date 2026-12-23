@@ -25,7 +25,7 @@ export function SignIn() {
         <Card>
           <form onSubmit={submit} className="space-y-4 p-5">
             <label className="block space-y-1.5">
-              <span className="font-medium">User name</span>
+              <span className="font-medium">Username</span>
               <Input
                 name="username"
                 autoComplete="username"
@@ -61,7 +61,7 @@ export function SignIn() {
         {login?.readOnlyAccess && (
           <p className="mt-5 text-center">
             <a className="text-primary" href="#/">
-              Not now
+              Continue without signing in
             </a>
           </p>
         )}

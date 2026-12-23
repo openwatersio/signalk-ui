@@ -23,6 +23,8 @@ interface ServerMessage extends Delta {
   data?: unknown
   /** Your own boat's context, in the first message of a connection. */
   self?: string
+  /** What an answer is to. */
+  requestId?: string
 }
 
 const RETRY_MS = 2000
@@ -37,6 +39,8 @@ const DATA_REDRAW_MS = 500
 const LIST_REDRAW_MS = 2000
 /** How often to drop vessels that have gone silent, for when nothing else is heard to redraw the list. */
 const FORGET_EVERY_MS = 60_000
+/** Names the question whose answer says that the server has sent every notification it had. */
+const ALL_NOTIFIED = 'all-notified'
 
 /** Something pages read that changes often. It redraws now and then, and says when its first reader comes and last goes. */
 class Live<T> {
@@ -212,6 +216,8 @@ class Connection {
   state: ConnectionState = 'connecting'
   /** Goes up each time the server has been away, is back, and has been read again. */
   returns = 0
+  /** Goes up each time a connection opens, in the same moment that the notifications start over. */
+  opens = 0
   log: readonly LogLine[] = []
   private self?: string
   private feeds = new Map<string, Feed>()
@@ -239,6 +245,8 @@ class Connection {
   private notified: ReadonlyMap<string, BoatNotification> = new Map()
   /** What on the boat needs someone, kept current whenever connected, whatever page is showing. */
   notifications: readonly BoatNotification[] = []
+  /** Whether everything the boat already had when this page first connected is among them. */
+  hasNotifications = false
 
   /** Open it after signing in: the server decides what a connection may see when it opens. */
   start(client: QueryClient) {
@@ -250,6 +258,7 @@ class Connection {
     this.listed = new Map()
     this.vessels.reset(undefined)
     this.conditions = undefined
+    this.hasNotifications = false
     this.setNotified(new Map())
     this.notify()
     this.open()
@@ -276,8 +285,11 @@ class Connection {
       if (wasLost) void this.refresh(socket)
       void this.askForConditions(socket)
       // The server sends every one it has when asked, so any it dropped while away go too.
+      this.opens++
       this.setNotified(new Map())
       this.subscribeToNotifications()
+      // The server answers in order, so its answer to this comes after the last one it had. It changes nothing there.
+      socket.send(JSON.stringify({ requestId: ALL_NOTIFIED, query: true }))
       if (this.logReaders) this.askForLog()
       this.follow()
     }
@@ -310,6 +322,11 @@ class Connection {
     if (typeof message.self === 'string') this.self = message.self
     if ('updates' in message) {
       this.receiveDelta(message)
+      return
+    }
+    if (message.requestId === ALL_NOTIFIED) {
+      this.hasNotifications = true
+      this.notify()
       return
     }
     const { type, data } = message
@@ -527,4 +544,8 @@ const useLive = <T>(live: Live<T>) => ({
 export const useLiveData = (context: string) => useLive(connection.feed(context).live)
 /** Everything Signal K hears besides your own boat. The data is undefined until it has answered. */
 export const useVessels = () => useLive(connection.vessels)
+export const useConnectionOpens = () => useSyncExternalStore(connection.subscribe, () => connection.opens)
+/** False until the notifications the boat already had have come. */
+export const useHasBoatNotifications = () =>
+  useSyncExternalStore(connection.subscribe, () => connection.hasNotifications)
 export const useBoatNotifications = () => useSyncExternalStore(connection.subscribe, () => connection.notifications)

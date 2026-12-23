@@ -199,6 +199,11 @@ export const queries = {
       retry: false,
       queryFn: () => request<Record<string, unknown>>(appData(scope))
     }),
+  /** The problems with add-ons that admins have dismissed. See dismissals.ts for their names. */
+  dismissedAddons: queryOptions({
+    queryKey: ['dismissedAddons'],
+    queryFn: () => request<Record<string, unknown>>(DISMISSED)
+  }),
   webapps: queryOptions({ queryKey: ['webapps'], queryFn: () => request<Webapp[]>('/skServer/webapps') }),
   store: queryOptions({
     queryKey: ['store'],
@@ -263,6 +268,24 @@ const appData = (scope: AppDataScope) => `/signalk/v1/applicationData/${scope}/s
 /** Replaces one part, such as `home/pages`, and leaves the others as they are. */
 export const saveAppData = (scope: AppDataScope, part: string, value: unknown) =>
   request(`${appData(scope)}/${part}`, { method: 'POST', body: value })
+
+/** A file of its own, with nothing but dismissals at the top, so saving one needs nothing else to be there first. */
+const DISMISSED = '/signalk/v1/applicationData/global/signalk-ui-failing-addons/1.0.0'
+
+/**
+ * Sent as a patch, which changes these entries and leaves what another admin saves at the same moment. A path in the
+ * address would be split at the dots that a package's name can have.
+ */
+export const saveDismissals = (names: readonly string[], isDismissed: boolean) =>
+  request(DISMISSED, {
+    method: 'POST',
+    body: names.flatMap((name) => {
+      const path = `/${name.replaceAll('~', '~0').replaceAll('/', '~1')}`
+      const add = { op: 'add', path, value: { at: new Date().toISOString() } }
+      // Removing one that another admin's screen has just removed fails the whole patch, so it is put there first.
+      return isDismissed ? [add] : [add, { op: 'remove', path }]
+    })
+  })
 
 export const useLogin = () => useQuery(queries.login)
 

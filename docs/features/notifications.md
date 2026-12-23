@@ -9,8 +9,8 @@ This is new to the main UI rather than a page carried over from the stock admin 
 | | What | Who sees it |
 | --- | --- | --- |
 | **Boat** | Anything raised in Signal K's `notifications`: a value past its limit, a man overboard, or whatever an add-on or instrument reports | Everyone |
-| **Access requests** | A person asking for an account, or a device asking for access | Admins |
-| **Signal K** | A restart that's needed, Signal K and add-on updates, and a history add-on that isn't running | Admins |
+| **Access requests** | A person requesting an account, or a device requesting access | Admins |
+| **Signal K** | An add-on that is failing or couldn't be installed, a restart that's needed, Signal K and add-on updates, and a history add-on that isn't running | Admins |
 
 Those nobody has acknowledged come first, then the most urgent, then the newest. Each level has its own shape as well as its own color, so they can be told apart at night.
 
@@ -18,6 +18,7 @@ An add-on doesn't need to know about this UI. It raises a notification in Signal
 
 ## Where it shows
 
+- **A toast** over the page says what has just arrived. An alarm or emergency stays until someone answers it on any device or it ends, and can be answered there, even with a dialog open. Anything else leaves after a few seconds. Several at once share a toast. What was already there when the page opened, or is only sent again after the connection dropped, gets none.
 - **The bell** in the main menu, on every page, leads to the list. It counts what is waiting and takes the color of the most urgent.
 - **In Data,** a value with a notification is marked, and so are the levels that lead to it. The notification is also a card on that value's page.
 - **Each row** leads to where it's dealt with: the value it's about, or the page for that update. An access request is answered in place.
@@ -28,11 +29,18 @@ An add-on doesn't need to know about this UI. It raises a notification in Signal
 
 **Approve** and **Deny** answer an access request. They come under the permission and, for a device, when it expires, which are always in view. The permission starts as what was asked for, or Read only when nothing was, and can be anything up to Admin. Requests have no page in Settings, since once answered there is nothing left to manage: an approved person is in Users, and a device in Devices.
 
-Answers go to Signal K and come back to every device, and this UI keeps no record of its own. Someone who can only read sees notifications without the buttons.
+**Dismiss** hides a failing add-on from Notifications for every admin on every device, while it stays marked in Add-ons. It comes back if the add-on fails again after working for 10 minutes, or if another try at installing it fails. An add-on that reports an error is listed once the error has lasted a minute.
+
+Closing a toast answers nothing. It stays in the list.
+
+Answers go to Signal K and come back to every device. Someone who can only read sees notifications without the buttons.
 
 ## What it doesn't do yet
 
-- It makes no sound, and nothing appears over the page you're on.
+- It makes no sound.
 - It works while the UI is open. It can't reach a phone that is asleep or ashore.
 - It keeps no history. A notification leaves the list when it ends.
+- With security off, dismissing a failing add-on hides it in that browser only, because Signal K keeps nothing for apps then.
+- A failing add-on's recovery, or another failed try at installing it, is only noticed while an admin has the UI open. The 10 minutes start again when the connection drops.
+- With a dialog open, a toast can be touched or clicked but not reached with the Tab key. Closing the dialog first gets there.
 - Two sources reporting the same thing show as two notifications.

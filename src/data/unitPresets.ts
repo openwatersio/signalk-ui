@@ -384,7 +384,7 @@ export function useDeletePreset() {
         // Already gone, as asked.
         if (!(error instanceof ServerError && error.status === 404)) throw error
       })
-      const stillNamed = 'If the boat used it, choose the default units again under Settings.'
+      const stillNamed = 'If it was the default, choose another in Settings › Units.'
       let config
       try {
         config = await client.fetchQuery({ ...unitQueries.config, staleTime: 0 })

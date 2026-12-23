@@ -45,7 +45,7 @@ export function PreferencesPage() {
             : canSetBoat
               ? 'How values are shown on this boat.'
               : who
-                ? 'Values are shown in the boat’s units. Your account can’t change settings.'
+                ? 'Values are shown in the default units. Your account can’t change settings.'
                 : 'Sign in to choose your own units.'
         }
       >
@@ -77,7 +77,7 @@ export function PreferencesPage() {
               <div className="min-w-0 flex-1">
                 <p className="text-base leading-snug font-medium">Make {nameOf(own)} the default</p>
                 <p className="mt-0.5 text-sm leading-snug text-muted-foreground">
-                  Anyone who hasn’t chosen their own sees {nameOf(boat)}.
+                  Replaces {nameOf(boat)} for anyone who hasn’t chosen their own units.
                 </p>
               </div>
               <Button

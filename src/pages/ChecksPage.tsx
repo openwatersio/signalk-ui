@@ -31,8 +31,8 @@ export function ChecksPage() {
             <p className="max-w-prose px-1 text-muted-foreground">
               {isTested(checks) || detail.pluginCi ? (
                 <>
-                  The {registry} tries every add-on automatically. This is what it found for {addon.name}. It says
-                  whether the add-on works, not whether it suits your boat.
+                  What the {registry} found when it tried {addon.name}. It says whether the add-on works, not whether it
+                  suits your boat.
                 </>
               ) : (
                 <>
@@ -186,11 +186,11 @@ function Numbers({ numbers }: { numbers: NonNullable<NonNullable<StoreDetail['in
   const { stars, downloadsPerWeek, openIssues, contributors } = numbers
   if ([stars, downloadsPerWeek, openIssues, contributors].every((n) => n == null)) return null
   return (
-    <Section title="In numbers" description="How much it’s used says little about how good it is.">
+    <Section title="Statistics" description="How much it’s used says little about how good it is.">
       <Card className="divide-y">
-        {downloadsPerWeek != null && <Fact label="Downloads a week">{count(downloadsPerWeek)}</Fact>}
-        {stars != null && <Fact label="Stars on GitHub">{count(stars)}</Fact>}
-        {contributors != null && <Fact label="People who’ve worked on it">{count(contributors)}</Fact>}
+        {downloadsPerWeek != null && <Fact label="Weekly downloads">{count(downloadsPerWeek)}</Fact>}
+        {stars != null && <Fact label="GitHub stars">{count(stars)}</Fact>}
+        {contributors != null && <Fact label="Contributors">{count(contributors)}</Fact>}
         {openIssues != null && <Fact label="Open issues">{count(openIssues)}</Fact>}
       </Card>
     </Section>
