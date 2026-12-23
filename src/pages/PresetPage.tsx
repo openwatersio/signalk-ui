@@ -263,7 +263,7 @@ export function Editor({
           status={save.isPending ? 'Saving…' : (problem ?? 'Not saved yet')}
           isSaving={save.isPending}
           disabled={!!problem}
-          onUndo={() => reset(preset)}
+          onCancel={() => reset(preset)}
         />
       )}
     </form>

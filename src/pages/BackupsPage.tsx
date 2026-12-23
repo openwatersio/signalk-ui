@@ -29,7 +29,7 @@ const CONTENTS: Record<string, string> = {
   node_modules: 'Add-ons themselves',
   applicationData: 'Apps’ saved data',
   resources: 'Routes, waypoints and other resources',
-  'unitpreferences.json': 'Unit preferences'
+  unitpreferences: 'Unit presets and the default'
 }
 
 export function BackupsPage() {
