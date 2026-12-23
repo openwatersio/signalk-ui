@@ -215,11 +215,16 @@ function useScrollMemory() {
   const positions = useRef(new Map<string, number>())
   const { key, pathname } = useLocation()
   const isBack = useNavigationType() === 'POP'
+  // A page can replace its own address, as Home does when its pages are turned, and is then known by a new key.
+  const latest = useRef(key)
+  useLayoutEffect(() => {
+    latest.current = key
+  }, [key])
   useLayoutEffect(() => {
     const element = main.current!
     const remembered = positions.current
     element.scrollTop = isBack ? (remembered.get(key) ?? 0) : 0
-    const remember = () => remembered.set(key, element.scrollTop)
+    const remember = () => remembered.set(latest.current, element.scrollTop)
     element.addEventListener('scroll', remember, { passive: true })
     return () => element.removeEventListener('scroll', remember)
     // Typing in a search box changes the key but not the page, and shouldn't scroll.

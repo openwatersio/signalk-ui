@@ -44,7 +44,9 @@ const PAGES = {
   'server log': '#/settings/server-log',
   'log detail': '#/settings/server-log/detail',
   'data logs': '#/settings/data-logs',
-  backups: '#/settings/backups'
+  backups: '#/settings/backups',
+  units: '#/settings/units',
+  'unit preset': '#/settings/units/nautical-metric'
 }
 
 for (const [name, address] of Object.entries(PAGES)) {
@@ -98,4 +100,21 @@ test('the bar stays, and takes over the title once it scrolls away', async ({ pa
   ).toBeInViewport({ ratio: 1 })
   await page.locator('main').evaluate((main) => main.scrollTo(0, 0))
   await expect(small).toHaveCSS('opacity', '0')
+})
+
+test('a preset’s units fit their rows, whatever the width', async ({ page }) => {
+  await page.goto('#/settings/units/nautical-metric')
+  const flow = page.getByRole('combobox', { name: 'Flow unit' })
+  const name = page.getByText('Temperature', { exact: true })
+  const right = async (menu: string) => {
+    const box = (await page.getByRole('combobox', { name: menu }).boundingBox())!
+    return box.x + box.width
+  }
+  // The last two are either side of where the menus move beside the name.
+  for (const width of [320, 390, 607, 608]) {
+    await page.setViewportSize({ width, height: 820 })
+    await expect(flow).toHaveText(width < 608 ? 'L/h' : 'liters per hour (L/h)', { useInnerText: true })
+    expect(await name.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0)
+    expect(await right('Frequency decimal places')).toBeCloseTo(await right('Speed decimal places'), 0)
+  }
 })
