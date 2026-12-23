@@ -81,9 +81,10 @@ describe('noRoom', () => {
   })
 })
 
-// Needs macOS, which is asked for its own way out.
-describe.runIf(process.platform === 'darwin')('checkNetwork', () => {
+describe('checkNetwork', () => {
+  const home = ['192.168.1.1', '192.168.1.20', '192.168.64.1']
   const answers = async (_, port) => port === 22
+  const onlyInternet = (internet) => (internet ? 0 : 1)
   /** A virtual Mac whose attempts end with what `nc` gives, or say nothing. */
   const copy = (nc) => ({
     async exec(command, { onLine }) {
@@ -99,6 +100,7 @@ describe.runIf(process.platform === 'darwin')('checkNetwork', () => {
       (
         await checkNetwork(
           copy((internet) => (internet ? 0 : 1)),
+          home,
           answers
         )
       ).safe
@@ -110,6 +112,7 @@ describe.runIf(process.platform === 'darwin')('checkNetwork', () => {
       (
         await checkNetwork(
           copy(() => 0),
+          home,
           answers
         )
       ).safe
@@ -118,36 +121,59 @@ describe.runIf(process.platform === 'darwin')('checkNetwork', () => {
       (
         await checkNetwork(
           copy(() => 1),
+          home,
           answers
         )
       ).safe
     ).toBe(false)
   })
 
-  it('is not when there was nothing to try', async () => {
-    expect(
-      (
-        await checkNetwork(
-          copy((internet) => (internet ? 0 : 1)),
-          async () => false
-        )
-      ).safe
-    ).toBe(false)
+  it('is not when too little answered to prove it', async () => {
+    const onlyGateway = async (host) => host === '192.168.64.1'
+    expect((await checkNetwork(copy(onlyInternet), home, async () => false)).safe).toBe(false)
+    expect((await checkNetwork(copy(onlyInternet), home, onlyGateway)).safe).toBe(false)
   })
 
   it('does not take a broken attempt for a blocked one', async () => {
     await expect(
       checkNetwork(
         copy((internet) => (internet ? 0 : 127)),
+        home,
         answers
       )
     ).rejects.toThrow('Could not try')
     await expect(
       checkNetwork(
         copy((internet) => (internet ? 0 : undefined)),
+        home,
         answers
       )
     ).rejects.toThrow('Could not try')
+  })
+})
+
+describe('waiting', () => {
+  const waiting = (job, tried) => {
+    const older = { ...push, id: 40 }
+    const strangers = { ...push, id: 30, event: 'pull_request' }
+    vi.stubGlobal('fetch', async (url) => {
+      if (url.includes('/jobs?')) return Response.json({ jobs: [job] })
+      return Response.json({ workflow_runs: url.endsWith('=queued') ? [older] : [push, strangers] })
+    })
+    return new GitHub(DEFAULTS, 'token').waiting(new Map(tried))
+  }
+  const asking = { name: 'Find a Mac', status: 'in_progress' }
+  const promised = { name: 'iOS app on our Mac / Test', status: 'queued' }
+
+  it('takes the oldest first, and one that only asks once', async () => {
+    expect((await waiting(asking)).id).toBe(40)
+    expect((await waiting(asking, [['ci-mac-40-2', 1]])).id).toBe(51)
+    expect(await waiting({ ...asking, status: 'completed' })).toBeUndefined()
+  })
+
+  it('tries one that was promised a Mac three times', async () => {
+    expect((await waiting(promised, [['ci-mac-40-2', 2]])).id).toBe(40)
+    expect((await waiting(promised, [['ci-mac-40-2', 3]])).id).toBe(51)
   })
 })
 

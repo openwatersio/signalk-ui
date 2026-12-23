@@ -234,21 +234,24 @@ function answers(host, port) {
   })
 }
 
+/** This Mac's own addresses, and its router's. */
+function homeAddresses() {
+  const route = execFileSync('/sbin/route', ['-n', 'get', 'default'], { encoding: 'utf8' })
+  const own = Object.values(networkInterfaces()).flat()
+  return [
+    route.match(/gateway: (\S+)/)?.[1],
+    ...own.filter((each) => !each.internal && !each.address.startsWith('fe80')).map((each) => each.address)
+  ]
+}
+
 /**
  * Tries this Mac and the home network from inside a virtual Mac. It only counts places that answer this Mac, because one
  * where nothing listens looks blocked either way.
  */
-export async function checkNetwork(copy, answersHere = answers) {
+export async function checkNetwork(copy, addresses = homeAddresses(), answersHere = answers) {
   let gateway = ''
   await copy.exec("route -n get default | awk '/gateway/ {print $2}'", { onLine: (line) => (gateway ||= line.trim()) })
-  const router = execFileSync('/sbin/route', ['-n', 'get', 'default'], { encoding: 'utf8' }).match(
-    /gateway: (\S+)/
-  )?.[1]
-  const own = Object.values(networkInterfaces())
-    .flat()
-    .filter((each) => !each.internal && !each.address.startsWith('fe80'))
-    .map((each) => each.address)
-  const known = [...new Set([gateway, router, ...own].filter(Boolean))]
+  const known = [...new Set([gateway, ...addresses].filter(Boolean))]
   const tried = known.flatMap((host) => [22, 80, 443, 445, 5900].map((port) => ({ host, port })))
   const answered = await Promise.all(tried.map(({ host, port }) => answersHere(host, port)))
   const places = tried.filter((_, index) => answered[index])
@@ -391,7 +394,7 @@ async function takeJob(config, github, each) {
         const here = jobs.some((job) => job.runner_name === runner.name && job.status === 'in_progress')
         without = here || isAsking(jobs) || isPromised(jobs) ? 0 : without + 1
       }
-      return 'got no job'
+      return started ? sleep(65 * 60_000, 'took too long', { ref: false }) : 'got no job'
     }
     const finished = copy.exec(
       'read -r ACTIONS_RUNNER_INPUT_JITCONFIG; export ACTIONS_RUNNER_INPUT_JITCONFIG; cd ~/actions-runner && ./run.sh',
