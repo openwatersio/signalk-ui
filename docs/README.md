@@ -3,8 +3,10 @@
 The core docs, which guide everything in the UI, are in this folder:
 
 - [Philosophy](philosophy.md): what this UI is for, and what plugins and interfaces each do
+- [What a plugin shouldn't have to build](plugins.md): the jobs every plugin shares, which belong to the interface
 - [Where things live](structure.md): the sections, their names and where each thing goes
 - [How it looks](look.md): the look, the design system and why
+- [Design guidelines](design.md): the rules a screen is checked against
 - [Server issues](server-issues.md): what this UI runs into in Signal K server, each meant to become an issue or pull request there
 
 The rest have a folder for each kind, so it's clear what is built, what is proposed and what is background.
@@ -26,8 +28,8 @@ What the UI does, with pictures, is in the [README](../README.md#features).
 
 ## Specs
 
-- [Home](specs/home.md): apps, the header and background are built. Widgets and pages are not
-- [Widgets](specs/widgets.md): the format for widgets. A draft
+- [Home](specs/home.md): apps, the header, the background and three kinds of widget are built. Pages are not
+- [Widgets](specs/widgets.md): the format for widgets. A draft, with its first step built
 - [Notifications](specs/notifications.md): the page is [built](features/notifications.md). This is the design for what comes next, such as sound and escalation
 
 ## Plans
@@ -51,3 +53,4 @@ What the UI does, with pictures, is in the [README](../README.md#features).
 - [Notifications](research/07-notifications.md): what Signal K does with them, and how ships, aircraft and hospitals do
 - [App stores](research/08-app-stores.md): how they present what they have, and what our catalog holds
 - [Design systems](research/09-design-systems.md): the comparison behind how it looks
+- [Plugin settings screens](research/10-plugin-settings-screens.md): why plugins write their own, and what a declared form would need

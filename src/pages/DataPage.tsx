@@ -45,7 +45,7 @@ import { connectionOf, deviceOf, fromSource } from '@/data/sources'
 import { useBoatData, useNow } from '@/data/useBoatData'
 import { addressOf, asPosition, LIST_ADDRESS, matchesVessel, placeAt, SELF, vesselName } from '@/data/vessels'
 import { devicePath, SourceFilter, useConnectionName, useSourceName } from '@/pages/SourcePage'
-import { about, subjectName, subjectOf, type BoatNotification } from '@/notifications/model'
+import { about, subjectOf, type BoatNotification } from '@/notifications/model'
 import { LevelIcon as NotificationIcon, NotificationCard } from '@/notifications/parts'
 import { LimitEditor } from '@/pages/LimitEditor'
 import { ValueSettings } from '@/pages/ValueSettings'
@@ -208,7 +208,8 @@ export function DataPage() {
       : column.kind === 'value'
         ? item
           ? itemName(item)
-          : (notified[0] && subjectName(notified[0])) || at
+          : // Named by the same rule as a reported value, so the heading only changes for one given a name of its own.
+            itemName({ path: column.path })
         : column.path || column.context === SELF
           ? levelName(column.path)
           : vessel!

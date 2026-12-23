@@ -2,7 +2,7 @@
 
 A widget is a tile on [Home](home.md) that shows or controls something on the boat: a number, a gauge, a tank, a battery, a switch, a trend. This is the format for widgets: what a widget type declares, what is saved when someone adds one, and how people and add-ons make their own.
 
-**Status: draft.** Nothing here is built. The research behind it is in [research/06-widgets.md](../research/06-widgets.md).
+**Status: draft.** Home has the first part: instances saved in the layout, the settings form, sizes, and three built-in types. [Build order](#build-order) says what exists and what comes next. The research behind the format is in [research/06-widgets.md](../research/06-widgets.md).
 
 ## Goals
 
@@ -115,9 +115,9 @@ A slot is a named piece of data the widget needs.
 | Field | Meaning |
 | --- | --- |
 | `title` | What the form calls it |
-| `kind` | What it measures, which filters the path picker: a unit category such as `speed`, `depth`, `angle`, `ratio`, `volume`, `temperature`, `voltage`, or `text`, `boolean`, `time`, `position`, `any` |
+| `kind` | What it measures, which filters the path picker: a unit category such as `speed`, `depth`, `angle`, `ratio`, `volume`, `temperature`, `voltage`, or `number` for any number, `text`, `boolean`, `time`, `position`, `any` |
 | `required` | Without it the widget shows as not set up |
-| `suggest` | A path, or a pattern with `*`, the picker offers first |
+| `suggest` | A path, or a pattern with `*` for one part of a path, that the picker offers first. A list gives several |
 | `fixed` | A path the person can't change, for widgets tied to one plugin's data |
 | `under` | The slot's path below the instance's `root`, such as `capacity.stateOfCharge`. The person picks the device and the slots follow |
 | `many` | The slot takes a list of paths, for panels of switches or tanks |
@@ -127,7 +127,7 @@ For each slot the host hands the body:
 
 - `value`, in SI, and `text`, formatted in the person's display unit with its symbol
 - `name`, from the options, else the path's `displayName`, else a name made from the path
-- `scale`, from the options, else the path's `displayScale`
+- `scale`, from the options, else the path's `displayScale`, else 0 to 1 for a ratio. Zones don't give one
 - `zones` and the `state` the value is in now, from the path's `zones` and its notifications
 - `at`, when it was last heard, and `stale`, which the server decides from the path's `timeout`
 
@@ -144,7 +144,7 @@ Units follow the server's display units, which each person chooses in Preference
 | `unit` | The SI unit a number is in, so the form shows and takes the person's own unit |
 | `default` | Used until the person changes it |
 
-Every type gets `label` without declaring it, saved in the instance's `options`. Every slot gets a unit, a range and "ignore zones" the same way, saved [with the slot](#an-instance). The form is made by the host. A type can't supply its own.
+Every type gets `label` and `name` without declaring them, saved in the instance's `options`. `label` is a name written by hand. `name` is `short` or `full`, and left out the host shows the longest name that fits on one line. The full name is the value's `displayName`, or its path said the way a person would: `environment.wind.speedApparent` is "Apparent wind speed". The short name is the value's `shortName`, then the usual instrument abbreviation for its path, such as AWS, and the full name where there is neither. Every slot gets a unit, a range and "ignore zones" the same way, saved [with the slot](#an-instance). The form is made by the host. A type can't supply its own.
 
 ## Body
 
@@ -310,7 +310,10 @@ A definition says how to draw from settings and a snapshot of data, and each hos
 
 ## Build order
 
-1. **Instances and built-in types** for a number, a gauge, a bar, a switch and a trend, with the form, sizes and states. The header's readings become the first of them.
+1. **Instances and built-in types** for a number, a gauge, a bar, a switch and a trend, with the form, sizes and states.
+   - Built: instances in Home's layout, the form with its path picker, the sizes `1x1` to `2x2`, the `number`, `bar` and `gauge` types with their `preview` samples, and for each slot its unit, range, source, zones and stale state. The code is in [src/widgets](../src/widgets).
+   - Next: `switch` and `trend`, which need [actions](#actions) and history. A slot's `state` follows the path's zones only, and not yet its notifications. The picker knows the kinds `number` and `ratio`.
+   - The three types are drawn by code. They move to the tree in step 2, and [the header's readings](home.md#the-header) become widgets then.
 2. **The tree**, so those built-ins are written in the format they define, and "New widget" composes from the same primitives.
 3. **Drawings**, with the subset check.
 4. **Add-on types**, read from installed packages.

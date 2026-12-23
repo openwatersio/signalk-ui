@@ -166,7 +166,9 @@ test('an edit isn’t lost to Escape or to leaving the page', async ({ page }) =
 
   await edit(page)
   await arrange(page, 'KIP', 'Remove from Home')
-  await page.getByRole('button', { name: 'Add apps' }).click()
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'App' }).click()
+  await expect(page.getByRole('dialog', { name: 'Apps' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog', { name: 'Apps' })).toHaveCount(0)
   await page.keyboard.press('Escape')
@@ -177,7 +179,7 @@ test('an edit isn’t lost to Escape or to leaving the page', async ({ page }) =
   await expect(page.getByRole('button', { name: 'Done' })).toBeVisible()
 
   // Signing out isn't a change of page, and asks too.
-  await page.getByRole('button', { name: 'Account and appearance' }).click()
+  await page.getByRole('button', { name: 'Account' }).click()
   await page.getByRole('menuitem', { name: 'Sign out' }).click()
   await page.getByRole('button', { name: 'Keep editing' }).click()
   await expect(page.getByRole('button', { name: 'Done' })).toBeVisible()

@@ -9,7 +9,7 @@ import { Page } from '@/components/Page'
 import { ButtonLink } from '@/components/ButtonLink'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Switch } from '@/components/ui/switch'
 import { About } from '@/addons/About'
 import { AddonIcon } from '@/addons/AddonIcon'
@@ -49,13 +49,9 @@ export function AddonPage() {
 
 function Details({ addon: e }: { addon: Addon }) {
   const [isRemoving, setIsRemoving] = useState(false)
+  const menu = useMenuItems(e, () => setIsRemoving(true))
   return (
-    <Page
-      title={e.name}
-      heading={<Heading addon={e} />}
-      back={e.installed ? '/addons' : '/addons/add'}
-      menu={<MenuItems addon={e} onUninstall={() => setIsRemoving(true)} />}
-    >
+    <Page title={e.name} heading={<Heading addon={e} />} back={e.installed ? '/addons' : '/addons/add'} menu={menu}>
       {e.change && <ChangeNotice addon={e} change={e.change} />}
       {e.installed?.cantRun && (
         <Notice>
@@ -300,7 +296,8 @@ function TurnedOn({ plugin }: { plugin: NonNullable<NonNullable<Addon['installed
   )
 }
 
-function MenuItems({ addon: e, onUninstall }: { addon: Addon; onUninstall: () => void }) {
+/** Null when there are none, so that the page has no menu. */
+function useMenuItems(e: Addon, onUninstall: () => void) {
   const install = useInstallOf(e)
   const update = !e.change && e.installed?.update
   const canRemove = e.installed && !e.installed.bundled && e.change?.kind !== 'uninstall'
@@ -329,7 +326,6 @@ function MenuItems({ addon: e, onUninstall }: { addon: Addon; onUninstall: () =>
           <Trash2 /> Uninstall
         </DropdownMenuItem>
       )}
-      <DropdownMenuSeparator />
     </>
   )
 }

@@ -209,11 +209,46 @@ export const groupOf = (path: string) => (path.includes('.') ? path.split('.')[0
 
 export const groupName = (group: string) => GROUPS[group] ?? pathName(group)
 
-/** The path below its group, in words: environment.depth.belowTransducer is "Depth › Below transducer". */
+const wordsOf = (part: string) =>
+  part
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .split(' ')
+
+/** Words a path puts after its noun and people say before it: speedApparent is "apparent speed". */
+const QUALIFIERS = new Set(['apparent', 'true', 'magnetic', 'compass'])
+
+/** Parts of a path that only hold other values, and say nothing a name needs. */
+const HOLDERS = new Set(['calcValues'])
+
+/** What a battery's capacity holds that is named well enough alone: "House state of charge". */
+const OF_CAPACITY = new Set(['stateOfCharge', 'stateOfHealth', 'timeRemaining'])
+
+/**
+ * A value's name as someone would say it, made from its path: environment.wind.speedApparent is "Apparent wind
+ * speed", and electrical.batteries.house.voltage is "House voltage". The path's order is kept but for a qualifier,
+ * which goes first, so a path this has never seen still reads well.
+ */
 export function itemName(item: Pick<Item, 'path' | 'meta'>) {
   if (item.meta?.displayName) return item.meta.displayName
-  const parts = item.path.split('.').slice(1)
-  return parts.length ? parts.map(pathName).join(' › ') : pathName(item.path)
+  const parts = item.path.split('.')
+  if (parts.length === 1) return pathName(item.path)
+  // The group is a heading elsewhere. A battery with a name of its own is known by it, where a numbered one, or any
+  // other kind of device, needs its kind said: "House voltage", "Batteries 0 voltage", "Chargers house voltage".
+  const isNamedBattery =
+    parts[0] === 'electrical' && parts[1] === 'batteries' && parts.length > 3 && !/^\d/.test(parts[2]!)
+  const between = parts
+    .slice(isNamedBattery ? 2 : 1, -1)
+    .filter((part) => !HOLDERS.has(part) && !(part === 'capacity' && OF_CAPACITY.has(parts.at(-1)!)))
+  const leaf = wordsOf(parts.at(-1)!)
+  const words = [
+    ...leaf.filter((word) => QUALIFIERS.has(word)),
+    ...between.flatMap(wordsOf),
+    ...leaf.filter((word) => !QUALIFIERS.has(word))
+  ]
+  // A leaf often starts with the word above it, as in depth.depthBelowKeel.
+  const said = words.filter((word, index) => word !== words[index - 1]).join(' ')
+  return said.charAt(0).toUpperCase() + said.slice(1)
 }
 
 /* The tree */

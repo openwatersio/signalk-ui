@@ -20,6 +20,7 @@ The [philosophy](docs/philosophy.md) says what this UI is for. Before adding som
 | [src/app](src/app)                           | The menu, signing in and restarting                                                                             |
 | [src/pages](src/pages)                       | One file for each page                                                                                          |
 | [src/home](src/home)                         | The apps on Home                                                                                                |
+| [src/widgets](src/widgets)                   | The widgets on Home: their types, settings and how they are drawn                                               |
 | [src/addons](src/addons)                     | What an add-on is, plus search and categories                                                                   |
 | [src/notifications](src/notifications)       | What a notification is, and the parts that show and answer one                                                  |
 | [src/settings](src/settings)                 | The form made from a plugin's settings                                                                          |
@@ -81,6 +82,10 @@ Run `npm run check`, `npm test` and `npm run test:e2e` before opening one, and s
 - Commit `package-lock.json` with any dependency change, made with the npm that comes with the Node version in [mise.toml](mise.toml). CI regenerates the file with that npm and expects no difference.
 - After adding a workflow or changing an action in one, run `gh actions-lock` and commit [actions.lock](.github/workflows/actions.lock) with it. Install it with `gh extension install github/gh-actions-lock`. If a Dependabot pull request fails the lockfile check, do the same on its branch.
 - The lockfile doesn't cover the reusable workflow in [plugin-ci.yml](.github/workflows/plugin-ci.yml). Review what changed in Signal K's copy before moving its commit.
+
+### Design
+
+A change to what people see or touch follows the [design guidelines](docs/design.md). Feedback on a screen goes back into them as a rule that holds everywhere: sharpen the rule it belongs to, or add one when it fits none, in the same pull request as the fix.
 
 ### Screenshots
 

@@ -1148,7 +1148,7 @@
   "names": [
     {
       "path": "environment.depth.belowTransducer",
-      "itemName": "Depth › Below transducer",
+      "itemName": "Depth below transducer",
       "leafName": "Below transducer",
       "levelName": "Below transducer"
     },
@@ -1161,7 +1161,7 @@
     },
     {
       "path": "environment.wind.speedApparent",
-      "itemName": "Wind › Speed apparent",
+      "itemName": "Apparent wind speed",
       "leafName": "Speed apparent",
       "levelName": "Speed apparent"
     },
@@ -1192,9 +1192,87 @@
     {
       "path": "x.speedApparent",
       "displayName": "",
-      "itemName": "Speed apparent",
+      "itemName": "Apparent speed",
       "leafName": "Speed apparent",
       "levelName": "Speed apparent"
+    },
+    {
+      "path": "environment.wind.directionTrue",
+      "itemName": "True wind direction",
+      "leafName": "Direction true",
+      "levelName": "Direction true"
+    },
+    {
+      "path": "navigation.headingMagnetic",
+      "itemName": "Magnetic heading",
+      "leafName": "Heading magnetic",
+      "levelName": "Heading magnetic"
+    },
+    {
+      "path": "navigation.speedOverGround",
+      "itemName": "Speed over ground",
+      "leafName": "Speed over ground",
+      "levelName": "Speed over ground"
+    },
+    {
+      "path": "propulsion.port.oilPressure",
+      "itemName": "Port oil pressure",
+      "leafName": "Oil pressure",
+      "levelName": "Oil pressure"
+    },
+    {
+      "path": "electrical.batteries.house.voltage",
+      "itemName": "House voltage",
+      "leafName": "Voltage",
+      "levelName": "Voltage"
+    },
+    {
+      "path": "electrical.batteries.house.capacity.stateOfCharge",
+      "itemName": "House state of charge",
+      "leafName": "State of charge",
+      "levelName": "State of charge"
+    },
+    {
+      "path": "electrical.batteries.0.voltage",
+      "itemName": "Batteries 0 voltage",
+      "leafName": "Voltage",
+      "levelName": "Voltage"
+    },
+    {
+      "path": "electrical.solar.0.voltage",
+      "itemName": "Solar 0 voltage",
+      "leafName": "Voltage",
+      "levelName": "Voltage"
+    },
+    {
+      "path": "electrical.chargers.house.voltage",
+      "itemName": "Chargers house voltage",
+      "leafName": "Voltage",
+      "levelName": "Voltage"
+    },
+    {
+      "path": "electrical.batteries.house.capacity.nominal",
+      "itemName": "House capacity nominal",
+      "leafName": "Nominal",
+      "levelName": "Nominal"
+    },
+    {
+      "path": "navigation.course.calcValues.crossTrackError",
+      "itemName": "Course cross track error",
+      "leafName": "Cross track error",
+      "levelName": "Cross track error"
+    },
+    {
+      "path": "tanks.fuel.0.currentLevel",
+      "itemName": "Fuel 0 current level",
+      "leafName": "Current level",
+      "levelName": "Current level"
+    },
+    {
+      "path": "environment.depth.depthBelowKeel",
+      "itemName": "Depth below keel",
+      "leafName": "Depth below keel",
+      "levelName": "Depth below keel"
     }
   ],
   "values": [
