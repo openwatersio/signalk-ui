@@ -21,10 +21,9 @@ export const timeoutsSchema: RJSFSchema = {
     defaultTimeout: {
       type: 'number',
       title: 'Timeout (seconds)',
-      description: 'For values without one of their own.',
+      description: 'For values without one of their own. Leave it empty for Signal K’s default.',
       minimum: 0,
-      maximum: 86400,
-      default: 60
+      maximum: 86400
     },
     otherBoats: {
       type: 'object',

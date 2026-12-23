@@ -46,28 +46,36 @@ export function summaryOf(value: unknown): string {
   return ''
 }
 
-const isSecret = (key: string, schema: RJSFSchema, uiSchema?: UiSchema) =>
-  schema.format === 'password' ||
+const isSecret = (key: string, schemas: RJSFSchema[], uiSchema?: UiSchema) =>
+  schemas.some((schema) => schema.format === 'password') ||
   getUiOptions(uiSchema).widget === 'password' ||
   /passw|passphrase|secret|token|api_?key/i.test(key)
+
+/** Everything a schema says about one of its properties, including in the forms it can choose between. */
+const listingsOf = (key: string, schema: RJSFSchema): RJSFSchema[] => [
+  ...(schema.properties && key in schema.properties ? [asSchema(schema.properties[key])] : []),
+  ...[...(schema.oneOf ?? []), ...(schema.anyOf ?? [])].flatMap((option) => listingsOf(key, asSchema(option)))
+]
 
 /**
  * What to call one item of a list: its own name if it has one, or the first text in it. A default says nothing about which
  * item it is, so it isn't used. Nor is a secret, which would show in a heading what its own field hides,
- * or other text the schema doesn't list, which might be one.
+ * or text the schema doesn't list, which might be one.
  */
 export function itemName(value: unknown, index: number, schema: RJSFSchema = {}, uiSchema: UiSchema = {}): string {
   if (value && typeof value === 'object') {
-    const entries = Object.entries(value).filter(
-      (entry): entry is [string, string] =>
-        typeof entry[1] === 'string' &&
-        entry[1].trim() !== '' &&
-        asSchema(schema.properties?.[entry[0]]).default !== entry[1] &&
-        !isSecret(entry[0], asSchema(schema.properties?.[entry[0]]), uiSchema[entry[0]] as UiSchema | undefined)
-    )
-    const named =
-      entries.find(([key]) => /name|title|label/i.test(key)) ??
-      entries.find(([key]) => !schema.properties || key in schema.properties)
+    const entries = Object.entries(value).filter((entry): entry is [string, string] => {
+      const [key, text] = entry
+      const listings = listingsOf(key, schema)
+      return (
+        typeof text === 'string' &&
+        text.trim() !== '' &&
+        listings.length > 0 &&
+        listings.every((listing) => listing.default !== text) &&
+        !isSecret(key, listings, uiSchema[key] as UiSchema | undefined)
+      )
+    })
+    const named = entries.find(([key]) => /name|title|label/i.test(key)) ?? entries[0]
     if (named) return named[1]
   }
   return `Item ${index + 1}`

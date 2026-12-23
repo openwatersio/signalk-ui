@@ -4,6 +4,7 @@ import type { RJSFSchema } from '@rjsf/utils'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { expect, it, vi } from 'vitest'
 import { connectionSchema, explainErrors as explainConnection } from './connections'
+import { timeoutsSchema, timeoutsToForm, timeoutsToServer } from './data'
 import { startingConfiguration } from './defaults'
 import { explainErrors as explainUser, newUserSchema } from './security'
 import SettingsForm from './SettingsForm'
@@ -120,6 +121,26 @@ it('doesn’t name an item after a password', async () => {
   show({ properties: { antennas: { type: 'array', title: 'Antennas', items } } }, { antennas }, { uiSchema })
   expect(screen.getByRole('button', { name: 'Item 1' })).toBeTruthy()
   expect(screen.queryByText('hunter2')).toBeNull()
+})
+
+it('leaves the default timeout to Signal K when it has none set', async () => {
+  const { onSave, user } = show(timeoutsSchema, timeoutsToForm({ options: {} }))
+  await user.click(screen.getByRole('switch', { name: /Clear values/ }))
+  await user.click(save())
+  const { staleness } = timeoutsToServer(onSave.mock.lastCall![0])
+  expect(staleness).toMatchObject({ enforceDataTimeouts: true })
+  expect(staleness?.defaultTimeout).toBeUndefined()
+})
+
+it.each([
+  ['a secret', { pin: '1234' }, 'Item 1'],
+  ['text it doesn’t list', { wifiLabel: 'hunter2' }, 'Item 1'],
+  ['its own text', { pin: '1234', host: 'pi.local' }, 'pi.local']
+])('looks in the forms an item can choose between, and finds %s', (_, item, name) => {
+  const properties = { pin: { type: 'string', format: 'password' }, host: { type: 'string' } } as const
+  const items: RJSFSchema = { type: 'object', oneOf: [{ title: 'Remote', properties }] }
+  show({ properties: { links: { type: 'array', title: 'Links', items } } }, { links: [item] })
+  expect(screen.getByRole('button', { name })).toBeTruthy()
 })
 
 it('opens a closed group when something inside needs fixing', async () => {
