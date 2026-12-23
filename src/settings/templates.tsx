@@ -235,6 +235,7 @@ function WrapIfAdditional({
         variant="ghost"
         size="icon"
         aria-label={`Remove ${label}`}
+        title="Remove"
         disabled={disabled || readonly}
         onClick={onRemoveProperty}
       >
@@ -251,6 +252,9 @@ const ListContext = createContext<{ values: unknown[]; errors: unknown; justAdde
 })
 
 function ArrayFieldTemplate({
+  title,
+  schema,
+  uiSchema,
   items,
   canAdd,
   onAddClick,
@@ -266,6 +270,7 @@ function ArrayFieldTemplate({
       {items}
       {canAdd && (
         <AddButton
+          to={titleOf(title, schema, uiSchema)}
           disabled={disabled || readonly}
           onClick={() => {
             setJustAdded(true)
@@ -278,9 +283,17 @@ function ArrayFieldTemplate({
   return fieldPathId.path.length === 0 ? <Card>{content}</Card> : content
 }
 
-function ArrayFieldItemTemplate({ children, index, schema, buttonsProps: b, hasToolbar }: ArrayFieldItemTemplateProps) {
+function ArrayFieldItemTemplate({
+  children,
+  index,
+  schema,
+  uiSchema,
+  buttonsProps: b,
+  hasToolbar
+}: ArrayFieldItemTemplateProps) {
   const { values, errors, justAdded } = use(ListContext)
   const isOff = b.disabled || b.readonly
+  const name = itemName(values[index], index, schema, uiSchema)
   const buttons = hasToolbar && (
     <>
       {(b.hasMoveUp || b.hasMoveDown) && (
@@ -288,7 +301,8 @@ function ArrayFieldItemTemplate({ children, index, schema, buttonsProps: b, hasT
           <Button
             variant="ghost"
             size="icon"
-            aria-label="Move up"
+            aria-label={`Move ${name} up`}
+            title="Move up"
             disabled={isOff || !b.hasMoveUp}
             onClick={b.onMoveUpItem}
           >
@@ -297,7 +311,8 @@ function ArrayFieldItemTemplate({ children, index, schema, buttonsProps: b, hasT
           <Button
             variant="ghost"
             size="icon"
-            aria-label="Move down"
+            aria-label={`Move ${name} down`}
+            title="Move down"
             disabled={isOff || !b.hasMoveDown}
             onClick={b.onMoveDownItem}
           >
@@ -306,7 +321,14 @@ function ArrayFieldItemTemplate({ children, index, schema, buttonsProps: b, hasT
         </>
       )}
       {b.hasRemove && (
-        <Button variant="ghost" size="icon" aria-label="Remove" disabled={isOff} onClick={b.onRemoveItem}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={`Remove ${name}`}
+          title="Remove"
+          disabled={isOff}
+          onClick={b.onRemoveItem}
+        >
           <Trash2 />
         </Button>
       )}
@@ -321,7 +343,7 @@ function ArrayFieldItemTemplate({ children, index, schema, buttonsProps: b, hasT
     )
   return (
     <Disclosure
-      title={itemName(values[index], index)}
+      title={name}
       summary={summaryOf(values[index])}
       defaultOpen={justAdded && index === values.length - 1}
       forceOpen={hasErrors((errors as Record<number, unknown> | undefined)?.[index])}
@@ -332,9 +354,11 @@ function ArrayFieldItemTemplate({ children, index, schema, buttonsProps: b, hasT
   )
 }
 
-const AddButton = (props: { onClick: () => void; disabled?: boolean }) => (
+/** `to` names the list for a screen reader, which reads the button away from the heading above it. */
+const AddButton = ({ to, ...props }: { to?: string; onClick: () => void; disabled?: boolean }) => (
   <button
     type="button"
+    aria-label={to ? `Add to ${to}` : undefined}
     className="flex min-h-14 w-full items-center gap-2 px-4 font-medium text-primary outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset disabled:opacity-50"
     {...props}
   >

@@ -41,7 +41,7 @@ async function start() {
   try {
     const [plugins, screen] = await Promise.all([request<Plugin[]>('/skServer/plugins'), loadPanel(packageName)])
     const plugin = plugins.find((p) => p.id === pluginId)
-    if (!plugin) throw new Error(`${packageName} isn't running.`)
+    if (!plugin) throw new Error(`${packageName} isn’t running.`)
     let options = plugin.data ?? {}
     const save = async (configuration: Record<string, unknown>) => {
       options = { ...options, configuration }

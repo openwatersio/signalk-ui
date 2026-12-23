@@ -12,7 +12,14 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Switch } from '@/components/ui/switch'
 import { queries, useDeleteConnection, useSaveConnection } from '@/server/queries'
 import type { Connection } from '@/server/types'
-import { connectionSchema, toForm, toServer, typeTitle, type ConnectionForm } from '@/settings/connections'
+import {
+  connectionSchema,
+  explainErrors,
+  toForm,
+  toServer,
+  typeTitle,
+  type ConnectionForm
+} from '@/settings/connections'
 import { ConnectionDevices } from '@/pages/SourcePage'
 import { SAVED } from '@/settings/saved'
 
@@ -51,7 +58,7 @@ export function ConnectionsPage() {
             </Card>
           ) : (
             <Message title="No connections yet">
-              Add one for each way instruments reach this computer, such as an NMEA 2000 gateway.
+              Add one for each way instruments reach Signal K, such as an NMEA 2000 gateway.
             </Message>
           )
         }
@@ -138,6 +145,7 @@ export function ConnectionPage() {
                 isSaving={save.isPending}
                 isFirstTime={false}
                 saveLabel={isNew ? 'Add connection' : undefined}
+                transformErrors={explainErrors}
                 onSave={onSave}
               />
             </Suspense>
@@ -167,7 +175,7 @@ export function ConnectionPage() {
         }
         onClose={() => setIsRemoving(false)}
       >
-        Signal K stops reading from it. Data that only came from here stops arriving.
+        Data that only comes from this connection stops arriving.
       </Confirm>
     </Page>
   )

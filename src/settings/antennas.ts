@@ -19,13 +19,13 @@ export function antennaSchema(sources: string[]): RJSFSchema {
     properties: {
       correction: {
         type: 'string',
-        title: 'Report the position of',
+        title: 'Reported position',
         description: 'Chart plotters and AIS expect the middle of the boat. This needs the length and beam.',
         default: 'off',
         oneOf: [
-          { const: 'off', title: 'The antenna' },
-          { const: 'replace', title: 'The middle of the boat' },
-          { const: 'both', title: 'Both, the middle as a separate source' }
+          { const: 'off', title: 'Position of the antenna' },
+          { const: 'replace', title: 'Position of the middle of the boat' },
+          { const: 'both', title: 'Both, as separate sources' }
         ]
       },
       antennas: {

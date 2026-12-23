@@ -17,19 +17,19 @@ import { useAddons } from '@/addons/useAddons'
 import { useUpdates } from '@/addons/useUpdates'
 
 const FILTERS = {
-  all: { label: 'All', empty: '', matches: () => true },
+  all: { label: 'All add-ons', empty: '', matches: () => true },
   // An add-on with nothing to turn on is always working.
   on: {
-    label: 'On',
+    label: 'Turned on',
     empty: 'Nothing is turned on',
     matches: (e: Addon) => !!e.installed && (e.installed.state ?? 'on') === 'on'
   },
   off: {
-    label: 'Off',
+    label: 'Turned off',
     empty: 'Nothing is turned off',
     matches: (e: Addon) => !!e.installed?.state && e.installed.state !== 'on'
   },
-  problems: { label: 'Problems', empty: 'No problems', matches: hasProblem }
+  problems: { label: 'With problems', empty: 'No problems', matches: hasProblem }
 } satisfies Record<string, { label: string; empty: string; matches: (e: Addon) => boolean }>
 type Filter = keyof typeof FILTERS
 const isFilter = (value: string | null): value is Filter => !!value && Object.hasOwn(FILTERS, value)
@@ -60,8 +60,8 @@ export function AddonsPage() {
       wide
       title="Add-ons"
       actions={
-        <ButtonLink size="icon" aria-label="Add an add-on" to="/addons/add">
-          <Plus className="size-6" />
+        <ButtonLink aria-label="Add an add-on" to="/addons/add">
+          <Plus className="size-5" /> Add
         </ButtonLink>
       }
       aside={<UpdatesChip />}
@@ -76,7 +76,7 @@ export function AddonsPage() {
           value={filter}
           onValueChange={(value) => narrow(query, isFilter(value) ? value : 'all')}
         >
-          <SelectTrigger aria-label="Show" className="flex-none bg-card shadow-card">
+          <SelectTrigger aria-label="Filter" className="flex-none bg-card shadow-card">
             <SelectValue />
           </SelectTrigger>
           <SelectContent align="end">

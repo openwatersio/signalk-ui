@@ -158,7 +158,7 @@ function CatalogState({
   if (catalog.isPending) return <Loading label="Loading add-ons" />
   if (catalog.isOffline)
     return (
-      <Message title="Can’t load the catalog" action={<Button onClick={catalog.retry}>Try again</Button>}>
+      <Message title="Couldn’t load the add-on store" action={<Button onClick={catalog.retry}>Try again</Button>}>
         Signal K needs the internet to find new add-ons. The ones you have still work.
       </Message>
     )

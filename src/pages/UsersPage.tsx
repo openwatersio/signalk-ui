@@ -12,7 +12,7 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { queries, useAddUser, useDeleteUser, useLogin, useUpdateUser } from '@/server/queries'
 import type { Permission } from '@/server/types'
 import { SAVED } from '@/settings/saved'
-import { newUserSchema, permissionTitle, userSchema, whyKeep } from '@/settings/security'
+import { explainErrors, newUserSchema, permissionTitle, userSchema, whyKeep } from '@/settings/security'
 
 const SettingsForm = lazy(() => import('@/settings/SettingsForm'))
 
@@ -87,6 +87,7 @@ export function NewUserPage() {
             isSaving={add.isPending}
             isFirstTime={false}
             saveLabel="Add user"
+            transformErrors={explainErrors}
             onSave={(form) =>
               add.mutate(form as { userId: string; password: string; type: Permission }, {
                 onSuccess: () => {
