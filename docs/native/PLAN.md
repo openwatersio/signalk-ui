@@ -6,7 +6,7 @@ How the design carries over is in [design-system.md](design-system.md). This pag
 
 ## What the apps are
 
-- **The same product.** The same places, names, wording and rules as [structure.md](../structure.md) and [home.md](../home.md). Someone who knows one knows the others.
+- **The same product.** The same places, names, wording and rules as [structure.md](../structure.md) and [home.md](../specs/home.md). Someone who knows one knows the others.
 - **Native, not a wrapper.** Every screen of ours is built from the platform's own controls. Web views show only what is a web page already: the boat's web apps, add-ons' own settings screens, and add-on READMEs.
 - **Any Signal K server, and several of them.** One app holds every boat someone uses. The apps talk to the server, not to this plugin. Without the plugin there are no Home photos, and no alerts away from the boat.
 - **Phone and tablet from the start.** The web UI's order is tablet, phone, laptop, helm display.
@@ -37,7 +37,7 @@ In code, everything about a server lives in one object that is passed to the scr
 
 ## Alerts
 
-An alarm has to reach someone who is asleep, with the phone locked and on silent. What counts as urgent, and how an unanswered notification gets louder, is settled in [notifications.md](../notifications.md). The native apps follow the same ladder from the same test cases. How each level looks and sounds is in [design-system.md](design-system.md#alerts).
+An alarm has to reach someone who is asleep, with the phone locked and on silent. What counts as urgent, and how an unanswered notification gets louder, is settled in [notifications.md](../specs/notifications.md). The native apps follow the same ladder from the same test cases. How each level looks and sounds is in [design-system.md](design-system.md#alerts).
 
 ### Two routes
 
@@ -109,7 +109,7 @@ What it costs, and the answer:
 | Two licenses in one place | Each app's folder has its own `LICENSE`, and the README says which covers what. The npm package lists its files, so no GPL code ships in the plugin |
 | Slow Mac builds on web changes | Each app's CI runs only when its folder changes. One small job always reports, so required checks don't hang |
 | A web change breaking the apps' tests | Each app tests against the contract as of its own [pin](#the-pin-and-the-parity-list), so web work never waits for native |
-| Releases | App tags are `ios-v1.0.0` and `android-v1.0.0`. The npm release workflow has to ignore them, since today it runs for every release |
+| Releases | App tags are `ios-v1.0.0` and `android-v1.0.0`. The npm release workflow ignores them |
 | Web tools reading native code | `ios` and `android` join the ignore lists for Prettier and Oxlint |
 
 The relay, when it comes, is a service and not an app, and gets a repository of its own.
@@ -184,7 +184,7 @@ The cookie handoff, single sign-on and the reach of Night are assumptions until 
 | --- | --- | --- |
 | Colors and other tokens | [design/tokens.json](../../design/tokens.json), which also generates [tokens.css](../../src/styles/tokens.css) | Each app generates its own colors from the same file. Nobody copies a hex code |
 | Rules | `test/contract/*.json`: inputs and expected results for units, the data tree, names, search, colors, layouts and schemas | All three run the same cases |
-| Names, short lines and categories for add-ons | [starter-set.md](../starter-set.md) | Bundled when the app is built, once Add-ons is |
+| Names, short lines and categories for add-ons | [starter-set.md](../../src/addons/starter-set.md) | Bundled when the app is built, once Add-ons is |
 | How notifications get louder | A contract file for the ladder, written with the web's own | All three run the same cases |
 | Pages | The routes in [App.tsx](../../src/app/App.tsx) | Each app's parity list has a row for every one, and CI fails if one is missing |
 | Behavior and wording | The docs, and the pages themselves | Read by whoever ports the change |

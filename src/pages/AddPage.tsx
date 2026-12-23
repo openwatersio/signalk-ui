@@ -12,7 +12,7 @@ import { createSearch } from '@/addons/search'
 import { CATEGORIES } from '@/addons/starterSet'
 import { useCatalog } from '@/addons/useAddons'
 
-/** The first page of the catalog. docs/browsing.md says what goes on it and why. */
+/** The first page of the catalog. docs/features/add-ons.md says what goes on it and why. */
 export function AddPage() {
   const { all, rank, popular, recent, catalog } = useCatalog()
   const [params, setParams] = useSearchParams()

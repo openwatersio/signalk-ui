@@ -1,8 +1,40 @@
 import type { ClientRequest } from 'node:http'
+import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
+
+const LICENSES = 'licenses.md'
+const THEME = 'src/styles/theme.css'
+
+/** Vite lists the licenses of what JavaScript imports. Tailwind resolves the theme's own imports, fonts included, unseen by it. */
+function styleLicenses(): Plugin {
+  return {
+    name: 'style-licenses',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle: {
+      order: 'post',
+      handler(_, bundle) {
+        const file = bundle[LICENSES]
+        if (file?.type !== 'asset') this.error(`${LICENSES} is missing from the build`)
+        const names = [...readFileSync(THEME, 'utf8').matchAll(/^@import ['"]((?:@[^/'"]+\/)?[^/'".]+)/gm)].map(
+          (m) => m[1]!
+        )
+        if (!names.length) this.error(`${THEME} imports no packages to list licenses for`)
+        const added = names.map((name) => {
+          const dir = path.join('node_modules', name)
+          const { version, license } = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8'))
+          const text = readdirSync(dir).find((entry) => /^licen[cs]e/i.test(entry))
+          if (!text) this.error(`${name} has no license file`)
+          return `\n## ${name} - ${version} (${license})\n\n${readFileSync(path.join(dir, text), 'utf8').trim()}\n`
+        })
+        file.source = `${file.source}${added.join('')}`
+      }
+    }
+  }
+}
 
 export default defineConfig(({ command, mode }) => {
   const server = loadEnv(mode, process.cwd(), 'SIGNALK_').SIGNALK_URL || 'http://localhost:3000'
@@ -23,10 +55,11 @@ export default defineConfig(({ command, mode }) => {
   }
   return {
     base,
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), styleLicenses()],
     resolve: { alias: { '@': path.resolve('src') } },
     build: {
       outDir: 'dist',
+      license: { fileName: LICENSES },
       target: ['chrome111', 'safari16.4', 'firefox128'],
       rollupOptions: { input: { main: 'index.html', panel: 'panel.html' } }
     },
@@ -34,7 +67,7 @@ export default defineConfig(({ command, mode }) => {
     optimizeDeps: { entries: ['index.html', 'panel.html'] },
     server: {
       port: 5173,
-      watch: { ignored: ['**/.signalk/**', '**/design/**', '**/docs/research/**'] },
+      watch: { ignored: ['**/.signalk/**', '**/docs/research/**'] },
       open: base,
       proxy: {
         // Everything outside this UI belongs to the Signal K server: its API, the stock UI, and every webapp.

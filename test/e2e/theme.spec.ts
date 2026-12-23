@@ -4,7 +4,8 @@ import { report } from '../report'
 test.use({ colorScheme: 'light' })
 
 test('the boat chooses the colors, until someone turns that off', async ({ page }) => {
-  await page.goto('./')
+  // A page with no photo behind it. Home's photo colors the status bar itself, which window.spec.ts covers.
+  await page.goto('#/data')
   const html = page.locator('html')
   // The device's status bar takes the page's color.
   const bar = page.locator('meta[name="theme-color"]')

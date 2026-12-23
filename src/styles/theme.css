@@ -105,6 +105,8 @@
   }
   html {
     @apply font-sans;
+    /* Safari tints its bars with this, and it shows past the ends of the page. theme.ts changes it while a photo shows. */
+    background-color: var(--window, var(--page));
   }
 }
 /* Pictures we didn't draw have to be dimmed and reddened to keep night vision. */
@@ -159,10 +161,39 @@ html[data-photo] nav[aria-label='Main'] {
 html[data-photo] main :is(h1, [data-on-photo], ul:not([aria-label='Now']) a, [data-credit]) {
   text-shadow: 0 1px 3px rgb(0 0 0 / 0.7);
 }
+/*
+ * Safari colors the status bar from a fixed strip along the top of the page. The strip's color is clipped to its
+ * words, and it has none, so it gives the color without drawing over the page.
+ */
+#tint {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 100;
+  height: 12px;
+  pointer-events: none;
+  background-color: var(--window, var(--page));
+  -webkit-background-clip: text;
+  background-clip: text;
+}
 html,
 body,
 #root {
   height: 100%;
+}
+/*
+ * On an iPhone's home screen the page runs under the status bar, and iOS 26 then leaves 100% short of the bottom of
+ * the screen by the bar's height. The viewport's own height is the whole screen. In a browser tab it would reach
+ * under the browser's toolbar, so it is used only in a window of the UI's own.
+ */
+@media (display-mode: standalone) {
+  html {
+    height: 100vh;
+  }
+}
+
+/* The document never scrolls, only parts of it do. Without this, iOS drags the whole UI along with a swipe that starts on the menu. Vertical only, since browsers use a sideways swipe to go back. */
+html {
+  overscroll-behavior-y: none;
 }
 body {
   -webkit-font-smoothing: antialiased;

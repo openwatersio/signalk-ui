@@ -1,6 +1,6 @@
 # Widgets: existing formats, other platforms and ways to make custom ones
 
-Research for the widget format in [widgets.md](../widgets.md). It covers how the Signal K dashboards define widgets, how other dashboard platforms and the phone operating systems do it, which open specifications exist, and how people could make their own widgets without an iframe or arbitrary JavaScript.
+Research for the widget format in [widgets.md](../specs/widgets.md). It covers how the Signal K dashboards define widgets, how other dashboard platforms and the phone operating systems do it, which open specifications exist, and how people could make their own widgets without an iframe or arbitrary JavaScript.
 
 Researched 2026-12-22. Versions read: KIP 4.8.5 and its 5.0.0-alpha.1 branches, Skip 1.6.1 (main), Freeboard-SK 3.6.0, signalk-server 2.38.0. Everything about those four was read in source or on GitHub; none was run. The other platforms were read in their official documentation and source, linked inline. Statements marked **Inference** are judgments. [Section 7](#7-not-verified) lists what could not be checked.
 

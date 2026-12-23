@@ -67,7 +67,7 @@ function Viewer({ name, urls, start }: { name: string; urls: string[]; start: nu
         {urls.map((url, i) => (
           <div
             key={url}
-            className="flex size-full flex-none snap-center items-center justify-center p-3 pt-16 sm:px-20"
+            className="flex size-full flex-none snap-center items-center justify-center p-3 pt-[calc(env(safe-area-inset-top)+4rem)] sm:px-20"
           >
             <img
               src={url}
@@ -77,7 +77,7 @@ function Viewer({ name, urls, start }: { name: string; urls: string[]; start: nu
           </div>
         ))}
       </div>
-      <Dialog.Close aria-label="Close" className={`${ROUND} top-3 right-3`}>
+      <Dialog.Close aria-label="Close" className={`${ROUND} top-[calc(env(safe-area-inset-top)+0.75rem)] right-3`}>
         <X />
       </Dialog.Close>
       {urls.length > 1 && (
