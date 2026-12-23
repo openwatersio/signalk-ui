@@ -17,7 +17,7 @@ interface PageProps {
   backGoesUp?: boolean
   /** Buttons for the page's most common things to do. */
   actions?: ReactNode
-  /** The page's own items in the More menu. */
+  /** The items in the More menu, which isn't there without any. A component that renders nothing still counts as one. */
   menu?: ReactNode
   /** Leaves only the actions in the bar, while the page is busy with one thing such as editing. */
   isBusy?: boolean
@@ -25,11 +25,13 @@ interface PageProps {
   fill?: boolean
   /** Shown in the middle of the bar, such as tabs between the parts of the page. */
   center?: ReactNode
+  /** Uses the whole width, for grids and columns. Without it, a wide screen gets wider margins around the rows. */
+  wide?: boolean
   children: ReactNode
 }
 
 /**
- * The frame of every page. The bar at the top always stays: Back, actions and the More menu, or the actions alone while
+ * The frame of every page. The bar at the top always stays: Back, actions and any More menu, or the actions alone while
  * the page is busy. The large title scrolls away with the page, and then the bar shows a small one. Children can use
  * container queries such as `@3xl:`.
  */
@@ -44,6 +46,7 @@ export function Page({
   isBusy,
   fill,
   center,
+  wide,
   children
 }: PageProps) {
   const bar = useRef<HTMLDivElement>(null)
@@ -54,7 +57,7 @@ export function Page({
       <div
         ref={bar}
         className={cn(
-          'page-bar sticky top-0 z-20 -mx-4 items-center gap-3 px-4 pt-4 pb-1 md:-mx-8 md:px-8',
+          'page-bar sticky top-0 z-20 -mx-4 min-h-16 items-center gap-3 px-4 pt-4 pb-1 md:-mx-8 md:px-8',
           // The middle stays in the middle while there is room, and takes the title's room before the buttons'.
           center ? 'grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(max-content,1fr)]' : 'flex'
         )}
@@ -78,16 +81,18 @@ export function Page({
           {!isBusy && <MoreMenu>{menu}</MoreMenu>}
         </div>
       </div>
-      <div ref={large} className="flex items-center gap-3 pt-4 pb-4">
-        {heading ??
-          (title && (
-            <h1 className="min-w-0 flex-1 px-1 text-[26px] leading-tight font-bold tracking-tight break-words @2xl:text-3xl">
-              {title}
-            </h1>
-          ))}
-        {aside}
+      <div className={fill || wide ? 'contents' : '@3xl:px-[8cqw]'}>
+        <div ref={large} className="flex items-center gap-3 pt-4 pb-4">
+          {heading ??
+            (title && (
+              <h1 className="min-w-0 flex-1 px-1 text-[26px] leading-tight font-bold tracking-tight break-words @2xl:text-3xl">
+                {title}
+              </h1>
+            ))}
+          {aside}
+        </div>
+        {fill ? <div className="min-h-0 flex-1">{children}</div> : children}
       </div>
-      {fill ? <div className="min-h-0 flex-1">{children}</div> : children}
     </div>
   )
 }

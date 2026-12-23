@@ -7,7 +7,7 @@ import { Card, Row } from '@/components/Card'
 import { Confirm } from '@/components/Confirm'
 import { Loaded, Loading, Message } from '@/components/Message'
 import { Page } from '@/components/Page'
-import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { queries, useDeleteDevice, useUpdateDevice } from '@/server/queries'
 import type { Permission } from '@/server/types'
 import { SAVED } from '@/settings/saved'
@@ -16,7 +16,7 @@ import { SecurityOn } from './UsersPage'
 
 const SettingsForm = lazy(() => import('@/settings/SettingsForm'))
 
-/** Displays, apps and other servers that were let in through an access request. */
+/** Displays, apps and other servers approved through an access request. */
 export function DevicesPage() {
   const devices = useQuery(queries.devices)
   return (
@@ -39,7 +39,7 @@ export function DevicesPage() {
               </Card>
             ) : (
               <Message title="No devices yet">
-                A display or app that asks for access shows up in Notifications. Once you let it in, it’s listed here.
+                A display or app that asks for access shows up in Notifications. Once it’s approved, it’s listed here.
               </Message>
             )
           }
@@ -64,12 +64,9 @@ export function DevicePage() {
       back="/settings/devices"
       menu={
         device && (
-          <>
-            <DropdownMenuItem variant="destructive" onClick={() => setIsRemoving(true)}>
-              <Trash2 /> Remove device
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-          </>
+          <DropdownMenuItem variant="destructive" onClick={() => setIsRemoving(true)}>
+            <Trash2 /> Remove device
+          </DropdownMenuItem>
         )
       }
     >

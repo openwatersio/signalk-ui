@@ -1,0 +1,69 @@
+package io.openwaters.signalk.server
+
+import io.openwaters.signalk.core.BoatData
+import io.openwaters.signalk.core.Delta
+import io.openwaters.signalk.core.Meta
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+
+/** Your own boat's data: the server's whole tree, and the changes since. */
+internal class Feed {
+    var data = BoatData()
+        private set
+
+    /**
+     * Each path's metadata as the stream sends it, with display units for whoever is signed in. The server sends it once
+     * per connection, so it is kept while no page reads the data.
+     */
+    private val meta = mutableMapOf<String, Meta>()
+
+    /** Changes that aren't in [data] yet. Applying many at once costs the same as one. */
+    private val waiting = mutableListOf<Delta.Update>()
+    val hasWaiting get() = waiting.isNotEmpty()
+
+    /** What has come while the tree is being read, which can be older than it. */
+    private var since: MutableList<Delta.Update>? = null
+
+    /** A new connection is sent each path's metadata again. */
+    fun forgetMeta() = meta.clear()
+
+    fun keepMeta(delta: Delta) {
+        for (update in delta.updates) for ((path, fields) in update.meta)
+            meta[path] = Meta(JsonObject(meta[path]?.fields.orEmpty() + fields))
+    }
+
+    fun add(delta: Delta) {
+        waiting += delta.updates
+        since?.addAll(delta.updates)
+    }
+
+    /** Whether anything changed. */
+    fun apply(now: Long): Boolean {
+        val next = data.apply(Delta(null, waiting.toList()), now, meta = meta)
+        waiting.clear()
+        return (next !== data).also { data = next }
+    }
+
+    fun startLoading() {
+        since = mutableListOf()
+    }
+
+    /** Without a tree to come, there is nothing to keep every change for. */
+    fun stopLoading() {
+        since = null
+    }
+
+    val isLoading get() = since != null
+
+    /** Starts over from the server's whole tree, then makes the changes that came meanwhile again. */
+    fun load(tree: JsonElement, now: Long) {
+        // The tree's own display units can be those of whoever asked the server first.
+        val units = meta.mapNotNull { (path, meta) -> meta.fields["displayUnits"]?.let { units ->
+            path to JsonObject(mapOf("displayUnits" to units))
+        } }
+        val updates = listOf(Delta.Update("", null, emptyList(), units)) + since.orEmpty()
+        data = BoatData.from(tree).apply(Delta(null, updates), now, meta = meta)
+        waiting.clear()
+        since = null
+    }
+}

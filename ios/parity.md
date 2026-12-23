@@ -1,0 +1,77 @@
+# iOS parity
+
+How the iOS app compares with the web UI at the commit in [upstream.lock.json](upstream.lock.json). Each row is **Done**, **Behind**, **Different on purpose** with the reason, or **Web only** with the reason. CI fails when a page has no row.
+
+The rules behind the pages (units, colors, the data tree and notifications) are done, and checked by the cases in [contract](contract).
+
+## Pages
+
+| Address | Page | State |
+| --- | --- | --- |
+| `/` | Home | Behind. Opens apps and finds any of them, and can't add, remove or move them. No readings and no photo |
+| `apps/:id` | An open web app | Behind. Apps open full screen and signed in. A download goes nowhere |
+| `data` | Data | Behind. One level at a time, with no search and no other vessels |
+| `data/*` | A level, value or other vessel | Behind. Shows levels and values, and can't change anything. Sources go by their raw names |
+| `preferences` | Preferences | Behind |
+| `notifications` | Notifications | Behind. Lists what is active, and can't silence, acknowledge or filter it |
+| `sign-in` | Signing in | Different on purpose. A sheet over the boat's page, and a device can ask for access too. Single sign-on ends in a browser the app can't read, so the app says to ask for access instead |
+
+## Settings
+
+| Address | Page | State |
+| --- | --- | --- |
+| `settings` | Settings | Behind |
+| `settings/boat` | The boat | Behind |
+| `settings/antennas` | Antennas | Behind |
+| `settings/users` | Users | Behind |
+| `settings/users/new` | A new user | Behind |
+| `settings/users/:id` | One user | Behind |
+| `settings/devices` | Devices | Behind |
+| `settings/devices/:id` | One device | Behind |
+| `settings/access-requests` | Requests for access | Behind |
+| `settings/security` | Security | Behind |
+| `settings/network` | Network | Behind |
+| `settings/features` | Features | Behind |
+| `settings/server-log` | Server log | Behind |
+| `settings/server-log/detail` | Debugging | Behind |
+| `settings/data-logs` | Data logs | Behind |
+| `settings/backups` | Backups | Behind |
+| `settings/priority` | Source priority | Behind |
+| `settings/timeouts` | Timeouts | Behind |
+| `settings/connections` | Connections | Behind |
+| `settings/connections/new` | A new connection | Behind |
+| `settings/connections/:id` | One connection | Behind |
+| `settings/connections/:id/devices/:device` | A device on a connection | Behind |
+| `settings/history` | History | Behind |
+
+## Add-ons
+
+Built last, after the web's own redesign.
+
+| Address | Page | State |
+| --- | --- | --- |
+| `addons` | Add-ons | Behind |
+| `addons/add` | Finding one | Behind |
+| `addons/add/all` | All of them | Behind |
+| `addons/add/category/:index` | A category | Behind |
+| `addons/updates` | Updates | Behind |
+| `addons/:id` | One add-on | Behind |
+| `addons/:id/about` | About it | Behind |
+| `addons/:id/versions` | Its versions | Behind |
+| `addons/:id/changes` | What changed | Behind |
+| `addons/:id/checks` | Its checks | Behind |
+| `addons/:id/log` | Its log | Behind |
+
+## Behavior
+
+| What | State |
+| --- | --- |
+| Light, Dark and Night, chosen for the device | Done |
+| Automatic follows the device | Done |
+| Automatic follows the boat | Done |
+| A connection that comes back by itself, and says when it is gone | Done |
+| Several boats, each with its own sign-in | Different on purpose. A browser has one boat at each address |
+| A sign-in goes only to the addresses where someone signed in, and only once the boat there has been checked | Different on purpose. A browser sends it to whatever answers at the address |
+| Finding boats on the network | Different on purpose. A browser can't look for them |
+| Alarms while the app is closed | Behind. They arrive for about half a minute after the app leaves the screen. More needs Local Push, which Apple has to allow |
+| Nothing bright at Night | Behind. The system draws the clock and battery in white, and an app can only hide them |

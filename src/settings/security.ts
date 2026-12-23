@@ -102,7 +102,7 @@ export const securitySchema = (config: SecurityConfig): RJSFSchema => ({
     expiration: {
       type: 'string',
       title: 'Sign people out',
-      description: 'Devices let in from Access requests can have their own time.',
+      description: 'A device’s own time is set when its access request is approved.',
       default: 'NEVER',
       oneOf: expirations(config.expiration)
     },

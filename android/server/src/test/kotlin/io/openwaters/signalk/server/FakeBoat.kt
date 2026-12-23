@@ -1,0 +1,99 @@
+package io.openwaters.signalk.server
+
+import kotlinx.serialization.json.Json
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
+import okhttp3.Headers.Companion.headersOf
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import okhttp3.tls.HandshakeCertificates
+import okhttp3.tls.HeldCertificate
+import java.net.ServerSocket
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+
+/** Answers as signalk-server does with security on, for one boat. */
+class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0, private val isLocked: Boolean = true) : AutoCloseable {
+    private val self = "vessels.$self"
+    private val server = MockWebServer()
+    val url get() = server.url("/").toString().removeSuffix("/")
+    val port get() = server.port
+    var token = "good"
+    var requestAnswer = """{"state":"PENDING"}"""
+    var requestStatus = 200
+    var level = "admin"
+    var own = "{}"
+    /** What stands in for the server on some of its paths, such as a page from something on the way. */
+    val instead = ConcurrentHashMap<String, () -> MockResponse>()
+
+    /** Every request that carried a sign-in, or asked for one. */
+    val secrets = CopyOnWriteArrayList<String>()
+    val asked = CopyOnWriteArrayList<String>()
+    val sent = CopyOnWriteArrayList<String>()
+    @Volatile var socket: WebSocket? = null
+
+    init {
+        if (certificate != null) server.useHttps(HandshakeCertificates.Builder().heldCertificate(certificate).build().sslSocketFactory())
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest) = answer(request)
+        }
+        // MockWebServer lets a later boat take over an address only when this one named its port.
+        server.start(if (port == 0) ServerSocket(0).use { it.localPort } else port)
+    }
+
+    fun json(body: String, status: Int = 200) = MockResponse(status, headersOf("Content-Type", "application/json"), body)
+
+    private fun answer(request: RecordedRequest): MockResponse {
+        asked += request.url.encodedPath
+        val bearer = request.headers["Authorization"]?.removePrefix("Bearer ")
+        if (bearer != null) secrets += "token ${request.url.encodedPath}"
+        val isIn = !isLocked || bearer == token
+        instead[request.url.encodedPath]?.let { return it() }
+        return when (val path = request.url.encodedPath) {
+            "/signalk" -> json("""{"endpoints":{"v1":{}}}""")
+            "/signalk/v1/stream" ->
+                if (bearer != null && !isIn) json("", 401) else MockResponse.Builder().webSocketUpgrade(object : WebSocketListener() {
+                    override fun onOpen(webSocket: WebSocket, response: Response) {
+                        webSocket.send("""{"name":"signalk-server","self":"$self"}""")
+                        if (request.url.queryParameter("sendMeta") != null) socket = webSocket
+                    }
+                    override fun onMessage(webSocket: WebSocket, text: String) {
+                        sent += text
+                    }
+                }).build()
+            "/skServer/loginStatus" -> json(
+                when {
+                    !isLocked -> """{"status":"notLoggedIn","authenticationRequired":false}"""
+                    isIn -> """{"status":"loggedIn","authenticationRequired":true,"userLevel":"$level","username":"skipper"}"""
+                    else -> """{"status":"notLoggedIn","authenticationRequired":true,"allowDeviceAccessRequests":true}"""
+                },
+            )
+            "/signalk/v1/auth/login" -> {
+                secrets += "password"
+                if ("right" in request.body!!.utf8()) json("""{"token":"$token"}""")
+                else json("""{"statusCode":401,"message":"Invalid username/password"}""", 401)
+            }
+            "/signalk/v1/access/requests" -> json("""{"state":"PENDING","href":"/signalk/v1/requests/7"}""", 202)
+            "/signalk/v1/requests/7" -> json(requestAnswer, requestStatus)
+            else -> when {
+                !isIn -> json("Unauthorized", 401)
+                path == "/skServer/webapps" -> json("""[{"name":"kip","keywords":["signalk-webapp"]},{"name":"dock","keywords":["signalk-webapp"]}]""")
+                path.startsWith("/signalk/v1/applicationData/global") -> json("""{"home":{"pages":[{"items":[{"type":"app","id":"kip"}]}]}}""")
+                path.startsWith("/signalk/v1/applicationData") -> json(own)
+                path.endsWith("/self/name") -> json("\"Aurora\"")
+                path.endsWith("/environment/mode/value") -> json("\"night\"")
+                path.endsWith("/vessels/self") -> json("""{"navigation":{"speedOverGround":{"value":2,"${'$'}source":"gps","meta":{"units":"m/s"}}}}""")
+                else -> json("""{"message":"Not found"}""", 404)
+            }
+        }
+    }
+
+    fun say(path: String, value: String, source: String = "gps") = socket!!.send(
+        Json.parseToJsonElement("""{"context":"$self","updates":[{"${'$'}source":"$source","values":[{"path":"$path","value":$value}]}]}""").toString(),
+    )
+
+    override fun close() = server.close()
+}

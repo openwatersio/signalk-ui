@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '../fixtures'
+import { expect, SIGNED_IN, test, type APIRequestContext, type Page } from '../fixtures'
 import { report } from './boat'
 
 const APP_DATA = '/signalk/v1/applicationData'
@@ -16,7 +16,7 @@ const seed = async (pages: object[]) => {
 const stored = async () => (await admin.get(`${APP_DATA}/user/${HOME}`)).json()
 
 test.beforeEach(async ({ playwright, baseURL }) => {
-  admin = await playwright.request.newContext({ baseURL, storageState: 'test-results/signed-in.json' })
+  admin = await playwright.request.newContext({ baseURL, storageState: SIGNED_IN })
   await forget()
 })
 test.afterEach(async () => {

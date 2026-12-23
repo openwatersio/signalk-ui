@@ -2,6 +2,8 @@ import { expect, test, type Locator, type Page } from '../fixtures'
 
 /** Small, has a few settings, and needs nothing else. */
 const ADDON = { id: 'signalk-anchoralarm-plugin', name: 'Anchor Alarm' }
+/** Stays installed on the worker's server, so no other test can expect it to be missing. */
+const UPDATED = { id: '@signalk/calibration', name: 'Calibration', from: '1.3.1' }
 
 /** The page of the add-on that changed has a Restart button, and so does Notifications. */
 const restart = async (page: Page, from: Locator) => {
@@ -74,7 +76,7 @@ test('still lists and sets up what is installed without the internet', async ({ 
 test('explains what to do when the server will not restart itself', async ({ page }) => {
   await page.route('**/skServer/restart', (route) => route.fulfill({ status: 401, json: 'Restart not allowed' }))
   await page.goto('#/addons')
-  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('button', { name: 'Account' }).click()
   await page.getByRole('menuitem', { name: 'Restart Signal K' }).click()
   await page.getByRole('button', { name: 'Restart' }).click()
   await expect(page.getByText('Restart Signal K yourself')).toBeVisible()
@@ -82,13 +84,14 @@ test('explains what to do when the server will not restart itself', async ({ pag
 
 test('updates an add-on from Notifications', async ({ page }) => {
   test.setTimeout(240_000)
-  const { id, name } = ADDON
+  const { id, name, from } = UPDATED
+  const address = `#/addons/${encodeURIComponent(id)}`
   await page.goto('#/addons')
   const installed = await page.request.post('/skServer/appstore/install-with-deps', {
-    data: { name: id, version: '2.0.0' }
+    data: { name: id, version: from }
   })
   expect(installed.ok()).toBe(true)
-  await page.goto(`#/addons/${id}`)
+  await page.goto(address)
   await expect(page.getByRole('button', { name: 'Restart to finish' })).toBeVisible({ timeout: 90_000 })
   await restart(page, page.getByRole('main'))
 
@@ -98,12 +101,15 @@ test('updates an add-on from Notifications', async ({ page }) => {
     .getByRole('link', { name: /update/ })
     .click()
   await expect(page.getByRole('heading', { name: 'Updates', level: 1 })).toBeVisible()
+  const { updates } = await (await page.request.get('/skServer/appstore/available/')).json()
+  const to = updates.find((update: { name: string }) => update.name === id).version
+  expect(to).not.toBe(from)
   await page.getByRole('button', { name: `Update ${name}` }).click()
   await expect(page.getByRole('link', { name: new RegExp(`^${name}.*Needs restart`) })).toBeVisible({ timeout: 90_000 })
   await restart(page, page.getByRole('main'))
   await expect(page.getByRole('link', { name: new RegExp(`^${name}`) })).toBeHidden()
-  await page.goto(`#/addons/${id}`)
-  await expect(page.getByRole('link', { name: 'About 2.0.1' })).toBeVisible()
+  await page.goto(address)
+  await expect(page.getByRole('link', { name: `About ${to}` })).toBeVisible()
 })
 
 test('updates everything at once', async ({ page }) => {
@@ -549,4 +555,52 @@ test('shows what automatic tests found', async ({ page }) => {
   await expect(numbers.getByText('3,400')).toBeVisible()
   await expect(numbers.getByText('Open issues')).toBeHidden()
   await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+test('says which add-ons are no longer maintained, and searches inside a category', async ({ page }) => {
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    const store = await response.json()
+    const abandoned = {
+      name: 'signalk-abandoned',
+      displayName: 'Given Up On',
+      version: '1.0.0',
+      categories: ['AIS'],
+      deprecated: true
+    }
+    const kept = { name: 'signalk-looked-after', displayName: 'Looked After', version: '1.0.0', categories: ['AIS'] }
+    const giveUp = (e: { name: string }) => (e.name === '@signalk/udp-nmea-plugin' ? { ...e, deprecated: true } : e)
+    await route.fulfill({
+      response,
+      json: { ...store, available: [...store.available, abandoned, kept], installed: store.installed.map(giveUp) }
+    })
+  })
+  await page.goto('#/addons/add/category/2')
+  const row = (name: string) => page.getByRole('link', { name })
+  await expect(row('Given Up On').getByLabel('Has a problem')).toBeVisible()
+  await expect(row('Looked After')).toBeVisible()
+  await expect(row('Looked After').getByLabel('Has a problem')).toBeHidden()
+
+  await page.getByLabel('Search AIS and radar').fill('given')
+  await expect(row('Given Up On')).toBeVisible()
+  await expect(row('Looked After')).toBeHidden()
+  // A word from the category's own name doesn't match everything in it.
+  await page.getByLabel('Search AIS and radar').fill('radar')
+  await expect(row('Given Up On')).toBeHidden()
+  // Something that is in the catalog, but in another category.
+  await page.getByLabel('Search AIS and radar').fill('anchor alarm')
+  await expect(page.getByText('Nothing in AIS and radar matches “anchor alarm”')).toBeVisible()
+  await page.getByRole('link', { name: 'Search all add-ons' }).click()
+  await expect(row(ADDON.name).first()).toBeVisible()
+
+  // One that is already installed says both, in the catalog and in the list people manage theirs from.
+  await page.goto('#/addons/add?q=udp+nmea0183+sender')
+  await expect(row('UDP NMEA0183 Sender').getByLabel('Has a problem')).toBeVisible()
+  await expect(row('UDP NMEA0183 Sender')).toContainText('Installed')
+  // It counts as a problem there, but not one to act on, so the mark stays gray.
+  await page.goto('#/addons?show=problems')
+  await expect(row('UDP NMEA0183 Sender').getByLabel('Has a problem')).not.toHaveClass(/text-destructive/)
+  // Its page is where it says what the problem is.
+  await row('UDP NMEA0183 Sender').click()
+  await expect(page.getByText('This add-on is no longer maintained.')).toBeVisible()
 })

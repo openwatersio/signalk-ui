@@ -46,17 +46,11 @@ import {
   remove,
   removePage,
   replace,
-  setPage
+  setPage,
+  shownOn,
+  type Shown
 } from '@/home/layout'
-import {
-  appPath,
-  starterPaths,
-  type App,
-  type LayoutItem,
-  type LayoutPage as Pages,
-  type Size,
-  type WidgetItem
-} from '@/home/model'
+import { appPath, starterPaths, type App, type LayoutPage as Pages, type Size, type WidgetItem } from '@/home/model'
 import { AddPage, PageDots, PageField, PageIcon, PageTabs, useIsWide, useSwipe } from '@/home/Pages'
 import { Found } from '@/home/Found'
 import { GRID, SPANS } from '@/home/grid'
@@ -223,6 +217,7 @@ export function HomePage() {
   return (
     <div ref={box} className="relative flex min-h-full flex-col">
       <Page
+        wide
         // The first page is the boat's own. The others are known by their names, which their tabs already show.
         title={current === 0 ? (boat ?? 'Home') : isWide ? undefined : name}
         center={
@@ -517,19 +512,6 @@ function Credit({ photo }: { photo: NonNullable<ReturnType<typeof useShownBackgr
       )}
     </p>
   )
-}
-
-/** Something Home shows: an app that is installed, or a widget. */
-type Shown = { item: LayoutItem; app: App } | { item: WidgetItem; app?: undefined }
-
-/** What one page shows. An app that was uninstalled keeps its place for when it comes back. */
-const shownOn = (pages: Pages[], apps: App[], on: number): Shown[] => {
-  const appOf = new Map(apps.map((app) => [app.id, app]))
-  return (pages[on]?.items ?? []).flatMap((item): Shown[] => {
-    if (item.type === 'widget') return [{ item }]
-    const app = item.type === 'app' && appOf.get(item.id)
-    return app ? [{ item, app }] : []
-  })
 }
 
 function Tile({ app }: { app: App }) {

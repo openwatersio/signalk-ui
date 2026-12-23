@@ -32,9 +32,9 @@ Add-ons, most of Settings, the Notifications page and Home's apps are built. Dat
 | Area | Built | Still to do |
 | --- | --- | --- |
 | **Add-ons** | The installed list, each add-on's page with its settings, status, log and about, on and off, the catalog by category, install, update, uninstall, choosing a version, the install log, what an add-on needs, its release notes, the registry's checks and the author's test results, full-screen screenshots, and plugins' own settings screens in a frame | Plugins' settings screens that need React 16 link to the stock UI |
-| **Settings** | Boat, GPS antennas, users, devices, access requests, security and the first admin, connections with their health and the devices behind them, naming those devices, source priority, data timeouts, network settings, server features, server update, logs with debug switches, data logs, the history provider, backups and restore | NMEA 2000 instances and conflicts, Bluetooth, single sign-on settings, developer tools, and a list of every alert under Settings > Data |
+| **Settings** | Boat, GPS antennas, users, devices, security and the first admin, connections with their health and the devices behind them, naming those devices, source priority, data timeouts, network settings, server features, server update, logs with debug switches, data logs, the history provider, backups and restore | NMEA 2000 instances and conflicts, Bluetooth, single sign-on settings, developer tools, and a list of every alert under Settings > Data |
 | **Data** | Browsing by path in columns, search and a source filter that narrow the tree, live values in the preferred units, sources for each value, timed-out values, a value's settings (names, units, gauge range, updates, timeout), alarm limits with how each one alerts, each person's choice of units with a default for the boat, and the data of other vessels and everything else on AIS | Changing the unit for one kind of value, custom units, seeing one path across every vessel, pausing the live values |
-| **Notifications** | Notifications in the main menu for everyone, with what the boat's data raises, most urgent first, and acknowledge and silence shared by every device. Admins also get add-on updates, a Signal K update, access requests and a history add-on that isn't running. Values with a notification are marked in Data | Sound, a banner, and getting louder when nobody answers. See [what is built](../features/notifications.md) and [the design](../specs/notifications.md) |
+| **Notifications** | Notifications in the main menu for everyone, with what the boat's data raises, most urgent first, and acknowledge and silence shared by every device. Admins also get add-on updates, a Signal K update, access requests to approve or deny, and a history add-on that isn't running. Values with a notification are marked in Data | Sound, a banner, and getting louder when nobody answers. See [what is built](../features/notifications.md) and [the design](../specs/notifications.md) |
 | **Home** | The installed apps, which people can arrange, and a launcher that finds any of them | Custom screens, more kinds of widget and ready-made pages |
 | **Search** | Search within Data, within Settings down to single settings, and within Add-ons | Search across the whole app. See [structure.md](../structure.md#search) |
 | **Restart** | A restart notice in the title area, shared by every change that needs one and kept through a reload, and a Restart button for admins | The notice is kept in each browser, so another device doesn't see it. Nothing tests a full restart end to end |
@@ -55,7 +55,7 @@ The [parity table](../research/01-admin-ui.md#parity), row by row, with every "m
 | --- | --- | --- |
 | Sign in, sign out, anonymous read-only | must | Done |
 | Enable security, create first admin | must | Done |
-| Users, devices, access requests | must | Done. Access requests also arrive in Notifications |
+| Users, devices, access requests | must | Done. Access requests are answered in Notifications |
 | Connections: list, add, edit, disable, delete | must | Done |
 | Connection health and errors | must | Done, in the connection list |
 | Store: search, install, update, remove | must | Done |
@@ -90,7 +90,7 @@ The [parity table](../research/01-admin-ui.md#parity), row by row, with every "m
 - **The list of other vessels drops one an hour after it last arrived in the browser.** The server doesn't say when it lets go of a vessel, so one can stay listed a while after that, or go early on a server set to keep them longer. Opening Data again brings back what the server still has.
 - **The server shows up as an add-on** in the installed list.
 - **A user or connection named "new"** can't be opened, because `new` is the address for adding one.
-- **The More menu's Restart** doesn't first check that the server can restart itself.
+- **The account menu's Restart** doesn't first check that the server can restart itself, or wait for add-ons that are still installing.
 - **Units stick for other apps on older servers.** This UI's request for the boat's data sets off a server bug that pins display units in REST responses. Data takes units from the live connection, so it isn't affected. See [server-issues.md](../server-issues.md#display-units-stick-in-the-rest-tree).
 - **The boat's unit preset is saved as a whole file**, so two admins saving at the same moment can lose one change. See [server-issues.md](../server-issues.md#the-boats-unit-preset-can-only-be-saved-as-a-whole-file).
 

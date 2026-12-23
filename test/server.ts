@@ -1,0 +1,42 @@
+import { request, test as base } from '@playwright/test'
+import { preview } from 'vite'
+import { SERVER_URL, UI_PORT } from './ports'
+import { BUILD, SIGNED_IN, startServer } from './signalk'
+
+export * from '@playwright/test'
+export { SIGNED_IN }
+
+const UI = `http://localhost:${UI_PORT}/ui/`
+
+/** Playwright's `test`, signed in to a Signal K server of its worker's own, so tests can change or restart it. */
+export const test = base.extend<object, { server: void }>({
+  server: [
+    // oxlint-disable-next-line no-empty-pattern -- Playwright reads which fixtures this needs from the pattern.
+    async ({}, runTests) => {
+      process.env.SIGNALK_URL = SERVER_URL
+      const ui = await preview({
+        build: { outDir: BUILD },
+        preview: { port: UI_PORT, strictPort: true, open: false },
+        logLevel: 'error'
+      })
+      try {
+        const stop = await startServer()
+        try {
+          const api = await request.newContext({ baseURL: UI })
+          const login = await api.post('/signalk/v1/auth/login', { data: { username: 'admin', password: 'admin' } })
+          if (!login.ok()) throw new Error(`Could not sign in: ${login.status()}`)
+          await api.storageState({ path: SIGNED_IN })
+          await api.dispose()
+          await runTests()
+        } finally {
+          await stop()
+        }
+      } finally {
+        await ui.close()
+      }
+    },
+    { scope: 'worker', auto: true, timeout: 60_000 }
+  ],
+  baseURL: UI,
+  storageState: SIGNED_IN
+})

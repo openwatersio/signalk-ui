@@ -1,0 +1,30 @@
+package io.openwaters.signalk.core
+
+import kotlinx.serialization.json.JsonElement
+
+/** What a server lets this person do, from its answer to /skServer/loginStatus. */
+data class Access(
+    val canRead: Boolean,
+    val canWrite: Boolean,
+    val isAdmin: Boolean,
+    val canSignIn: Boolean,
+    /** Whether a device can ask an admin to approve it, without a password. */
+    val canAsk: Boolean,
+    val name: String? = null,
+) {
+    companion object {
+        fun of(login: JsonElement): Access {
+            if (login["authenticationRequired"].bool == false)
+                return Access(canRead = true, canWrite = true, isAdmin = true, canSignIn = false, canAsk = false)
+            if (login["status"].string != "loggedIn") return Access(
+                canRead = login["readOnlyAccess"].bool == true, canWrite = false, isAdmin = false, canSignIn = true,
+                canAsk = login["allowDeviceAccessRequests"].bool == true,
+            )
+            val level = login["userLevel"].string
+            return Access(
+                canRead = true, canWrite = level == "admin" || level == "readwrite", isAdmin = level == "admin",
+                canSignIn = false, canAsk = false, name = login["username"].string,
+            )
+        }
+    }
+}

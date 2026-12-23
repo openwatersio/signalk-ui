@@ -18,7 +18,6 @@ import { ChecksPage } from '@/pages/ChecksPage'
 import { AntennasPage } from '@/pages/AntennasPage'
 import { BoatPage } from '@/pages/BoatPage'
 import { SettingsPage } from '@/pages/SettingsPage'
-import { AccessRequestsPage } from '@/pages/AccessRequestsPage'
 import { DevicePage, DevicesPage } from '@/pages/DevicesPage'
 import { SecurityPage } from '@/pages/SecurityPage'
 import { BackupsPage } from '@/pages/BackupsPage'
@@ -99,7 +98,6 @@ const router = createHashRouter([
           { path: 'users/:id', element: <UserPage /> },
           { path: 'devices', element: <DevicesPage /> },
           { path: 'devices/:id', element: <DevicePage /> },
-          { path: 'access-requests', element: <AccessRequestsPage /> },
           { path: 'security', element: <SecurityPage /> },
           { path: 'network', element: <NetworkPage /> },
           { path: 'features', element: <FeaturesPage /> },

@@ -1,33 +1,28 @@
 import { useState } from 'react'
 import { cn } from 'cn'
-import { CircleHelp, LogIn, LogOut, MonitorCog, SlidersHorizontal, User } from 'lucide-react'
+import { CircleHelp, LogIn, LogOut, MonitorCog, RotateCw, SlidersHorizontal, User } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
 import { Confirm } from '@/components/Confirm'
 import { hasUnsaved } from '@/components/LeaveGuard'
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { useIsAdmin, useLogin, useSignOut } from '@/server/queries'
-import type { Look } from './look'
 import { menuIcon, menuItem, SETTINGS, useIsBeside } from './navigation'
-import { LOOKS, setTheme, useLook, useTheme } from './theme'
+import { useRestart } from './Restart'
 
 /** Who is signed in, in the main menu. Its menu opens beside the main menu, or above it on a phone. */
 export function AccountMenu({ isWide }: { isWide: boolean }) {
   const { data: login } = useLogin()
   const signOut = useSignOut()
-  const theme = useTheme()
-  const look = useLook()
   const isAdmin = useIsAdmin()
+  const { ask } = useRestart()
   const isBeside = useIsBeside()
   const [isAsking, setIsAsking] = useState(false)
   // A phone has no room for Settings in the bar, so it is in this menu there and this is where it shows as current.
@@ -37,13 +32,7 @@ export function AccountMenu({ isWide }: { isWide: boolean }) {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
-          render={
-            <button
-              type="button"
-              aria-label="Account and appearance"
-              className={cn(menuItem(isWide), isInSettings && 'max-md:text-primary')}
-            />
-          }
+          render={<button type="button" className={cn(menuItem(isWide), isInSettings && 'max-md:text-primary')} />}
         >
           <User className={menuIcon(isWide)} />
           <span className="max-w-full truncate">Account</span>
@@ -57,31 +46,6 @@ export function AccountMenu({ isWide }: { isWide: boolean }) {
               <DropdownMenuSeparator />
             </DropdownMenuGroup>
           )}
-          <DropdownMenuGroup>
-            <DropdownMenuLabel className="px-3 pt-2 text-sm">Appearance</DropdownMenuLabel>
-            {/* Turning it off keeps the colors as they are, until someone picks others. */}
-            <DropdownMenuCheckboxItem
-              checked={theme === 'auto'}
-              onCheckedChange={(checked) => setTheme(checked ? 'auto' : look)}
-              closeOnClick={false}
-            >
-              Automatic
-            </DropdownMenuCheckboxItem>
-            <DropdownMenuRadioGroup value={look}>
-              {Object.entries(LOOKS).map(([value, label]) => (
-                // Picking the colors already showing still turns Automatic off, which a change of value wouldn't catch.
-                <DropdownMenuRadioItem
-                  key={value}
-                  value={value}
-                  closeOnClick={false}
-                  onClick={() => setTheme(value as Look)}
-                >
-                  {label}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          </DropdownMenuGroup>
-          <DropdownMenuSeparator />
           {isAdmin && (
             <DropdownMenuItem className="md:hidden" render={<Link to={SETTINGS.to} />}>
               <SETTINGS.icon /> {SETTINGS.label}
@@ -96,6 +60,11 @@ export function AccountMenu({ isWide }: { isWide: boolean }) {
           {isAdmin && (
             <DropdownMenuItem render={<a href="/admin/" />}>
               <MonitorCog /> Standard admin UI
+            </DropdownMenuItem>
+          )}
+          {isAdmin && (
+            <DropdownMenuItem onClick={ask}>
+              <RotateCw /> Restart Signal K
             </DropdownMenuItem>
           )}
           {canSignIn && (

@@ -1,0 +1,442 @@
+package io.openwaters.signalk.server
+
+import io.openwaters.signalk.core.Address
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import okhttp3.tls.HeldCertificate
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+
+class ServersTest {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val closing = mutableListOf<AutoCloseable>()
+    private val store = object : ServerStore {
+        var kept = emptyList<SavedServer>()
+        override fun load() = kept
+        override fun save(servers: List<SavedServer>) { kept = servers }
+        override var openId: String? = null
+    }
+    private val servers by lazy { Servers(store, Clients(), scope).apply { isRunning = true } }
+
+    @After fun close() {
+        scope.cancel()
+        closing.forEach { it.close() }
+    }
+
+    private fun boat(self: String = AURORA, certificate: HeldCertificate? = null, port: Int = 0, isLocked: Boolean = true) =
+        FakeBoat(self, certificate, port, isLocked).also(closing::add)
+
+    private suspend fun add(url: String) = servers.add(servers.reach(listOf(url)) as Reached.Boat, "boat")!!
+    private suspend fun Session.until(condition: (SessionState) -> Boolean) = withTimeout(20.seconds) { state.first(condition) }
+    private suspend fun until(condition: () -> Boolean) = withTimeout(20.seconds) { while (!condition()) delay(20.milliseconds) }
+    private suspend fun Session.signedIn() = also {
+        until { it.connection == Connection.LOCKED }
+        signIn(state.value.url!!, "skipper", "right")
+        until { it.connection == Connection.OPEN }
+    }
+
+    @Test fun signsInAndReadsTheBoat() = runBlocking<Unit> {
+        val boat = boat()
+        val session = add(boat.url)
+        session.until { it.connection == Connection.LOCKED }
+        assertEquals(emptyList<String>(), boat.secrets.toList())
+
+        val refusal = runCatching { session.signIn(session.state.value.url.orEmpty(), "skipper", "wrong") }.exceptionOrNull()
+        assertEquals("Invalid username/password", refusal?.message)
+
+        session.signIn(session.state.value.url.orEmpty(), "skipper", "right")
+        assertEquals("night", session.until { it.conditions?.mode != null }.conditions?.mode.let { (it as kotlinx.serialization.json.JsonPrimitive).content })
+        withTimeout(5.seconds) { session.saved.first { it.name == "Aurora" } }
+        val home = withTimeout(5.seconds) { session.home.first { !it.isLoading } }
+        assertEquals(listOf("Dock", "Kip"), home.installed.map { it.name })
+        assertEquals(listOf("kip"), home.shown.map { it.id })
+        assertEquals("good", store.kept.single().tokenFor(boat.url))
+        assertFalse("good" in store.kept.single().json.toString() + store.kept.single())
+    }
+
+    /** Two boats often share an address on different networks. One boat's sign-in must not go to the other. */
+    @Test fun keepsTheSignInFromAnotherBoat() = runBlocking<Unit> {
+        val aurora = boat()
+        val session = add(aurora.url).signedIn()
+        aurora.close()
+        session.until { it.connection == Connection.LOST }
+        val other = boat("urn:mrn:signalk:uuid:other", port = aurora.port)
+        assertEquals(Trouble.AnotherBoat, session.until { it.trouble != null }.trouble)
+        assertTrue(runCatching { session.signIn(session.state.value.url.orEmpty(), "skipper", "right") }.isFailure)
+        assertEquals(emptyList<String>(), other.secrets.toList())
+        assertEquals("good", session.saved.value.tokenFor(aurora.url))
+
+        val away = boat()
+        session.addAddress(away.url, null)
+        session.until { it.connection == Connection.LOCKED }
+        assertEquals(away.url, session.state.value.url)
+    }
+
+    @Test fun closesAWebAppWhenTheBoatIsAnotherOneAndNotWhenItIsLost() = runBlocking<Unit> {
+        val aurora = boat()
+        val session = add(aurora.url).signedIn()
+        var closings = 0
+        val watching = launch { session.closings.collect { closings++ } }
+        aurora.close()
+        session.until { it.connection == Connection.LOST }
+        delay(100.milliseconds)
+        assertEquals(0, closings)
+        boat("urn:mrn:signalk:uuid:other", port = aurora.port)
+        until { closings == 1 }
+        watching.cancel()
+    }
+
+    @Test fun findsTheBoatAgainOnAnotherNetwork() = runBlocking<Unit> {
+        val boat = boat()
+        val session = add(boat.url).signedIn()
+        val before = boat.socket
+        servers.leave()
+        assertNull(session.state.value.url)
+        // The alarm service counts on this to say when a boat can't be heard.
+        assertEquals(Connection.CONNECTING, session.state.value.connection)
+        servers.reconnect()
+        until { boat.socket !== before }
+        assertEquals(boat.url, session.until { it.url != null }.url)
+    }
+
+    @Test fun refusesAnotherCertificate() = runBlocking<Unit> {
+        val first = boat(certificate = HeldCertificate.Builder().build())
+        val reached = servers.reach(listOf(first.url)) as Reached.NewCertificate
+        val found = servers.reach(listOf(first.url), mapOf(first.url to reached.sha256)) as Reached.Boat
+        val session = servers.add(found, "boat")!!.signedIn()
+        first.close()
+        val second = boat(certificate = HeldCertificate.Builder().build(), port = first.port)
+        val trouble = session.until { it.trouble != null }.trouble as Trouble.Certificate
+        assertTrue(trouble.isChanged)
+        assertEquals(emptyList<String>(), second.secrets.toList())
+        val told = async { withTimeout(5.seconds) { session.signOuts.first() } }
+        delay(100.milliseconds)
+        session.trust(trouble)
+        assertEquals(SignOut.REPLACED, told.await())
+        session.until { it.connection == Connection.LOCKED }
+        assertEquals(emptyList<String>(), second.secrets.toList())
+        assertNull(session.saved.value.tokenFor(first.url))
+    }
+
+    @Test fun anotherCertificateEndsTheSignInAtItsAddressAlone() {
+        val signIns = mapOf(SECURE to SignIn("a", "skipper"), "https://boat.example.com" to SignIn("b", "skipper"))
+        val saved = SavedServer("1", "boat", AURORA, signIns.keys.toList(), certificates = mapOf(SECURE to "a"), signIns = signIns)
+        assertEquals(signIns, saved.trusting(SECURE, "a").signIns)
+        assertEquals(signIns - SECURE, saved.trusting(SECURE, "b").signIns)
+        val asking = saved.copy(request = PendingRequest(SECURE, "/request", "1", "phone"))
+        assertEquals(asking.request, asking.trusting(SECURE, "a").request)
+        assertNull(asking.trusting(SECURE, "b").request)
+        // Trusted by adding the address again.
+        assertEquals(signIns - SECURE, saved.with(SECURE, "b").signIns)
+        // A certificate everyone trusted gave way to a self-made one.
+        assertEquals(signIns - "https://boat.example.com", saved.trusting("https://boat.example.com", "b").signIns)
+    }
+
+    @Test fun anotherBoatsCertificateSaysNothingAboutANewOne() = runBlocking<Unit> {
+        val certificate = HeldCertificate.Builder().build()
+        val first = boat(certificate = certificate)
+        servers.add(Reached.Boat(first.url, AURORA, certificate.certificate.sha256()), "boat")!!
+        // The very same certificate at the same address needs no question.
+        assertEquals(Reached.Boat(first.url, AURORA, certificate.certificate.sha256()), servers.reach(listOf(first.url)))
+        first.close()
+        val second = boat("urn:mrn:signalk:uuid:other", HeldCertificate.Builder().build(), first.port)
+        assertTrue(servers.reach(listOf(second.url)) is Reached.NewCertificate)
+        val plain = boat("urn:mrn:signalk:uuid:other")
+        assertEquals(Reached.Boat(plain.url, "urn:mrn:signalk:uuid:other"), servers.reach(listOf(second.url, plain.url)))
+    }
+
+    /** Anyone can announce this boat's ID, so an address has to earn the sign-in. */
+    @Test fun keepsTheSignInFromAnAddressNobodySignedInAt() = runBlocking<Unit> {
+        val home = boat()
+        val session = add(home.url).signedIn()
+        val away = boat()
+        assertEquals(session, add(away.url))
+        val state = session.until { it.connection == Connection.LOCKED }
+        assertEquals(away.url, state.url)
+        assertFalse(state.wasSignedOut)
+        assertEquals(emptyList<String>(), away.secrets.toList())
+        assertEquals(setOf(home.url), store.kept.single().signIns.keys)
+        assertTrue(runCatching { session.signIn(home.url, "skipper", "right") }.isFailure)
+        assertEquals(emptyList<String>(), away.secrets.toList())
+
+        away.token = "theirs"
+        session.signIn(session.state.value.url.orEmpty(), "skipper", "right")
+        session.until { it.connection == Connection.OPEN }
+        assertEquals(listOf("good", "theirs"), listOf(home.url, away.url).map(session.saved.value::tokenFor))
+        assertEquals(setOf(home.url, away.url), store.kept.single().signIns.keys)
+    }
+
+    @Test fun httpsTakesThePlaceOfHttpAtItsHost() {
+        val plain = "http://192.168.1.4:3000"
+        val saved = SavedServer(
+            "1", "boat", AURORA, listOf(plain, "http://aurora.local:3000"),
+            signIns = listOf(plain, "http://aurora.local:3000").associateWith { SignIn("good", "skipper") },
+            request = PendingRequest(plain, "/7", "client", "phone"),
+        )
+        val secure = saved.with("https://192.168.1.4:3443", "b")
+        assertEquals(listOf("https://192.168.1.4:3443", "http://aurora.local:3000"), secure.addresses)
+        assertEquals(mapOf("https://192.168.1.4:3443" to "b"), secure.certificates)
+        assertEquals(setOf("http://aurora.local:3000"), secure.signIns.keys)
+        // An attempt that began before the change ends after it.
+        assertEquals(secure, secure.reachedAt(plain, saved.addresses))
+        assertEquals(secure, secure.reachedAt("http://aurora.local:3000", saved.addresses))
+        assertEquals("http://aurora.local:3000", secure.reachedAt("http://aurora.local:3000", secure.addresses).addresses.first())
+        assertNull(secure.request)
+        assertEquals(saved.request, saved.with("https://aurora.local:3443", null).request)
+
+        assertTrue(secure.losesHttps(plain))
+        assertFalse(secure.losesHttps("http://aurora.local:4000"))
+        assertFalse(secure.losesHttps("https://192.168.1.4"))
+    }
+
+    @Test fun httpNeverTakesThePlaceOfHttps() = runBlocking<Unit> {
+        val certificate = HeldCertificate.Builder().build()
+        val secure = boat(certificate = certificate)
+        val hash = certificate.certificate.sha256()
+        val session = servers.add(Reached.Boat(secure.url, AURORA, hash), "boat")!!
+        val before = session.saved.value
+        assertNull(servers.add(Reached.Boat(boat().url, AURORA), "boat"))
+        assertEquals(before.addresses, session.saved.value.addresses)
+        assertEquals(mapOf(secure.url to hash), store.kept.single().certificates)
+    }
+
+    @Test fun onlyTheAddressThatWasAskedCanLetItIn() = runBlocking<Unit> {
+        val home = boat()
+        val session = add(home.url)
+        session.until { it.connection == Connection.LOCKED }
+        session.askForAccess("Signal K on a phone")
+        assertEquals(home.url, SavedServer.from(store.kept.single().json, emptyMap())?.request?.url)
+
+        val away = boat()
+        away.requestAnswer = """{"state":"COMPLETED","accessRequest":{"permission":"APPROVED","token":"theirs"}}"""
+        add(away.url)
+        session.until { it.url == away.url }
+        delay(4.seconds)
+        assertEquals(emptyMap<String, SignIn>(), session.saved.value.signIns)
+        assertFalse(away.asked.any { "requests" in it })
+
+        home.requestAnswer = """{"state":"COMPLETED","accessRequest":{"permission":"APPROVED","token":"good"}}"""
+        away.close()
+        servers.reconnect()
+        session.until { it.connection == Connection.OPEN }
+        assertEquals(setOf(home.url), session.saved.value.signIns.keys)
+    }
+
+    @Test fun anAddressWhereAnAdminLetItInGetsTheSignIn() = runBlocking<Unit> {
+        val boat = boat()
+        val session = add(boat.url)
+        session.until { it.connection == Connection.LOCKED }
+        boat.requestAnswer = """{"state":"COMPLETED","accessRequest":{"permission":"APPROVED","token":"good"}}"""
+        session.askForAccess("Signal K on a phone")
+        session.until { it.connection == Connection.OPEN }
+        assertEquals(setOf(boat.url), session.saved.value.signIns.keys)
+    }
+
+    @Test fun neverFallsBackFromAChangedCertificate() = runBlocking<Unit> {
+        val plain = boat()
+        val changed = boat(certificate = HeldCertificate.Builder().build())
+        val remembered = mapOf(changed.url to "another")
+        assertTrue(servers.reach(listOf(plain.url, changed.url), remembered) is Reached.ChangedCertificate)
+
+        val certificate = HeldCertificate.Builder().build()
+        val other = boat(certificate = certificate)
+        val both = remembered + (other.url to certificate.certificate.sha256())
+        assertEquals(Reached.Boat(other.url, AURORA, both[other.url]), servers.reach(listOf(plain.url, changed.url, other.url), both))
+        // One that doesn't answer leaves only the plain one, as when a boat turns https off.
+        assertEquals(Reached.Boat(plain.url, AURORA), servers.reach(listOf(plain.url, "https://127.0.0.1:1"), mapOf("https://127.0.0.1:1" to "x")))
+    }
+
+    @Test fun prefersTheAddressWithACertificate() = runBlocking<Unit> {
+        val certificate = HeldCertificate.Builder().build()
+        val plain = boat()
+        val secure = boat(certificate = certificate)
+        val reached = servers.reach(listOf(plain.url, secure.url), mapOf(secure.url to certificate.certificate.sha256()))
+        assertEquals(Reached.Boat(secure.url, AURORA, certificate.certificate.sha256()), reached)
+    }
+
+    @Test fun signingOutEndsTheSignInEverywhere() = runBlocking<Unit> {
+        val boat = boat()
+        val session = add(boat.url).signedIn()
+        val away = boat()
+        add(away.url)
+        session.signedIn()
+        val told = async { withTimeout(5.seconds) { session.signOuts.first() } }
+        delay(100.milliseconds)
+        session.signOut()
+        assertEquals(SignOut.CHOSEN, told.await())
+        assertEquals(emptyMap<String, SignIn>(), session.saved.value.signIns)
+    }
+
+    @Test fun asksToSignInAgain() = runBlocking<Unit> {
+        val boat = boat()
+        val session = add(boat.url).signedIn()
+        val away = "http://127.0.0.1:1"
+        session.addAddress(away, null)
+        session.until { it.connection == Connection.OPEN && it.url == boat.url }
+        val told = async { withTimeout(20.seconds) { session.signOuts.first() } }
+        delay(100.milliseconds)
+        boat.token = "changed"
+        boat.socket!!.close(1000, null)
+        val state = session.until { it.connection == Connection.LOCKED }
+        assertTrue(state.wasSignedOut)
+        assertEquals(SignOut.REFUSED, told.await())
+        assertNull(session.saved.value.tokenFor(boat.url))
+        assertEquals(1, servers.all.value.size)
+    }
+
+    /** A page from something on the way says nothing about the sign-in. */
+    @Test fun keepsTheSignInWhenTheAnswerIsNotTheServers() = runBlocking<Unit> {
+        val boat = boat()
+        val session = add(boat.url).signedIn()
+        for (answer in listOf("<html>Welcome aboard the marina Wi-Fi</html>", "{}", """{"error":"upstream unavailable"}""")) {
+            boat.instead["/skServer/loginStatus"] = { boat.json(answer) }
+            session.reconnect()
+            session.until { it.connection == Connection.LOST }
+            assertEquals("good", session.saved.value.tokenFor(boat.url))
+            boat.instead.clear()
+            session.until { it.connection == Connection.OPEN }
+        }
+        assertFalse(session.state.value.wasSignedOut)
+    }
+
+    @Test fun showsHomeWithoutTheBoatsArrangement() = runBlocking<Unit> {
+        val boat = boat()
+        boat.instead["/signalk/v1/applicationData/global/signalk-ui/1.0.0"] = { boat.json("", 500) }
+        val session = add(boat.url).signedIn()
+        val home = withTimeout(5.seconds) { session.home.first { !it.isLoading } }
+        assertNull(home.error)
+        assertEquals(listOf("dock", "kip"), home.shown.map { it.id })
+    }
+
+    @Test fun onlySomeoneWhoMayWriteHasAHomeOfTheirOwn() = runBlocking<Unit> {
+        val boat = boat()
+        boat.own = """{"home":{"pages":[{"items":[{"type":"app","id":"dock"}]}]}}"""
+        val session = add(boat.url).signedIn()
+        assertEquals(listOf("dock"), withTimeout(5.seconds) { session.home.first { !it.isLoading } }.shown.map { it.id })
+        boat.level = "readonly"
+        session.reloadHome()
+        assertEquals(listOf("kip"), session.home.value.shown.map { it.id })
+    }
+
+    @Test fun keepsNoChangesForATreeThatNeverCame() = runBlocking<Unit> {
+        val boat = boat(isLocked = false)
+        boat.instead["/signalk/v1/api/vessels/self"] = { boat.json("", 504) }
+        val session = add(boat.url)
+        session.until { it.connection == Connection.OPEN }
+        val reader = launch { session.data.collect {} }
+        withTimeout(5.seconds) { session.data.first { it.error != null } }
+        assertFalse(session.feed.isLoading)
+        reader.cancel()
+    }
+
+    @Test fun anOlderTreeNeverTakesThePlaceOfANewerOne() = runBlocking<Unit> {
+        val boat = boat(isLocked = false)
+        val tree = { value: Int -> boat.json("""{"navigation":{"speedOverGround":{"value":$value,"${'$'}source":"gps"}}}""") }
+        val asked = AtomicInteger()
+        val first = CountDownLatch(1)
+        boat.instead["/signalk/v1/api/vessels/self"] = { if (asked.incrementAndGet() == 1) tree(1).also { first.await(10, TimeUnit.SECONDS) } else tree(2) }
+        val session = add(boat.url)
+        session.until { it.connection == Connection.OPEN }
+        val reader = launch { session.data.collect {} }
+        until { asked.get() == 1 }
+        session.reloadData()
+        fun value() = session.data.value.data.items["navigation.speedOverGround"]?.text
+        until { value() == "2" }
+        first.countDown()
+        delay(500.milliseconds)
+        assertEquals("2", value())
+        reader.cancel()
+    }
+
+    @Test fun waitsForAnAdmin() = runBlocking<Unit> {
+        val boat = boat()
+        val session = add(boat.url)
+        session.until { it.connection == Connection.LOCKED }
+        session.askForAccess("Signal K on a phone")
+        boat.requestStatus = 500
+        boat.requestAnswer = "Unable to check request: broken"
+        delay(4.seconds)
+        assertNull(session.state.value.refusal)
+        for ((status, answer) in listOf(404 to "", 500 to "Unable to check request: not found")) {
+            boat.requestAnswer = answer
+            boat.requestStatus = status
+            assertEquals(Refusal.LOST, session.until { it.refusal != null }.refusal)
+            assertNull(session.saved.value.request)
+            boat.requestStatus = 200
+            boat.requestAnswer = """{"state":"PENDING"}"""
+            session.askForAccess("Signal K on a phone")
+        }
+        session.askForAccess("Signal K on a phone")
+        assertEquals("/signalk/v1/requests/7", store.kept.single().request?.href)
+        boat.requestAnswer = """{"state":"COMPLETED","accessRequest":{"permission":"APPROVED","token":"good"}}"""
+        session.until { it.connection == Connection.OPEN }
+        assertEquals("Signal K on a phone", session.saved.value.signIns.getValue(boat.url).user)
+    }
+
+    @Test fun followsDataOnlyWhileItIsRead() = runBlocking<Unit> {
+        val boat = boat(isLocked = false)
+        val session = add(boat.url)
+        session.until { it.connection == Connection.OPEN }
+        assertFalse(boat.sent.any { "\"*\"" in it })
+        val reader = launch { session.data.collect {} }
+        withTimeout(5.seconds) { session.data.first { it.data.items.isNotEmpty() } }
+        boat.say("navigation.speedOverGround", "3")
+        withTimeout(5.seconds) { session.data.first { it.data.items["navigation.speedOverGround"]?.text == "3 m/s" } }
+        reader.cancel()
+        until { boat.sent.indexOfLast { "notifications.*" in it } > boat.sent.indexOfFirst { "unsubscribe" in it }.coerceAtLeast(0) }
+        assertTrue(boat.sent.any { "unsubscribe" in it })
+    }
+
+    @Test fun dropsWhatEndedWhileAway() = runBlocking<Unit> {
+        val boat = boat(isLocked = false)
+        val session = add(boat.url)
+        session.until { it.connection == Connection.OPEN }
+        until { boat.socket != null }
+        boat.say("notifications.navigation.anchor", """{"state":"alarm","message":"Anchor dragging","method":["sound"]}""")
+        assertEquals("Anchor dragging", session.until { it.notifications.ordered.isNotEmpty() }.notifications.mostUrgent?.title)
+        boat.socket!!.close(1000, null)
+        session.until { it.connection == Connection.LOST }
+        session.until { it.connection == Connection.OPEN }
+        // It may still be coming, so it stays until the server has had time to send it.
+        assertEquals(1, session.state.value.notifications.ordered.size)
+        session.until { it.notifications.ordered.isEmpty() }
+    }
+
+    @Test fun listsABoatOnce() = runBlocking<Unit> {
+        val session = add(boat().url)
+        val away = boat()
+        assertEquals(session, add(away.url))
+        assertEquals(2, session.saved.value.addresses.size)
+        assertEquals(away.url, session.saved.value.addresses.first())
+        assertEquals(store.kept, store.kept.map { SavedServer.from(it.json, it.signIns.mapValues { (_, signIn) -> signIn.token }) })
+    }
+
+    @Test fun findsTheAddressThatAnswers() = runBlocking<Unit> {
+        val boat = boat()
+        val urls = (Address.of("127.0.0.1:${boat.port}") as Address.Candidates).urls
+        assertEquals(Reached.Boat("http://127.0.0.1:${boat.port}", AURORA), servers.reach(listOf("http://127.0.0.1:1") + urls, emptyMap()))
+        assertEquals(Reached.Nobody, servers.reach(listOf("http://127.0.0.1:1"), emptyMap()))
+    }
+
+    companion object {
+        const val SECURE = "https://192.168.1.4:3443"
+        const val AURORA = "urn:mrn:signalk:uuid:aurora"
+    }
+}

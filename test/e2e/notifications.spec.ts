@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Browser } from '@playwright/test'
+import { expect, SIGNED_IN, test, type APIRequestContext, type Browser } from '../fixtures'
 
 const META = '/signalk/v1/api/vessels/self/navigation/speedOverGround/meta'
 const stranger = (browser: Browser) => browser.newContext({ storageState: { cookies: [], origins: [] } })
@@ -6,7 +6,7 @@ const stranger = (browser: Browser) => browser.newContext({ storageState: { cook
 // Owned by the hooks, so the server is put back even when a test times out.
 let admin: APIRequestContext
 test.beforeEach(async ({ playwright, baseURL }) => {
-  admin = await playwright.request.newContext({ baseURL, storageState: 'test-results/signed-in.json' })
+  admin = await playwright.request.newContext({ baseURL, storageState: SIGNED_IN })
   await admin.delete('/skServer/security/users/watch')
   // The sample data is always moving, so any speed is over this limit.
   await admin.put(`${META}/alarmMethod`, { data: { value: ['visual', 'sound'] } })

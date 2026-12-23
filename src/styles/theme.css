@@ -1,11 +1,13 @@
 /*
- * The look of the whole UI. Change a color, corner, shadow or font here and it changes everywhere.
+ * The look of the whole UI. Colors and corners are in design/tokens.json, which the native apps share. Everything else is
+ * here. After changing a token, run npm run tokens.
  * Components use the names (bg-card, text-muted-foreground, rounded-card…), never a raw color.
  */
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 @import '@fontsource-variable/geist';
+@import './tokens.css';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -77,7 +79,7 @@
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
-  --radius-card: calc(var(--radius) * 1.5);
+  --radius-card: var(--card-radius);
   --shadow-card: var(--shadow-card-value);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -89,56 +91,8 @@
 }
 
 :root {
-  --page: #f2f4f7;
   --background: var(--page);
-  --card: #ffffff;
-  --foreground: #15191f;
-  --muted-foreground: #626b78;
-  --border: #e6e9ee;
-  --muted: #e8ebf0;
   --shadow-card-value: 0 1px 2px rgb(16 24 40 / 0.08);
-  /* Signal K blue and yellow, as in its logo. */
-  --primary: #003399;
-  --primary-foreground: #ffffff;
-  --destructive: #c2331f;
-  --warning: #9a5a00;
-  --logo-ink: #003399;
-  --logo-sail: #ffcc00;
-}
-[data-theme='dark'] {
-  color-scheme: dark;
-  --page: #0e1216;
-  --background: var(--page);
-  --card: #1a2026;
-  --foreground: #f1f4f7;
-  --muted-foreground: #98a3b0;
-  --border: #2a323a;
-  --muted: #272f37;
-  /* Signal K blue is too dark to read here, so this is the same blue made lighter. */
-  --primary: #86a8ff;
-  --primary-foreground: #00163f;
-  /* The logo's own blue and yellow, as signalk.org shows them on a dark page: lighter blue so it shows, softer yellow so it doesn't glare. */
-  --logo-ink: #2a4bcc;
-  --logo-sail: #d1ad45;
-  --destructive: #ff8a75;
-  --warning: #f2b544;
-}
-[data-theme='night'] {
-  color-scheme: dark;
-  --page: #090000;
-  --background: var(--page);
-  --card: #170403;
-  --foreground: #de5a45;
-  --muted-foreground: #a23f30;
-  --border: #2e0b08;
-  --muted: #2a0907;
-  --primary: #c9412d;
-  --primary-foreground: #140000;
-  --logo-ink: var(--foreground);
-  --logo-sail: var(--muted-foreground);
-  --destructive: #f0705a;
-  /* Night keeps to reds and ambers, so a warning is told from an alarm mostly by its shape. */
-  --warning: #d98a4a;
 }
 :root,
 .dark {
@@ -151,7 +105,6 @@
   --accent-foreground: var(--foreground);
   --input: var(--border);
   --ring: var(--primary);
-  --radius: 0.75rem;
   --sidebar: var(--card);
   --sidebar-foreground: var(--foreground);
   --sidebar-accent: var(--muted);

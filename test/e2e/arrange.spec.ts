@@ -1,4 +1,4 @@
-import { expect, stubPhotos, test, type APIRequestContext, type Page } from '../fixtures'
+import { expect, SIGNED_IN, stubPhotos, test, type APIRequestContext, type Page } from '../fixtures'
 
 const APP_DATA = '/signalk/v1/applicationData'
 const KNOWN = ['Freeboard-SK', 'Instrument Panel', 'KIP']
@@ -14,7 +14,7 @@ const forget = async () => {
   await admin.delete('/skServer/security/users/crew')
 }
 test.beforeEach(async ({ playwright, baseURL }) => {
-  admin = await playwright.request.newContext({ baseURL, storageState: 'test-results/signed-in.json' })
+  admin = await playwright.request.newContext({ baseURL, storageState: SIGNED_IN })
   await forget()
 })
 test.afterEach(async () => {
@@ -178,7 +178,7 @@ test('an edit isn’t lost to Escape or to leaving the page', async ({ page }) =
   await expect(page.getByRole('button', { name: 'Done' })).toBeVisible()
 
   // Signing out isn't a change of page, and asks too.
-  await page.getByRole('button', { name: 'Account and appearance' }).click()
+  await page.getByRole('button', { name: 'Account' }).click()
   await page.getByRole('menuitem', { name: 'Sign out' }).click()
   await page.getByRole('button', { name: 'Keep editing' }).click()
   await expect(page.getByRole('button', { name: 'Done' })).toBeVisible()

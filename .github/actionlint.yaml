@@ -1,0 +1,4 @@
+# Labels actionlint has not heard of yet.
+self-hosted-runner:
+  labels:
+    - xcode-27

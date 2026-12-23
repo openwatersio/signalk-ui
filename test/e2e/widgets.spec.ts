@@ -1,4 +1,4 @@
-import { expect, stubPhotos, test, type APIRequestContext, type Locator, type Page } from '../fixtures'
+import { expect, SIGNED_IN, stubPhotos, test, type APIRequestContext, type Locator, type Page } from '../fixtures'
 
 const APP_DATA = '/signalk/v1/applicationData'
 const HOME = 'signalk-ui/1.0.0/home'
@@ -20,7 +20,7 @@ const seed = async (scope: 'user' | 'global', items: object[]) => {
 const stored = async (scope: 'user' | 'global') => (await admin.get(`${APP_DATA}/${scope}/${HOME}`)).json()
 
 test.beforeEach(async ({ playwright, baseURL }) => {
-  admin = await playwright.request.newContext({ baseURL, storageState: 'test-results/signed-in.json' })
+  admin = await playwright.request.newContext({ baseURL, storageState: SIGNED_IN })
   await forget()
 })
 test.afterEach(async () => {

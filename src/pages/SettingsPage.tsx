@@ -15,12 +15,11 @@ import { ServerVersion } from '@/settings/ServerVersion'
 export function SettingsPage() {
   const canChooseHistory = useCanChooseHistory()
   const isSecure = !!useLogin().data?.authenticationRequired
-  const waiting = useQuery({ ...queries.accessRequests, enabled: isSecure }).data?.length ?? 0
   const security = useQuery({ ...queries.security, enabled: isSecure })
   const server = useQuery(queries.serverSettings)
   const groups = useMemo(
-    () => settingsGroups({ isSecure, waiting, canChooseHistory, security: security.data, server: server.data }),
-    [isSecure, waiting, canChooseHistory, security.data, server.data]
+    () => settingsGroups({ isSecure, canChooseHistory, security: security.data, server: server.data }),
+    [isSecure, canChooseHistory, security.data, server.data]
   )
   const search = useMemo(() => createSettingsSearch(groups), [groups])
   // Kept in the address so that Back from a result returns to the same list.

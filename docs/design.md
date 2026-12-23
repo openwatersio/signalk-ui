@@ -10,6 +10,12 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 - **A preview stays in view while its settings change.** What is being configured is pinned above the form that configures it, and follows every change as it is made.
 - **Variations are shown side by side with one selected.** Where a thing comes in a few forms, all of them are drawn together and touching one chooses it. A separate control that names the forms is not needed.
 
+## Use of space
+
+- **Settings and lists are one column of rows, however wide the screen.** A wider screen gets wider margins and longer rows, not a second column, so there is one order to read in. Grids are for things picked by their look, such as apps, add-ons and photos.
+- **What it is goes on the left, what to do about it on the right.** Labels and descriptions start each row. Values, controls and buttons end it, so they line up down the page.
+- **A line separates one thing from the next.** Rows that each stand alone have a line between them. The parts of one thing, such as a request and its choices, are held together by spacing.
+
 ## Repeated things match
 
 - **Items in a grid or list are the same size.** Every cell holds the same shape, whatever it stands for. Where the things themselves differ in size, each is drawn at a size they all share.
@@ -25,15 +31,31 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 - **Short forms are used where the full one doesn't fit, and nowhere else.** An abbreviation saves room. Where there is room, the whole word is clearer.
 - **Text does not break at random.** A label stays on one line, or breaks where a reader would pause. Where it can't fit, it gets a shorter form before it is cut off.
 
+### Naming actions and things
+
+Check every button, menu item, field and page name against these.
+
+- **An action is named with the standard verb for it.** Use the word other software uses for the same decision: Approve and Deny, Add and Remove, Save and Cancel, Turn on and Turn off. "Let in" and "Turn down" make someone stop and work out what will happen. Plain words are for explaining an action, not for renaming it.
+- **The verb says what happens, on its own.** Someone who reads only the button knows the result. A verb that could mean something else, as "turn down" could mean volume, is the wrong one. Where the verb alone isn't clear, it gets its object: "Remove device".
+- **Opposite actions are a pair.** The two answers to one question are the same kind of word and about the same length, so each explains the other.
+- **One word for one thing, everywhere.** The button, the message after it, the help text, the docs and the native apps use the same word. "Approve" leads to "Approved", and a device that was denied is told it was denied.
+- **A page or field has the usual label for what it holds.** One or two words, such as "Permission" or "Expiration", not a sentence or a question. The text under it does the explaining.
+- **A choice makes sense without its label.** The eye lands on the control first, so what is chosen says the whole thing: "Never expires", not "Never".
+- **Read it out of context.** A name has to make sense in search results, to a screen reader and in translation. Idioms, jokes and phrasal verbs with several meanings fail all three.
+- **Icons alone are for answers that repeat down a list of short rows.** They take the same place and look on every row, and carry their name for a screen reader and on hover. Where there is room, the icon has its word beside it.
+
 ## Forms
 
-- **A form looks like the settings around it.** Grouped rows, with the label on the left and the control on the right, on one line. A control gets a line of its own only when its content needs the width.
+- **A form looks like the settings around it.** Grouped rows, with the label on the left and the control on the right, on one line. A control gets a line of its own only when its content needs the width, or on a screen too narrow for both.
 - **The data's own settings are the defaults.** What a value's metadata already says, such as its unit, range and name, is not asked again. A form asks only for what can't be known.
+- **Say only what someone can act on.** A field is marked required only while it can be left empty. A menu with something already chosen can't be, so it isn't.
 - **Rarely changed options are out of the way.** They sit in a section that is closed until someone wants it, and that opens by itself when one of them is already set.
+- **What was asked for is a starting point.** When someone answers a request, what it asks for is already chosen, and every other answer they are allowed to give is in view beside it.
 - **One sign per action.** A row that opens something shows a chevron, and no word saying the same. A control is not labeled twice.
 
 ## Moving around
 
+- **A thing has one home.** Something that waits for an answer is in Notifications and answered there, and what it leaves behind is in Settings. A second page for the same thing is one more place to look.
 - **A thing is changed where it stands.** While something is being edited, its own name becomes a field and its own picture opens the pictures to choose from, each looking like the control it is. Nothing moves when editing starts. A menu or a separate sheet is for what has no place on the page, such as moving or removing. A page is renamed in its heading.
 - **Every way of moving a device has does the same thing.** Where a finger swipes, two fingers on a trackpad scroll, a wheel turns, and the arrow keys step. Someone who knows the gesture on one device finds it on the next.
 - **Controls that float over a page have room of their own.** Dots and anything else laid over a page stand in space kept for them, and never on top of what the page shows. Each is as clear of the screen's edge and the menu as of the page.
@@ -43,6 +65,7 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 - **One way in for one kind of job.** Everything of a kind is added from one place, with a choice inside it, not from a menu that leads to a different sheet for each. A button that would open a menu of one or two items does the thing itself.
 - **A control sits beside what it acts on.** What names and moves a page is the tab or dots that stand for it, what removes it is in the page's bar, and what changes found widgets is under them. A menu that gathers a page's actions in one corner is the last resort.
 - **Every step has a way back.** A flow of several steps lets someone return to the step before without losing the rest, and close from any step.
+- **What a decision depends on is in view before the buttons.** The choices come first and the buttons that act on them come last, with nothing hidden behind a press.
 
 ## Surfaces
 

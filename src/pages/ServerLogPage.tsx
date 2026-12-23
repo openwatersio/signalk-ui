@@ -8,7 +8,7 @@ import { LogLines } from '@/components/LogLines'
 import { Loaded } from '@/components/Message'
 import { Page } from '@/components/Page'
 import { SearchField } from '@/components/SearchField'
-import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Switch } from '@/components/ui/switch'
 import { useServerLog } from '@/server/connection'
 import { queries, useClearLog, useRememberDebug, useSaveServerSettings, useSetDebug } from '@/server/queries'
@@ -28,14 +28,11 @@ export function ServerLogPage() {
       title="Server log"
       back="/settings"
       menu={
-        <>
-          <DropdownMenuItem
-            onClick={() => clear.mutate(undefined, { onError: (problem) => toast.error(problem.message) })}
-          >
-            <Trash2 /> Clear the log
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-        </>
+        <DropdownMenuItem
+          onClick={() => clear.mutate(undefined, { onError: (problem) => toast.error(problem.message) })}
+        >
+          <Trash2 /> Clear the log
+        </DropdownMenuItem>
       }
     >
       <Card>

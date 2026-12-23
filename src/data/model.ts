@@ -1,4 +1,4 @@
-import { pathName } from '@/lib/names'
+import { inCodeOrder, pathName } from '@/lib/names'
 import { formatNumber, type DisplayUnits } from './units'
 
 /** A range of values with an alarm level. Bounds are in the units the value is stored in, and either can be open. */
@@ -35,6 +35,8 @@ export interface Reading {
   heardAt?: number
   /** The server stopped hearing it for longer than its timeout. */
   timedOut?: boolean
+  /** For one that timed out, the time of its last reading. Its timestamp is when the server gave up on it. */
+  lastTimestamp?: string
 }
 
 /** A piece of the boat's data, with every source that reports it. */
@@ -51,6 +53,8 @@ export interface Item {
   heardAt?: number
   /** The server stopped hearing the source in use for longer than the value's timeout. */
   timedOut?: boolean
+  /** For one that timed out, the time of its last reading. */
+  lastTimestamp?: string
 }
 
 type Tree = Record<string, unknown>
@@ -61,6 +65,14 @@ const isIdentity = (path: string) => /^(name$|mmsi$|communication\.callsignVhf$|
 
 /** The server marks a value it stopped hearing with a state, and sends null for it. */
 const isTimedOut = (node: unknown) => isObject(node) && isObject(node.state) && node.state.timedOut === true
+
+/** The server says with it when the last reading was. */
+const timeoutOf = (node: unknown) => {
+  if (!isTimedOut(node)) return undefined
+  const { lastValue } = (node as { state: Tree }).state
+  const last = isObject(lastValue) ? lastValue.timestamp : undefined
+  return { timedOut: true, ...(typeof last === 'string' && { lastTimestamp: last }) }
+}
 
 /** A node in the server's tree is a piece of data when it holds a value; otherwise its keys lead further down. */
 export function flatten(tree: Tree, prefix = ''): Item[] {
@@ -73,9 +85,14 @@ export function flatten(tree: Tree, prefix = ''): Item[] {
       continue
     }
     if ('value' in node || 'values' in node) {
-      const values = isObject(node.values) ? (node.values as Record<string, Reading>) : {}
+      const values: Record<string, Reading> = Object.fromEntries(
+        Object.entries(isObject(node.values) ? (node.values as Record<string, Reading>) : {}).map(
+          ([source, reading]) => [source, { ...reading, ...timeoutOf(reading) }]
+        )
+      )
       const $source = typeof node.$source === 'string' ? node.$source : undefined
-      if ($source && !values[$source]) values[$source] = { value: node.value, timestamp: node.timestamp as string }
+      if ($source && !values[$source])
+        values[$source] = { value: node.value, timestamp: node.timestamp as string, ...timeoutOf(node) }
       items.push({
         path,
         value: node.value,
@@ -83,7 +100,7 @@ export function flatten(tree: Tree, prefix = ''): Item[] {
         timestamp: node.timestamp as string | undefined,
         meta: node.meta as Meta | undefined,
         values,
-        ...(isTimedOut(node) && { timedOut: true })
+        ...timeoutOf(node)
       })
     } else if (key !== 'meta') items.push(...flatten(node, path))
   }
@@ -145,12 +162,18 @@ export function applyDelta(
       const item = items.get(path) ?? { path, value, meta: options.meta?.get(path), values: {} }
       const timedOut = isTimedOut(update)
       const isInUse = !item.$source || item.$source === source || (!!options.newestWins && !timedOut)
-      // A timeout isn't a reading, so it doesn't count as hearing from the source.
-      const heard = timedOut ? {} : { heardAt: now }
-      const reading: Reading = { ...item.values[source], value, timestamp: u.timestamp, ...heard, timedOut }
+      const next = (last?: Reading) => {
+        // The server sends what it has when asked to follow it, which can be the hour-old reading already here. A timeout
+        // isn't a reading either, so neither counts as hearing from the source.
+        const isSame =
+          !!u.timestamp && last?.timestamp === u.timestamp && JSON.stringify(last.value) === JSON.stringify(value)
+        const heard = timedOut || isSame ? {} : { heardAt: now }
+        return { value, timestamp: u.timestamp, timedOut, lastTimestamp: timeoutOf(update)?.lastTimestamp, ...heard }
+      }
+      const reading: Reading = { ...item.values[source], ...next(item.values[source]) }
       items.set(path, {
         ...item,
-        ...(isInUse && { value, timestamp: u.timestamp, $source: source || item.$source, ...heard, timedOut }),
+        ...(isInUse && { ...next(items.get(path)), $source: source || item.$source }),
         values: source ? { ...item.values, [source]: reading } : item.values
       })
       changed = true
@@ -257,8 +280,10 @@ export function levelOf(items: Iterable<Item>, path: string): Level {
   }
   // A value with more below it is listed as a level, and shows at the top of that level.
   level.values = level.values.filter((item) => !below.has(item.path))
-  level.values.sort((a, b) => leafName(a).localeCompare(leafName(b)))
-  level.levels = [...below].sort((a, b) => rank(a) - rank(b) || levelName(a).localeCompare(levelName(b)))
+  level.values.sort((a, b) => leafName(a).localeCompare(leafName(b)) || inCodeOrder(a.path, b.path))
+  level.levels = [...below].sort(
+    (a, b) => rank(a) - rank(b) || levelName(a).localeCompare(levelName(b)) || inCodeOrder(a, b)
+  )
   return level
 }
 
@@ -290,15 +315,19 @@ export function levelName(path: string) {
 
 /** A value's name within its level: environment.wind.speedApparent is "Speed apparent". */
 export const leafName = (item: Pick<Item, 'path' | 'meta'>) =>
-  item.meta?.displayName ?? pathName(item.path.slice(item.path.lastIndexOf('.') + 1))
+  item.meta?.displayName || pathName(item.path.slice(item.path.lastIndexOf('.') + 1))
 
 /* Values */
 
 function degrees(value: number, positive: string, negative: string) {
   const abs = Math.abs(value)
-  const whole = Math.floor(abs)
-  const minutes = (abs - whole) * 60
-  return `${whole}°${minutes.toFixed(3).padStart(6, '0')}′ ${value < 0 ? negative : positive}`
+  let whole = Math.floor(abs)
+  let minutes = ((abs - whole) * 60).toFixed(3)
+  if (minutes === '60.000') {
+    whole += 1
+    minutes = '0.000'
+  }
+  return `${whole}°${minutes.padStart(6, '0')}′ ${value < 0 ? negative : positive}`
 }
 
 /** A value as people read it: in the units they prefer, a position in degrees and minutes. */
@@ -308,8 +337,10 @@ export function formatValue(value: unknown, meta?: Meta): string {
   if (typeof value === 'boolean') return value ? 'Yes' : 'No'
   if (typeof value === 'string') return value
   if (isObject(value)) {
-    if (typeof value.latitude === 'number' && typeof value.longitude === 'number')
-      return `${degrees(value.latitude, 'N', 'S')}  ${degrees(value.longitude, 'E', 'W')}`
+    const { latitude, longitude } = value
+    if (typeof latitude === 'number' && typeof longitude === 'number')
+      if (Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180)
+        return `${degrees(latitude, 'N', 'S')}  ${degrees(longitude, 'E', 'W')}`
     if (typeof value.message === 'string') return value.message
     const entries = Object.entries(value).filter(([, v]) => v !== null && typeof v !== 'object')
     if (entries.length && entries.length <= 3) return entries.map(([k, v]) => `${pathName(k)} ${String(v)}`).join(', ')
@@ -317,9 +348,15 @@ export function formatValue(value: unknown, meta?: Meta): string {
   return JSON.stringify(value)
 }
 
-/** When it was last heard from: when it arrived here, or else its own timestamp. */
-export const heardAt = (item: Pick<Item | Reading, 'heardAt' | 'timestamp'>) =>
-  item.heardAt ?? (item.timestamp ? Date.parse(item.timestamp) : undefined)
+/** When it was last heard from: when it arrived here, or else the time of its last reading. */
+export const heardAt = (item: Pick<Reading, 'heardAt' | 'timestamp' | 'timedOut' | 'lastTimestamp'>) => {
+  const last = item.timedOut ? item.lastTimestamp : item.timestamp
+  return item.heardAt ?? (last ? Date.parse(last) : undefined)
+}
+
+/** What to say about one that timed out. */
+export const timeoutText = (item: Parameters<typeof heardAt>[0], now?: number) =>
+  ['Timed out', heardAt(item) !== undefined && `last heard ${ago(heardAt(item), now)}`].filter(Boolean).join(' · ')
 
 /** How long ago, in a few words. */
 export function ago(time: string | number | undefined, now = Date.now()) {

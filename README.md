@@ -62,11 +62,11 @@ The boat's details, users and devices, security, connections to instruments, sou
 
 ### Light, dark and night, automatically
 
-The colors follow the boat. By day the UI is light. At night it is dark, and it turns red to protect night vision while the boat is underway. It reads `environment.displayMode`, then `environment.mode`, and `navigation.state` for whether the boat is underway. A boat that reports neither mode gets the device's light or dark preference. To choose the colors yourself, turn off Automatic in the account menu.
+The colors follow the boat. By day the UI is light. At night it is dark, and it turns red to protect night vision while the boat is underway. It reads `environment.displayMode`, then `environment.mode`, and `navigation.state` for whether the boat is underway. A boat that reports neither mode gets the device's light or dark preference. To choose the colors yourself, open Preferences in the account menu.
 
-| Day                                                                                                                          | Night, at anchor                                                               | Night, underway                                                                      |
-| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| <img src="docs/screenshots/appearance-light.png" alt="Light colors, with Automatic checked in the account menu" width="260"> | <img src="docs/screenshots/appearance-dark.png" alt="Dark colors" width="260"> | <img src="docs/screenshots/appearance-night.png" alt="Red night colors" width="260"> |
+| Day                                                                                                                    | Night, at anchor                                                               | Night, underway                                                                      |
+| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| <img src="docs/screenshots/appearance-light.png" alt="Light colors, with Automatic chosen in Preferences" width="260"> | <img src="docs/screenshots/appearance-dark.png" alt="Dark colors" width="260"> | <img src="docs/screenshots/appearance-night.png" alt="Red night colors" width="260"> |
 
 ### Phones, tablets and helm displays
 

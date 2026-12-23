@@ -3,6 +3,7 @@
 The core docs, which guide everything in the UI, are in this folder:
 
 - [Philosophy](philosophy.md): what this UI is for, and what plugins and interfaces each do
+- [What a plugin shouldn't have to build](plugins.md): the jobs every plugin shares, which belong to the interface
 - [Where things live](structure.md): the sections, their names and where each thing goes
 - [How it looks](look.md): the look, the design system and why
 - [Design guidelines](design.md): the rules a screen is checked against
@@ -15,6 +16,7 @@ The rest have a folder for each kind, so it's clear what is built, what is propo
 | [features](features) | How something built works, and why | True of the UI today |
 | [specs](specs) | What something should do | The design to build to. Each says at the top how much is built |
 | [plans](plans) | What gets built, and in what order | Where things stand and what's next |
+| [native](native) | The iOS and Android apps | The plan, and how the design becomes native |
 | [research](research) | What we found out before deciding | A snapshot from its date. It isn't a decision, and isn't kept up to date |
 
 What the UI does, with pictures, is in the [README](../README.md#features).
@@ -34,6 +36,13 @@ What the UI does, with pictures, is in the [README](../README.md#features).
 
 - [Roadmap](plans/roadmap.md): the stages, what is done and what comes next
 
+## Native apps
+
+- [Plan](native/PLAN.md): what gets built, in what order, and how the apps stay in step with the web. The first slice of both is built: servers, signing in, Home, Data and the first alerts
+- [Design system](native/design-system.md): how each part of the web UI's design becomes native on each platform
+- [Releasing to testers](native/releasing.md): the nightly builds on TestFlight and Google Play, and how to set them up
+- [Web patterns that don't suit native](native/web-patterns.md): what the web could change so that all three fit
+
 ## Research
 
 - [Signal K's admin UI](research/01-admin-ui.md): every page, and what a new UI can add
@@ -45,3 +54,4 @@ What the UI does, with pictures, is in the [README](../README.md#features).
 - [Notifications](research/07-notifications.md): what Signal K does with them, and how ships, aircraft and hospitals do
 - [App stores](research/08-app-stores.md): how they present what they have, and what our catalog holds
 - [Design systems](research/09-design-systems.md): the comparison behind how it looks
+- [Plugin settings screens](research/10-plugin-settings-screens.md): why plugins write their own, and what a declared form would need

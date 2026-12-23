@@ -1,6 +1,6 @@
 // Takes the screenshots the README shows, into docs/screenshots/. Run it with `npm run screenshots`.
 // To add one, add a line to SCREENS, or a test of its own when the screen needs setting up first.
-import { devices, expect, test, type Page } from '@playwright/test'
+import { devices, expect, test, type Page } from '../test/server'
 import { report } from '../test/report'
 
 const DIR = 'docs/screenshots'
@@ -89,7 +89,8 @@ test('the colors the boat chooses', async ({ page }) => {
     night: { 'environment.mode': 'night', 'navigation.state': 'sailing' }
   }
   await page.setViewportSize({ width: 900, height: 560 })
-  await page.getByRole('button', { name: 'Account and appearance' }).click()
+  await page.goto('#/preferences')
+  await expect(page.getByRole('radio', { name: /^Automatic/ }).first()).toBeVisible()
   for (const [look, values] of Object.entries(looks)) {
     await report(page, values)
     await expect(page.locator('html')).toHaveAttribute('data-theme', look)

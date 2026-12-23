@@ -5,6 +5,7 @@ import { Loading, Message } from '@/components/Message'
 import { Page, Section } from '@/components/Page'
 import { Card, Row } from '@/components/Card'
 import { SearchField } from '@/components/SearchField'
+import { ButtonLink } from '@/components/ButtonLink'
 import { Button } from '@/components/ui/button'
 import { CATEGORY_ICONS } from '@/addons/AddonIcon'
 import { AddonList } from '@/addons/AddonList'
@@ -21,7 +22,7 @@ export function AddPage() {
   const search = useMemo(() => createSearch(all, rank), [all, rank])
   const setQuery = (q: string) => setParams(q ? { q } : {}, { replace: true })
   return (
-    <Page title="Add an add-on" back="/addons">
+    <Page wide title="Add an add-on" back="/addons">
       <SearchField label="Search all add-ons" value={query} onChange={setQuery} />
       <CatalogState catalog={catalog}>
         {query.trim() ? (
@@ -102,11 +103,34 @@ const Categories = () => (
 
 export function CategoryPage() {
   const index = Number(useParams().index)
-  const { inCategory, catalog } = useCatalog()
+  const { inCategory, rank, catalog } = useCatalog()
+  const [params, setParams] = useSearchParams()
+  // Kept in the address so that Back from an add-on returns to the same results.
+  const query = params.get('q') ?? ''
+  const name = CATEGORIES[index] ?? 'Category'
+  const search = useMemo(() => createSearch(inCategory(index), rank, index), [inCategory, index, rank])
+  const found = search(query)
   return (
-    <Page title={CATEGORIES[index] ?? 'Category'} back="/addons/add">
+    <Page wide title={name} back="/addons/add">
+      <SearchField
+        label={`Search ${name}`}
+        value={query}
+        onChange={(q) => setParams(q ? { q } : {}, { replace: true })}
+      />
       <CatalogState catalog={catalog}>
-        <AddonList addons={inCategory(index)} />
+        {found.length > 0 && (
+          <div className="mt-4">
+            <AddonList addons={found} />
+          </div>
+        )}
+        {!found.length && query.trim() && (
+          <Message
+            title={`Nothing in ${name} matches “${query.trim()}”`}
+            action={
+              <ButtonLink to={`/addons/add?q=${encodeURIComponent(query.trim())}`}>Search all add-ons</ButtonLink>
+            }
+          />
+        )}
       </CatalogState>
     </Page>
   )
@@ -115,7 +139,7 @@ export function CategoryPage() {
 export function AllPage() {
   const { all, catalog } = useCatalog()
   return (
-    <Page title="All add-ons" back="/addons/add">
+    <Page wide title="All add-ons" back="/addons/add">
       <CatalogState catalog={catalog}>
         <AddonList addons={all} />
       </CatalogState>

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../fixtures'
 
 // Every test signs in as the same admin, so whatever this changes goes back for the rest.
 test.afterEach(async ({ page }) => {
@@ -10,7 +10,7 @@ test('chooses your own units, and makes them the boat’s', async ({ page }) => 
   await page.goto('#/data/environment/depth')
   await expect(page.getByRole('link', { name: /^Below transducer/ })).toContainText(/\d m$/)
 
-  await page.getByRole('button', { name: 'Account and appearance' }).click()
+  await page.getByRole('button', { name: 'Account' }).click()
   await page.getByRole('menuitem', { name: 'Preferences' }).click()
   const units = page.getByRole('radiogroup', { name: 'Units' })
   await expect(units.getByRole('radio', { name: /^Same as the boat/ })).toHaveAttribute('aria-checked', 'true')

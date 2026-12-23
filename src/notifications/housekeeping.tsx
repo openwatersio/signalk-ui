@@ -6,10 +6,8 @@ import { listNames } from '@/addons/AddonList'
 import { useHistoryProviders } from '@/addons/useHistoryProviders'
 import { useUpdates } from '@/addons/useUpdates'
 import { Row } from '@/components/Card'
-import { requestTitle } from '@/pages/AccessRequestsPage'
-import { queries, useLogin } from '@/server/queries'
+import { queries } from '@/server/queries'
 import { VERSION_ADDRESS } from '@/settings/pages'
-import type { AccessRequest } from '@/server/types'
 
 interface Housekeeping {
   id: string
@@ -23,10 +21,8 @@ interface Housekeeping {
 export function useHousekeeping(): Housekeeping[] {
   const needsRestart = useNeedsRestart()
   const { available } = useUpdates()
-  const requests = useAccessRequests()
   const history = useHistoryProviders()
   const items: Housekeeping[] = []
-  if (requests.length) items.push({ id: 'access', content: <AccessRequested requests={requests} /> })
   if (needsRestart)
     items.push({
       id: 'restart',
@@ -56,23 +52,6 @@ export function useHousekeeping(): Housekeeping[] {
       )
     })
   return items
-}
-
-/** Only there with security on. */
-function useAccessRequests() {
-  const isOn = !!useLogin().data?.authenticationRequired
-  return useQuery({ ...queries.accessRequests, enabled: isOn }).data ?? []
-}
-
-function AccessRequested({ requests }: { requests: AccessRequest[] }) {
-  const count = requests.length
-  return (
-    <Row
-      to="/settings/access-requests"
-      title={count === 1 ? 'Someone is asking for access' : `${count} are asking for access`}
-      line={new Intl.ListFormat('en').format(requests.map(requestTitle))}
-    />
-  )
 }
 
 function UpdatesAvailable({ addons }: { addons: Addon[] }) {

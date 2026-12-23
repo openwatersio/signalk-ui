@@ -1,4 +1,4 @@
-import { expect, stubPhotos, test, type APIRequestContext, type Browser } from '../fixtures'
+import { expect, SIGNED_IN, stubPhotos, test, type APIRequestContext, type Browser } from '../fixtures'
 
 const MENU = ['Home', 'Data', 'Add-ons', 'Settings', /^Notifications/]
 
@@ -53,9 +53,26 @@ test('keeps Settings, notifications and the account in the menu, at every size',
   // A phone's bar has no room for Settings, so the account menu leads there.
   await page.setViewportSize({ width: 390, height: 760 })
   await expect(menu.getByRole('link')).toHaveText(['Home', 'Data', 'Add-ons', /^Notifications/])
-  await menu.getByRole('button', { name: 'Account and appearance' }).click()
+  await menu.getByRole('button', { name: 'Account' }).click()
   await page.getByRole('menuitem', { name: 'Settings' }).click()
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+})
+
+test('restarting is in the account menu, not in each page’s', async ({ page }) => {
+  await page.goto('./')
+  await page.getByRole('button', { name: 'More' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Edit Home' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Restart Signal K' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Account' }).click()
+  await page.getByRole('menuitem', { name: 'Restart Signal K' }).click()
+  await expect(page.getByRole('alertdialog', { name: 'Restart Signal K?' })).toBeVisible()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+
+  // A page with nothing of its own to offer has no menu.
+  await page.goto('#/settings')
+  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'More' })).toHaveCount(0)
 })
 
 test('says so when an app isn’t there', async ({ page }) => {
@@ -69,7 +86,7 @@ test.describe('for people who aren’t admins', () => {
   // Owned by the hooks, so the server is put back even when a test times out.
   let admin: APIRequestContext
   test.beforeEach(async ({ playwright, baseURL }) => {
-    admin = await playwright.request.newContext({ baseURL, storageState: 'test-results/signed-in.json' })
+    admin = await playwright.request.newContext({ baseURL, storageState: SIGNED_IN })
     await admin.delete('/skServer/security/users/crew')
   })
   test.afterEach(async () => {
@@ -103,6 +120,9 @@ test.describe('for people who aren’t admins', () => {
     await crew.getByRole('link', { name: 'Home' }).click()
     await crew.getByRole('button', { name: 'More' }).click()
     await expect(crew.getByRole('menuitem', { name: 'Edit Home' })).toBeVisible()
+    await crew.keyboard.press('Escape')
+    await crew.getByRole('button', { name: 'Account' }).click()
+    await expect(crew.getByRole('menuitem', { name: 'Preferences' })).toBeVisible()
     await expect(crew.getByRole('menuitem', { name: 'Restart Signal K' })).toHaveCount(0)
     await crew.keyboard.press('Escape')
 
@@ -133,7 +153,7 @@ test.describe('for people who aren’t admins', () => {
       /^Notifications/
     ])
 
-    await visitor.getByRole('button', { name: 'Account and appearance' }).click()
+    await visitor.getByRole('button', { name: 'Account' }).click()
     await visitor.getByRole('menuitem', { name: 'Sign in' }).click()
     await visitor.getByRole('link', { name: 'Not now' }).click()
     await expect(visitor.getByRole('button', { name: 'Find an app' })).toBeVisible()

@@ -1,0 +1,301 @@
+import Foundation
+
+/// What Signal K says about a path besides its value: what it is, its units, and how to show it.
+public struct Meta: Sendable, Equatable {
+    public var fields: JSON.Object
+
+    public init(_ fields: JSON.Object = JSON.Object()) { self.fields = fields }
+
+    public var description: String? { fields["description"]?.string }
+    public var units: String? { fields["units"]?.string }
+    public var displayName: String? { fields["displayName"]?.string.flatMap { $0.isEmpty ? nil : $0 } }
+    public var displayUnits: DisplayUnits? { fields["displayUnits"].map(DisplayUnits.init) }
+}
+
+/// One reading from one source.
+public struct Reading: Sendable, Equatable {
+    public var value: JSON
+    public var timestamp: String?
+    /// When it last arrived here, in milliseconds. Its timestamp can't say: a replayed log carries old ones.
+    public var heardAt: Double?
+    /// The server stopped hearing it for longer than its timeout.
+    public var isTimedOut = false
+    /// For one that timed out, the time of its last reading. Its timestamp is when the server gave up on it.
+    public var lastTimestamp: String?
+
+    /// When it was last heard from, in milliseconds: when it arrived here, or else the time of its last reading.
+    public var lastHeard: Double? {
+        heardAt ?? (isTimedOut ? lastTimestamp : timestamp).flatMap(date).map { $0.timeIntervalSince1970 * 1000 }
+    }
+}
+
+/// A piece of the boat's data, with every source that reports it.
+public struct Item: Sendable, Equatable, Identifiable {
+    public var path: String
+    /// The reading in use.
+    public var reading: Reading
+    /// The source whose value is in use.
+    public var source: String?
+    public var meta: Meta?
+    /// Every source that reports it, including the one in use.
+    public var values: [String: Reading] = [:]
+
+    public var id: String { path }
+    public var value: JSON { reading.value }
+
+    public init(path: String, value: JSON, meta: Meta? = nil) {
+        self.path = path
+        reading = Reading(value: value)
+        self.meta = meta
+    }
+
+    /// The path below its group, in words: environment.depth.belowTransducer is "Depth › Below transducer".
+    public var name: String {
+        if let name = meta?.displayName { return name }
+        let below = parts(of: path).dropFirst()
+        return below.isEmpty ? pathName(path) : below.map(pathName).joined(separator: " › ")
+    }
+
+    /// Its name within its level: environment.wind.speedApparent is "Speed apparent".
+    public var leafName: String { meta?.displayName ?? pathName(path) }
+
+    /// The value as people read it: in the units they prefer, a position in degrees and minutes.
+    public var text: String { BoatData.text(value, meta) }
+
+    /// Searches names, paths, descriptions and sources. Every word has to match somewhere.
+    public func matches(_ query: String) -> Bool {
+        let text = ([path, name, BoatData.groupName(BoatData.group(of: path)), meta?.description ?? ""] + values.keys)
+            .joined(separator: " ").lowercased()
+        return query.lowercased().split(whereSeparator: \.isWhitespace).allSatisfy { text.contains($0) }
+    }
+}
+
+/// One vessel's data, by path.
+public struct BoatData: Sendable {
+    public private(set) var items: [String: Item] = [:]
+
+    public init() {}
+
+    /// Starts from the server's whole tree.
+    public init(tree: JSON) {
+        // Two items share a path when a key spells out what others nest, and the last one counts.
+        items = Dictionary(Self.flatten(tree).map { ($0.path, $0) }, uniquingKeysWith: { _, last in last })
+    }
+
+    /// A node in the server's tree is a piece of data when it holds a value; otherwise its keys lead further down.
+    public static func flatten(_ tree: JSON, below prefix: String = "") -> [Item] {
+        var items: [Item] = []
+        for (key, node) in tree.object?.entries ?? [] {
+            let path = prefix.isEmpty ? key : "\(prefix).\(key)"
+            guard let fields = node.object else {
+                // Such as the boat's name and MMSI at the top, or its call sign.
+                if prefix.isEmpty && key != "uuid" || isIdentity(path) { items.append(Item(path: path, value: node)) }
+                continue
+            }
+            if fields["value"] != nil || fields["values"] != nil {
+                var item = Item(path: path, value: fields["value"] ?? .null, meta: fields["meta"]?.object.map(Meta.init))
+                item.reading.timestamp = fields["timestamp"]?.string
+                item.source = fields["$source"]?.string
+                for (source, reading) in fields["values"]?.object?.entries ?? [] {
+                    item.values[source] = Reading(
+                        value: reading["value"] ?? .null, timestamp: reading["timestamp"]?.string, isTimedOut: isTimedOut(reading),
+                        lastTimestamp: lastTimestamp(reading))
+                }
+                item.reading.isTimedOut = isTimedOut(node)
+                item.reading.lastTimestamp = lastTimestamp(node)
+                if let source = item.source, item.values[source] == nil { item.values[source] = item.reading }
+                items.append(item)
+            } else if key != "meta" {
+                items += flatten(node, below: path)
+            }
+        }
+        return items
+    }
+
+    /// Brings the data up to date, and says whether anything changed. The newest reading becomes the value; which source
+    /// the server prefers isn't in a delta, so the one in use only changes when it is the one reporting.
+    ///
+    /// - Parameters:
+    ///   - now: The time in milliseconds.
+    ///   - newestWins: Signal K ranks the sources of your own boat only, so for any other vessel the newest reading is the
+    ///     value.
+    ///   - meta: Metadata by path. The server sends it just before the first value, when there is no item to keep it.
+    @discardableResult
+    public mutating func apply(_ delta: Delta, now: Double, newestWins: Bool = false, meta: [String: Meta] = [:]) -> Bool {
+        var changed = false
+        for update in delta.updates {
+            for value in update.values {
+                let identity = value.path.isEmpty
+                    ? Self.identity(in: value.value)
+                    : Self.isIdentity(value.path) ? [(value.path, value.value)] : []
+                for (path, value) in identity {
+                    var item = items[path] ?? Item(path: path, value: value)
+                    item.reading.value = value
+                    item.values = [:]
+                    items[path] = item
+                    changed = true
+                }
+                if value.path.isEmpty || !identity.isEmpty { continue }
+                var item = items[value.path] ?? Item(path: value.path, value: value.value, meta: meta[value.path])
+                func read(after last: Reading?) -> Reading {
+                    // The server sends what it has when asked to follow it, which can be the hour-old reading already here.
+                    // A timeout isn't a reading either, so neither counts as hearing from the source.
+                    let isSame = update.timestamp != nil && last?.timestamp == update.timestamp && last?.value == value.value
+                    return Reading(
+                        value: value.value, timestamp: update.timestamp, heardAt: value.isTimedOut || isSame ? last?.heardAt : now,
+                        isTimedOut: value.isTimedOut, lastTimestamp: value.lastTimestamp)
+                }
+                let isInUse = item.source == nil || item.source == update.source || newestWins && !value.isTimedOut
+                if isInUse {
+                    item.reading = read(after: item.reading)
+                    if !update.source.isEmpty { item.source = update.source }
+                }
+                if !update.source.isEmpty { item.values[update.source] = read(after: item.values[update.source]) }
+                items[value.path] = item
+                changed = true
+            }
+            for (path, fields) in update.meta {
+                let known = items[path]?.meta?.fields ?? JSON.Object()
+                items[path]?.meta = Meta(known.merging(fields))
+                changed = true
+            }
+        }
+        return changed
+    }
+
+    mutating func setDisplayUnits(_ units: JSON, at path: String) {
+        guard var fields = items[path]?.meta?.fields ?? items[path].map({ _ in JSON.Object() }) else { return }
+        fields["displayUnits"] = units
+        items[path]?.meta = Meta(fields)
+    }
+
+    /// What a vessel is, which Signal K keeps as plain values: no source, time or units.
+    private static func isIdentity(_ path: String) -> Bool {
+        ["name", "mmsi", "communication.callsignVhf"].contains(path) || path.hasPrefix("registrations.")
+    }
+
+    /// The plain values inside an update with an empty path, such as { communication: { callsignVhf: '7JDP' } }.
+    private static func identity(in value: JSON, below prefix: String = "") -> [(String, JSON)] {
+        (value.object?.entries ?? []).flatMap { key, inner in
+            let path = prefix.isEmpty ? key : "\(prefix).\(key)"
+            return inner.object != nil ? identity(in: inner, below: path) : isIdentity(path) ? [(path, inner)] : []
+        }
+    }
+}
+
+// MARK: - The tree
+
+/// One level of the tree: the value at it, the values right under it, and the paths of the levels below.
+public struct Level: Sendable, Equatable {
+    public var path: String
+    public var own: Item?
+    public var values: [Item] = []
+    public var levels: [String] = []
+}
+
+/// The levels from the top down to a path, and the path itself when it is a value at the end.
+public struct Trail: Sendable, Equatable {
+    public var levels: [String]
+    public var value: String?
+}
+
+extension BoatData {
+    private static let groups = [
+        "navigation": "Navigation", "environment": "Environment", "electrical": "Electrical", "propulsion": "Engines",
+        "tanks": "Tanks", "steering": "Steering", "performance": "Performance", "communication": "Communication",
+        "design": "Boat", "sensors": "Sensors", "notifications": "Notifications", "providers": "Connections"
+    ]
+    /// Groups people look at most come first.
+    private static let order = ["navigation", "environment", "electrical", "propulsion", "tanks", "steering", "performance"]
+
+    static func groupName(_ group: String) -> String { groups[group] ?? pathName(group) }
+
+    /// The first part of a path. Paths at the top, such as name and mmsi, describe the boat.
+    static func group(of path: String) -> String { path.contains(".") ? parts(of: path)[0] : "design" }
+
+    /// A level's name: Data at the top, a group's name, or the last part of its path in words.
+    public static func levelName(_ path: String) -> String {
+        path.isEmpty ? "Data" : path.contains(".") ? pathName(path) : groupName(path)
+    }
+
+    /// The level at `path`. An empty path is the top.
+    public func level(at path: String) -> Level {
+        var level = Level(path: path, own: items[path])
+        var below: Set<String> = []
+        let start = path.isEmpty ? "" : "\(path)."
+        for item in items.values where item.path.hasPrefix(start) && item.path != path {
+            let rest = item.path.dropFirst(start.count)
+            if let dot = rest.firstIndex(of: ".") { below.insert(start + rest[..<dot]) } else { level.values.append(item) }
+        }
+        // A value with more below it is listed as a level, and shows at the top of that level.
+        level.values.removeAll { below.contains($0.path) }
+        level.values.sort { inNameOrder(($0.leafName, $0.path), ($1.leafName, $1.path)) }
+        func rank(_ path: String) -> Int { Self.order.firstIndex(of: path) ?? Self.order.count }
+        level.levels = below.sorted {
+            rank($0) == rank($1) ? inNameOrder((Self.levelName($0), $0), (Self.levelName($1), $1)) : rank($0) < rank($1)
+        }
+        return level
+    }
+
+    /// Whether anything sits below the path, which makes it a level to open and not only a value.
+    public func hasLevels(below path: String) -> Bool { items.keys.contains { $0.hasPrefix("\(path).") } }
+
+    public func trail(to path: String) -> Trail {
+        var levels = [""]
+        let parts = path.isEmpty ? [] : parts(of: path)
+        for count in parts.indices.map({ $0 + 1 }) {
+            let at = parts.prefix(count).joined(separator: ".")
+            guard hasLevels(below: at) else { break }
+            levels.append(at)
+        }
+        return Trail(levels: levels, value: path.isEmpty || levels.last == path ? nil : path)
+    }
+}
+
+// MARK: - Values in words
+
+extension BoatData {
+    public static func text(_ value: JSON, _ meta: Meta? = nil) -> String {
+        switch value {
+        case .null: return "—"
+        case .number(let number): return Units.format(number, meta?.displayUnits, units: meta?.units)
+        case .bool(let bool): return bool ? "Yes" : "No"
+        case .string(let string): return string
+        case .array: return value.text
+        case .object(let object):
+            if let latitude = object["latitude"]?.number, let longitude = object["longitude"]?.number,
+                abs(latitude) <= 90, abs(longitude) <= 180 {
+                return "\(degrees(latitude, "N", "S"))  \(degrees(longitude, "E", "W"))"
+            }
+            if let message = object["message"]?.string { return message }
+            let named = object.entries.compactMap { key, value -> String? in
+                switch value {
+                case .null, .array, .object: nil
+                case .string(let string): "\(pathName(key)) \(string)"
+                default: "\(pathName(key)) \(value.text)"
+                }
+            }
+            return (1...3).contains(named.count) ? named.joined(separator: ", ") : value.text
+        }
+    }
+
+    private static func degrees(_ value: Double, _ positive: String, _ negative: String) -> String {
+        var whole = abs(value).rounded(.down)
+        var minutes = fixed((abs(value) - whole) * 60, 3)
+        if minutes == "60.000" { (whole, minutes) = (whole + 1, "0.000") }
+        let padding = String(repeating: "0", count: max(0, 6 - minutes.count))
+        return "\(Int(whole))°\(padding)\(minutes)′ \(value < 0 ? negative : positive)"
+    }
+
+    /// How long ago, in a few words.
+    public static func ago(seconds: Double) -> String {
+        let seconds = Int(exactly: max(0, seconds.rounded())) ?? .max
+        return switch seconds {
+        case ..<5: "just now"
+        case ..<60: "\(seconds) s ago"
+        case ..<3600: "\(seconds / 60) min ago"
+        case ..<86400: "\(seconds / 3600) h ago"
+        default: "\(seconds / 86400) d ago"
+        }
+    }
+}

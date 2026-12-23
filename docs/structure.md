@@ -33,14 +33,14 @@ This document covers the second: what the sections are, what they're called, and
 **On every page**
 
 - **Notifications**: one place for everything on the boat that needs the crew's attention
-- **Current user**: preferences (including units and the Home background), help, sign in and sign out
+- **Current user**: preferences (including appearance, units and the Home background), help, restart (admins), sign in and sign out
 - **Search**: one search for the whole app. See [Search](#search)
 
 On a tablet or laptop the main menu runs down the side, with Home, Data and Add-ons at the top and Settings, Notifications and the account at the bottom. On a wide screen each shows its icon and label, and Notifications shows a count. On a narrower screen, or while an app is open, the menu is a narrow strip: each item is an icon with a small label under it, and the bell has a dot when something is waiting.
 
 On a phone the menu is a bar along the bottom with Home, Data, Add-ons, Notifications and the account. Settings is in the account menu there.
 
-The bar at the top of each page holds Back, the page's actions and the More menu.
+The bar at the top of each page holds Back, the page's actions and a More menu when the page has less common actions.
 
 Add-ons and Settings are for admins only. Other people see Home, Data, Notifications and the account.
 
@@ -128,7 +128,7 @@ Every page in the stock UI.
 | Security > Settings | **Settings > Security**, with single sign-on under "Advanced" |
 | Security > Users | **Settings > Users** |
 | Security > Devices | **Settings > Devices**, with clear names instead of IDs |
-| Security > Access Requests | Arrive in Notifications, where an admin can approve or deny them. Also at the top of Users or Devices until someone does |
+| Security > Access Requests | **Notifications**, where an admin chooses the permission and when it expires, and approves or denies. They have no page of their own |
 | Documentation | A **Help** link in the same menu as the current user. Pages also link to the part of the docs that explains them |
 | Path Reference | **Settings > Developer tools**. Might be built into Data at some point later, low priority |
 | OpenApi, AsyncApi | **Settings > Developer tools** |
@@ -147,15 +147,16 @@ A check on the outline. Each should have one obvious answer.
 | Choose which GPS to use | Data, on position. Also Settings > Data > Priority |
 | Set a low battery alarm | Data, on the battery. Also Settings > Data > Alerts |
 | See depth in feet | Current user > Preferences |
-| Let a new tablet connect | Notifications. Also Settings > Devices |
+| Turn on dark or night colors | Current user > Preferences |
+| Let a new tablet connect | Notifications |
 | See what needs updating | Notifications |
 | See why an alarm is sounding | Notifications |
-| Restart the server | Settings > Server |
+| Restart the server | Notifications, when a change needs it. Otherwise the account menu |
 
 ## Open questions
 
 1. **How do you see how old a value is?** The stock UI uses a fading color. The pattern has to separate "hasn't changed lately" from "should have updated by now". For now a value shows as timed out only when the server says so, using the timeout set for that path. Anything more waits for a policy, which Signal K is still discussing.
-2. **How do boat alarms and housekeeping share Notifications?** A dragging anchor and an available update are very different. They are two sections of one list today, and [notifications.md](specs/notifications.md) proposes the rest.
+2. **How do boat alarms and housekeeping share Notifications?** A dragging anchor and an available update are very different. They are separate sections of one list today, with access requests between them, and [notifications.md](specs/notifications.md) proposes the rest.
 3. **Is there a "status" widget**, and where does it live?
 4. **What do admins land on?** Home is the landing page for everyday users.
 5. **How do you move between the add-on list and one add-on?** The list has to be easy to get around and the settings pleasant to read.
