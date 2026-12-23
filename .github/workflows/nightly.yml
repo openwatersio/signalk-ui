@@ -61,6 +61,7 @@ jobs:
     if: needs.select.outputs.ios == 'true'
     permissions:
       contents: read
+      statuses: read
     uses: ./.github/workflows/native.yml
     with:
       app: ios
@@ -71,6 +72,7 @@ jobs:
     if: needs.select.outputs.android == 'true'
     permissions:
       contents: read
+      statuses: read
     uses: ./.github/workflows/native.yml
     with:
       app: android
