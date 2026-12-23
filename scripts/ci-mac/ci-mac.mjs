@@ -512,7 +512,8 @@ async function tryOut(config, folder, script, open) {
     const source = execFileSync('git', ['-C', folder, 'archive', 'HEAD'], { maxBuffer: 1024 ** 3 })
     // Unpacking straight from the pipe breaks it, because tar reads slower than tart sends.
     const unpack = 'cat > ~/src.tar && mkdir ~/src && tar xf ~/src.tar -C ~/src'
-    if (await copy.exec(unpack, { input: source })) throw new Error('Could not copy the source into the virtual Mac.')
+    const unpacked = await copy.exec(unpack, { input: source, onLine: (line) => log(line) })
+    if (unpacked) throw new Error('Could not copy the source into the virtual Mac.')
     const code = await copy.exec(`cd ~/src\n${readFileSync(script, 'utf8')}`, { onLine: (line) => console.log(line) })
     log(
       `Ended with ${code} after ${Math.round((Date.now() - began) / 1000)} seconds. Memory peaked at ${copy.peakMB} MB.`
