@@ -22,6 +22,7 @@ import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
@@ -50,6 +51,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.webkit.ProfileStore
@@ -66,6 +68,8 @@ import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 
 /** A web app from the boat, already signed in. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -76,17 +80,14 @@ fun AppPage(session: Session, id: String, onBack: () -> Unit) {
     val app = home.installed.find { it.id == id }
     // The app stays open while the boat is away, since loading it again would lose what someone was doing.
     var url by remember { mutableStateOf<String?>(null) }
-    if (state.url != null && url != state.url) url = state.url
+    if (state.isClosed) url = null else if (state.url != null && url != state.url) url = state.url
     Scaffold(
         topBar = {
             TopAppBar(title = { Text(app?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) }, navigationIcon = { BackButton(onBack) })
         },
     ) { inside ->
         val origin = url
-        val trouble = state.trouble
         when {
-            // An open app would go on sending the sign-in to whoever answers.
-            trouble != null -> TroubleMessage(session, trouble, Modifier.padding(inside))
             app == null && !home.isLoading && home.error == null ->
                 Message("This app isn’t here", "It may have been turned off or uninstalled.", Modifier.padding(inside))
             app == null || origin == null -> Loading(Modifier.padding(inside))
@@ -118,11 +119,17 @@ private fun WebApp(session: Session, origin: String, path: String, modifier: Mod
             wasAway = !isHere
         }
     }
-    // Whoever signed out is gone at once, even while another app is in front and nothing here is drawn.
+    // It is gone at once, even while another app is in front and nothing here is drawn.
     LaunchedEffect(view) {
         val web = view ?: return@LaunchedEffect
-        session.signOuts.collect { web.loadUrl("about:blank") }
+        session.closings.collect { web.loadUrl("about:blank") }
     }
+    var isReady by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        makeRoom(context, session)
+        isReady = true
+    }
+    if (!isReady) return
     BackHandler(canGoBack) { view?.goBack() }
     Box(modifier) {
         AndroidView(
@@ -172,7 +179,42 @@ private fun prepare(web: WebView) = with(web.settings) {
 private fun keepApart(web: WebView, session: Session) {
     hasOpenedOne = true
     if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) WebViewCompat.setProfile(web, session.id)
-    else CookieManager.getInstance().removeAllCookies(null)
+}
+
+private fun notesOf(context: Context) = context.getSharedPreferences("web apps", Context.MODE_PRIVATE)
+/** The boat whose web apps left what an older browser has, which keeps everything in one place. */
+private const val LAST = "last"
+/** The boats that were removed, and still have an empty place of their own in the browser. */
+private const val REMOVED = "removed"
+
+private fun hasWebApps(context: Context, session: Session) = if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
+    ProfileStore.getInstance().getProfile(session.id) != null
+else notesOf(context).getString(LAST, null) == session.id
+
+/** In an older browser, takes out what another boat's web apps left before this one's can read it. */
+private suspend fun makeRoom(context: Context, session: Session) {
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return
+    val last = notesOf(context).getString(LAST, null)
+    if (last == session.id) return
+    if (last != null) suspendCancellableCoroutine { waiting -> clear(context, session, andSaved = true) { if (waiting.isActive) waiting.resume(Unit) } }
+    notesOf(context).edit { putString(LAST, session.id) }
+}
+
+/** Takes out everything the web apps of a boat left, once it was removed. */
+fun forgetWebApps(context: Context, session: Session) {
+    if (!hasWebApps(context, session)) return
+    val notes = notesOf(context)
+    // The browser can't delete a place it has used until the app starts again.
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) notes.edit { putStringSet(REMOVED, notes.getStringSet(REMOVED, null).orEmpty() + session.id) }
+    else notes.edit { remove(LAST) }
+    clear(context, session, andSaved = true)
+}
+
+/** Deletes the empty places of boats that were removed. Only at the start, before the browser has used any. */
+fun deleteRemovedWebApps(context: Context) {
+    val removed = notesOf(context).getStringSet(REMOVED, null) ?: return
+    notesOf(context).edit { remove(REMOVED) }
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) for (id in removed) ProfileStore.getInstance().deleteProfile(id)
 }
 
 /** Gives the web apps this boat's sign-in while it is known to be at the address, and takes it away otherwise. */
@@ -188,6 +230,10 @@ private fun signIn(session: Session, origin: String) {
 private fun cookiesOf(session: Session) = if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
     ProfileStore.getInstance().getOrCreateProfile(session.id).cookieManager
 else CookieManager.getInstance()
+
+private fun storageOf(session: Session) = if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
+    ProfileStore.getInstance().getOrCreateProfile(session.id).webStorage
+else WebStorage.getInstance()
 
 /** One from https also counts for http at the same host, which can neither replace nor remove it. */
 private fun CookieManager.withhold(url: String, then: () -> Unit = {}) =
@@ -205,31 +251,37 @@ fun withholdSignIns(sessions: List<Session>, then: () -> Unit) {
 }
 
 /**
- * Takes the sign-in from a boat's web apps, and what they fetched with it. Their local storage and databases stay, as they
- * do in a browser. What a page keeps for its session goes with the page.
+ * Takes the sign-in from a boat's web apps, and what they fetched with it. What a page keeps for its session goes with the
+ * page.
+ *
+ * @param andSaved whether their local storage and databases go too. Some keep a sign-in of their own there.
  */
-fun signOutWebApps(context: Context, session: Session) {
-    // Without a profile, nobody opened one.
-    if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE) && ProfileStore.getInstance().getProfile(session.id) == null) return
-    cookiesOf(session).removeAllCookies(null)
+fun clearWebApps(context: Context, session: Session, andSaved: Boolean) {
+    if (hasWebApps(context, session)) clear(context, session, andSaved)
+}
+
+private fun clear(context: Context, session: Session, andSaved: Boolean, then: () -> Unit = {}) {
+    if (andSaved) storageOf(session).deleteAllData()
     val web = WebView(context)
     if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) WebViewCompat.setProfile(web, session.id)
     web.clearCache(true)
     val workers = if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
         ProfileStore.getInstance().getOrCreateProfile(session.id).serviceWorkerController
     else ServiceWorkerController.getInstance()
+    val page = if (andSaved) CLEAR_EVERYTHING else CLEAR_FETCHED
     val pages = session.saved.value.addresses.map { "$it/" }
     fun clearing(request: WebResourceRequest) =
-        if (request.url.toString() in pages) WebResourceResponse("text/html", "utf-8", CLEAR_FETCHED.byteInputStream()) else null
+        if (request.url.toString() in pages) WebResourceResponse("text/html", "utf-8", page.byteInputStream()) else null
     // A service worker answers for the page's own address, so what it kept has to go before the page can load there. And
     // only a page that loaded there may remove it.
-    val left = ArrayDeque(pages.flatMap { url -> listOf({ web.loadDataWithBaseURL(url, CLEAR_FETCHED, "text/html", null, null) }, { web.loadUrl(url) }) })
+    val left = ArrayDeque(pages.flatMap { url -> listOf({ web.loadDataWithBaseURL(url, page, "text/html", null, null) }, { web.loadUrl(url) }) })
     var isDone = false
     fun finish() {
         if (isDone) return
         isDone = true
         workers.setServiceWorkerClient(null)
         web.destroy()
+        then()
     }
     fun next() = left.removeFirstOrNull()?.invoke() ?: finish()
     workers.setServiceWorkerClient(object : ServiceWorkerClient() {
@@ -245,25 +297,36 @@ fun signOutWebApps(context: Context, session: Session) {
     Handler(Looper.getMainLooper()).postDelayed(::finish, CLEAR_LIMIT_MS)
     @SuppressLint("SetJavaScriptEnabled") // Only the page above runs, and nothing else can clear these and leave the rest.
     web.settings.javaScriptEnabled = true
+    web.settings.domStorageEnabled = true
     web.settings.blockNetworkLoads = true
     web.webChromeClient = object : WebChromeClient() {
         override fun onReceivedTitle(view: WebView, title: String?) {
             if (title == CLEARED) next()
         }
     }
-    next()
+    cookiesOf(session).removeAllCookies { next() }
 }
 
 private const val CLEARED = "cleared"
 private const val CLEAR_LIMIT_MS = 10_000L
 
-/** Runs as the server's own page. Plain http has neither of the two, except on this device. */
+/** Runs as the server's own page. Plain http has neither caches nor workers, except on this device. */
 private const val CLEAR_FETCHED = """<script>
 Promise.allSettled([
+  self.saved,
   self.caches?.keys().then(names => Promise.all(names.map(name => caches.delete(name)))),
   navigator.serviceWorker?.getRegistrations().then(all => Promise.all(all.map(one => one.unregister()))),
 ]).then(() => document.title = "$CLEARED")
 </script>"""
+
+/** The browser itself clears what was saved at every address at once, but doesn't say when it has. */
+private const val CLEAR_EVERYTHING = """<script>
+localStorage.clear()
+self.saved = indexedDB.databases?.().then(all => Promise.all(all.map(({ name }) => new Promise(done => {
+  const deleting = indexedDB.deleteDatabase(name)
+  deleting.onsuccess = deleting.onerror = deleting.onblocked = done
+}))))
+</script>$CLEAR_FETCHED"""
 
 /** The name the server's own sign-in uses. */
 private const val COOKIE = "JAUTHENTICATION"

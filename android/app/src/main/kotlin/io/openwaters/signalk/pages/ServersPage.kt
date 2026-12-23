@@ -16,10 +16,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.webkit.ProfileStore
-import androidx.webkit.WebViewFeature
 import io.openwaters.signalk.ListPage
 import io.openwaters.signalk.R
 import io.openwaters.signalk.Row
@@ -31,6 +30,7 @@ import io.openwaters.signalk.server.Session
 @Composable
 fun ServersPage(servers: Servers, onBack: () -> Unit, onAdd: () -> Unit, onOpen: (Session) -> Unit) {
     val all by servers.all.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     var renaming by remember { mutableStateOf<Session?>(null) }
     var removing by remember { mutableStateOf<Session?>(null) }
     ListPage("Servers", onBack, floatingButton = {
@@ -58,7 +58,7 @@ fun ServersPage(servers: Servers, onBack: () -> Unit, onAdd: () -> Unit, onOpen:
                 TextButton({
                     removing = null
                     servers.remove(session)
-                    forgetWebApps(session)
+                    forgetWebApps(context, session)
                 }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton({ removing = null }) { Text("Cancel") } },
@@ -91,17 +91,4 @@ private fun Rename(session: Session, onClose: () -> Unit) {
         confirmButton = { TextButton({ session.rename(name); onClose() }) { Text("Save") } },
         dismissButton = { TextButton(onClose) { Text("Cancel") } },
     )
-}
-
-private fun forgetWebApps(session: Session) {
-    if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return
-    val store = ProfileStore.getInstance()
-    val profile = store.getProfile(session.id) ?: return
-    profile.cookieManager.removeAllCookies(null)
-    profile.webStorage.deleteAllData()
-    try {
-        store.deleteProfile(session.id)
-    } catch (_: IllegalStateException) {
-        // One used since the app started can't be deleted until it starts again, but it is empty now.
-    }
 }

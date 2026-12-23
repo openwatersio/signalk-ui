@@ -5,6 +5,7 @@ import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
 import android.os.ext.SdkExtensions
+import io.openwaters.signalk.core.Address
 import io.openwaters.signalk.server.vesselId
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
@@ -28,6 +29,7 @@ data class NearbyBoat(
 /** The boats on this network, as they come and go. */
 fun nearbyBoats(context: Context): Flow<List<NearbyBoat>> = callbackFlow {
     val manager = context.getSystemService(NsdManager::class.java)
+    /** Only touched as [events] are taken one at a time, so a service that goes while it is looked up doesn't come back. */
     val found = mutableMapOf<String, NearbyBoat>()
     fun tell() {
         trySend(
@@ -36,21 +38,21 @@ fun nearbyBoats(context: Context): Flow<List<NearbyBoat>> = callbackFlow {
             },
         )
     }
-    val waiting = Channel<Pair<String, NsdServiceInfo>>(Channel.UNLIMITED)
-    launch {
-        // Android 12 and older look up one at a time, and refuse a second.
-        for ((scheme, service) in waiting) manager.resolve(service)?.let {
-            found["${it.serviceName} $scheme"] = boat(scheme, it)
-            tell()
-        }
-    }
+    val events = Channel<suspend () -> Unit>(Channel.UNLIMITED)
+    // Android 12 and older look up one at a time too, and refuse a second.
+    launch { for (event in events) event() }
     val listeners = listOf("http" to "_signalk-http._tcp", "https" to "_signalk-https._tcp").map { (scheme, type) ->
         object : NsdManager.DiscoveryListener {
             override fun onServiceFound(service: NsdServiceInfo) {
-                waiting.trySend(scheme to service)
+                events.trySend {
+                    manager.resolve(service)?.let { boat(scheme, it) }?.let {
+                        found["${service.serviceName} $scheme"] = it
+                        tell()
+                    }
+                }
             }
             override fun onServiceLost(service: NsdServiceInfo) {
-                launch { if (found.remove("${service.serviceName} $scheme") != null) tell() }
+                events.trySend { if (found.remove("${service.serviceName} $scheme") != null) tell() }
             }
             override fun onDiscoveryStarted(serviceType: String) = Unit
             override fun onDiscoveryStopped(serviceType: String) = Unit
@@ -61,7 +63,7 @@ fun nearbyBoats(context: Context): Flow<List<NearbyBoat>> = callbackFlow {
     awaitClose { listeners.forEach { listener -> runCatching { manager.stopServiceDiscovery(listener) } } }
 }
 
-private fun boat(scheme: String, service: NsdServiceInfo): NearbyBoat {
+private fun boat(scheme: String, service: NsdServiceInfo): NearbyBoat? {
     fun text(key: String) = service.attributes[key]?.decodeToString()?.ifBlank { null }
     // The name came to Android 13 and later in an update of its own, so its number tells and Android's doesn't.
     val canName = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && SdkExtensions.getExtensionVersion(Build.VERSION_CODES.TIRAMISU) >= 17
@@ -70,8 +72,13 @@ private fun boat(scheme: String, service: NsdServiceInfo): NearbyBoat {
         val address = it.hostAddress!!.substringBefore('%')
         if (it is Inet6Address) "[$address]" else address
     }
-    return NearbyBoat(text("vname") ?: service.serviceName, text("self")?.let(::vesselId), hosts.map { "$scheme://$it:${service.port}" })
+    val urls = urlsOf(scheme, hosts, service.port).ifEmpty { return null }
+    return NearbyBoat(text("vname") ?: service.serviceName, text("self")?.let(::vesselId), urls)
 }
+
+/** By the same rules as an address someone types, so one that can't be used isn't listed. */
+internal fun urlsOf(scheme: String, hosts: List<String>, port: Int) =
+    hosts.flatMap { (Address.of("$scheme://$it:$port") as? Address.Candidates)?.urls.orEmpty() }
 
 private val NsdServiceInfo.addresses: List<InetAddress>
     get() {

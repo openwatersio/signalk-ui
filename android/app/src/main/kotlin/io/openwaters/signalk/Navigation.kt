@@ -45,7 +45,7 @@ enum class Place(val label: String, @param:DrawableRes val icon: Int, val start:
 }
 
 /** Where someone is in the app. Each place keeps its own way back, and Home is behind all of them. */
-class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen>>) {
+class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen>>, private var boat: String? = null) {
     constructor() : this(Place.HOME, Place.entries.associateWith { listOf(it.start) })
 
     var place by mutableStateOf(place)
@@ -82,7 +82,12 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
         place = Place.NOTIFICATIONS
     }
 
-    /** Another boat has other pages, so nothing of the last one's stays open. */
+    /** Another boat has other pages, so nothing of the last one's stays open, whatever opened it. */
+    fun show(boat: String) {
+        if (this.boat != null && boat != this.boat) startOver()
+        this.boat = boat
+    }
+
     fun startOver() = Place.entries.forEach(::startOver)
 
     private fun startOver(place: Place) {
@@ -93,11 +98,11 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
     companion object {
         val Saver = listSaver<Navigator, String>(
             save = { navigator ->
-                listOf(navigator.place.name) + navigator.stacks.flatMap { (place, screens) -> screens.map { "${place.name} ${it.address}" } }
+                listOf(navigator.place.name, navigator.boat.orEmpty()) + navigator.stacks.flatMap { (place, screens) -> screens.map { "${place.name} ${it.address}" } }
             },
             restore = { kept ->
-                val screens = kept.drop(1).groupBy({ Place.valueOf(it.substringBefore(' ')) }, { Screen.at(it.substringAfter(' ')) })
-                Navigator(Place.valueOf(kept.first()), screens)
+                val screens = kept.drop(2).groupBy({ Place.valueOf(it.substringBefore(' ')) }, { Screen.at(it.substringAfter(' ')) })
+                Navigator(Place.valueOf(kept.first()), screens, kept[1].ifEmpty { null })
             },
         )
     }

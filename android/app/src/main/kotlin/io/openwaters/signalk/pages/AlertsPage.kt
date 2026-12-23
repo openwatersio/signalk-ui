@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.openwaters.signalk.ListPage
 import io.openwaters.signalk.R
 import io.openwaters.signalk.Row
+import io.openwaters.signalk.alerts.AlertLevel
 import io.openwaters.signalk.alerts.Alerts
 import io.openwaters.signalk.deviceName
 import io.openwaters.signalk.group
@@ -93,6 +94,16 @@ private fun obstacles(context: Context, alerts: Alerts) = buildList {
     val manager = context.getSystemService<NotificationManager>()!!
     if (!alerts.isAllowed)
         add(Obstacle("Notifications are off", "Android shows none from this app.", notificationSettings(context)))
+    for (level in AlertLevel.entries.filter { it.isAlarm }) {
+        val channel = manager.getNotificationChannel(level.channel) ?: continue
+        if (channel.importance < NotificationManager.IMPORTANCE_DEFAULT || channel.sound == null) add(
+            Obstacle(
+                "“${level.label}” makes no sound", "${level.description}. It was turned off in Android’s settings.",
+                Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName).putExtra(Settings.EXTRA_CHANNEL_ID, level.channel),
+            ),
+        )
+    }
     if (context.getSystemService<AudioManager>()!!.getStreamVolume(AudioManager.STREAM_ALARM) == 0)
         add(Obstacle("The alarm volume is off", "Alarms use the volume of the alarm clock.", Intent(Settings.ACTION_SOUND_SETTINGS)))
     if (manager.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_NONE)

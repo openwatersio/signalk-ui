@@ -180,7 +180,7 @@ class ContractTest(@Suppress("unused") private val name: String, private val che
 
         private fun json(reading: Reading) = obj(
             "value" to reading.value, "timestamp" to reading.timestamp, "heardAt" to reading.heardAt,
-            "timedOut" to reading.isTimedOut,
+            "timedOut" to reading.isTimedOut, "lastTimestamp" to reading.lastTimestamp,
         )
 
         private fun json(item: Item) = JsonObject(

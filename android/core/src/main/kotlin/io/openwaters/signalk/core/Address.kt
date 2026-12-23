@@ -69,8 +69,9 @@ sealed interface Address {
         private fun isName(host: String) =
             host.length in 1..253 && host.split('.').all(NAME_PART::matches) && !host.substringAfterLast('.').all { it in '0'..'9' }
 
+        /** A part that starts with a zero is octal to some, who would go to another address than the one checked here. */
         private fun bytesOf(host: String): List<Int>? =
-            host.split('.').takeIf { it.size == 4 && it.all { part -> part.length in 1..3 && part.all { c -> c in '0'..'9' } } }
+            host.split('.').takeIf { it.size == 4 && it.all { part -> part.length in 1..3 && part.all { c -> c in '0'..'9' } && (part == "0" || part[0] != '0') } }
                 ?.map { it.toInt() }?.takeIf { bytes -> bytes.all { it <= 255 } }
 
         /** An IPv6 address's eight groups, or null when it isn't one. */
@@ -87,6 +88,9 @@ sealed interface Address {
             val missing = 8 - start.size - end.size
             return if (missing < 1) null else start + List(missing) { 0 } + end
         }
+
+        /** Whether one of the [Candidates] is on this device's own network, which Android asks about before an app may reach it. */
+        fun isNearby(url: String) = split(url.substringAfter("://"))?.let { (host) -> isLocal(host) } == true
 
         /** Whether it can only be on the network this device is on, or on a VPN to it. */
         internal fun isLocal(host: String): Boolean {

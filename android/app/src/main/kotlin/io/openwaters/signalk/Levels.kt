@@ -45,8 +45,10 @@ fun LevelIcon(level: UrgentLevel, isQuiet: Boolean = false) =
 
 /** How long ago a time was, in words, or null when it isn't a time. */
 fun ago(timestamp: String?, now: Long): String? = try {
-    timestamp?.let { BoatData.ago((now - OffsetDateTime.parse(it).toInstant().toEpochMilli()).coerceAtLeast(0) / 1000.0) }
+    timestamp?.let { BoatData.ago((now.toDouble() - OffsetDateTime.parse(it).toInstant().toEpochMilli()).coerceAtLeast(0.0) / 1000) }
 } catch (_: DateTimeParseException) {
+    null
+} catch (_: ArithmeticException) { // A year too far away for milliseconds.
     null
 }
 

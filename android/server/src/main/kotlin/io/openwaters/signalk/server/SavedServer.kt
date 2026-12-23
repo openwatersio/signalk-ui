@@ -23,12 +23,8 @@ data class SavedServer(
     val isRenamed: Boolean = false,
     /** The SHA-256 of the certificate someone trusted, by address. */
     val certificates: Map<String, String> = emptyMap(),
-    /** Who is signed in: a person's user name, or this device's description when an admin let it in. */
-    val user: String? = null,
-    /** Proves who is signed in. Never in [json], which isn't encrypted, or in a log. */
-    val token: String? = null,
-    /** The addresses where someone signed in or was let in. Any server can claim to be this boat, so no other gets the token. */
-    val signedInAt: Set<String> = emptySet(),
+    /** By the address that gave it. Any server can claim to be this boat, so what one address gave never goes to another. */
+    val signIns: Map<String, SignIn> = emptyMap(),
     val request: PendingRequest? = null,
 ) {
     val json: JsonElement
@@ -40,8 +36,8 @@ data class SavedServer(
                 put("addresses", JsonArray(addresses.map(::JsonPrimitive)))
                 put("isRenamed", JsonPrimitive(isRenamed))
                 put("certificates", JsonObject(certificates.mapValues { JsonPrimitive(it.value) }))
-                put("signedInAt", JsonArray(signedInAt.map(::JsonPrimitive)))
-                user?.let { put("user", JsonPrimitive(it)) }
+                // Without the tokens, since this isn't encrypted.
+                put("users", JsonObject(signIns.mapValues { JsonPrimitive(it.value.user) }))
                 request?.let {
                     put("request", JsonObject(mapOf("url" to it.url, "href" to it.href, "clientId" to it.clientId, "description" to it.description).mapValues { (_, value) -> JsonPrimitive(value) }))
                 }
@@ -49,7 +45,21 @@ data class SavedServer(
         )
 
     /** What to send to an address that answered as this boat. */
-    fun tokenFor(url: String?) = token.takeIf { url in signedInAt }
+    fun tokenFor(url: String?) = signIns[url]?.token
+
+    /**
+     * With the address that answered first in line.
+     *
+     * @param tried every address there was when looking began. When they have changed since, the answer is out of date: https
+     *   can have taken that address's place, or someone can have added one to use first.
+     */
+    fun reachedAt(url: String, tried: List<String>) = if (addresses == tried) copy(addresses = listOf(url) + (addresses - url)) else this
+
+    /** Whoever holds another certificate than the last can be another server, so someone has to sign in there again. */
+    fun trusting(url: String, certificate: String) = copy(
+        certificates = certificates + (url to certificate),
+        signIns = if (certificates[url] == certificate) signIns else signIns - url,
+    )
 
     /** Whether an address would take https away from a host that has it. A bare host is tried without it first, so nobody chose that. */
     fun losesHttps(url: String) = url.startsWith("http:") && addresses.any { it.startsWith("https:") && hostOf(it) == hostOf(url) }
@@ -57,19 +67,24 @@ data class SavedServer(
     /** With an address someone added, tried first. One with https takes the place of those without it at the same host. */
     fun with(url: String, certificate: String?): SavedServer {
         val replaced = if (url.startsWith("https:")) addresses.filter { it.startsWith("http:") && hostOf(it) == hostOf(url) }.toSet() else emptySet()
-        return copy(
+        val added = copy(
             addresses = listOf(url) + (addresses - replaced - url),
-            certificates = certificates - replaced + listOfNotNull(certificate?.let { url to it }),
-            signedInAt = signedInAt - replaced,
+            certificates = certificates - replaced,
+            signIns = signIns - replaced,
             request = request?.takeIf { it.url !in replaced },
         )
+        return if (certificate == null) added else added.trusting(url, certificate)
     }
 
     override fun toString() = "SavedServer($id)"
 
     companion object {
-        /** Reads one back. Nothing comes back when a part it can't do without is missing. */
-        fun from(json: JsonElement, token: String?): SavedServer? {
+        /**
+         * Reads one back. Nothing comes back when a part it can't do without is missing.
+         *
+         * @param tokens what each address gave.
+         */
+        fun from(json: JsonElement, tokens: Map<String, String>): SavedServer? {
             val request = json["request"]
             return SavedServer(
                 id = json["id"].string ?: return null,
@@ -78,9 +93,7 @@ data class SavedServer(
                 addresses = json["addresses"].array.mapNotNull { it.string }.ifEmpty { return null },
                 isRenamed = json["isRenamed"].bool == true,
                 certificates = json["certificates"].fields.mapNotNull { (url, hash) -> hash.string?.let { url to it } }.toMap(),
-                user = json["user"].string,
-                token = token,
-                signedInAt = json["signedInAt"].array.mapNotNull { it.string }.toSet(),
+                signIns = tokens.mapValues { (url, token) -> SignIn(token, json["users"][url].string.orEmpty()) },
                 request = request["href"].string?.let { href ->
                     PendingRequest(request["url"].string ?: return@let null, href, request["clientId"].string ?: return@let null, request["description"].string.orEmpty())
                 },
@@ -90,6 +103,15 @@ data class SavedServer(
 }
 
 private fun hostOf(url: String) = url.substringAfter("://").replace(Regex(":\\d+$"), "")
+
+/** Proof of who is signed in. */
+data class SignIn(
+    val token: String,
+    /** A person's user name, or this device's description when an admin let it in. */
+    val user: String,
+) {
+    override fun toString() = "SignIn($user)"
+}
 
 /** A request for access that an admin on the boat hasn't answered. */
 data class PendingRequest(

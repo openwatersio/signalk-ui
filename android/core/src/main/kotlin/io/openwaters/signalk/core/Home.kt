@@ -26,7 +26,7 @@ data class BoatApp(
             val id = app["name"].string?.takeIf { it !in HIDDEN } ?: return@mapNotNull null
             BoatApp(
                 id, nameOf(id, app["signalk"]["displayName"].string),
-                icon = app["signalk"]["appIcon"].string?.ifEmpty { null }?.let { "/$id/${it.removePrefix(".").removePrefix("/")}" },
+                icon = app["signalk"]["appIcon"].string?.ifEmpty { null }?.let { "/$id/${it.removePrefix("./").removePrefix("/")}" },
                 // One made to live inside the stock UI has no page of its own.
                 open = if (JsonPrimitive("signalk-webapp") in app["keywords"].array) "/$id/"
                 else "/admin/#/e/${id.replace(Regex("[-@/]"), "_")}",
@@ -55,8 +55,9 @@ data class BoatApp(
         fun shown(installed: List<BoatApp>, own: JsonElement?, boat: JsonElement?): List<BoatApp> {
             val pages = own["pages"] as? JsonArray ?: boat["pages"] as? JsonArray ?: return installed
             val first = pages.firstOrNull { it["items"] is JsonArray } ?: return emptyList()
-            return first["items"].array.filter { it["type"].string == "app" }.mapNotNull { it["id"].string }.distinct()
-                .mapNotNull { id -> installed.find { it.id == id } }
+            // An ID belongs to the first thing that has it, whatever its kind.
+            return first["items"].array.filter { it["id"].string != null }.distinctBy { it["id"].string }
+                .filter { it["type"].string == "app" }.mapNotNull { item -> installed.find { it.id == item["id"].string } }
         }
     }
 }

@@ -46,6 +46,8 @@ class AlertService : Service() {
 
     /** What is up, by tag, so a louder one can sound again. */
     private val shown = mutableMapOf<String, AlertLevel>()
+    private val stopped = StoppedAlerts()
+    private var listening = "Connecting…"
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -79,7 +81,8 @@ class AlertService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // Every start has to be answered with a notification within seconds.
-        listen("Connecting…")
+        listen(listening)
+        if (intent?.action == STOP) stop(intent.getStringExtra(TAG).orEmpty())
         if (intent?.action == TEST) scope.launch {
             delay(TEST_DELAY)
             raise(TEST, null, AlertLevel.SOUNDING, "Test alarm", "This is how an alarm from the boat reaches you.", R.drawable.ic_alarm)
@@ -121,11 +124,19 @@ class AlertService : Service() {
             )
         }
 
+    /** Someone here has had enough of one. The boat's own alarm goes on. */
+    private fun stop(tag: String) {
+        shown[tag]?.let { stopped.stop(tag, it) }
+        manager.cancel(tag, ID)
+        if (!(application as SignalKApp).alerts.isOn) stopSelf()
+    }
+
     private fun raise(tag: String, session: Session?, level: AlertLevel, title: String, text: String, icon: Int) {
         val before = shown[tag]
         // Android keeps an alert's first channel, so one that rises or is silenced has to start over.
         if (before != null && before != level) manager.cancel(tag, ID)
         shown[tag] = level
+        if (stopped.staysStopped(tag, level)) return
         val open = PendingIntent.getActivity(
             this, tag.hashCode(), MainActivity.notificationsOf(this, session?.id.orEmpty()),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -137,7 +148,10 @@ class AlertService : Service() {
             .setPriority(if (level.isAlarm) NotificationCompat.PRIORITY_MAX else NotificationCompat.PRIORITY_DEFAULT)
             // The same one again, such as after the connection was lost for a moment, makes no sound.
             .setOnlyAlertOnce(true).setAutoCancel(session == null)
-            .apply { if (session == null) setTimeoutAfter(TEST_LENGTH.inWholeMilliseconds) }
+            .apply {
+                if (session == null) setTimeoutAfter(TEST_LENGTH.inWholeMilliseconds)
+                else setDeleteIntent(PendingIntent.getService(this@AlertService, tag.hashCode(), stopping(this@AlertService, tag), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            }
             .apply { if (level == AlertLevel.REACHING_OUT) setFullScreenIntent(AlarmActivity.over(this@AlertService, tag, session, title, text), true) }
             .build()
         // Android repeats the sound until someone touches it.
@@ -147,6 +161,7 @@ class AlertService : Service() {
 
     private fun end(tag: String) {
         shown.remove(tag)
+        stopped.forget(tag)
         manager.cancel(tag, ID)
     }
 
@@ -157,6 +172,7 @@ class AlertService : Service() {
             }
 
     private fun listen(text: String) {
+        listening = text
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(this, AlertLevel.LISTENING).setSmallIcon(R.drawable.ic_design)
             .setContentTitle("Listening for alarms").setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text))
@@ -168,6 +184,8 @@ class AlertService : Service() {
 
     companion object {
         const val TEST = "test"
+        private const val STOP = "stop"
+        private const val TAG = "tag"
         private const val ID = 1
         private const val LISTENING_ID = 2
         private val TEST_DELAY = 10.seconds
@@ -175,6 +193,8 @@ class AlertService : Service() {
         private val SILENCE_LIMIT = 1.minutes
 
         fun intent(context: Context) = Intent(context, AlertService::class.java)
+        /** Stops one alert on this phone, by its tag. */
+        fun stopping(context: Context, tag: String): Intent = intent(context).setAction(STOP).putExtra(TAG, tag)
         fun tagOf(session: Session, notification: BoatNotification) = "${session.id} ${notification.key}"
         private fun lostTag(session: Session) = "${session.id} lost"
     }

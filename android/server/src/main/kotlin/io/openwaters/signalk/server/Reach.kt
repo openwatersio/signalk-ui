@@ -16,7 +16,8 @@ import javax.net.ssl.SSLPeerUnverifiedException
 
 /** What answered when looking for a boat at one or more addresses. */
 sealed interface Reached {
-    data class Boat(val url: String, val self: String) : Reached
+    /** @param certificate the one someone trusted for this address, when they did. */
+    data class Boat(val url: String, val self: String, val certificate: String? = null) : Reached
     /** A server that made its own certificate. Someone has to say whether to trust it. */
     data class NewCertificate(val url: String, val sha256: String) : Reached
     /** The certificate isn't the one trusted at this address before. */
@@ -70,7 +71,7 @@ internal suspend fun Clients.identify(url: String, certificate: String?): Reache
         val http = Http(client, url)
         if (http.ask("/signalk")["endpoints"] !is JsonObject) return@withTimeoutOrNull null
         http.stream("subscribe=none").use { stream ->
-            for (message in stream.messages) message["self"].string?.let { return@use Reached.Boat(url, vesselId(it)) }
+            for (message in stream.messages) message["self"].string?.let { return@use Reached.Boat(url, vesselId(it), certificate) }
             null
         }
     } ?: Reached.Nobody

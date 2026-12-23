@@ -50,16 +50,13 @@ import io.openwaters.signalk.server.Session
 fun MainScreen(servers: Servers, alerts: Alerts, navigator: Navigator, appearance: Appearance, onAppearance: (Appearance) -> Unit) {
     val session by servers.open.collectAsStateWithLifecycle()
     val open = session ?: return AddServerPage(servers, onBack = null, onAdded = navigator::startOver)
+    // Before anything is drawn, or the last boat's page would show this one's data for a moment.
+    remember(open.id) { open.id.also(navigator::show) }
     val state by open.state.collectAsStateWithLifecycle()
     val waiting = state.notifications.ordered.count { !it.isAcknowledged }
     val context = LocalContext.current
     val pictures = remember(open) { picturesOf(open, context) }
-    LaunchedEffect(open) { open.signOuts.collect { navigator.closeApps() } }
-    fun openServer(session: Session) {
-        if (session == open) return
-        navigator.startOver()
-        servers.open(session)
-    }
+    LaunchedEffect(open) { open.closings.collect { navigator.closeApps() } }
     NavigationSuiteScaffold(
         layoutType = if (navigator.current.isFullScreen) NavigationSuiteType.None
         else NavigationSuiteScaffoldDefaults.navigationSuiteType(currentWindowAdaptiveInfoV2()),
@@ -79,7 +76,7 @@ fun MainScreen(servers: Servers, alerts: Alerts, navigator: Navigator, appearanc
     ) {
         Column {
             val isCovered = Notices(servers, open, isFullScreen = navigator.current.isFullScreen) {
-                openServer(it)
+                servers.open(it)
                 navigator.showNotifications()
             }
             val top = WindowInsets.safeDrawing.only(WindowInsetsSides.Top)
@@ -88,7 +85,7 @@ fun MainScreen(servers: Servers, alerts: Alerts, navigator: Navigator, appearanc
                 key(open.id) {
                     NavDisplay(navigator.behind, onBack = navigator::back) { screen ->
                         NavEntry(screen, contentKey = screen.address) {
-                            Destination(screen, servers, open, pictures, alerts, navigator, ::openServer, appearance, onAppearance)
+                            Destination(screen, servers, open, pictures, alerts, navigator, servers::open, appearance, onAppearance)
                         }
                     }
                 }

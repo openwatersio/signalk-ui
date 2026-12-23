@@ -11,6 +11,7 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 
 /** Answers as signalk-server does with security on, for one boat. */
@@ -22,6 +23,10 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
     var token = "good"
     var requestAnswer = """{"state":"PENDING"}"""
     var requestStatus = 200
+    var level = "admin"
+    var own = "{}"
+    /** What stands in for the server on some of its paths, such as a page from something on the way. */
+    val instead = ConcurrentHashMap<String, () -> MockResponse>()
 
     /** Every request that carried a sign-in, or asked for one. */
     val secrets = CopyOnWriteArrayList<String>()
@@ -37,13 +42,14 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
         server.start(port)
     }
 
-    private fun json(body: String, status: Int = 200) = MockResponse(status, headersOf("Content-Type", "application/json"), body)
+    fun json(body: String, status: Int = 200) = MockResponse(status, headersOf("Content-Type", "application/json"), body)
 
     private fun answer(request: RecordedRequest): MockResponse {
         asked += request.url.encodedPath
         val bearer = request.headers["Authorization"]?.removePrefix("Bearer ")
         if (bearer != null) secrets += "token ${request.url.encodedPath}"
         val isIn = !isLocked || bearer == token
+        instead[request.url.encodedPath]?.let { return it() }
         return when (val path = request.url.encodedPath) {
             "/signalk" -> json("""{"endpoints":{"v1":{}}}""")
             "/signalk/v1/stream" ->
@@ -59,7 +65,7 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
             "/skServer/loginStatus" -> json(
                 when {
                     !isLocked -> """{"status":"notLoggedIn","authenticationRequired":false}"""
-                    isIn -> """{"status":"loggedIn","authenticationRequired":true,"userLevel":"admin","username":"skipper"}"""
+                    isIn -> """{"status":"loggedIn","authenticationRequired":true,"userLevel":"$level","username":"skipper"}"""
                     else -> """{"status":"notLoggedIn","authenticationRequired":true,"allowDeviceAccessRequests":true}"""
                 },
             )
@@ -74,7 +80,7 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
                 !isIn -> json("Unauthorized", 401)
                 path == "/skServer/webapps" -> json("""[{"name":"kip","keywords":["signalk-webapp"]},{"name":"dock","keywords":["signalk-webapp"]}]""")
                 path.startsWith("/signalk/v1/applicationData/global") -> json("""{"home":{"pages":[{"items":[{"type":"app","id":"kip"}]}]}}""")
-                path.startsWith("/signalk/v1/applicationData") -> json("{}")
+                path.startsWith("/signalk/v1/applicationData") -> json(own)
                 path.endsWith("/self/name") -> json("\"Aurora\"")
                 path.endsWith("/environment/mode/value") -> json("\"night\"")
                 path.endsWith("/vessels/self") -> json("""{"navigation":{"speedOverGround":{"value":2,"${'$'}source":"gps","meta":{"units":"m/s"}}}}""")

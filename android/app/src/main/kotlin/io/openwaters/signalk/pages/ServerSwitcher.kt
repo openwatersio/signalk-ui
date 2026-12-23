@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItemDefaults
@@ -30,14 +31,14 @@ fun ServerSwitcher(servers: Servers, open: Session, onServer: (Session) -> Unit,
     val all by servers.all.collectAsStateWithLifecycle()
     ModalBottomSheet(onClose, containerColor = MaterialTheme.colorScheme.background) {
         Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            Modifier.selectableGroup().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         ) {
             all.forEachIndexed { index, session ->
                 val saved by session.saved.collectAsStateWithLifecycle()
                 Row(
                     saved.name, index, all.size, { onClose(); onServer(session) }, line = { ServerStatus(session) },
-                    leading = { RadioButton(session == open, onClick = null) },
+                    leading = { RadioButton(session == open, onClick = null) }, isSelected = session == open,
                 )
             }
             TextButton({ onClose(); onServers() }, Modifier.padding(top = 8.dp)) { Text("Edit servers") }

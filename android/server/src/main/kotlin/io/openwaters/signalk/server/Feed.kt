@@ -48,6 +48,13 @@ internal class Feed {
         since = mutableListOf()
     }
 
+    /** Without a tree to come, there is nothing to keep every change for. */
+    fun stopLoading() {
+        since = null
+    }
+
+    val isLoading get() = since != null
+
     /** Starts over from the server's whole tree, then makes the changes that came meanwhile again. */
     fun load(tree: JsonElement, now: Long) {
         // The tree's own display units can be those of whoever asked the server first.

@@ -19,6 +19,7 @@ import io.openwaters.signalk.Row
 import io.openwaters.signalk.core.BoatData
 import io.openwaters.signalk.core.Item
 import io.openwaters.signalk.group
+import io.openwaters.signalk.rememberNow
 import io.openwaters.signalk.server.Session
 import io.openwaters.signalk.steady
 
@@ -43,7 +44,11 @@ private fun iconOf(group: String) = when (group) {
 @Composable
 fun DataPage(session: Session, path: String, onBack: (() -> Unit)?, onOpen: (String) -> Unit) {
     val state by session.data.collectAsStateWithLifecycle()
+    val now by rememberNow()
     val data = state.data
+    val notifications = session.state.collectAsStateWithLifecycle().value.notifications.ordered.filter { path.isNotEmpty() && it.subject == path }
+    // One can be about nothing the boat reports, such as a man overboard, and can't wait for the rest.
+    if (data.items.isEmpty() && notifications.isNotEmpty()) return ValuePage(session, path, null, onBack)
     if (data.items.isEmpty()) {
         val error = state.error
         return Page({ Text(BoatData.levelName(path)) }, onBack) { inside ->
@@ -60,6 +65,7 @@ fun DataPage(session: Session, path: String, onBack: (() -> Unit)?, onOpen: (Str
     if (path.isNotEmpty() && level.levels.isEmpty() && level.values.isEmpty()) return ValuePage(session, path, level.own, onBack)
     val values = listOfNotNull(level.own) + level.values
     ListPage(BoatData.levelName(path), onBack) {
+        about(notifications) { now }
         group(level.levels, key = { "level $it" }) { below, index ->
             Row(BoatData.levelName(below), index, level.levels.size, { onOpen(below) }, icon = if (path.isEmpty()) iconOf(below) else null)
         }

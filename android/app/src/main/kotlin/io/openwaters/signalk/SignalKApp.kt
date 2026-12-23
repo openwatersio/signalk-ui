@@ -11,10 +11,12 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import io.openwaters.signalk.alerts.Alerts
-import io.openwaters.signalk.pages.signOutWebApps
+import io.openwaters.signalk.pages.clearWebApps
+import io.openwaters.signalk.pages.deleteRemovedWebApps
 import io.openwaters.signalk.pages.withholdSignIns
 import io.openwaters.signalk.server.Clients
 import io.openwaters.signalk.server.Servers
+import io.openwaters.signalk.server.SignOut
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,10 +35,14 @@ class SignalKApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        deleteRemovedWebApps(this)
         servers = Servers(DeviceStore(this), Clients(), CoroutineScope(SupervisorJob() + Dispatchers.Default))
         // Every boat's, since the server can refuse one that isn't open.
         CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
-            servers.all.collectLatest { all -> all.map { session -> session.signOuts.map { session } }.merge().collect { signOutWebApps(this@SignalKApp, it) } }
+            servers.all.collectLatest { all ->
+                all.map { session -> session.signOuts.map { session to it } }.merge()
+                    .collect { (session, how) -> clearWebApps(this@SignalKApp, session, andSaved = how == SignOut.CHOSEN) }
+            }
         }
         alerts = Alerts(this, onChange = ::run)
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
@@ -53,6 +59,8 @@ class SignalKApp : Application() {
             }
         })
         followNetwork(getSystemService(ConnectivityManager::class.java))
+        // Android brings the alarm service back after it ended the app, and nothing else comes to the front then.
+        run()
     }
 
     /**
@@ -61,28 +69,26 @@ class SignalKApp : Application() {
      */
     private fun followNetwork(manager: ConnectivityManager) {
         val networks = Networks<Network>()
+        val main = Handler(Looper.getMainLooper())
         var last: Network? = null
 
         fun follow() {
             val network = networks.best
             if (network == last) return
-            val isFirst = last == null
             // Losing one leaves the app tied to it, so whatever comes next counts as a change.
             if (network != null) last = network
-            if (isFirst) {
-                manager.bindProcessToNetwork(network)
-                return
-            }
             servers.leave()
             withholdSignIns(servers.all.value) {
                 // An even newer one has its own turn.
                 if (network != null && network != last) return@withholdSignIns
-                if (network != null) manager.bindProcessToNetwork(network)
-                servers.reconnect()
+                // It can be gone again already, and the app is still tied to the one before.
+                if (network != null && !manager.bindProcessToNetwork(network)) {
+                    last = null
+                    main.postDelayed(::follow, BIND_AGAIN_MS)
+                } else servers.reconnect()
             }
         }
 
-        val main = Handler(Looper.getMainLooper())
         manager.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
             override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
                 networks.usual = network
@@ -114,5 +120,9 @@ class SignalKApp : Application() {
 
     private fun run() {
         servers.isRunning = isInFront || alerts.isOn
+    }
+
+    private companion object {
+        const val BIND_AGAIN_MS = 1000L
     }
 }

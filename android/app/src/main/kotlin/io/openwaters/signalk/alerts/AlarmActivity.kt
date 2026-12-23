@@ -1,7 +1,6 @@
 package io.openwaters.signalk.alerts
 
 import android.app.KeyguardManager
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -10,12 +9,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -55,13 +57,22 @@ class AlarmActivity : ComponentActivity() {
             SignalKTheme(Look.NIGHT) {
                 Surface(Modifier.fillMaxSize()) {
                     Column(
-                        Modifier.safeDrawingPadding().padding(32.dp),
+                        Modifier.safeDrawingPadding().padding(horizontal = 32.dp, vertical = 16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(painterResource(R.drawable.ic_emergency), null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.error)
-                        Text(intent.getStringExtra(TITLE).orEmpty(), style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
-                        Text(intent.getStringExtra(TEXT).orEmpty(), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+                        // Only the words scroll, so what stops the sound is always in reach.
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            Column(
+                                Modifier.verticalScroll(rememberScrollState()),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(16.dp),
+                            ) {
+                                Icon(painterResource(R.drawable.ic_emergency), null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.error)
+                                Text(intent.getStringExtra(TITLE).orEmpty(), style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
+                                Text(intent.getStringExtra(TEXT).orEmpty(), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+                            }
+                        }
                         Button(::open, Modifier.fillMaxWidth()) { Text("Open") }
                         TextButton(::quiet, Modifier.fillMaxWidth()) { Text("Stop the sound here") }
                     }
@@ -85,7 +96,7 @@ class AlarmActivity : ComponentActivity() {
 
     /** Only this phone goes quiet. The boat's alarm goes on until someone answers it. */
     private fun quiet() {
-        getSystemService<NotificationManager>()?.cancel(intent.getStringExtra(TAG), 1)
+        startService(AlertService.stopping(this, intent.getStringExtra(TAG).orEmpty()))
         finish()
     }
 

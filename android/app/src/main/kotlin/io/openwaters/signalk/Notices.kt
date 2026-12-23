@@ -40,7 +40,7 @@ import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * What stands above every page: an alarm on another boat, and a connection that is gone.
+ * What stands above every page: an alarm the main menu can't show, and a connection that is gone.
  *
  * @return whether anything does, and so takes the place of the space behind the clock.
  */
@@ -48,7 +48,8 @@ import kotlin.time.Duration.Companion.seconds
 @Suppress("ComposableNaming") // It draws, and says whether it did.
 fun Notices(servers: Servers, open: Session, isFullScreen: Boolean, onAlarm: (Session) -> Unit): Boolean {
     val sessions by servers.all.collectAsStateWithLifecycle()
-    val alarms = sessions.filter { it != open }.mapNotNull { session ->
+    // The open boat's count is on the main menu, which a web app covers.
+    val alarms = sessions.filter { it != open || isFullScreen }.mapNotNull { session ->
         val state by session.state.collectAsStateWithLifecycle()
         val saved by session.saved.collectAsStateWithLifecycle()
         state.notifications.mostUrgent?.takeIf { it.level >= UrgentLevel.ALARM }?.let { Triple(session, saved.name, it) }

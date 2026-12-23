@@ -921,6 +921,228 @@
           "value": 3
         }
       }
+    },
+    {
+      "name": "doesn’t count the reading it already has as heard again",
+      "tree": {
+        "navigation": {
+          "speedOverGround": {
+            "value": 2,
+            "$source": "gps",
+            "timestamp": "2026-06-01T12:00:00Z"
+          }
+        }
+      },
+      "steps": [
+        {
+          "now": 9000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "gps",
+                "timestamp": "2026-06-01T12:00:00Z",
+                "values": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": 2
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "navigation.speedOverGround": {
+          "value": 2,
+          "heardAt": null,
+          "values": {
+            "gps": {
+              "heardAt": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "counts another value with the same time, and the same value with another",
+      "tree": {
+        "navigation": {
+          "speedOverGround": {
+            "value": 2,
+            "$source": "gps",
+            "timestamp": "2026-06-01T12:00:00Z"
+          }
+        }
+      },
+      "steps": [
+        {
+          "now": 9000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "gps",
+                "timestamp": "2026-06-01T12:00:00Z",
+                "values": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": 3
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "now": 9500,
+          "delta": {
+            "updates": [
+              {
+                "$source": "gps",
+                "timestamp": "2001-01-01T00:00:00Z",
+                "values": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": 3
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "navigation.speedOverGround": {
+          "value": 3,
+          "heardAt": 9500,
+          "values": {
+            "gps": {
+              "heardAt": 9500
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "keeps when a value that timed out was last read",
+      "tree": {},
+      "steps": [
+        {
+          "now": 9000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "gps",
+                "timestamp": "2026-06-01T12:15:00Z",
+                "values": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": null,
+                    "state": {
+                      "timedOut": true,
+                      "lastValue": {
+                        "timestamp": "2026-06-01T12:00:00Z",
+                        "value": 2
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "navigation.speedOverGround": {
+          "value": null,
+          "timedOut": true,
+          "heardAt": null,
+          "lastTimestamp": "2026-06-01T12:00:00Z",
+          "values": {
+            "gps": {
+              "timedOut": true,
+              "lastTimestamp": "2026-06-01T12:00:00Z"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "reads a timeout for each source in the tree, and forgets it when one is heard again",
+      "tree": {
+        "navigation": {
+          "speedOverGround": {
+            "value": null,
+            "$source": "gps",
+            "timestamp": "2026-06-01T12:00:00Z",
+            "state": {
+              "timedOut": true,
+              "lastValue": {
+                "timestamp": "2026-06-01T11:00:00Z"
+              }
+            },
+            "values": {
+              "gps": {
+                "value": null,
+                "timestamp": "2026-06-01T12:00:00Z",
+                "state": {
+                  "timedOut": true,
+                  "lastValue": {
+                    "timestamp": "2026-06-01T11:00:00Z"
+                  }
+                }
+              },
+              "plotter": {
+                "value": null,
+                "timestamp": "2026-06-01T12:00:00Z",
+                "state": {
+                  "timedOut": true,
+                  "lastValue": {
+                    "timestamp": "2026-06-01T10:00:00Z"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "now": 9000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "gps",
+                "timestamp": "2026-06-01T12:01:00Z",
+                "values": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": 4
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "navigation.speedOverGround": {
+          "value": 4,
+          "timedOut": false,
+          "lastTimestamp": null,
+          "heardAt": 9000,
+          "values": {
+            "gps": {
+              "timedOut": false,
+              "lastTimestamp": null
+            },
+            "plotter": {
+              "timedOut": true,
+              "lastTimestamp": "2026-06-01T10:00:00Z"
+            }
+          }
+        }
+      }
     }
   ],
   "names": [

@@ -42,7 +42,6 @@ class MainActivity : ComponentActivity() {
             val server by asked.collectAsStateWithLifecycle()
             LaunchedEffect(server) {
                 val session = app.servers.all.value.find { it.id == server } ?: return@LaunchedEffect
-                if (session != app.servers.open.value) navigator.startOver()
                 app.servers.open(session)
                 navigator.showNotifications()
                 asked.value = null

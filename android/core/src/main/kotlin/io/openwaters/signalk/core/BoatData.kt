@@ -24,6 +24,8 @@ data class Reading(
     val heardAt: Long? = null,
     /** The server stopped hearing it for longer than its timeout. */
     val isTimedOut: Boolean = false,
+    /** For one that timed out, the time of its last reading. Its [timestamp] is when the server gave up on it. */
+    val lastTimestamp: String? = null,
 )
 
 /** A piece of the boat's data, with every source that reports it. */
@@ -93,9 +95,14 @@ class BoatData private constructor(val items: Map<String, Item>) {
                 }
                 if (value.path.isEmpty() || identity.isNotEmpty()) continue
                 var item = items[value.path] ?: Item(value.path, Reading(value.value), meta = meta[value.path])
-                // A timeout isn't a reading, so it doesn't count as hearing from the source.
-                fun readAfter(last: Reading?) =
-                    Reading(value.value, update.timestamp, if (value.isTimedOut) last?.heardAt else now, value.isTimedOut)
+                fun readAfter(last: Reading?): Reading {
+                    // The server sends what it has when asked to follow it, which can be the hour-old reading already here.
+                    val isSame = last != null && update.timestamp != null && last.timestamp == update.timestamp && last.value == value.value
+                    // A timeout isn't a reading either, so neither counts as hearing from the source.
+                    return Reading(
+                        value.value, update.timestamp, if (value.isTimedOut || isSame) last?.heardAt else now, value.isTimedOut, value.lastTimestamp,
+                    )
+                }
                 val isInUse = item.source == null || item.source == source || newestWins && !value.isTimedOut
                 if (isInUse) item = item.copy(reading = readAfter(item.reading), source = source ?: item.source)
                 if (source != null) item = item.copy(values = item.values + (source to readAfter(item.values[source])))
@@ -177,8 +184,10 @@ class BoatData private constructor(val items: Map<String, Item>) {
 
         private fun itemFrom(path: String, node: JsonObject): Item {
             val source = node["\$source"].string
-            val reading = Reading(node["value"] ?: JsonNull, node["timestamp"].string, isTimedOut = isTimedOut(node))
-            val values = node["values"].fields.mapValues { Reading(it.value["value"] ?: JsonNull, it.value["timestamp"].string) }
+            val reading = Reading(node["value"] ?: JsonNull, node["timestamp"].string, isTimedOut = isTimedOut(node), lastTimestamp = lastTimestamp(node))
+            val values = node["values"].fields.mapValues {
+                Reading(it.value["value"] ?: JsonNull, it.value["timestamp"].string, isTimedOut = isTimedOut(it.value), lastTimestamp = lastTimestamp(it.value))
+            }
             return Item(
                 path, reading, source, (node["meta"] as? JsonObject)?.let(::Meta),
                 if (source == null || source in values) values else values + (source to reading),

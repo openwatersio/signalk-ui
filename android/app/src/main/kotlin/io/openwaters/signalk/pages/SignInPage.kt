@@ -41,6 +41,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.openwaters.signalk.Message
 import io.openwaters.signalk.Page
@@ -96,7 +97,8 @@ private fun SignInForm(session: Session, onBack: (() -> Unit)?, modifier: Modifi
         }
     }
     val canSend = !isBusy && user.isNotBlank() && password.text.isNotEmpty() && state.url != null
-    val signIn = { if (canSend) run { session.signIn(user.trim(), password.text.toString()) } }
+    val url = state.url
+    val signIn = { if (canSend && url != null) run { session.signIn(url, user.trim(), password.text.toString()) } }
     Column(
         modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)
             .wrapContentWidth().widthIn(max = 480.dp),
@@ -109,7 +111,8 @@ private fun SignInForm(session: Session, onBack: (() -> Unit)?, modifier: Modifi
         )
         OutlinedSecureTextField(
             password, Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
-            label = { Text("Password") }, isError = error != null, supportingText = error?.let { { Text(it) } },
+            label = { Text("Password") }, isError = error != null,
+            supportingText = { Text(error ?: url?.toUri()?.host?.let { "Your password goes to $it." }.orEmpty()) },
             textObfuscationMode = if (isShown) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
             trailingIcon = {
                 IconButton({ isShown = !isShown }) {

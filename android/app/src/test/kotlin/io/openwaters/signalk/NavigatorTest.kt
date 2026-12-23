@@ -38,6 +38,19 @@ class NavigatorTest {
         assertEquals(Screen.Home, inData.current)
     }
 
+    @Test fun anotherBoatStartsOver() {
+        val kept = with(Navigator.Saver) { SaverScope { true }.save(inData.apply { show("aurora") }) }
+        val restored = Navigator.Saver.restore(kept!!)!!
+        restored.show("aurora")
+        assertEquals(Screen.Data("navigation.speedOverGround"), restored.current)
+        restored.go(Place.ACCOUNT)
+        restored.open(Screen.Servers)
+        restored.show("wren")
+        assertEquals(Screen.Account, restored.current)
+        restored.go(Place.DATA)
+        assertEquals(Screen.Data(""), restored.current)
+    }
+
     @Test fun comesBackAsItWas() {
         inData.go(Place.HOME)
         inData.open(Screen.App("@signalk/freeboard-sk"))

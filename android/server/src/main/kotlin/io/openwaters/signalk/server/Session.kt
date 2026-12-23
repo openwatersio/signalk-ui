@@ -17,17 +17,21 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
@@ -74,7 +78,16 @@ data class SessionState(
     /** What decides the colors when the boat chooses them. Missing until the boat has been asked. */
     val conditions: Conditions? = null,
     val notifications: BoatNotifications = BoatNotifications(),
-)
+) {
+    /** The boat shows nothing until someone does something about it. A connection that is only lost comes back by itself. */
+    val isClosed get() = trouble != null || connection == Connection.LOCKED
+
+    /** Still what it was, except that nobody is known to be at the address. */
+    internal val away get() = copy(connection = if (connection == Connection.OPEN) Connection.CONNECTING else connection, url = null)
+}
+
+/** How a sign-in ended. */
+enum class SignOut { CHOSEN, REFUSED }
 
 /** Your own boat's data, while something reads it. */
 data class DataState(val data: BoatData = BoatData(), val isLoading: Boolean = true, val error: String? = null)
@@ -119,7 +132,9 @@ class Session(
     private var stream: Stream? = null
     /** Ends with the connection, and takes its requests along: the next boat at the address can be another one. */
     private var listening: CoroutineScope? = null
-    private var feed = Feed()
+    internal var feed = Feed()
+        private set
+    private var loading: Job? = null
     private var followsConditions = false
     private var followsData = false
     private var isDataWanted = false
@@ -128,14 +143,12 @@ class Session(
     private var heard = BoatNotifications()
     private var hasHeardAll = false
 
-    /** Each time a sign-in ends, because someone signed out or the server refused it. */
-    val signOuts: Flow<Unit> = flow {
-        var wasIn = false
-        _saved.collect {
-            if (wasIn && it.token == null) emit(Unit)
-            wasIn = it.token != null
-        }
-    }
+    private val _signOuts = MutableSharedFlow<SignOut>(extraBufferCapacity = 8)
+    /** Each time a sign-in ends. */
+    val signOuts: Flow<SignOut> = _signOuts.asSharedFlow()
+
+    /** Each time nothing of the boat may stay on the screen: its sign-in ended, or it shows nothing until someone acts. */
+    val closings: Flow<Unit> = merge(signOuts.map {}, state.map { it.isClosed }.distinctUntilChanged().filter { it }.map {})
 
     /** Connects, and stays connected until [stop]. */
     @Synchronized fun start() {
@@ -161,14 +174,14 @@ class Session(
     /** Stops using the address in use, from this moment until [reconnect]. */
     @Synchronized fun leave() {
         running?.cancel()
-        _state.update { it.copy(url = null) }
+        _state.update { it.away }
     }
 
     /** Connects again, finding out anew who is at each address. */
     fun reconnect() = restartLater()
 
     private suspend fun restart() {
-        _state.update { it.copy(url = null) }
+        _state.update { it.away }
         running?.cancelAndJoin()
         if (isWanted) start()
     }
@@ -192,13 +205,14 @@ class Session(
                 Reached.AnotherBoat -> return lost(Trouble.AnotherBoat)
                 Reached.Nobody -> return lost(null)
             }
-            save { it.copy(addresses = listOf(url) + (it.addresses - url)) }
-            val login = http(url).ask("/skServer/loginStatus")
-            var access = Access.of(login)
+            save { it.reachedAt(url, tried = saved.addresses) }
+            val login = http(url).loginStatus()
+            val access = Access.of(login)
             if (saved.tokenFor(url) != null && access.canSignIn) {
-                save { it.copy(token = null, user = null, signedInAt = emptySet()) }
+                save { it.copy(signIns = it.signIns - url) }
                 _state.update { it.copy(wasSignedOut = true) }
                 forget()
+                _signOuts.tryEmit(SignOut.REFUSED)
             }
             _state.update {
                 it.copy(
@@ -213,6 +227,10 @@ class Session(
         }
         lost(null)
     }
+
+    /** Something on the way can answer in the server's place, and that says nothing about the sign-in. */
+    private suspend fun Http.loginStatus() =
+        ask("/skServer/loginStatus").also { if (it["status"].string == null) throw IOException(UNREACHABLE) }
 
     private fun lost(trouble: Trouble?) = _state.update { it.copy(connection = Connection.LOST, trouble = trouble, url = null) }
 
@@ -333,6 +351,7 @@ class Session(
             subscribe(stream, "*")
             loadData()
         } else {
+            stopLoading()
             // The only unsubscribe the server accepts. It ends every subscription, so the others start again.
             stream.send(request("*", "unsubscribe", JsonObject(mapOf("path" to JsonPrimitive("*")))))
             if (followsConditions) subscribe(stream, *Conditions.PATHS.toTypedArray())
@@ -342,16 +361,24 @@ class Session(
 
     private fun loadData() {
         val url = state.value.url ?: return
+        // An older answer that comes later would take the place of a newer one.
+        loading?.cancel()
         feed.startLoading()
-        listening?.launch {
+        loading = listening?.launch {
             try {
                 val tree = http(url).ask(SELF_API)
                 feed.load(tree, System.currentTimeMillis())
                 _data.value = DataState(feed.data, isLoading = false)
             } catch (error: IOException) {
+                feed.stopLoading()
                 _data.update { it.copy(isLoading = false, error = wordsFor(error)) }
             }
         }
+    }
+
+    private fun stopLoading() {
+        loading?.cancel()
+        feed.stopLoading()
     }
 
     /** Reads the boat's data again, such as after it couldn't be read. */
@@ -369,10 +396,13 @@ class Session(
         try {
             coroutineScope {
                 val installed = async { BoatApp.from(http.ask("/skServer/webapps")) }
-                // The server keeps none with security off, and a person's own needs a person.
+                // The server keeps none with security off, and only someone who may write has one of their own.
                 val isSecure = login["authenticationRequired"].bool == true
-                val boat = async { if (isSecure) arrangement(http, "global") else null }
-                val own = async { if (isSecure && login["status"].string == "loggedIn") arrangement(http, "user") else null }
+                val boat = async {
+                    // Without it, there is still every app to open.
+                    try { if (isSecure) arrangement(http, "global") else null } catch (_: IOException) { null }
+                }
+                val own = async { if (isSecure && Access.of(login).canWrite) arrangement(http, "user") else null }
                 _home.value = HomeState(installed.await(), BoatApp.shown(installed.await(), own.await(), boat.await()), isLoading = false)
             }
         } catch (error: IOException) {
@@ -385,28 +415,35 @@ class Session(
     /** Reads Home again. */
     suspend fun reloadHome() = withContext(line) {
         val url = state.value.url ?: return@withContext
-        val http = http(url)
-        try {
-            loadHome(http, http.ask("/skServer/loginStatus"))
-        } catch (error: IOException) {
-            _home.update { it.copy(isLoading = false, error = wordsFor(error)) }
-        }
+        // It ends with the connection, so what the last person could see doesn't come after they signed out.
+        listening?.launch {
+            val http = http(url)
+            try {
+                loadHome(http, http.loginStatus())
+            } catch (error: IOException) {
+                _home.update { it.copy(isLoading = false, error = wordsFor(error)) }
+            }
+        }?.join()
     }
 
     // Signing in
 
     /** Makes sure the boat at the address in use is still this one, right before sending something secret. */
-    private suspend fun verified(): Http {
-        val url = state.value.url ?: throw IOException(UNREACHABLE)
+    private suspend fun verified(url: String): Http {
+        if (state.value.url != url) throw IOException(UNREACHABLE)
         val reached = clients.identify(url, saved.value.certificates[url])
         if (reached is Reached.Boat && reached.self == saved.value.self) return http(url, token = null)
         restart()
         throw IOException(UNREACHABLE)
     }
 
-    /** Throws the server's refusal, or an [IOException] with what went wrong. */
-    suspend fun signIn(user: String, password: String) = withContext(line) {
-        val http = verified()
+    /**
+     * Throws the server's refusal, or an [IOException] with what went wrong.
+     *
+     * @param url the address the person was told their password goes to. It goes nowhere else.
+     */
+    suspend fun signIn(url: String, user: String, password: String) = withContext(line) {
+        val http = verified(url)
         val answer = http.ask(
             "/signalk/v1/auth/login",
             JsonObject(mapOf("username" to JsonPrimitive(user), "password" to JsonPrimitive(password), "rememberMe" to JsonPrimitive(true))),
@@ -414,8 +451,8 @@ class Session(
         signedIn(answer["token"].string ?: throw IOException("Signal K didn’t answer the sign-in."), user, http.url)
     }
 
-    private suspend fun signedIn(token: String, user: String?, url: String) {
-        save { it.copy(token = token, user = user, signedInAt = it.signedInAt + url, request = null) }
+    private fun signedIn(token: String, user: String, url: String) {
+        save { it.copy(signIns = it.signIns + (url to SignIn(token, user)), request = null) }
         startOver()
     }
 
@@ -428,6 +465,7 @@ class Session(
 
     /** What the last person could see isn't for the next one. */
     private fun forget() {
+        listening?.cancel()
         feed = Feed()
         _data.value = DataState()
         _home.value = HomeState()
@@ -440,14 +478,15 @@ class Session(
     }
 
     suspend fun signOut() = withContext(line) {
-        save { it.copy(token = null, user = null, signedInAt = emptySet(), request = null) }
+        save { it.copy(signIns = emptyMap(), request = null) }
         startOver()
+        _signOuts.tryEmit(SignOut.CHOSEN)
     }
 
     /** Asks an admin to let this device in. */
     suspend fun askForAccess(description: String) = withContext(line) {
         val clientId = UUID.randomUUID().toString()
-        val http = verified()
+        val http = verified(state.value.url ?: throw IOException(UNREACHABLE))
         val answer = http.ask(
             "/signalk/v1/access/requests",
             JsonObject(mapOf("clientId" to clientId, "description" to description, "permissions" to "readwrite").mapValues { JsonPrimitive(it.value) }),
@@ -473,7 +512,8 @@ class Session(
                         refuse(Refusal.TURNED_DOWN)
                     }
                 } catch (error: ServerError) {
-                    if (error.status == 404) refuse(Refusal.LOST)
+                    // Signal K 2.38 answers 500 for one it no longer has.
+                    if (error.status == 404 || error.status == 500 && "not found" in error.message.orEmpty()) refuse(Refusal.LOST)
                 } catch (_: IOException) {
                     // It is asked again soon.
                 }
@@ -491,12 +531,16 @@ class Session(
 
     /** Trusts the certificate at an address from now on. */
     fun trust(certificate: Trouble.Certificate) {
-        save { it.copy(certificates = it.certificates + (certificate.url to certificate.sha256)) }
-        restartLater()
+        change { it.trusting(certificate.url, certificate.sha256) }
     }
 
-    fun addAddress(url: String, certificate: String?) {
-        save { it.with(url, certificate) }
+    fun addAddress(url: String, certificate: String?) = change { it.with(url, certificate) }
+
+    /** What its web apps fetched with a sign-in goes along with the sign-in. */
+    private fun change(how: (SavedServer) -> SavedServer) {
+        val before = _saved.value.signIns.keys
+        save(how)
+        if (!_saved.value.signIns.keys.containsAll(before)) _signOuts.tryEmit(SignOut.REFUSED)
         restartLater()
     }
 

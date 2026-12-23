@@ -24,7 +24,7 @@ fun WhileClosed(session: Session, title: @Composable () -> Unit, content: @Compo
 }
 
 @Composable
-fun TroubleMessage(session: Session, trouble: Trouble, modifier: Modifier) {
+private fun TroubleMessage(session: Session, trouble: Trouble, modifier: Modifier) {
     val saved by session.saved.collectAsStateWithLifecycle()
     when (trouble) {
         Trouble.AnotherBoat -> Message("This isn’t ${saved.name}", ANOTHER_BOAT, modifier)
@@ -39,4 +39,5 @@ fun TroubleMessage(session: Session, trouble: Trouble, modifier: Modifier) {
 const val ANOTHER_BOAT = "Another boat answered at this address, so your sign-in wasn’t sent."
 const val NEW_CERTIFICATE = "This server made its own certificate, so nobody else vouches for it. If you trust this network, the app remembers " +
     "the certificate and refuses any other."
-const val CHANGED_CERTIFICATE = "It may have been renewed, or this may be another server. Your sign-in wasn’t sent."
+const val CHANGED_CERTIFICATE = "It may have been renewed, or this may be another server. Your sign-in wasn’t sent, " +
+    "and if you trust this one you sign in to it again."

@@ -3,10 +3,9 @@ package io.openwaters.signalk
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
-import android.util.Base64
-import android.util.Log
 import androidx.core.content.edit
 import io.openwaters.signalk.core.array
+import io.openwaters.signalk.core.fields
 import io.openwaters.signalk.core.get
 import io.openwaters.signalk.core.string
 import io.openwaters.signalk.server.SavedServer
@@ -14,8 +13,10 @@ import io.openwaters.signalk.server.ServerStore
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
-import java.security.GeneralSecurityException
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import java.security.KeyStore
+import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -28,7 +29,7 @@ class DeviceStore(context: Context) : ServerStore {
 
     override fun load(): List<SavedServer> = try {
         Json.parseToJsonElement(servers.getString("all", "[]")!!).array.mapNotNull { json ->
-            SavedServer.from(json, json["id"].string?.let { tokens.getString(it, null) }?.let(::decrypt))
+            SavedServer.from(json, json["id"].string?.let { tokens.getString(it, null) }?.let(vault::open).orEmpty())
         }
     } catch (_: SerializationException) {
         emptyList()
@@ -38,7 +39,8 @@ class DeviceStore(context: Context) : ServerStore {
         this.servers.edit { putString("all", JsonArray(servers.map { it.json }).toString()) }
         tokens.edit {
             clear()
-            for (server in servers) server.token?.let { putString(server.id, encrypt(it)) }
+            for (server in servers) if (server.signIns.isNotEmpty())
+                vault.seal(server.signIns.mapValues { it.value.token })?.let { putString(server.id, it) }
         }
     }
 
@@ -46,35 +48,42 @@ class DeviceStore(context: Context) : ServerStore {
         get() = servers.getString("open", null)
         set(value) = servers.edit { putString("open", value) }
 
-    private val key: SecretKey
-        get() {
-            val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
-            return store.getKey(ALIAS, null) as? SecretKey ?: KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE).apply {
-                init(
-                    KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-                        .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build(),
-                )
-            }.generateKey()
-        }
-
-    private fun encrypt(token: String): String {
-        val cipher = Cipher.getInstance(CIPHER).apply { init(Cipher.ENCRYPT_MODE, key) }
-        return listOf(cipher.iv, cipher.doFinal(token.toByteArray())).joinToString(" ") { Base64.encodeToString(it, Base64.NO_WRAP) }
-    }
-
-    /** Nothing comes back when the key is gone, and then the boat asks to sign in again. */
-    private fun decrypt(kept: String): String? = try {
-        val (iv, sealed) = kept.split(' ').map { Base64.decode(it, Base64.NO_WRAP) }
-        val cipher = Cipher.getInstance(CIPHER).apply { init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv)) }
-        String(cipher.doFinal(sealed))
-    } catch (error: GeneralSecurityException) {
-        Log.w("Servers", "Couldn't read a saved sign-in", error)
-        null
+    private val vault = Vault {
+        val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
+        store.getKey(ALIAS, null) as? SecretKey ?: KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE).apply {
+            init(
+                KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build(),
+            )
+        }.generateKey()
     }
 
     private companion object {
         const val KEYSTORE = "AndroidKeyStore"
         const val ALIAS = "sign-ins"
+    }
+}
+
+/**
+ * Turns one boat's tokens, by address, into text only this device can read.
+ *
+ * What it can't read or write counts as no sign-in, and then the boat asks to sign in again. Phones fail at this in many
+ * ways, with exceptions of their own, and none of them is worth losing every boat for.
+ */
+class Vault(private val key: () -> SecretKey) {
+    fun seal(tokens: Map<String, String>): String? = runCatching {
+        val cipher = Cipher.getInstance(CIPHER).apply { init(Cipher.ENCRYPT_MODE, key()) }
+        val sealed = cipher.doFinal(JsonObject(tokens.mapValues { JsonPrimitive(it.value) }).toString().toByteArray())
+        listOf(cipher.iv, sealed).joinToString(" ") { Base64.getEncoder().encodeToString(it) }
+    }.getOrNull()
+
+    fun open(kept: String): Map<String, String> = runCatching {
+        val (iv, sealed) = kept.split(' ').map { Base64.getDecoder().decode(it) }
+        val cipher = Cipher.getInstance(CIPHER).apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, iv)) }
+        Json.parseToJsonElement(String(cipher.doFinal(sealed))).fields.mapNotNull { (url, token) -> token.string?.let { url to it } }.toMap()
+    }.getOrDefault(emptyMap())
+
+    private companion object {
         const val CIPHER = "AES/GCM/NoPadding"
     }
 }

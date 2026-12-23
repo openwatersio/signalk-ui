@@ -221,6 +221,70 @@
       "name": "has none before anything is installed",
       "webapps": [],
       "expected": []
+    },
+    {
+      "name": "keeps a dot that starts an icon’s own name",
+      "webapps": [
+        {
+          "name": "a",
+          "signalk": {
+            "appIcon": ".logo.png"
+          },
+          "keywords": ["signalk-webapp"]
+        },
+        {
+          "name": "b",
+          "signalk": {
+            "appIcon": "./logo.png"
+          },
+          "keywords": ["signalk-webapp"]
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "name": "A",
+          "icon": "/a/.logo.png",
+          "open": "/a/"
+        },
+        {
+          "id": "b",
+          "name": "B",
+          "icon": "/b/logo.png",
+          "open": "/b/"
+        }
+      ]
+    },
+    {
+      "name": "keeps the server’s order for two with one name",
+      "webapps": [
+        {
+          "name": "z",
+          "signalk": {
+            "displayName": "Chart"
+          },
+          "keywords": ["signalk-webapp"]
+        },
+        {
+          "name": "a",
+          "signalk": {
+            "displayName": "Chart"
+          },
+          "keywords": ["signalk-webapp"]
+        }
+      ],
+      "expected": [
+        {
+          "id": "z",
+          "name": "Chart",
+          "open": "/z/"
+        },
+        {
+          "id": "a",
+          "name": "Chart",
+          "open": "/a/"
+        }
+      ]
     }
   ],
   "shown": [
@@ -421,6 +485,31 @@
         "pages": "all"
       },
       "expected": ["a"]
+    },
+    {
+      "name": "gives an ID to the first thing that has it, whatever its kind",
+      "installed": ["a", "b"],
+      "own": {
+        "pages": [
+          {
+            "items": [
+              {
+                "type": "widget",
+                "id": "a"
+              },
+              {
+                "type": "app",
+                "id": "a"
+              },
+              {
+                "type": "app",
+                "id": "b"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": ["b"]
     }
   ]
 }

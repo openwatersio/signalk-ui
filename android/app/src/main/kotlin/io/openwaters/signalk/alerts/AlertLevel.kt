@@ -9,7 +9,7 @@ import io.openwaters.signalk.core.BoatNotification
 import io.openwaters.signalk.core.UrgentLevel
 
 /** How loud an alert is, from least to most. Each is a channel, so Android's settings can change one alone. */
-enum class AlertLevel(val label: String, private val description: String, private val importance: Int, val isAlarm: Boolean = false) {
+enum class AlertLevel(val label: String, val description: String, private val importance: Int, val isAlarm: Boolean = false) {
     LISTED("Listed", "In the list, with no sound", NotificationManager.IMPORTANCE_LOW),
     SHOWN("Shown", "Warnings, with a soft sound", NotificationManager.IMPORTANCE_DEFAULT),
     ASKING("Asking", "Warnings that nobody answered", NotificationManager.IMPORTANCE_HIGH),

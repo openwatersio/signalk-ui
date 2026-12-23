@@ -73,15 +73,15 @@ fun AddServerPage(servers: Servers, onBack: (() -> Unit)?, onAdded: () -> Unit) 
         isBusy = true
         error = null
         scope.launch {
-            val certificates = servers.certificates + listOfNotNull(trusted)
-            when (val reached = servers.reach(urls, certificates)) {
+            when (val reached = servers.reach(urls, listOfNotNull(trusted).toMap())) {
                 is Reached.Boat -> {
-                    if (servers.add(reached, name ?: reached.url.toUri().host.orEmpty(), certificates[reached.url]) != null) onAdded()
+                    if (servers.add(reached, name ?: reached.url.toUri().host.orEmpty()) != null) onAdded()
                     else error = "${servers.known(reached)?.saved?.value?.name} uses https at this address. " +
                         "To use plain http instead, remove the boat and add it again."
                 }
-                is Reached.NewCertificate -> asking = Asking(reached.url, reached.sha256, isChanged = false, urls, name, tried)
-                is Reached.ChangedCertificate -> asking = Asking(reached.url, reached.sha256, isChanged = true, urls, name, tried)
+                is Reached.NewCertificate -> asking = Asking(reached.url, reached.sha256, urls, name, tried)
+                // It changed since someone agreed to it a moment ago.
+                is Reached.ChangedCertificate -> asking = Asking(reached.url, reached.sha256, urls, name, tried)
                 Reached.AnotherBoat, Reached.Nobody ->
                     error = "Can’t reach Signal K at $tried. Check that this device is on the boat’s network."
             }
@@ -95,8 +95,7 @@ fun AddServerPage(servers: Servers, onBack: (() -> Unit)?, onAdded: () -> Unit) 
             Address.Insecure -> error = "Use https for an address on the internet, so nobody on the way can read your sign-in."
             is Address.Candidates -> {
                 val connect = { connect(address.urls, name = null, tried = text.trim()) }
-                // Only a server on this network needs it, and those are the ones that can be reached without https.
-                if (address.urls.any { it.startsWith("http:") }) network.ask(connect) else connect()
+                if (address.urls.any(Address::isNearby)) network.ask(connect) else connect()
             }
         }
     }
@@ -123,8 +122,8 @@ fun AddServerPage(servers: Servers, onBack: (() -> Unit)?, onAdded: () -> Unit) 
     asking?.let { question ->
         AlertDialog(
             onDismissRequest = { asking = null },
-            title = { Text(if (question.isChanged) "The certificate changed" else "Is this your boat?") },
-            text = { Text(if (question.isChanged) CHANGED_CERTIFICATE else NEW_CERTIFICATE) },
+            title = { Text("Is this your boat?") },
+            text = { Text(NEW_CERTIFICATE) },
             confirmButton = {
                 TextButton({
                     asking = null
@@ -137,7 +136,7 @@ fun AddServerPage(servers: Servers, onBack: (() -> Unit)?, onAdded: () -> Unit) 
 }
 
 private class Asking(
-    val url: String, val sha256: String, val isChanged: Boolean, val urls: List<String>, val name: String?, val tried: String,
+    val url: String, val sha256: String, val urls: List<String>, val name: String?, val tried: String,
 )
 
 private fun LazyListScope.nearby(onBoat: (NearbyBoat) -> Unit) = item {

@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -33,7 +35,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -135,6 +140,7 @@ fun Footer(text: String) = Text(
  * One row in a group.
  *
  * @param end what sits at its end, which moves under the title when the text is large.
+ * @param isSelected for one of several to choose from, whether it is the one chosen.
  */
 @Composable
 fun Row(
@@ -147,6 +153,7 @@ fun Row(
     leading: (@Composable () -> Unit)? = icon?.let { { RowIcon(it) } },
     end: (@Composable () -> Unit)? = null,
     stacks: Boolean = false,
+    isSelected: Boolean? = null,
 ) {
     val isStacked = end != null && (stacks || LocalDensity.current.fontScale >= LARGE_TEXT)
     val under: (@Composable () -> Unit)? = if (!isStacked) line else { { Column { end(); line?.invoke() } } }
@@ -156,7 +163,7 @@ fun Row(
     if (onClick == null) SegmentedListItem(
         shapes, colors = colors, leadingContent = leading, trailingContent = end.takeIf { !isStacked }, supportingContent = under, content = headline,
     ) else SegmentedListItem(
-        onClick, shapes, colors = colors, leadingContent = leading, trailingContent = end.takeIf { !isStacked }, supportingContent = under, content = headline,
+        onClick, shapes, if (isSelected == null) Modifier else Modifier.semantics { role = Role.RadioButton; selected = isSelected }, colors = colors, leadingContent = leading, trailingContent = end.takeIf { !isStacked }, supportingContent = under, content = headline,
     )
 }
 
@@ -175,7 +182,7 @@ val TextStyle.steady get() = copy(fontFeatureSettings = "tnum")
 /** What a page says when it has nothing else to show. */
 @Composable
 fun Message(title: String, text: String, modifier: Modifier = Modifier, actions: @Composable () -> Unit = {}) = Column(
-    modifier.fillMaxSize().padding(32.dp).wrapContentSize(Alignment.Center).widthIn(max = 420.dp),
+    modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp).wrapContentSize(Alignment.Center).widthIn(max = 420.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {

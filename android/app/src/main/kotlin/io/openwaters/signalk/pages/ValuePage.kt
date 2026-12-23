@@ -4,6 +4,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
@@ -57,7 +58,7 @@ fun ValuePage(session: Session, path: String, item: Item?, onBack: (() -> Unit)?
     }
     ListPage(title, onBack) {
         if (item != null) item { Reading(item, now) }
-        group(notifications, key = { it.key }) { notification, index -> About(notification, now, index, notifications.size) }
+        about(notifications) { now }
         if (item == null) return@ListPage
         val sources = item.values.entries.sortedWith(compareBy({ it.key != item.source }, { it.key }))
         group(
@@ -78,25 +79,33 @@ fun ValuePage(session: Session, path: String, item: Item?, onBack: (() -> Unit)?
 @Composable
 private fun Reading(item: Item, now: Long) = Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
     Text(item.text, style = MaterialTheme.typography.displaySmall.steady)
-    if (item.reading.isTimedOut) Text("Timed out · last heard ${item.reading.lastHeard(now)}", color = MaterialTheme.colorScheme.error)
+    if (item.reading.isTimedOut) TimedOut(item.reading, now)
     item.meta?.description?.let {
         Text(it, Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
+/** What is wrong with the thing a page is about. */
+fun LazyListScope.about(notifications: List<BoatNotification>, now: () -> Long) =
+    group(notifications, key = { it.key }) { notification, index ->
+        Row(
+            notification.title, index, notifications.size, leading = { LevelIcon(notification.level, notification.isAcknowledged) },
+            line = { Text(notification.standing(now())) },
+        )
+    }
+
 @Composable
-private fun About(notification: BoatNotification, now: Long, index: Int, count: Int) = Row(
-    notification.title, index, count, leading = { LevelIcon(notification.level, notification.isAcknowledged) },
-    line = { Text(notification.standing(now)) },
+private fun TimedOut(reading: Reading, now: Long) = Text(
+    listOfNotNull("Timed out", reading.lastHeard(now)?.let { "last heard $it" }).joinToString(" · "), color = MaterialTheme.colorScheme.error,
 )
 
 @Composable
 private fun Standing(reading: Reading, now: Long, isInUse: Boolean) =
-    if (reading.isTimedOut) Text("Timed out · last heard ${reading.lastHeard(now)}", color = MaterialTheme.colorScheme.error)
+    if (reading.isTimedOut) TimedOut(reading, now)
     else Text(listOfNotNull("In use".takeIf { isInUse }, reading.lastHeard(now)).joinToString(" · "))
 
 /** When it arrived here, or what its own time says until it has. */
-private fun Reading.lastHeard(now: Long) = heardAt?.let { BoatData.ago((now - it).coerceAtLeast(0) / 1000.0) } ?: ago(timestamp, now)
+private fun Reading.lastHeard(now: Long) = heardAt?.let { BoatData.ago((now - it).coerceAtLeast(0) / 1000.0) } ?: ago(if (isTimedOut) lastTimestamp else timestamp, now)
 
 @Composable
 private fun RawData(item: Item) {
