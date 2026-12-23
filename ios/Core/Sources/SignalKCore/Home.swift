@@ -44,9 +44,9 @@ public struct WebApp: Sendable, Equatable, Identifiable, Hashable {
     /// Several pages can be saved, and this has the apps of all of them, from first to last. An app that was uninstalled
     /// keeps its place in what is saved, for when it comes back.
     public static func shown(_ apps: [WebApp], own: JSON?, boat: JSON?) -> [WebApp] {
-        guard let pages = arranged(own) ?? arranged(boat) else { return apps }
+        guard let ids = arranged(own) ?? arranged(boat) else { return apps }
         let byID = Dictionary(apps.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return pages.compactMap { byID[$0] }
+        return ids.compactMap { byID[$0] }
     }
 
     /// The apps someone saved, from every page. Anything can be in the server's storage, so what has the wrong shape is
