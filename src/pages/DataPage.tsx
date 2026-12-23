@@ -31,6 +31,7 @@ import {
   groupName,
   groupOf,
   heardAt,
+  timeoutText,
   itemName,
   leafName,
   levelName,
@@ -551,7 +552,7 @@ function ItemDetail({ item, all, notifications, query, isPending, named, context
         <p className="mt-1 text-4xl font-semibold tracking-tight break-words tabular-nums">
           {formatValue(item.value, item.meta)}
         </p>
-        {item.timedOut && <p className="mt-1 text-destructive">Timed out · last heard {ago(heardAt(item), now)}</p>}
+        {item.timedOut && <p className="mt-1 text-destructive">{timeoutText(item, now)}</p>}
         {item.meta?.description && <p className="mt-3 text-muted-foreground">{item.meta.description}</p>}
       </Card>
       {((isAdmin && typeof item.value === 'number') || !!zones.length) && (
@@ -601,7 +602,7 @@ function ItemDetail({ item, all, notifications, query, isPending, named, context
                 title={sourceName(source)}
                 line={
                   reading.timedOut ? (
-                    <span className="text-destructive">Timed out · last heard {ago(heardAt(reading), now)}</span>
+                    <span className="text-destructive">{timeoutText(reading, now)}</span>
                   ) : (
                     [
                       deviceOf(source) && connectionName(connectionOf(source)).name,
