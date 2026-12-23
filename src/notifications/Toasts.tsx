@@ -112,7 +112,10 @@ function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[
       </div>
       <div aria-live="polite">
         {leaving.length > 0 && (
-          <Leaving names={leaving.map(({ id }) => id).join('\n')} onLeave={() => closeAll(leaving)}>
+          <Leaving
+            names={leaving.map(({ id, urgency }) => `${id} ${urgency}`).join('\n')}
+            onLeave={() => closeAll(leaving)}
+          >
             <Toast items={leaving} onClose={() => closeAll(leaving)} />
           </Leaving>
         )}
@@ -146,9 +149,10 @@ function Stack({ children }: { children: ReactNode }) {
   )
 }
 
-/** Leaves after a while, counted again whenever another arrives, and not while someone is on it or looking elsewhere. */
-function Leaving({ names, onLeave, children }: { names: string; onLeave: () => void; children: ReactNode }) {
-  const [isHeld, setIsHeld] = useState(false)
+/** Leaves after a while, counted again whenever one arrives or changes urgency, which changes `names`, and not while someone is on it or looking elsewhere. */
+export function Leaving({ names, onLeave, children }: { names: string; onLeave: () => void; children: ReactNode }) {
+  const [isPointedAt, setIsPointedAt] = useState(false)
+  const [isFocused, setIsFocused] = useState(false)
   const [isHidden, setIsHidden] = useState(document.hidden)
   const leave = useRef(onLeave)
   useEffect(() => void (leave.current = onLeave))
@@ -157,17 +161,18 @@ function Leaving({ names, onLeave, children }: { names: string; onLeave: () => v
     document.addEventListener('visibilitychange', look)
     return () => document.removeEventListener('visibilitychange', look)
   }, [])
+  const isHeld = isPointedAt || isFocused || isHidden
   useEffect(() => {
-    if (isHeld || isHidden) return
+    if (isHeld) return
     const timer = setTimeout(() => leave.current(), LEAVES_MS)
     return () => clearTimeout(timer)
-  }, [names, isHeld, isHidden])
+  }, [names, isHeld])
   return (
     <div
-      onPointerEnter={(event) => event.pointerType === 'mouse' && setIsHeld(true)}
-      onPointerLeave={() => setIsHeld(false)}
-      onFocus={() => setIsHeld(true)}
-      onBlur={() => setIsHeld(false)}
+      onPointerEnter={(event) => event.pointerType === 'mouse' && setIsPointedAt(true)}
+      onPointerLeave={() => setIsPointedAt(false)}
+      onFocus={() => setIsFocused(true)}
+      onBlur={() => setIsFocused(false)}
     >
       {children}
     </div>
