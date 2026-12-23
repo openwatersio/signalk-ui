@@ -39,15 +39,17 @@ import { SAVED } from '@/settings/saved'
 const failed = (what: string) => (error: Error) => toast.error(`Couldn’t ${what}`, { description: error.message })
 
 /**
- * Every category in a preset and the unit it shows in. Admins can change a custom preset, and copy a built-in one to
- * change that.
+ * Every category in a preset and the unit it shows in. Opened from Preferences, it's for looking. Opened from Settings,
+ * where only admins go, a custom preset can be changed, exported and deleted, and a built-in one copied.
  */
-export function PresetPage() {
+export function PresetPage({ isManaging = false }: { isManaging?: boolean }) {
   const id = useParams().id!
+  const home = isManaging ? '/settings/units' : '/preferences'
   const presetQuery = useQuery({ ...unitQueries.preset(id), retry: false })
   const listQuery = useQuery(unitQueries.presets)
   const list = listQuery.data
-  const { boat, canSetBoat: isAdmin } = useUnitChoice()
+  const { boat, canSetBoat } = useUnitChoice()
+  const isAdmin = isManaging && canSetBoat
   const definitionsQuery = useQuery(queries.unitDefinitions)
   const save = useSavePreset()
   const remove = useDeletePreset()
@@ -81,7 +83,7 @@ export function PresetPage() {
           toast.success(`Made ${name}`)
           warnAfter(warning)
           // The copy takes the original's place, so Back goes to the list.
-          void navigate(`/preferences/units/${newId}`, { replace: true })
+          void navigate(`/settings/units/${newId}`, { replace: true })
         },
         onError: failed('copy it')
       }
@@ -91,7 +93,7 @@ export function PresetPage() {
   return (
     <Page
       title={title}
-      back="/preferences"
+      back={home}
       actions={
         isAdmin &&
         preset &&
@@ -103,12 +105,13 @@ export function PresetPage() {
         )
       }
       menu={
+        isAdmin &&
         preset && (
           <>
             <DropdownMenuItem onClick={() => exportPreset(id, preset)}>
               <Download /> Export
             </DropdownMenuItem>
-            {isAdmin && isCustom && (
+            {isCustom && (
               <DropdownMenuItem
                 variant="destructive"
                 onClick={() => {
@@ -156,7 +159,7 @@ export function PresetPage() {
             onSuccess: (warning) => {
               toast.success(`Deleted ${title}`)
               warnAfter(warning)
-              void navigate('/preferences', { replace: true, state: SAVED })
+              void navigate(home, { replace: true, state: SAVED })
             },
             onError: failed('delete it')
           })

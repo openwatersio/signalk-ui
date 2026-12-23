@@ -33,6 +33,7 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 
 ## Moving around
 
+- **What changes things for everyone is in Settings.** A personal page, such as Preferences, holds each person's own choices and lets them look at what they're choosing from. Changing what everyone shares, such as the presets and the default, happens under Settings, and the personal page links admins there.
 - **Every step has a way back.** A flow of several steps lets someone return to the step before without losing the rest, and close from any step.
 
 ## Surfaces

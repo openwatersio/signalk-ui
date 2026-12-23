@@ -1,0 +1,124 @@
+import { useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { Upload } from 'lucide-react'
+import { toast } from 'sonner'
+import { Card } from '@/components/Card'
+import { Confirm } from '@/components/Confirm'
+import { Option } from '@/components/Option'
+import { Page, Section } from '@/components/Page'
+import { Button } from '@/components/ui/button'
+import {
+  importTarget,
+  readPresetFile,
+  unitQueries,
+  useSavePreset,
+  useSetBoatUnits,
+  useUnitChoice,
+  warnAfter,
+  type Preset
+} from '@/data/unitPresets'
+import { Sample } from '@/pages/PreferencesPage'
+
+/**
+ * The boat's unit presets, for admins: which one is the default, and each preset's own page to change, copy, export or
+ * delete it. Everyone chooses their own under Preferences.
+ */
+export function UnitsSettingsPage() {
+  const { presets, boat, isPending } = useUnitChoice()
+  const setBoat = useSetBoatUnits()
+  return (
+    <Page title="Units" back="/settings" isBusy={isPending}>
+      <Section title="Default" description="What anyone who hasn’t chosen their own units sees.">
+        <Card role="radiogroup" aria-label="Default units">
+          {presets.map((preset) => (
+            <Option
+              key={preset.name}
+              title={preset.displayName ?? preset.name}
+              line={<Sample preset={preset.name} />}
+              to={`/settings/units/${preset.name}`}
+              toLabel={`Units in ${preset.displayName ?? preset.name}`}
+              isChosen={boat === preset.name}
+              isDisabled={setBoat.isPending}
+              onChoose={() =>
+                setBoat.mutate(preset.name, {
+                  onError: (error) => toast.error('Couldn’t change the default', { description: error.message })
+                })
+              }
+            />
+          ))}
+        </Card>
+      </Section>
+      <Import />
+    </Page>
+  )
+}
+
+/** Adds a preset from a file, such as one exported from another boat. One with a custom preset's name can replace it. */
+function Import() {
+  const input = useRef<HTMLInputElement>(null)
+  const listQuery = useQuery(unitQueries.presets)
+  const save = useSavePreset()
+  const [replacing, setReplacing] = useState<{ id: string; preset: Preset }>()
+  const store = (id: string, preset: Preset) =>
+    save.mutate(
+      { id, preset },
+      {
+        onSuccess: (warning) => {
+          toast.success(`Imported ${preset.name ?? id}`)
+          warnAfter(warning)
+        },
+        onError: (error) => toast.error('Couldn’t import it', { description: error.message })
+      }
+    )
+  return (
+    <Section>
+      <Card>
+        <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center">
+          <div className="min-w-0 flex-1">
+            <p className="text-base leading-snug font-medium">Import a preset</p>
+            <p className="mt-0.5 text-sm leading-snug text-muted-foreground">
+              From a file exported here or on another boat.
+            </p>
+          </div>
+          <input
+            ref={input}
+            type="file"
+            accept=".json,application/json"
+            className="hidden"
+            aria-label="Preset file"
+            onChange={async (event) => {
+              const file = event.target.files?.[0]
+              event.target.value = ''
+              if (!file || !listQuery.data) return
+              try {
+                const target = importTarget(file.name, await readPresetFile(file), listQuery.data)
+                if (target.replaces) setReplacing(target)
+                else store(target.id, target.preset)
+              } catch (error) {
+                toast.error('Couldn’t import it', { description: (error as Error).message })
+              }
+            }}
+          />
+          <Button
+            variant="secondary"
+            className="self-start sm:self-auto"
+            // Without the list, a file could replace a preset without asking, or hide a built-in one.
+            disabled={save.isPending || !listQuery.isSuccess}
+            onClick={() => input.current?.click()}
+          >
+            <Upload /> Choose file
+          </Button>
+        </div>
+      </Card>
+      <Confirm
+        open={!!replacing}
+        title={`Replace ${listQuery.data?.custom?.find((p) => p.name === replacing?.id)?.displayName ?? replacing?.id}?`}
+        action="Replace"
+        onConfirm={() => replacing && store(replacing.id, replacing.preset)}
+        onClose={() => setReplacing(undefined)}
+      >
+        A preset with this name is already here. Anyone who uses it will see the units from the file.
+      </Confirm>
+    </Section>
+  )
+}

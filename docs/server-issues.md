@@ -87,7 +87,7 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 
 - **Where:** `DELETE /signalk/v1/unitpreferences/presets/custom/:name` removes the file. Each person's own `activePreset` still names it.
 - **What happens:** the server falls back to the boat's preset while the name is missing. A later preset with the same ID, such as a second copy of the same built-in, silently becomes the choice of everyone who had picked the deleted one.
-- **In this UI:** shows anyone whose choice is missing as using the boat's. It can't clear other people's files, since only their owner can read them.
+- **In this UI:** shows anyone whose choice is missing as using the default. It can't clear other people's files, since only their owner can read them.
 
 ## An add-on's last release date is the date it was last tested
 
