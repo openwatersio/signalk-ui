@@ -1,0 +1,23 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        update-types: ['minor', 'patch']
+        patterns: ['*']
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      vitest:
+        patterns: ['vitest', '@vitest/*']
+      vitest-security:
+        applies-to: security-updates
+        patterns: ['vitest', '@vitest/*']
+      npm:
+        update-types: ['minor', 'patch']
+        patterns: ['*']

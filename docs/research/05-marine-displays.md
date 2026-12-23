@@ -1,14 +1,14 @@
 # Marine displays and onboard systems
 
-Research input for the Signal K UI. Facts are dated 2026-12-20 unless stated. "Source fact" means stated in a cited document. "Inference" means my reading of the evidence. Section 11 lists what could not be verified. Screenshots are in [screenshots/mfd/](screenshots/mfd/) and credited in section 12.
+Research input for the Signal K UI. Facts are dated 2026-12-20 unless stated. "Source fact" means stated in a cited document. "Inference" means my reading of the evidence. Section 11 lists what could not be verified. Screenshots are credited in section 12. They are other companies' images, so they are not in this repository.
 
 ## 1. Summary
 
 Every major multifunction display (MFD) maker has converged on the same skeleton: a home button that opens a grid of apps, full-screen apps that can be combined into saved split-screen pages, a swipe-down or power-key panel for brightness, day/night and standby, one-action MOB, severity-colored alarms that persist until acknowledged, and a settings area behind a gear. The convergence is real, so our users will expect it.
 
-The makers diverge on what happens next. Settings are buried (Garmin, per Panbo), alarm history is ephemeral (Navico clears it at power-on), third-party integration is partner-gated (Raymarine signed APKs, Furuno partner list, Garmin OneHelm), and the newest Navico generation is criticized by sailors for being slow and "dumbed down."
+The makers diverge on what happens next. Settings are several levels down (Garmin, per Panbo), alarm history is ephemeral (Navico clears it at power-on), third-party integration is partner-gated (Raymarine signed APKs, Furuno partner list, Garmin OneHelm), and some sailors want more speed, customization and diagnostics from the newest Navico generation.
 
-Victron's GUI v2 is the best open reference for plugin-extensible navigation. OpenBridge is a strong reference for palettes and alert components, but a weak foundation for a leisure-boat UI (dense defaults, AGPL, ship-bridge scope).
+Victron's GUI v2 is the best open reference for plugin-extensible navigation. OpenBridge is a strong reference for palettes and alert components, but aimed at ship bridges rather than leisure boats (dense defaults, AGPL).
 
 Today a Signal K web UI can be shown on Navico Zeus 3S/Zeus3 and Simrad NSS evo3S displays (Chromium 69, verified by a Signal K plugin), and probably on some Garmin GPSMAP and Raymarine Axiom models through partner-style discovery. The newest Navico generation (Zeus S, SR, SRX, NSX, NSS 4) uses a different browser that is not verified for our purposes.
 
@@ -253,7 +253,7 @@ Touch targets: no marine-specific minimum found in primary standards. General re
 
 Glove and wet use: only anecdotes (section 9). Viewing distance: MSC.191(79) 5.2.2 says font size "should be appropriate for the viewing distance from user positions" and gives no number. Glare: marketing claims only (SolarMAX IPS on Zeus SR); nothing measured by a third party was found.
 
-## 9. What users love and hate
+## 9. What users say
 
 Anecdote means one or two posts. Pattern means multiple independent sources over time.
 
@@ -263,7 +263,7 @@ Anecdote means one or two posts. Pattern means multiple independent sources over
 | Salt on the screen breaks sliding gestures, "most notoriously for adjusting brightness" | Anecdote (one detailed post) but consistent with spray behavior | [Cruisers Forum page 2](https://www.cruisersforum.com/forums/f121/touch-screen-chartplotter-256535-2.html) |
 | Hybrid touch plus knob preferred by those sailing in weather | Pattern in forums; contradicted by Simrad's research that few boaters use hardware only | Cruisers Forum threads, [Panbo NSS 4](https://panbo.com/simrad-nss-4-preliminary-on-the-water-testing/) |
 | New Navico generation is slow to redraw charts, with sluggish menus | Pattern: Sailing Anarchy threads in 2023, 2024 and 2026; Panbo calls NSX "a bit sluggish" and NSS 4 smooth | [Sailing Anarchy Zeus S 1.9.211](https://forums.sailinganarchy.com/threads/the-claims-and-facts-about-zeus-s-software-update-1-9-211.247974/), [2.5 bug report](https://forums.sailinganarchy.com/threads/zeus-s-family-2-5-upgrade-initial-bug-report.257575/) |
-| Zeus S and SR "dumbed down," with limited customization and diagnostics for sailors | Pattern among sailors on one forum; not representative of all buyers | [Sailing Anarchy Zeus SR](https://forums.sailinganarchy.com/threads/b-g-zeus-sr.249865/) |
+| Sailors want more customization and diagnostics on Zeus S and SR | Pattern among sailors on one forum; not representative of all buyers | [Sailing Anarchy Zeus SR](https://forums.sailinganarchy.com/threads/b-g-zeus-sr.249865/) |
 | MOB and active-waypoint messages from non-B&G devices ignored by Zeus S | Pattern on that forum (2023 to 2026) | [Sailing Anarchy](https://forums.sailinganarchy.com/threads/b-g-zeus-s.240846/page-2) |
 | Garmin's overlay home is liked; settings are hard to find | Panbo author's opinion (2022) | [Panbo](https://panbo.com/garmin-mfds-get-navionics-cartography-and-an-updated-ui/) |
 | Raymarine UI usability rated "excellent" | Anecdote (Panbo forum, 2018) | [Panbo forum](https://panbo.com/marineelectronicsforum/projects/choosing-a-chart-plotter-radar/) |
@@ -294,9 +294,9 @@ Gaps: I did not find large-sample usability data, and I did not get to The Hull 
 
 "Not verified" means I did not find it in the sources read, not that it is absent.
 
-### 10.2 Where they are bad and we should beat them
+### 10.2 Where a boat's UI can go further
 
-- Settings and diagnostics are buried or missing (Garmin settings path; NEON "no meaningful diagnostic functions" per one sailor). Our installer role is a differentiator.
+- Settings and diagnostics can be easier to reach (Garmin's settings path; one sailor's wish for diagnostics in NEON). An installer role helps here.
 - Alert history is ephemeral or partial (Navico clears at power-on; Raymarine omits information notifications). A persistent, filterable log with who acknowledged it costs little.
 - Touch fails when wet and the answer is a lock that disables everything. Provide a quick lock that stays reachable by one large control and never blocks alarms.
 - Integration is partner-gated (signed APKs, partner lists, five-system limit). Open plugins with a documented API are the opposite stance.

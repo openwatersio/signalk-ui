@@ -34,7 +34,7 @@ export interface SlotChoice {
 export type Size = '1x1' | '2x1' | '1x2' | '2x2'
 
 /**
- * A widget on Home, holding only what someone chose. Its type supplies the rest. See docs/widgets.md.
+ * A widget on Home, holding only what someone chose. Its type supplies the rest. See docs/specs/widgets.md.
  *
  * It is read from storage as it was saved, so any field can hold something else: a newer version's, or nonsense. Read
  * them through `choiceOf`, `sizeOf` and `optionsOf` in widgets/slots.

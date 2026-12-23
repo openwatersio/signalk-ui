@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import type { Addon } from './model'
 
-/** Same order as the headings in docs/starter-set.md. */
+/** Same order as the headings in starter-set.md. */
 export const CATEGORY_ICONS: LucideIcon[] = [
   Map,
   Anchor,

@@ -1,0 +1,47 @@
+# Docs
+
+The core docs, which guide everything in the UI, are in this folder:
+
+- [Philosophy](philosophy.md): what this UI is for, and what plugins and interfaces each do
+- [Where things live](structure.md): the sections, their names and where each thing goes
+- [How it looks](look.md): the look, the design system and why
+- [Design guidelines](design.md): the rules a screen is checked against
+- [Server issues](server-issues.md): what this UI runs into in Signal K server, each meant to become an issue or pull request there
+
+The rest have a folder for each kind, so it's clear what is built, what is proposed and what is background.
+
+| Folder | What's in it | How to read it |
+| --- | --- | --- |
+| [features](features) | How something built works, and why | True of the UI today |
+| [specs](specs) | What something should do | The design to build to. Each says at the top how much is built |
+| [plans](plans) | What gets built, and in what order | Where things stand and what's next |
+| [research](research) | What we found out before deciding | A snapshot from its date. It isn't a decision, and isn't kept up to date |
+
+What the UI does, with pictures, is in the [README](../README.md#features).
+
+## Features
+
+- [Add-ons](features/add-ons.md): how people find one among hundreds
+- [Notifications](features/notifications.md): one place for everything on the boat that needs the crew's attention
+
+## Specs
+
+- [Home](specs/home.md): apps, the header, the background and three kinds of widget are built. Pages are not
+- [Widgets](specs/widgets.md): the format for widgets. A draft, with its first step built
+- [Notifications](specs/notifications.md): the page is [built](features/notifications.md). This is the design for what comes next, such as sound and escalation
+
+## Plans
+
+- [Roadmap](plans/roadmap.md): the stages, what is done and what comes next
+
+## Research
+
+- [Signal K's admin UI](research/01-admin-ui.md): every page, and what a new UI can add
+- [Signal K UI ecosystem](research/02-signalk-ui-ecosystem.md): KIP, Skip, Freeboard-SK, App Dock and the app store
+- [Platform constraints](research/03-platform-constraints.md): what a plugin can do on a released server
+- [Comparable platforms](research/04-comparable-platforms.md): Home Assistant and others
+- [Marine displays](research/05-marine-displays.md): Navico, Garmin, Raymarine, Victron and OpenBridge
+- [Widgets](research/06-widgets.md): how other apps and platforms define them
+- [Notifications](research/07-notifications.md): what Signal K does with them, and how ships, aircraft and hospitals do
+- [App stores](research/08-app-stores.md): how they present what they have, and what our catalog holds
+- [Design systems](research/09-design-systems.md): the comparison behind how it looks

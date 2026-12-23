@@ -18,7 +18,7 @@ export function SignIn() {
     signIn.mutate({ username: String(form.get('username')), password: String(form.get('password')), rememberMe })
   }
   return (
-    <main className="grid min-h-full place-items-center px-4 py-8">
+    <main className="grid min-h-full place-items-center px-4 pt-[calc(2rem+env(safe-area-inset-top))] pb-8">
       <div className="w-full max-w-sm">
         <Logo className="mx-auto h-16" />
         <h1 className="mt-4 mb-6 text-center text-[26px] font-bold tracking-tight">Sign in to Signal K</h1>

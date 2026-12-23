@@ -29,7 +29,7 @@ export interface OptionDef {
 
 /**
  * What a kind of widget is: what it needs, what can be set, and the sizes it comes in. How it is drawn is in
- * `Widget.tsx` for the types built into this UI. See docs/widgets.md for the whole format.
+ * `Widget.tsx` for the types built into this UI. See docs/specs/widgets.md for the whole format.
  */
 export interface WidgetType {
   /** The version of the widget format it is written for. */

@@ -17,7 +17,7 @@ export function Sheet({ open, onOpenChange, label, children }: SheetProps) {
         <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/10 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0" />
         <Dialog.Popup
           aria-label={label}
-          className="fixed inset-x-0 top-10 bottom-0 z-50 flex flex-col rounded-t-card bg-popover text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:top-[10vh] sm:bottom-auto sm:mx-auto sm:max-h-[75vh] sm:w-full sm:max-w-lg sm:rounded-card data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0"
+          className="fixed inset-x-0 top-[calc(env(safe-area-inset-top)+2.5rem)] bottom-0 z-50 flex flex-col rounded-t-card bg-popover text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:top-[10vh] sm:bottom-auto sm:mx-auto sm:max-h-[75vh] sm:w-full sm:max-w-lg sm:rounded-card data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0"
         >
           {children}
         </Dialog.Popup>

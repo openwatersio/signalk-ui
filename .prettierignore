@@ -1,7 +1,7 @@
 dist
-design
 docs
 .signalk
 package-lock.json
 src/components/ui
 LICENSE
+src/addons/starter-set.md

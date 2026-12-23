@@ -13,6 +13,8 @@ import { AddonsPage } from '@/pages/AddonsPage'
 import { HistoryPage } from '@/pages/HistoryPage'
 import { LogPage } from '@/pages/LogPage'
 import { VersionsPage } from '@/pages/VersionsPage'
+import { ChangesPage } from '@/pages/ChangesPage'
+import { ChecksPage } from '@/pages/ChecksPage'
 import { AntennasPage } from '@/pages/AntennasPage'
 import { BoatPage } from '@/pages/BoatPage'
 import { SettingsPage } from '@/pages/SettingsPage'
@@ -71,6 +73,8 @@ const router = createHashRouter([
           { path: ':id', element: <AddonPage /> },
           { path: ':id/about', element: <AboutPage /> },
           { path: ':id/versions', element: <VersionsPage /> },
+          { path: ':id/changes', element: <ChangesPage /> },
+          { path: ':id/checks', element: <ChecksPage /> },
           { path: ':id/log', element: <LogPage /> }
         ]
       },
@@ -124,6 +128,9 @@ export function App() {
       <Reachable />
       <Toaster
         position="top-center"
+        // Sonner's own distances from the top, below a status bar the page runs under.
+        offset={{ top: 'calc(env(safe-area-inset-top) + 24px)' }}
+        mobileOffset={{ top: 'calc(env(safe-area-inset-top) + 16px)' }}
         toastOptions={{
           className:
             '!rounded-card !border-border !bg-popover !text-popover-foreground !shadow-lg !text-base !font-sans'
