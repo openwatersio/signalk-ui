@@ -1,6 +1,6 @@
 # The design on web, iOS and Android
 
-How each part of the web UI's design becomes native. [look.md](../look.md) says what good looks like, and [tokens.json](../../design/tokens.json) holds the values all three share. The [plan](PLAN.md) covers building the apps, and [web-patterns.md](web-patterns.md) lists what the web could change to suit them better.
+How each part of the web UI's design becomes native. [look.md](../look.md) says what good looks like, and [tokens.json](../../design/tokens.json) holds the values all three share. What a screen has to get right on each platform is in the [iOS](ios-guidelines.md) and [Android](android-guidelines.md) guidelines. The [plan](PLAN.md) covers building the apps, and [web-patterns.md](web-patterns.md) lists what the web could change to suit them better.
 
 ## The rule
 
@@ -39,12 +39,12 @@ Surfaces and text are neutral. Color marks what can be acted on, what is on, and
 | `border` | Lines between rows | `separator` | `outlineVariant` |
 | `primary` | Act here, or it's on | The app's tint | `primary`, `secondary`, `onSecondaryContainer` |
 | `primary-foreground` | Text on that | Chosen by the system | `onPrimary` |
-| `destructive` | Wrong, or can't be undone | `systemRed`, or a button's destructive role | `error` |
+| `destructive` | Wrong, or can't be undone | The token for words, `systemRed` for icons, or a button's destructive role | `error` |
 | `destructive-foreground` | Text on `destructive` | Chosen by the system | `onError` |
 | `warning` | Needs a look soon | `systemOrange` | Theme extension |
 | `logo-ink`, `logo-sail` | The logo only | Asset colors | Theme extension |
 
-**iOS uses the system's neutrals in light and dark.** They are close to the web's (the page is `#F2F2F7` beside the web's `#F2F4F7`), and they adapt to increased contrast and raised surfaces on their own. Only the tint is ours.
+**iOS uses the system's neutrals in light and dark.** They are close to the web's (the page is `#F2F2F7` beside the web's `#F2F4F7`), and they adapt to increased contrast and raised surfaces on their own. Only the tint is ours, and red words, because `systemRed` has 3.6:1 contrast on white and small text needs 4.5:1.
 
 **Android uses our colors, not the wallpaper's.** Android can color an app from the wallpaper. Here that could give "on" and "wrong" similar colors, and it would undo Night. The Material roles are filled from our tokens instead.
 
@@ -122,9 +122,10 @@ The apps use the system font and its named styles, so they follow the reader's t
 
 | Use | Web | iOS | Android |
 | --- | --- | --- | --- |
-| Page title | 26 to 30 px bold | Large navigation title | Large top app bar title |
+| Title of a main page | 26 to 30 px bold | Large navigation title | Large top app bar title |
+| Title of a page inside it | The same | Inline title, except the levels of Data | Small top app bar title |
 | The same, once scrolled | 18 px semibold | Inline title | The collapsed bar |
-| Section heading | 17 px semibold | List section header | `titleMedium` |
+| Section heading | 17 px semibold | List section header | `titleSmall`, in `primary` |
 | Row title | 16 px medium | `body` | `bodyLarge` |
 | Second line | 14 px, muted | `subheadline`, secondary | `bodyMedium`, `onSurfaceVariant` |
 | Value at the end of a row | 14 px, muted | `body`, secondary | `bodyMedium`, `onSurfaceVariant` |
@@ -133,7 +134,7 @@ The apps use the system font and its named styles, so they follow the reader's t
 | Logs and raw data | Monospaced | `.monospaced()` | `FontFamily.Monospace` |
 
 - **Live numbers use digits of equal width,** so they don't jitter: `monospacedDigit()` on iOS, the `tnum` font feature on Android.
-- **At large text sizes a row stacks,** with its value under its title. Nothing important is cut short with "…".
+- **At large text sizes a row stacks,** with its value under its title. Its buttons and icons stay at the end. Nothing important is cut short with "…".
 
 ## Space, shape and depth
 
@@ -202,9 +203,9 @@ iOS has no menu on a large title, and one drawn by hand is missing from VoiceOve
 
 | Web | iOS | Android |
 | --- | --- | --- |
-| `Page`: a large title that scrolls away under a bar | `NavigationStack`, a large title and `.toolbar` | `Scaffold` with `LargeFlexibleTopAppBar` |
+| `Page`: a large title that scrolls away under a bar | `NavigationStack`, a large title and `.toolbar` | `Scaffold` with `LargeFlexibleTopAppBar`, and `TopAppBar` on inner pages and in short windows |
 | Back, as a round button | The system's back button and swipe | The bar's back arrow, and predictive back |
-| Actions, such as Add | A toolbar button. The main one is `.glassProminent` | The main one is a floating action button, the rest are icons in the bar |
+| Actions, such as Add | A toolbar button. The main one is `.glassProminent` | The main one is a floating action button, the rest are icons in the bar. A short list in settings ends with an "Add" row instead |
 | "…" More menu | `Menu` in the toolbar | `DropdownMenu` in the bar |
 | Data's columns side by side | One level at a time in a `NavigationStack`. The tablet layout is [not settled](PLAN.md#stages) | One level at a time. The same |
 | Cards in two or more columns on a wide screen | One list, with the detail beside it | The same |
@@ -218,6 +219,7 @@ The last row is a real difference. The web lays add-ons out in a grid of cards o
 | A single switch or choice | Saves at once | The same | The same |
 | A form | On the page, with a bar at the bottom while something is unsaved | A sheet with Cancel and Save at the top | A full screen with Close and Save in the bar |
 | Something to answer, with choices, such as an access request | One group in the list, with the choices and then the buttons, and no lines inside it | A `Section` for each: a `Picker` in the `.menu` style for each choice, then two `.bordered` buttons in the last row. `.listRowSeparator(.hidden)` inside | A `Card` for each: an exposed dropdown menu for each choice, then an `OutlinedButton` and a `FilledTonalButton` |
+| A single name, such as renaming a boat | A dialog | A sheet at half height | A dialog |
 | Leaving with changes | Asks | Swiping the sheet away asks | Going back asks |
 | Reading, then doing something small | A popover | A sheet on a phone, a popover on a tablet | A bottom sheet, or a menu |
 
@@ -253,7 +255,7 @@ A Live Activity and a Live Update show the same three things: the state in a wor
 | `Section` | `Section` with a header and footer | A heading and a group |
 | `Row` that leads somewhere | `NavigationLink`, `LabeledContent` | `ListItem` with `onClick`. No chevron, as is usual there |
 | `Row` that leaves the app | `Link` with an arrow | `ListItem` with the open-in-new icon |
-| `Option` | `Picker` in the `.inline` style | `ListItem` with a radio button |
+| `Option` | `Picker` in the `.inline` style, on a page of its own | `ListItem` with a radio button, in a dialog or on a page of its own |
 | `Button`, default | `.borderedProminent` | `Button` |
 | `Button`, secondary | `.bordered` | `FilledTonalButton` |
 | `Button`, ghost | `.borderless` | `TextButton` |
@@ -261,18 +263,18 @@ A Live Activity and a Live Update show the same three things: the state in a wor
 | `Button`, destructive | `role: .destructive` | `TextButton` in the error color |
 | `Switch` | `Toggle` | `Switch` |
 | `Checkbox` | `Toggle` in a list | `Checkbox` |
-| `Select` | `Picker` in the `.menu` style, or a pushed list when long | `ExposedDropdownMenuBox` |
+| `Select` | `Picker` in the `.menu` style, or a pushed list when long | In settings, a row with the choice under its title, which opens a dialog of radio buttons. `ExposedDropdownMenuBox` in a form |
 | `Input`, `Textarea` | `TextField`, with `axis: .vertical` | `OutlinedTextField` |
 | `SearchField` | `.searchable` | `SearchBar` |
 | The source filter, shown as a chip | A search token | `InputChip` |
 | `DropdownMenu` | `Menu`, `.contextMenu` | `DropdownMenu` |
-| `Confirm` | `.confirmationDialog`, or `.alert` when it needs explaining | `AlertDialog` |
+| `Confirm` | `.confirmationDialog` with a message, on the control that was touched. `.alert` is for what someone didn't start | `AlertDialog` |
 | `Disclosure` | `DisclosureGroup` | A `ListItem` that expands |
 | `Message` | `ContentUnavailableView` | A centered column. Material has none |
 | `Loading`, `Spinner` | `ProgressView` | `CircularProgressIndicator` |
 | `Loaded` with "Try again" | The same, plus `.refreshable` | The same, plus `PullToRefreshBox` |
 | A toast that says it worked | Show it in place, with a haptic. iOS has no toast | `Snackbar` |
-| A toast that says it failed | `.alert` | `Snackbar` with an action |
+| A toast that says it failed | In place, beside what failed. `.alert` when it can't wait | `Snackbar` with an action |
 | `ConnectionNotice` | `tabViewBottomAccessory`, the slot above the tab bar | A bar above the content |
 | `RestartNeeded` | A row at the top of Notifications, and a badge | The same |
 | `AddonIcon` | An image clipped to a rounded square | The same |

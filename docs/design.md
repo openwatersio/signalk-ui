@@ -1,6 +1,6 @@
 # Design guidelines
 
-Rules for how the UI is laid out and worded. [How it looks](look.md) covers the references and the visual direction; this page is what to check a screen against before it ships.
+Rules for how the UI is laid out and worded. [How it looks](look.md) covers the references and the visual direction; this page is what to check a screen against before it ships. In the native apps, the [iOS](native/ios-guidelines.md) and [Android](native/android-guidelines.md) guidelines decide how the same rule looks on each platform, and [web patterns that don't suit native](native/web-patterns.md) lists where a rule here gets in their way.
 
 Each rule is a pattern that holds everywhere, with an example of where it applies. When feedback on one screen shows a gap, the rule it belongs to is sharpened, or a new one is added when it fits none. A rule that names a single screen is not finished.
 

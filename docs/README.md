@@ -40,6 +40,8 @@ What the UI does, with pictures, is in the [README](../README.md#features).
 
 - [Plan](native/PLAN.md): what gets built, in what order, and how the apps stay in step with the web. The first slice of both is built: servers, signing in, Home, Data and the first alerts
 - [Design system](native/design-system.md): how each part of the web UI's design becomes native on each platform
+- [iOS guidelines](native/ios-guidelines.md): what a screen has to get right on iPhone and iPad
+- [Android guidelines](native/android-guidelines.md): what a screen has to get right on Android phones and tablets
 - [Releasing to testers](native/releasing.md): the nightly builds on TestFlight and Google Play, and how to set them up
 - [Web patterns that don't suit native](native/web-patterns.md): what the web could change so that all three fit
 
