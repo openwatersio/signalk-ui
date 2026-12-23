@@ -8,7 +8,7 @@ data class Access(
     val canWrite: Boolean,
     val isAdmin: Boolean,
     val canSignIn: Boolean,
-    /** Whether a device can ask an admin to let it in, without a password. */
+    /** Whether a device can ask an admin to approve it, without a password. */
     val canAsk: Boolean,
     val name: String? = null,
 ) {

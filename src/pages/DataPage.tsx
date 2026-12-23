@@ -362,7 +362,7 @@ export function DataPage() {
   }
 
   return (
-    <Page title={title} back={back} backGoesUp fill={sideBySide}>
+    <Page wide title={title} back={back} backGoesUp fill={sideBySide}>
       <div ref={frame} className={cn(sideBySide && 'flex h-full flex-col')}>
         {showSearch && (
           <div className="flex items-center gap-2">

@@ -90,8 +90,6 @@ const FOUND_ONLY: SettingsPage[] = [
 
 interface Situation {
   isSecure: boolean
-  /** How many people and devices are asking for access. */
-  waiting: number
   canChooseHistory: boolean
   /** Not known until the server has answered. */
   security?: SecurityConfig
@@ -99,7 +97,7 @@ interface Situation {
 }
 
 /** What Settings lists, which depends on how the server is set up. */
-export function settingsGroups({ isSecure, waiting, canChooseHistory, security, server }: Situation): SettingsGroup[] {
+export function settingsGroups({ isSecure, canChooseHistory, security, server }: Situation): SettingsGroup[] {
   return [
     {
       pages: [
@@ -126,14 +124,8 @@ export function settingsGroups({ isSecure, waiting, canChooseHistory, security, 
             {
               to: '/settings/devices',
               title: 'Devices',
-              line: 'Displays and apps that have been let in',
-              keywords: 'tokens permission'
-            },
-            {
-              to: '/settings/access-requests',
-              title: 'Access requests',
-              line: waiting ? `${waiting} waiting` : 'Nobody is waiting',
-              keywords: 'approve deny let in'
+              line: 'Displays and apps with access',
+              keywords: 'tokens permission access requests approve deny'
             },
             {
               to: '/settings/security',

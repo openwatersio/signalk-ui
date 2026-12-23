@@ -4,6 +4,7 @@
 //   npm run server                     sign in as admin / admin
 //   npm run server -- --no-security    security off, which also means it can't restart itself
 //   PORT=3001 npm run server
+//   SIGNALK_DEV_NAME=Aurora npm run server    names a new boat
 import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -25,15 +26,25 @@ if (!fs.existsSync(bin)) {
 if (!fs.existsSync(path.join(configDir, 'package.json'))) {
   fs.mkdirSync(path.join(configDir, 'node_modules'), { recursive: true })
   fs.writeFileSync(path.join(configDir, 'package.json'), '{"private":true,"dependencies":{}}')
+  const name = process.env.SIGNALK_DEV_NAME
+  const deltas = [{ context: 'vessels.self', updates: [{ values: [{ path: '', value: { name } }] }] }]
+  const file = path.join(configDir, 'baseDeltas.json')
+  if (name && !fs.existsSync(file)) fs.writeFileSync(file, JSON.stringify(deltas))
 }
 
 let child
 let stopping = false
-for (const signal of ['SIGINT', 'SIGTERM'])
-  process.on(signal, () => {
-    stopping = true
-    child?.kill(signal)
-  })
+function stop(signal) {
+  stopping = true
+  // Between restarts there is no server to wait for.
+  if (!child || child.exitCode !== null || child.signalCode !== null) process.exit(0)
+  child.kill(signal)
+  // A server that is busy shutting down must not keep its port.
+  setTimeout(() => child.kill('SIGKILL'), 10_000)
+}
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, stop)
+// Sent when whatever started this over an IPC channel, such as the browser tests, is gone.
+process.on('disconnect', () => stop('SIGTERM'))
 
 /**
  * This checkout is installed as the plugin it is, so its server side runs too. The pages still come from `npm run dev`.

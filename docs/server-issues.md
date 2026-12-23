@@ -115,3 +115,19 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **Evidence:** read from a dev server on signalk-server 2.38.2, where `navigation.speedOverGround`, `environment.wind.angleApparent` and `environment.depth.belowTransducer` each have a description, units and display units, and no names.
 - **In this UI:** [src/data/abbreviations.ts](../src/data/abbreviations.ts) lists the abbreviations sailors know on sight, and reads one from the description for a path it doesn't list. A `shortName` set on the value wins over both.
 - **Status:** not reported upstream.
+
+## A refused npm search looks like an empty or short catalog
+
+- **Where:** `src/modules.ts`, `searchByKeyword` and `findModulesWithKeyword`.
+- **What happens:** when npm refuses a page of a search, the server stops there and treats the pages it has as the whole answer. `GET /skServer/appstore/available/` then succeeds with add-ons missing, or none at all, and the server keeps that answer for a minute.
+- **Evidence:** on signalk-server 2.38.2, with the `signalk:modules:npm` debug log on, several servers searching at once were refused with status 429. The catalog of one of them came back empty.
+- **In this UI:** an add-on that isn't in the answer can't be found, as though it didn't exist. The browser tests start several servers, so they share npm's answers through [test/npm-search.mjs](../test/npm-search.mjs).
+- **Status:** not reported upstream.
+
+## The permission a device asks for isn't what the server checks
+
+- **Where:** `src/tokensecurity.ts`, `setAccessRequestStatus`. It looks for `requestedPermissions` on `request.clientRequest`, while `requestAccess` sets it on the request itself.
+- **What happens:** the check is never true, so approving gives the permission in the answer, even to a device that named one. The code reads as though the named one should win, and the stock UI shows it as fixed.
+- **Evidence:** read in 2.38.2, and seen there: a device that asked for `readwrite` was approved as `admin` and got it.
+- **In this UI:** it relies on this. An admin can give more or less than was asked for. A fix that made the named permission win would ignore that choice without saying so, so any change upstream should keep the approver's choice. A browser test approves a device with more than it asked for.
+- **Status:** not reported upstream.

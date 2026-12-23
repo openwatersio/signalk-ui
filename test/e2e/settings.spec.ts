@@ -83,31 +83,108 @@ test('adds a user, changes them and removes them, but never the only admin', asy
   await expect(page.getByRole('menuitem', { name: 'Remove user' })).toBeDisabled()
 })
 
-test('lets in a device that asks, from Notifications', async ({ page, playwright }) => {
-  // A device asks without being signed in.
-  const device = await playwright.request.newContext({ baseURL: SERVER_URL })
-  const clientId = `test-${Date.now()}`
-  const asked = await device.post('/signalk/v1/access/requests', {
-    data: { clientId, description: 'Helm display' }
+test.describe('access requests', () => {
+  /** Starts the ID of everyone and everything that asks here, so only they are cleaned up. */
+  const ASKING = 'asking-'
+
+  // Others count what is waiting on the same server, and none should be left with access.
+  test.afterEach(async ({ page }) => {
+    const security = '/skServer/security'
+    const idsOf = async (what: string, key: string): Promise<string[]> => {
+      const all: Record<string, string>[] = await (await page.request.get(`${security}/${what}`)).json()
+      return all.map((one) => String(one[key])).filter((id) => id.startsWith(ASKING))
+    }
+    for (const id of await idsOf('access/requests', 'accessIdentifier'))
+      await page.request.put(`${security}/access/requests/${id}/denied`, { data: {} })
+    for (const id of await idsOf('devices', 'clientId')) await page.request.delete(`${security}/devices/${id}`)
+    for (const id of await idsOf('users', 'userId')) await page.request.delete(`${security}/users/${id}`)
   })
-  expect(asked.status()).toBe(202)
 
-  await page.goto('#/settings')
-  await page.getByRole('link', { name: /^Notifications, \d+ waiting/ }).click()
-  await page.getByRole('link', { name: /asking for access/ }).click()
-  const card = page.getByRole('group', { name: 'Helm display' })
-  await card.getByRole('combobox', { name: 'Permission' }).click()
-  await page.getByRole('option', { name: 'Read and write' }).click()
-  await card.getByRole('button', { name: 'Let in' }).click()
-  await expect(page.getByText('Nobody is waiting')).toBeVisible()
+  test('approves a device that asks, from Notifications', async ({ page, playwright }) => {
+    // A device asks without being signed in.
+    const device = await playwright.request.newContext({ baseURL: SERVER_URL })
+    const clientId = `${ASKING}${Date.now()}`
+    const asked = await device.post('/signalk/v1/access/requests', {
+      data: { clientId, description: 'Helm display' }
+    })
+    expect(asked.status()).toBe(202)
 
-  // Back leads to where it was opened from.
-  await page.getByRole('button', { name: 'Back' }).click()
-  await expect(page.getByRole('heading', { name: 'Notifications', level: 1 })).toBeVisible()
-  await page.goto('#/settings')
-  await page.getByRole('link', { name: /^Devices/ }).click()
-  await expect(page.getByRole('link', { name: /^Helm display\s*Read and write · Never expires/ })).toBeVisible()
-  await device.dispose()
+    await page.goto('#/settings')
+    await page.getByRole('link', { name: /^Notifications, \d+ waiting/ }).click()
+    const card = page.getByRole('group', { name: 'Helm display wants access' })
+    await card.getByRole('combobox', { name: 'Permission' }).click()
+    await page.getByRole('option', { name: 'Read and write' }).click()
+    await card.getByRole('button', { name: 'Approve' }).click()
+    await expect(page.getByText('Approved Helm display')).toBeVisible()
+    await expect(card).toHaveCount(0)
+
+    await page.goto('#/settings')
+    await page.getByRole('link', { name: /^Devices/ }).click()
+    await expect(page.getByRole('link', { name: /^Helm display\s*Read and write · Never expires/ })).toBeVisible()
+    await device.dispose()
+  })
+
+  test('gives a device admin when it asked for less, and denies another', async ({ page, playwright }) => {
+    const device = await playwright.request.newContext({ baseURL: SERVER_URL })
+    const id = Date.now()
+    for (const description of ['Bridge tablet', 'Unknown phone']) {
+      const asked = await device.post('/signalk/v1/access/requests', {
+        data: { clientId: `${ASKING}${description.replace(' ', '-')}-${id}`, description, permissions: 'readwrite' }
+      })
+      expect(asked.status()).toBe(202)
+    }
+
+    await page.goto('#/notifications')
+    const card = page.getByRole('group', { name: 'Bridge tablet wants access' })
+    await expect(card.getByText(/^Asked for read and write/)).toBeVisible()
+    const permission = card.getByRole('combobox', { name: 'Permission' })
+    await expect(permission).toContainText('Read and write')
+    await permission.click()
+    await page.getByRole('option', { name: 'Admin' }).click()
+    await expect(card.getByText(/^Can change everything/)).toBeVisible()
+    await card.getByRole('combobox', { name: 'Expiration' }).click()
+    await page.getByRole('option', { name: 'Expires after a week' }).click()
+    await card.getByRole('button', { name: 'Approve' }).click()
+    await expect(page.getByText('Approved Bridge tablet')).toBeVisible()
+    await page.getByRole('group', { name: 'Unknown phone wants access' }).getByRole('button', { name: 'Deny' }).click()
+    await expect(page.getByText('Denied Unknown phone')).toBeVisible()
+
+    await page.goto('#/settings/devices')
+    await expect(page.getByRole('link', { name: /^Bridge tablet\s*Admin · Until / })).toBeVisible()
+    await expect(page.getByRole('link', { name: /^Unknown phone/ })).toHaveCount(0)
+    await device.dispose()
+  })
+
+  test('gives an account to a person who asks', async ({ page, playwright }) => {
+    const visitor = await playwright.request.newContext({ baseURL: SERVER_URL })
+    const userId = `${ASKING}${Date.now()}`
+    const asked = await visitor.post('/signalk/v1/access/requests', { data: { userId, password: 'a-password' } })
+    expect(asked.status()).toBe(202)
+
+    await page.goto('#/notifications')
+    const card = page.getByRole('group', { name: `${userId} wants an account` })
+    // An account doesn't expire, so there is nothing to choose.
+    await expect(card.getByRole('combobox')).toHaveCount(1)
+    await card.getByRole('button', { name: 'Approve' }).click()
+    await expect(page.getByText(`Approved ${userId}`)).toBeVisible()
+    await page.goto('#/settings/users')
+    await expect(page.getByRole('link', { name: new RegExp(`^${userId}\\s*Read only`) })).toBeVisible()
+    await visitor.dispose()
+  })
+
+  test('says when access requests can’t be loaded', async ({ page }) => {
+    await page.route('**/skServer/security/access/requests', (route) => route.fulfill({ status: 500, body: 'Broken' }))
+    await page.goto('#/notifications')
+    // It never says all is well, not even while it is still trying.
+    await expect(page.getByRole('status', { name: 'Loading' })).toBeVisible()
+    await expect(page.getByText('Nothing needs your attention')).toHaveCount(0)
+    await expect(page.getByText('Couldn’t load access requests')).toBeVisible()
+    await expect(page.getByText('Nothing needs your attention')).toHaveCount(0)
+    await expect(page.getByRole('link', { name: /^Notifications, \d+ waiting/ })).toBeVisible()
+    await page.unroute('**/skServer/security/access/requests')
+    await page.getByRole('button', { name: 'Try again' }).click()
+    await expect(page.getByText('Couldn’t load access requests')).toHaveCount(0)
+  })
 })
 
 test('saves network settings, which then wait for a restart', async ({ page }) => {

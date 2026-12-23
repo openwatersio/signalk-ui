@@ -1,6 +1,6 @@
 // Takes the screenshots the README shows, into docs/screenshots/. Run it with `npm run screenshots`.
 // To add one, add a line to SCREENS, or a test of its own when the screen needs setting up first.
-import { devices, expect, test, type Page } from '@playwright/test'
+import { devices, expect, test, type Page } from '../test/server'
 import { report } from '../test/report'
 
 const DIR = 'docs/screenshots'

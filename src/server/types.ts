@@ -222,7 +222,7 @@ export interface Device {
   tokenExpiry?: number
 }
 
-/** Someone or something asking to be let in. It lasts until it is answered or the server restarts. */
+/** Someone or something asking for access. It lasts until it is answered or the server restarts. */
 export interface AccessRequest {
   requestId: string
   accessIdentifier: string
