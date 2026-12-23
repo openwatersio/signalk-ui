@@ -61,9 +61,7 @@ function Details({ addon: e }: { addon: Addon }) {
           </Link>
         </Notice>
       )}
-      {e.deprecated && (
-        <Notice>The author no longer looks after this add-on. {e.deprecated !== true && e.deprecated}</Notice>
-      )}
+      {e.deprecated && <Notice>This add-on is no longer maintained. {e.deprecated !== true && e.deprecated}</Notice>}
       {e.installed ? <Installed addon={e} /> : <About addon={e} />}
       {isRemoving && <Uninstall addon={e} onClose={() => setIsRemoving(false)} />}
     </Page>

@@ -9,6 +9,8 @@ Home Assistant, [Homey](https://homey.app) and Apple Home are the references. Wh
 - Beautiful typography and spacing
 - Familiar UI elements
 - Common actions are prominent, secondary actions are behind context menus
+- A list marks that something is wrong with one icon, the same for every kind of problem. The page it leads to says what is wrong
+- Color is for what someone can act on, and used sparingly even then. A problem nobody can do anything about stays gray
 
 ## Direction
 
