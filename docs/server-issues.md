@@ -158,3 +158,35 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **Evidence:** read in 2.38.2, and seen there: a device that asked for `readwrite` was approved as `admin` and got it.
 - **In this UI:** it relies on this. An admin can give more or less than was asked for. A fix that made the named permission win would ignore that choice without saying so, so any change upstream should keep the approver's choice. A browser test approves a device with more than it asked for.
 - **Status:** not reported upstream.
+
+## Application data doesn't exist with security off
+
+- **Where:** `src/interfaces/applicationData.js`. It stops before adding its routes when security is off, and answers every save with 405.
+- **What happens:** an app has nowhere on the server to keep anything, for a person or for the boat, though anyone may change every other setting.
+- **Evidence:** 2.38.2's own code run with security off. Reading answers 404, and saving answers 405, "security is not enabled".
+- **In this UI:** Home's layout and dismissed add-ons stay in the browser, so each device has its own.
+- **Status:** not reported upstream.
+
+## Application data splits a path at its dots
+
+- **Where:** `src/interfaces/applicationData.js`. It turns the slashes in the address into dots, then looks up the result with lodash.
+- **What happens:** saving to `…/my.plugin` stores `{ "my": { "plugin": … } }`, so a name with a dot in it can't be a key. Nothing tells other clients that the data changed, either.
+- **Evidence:** 2.38.2's own code, saved to and read back. A JSON patch sent to the file's own address keeps the name whole.
+- **In this UI:** dismissed add-ons are saved as patches, and read again every minute while one is failing.
+- **Status:** not reported upstream.
+
+## The first notifications have no end marker
+
+- **Where:** `src/subscriptionmanager.ts`. Subscribing sends what is cached through the same callback as what comes later.
+- **What happens:** a client can't tell a notification that was already there from one raised a moment ago.
+- **Evidence:** read in 2.38.2. The cached ones are sent before the next message from the client is handled.
+- **In this UI:** the page asks about a request that doesn't exist right after subscribing, and what comes before the 404 was already there.
+- **Status:** not reported upstream.
+
+## An add-on's error has no start time
+
+- **Where:** `src/index.ts`, `doSetProviderStatus`.
+- **What happens:** a status carries the time it was last set. An add-on that repeats its error moves that time with every repeat, so a client can't tell a new failure from an old one.
+- **Evidence:** read in 2.38.2.
+- **In this UI:** a failure is timed from when the page first sees it, so it's listed a minute after the page opens however old it is.
+- **Status:** not reported upstream.

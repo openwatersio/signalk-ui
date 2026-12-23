@@ -30,7 +30,12 @@ interface NotificationsProps {
   housekeeping?: ReturnType<typeof useHousekeeping>
 }
 
-const NO_ACCESS: ReturnType<typeof useAccessRequests> = { requests: [], isLoading: false, failed: undefined }
+const NO_ACCESS: ReturnType<typeof useAccessRequests> = {
+  requests: [],
+  isLoading: false,
+  failed: undefined,
+  isKnown: true
+}
 
 function Notifications({ access: { requests, isLoading, failed } = NO_ACCESS, housekeeping = [] }: NotificationsProps) {
   const boat = useBoatNotifications()
