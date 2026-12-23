@@ -155,3 +155,16 @@ it('keeps what was typed when saving only asked something', async () => {
   rerender(<RouterProvider router={router('Stern')} />)
   expect(screen.getByLabelText(/^Name/)).toHaveProperty('value', 'Bow anchor')
 })
+
+it('marks a menu as required only until something is chosen', async () => {
+  const { user } = show({ ...schema, required: ['name', 'level'] }, { name: 'Bow' })
+  expect(screen.getAllByText('(required)')).toHaveLength(2)
+  await user.click(screen.getByRole('combobox', { name: /^Level/ }))
+  await user.click(await screen.findByRole('option', { name: 'alarm' }))
+  expect(screen.getAllByText('(required)')).toHaveLength(1)
+})
+
+it('still marks a menu as required when what was saved isn’t one of its choices', () => {
+  show({ ...schema, required: ['level'] }, { level: 'legacy' })
+  expect(screen.getAllByText('(required)')).toHaveLength(1)
+})
