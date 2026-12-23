@@ -153,21 +153,40 @@ const decimalsOf = (format?: string) => {
   return match ? match[1]!.length : format ? 0 : undefined
 }
 
+/**
+ * A number and its unit apart, for where they are set in different sizes. `decimals` overrides what the preferences
+ * ask for.
+ */
+export function numberParts(
+  value: number,
+  display?: DisplayUnits,
+  siUnits?: string,
+  decimals?: number
+): { text: string; unit?: string } {
+  const duration = display?.formula?.match(DURATION)
+  if (duration) return { text: formatDuration(value, duration[1]!) }
+  const converted = display?.formula ? convert(value, display.formula) : undefined
+  if (converted !== undefined)
+    return {
+      text: converted.toFixed(decimals ?? decimalsOf(display?.displayFormat) ?? defaultDecimals(converted)),
+      unit: display?.symbol
+    }
+  return {
+    text: decimals === undefined ? String(Number(value.toPrecision(6))) : value.toFixed(decimals),
+    unit: siUnits
+  }
+}
+
 /** A number in the units the server's preferences ask for, or in SI units when they can't be used. */
 export function formatNumber(value: number, display?: DisplayUnits, siUnits?: string): string {
-  const duration = display?.formula?.match(DURATION)
-  if (duration) return formatDuration(value, duration[1]!)
-  const converted = display?.formula ? convert(value, display.formula) : undefined
-  if (converted !== undefined) {
-    const decimals = decimalsOf(display?.displayFormat) ?? defaultDecimals(converted)
-    return withUnit(converted.toFixed(decimals), display?.symbol)
-  }
-  return withUnit(String(Number(value.toPrecision(6))), siUnits)
+  const { text, unit } = numberParts(value, display, siUnits)
+  return withUnit(text, unit)
 }
 
 const defaultDecimals = (n: number) => (Math.abs(n) >= 100 ? 0 : Math.abs(n) >= 10 ? 1 : 2)
 
-const withUnit = (text: string, unit?: string) =>
+/** A degree or percent sign sits against the number, and any other unit after a space. */
+export const withUnit = (text: string, unit?: string) =>
   !unit
     ? text
     : unit === '°' || unit === 'deg' || unit === '%'

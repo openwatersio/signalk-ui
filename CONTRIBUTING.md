@@ -6,6 +6,10 @@
 
 Run `npm run check`, `npm test` and `npx playwright test` before opening one, and say in the description what ran.
 
+### Design
+
+A change to what people see or touch follows the [design guidelines](docs/design.md). Feedback on a screen goes back into them as a rule that holds everywhere: sharpen the rule it belongs to, or add one when it fits none, in the same pull request as the fix.
+
 ### Screenshots
 
 A pull request that notably changes what people see or touch includes screenshots of it in the description. A reviewer should be able to judge the change without checking out the branch.

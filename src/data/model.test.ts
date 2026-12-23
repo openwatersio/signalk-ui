@@ -133,7 +133,25 @@ describe('applyDelta', () => {
 
 describe('names and values', () => {
   it('names a path in words below its group', () => {
-    expect(itemName({ path: 'environment.depth.belowTransducer' })).toBe('Depth › Below transducer')
+    expect(itemName({ path: 'environment.depth.belowTransducer' })).toBe('Depth below transducer')
+    // A qualifier is said before the noun it follows in the path.
+    expect(itemName({ path: 'environment.wind.speedApparent' })).toBe('Apparent wind speed')
+    expect(itemName({ path: 'environment.wind.directionTrue' })).toBe('True wind direction')
+    expect(itemName({ path: 'navigation.headingMagnetic' })).toBe('Magnetic heading')
+    expect(itemName({ path: 'navigation.speedOverGround' })).toBe('Speed over ground')
+    // Which of several it is stays, and what only holds it goes.
+    expect(itemName({ path: 'propulsion.port.oilPressure' })).toBe('Port oil pressure')
+    expect(itemName({ path: 'electrical.batteries.house.voltage' })).toBe('House voltage')
+    expect(itemName({ path: 'electrical.batteries.house.capacity.stateOfCharge' })).toBe('House state of charge')
+    // Two devices never share a name, and a name always says what it measures.
+    expect(itemName({ path: 'electrical.batteries.0.voltage' })).toBe('Batteries 0 voltage')
+    expect(itemName({ path: 'electrical.solar.0.voltage' })).toBe('Solar 0 voltage')
+    expect(itemName({ path: 'electrical.chargers.house.voltage' })).toBe('Chargers house voltage')
+    expect(itemName({ path: 'electrical.batteries.house.capacity.nominal' })).toBe('House capacity nominal')
+    expect(itemName({ path: 'navigation.course.calcValues.crossTrackError' })).toBe('Course cross track error')
+    expect(itemName({ path: 'tanks.fuel.0.currentLevel' })).toBe('Fuel 0 current level')
+    expect(itemName({ path: 'environment.depth.depthBelowKeel' })).toBe('Depth below keel')
+    expect(itemName({ path: 'mmsi' })).toBe('Mmsi')
     expect(itemName({ path: 'x.y', meta: { displayName: 'Mine' } })).toBe('Mine')
   })
 

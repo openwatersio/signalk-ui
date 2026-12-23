@@ -14,10 +14,10 @@
   --animate-wiggle: wiggle-turn 0.13s ease-in-out infinite alternate, wiggle-shift 0.17s ease-in-out infinite alternate;
   @keyframes wiggle-turn {
     from {
-      rotate: -1.4deg;
+      rotate: calc(-1.4deg * var(--wiggle, 1));
     }
     to {
-      rotate: 1.4deg;
+      rotate: calc(1.4deg * var(--wiggle, 1));
     }
   }
   @keyframes wiggle-shift {
@@ -185,6 +185,7 @@ html[data-photo] {
   --primary-foreground: #0c1420;
   --logo-ink: #fff;
   --destructive: #ffb3a4;
+  --warning: #ffd27a;
 }
 html[data-photo]
   :is(
@@ -197,6 +198,10 @@ html[data-photo]
     [role='dialog']
   ) {
   backdrop-filter: blur(24px) saturate(1.6);
+}
+/* A list of choices opens over a sheet that is already glass, and words under words can't be read. */
+html[data-photo] [data-slot='select-content'] {
+  background: rgb(16 24 34 / 0.96);
 }
 /* The glass already sets the menu apart from the photo, and a line along its edge reads as a scratch. */
 html[data-photo] nav[aria-label='Main'] {

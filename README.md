@@ -103,6 +103,7 @@ To release, publish a GitHub release from the tip of `main` with a tag like `v1.
 | [src/app](src/app)                           | The menu, signing in and restarting                                                                             |
 | [src/pages](src/pages)                       | One file for each page                                                                                          |
 | [src/home](src/home)                         | The apps on Home                                                                                                |
+| [src/widgets](src/widgets)                   | The widgets on Home: their types, settings and how they are drawn                                               |
 | [src/addons](src/addons)                     | What an add-on is, plus search and categories                                                                   |
 | [src/notifications](src/notifications)       | What a notification is, and the parts that show and answer one                                                  |
 | [src/settings](src/settings)                 | The form made from a plugin's settings                                                                          |
@@ -118,7 +119,7 @@ They get React 19. A screen that only works with an older React shows a link to 
 
 ## Design
 
-The [plan](docs/PLAN.md) covers what comes next, [home](docs/home.md) covers Home, [structure](docs/structure.md) says where things live, and [look](docs/look.md) and [browsing](docs/browsing.md) explain the design.
+The [plan](docs/PLAN.md) covers what comes next, [home](docs/home.md) covers Home, [structure](docs/structure.md) says where things live, [look](docs/look.md) and [browsing](docs/browsing.md) explain the design, and [design](docs/design.md) holds the rules a screen is checked against.
 
 ## License
 

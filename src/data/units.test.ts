@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { convert, formatDuration, formatNumber, parseFormula } from './units'
+import { convert, formatDuration, formatNumber, numberParts, parseFormula } from './units'
 
 describe('convert', () => {
   it('runs the formulas the server ships', () => {
@@ -36,5 +36,23 @@ describe('formatNumber', () => {
     expect(formatNumber(3725, { formula: 'formatDurationHMS(value)' })).toBe('01:02:05')
     expect(formatDuration(90061, 'DHMS')).toBe('1d 01:01:01')
     expect(formatDuration(65, 'Verbose')).toBe('1 min 5 s')
+  })
+})
+
+describe('numberParts', () => {
+  const knots = { formula: 'value * 1.94384', symbol: 'kn', displayFormat: '0.0' }
+
+  it('gives the number and its unit apart', () => {
+    expect(numberParts(3.2, knots, 'm/s')).toEqual({ text: '6.2', unit: 'kn' })
+    expect(numberParts(3.123456789, undefined, 'm/s')).toEqual({ text: '3.12346', unit: 'm/s' })
+  })
+
+  it('uses the decimals asked for over the preference’s', () => {
+    expect(numberParts(3.2, knots, 'm/s', 0).text).toBe('6')
+    expect(numberParts(3.123456789, undefined, 'm/s', 1).text).toBe('3.1')
+  })
+
+  it('has no unit for a duration', () => {
+    expect(numberParts(65, { formula: 'formatDurationMS(value)', symbol: 's' })).toEqual({ text: '01:05' })
   })
 })

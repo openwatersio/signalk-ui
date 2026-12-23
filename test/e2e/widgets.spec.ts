@@ -1,0 +1,292 @@
+import { expect, stubPhotos, test, type APIRequestContext, type Locator, type Page } from '../fixtures'
+
+const APP_DATA = '/signalk/v1/applicationData'
+const HOME = 'signalk-ui/1.0.0/home'
+const KNOWN = ['Freeboard-SK', 'Instrument Panel', 'KIP']
+const APPS = ['@signalk/freeboard-sk', '@signalk/instrumentpanel', '@mxtommy/kip'].map((id) => ({ type: 'app', id }))
+const DEPTH = 'environment.depth.belowTransducer'
+const SPEED = 'navigation.speedOverGround'
+
+// Owned by the hooks, so the server is put back even when a test times out.
+let admin: APIRequestContext
+const forget = async () => {
+  for (const scope of ['user', 'global']) await admin.post(`${APP_DATA}/${scope}/${HOME}`, { data: {} })
+}
+/** Saves a layout as though someone had arranged it. */
+const seed = async (scope: 'user' | 'global', items: object[]) => {
+  const saved = await admin.post(`${APP_DATA}/${scope}/${HOME}/pages`, { data: [{ items }] })
+  expect(saved.ok()).toBe(true)
+}
+const stored = async (scope: 'user' | 'global') => (await admin.get(`${APP_DATA}/${scope}/${HOME}`)).json()
+
+test.beforeEach(async ({ playwright, baseURL }) => {
+  admin = await playwright.request.newContext({ baseURL, storageState: 'test-results/signed-in.json' })
+  await forget()
+})
+test.afterEach(async () => {
+  await forget()
+  await admin.dispose()
+})
+
+// Tiles wiggle while editing, and a click waits for its target to hold still.
+test.use({ contextOptions: { reducedMotion: 'reduce' } })
+
+const edit = async (page: Page) => {
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: 'Edit Home' }).click()
+}
+
+/** Done asks an admin who the change is for. */
+const done = async (page: Page) => {
+  await page.getByRole('button', { name: 'Done' }).click()
+  await page.getByRole('menuitem', { name: 'Save for me' }).click()
+  await expect(page.getByRole('button', { name: 'Done' })).toHaveCount(0)
+}
+
+/** Done, then a reload once the server has what was saved. */
+const doneAndReload = async (page: Page) => {
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === 'POST' && response.url().includes(`${HOME}/pages`)
+  )
+  await done(page)
+  expect((await saved).ok()).toBe(true)
+  await page.reload()
+}
+
+const tileOf = (page: Page, type: string) =>
+  page.locator('main ul > li').filter({ has: page.locator(`[data-widget="${type}"]`) })
+
+const settings = (page: Page) => page.getByRole('dialog', { name: 'Widget settings' })
+
+/** From edit mode to the settings of a new widget. */
+const startWidget = async (page: Page, type: 'Number' | 'Level' | 'Gauge') => {
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Widget' }).click()
+  await page
+    .getByRole('dialog', { name: 'Add a widget' })
+    .getByRole('button', { name: new RegExp(`^${type}`) })
+    .click()
+  await expect(settings(page)).toBeVisible()
+}
+
+const chooseValue = async (page: Page, search: string, path: string) => {
+  await settings(page)
+    .getByRole('button', { name: /^Value/ })
+    .click()
+  await settings(page).getByRole('textbox', { name: 'Search for a value' }).fill(search)
+  await settings(page).getByRole('list', { name: 'Values' }).getByRole('button').filter({ hasText: path }).click()
+}
+
+/** Opens a tile's menu while editing, and picks from it. */
+const pick = async (page: Page, tile: Locator, action: string) => {
+  await tile.getByRole('button', { name: /^Arrange / }).click()
+  await page
+    .getByRole('menu', { name: /^Arrange / })
+    .getByRole('menuitem', { name: action })
+    .click()
+  // A person can't touch the next thing before the menu has gone.
+  await expect(page.getByRole('menu')).toHaveCount(0)
+}
+
+/** What is on Home, in the order it shows: the known apps by name, and widgets. */
+const order = (page: Page) =>
+  page.locator('main ul > li').evaluateAll(
+    (tiles, known) =>
+      tiles.flatMap((tile) => {
+        if (tile.querySelector('[data-widget]')) return ['widget']
+        const name = (tile as HTMLElement).innerText.trim()
+        return known.includes(name) ? [name] : []
+      }),
+    KNOWN
+  )
+
+test('adds a widget and keeps it', async ({ page }) => {
+  await page.goto('./')
+  await edit(page)
+  await startWidget(page, 'Number')
+  const add = settings(page).getByRole('button', { name: 'Add', exact: true })
+  await expect(add).toBeDisabled()
+  await chooseValue(page, 'depth', DEPTH)
+  await expect(add).toBeEnabled()
+  await add.click()
+  await expect(settings(page)).toHaveCount(0)
+  await expect(tileOf(page, 'number')).toHaveCount(1)
+  // A tile one column wide names its value the way an instrument does.
+  await expect(tileOf(page, 'number').getByText('DBT', { exact: true })).toBeVisible()
+  await doneAndReload(page)
+
+  const link = tileOf(page, 'number').getByRole('link')
+  // Said aloud, it has its whole name.
+  await expect(link).toHaveAccessibleName(/^Depth below transducer: /)
+  await link.click()
+  await expect(page).toHaveURL(/#\/data\/environment\/depth\/belowTransducer$/)
+  await expect(page.getByText('Raw data')).toBeVisible()
+})
+
+test('going back from a new widget’s settings adds nothing', async ({ page }) => {
+  await page.goto('./')
+  await edit(page)
+  await startWidget(page, 'Number')
+  await chooseValue(page, 'depth', DEPTH)
+  // Back is the gallery, where another kind can be chosen, and closing that leaves Home as it was.
+  await settings(page).getByRole('button', { name: 'Widgets' }).click()
+  await expect(settings(page)).toHaveCount(0)
+  const gallery = page.getByRole('dialog', { name: 'Add a widget' })
+  await expect(gallery.getByRole('button', { name: /Gauge/ })).toBeVisible()
+  await gallery.getByRole('button', { name: 'Close' }).click()
+  await expect(gallery).toHaveCount(0)
+  await expect.poll(() => order(page)).toEqual(KNOWN)
+  // Nothing changed, so there is nothing to cancel, and Done asks no one.
+  await expect(page.getByRole('button', { name: 'Cancel' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Done' }).click()
+  await page.reload()
+  await expect.poll(() => order(page)).toEqual(KNOWN)
+})
+
+test('changes a widget’s settings and size', async ({ page }) => {
+  await page.goto('./')
+  await edit(page)
+  await startWidget(page, 'Gauge')
+  await chooseValue(page, 'speed over ground', SPEED)
+  // Speed over ground has no range of its own, so the place to give it one is already open.
+  await expect(settings(page).getByRole('button', { name: 'Advanced' })).toHaveAttribute('aria-expanded', 'true')
+  await settings(page).getByRole('combobox', { name: 'Name', exact: true }).click()
+  await page.getByRole('option', { name: 'Custom', exact: true }).click()
+  await settings(page).getByRole('textbox', { name: 'Custom name' }).fill('Boat speed')
+  await settings(page).getByRole('textbox', { name: 'Range from' }).fill('0')
+  // Typed a key at a time, and still there when the first digit already makes a range.
+  await settings(page).getByRole('textbox', { name: 'Range to' }).pressSequentially('12')
+  await settings(page).getByRole('button', { name: 'Add', exact: true }).click()
+
+  const tile = tileOf(page, 'gauge')
+  await expect(tile.getByText('Boat speed')).toBeVisible()
+  await expect(tile.locator('svg text')).toHaveText(['0', '12'])
+
+  await pick(page, tile, 'Settings')
+  await expect(settings(page).getByRole('textbox', { name: 'Custom name' })).toHaveValue('Boat speed')
+  await expect(settings(page).getByRole('textbox', { name: 'Range from' })).toHaveValue('0')
+  await expect(settings(page).getByRole('textbox', { name: 'Range to' })).toHaveValue('12')
+  // Half a range can't be saved, and so can't take away the one already there.
+  const save = settings(page).getByRole('button', { name: 'Save', exact: true })
+  await settings(page).getByRole('textbox', { name: 'Range to' }).fill('')
+  await expect(save).toBeDisabled()
+  // Putting the fields away takes the half-typed range with them.
+  await settings(page).getByRole('button', { name: 'Advanced' }).click()
+  await expect(save).toBeEnabled()
+  await settings(page).getByRole('button', { name: 'Advanced' }).click()
+  await expect(settings(page).getByRole('textbox', { name: 'Range to' })).toHaveValue('12')
+  await settings(page).getByRole('textbox', { name: 'Range to' }).fill('')
+  await expect(save).toBeDisabled()
+  await settings(page).getByRole('textbox', { name: 'Range to' }).fill('12,5')
+  await expect(save).toBeEnabled()
+  await settings(page).getByRole('textbox', { name: 'Range to' }).fill('12')
+  await expect(settings(page).getByRole('button', { name: /^Value/ })).toContainText(SPEED)
+  await settings(page).getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(settings(page)).toHaveCount(0)
+  await expect(tile).toHaveCount(1)
+
+  const large = (await tile.boundingBox())!
+  await pick(page, tile, 'Small')
+  await expect.poll(async () => (await tile.boundingBox())!.width).toBeLessThan(large.width * 0.75)
+  expect((await tile.boundingBox())!.height).toBeLessThan(large.height * 0.75)
+  await doneAndReload(page)
+  await expect(tile.getByText('Boat speed')).toBeVisible()
+  expect((await tile.boundingBox())!.width).toBeLessThan(large.width * 0.75)
+})
+
+test('moves and removes a widget with its menu', async ({ page }) => {
+  await page.goto('./')
+  await edit(page)
+  await startWidget(page, 'Number')
+  await chooseValue(page, 'depth', DEPTH)
+  await settings(page).getByRole('button', { name: 'Add', exact: true }).click()
+  await expect.poll(() => order(page)).toEqual([...KNOWN, 'widget'])
+
+  await pick(page, tileOf(page, 'number'), 'Move earlier')
+  const moved = ['Freeboard-SK', 'Instrument Panel', 'widget', 'KIP']
+  await expect.poll(() => order(page)).toEqual(moved)
+  await doneAndReload(page)
+  await expect.poll(() => order(page)).toEqual(moved)
+
+  await edit(page)
+  await pick(page, tileOf(page, 'number'), 'Remove from Home')
+  await expect.poll(() => order(page)).toEqual(KNOWN)
+  await doneAndReload(page)
+  await expect.poll(() => order(page)).toEqual(KNOWN)
+})
+
+test('shows a dash for a path the boat doesn’t report', async ({ page }) => {
+  await seed('user', [
+    ...APPS,
+    { type: 'widget', id: 'w1', widget: 'number', paths: { value: { path: 'tanks.fuel.0.currentLevel' } } }
+  ])
+  await page.goto('./')
+  await expect.poll(() => order(page)).toEqual([...KNOWN, 'widget'])
+  const tile = tileOf(page, 'number')
+  await expect(tile.getByText('—', { exact: true })).toBeVisible()
+  await expect(tile.getByRole('link')).toHaveAccessibleName(/: No value$/)
+})
+
+test('shows a widget of a kind it doesn’t know, and keeps it', async ({ page }) => {
+  // A newer version's widget, with a size and a slot this one doesn't have.
+  const unknown = {
+    type: 'widget',
+    id: 'w1',
+    widget: 'ext:somewhere/thing',
+    size: '4x2',
+    paths: { tanks: { paths: ['tanks.fuel.0.currentLevel'] } }
+  }
+  await seed('user', [...APPS, unknown])
+  const errors: Error[] = []
+  page.on('pageerror', (error) => errors.push(error))
+  await page.goto('./')
+  await expect.poll(() => order(page)).toEqual([...KNOWN, 'widget'])
+  const tile = tileOf(page, 'ext:somewhere/thing')
+  await expect(tile.getByText('“ext:somewhere/thing” isn’t available here.')).toBeVisible()
+
+  // Arranging around it saves it as it was.
+  await edit(page)
+  await page.getByRole('button', { name: 'Remove KIP' }).click()
+  await doneAndReload(page)
+  await expect(tile.getByText('“ext:somewhere/thing” isn’t available here.')).toBeVisible()
+  expect((await stored('user')).pages[0].items).toContainEqual(unknown)
+  expect(errors).toEqual([])
+})
+
+test.describe('someone who isn’t signed in', () => {
+  const allowReadOnly = async (allow: boolean) => {
+    const config = await (await admin.get('/skServer/security/config')).json()
+    const saved = await admin.put('/skServer/security/config', { data: { ...config, allow_readonly: allow } })
+    expect(saved.ok()).toBe(true)
+  }
+  test.afterEach(() => allowReadOnly(false))
+
+  test('sees the boat’s widget, which opens its data and not its settings', async ({ browser }) => {
+    const widget = { type: 'widget', id: 'w1', widget: 'number', paths: { value: { path: DEPTH } } }
+    await seed('global', [...APPS, widget])
+    await allowReadOnly(true)
+    const context = await browser.newContext({
+      storageState: { cookies: [], origins: [] },
+      reducedMotion: 'reduce'
+    })
+    await stubPhotos(context)
+    const visitor = await context.newPage()
+    await visitor.goto('./')
+    await expect.poll(() => order(visitor)).toEqual([...KNOWN, 'widget'])
+    await expect(visitor.getByRole('button', { name: 'Settings' })).toHaveCount(0)
+    await tileOf(visitor, 'number').getByRole('link').click()
+    await expect(visitor).toHaveURL(/#\/data\/environment\/depth\/belowTransducer$/)
+    await expect(settings(visitor)).toHaveCount(0)
+
+    // What a visitor arranges stays in their browser, so the boat's widget is as it was.
+    await visitor.goto('./')
+    await edit(visitor)
+    await tileOf(visitor, 'number')
+      .getByRole('button', { name: /^Remove / })
+      .click()
+    await visitor.getByRole('button', { name: 'Done' }).click()
+    await expect.poll(() => order(visitor)).toEqual(KNOWN)
+    expect((await stored('global')).pages[0].items).toContainEqual(widget)
+    await context.close()
+  })
+})

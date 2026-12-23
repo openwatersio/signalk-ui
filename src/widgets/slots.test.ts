@@ -1,0 +1,354 @@
+import { describe, expect, it } from 'vitest'
+import type { Item } from '@/data/model'
+import type { WidgetItem } from '@/home/model'
+import { TYPES, typeOf } from './catalog'
+import {
+  candidates,
+  changeChoice,
+  choiceOf,
+  fits,
+  fraction,
+  isSetUp,
+  newWidget,
+  sampleOf,
+  optionsOf,
+  sizeOf,
+  slotData,
+  unitsFor,
+  zoneOf,
+  type Context
+} from './slots'
+
+const item = (path: string, value: unknown, meta: Item['meta'] = {}, rest: Partial<Item> = {}): Item => ({
+  path,
+  value,
+  meta,
+  values: {},
+  ...rest
+})
+
+const knots = { formula: 'value * 1.94384', inverseFormula: 'value / 1.94384', symbol: 'kn', displayFormat: '0.0' }
+const definitions = {
+  'm/s': {
+    conversions: { kn: knots, 'km/h': { formula: 'value * 3.6', inverseFormula: 'value / 3.6', symbol: 'km/h' } }
+  }
+}
+const contextOf = (...items: Item[]): Context => ({
+  byPath: new Map(items.map((each) => [each.path, each])),
+  definitions
+})
+
+describe('slotData', () => {
+  const speed = item('navigation.speedOverGround', 3.2, { units: 'm/s', displayUnits: knots })
+
+  it('shows a value in the units the server prefers, apart from its unit', () => {
+    const slot = slotData({ path: speed.path }, contextOf(speed))
+    expect(slot).toMatchObject({ isSet: true, isKnown: true, value: 3.2, text: '6.2', unit: 'kn', state: 'normal' })
+    expect(slot.name).toBe('Speed over ground')
+  })
+
+  it('shows it in the unit chosen for the slot', () => {
+    expect(slotData({ path: speed.path, unit: 'km/h' }, contextOf(speed))).toMatchObject({ text: '11.5', unit: 'km/h' })
+  })
+
+  it('follows the preferred unit when the chosen one isn’t one the server has', () => {
+    expect(slotData({ path: speed.path, unit: 'furlongs' }, contextOf(speed))).toMatchObject({
+      text: '6.2',
+      unit: 'kn'
+    })
+  })
+
+  it('uses the number of decimals asked for', () => {
+    expect(slotData({ path: speed.path }, contextOf(speed), { decimals: 2 }).text).toBe('6.22')
+    expect(slotData({ path: speed.path }, contextOf(speed), { decimals: 0 }).text).toBe('6')
+  })
+
+  it('puts a degree or percent sign against the number', () => {
+    const course = item('navigation.courseOverGroundTrue', Math.PI, {
+      units: 'rad',
+      displayUnits: { formula: 'value * 57.2958', symbol: '°', displayFormat: '0' }
+    })
+    expect(slotData({ path: course.path }, contextOf(course))).toMatchObject({ text: '180°', unit: undefined })
+  })
+
+  it('takes the name someone gave it', () => {
+    expect(slotData({ path: speed.path }, contextOf(speed), { label: 'Boat speed' }).name).toBe('Boat speed')
+  })
+
+  it('has no number for a path the boat doesn’t report, and still names it', () => {
+    const slot = slotData({ path: 'tanks.fuel.0.currentLevel' }, contextOf())
+    expect(slot).toMatchObject({ isSet: true, isKnown: false, value: undefined, text: '—', state: 'normal' })
+    expect(slot.name).toBe('Fuel 0 current level')
+  })
+
+  it('has no number for a value that isn’t one', () => {
+    const state = item('propulsion.port.state', 'started')
+    expect(slotData({ path: state.path }, contextOf(state))).toMatchObject({
+      isKnown: true,
+      value: undefined,
+      text: '—'
+    })
+  })
+
+  it('says nothing is chosen', () => {
+    expect(slotData(undefined, contextOf(speed))).toMatchObject({ isSet: false, isKnown: false, text: '—' })
+  })
+
+  it('reads one source when one is chosen', () => {
+    const both = item(
+      'navigation.speedOverGround',
+      3.2,
+      { units: 'm/s' },
+      {
+        values: { gps: { value: 3.2 }, log: { value: 2, timedOut: true } }
+      }
+    )
+    expect(slotData({ path: both.path, source: 'log' }, contextOf(both))).toMatchObject({ value: 2, isStale: true })
+    expect(slotData({ path: both.path }, contextOf(both))).toMatchObject({ value: 3.2, isStale: false })
+    // A source that has gone has nothing to show, which is not the same as the preferred one's value.
+    expect(slotData({ path: both.path, source: 'gone' }, contextOf(both))).toMatchObject({
+      value: undefined,
+      text: '—'
+    })
+  })
+
+  it('is stale when the server stopped hearing it', () => {
+    const quiet = item('navigation.speedOverGround', null, { units: 'm/s' }, { timedOut: true })
+    expect(slotData({ path: quiet.path }, contextOf(quiet))).toMatchObject({ isStale: true, value: undefined })
+  })
+
+  describe('scale', () => {
+    const scaleOf = (meta: Item['meta'], choice = {}) => {
+      const one = item('x.y', 1, meta)
+      return slotData({ path: one.path, ...choice }, contextOf(one)).scale
+    }
+
+    it('is what someone set, before anything the path says', () => {
+      expect(scaleOf({ displayScale: { lower: 0, upper: 10 } }, { scale: { lower: 2, upper: 4 } })).toEqual({
+        lower: 2,
+        upper: 4
+      })
+    })
+
+    it('is the path’s own, then what a ratio implies', () => {
+      expect(scaleOf({ displayScale: { lower: 0, upper: 10, type: 'linear' } })).toEqual({ lower: 0, upper: 10 })
+      expect(scaleOf({ units: 'ratio' })).toEqual({ lower: 0, upper: 1 })
+    })
+
+    it('isn’t taken from zones, which mark only the bad ends', () => {
+      const zones = [
+        { upper: 11.5, state: 'alarm' },
+        { lower: 11.5, upper: 12, state: 'warn' }
+      ]
+      expect(scaleOf({ zones })).toBeUndefined()
+    })
+
+    it('is missing when nothing gives both ends', () => {
+      expect(scaleOf({ units: 'm/s' })).toBeUndefined()
+      expect(scaleOf({ displayScale: { lower: 5 } })).toBeUndefined()
+      expect(scaleOf({ displayScale: { lower: 5, upper: 5 } })).toBeUndefined()
+      expect(scaleOf({ zones: [{ lower: 3, state: 'warn' }] })).toBeUndefined()
+    })
+  })
+
+  describe('zones', () => {
+    const zones = [
+      { upper: 11.5, state: 'alarm', message: 'Battery low' },
+      { lower: 11.5, upper: 12, state: 'warn' }
+    ]
+    const battery = item('electrical.batteries.0.voltage', 11, { units: 'V', zones })
+
+    it('gives the state and message of the zone the value is in', () => {
+      expect(slotData({ path: battery.path }, contextOf(battery))).toMatchObject({
+        state: 'alarm',
+        message: 'Battery low'
+      })
+    })
+
+    it('ignores them when asked to', () => {
+      expect(slotData({ path: battery.path, ignoreZones: true }, contextOf(battery))).toMatchObject({
+        state: 'normal',
+        zones: []
+      })
+    })
+  })
+})
+
+describe('zoneOf', () => {
+  it('counts a zone from its lower bound up to its upper', () => {
+    const zones = [{ lower: 10, upper: 20, state: 'warn' }]
+    expect(zoneOf(9.99, zones).state).toBe('normal')
+    expect(zoneOf(10, zones).state).toBe('warn')
+    expect(zoneOf(20, zones).state).toBe('normal')
+  })
+
+  it('takes the most serious of overlapping zones', () => {
+    const zones = [
+      { lower: 0, state: 'warn' },
+      { lower: 5, state: 'emergency' },
+      { lower: 5, state: 'alarm' }
+    ]
+    expect(zoneOf(6, zones).state).toBe('emergency')
+    expect(zoneOf(1, zones).state).toBe('warn')
+  })
+
+  it('takes a null end as open, as the server sends it', () => {
+    const high = [{ lower: 15, upper: null, state: 'alarm' }] as unknown as Parameters<typeof zoneOf>[1]
+    const low = [{ lower: null, upper: -5, state: 'alarm' }] as unknown as Parameters<typeof zoneOf>[1]
+    expect(zoneOf(15.4, high).state).toBe('alarm')
+    expect(zoneOf(-10, low).state).toBe('alarm')
+    expect(zoneOf(0, low).state).toBe('normal')
+  })
+
+  it('is normal in a zone marked normal, and a worse zone over it still wins', () => {
+    const zones = [
+      { lower: 12, upper: 14.6, state: 'normal' },
+      { lower: 14, state: 'warn' }
+    ]
+    expect(zoneOf(13.1, zones).state).toBe('normal')
+    expect(zoneOf(14.2, zones).state).toBe('warn')
+  })
+
+  it('treats a state it doesn’t know as an alert, and no value as normal', () => {
+    expect(zoneOf(1, [{ state: 'odd' }]).state).toBe('alert')
+    expect(zoneOf(undefined, [{ state: 'alarm' }]).state).toBe('normal')
+  })
+})
+
+describe('fraction', () => {
+  it('keeps to the ends of the range', () => {
+    const scale = { lower: 10, upper: 20 }
+    expect(fraction(15, scale)).toBe(0.5)
+    expect(fraction(5, scale)).toBe(0)
+    expect(fraction(25, scale)).toBe(1)
+  })
+})
+
+describe('candidates', () => {
+  const items = [
+    item('name', 'Cerulean'),
+    item('navigation.position', { latitude: 1, longitude: 2 }),
+    item('navigation.speedOverGround', 3, { units: 'm/s' }),
+    item('tanks.fuel.0.currentLevel', 0.5, { units: 'ratio' }),
+    item('tanks.fuel.0.capacity', 0.2, { units: 'm3' }),
+    item('environment.outside.temperature', null, { units: 'K' })
+  ]
+
+  it('offers numbers, and values that would be numbers if they were heard', () => {
+    expect(candidates(items, { title: 'Value', kind: 'number' }).map((each) => each.path)).toEqual([
+      'navigation.speedOverGround',
+      'tanks.fuel.0.currentLevel',
+      'tanks.fuel.0.capacity',
+      'environment.outside.temperature'
+    ])
+  })
+
+  it('puts what the type suggests first, and keeps the rest in order', () => {
+    const slot = { title: 'Value', kind: 'number', suggest: 'tanks.*.*.currentLevel' } as const
+    expect(candidates(items, slot)[0]!.path).toBe('tanks.fuel.0.currentLevel')
+    expect(candidates(items, slot)[1]!.path).toBe('navigation.speedOverGround')
+  })
+
+  it('matches a suggestion part for part', () => {
+    const slot = { title: 'Value', kind: 'number', suggest: 'tanks.*.currentLevel' } as const
+    expect(candidates(items, slot)[0]!.path).toBe('navigation.speedOverGround')
+  })
+
+  it('narrows to what a kind is stored in', () => {
+    expect(items.filter((each) => fits(each, 'ratio')).map((each) => each.path)).toEqual(['tanks.fuel.0.currentLevel'])
+  })
+})
+
+describe('types', () => {
+  const widget = (rest: Partial<WidgetItem> = {}): WidgetItem => ({ type: 'widget', id: 'w', widget: 'gauge', ...rest })
+
+  it('offer only sizes they list, starting from their default', () => {
+    for (const type of TYPES) expect(type.sizes).toContain(type.defaultSize)
+  })
+
+  it('show at the chosen size, or the default when the type doesn’t have it', () => {
+    const gauge = typeOf('gauge')!
+    expect(sizeOf(widget(), gauge)).toBe('2x2')
+    expect(sizeOf(widget({ size: '1x1' }), gauge)).toBe('1x1')
+    expect(sizeOf(widget({ size: '1x2' }), gauge)).toBe('2x2')
+    expect(sizeOf(widget({ size: '2x1' }), undefined)).toBe('2x1')
+  })
+
+  it('get an id where the browser has no randomUUID, as over plain HTTP', () => {
+    const { randomUUID } = crypto
+    Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true })
+    try {
+      const made = [newWidget(typeOf('gauge')!), newWidget(typeOf('gauge')!)]
+      expect(made[0]!.id).toMatch(/^[0-9a-f]{12}$/)
+      expect(made[0]!.id).not.toBe(made[1]!.id)
+    } finally {
+      Object.defineProperty(crypto, 'randomUUID', { value: randomUUID, configurable: true })
+    }
+  })
+
+  it('read only what is the right shape from what was saved', () => {
+    const saved = widget({
+      size: '9x9',
+      paths: {
+        value: { path: 'a.b', source: 3, unit: 'kn', scale: { lower: 5, upper: 1 }, ignoreZones: 'yes' },
+        other: { source: 'gps' },
+        third: 'a.b'
+      },
+      options: { label: 7, decimals: 101 }
+    } as unknown as Partial<WidgetItem>)
+    expect(choiceOf(saved, 'value')).toEqual({ path: 'a.b', unit: 'kn' })
+    expect(choiceOf(saved, 'other')).toBeUndefined()
+    expect(choiceOf(saved, 'third')).toBeUndefined()
+    expect(choiceOf(widget({ paths: ['a'] } as unknown as Partial<WidgetItem>), 'value')).toBeUndefined()
+    expect(optionsOf(saved)).toEqual({ label: undefined, decimals: undefined })
+    expect(optionsOf(widget({ options: { label: 'Speed', decimals: 1 } }))).toEqual({ label: 'Speed', decimals: 1 })
+    expect(optionsOf(widget({ options: { decimals: -1 } })).decimals).toBeUndefined()
+    expect(sizeOf(saved, typeOf('gauge')!)).toBe('2x2')
+    expect(sizeOf(saved, undefined)).toBe('1x1')
+  })
+
+  it('change part of a slot’s choice and keep the rest, known or not', () => {
+    const saved = widget({
+      paths: {
+        value: { path: 'a.b', unit: 'kn', smoothing: 5, scale: { lower: 0, upper: 1, type: 'log' } },
+        tanks: { paths: ['x'] }
+      }
+    } as unknown as Partial<WidgetItem>)
+    expect(changeChoice(saved, 'value', { unit: undefined, source: 'gps' }).paths).toEqual({
+      value: { path: 'a.b', source: 'gps', smoothing: 5, scale: { lower: 0, upper: 1, type: 'log' } },
+      tanks: { paths: ['x'] }
+    })
+    expect(changeChoice(saved, 'value', { scale: { lower: 2, upper: 3 } }).paths!.value).toEqual({
+      path: 'a.b',
+      unit: 'kn',
+      smoothing: 5,
+      scale: { lower: 2, upper: 3, type: 'log' }
+    })
+    expect(changeChoice(widget(), 'value', { path: 'a.b' }).paths).toEqual({ value: { path: 'a.b' } })
+  })
+
+  it('each come with a sample that fills every slot they need, at every size', () => {
+    for (const type of TYPES) {
+      const { item, context } = sampleOf(type)
+      expect(isSetUp(item, type)).toBe(true)
+      for (const slot of Object.keys(type.slots)) {
+        const data = slotData(choiceOf(item, slot), context)
+        expect(data).toMatchObject({ isKnown: true, state: 'normal' })
+        expect(data.value).toBeTypeOf('number')
+      }
+      expect(sizeOf(sampleOf(type, type.sizes[0]).item, type)).toBe(type.sizes[0])
+    }
+  })
+
+  it('are set up once every slot they need has a path', () => {
+    const gauge = typeOf('gauge')!
+    expect(isSetUp(widget(), gauge)).toBe(false)
+    expect(isSetUp(widget({ paths: { value: { path: 'a.b' } } }), gauge)).toBe(true)
+  })
+
+  it('list the units a path can be shown in', () => {
+    expect(unitsFor(item('a.b', 1, { units: 'm/s' }), definitions).map((unit) => unit.name)).toEqual(['kn', 'km/h'])
+    expect(unitsFor(item('a.b', 1, { units: 'V' }), definitions)).toEqual([])
+    expect(unitsFor(undefined, definitions)).toEqual([])
+  })
+})

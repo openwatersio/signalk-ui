@@ -1,4 +1,4 @@
-import { defaultPages, type App, type LayoutItem, type LayoutPage } from './model'
+import { defaultPages, type App, type LayoutItem, type LayoutPage, type WidgetItem } from './model'
 
 /** What one person, or the whole boat, has saved about Home. Every part is optional, and unknown parts are kept. */
 export interface Saved {
@@ -22,6 +22,19 @@ const isBackground = (value: unknown): value is Background => {
   return kind === 'auto' || kind === 'none' || (kind === 'photo' && Number.isInteger(id))
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === 'object' && !Array.isArray(value)
+
+/**
+ * One item on a page, or nothing when it can't be told apart from the others. It is kept whole, with whatever this
+ * version doesn't understand, so a newer version's layout survives being saved by this one. What a widget's fields
+ * hold is checked where they are used.
+ */
+const readItem = (value: unknown): LayoutItem | undefined =>
+  isRecord(value) && typeof value.id === 'string' && typeof value.type === 'string'
+    ? (value as unknown as LayoutItem)
+    : undefined
+
 /** Anything can be in storage, so only what has the right shape gets through. */
 export function readSaved(value: unknown): Saved {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
@@ -35,14 +48,10 @@ export function readSaved(value: unknown): Saved {
       .filter((page: unknown): page is { items: unknown[] } => Array.isArray((page as LayoutPage | null)?.items))
       .map((page) => ({
         ...page,
-        items: page.items.filter(
-          (item): item is LayoutItem =>
-            !!item &&
-            typeof item === 'object' &&
-            typeof (item as LayoutItem).id === 'string' &&
-            'type' in item &&
-            isNew((item as LayoutItem).id)
-        )
+        items: page.items.flatMap((item) => {
+          const read = readItem(item)
+          return read && isNew(read.id) ? [read] : []
+        })
       }))
   }
   if (lastUsed && typeof lastUsed === 'object' && !Array.isArray(lastUsed))
@@ -78,6 +87,16 @@ export function add(pages: LayoutPage[], id: string): LayoutPage[] {
   const [first = { items: [] }, ...rest] = pages
   return [{ ...first, items: [...first.items, { type: 'app', id }] }, ...rest]
 }
+
+/** Goes at the end of the first page. */
+export function addItem(pages: LayoutPage[], item: LayoutItem): LayoutPage[] {
+  const [first = { items: [] }, ...rest] = pages
+  return [{ ...first, items: [...first.items, item] }, ...rest]
+}
+
+/** Puts a changed widget where the one with its id is. */
+export const replace = (pages: LayoutPage[], item: WidgetItem): LayoutPage[] =>
+  pages.map((page) => ({ ...page, items: page.items.map((each) => (each.id === item.id ? item : each)) }))
 
 /** Most recently opened first, then the ones never opened, by name. `apps` is already in name order. */
 export const byLastUsed = (apps: App[], lastUsed: Record<string, number> = {}) =>
