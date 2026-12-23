@@ -142,3 +142,18 @@ it('keeps what came while the tree was being read, which can be older', async ()
   await feed.loadFrom(() => Promise.resolve({ navigation: { speedOverGround: { value: 4, $source: 'ais.AI' } } }))
   expect(speedOf(OTHER)).toBe(4)
 })
+
+it('has the notifications the boat already had once the server answers what came after them', () => {
+  const raise = (path: string) =>
+    socket.receive({ context: OWN, updates: [{ values: [{ path, value: { state: 'alarm', message: path } }] }] })
+  const sent = socket.sent as { subscribe?: { path: string }[]; requestId?: string }[]
+  const at = sent.findIndex((message) => message.requestId)
+  // The answer only means something when it is asked after them.
+  expect(sent[at - 1]!.subscribe![0]!.path).toBe('notifications.*')
+  raise('notifications.a')
+  vi.advanceTimersByTime(60_000)
+  expect(connection.hasNotifications).toBe(false)
+  socket.receive({ requestId: sent[at]!.requestId, statusCode: 404 })
+  expect(connection.hasNotifications).toBe(true)
+  expect(connection.notifications.map((n) => n.path)).toEqual(['notifications.a'])
+})
