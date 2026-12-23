@@ -73,7 +73,7 @@ test('someone who can only look sees it, with nothing to answer', async ({ brows
   const context = await stranger(browser)
   const page = await context.newPage()
   await page.goto('./')
-  await page.getByLabel('User name').fill('watch')
+  await page.getByLabel('Username').fill('watch')
   await page.getByLabel('Password').fill('watch-password')
   await page.getByRole('button', { name: 'Sign in' }).click()
   await page.getByRole('link', { name: /^Notifications, 1 waiting/ }).click()

@@ -7,7 +7,7 @@ import { Card } from '@/components/Card'
 import { Loaded, Loading, Message } from '@/components/Message'
 import { Page } from '@/components/Page'
 import { queries, useEnableSecurity, useLogin, useSaveSecurity } from '@/server/queries'
-import { securitySchema, securityToForm, securityToServer } from '@/settings/security'
+import { explainErrors, securitySchema, securityToForm, securityToServer } from '@/settings/security'
 
 const SettingsForm = lazy(() => import('@/settings/SettingsForm'))
 
@@ -24,11 +24,11 @@ const firstAdminSchema: RJSFSchema = {
   type: 'object',
   required: ['userId', 'password'],
   properties: {
-    userId: { type: 'string', title: 'Username', pattern: '^[^/\\\\]+$' },
+    userId: { type: 'string', title: 'Username', pattern: '^(?!new$)[^/\\\\]+$' },
     password: { type: 'string', title: 'Password' },
     allow_readonly: {
       type: 'boolean',
-      title: 'Let anyone see the boat’s data',
+      title: 'Allow anyone to view data',
       description: 'Without signing in. They can’t change anything.',
       default: true
     }
@@ -42,8 +42,8 @@ function TurnOn() {
   if (admin)
     return (
       <Message title="Restart Signal K to finish">
-        Security turns on when Signal K starts again. It can’t restart itself until then, so restart it the way you
-        normally do. Then sign in as {admin}.
+        Signal K can’t restart itself until security is on, so restart it the way you normally do. Then sign in as{' '}
+        {admin}.
       </Message>
     )
   return (
@@ -63,6 +63,7 @@ function TurnOn() {
           isSaving={enable.isPending}
           isFirstTime={false}
           saveLabel="Turn on security"
+          transformErrors={explainErrors}
           onSave={(form) => {
             const body = form as { userId: string; password: string; allow_readonly: boolean }
             enable.mutate(body, {

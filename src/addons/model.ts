@@ -64,6 +64,9 @@ interface Sources {
   statuses?: Status[]
 }
 
+/** The store lists Signal K's own update among the add-ons while it installs, and when that failed. */
+export const SERVER_PACKAGE = 'signalk-server'
+
 const HIDDEN = new Set(['@signalk/server-admin-ui'])
 // The server reports which plugins it comes with, but not webapps.
 const BUNDLED_WEBAPPS = new Set(['@signalk/instrumentpanel'])
@@ -161,9 +164,19 @@ export function buildAddons({ plugins = [], webapps = [], store, statuses = [] }
 /** A newer version that isn't on its way yet. One that failed can be tried again. */
 export const hasUpdate = (e: Addon) => !!e.installed?.update && (!e.change || e.change.step === 'failed')
 
-/** Something is wrong that someone can do something about. */
-export const needsAttention = (e: Addon) =>
-  e.change?.step === 'failed' || !!e.installed?.cantRun || e.installed?.status?.type === 'error'
+/** An install, update or removal that failed, an add-on that can't run here, or an error that it reports. */
+export type Problem = 'change' | 'cantRun' | 'error'
+
+/** What is wrong with an add-on that someone can do something about. */
+export const problemsOf = (e: Addon): Problem[] => {
+  const problems: Problem[] = []
+  if (e.change?.step === 'failed') problems.push('change')
+  if (e.installed?.cantRun) problems.push('cantRun')
+  if (e.installed?.status?.type === 'error') problems.push('error')
+  return problems
+}
+
+export const needsAttention = (e: Addon) => problemsOf(e).length > 0
 
 /** Being given up on by its author counts: it is something to know before installing or keeping an add-on. */
 export const hasProblem = (e: Addon) => needsAttention(e) || !!e.deprecated

@@ -174,7 +174,8 @@ export function SourceFilter({
             variant={source ? 'secondary' : 'ghost'}
             size="icon"
             className="size-11 flex-none rounded-full"
-            aria-label="Show data from one source"
+            aria-label="Filter by source"
+            title="Filter by source"
           />
         }
       >
@@ -197,7 +198,7 @@ export function SourceFilter({
             </PopoverTitle>
           </div>
         ) : (
-          <PopoverTitle className="px-2 pt-2">Show data from</PopoverTitle>
+          <PopoverTitle className="px-2 pt-2">Filter by source</PopoverTitle>
         )}
         <ul className="mt-1">
           {view === OTHERS ? (
@@ -334,11 +335,11 @@ export function SourcePage() {
   const last = Math.max(0, ...reported.map((item) => heardAt(item) ?? 0))
   const n2k = info?.n2k
   const details = [
-    ['Made by', n2k?.manufacturerCode],
+    ['Manufacturer', n2k?.manufacturerCode],
     ['Model', n2k?.modelId],
     ['Instance', n2k?.deviceInstance],
     ['Serial number', n2k?.modelSerialCode],
-    ['Software', n2k?.softwareVersionCode],
+    ['Software version', n2k?.softwareVersionCode],
     ['Talker ID', info?.talker]
   ].filter(([, value]) => value !== undefined && value !== '')
   return (
@@ -382,7 +383,7 @@ function DeviceName({ source, initial, fallback }: { source: string; initial: st
   const isChanged = name.trim() !== initial
   return (
     <>
-      <Section title="Name">
+      <Section>
         <Card>
           <Field label="Name" hint="Shown wherever this device’s data is.">
             {(id) => (
@@ -395,7 +396,7 @@ function DeviceName({ source, initial, fallback }: { source: string; initial: st
         <SaveBar
           status={rename.isPending ? 'Saving…' : 'Not saved yet'}
           isSaving={rename.isPending}
-          onUndo={() => setName(initial)}
+          onCancel={() => setName(initial)}
           onSave={() =>
             rename.mutate(
               { ref: source, name },

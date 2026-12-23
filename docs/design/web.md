@@ -1,0 +1,23 @@
+# Web guidelines
+
+What a screen has to get right in the web UI, on top of the [design guidelines](README.md) that all three interfaces share. [iOS](ios.md) and [Android](android.md) have a page like this one, and [web patterns that don't suit native](../native/web-patterns.md) lists what could change here so that all three fit.
+
+## Phones and wide screens
+
+- **Settings and lists are one column of rows, however wide the screen.** A wider screen gets wider margins and longer rows, not a second column, so there is one order to read in. Grids are for things picked by their look, such as apps, add-ons and photos.
+
+## The page bar
+
+- **The bar at the top of a page holds Back, the page's actions and a "…" menu** for everything less common. It stays put while the page scrolls under it, and shows a small title once the large one is gone.
+- **The menu holds only what belongs to that page.** A page with nothing to put in it has no menu. Actions for the whole server or app go in the account menu, and aren't worth a menu on a page just to repeat them. When something needs doing, Notifications offers it.
+
+## Rows and forms
+
+- **A row that opens something shows a chevron,** and no word saying the same.
+- **A field is a row, with its label on the left and its control on the right,** on one line. A control gets a line of its own only when its content needs the width, or on a screen too narrow for both.
+- **One choice from a list is a dropdown in a row.** A setting that takes one value from a list of words, such as the colors or a unit preset, is a row with its name and a dropdown, not a list of every option on the page. An option can carry a line under it in the dropdown, such as what it means or what it shows.
+- **The save button appears only once something has changed.**
+
+## Icons
+
+- **An icon without its word shows its name on hover.** A touch screen has no hover, so the icon has to be clear without it.

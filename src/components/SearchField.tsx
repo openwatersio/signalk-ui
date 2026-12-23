@@ -30,7 +30,8 @@ export function SearchField({ label, value, onChange, onEnter, chip }: SearchFie
             <span className="truncate">{chip.label}</span>
             <button
               type="button"
-              aria-label={`Stop showing only ${chip.label}`}
+              aria-label={`Remove filter: ${chip.label}`}
+              title={`Remove filter: ${chip.label}`}
               className="flex size-6 flex-none items-center justify-center rounded-full hover:bg-primary/15"
               onClick={() => {
                 setIsChipPicked(false)

@@ -3,14 +3,13 @@ import { cn } from 'cn'
 import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { RestartButton } from '@/app/Restart'
+import { SERVER_PACKAGE } from '@/addons/model'
 import { useAddon } from '@/addons/useAddons'
 import { Row } from '@/components/Card'
 import { Button } from '@/components/ui/button'
 import { queries, useUpdateServer } from '@/server/queries'
 import { VERSION } from './pages'
 import { useSought } from './useSought'
-
-const SERVER = 'signalk-server'
 
 /** Signal K's version, and its update when it can install one itself. First in its card, above the server's pages. */
 export function ServerVersion() {
@@ -19,7 +18,7 @@ export function ServerVersion() {
   const store = useQuery(queries.store).data
   const update = useUpdateServer()
   // npm runs after the server answers. The store lists the server's own install while it works, like an add-on's.
-  const step = useAddon(SERVER).addon?.change?.step
+  const step = useAddon(SERVER_PACKAGE).addon?.change?.step
   const next = store?.serverUpdate
   const line = !next
     ? store

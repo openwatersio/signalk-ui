@@ -9,7 +9,7 @@ export function ChangesPage() {
   return (
     <DetailPage title="What’s new">
       {(detail, addon) =>
-        // Without release notes the server makes a list of version numbers, which Choose a version already shows.
+        // Without release notes the server makes a list of version numbers, which Versions already shows.
         detail.changelogFormat === 'markdown' && detail.changelog?.trim() ? (
           <>
             <p className="max-w-prose px-1 pb-3 text-muted-foreground">

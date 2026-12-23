@@ -21,7 +21,7 @@ const CONTENTS: Record<string, string> = {
   'security-secret.key': 'The key that keeps people signed in',
   'baseDeltas.json': 'The boat’s details',
   'defaults.json': 'The boat’s details, as older versions keep them',
-  'priorities.json': 'Data priority',
+  'priorities.json': 'Source priority',
   'plugin-config-data': 'Add-on settings',
   'appstore-cache': 'The add-on store’s list, saved for use offline',
   serverState: 'Things Signal K remembers between restarts',
@@ -29,18 +29,18 @@ const CONTENTS: Record<string, string> = {
   node_modules: 'Add-ons themselves',
   applicationData: 'Apps’ saved data',
   resources: 'Routes, waypoints and other resources',
-  'unitpreferences.json': 'Unit preferences'
+  unitpreferences: 'Unit presets and other unit settings'
 }
 
 export function BackupsPage() {
   const [withAddons, setWithAddons] = useState(false)
   return (
     <Page title="Backups" back="/settings">
-      <Section title="Back up" description="Keep it somewhere other than this computer.">
+      <Section title="Back up" description="Keep it somewhere other than the computer Signal K runs on.">
         <Card>
           <Row
             title="Include add-ons"
-            line="Not needed to bring them back: they install again from the store. Makes it much larger."
+            line="Larger, but saves reinstalling them"
             htmlFor="with-addons"
             end={<Switch id="with-addons" checked={withAddons} onCheckedChange={setWithAddons} />}
           />
@@ -97,7 +97,7 @@ function Restore() {
           </div>
         ) : contents ? (
           <>
-            <p className="mb-2 text-sm text-muted-foreground">Choose what to bring back:</p>
+            <p className="mb-2 text-sm text-muted-foreground">Choose what to restore:</p>
             <ul>
               {contents.map((name) => (
                 <li key={name}>
@@ -141,9 +141,9 @@ function Restore() {
             </div>
           </>
         ) : (
-          <div className="flex items-center gap-4">
+          <div className="flex flex-col gap-3 @xl:flex-row @xl:items-center @xl:gap-4">
             <p className="flex-1 text-sm text-muted-foreground">
-              Choose a backup file. Its name starts with “signalk-” and ends with “.backup”.
+              A backup’s name starts with “signalk-” and ends with “.backup”.
             </p>
             <Button variant="secondary" disabled={check.isPending} onClick={() => input.current?.click()}>
               {check.isPending ? <Spinner className="text-current" /> : <Upload />} Choose a backup

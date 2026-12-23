@@ -23,9 +23,7 @@ const timeouts = { schema: () => timeoutsSchema, toForm: timeoutsToForm, toServe
 
 export const TimeoutsPage = () => (
   <Page title="Data timeouts" back="/settings">
-    <p className="mb-4 px-1 text-muted-foreground">
-      How long a value counts as current after it stops arriving. Changes take effect when Signal K restarts.
-    </p>
+    <p className="mb-4 px-1 text-muted-foreground">Changes take effect when Signal K restarts.</p>
     <ServerSettingsForm form={timeouts} name="Data timeouts" />
   </Page>
 )
@@ -35,10 +33,7 @@ export function PriorityPage() {
   const groups = useQuery(queries.sourceGroups)
   return (
     <Page title="Source priority" back="/settings">
-      <p className="mb-2 px-1 text-muted-foreground">
-        When more than one device reports the same thing, such as the position, Signal K uses the first one in the list
-        that is working.
-      </p>
+      <p className="mb-6 px-1 text-muted-foreground">Which source to prefer when several report the same data.</p>
       <Loaded query={priorities} what="the priorities">
         {(saved) => (
           <Loaded query={groups} what="the sources">
@@ -74,7 +69,7 @@ function Courses() {
       <Confirm
         open={isAsking}
         title="Ignore courses from instruments?"
-        action="Ignore them"
+        action="Ignore courses"
         onConfirm={() => set(true)}
         onClose={() => setIsAsking(false)}
       >
@@ -99,7 +94,7 @@ function Priority({ saved, found }: { saved: Priorities; found: SourceGroup[] })
   const isChanged = Object.keys(edits).length > 0 || (typed !== undefined && typed !== fallbackMs)
   const overrides = Object.keys(saved.overrides).length
   const change = (group: SourceGroup) => setEdits({ ...edits, [group.id]: group })
-  const undo = () => {
+  const reset = () => {
     setEdits({})
     setFallbackText(undefined)
   }
@@ -113,15 +108,13 @@ function Priority({ saved, found }: { saved: Priorities; found: SourceGroup[] })
           ))}
         </div>
       ) : (
-        <Message title="Nothing to choose between">
-          Each thing is reported by only one device. When two report the same, they show up here.
-        </Message>
+        <Message title="Nothing to choose between">Data shows up here when more than one source reports it.</Message>
       )}
       <Section title="Switching">
         <Card>
           <Row
-            title="Wait before switching (seconds)"
-            line="How long a source can be quiet before the next one takes over."
+            title="Delay (seconds)"
+            line="Before using the next source"
             htmlFor="fallback"
             end={
               <Input
@@ -146,14 +139,14 @@ function Priority({ saved, found }: { saved: Priorities; found: SourceGroup[] })
       </Section>
       {(isChanged || save.isPending) && (
         <SaveBar
-          status={save.isPending ? 'Saving…' : isValid ? 'Not saved yet' : 'Wait more than 0 seconds'}
+          status={save.isPending ? 'Saving…' : isValid ? 'Not saved yet' : 'The delay needs to be more than 0'}
           isSaving={save.isPending}
           disabled={!isValid}
-          onUndo={undo}
+          onCancel={reset}
           onSave={() =>
             save.mutate(prioritiesToServer(saved, groups, new Set(Object.keys(edits)), fallback), {
               onSuccess: () => {
-                undo()
+                reset()
                 toast.success('Saved')
               },
               onError: (problem) => toast.error('Couldn’t save', { description: problem.message })
@@ -178,11 +171,11 @@ function Group({
   return (
     <section aria-label={title} className="min-w-0">
       <div className="mb-2 flex items-center gap-3 px-1">
-        <h2 className="min-w-0 flex-1 truncate text-[17px] font-semibold" title={g.paths.join(', ')}>
+        <h2 className="min-w-0 flex-1 text-[17px] leading-6 font-semibold" title={g.paths.join(', ')}>
           {title}
         </h2>
         <label className="flex items-center gap-2 text-sm text-muted-foreground">
-          In order
+          Use this order
           <Switch checked={!g.inactive} onCheckedChange={(on) => onChange({ ...g, inactive: !on })} />
         </label>
       </div>
@@ -199,6 +192,7 @@ function Group({
                   variant="ghost"
                   size="icon"
                   aria-label={`Move ${source} up`}
+                  title="Move up"
                   disabled={i === 0}
                   onClick={() => onChange({ ...g, sources: move(g.sources, i, -1) })}
                 >
@@ -208,6 +202,7 @@ function Group({
                   variant="ghost"
                   size="icon"
                   aria-label={`Move ${source} down`}
+                  title="Move down"
                   disabled={i === g.sources.length - 1}
                   onClick={() => onChange({ ...g, sources: move(g.sources, i, 1) })}
                 >
