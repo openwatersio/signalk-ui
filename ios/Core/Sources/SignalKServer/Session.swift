@@ -512,11 +512,11 @@ public final class Session: Identifiable {
         if !name.isEmpty { server.name = name } else if let link { Task { await readName(link) } }
     }
 
-    /// Another way to reach the same boat.
-    public func add(_ arrival: Arrival, certificate: String? = nil) {
-        guard arrival.vessel == server.vessel else { return }
-        server.add(arrival.address, certificate: certificate)
+    /// Another way to reach the same boat. Says no to plain HTTP where the boat uses https.
+    public func add(_ arrival: Arrival, certificate: String? = nil) -> Bool {
+        guard arrival.vessel == server.vessel, server.add(arrival.address, certificate: certificate) else { return false }
         restart()
+        return true
     }
 }
 #endif

@@ -20,9 +20,17 @@ enum Live {
         server.signedInAt = ["https://signalk.local:3443"]
         server.add("https://boat.example.com")
         #expect(server.addresses == ["https://boat.example.com", "https://signalk.local:3443"])
-        server.add("http://signalk.local:3000")
-        #expect(server.addresses == ["http://signalk.local:3000", "https://boat.example.com"])
-        #expect(server.certificates.isEmpty && server.signedInAt.isEmpty)
+        let isDowngraded = server.add("http://signalk.local:3000")
+        #expect(!isDowngraded)
+        #expect(server.addresses.count == 2 && server.certificates.count == 1 && server.signedInAt.count == 1)
+
+        server.add("http://192.168.1.10")
+        server.signedInAt.insert("http://192.168.1.10")
+        server.asked = AskedAccess(address: "http://192.168.1.10", href: "/", device: "Phone")
+        let isUpgraded = server.add("https://192.168.1.10")
+        #expect(isUpgraded)
+        #expect(!server.addresses.contains("http://192.168.1.10") && server.asked == nil)
+        #expect(server.signedInAt == ["https://signalk.local:3443"])
     }
 }
 

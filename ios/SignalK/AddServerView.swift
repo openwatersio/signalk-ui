@@ -118,8 +118,11 @@ struct AddServerView: View {
             do throws(ReachError) {
                 let arrival = try await reach(addresses, certificates: certificates)
                 let host = URL(string: arrival.address)?.host() ?? arrival.address
-                let session = servers.add(arrival, name: name ?? host, certificate: certificates[arrival.address])
-                await arrived(at: session)
+                do throws(UsesHTTPS) {
+                    await arrived(at: try servers.add(arrival, name: name ?? host, certificate: certificates[arrival.address]))
+                } catch {
+                    problem = "\(error.name) uses https at this address. To use plain http instead, remove the boat and add it again."
+                }
             } catch .unknownCertificate(let certificate, let address), .changedCertificate(let certificate, let address) {
                 question = Question(certificate: certificate, address: address, addresses: addresses, name: name)
             } catch .notAllowed {

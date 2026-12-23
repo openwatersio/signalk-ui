@@ -28,18 +28,25 @@ public struct SavedServer: Codable, Sendable, Equatable, Identifiable {
         certificates[arrival.address] = certificate
     }
 
-    /// Puts an address first. A host is reached one way, so https can't become plain HTTP there unless someone adds it.
-    public mutating func add(_ address: String, certificate: String? = nil) {
+    /// Puts an address first, and says whether it could. A host is reached one way: https takes the place of plain HTTP
+    /// there, and never the other way around, since a bare name typed in tries plain HTTP first.
+    @discardableResult
+    public mutating func add(_ address: String, certificate: String? = nil) -> Bool {
         let url = URL(string: address)
-        for known in addresses {
-            guard let other = URL(string: known), other.host() == url?.host(), other.scheme != url?.scheme else { continue }
-            addresses.removeAll { $0 == known }
-            certificates[known] = nil
-            signedInAt.remove(known)
+        let others = addresses.filter {
+            guard let other = URL(string: $0) else { return false }
+            return other.host() == url?.host() && other.scheme != url?.scheme
+        }
+        if !others.isEmpty, url?.scheme != "https" { return false }
+        for other in others {
+            addresses.removeAll { $0 == other }
+            signedInAt.remove(other)
+            if asked?.address == other { asked = nil }
         }
         addresses.removeAll { $0 == address }
         addresses.insert(address, at: 0)
         if let certificate { certificates[address] = certificate }
+        return true
     }
 }
 
