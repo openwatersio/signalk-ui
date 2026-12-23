@@ -31,8 +31,7 @@ export function UnitsSettingsPage() {
       <Section>
         <Card>
           <SelectRow
-            title="Default units"
-            line="For anyone who hasn’t chosen their own"
+            title="Default"
             value={boat ?? ''}
             disabled={isPending || setBoat.isPending}
             options={presets.map((preset) => ({

@@ -53,7 +53,7 @@ test('leaves managing units to Settings, from the end of the choice', async ({ p
   await page.getByRole('combobox', { name: 'Preferred units' }).click()
   await page.getByRole('option', { name: 'Manage units…' }).click()
   await expect(page).toHaveURL(/#\/settings\/units$/)
-  await expect(page.getByRole('combobox', { name: 'Default units' })).toContainText('Nautical (Metric)')
+  await expect(page.getByRole('combobox', { name: 'Default' })).toContainText('Nautical (Metric)')
 })
 
 test('edits a built-in preset as a new one, and changes the copy in place', async ({ page, context }) => {
@@ -81,7 +81,7 @@ test('edits a built-in preset as a new one, and changes the copy in place', asyn
   // The new preset took the built-in's place, so Back goes to the list.
   await page.getByRole('button', { name: 'Back' }).click()
   await expect(page).toHaveURL(/#\/settings\/units$/)
-  const defaults = page.getByRole('combobox', { name: 'Default units' })
+  const defaults = page.getByRole('combobox', { name: 'Default' })
   await defaults.click()
   await page.getByRole('option', { name: /^Feet below/ }).click()
   await expect(defaults).toContainText('Feet below')
