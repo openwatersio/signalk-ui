@@ -143,7 +143,7 @@ test('an admin sets what everyone starts from, and someone who can’t save keep
   const refused: string[] = []
   crew.on('response', (response) => response.status() >= 400 && refused.push(response.url()))
   await crew.goto('./')
-  await crew.getByLabel('User name').fill('crew')
+  await crew.getByLabel('Username').fill('crew')
   await crew.getByLabel('Password').fill('crew-password')
   await crew.getByRole('button', { name: 'Sign in' }).click()
   await expect.poll(() => order(crew)).toEqual(['Freeboard-SK', 'KIP'])
@@ -167,7 +167,6 @@ test('an edit isn’t lost to Escape or to leaving the page', async ({ page }) =
   await edit(page)
   await arrange(page, 'KIP', 'Remove from Home')
   await page.getByRole('button', { name: 'Add', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'App' }).click()
   await expect(page.getByRole('dialog', { name: 'Apps' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog', { name: 'Apps' })).toHaveCount(0)

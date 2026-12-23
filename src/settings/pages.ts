@@ -38,27 +38,27 @@ const serverPages = (server?: ServerSettings): SettingsPage[] => [
   {
     to: '/settings/network',
     title: 'Network',
-    line: 'Ports, HTTPS and being found',
+    line: 'Ports, HTTPS and discovery',
     schema: server && network.schema(server)
   },
   {
     to: '/settings/server-log',
     title: 'Server log',
     line: 'What Signal K is doing, and its problems',
-    keywords: 'debug errors record more detail',
+    keywords: 'debug logging errors record more detail',
     schema: singleSchema(ACCESS_LOGGING)
   },
   {
     to: '/settings/data-logs',
     title: 'Data logs',
-    line: 'Recordings of what connections receive',
+    line: 'What connections receive, saved to files',
     keywords: 'download',
     schema: server && searchable(dataLogs.schema(server), server.keepMostRecentLogsOnly !== false)
   },
   {
     to: '/settings/backups',
     title: 'Backups',
-    line: 'Save the settings, or bring them back',
+    line: 'Save the settings, or restore them',
     keywords: 'restore export import'
   },
   {
@@ -138,8 +138,8 @@ export function settingsGroups({ isSecure, canChooseHistory, security, server }:
         : [
             {
               to: '/settings/security',
-              title: 'Security is off',
-              line: 'Anyone on the boat’s network can change anything',
+              title: 'Security',
+              line: 'Off, so anyone can change anything',
               keywords: 'users accounts password devices access sign in login'
             }
           ]
@@ -150,27 +150,27 @@ export function settingsGroups({ isSecure, canChooseHistory, security, server }:
         {
           to: '/settings/connections',
           title: 'Connections',
-          line: 'How instruments reach Signal K, and how they’re doing',
-          keywords: 'NMEA 2000 0183 N2K CAN bus gateway serial USB TCP UDP providers'
+          line: 'How instruments reach Signal K',
+          keywords: 'status NMEA 2000 0183 N2K CAN bus gateway serial USB TCP UDP providers'
         },
         {
           to: '/settings/priority',
           title: 'Source priority',
-          line: 'Which device to use when several report the same',
-          keywords: 'order switching wait before fallback',
+          line: 'Which source to prefer',
+          keywords: 'order switching delay wait several report same fallback',
           schema: server?.courseApi && singleSchema(COURSE_API_ONLY)
         },
         {
           to: '/settings/timeouts',
           title: 'Data timeouts',
-          line: 'When old values and other boats are cleared',
-          keywords: 'stale old',
+          line: 'When old data is cleared',
+          keywords: 'stale old forget boats',
           schema: timeoutsSchema
         },
         {
           to: '/settings/units',
           title: 'Units',
-          line: 'The default units, and the presets to choose from',
+          line: 'The default, and the presets',
           keywords: 'presets import export metric imperial nautical knots feet meters fahrenheit celsius'
         },
         ...(canChooseHistory
@@ -178,7 +178,7 @@ export function settingsGroups({ isSecure, canChooseHistory, security, server }:
               {
                 to: '/settings/history',
                 title: 'History',
-                line: 'Which add-on answers questions about the past',
+                line: 'Which add-on to use for past data',
                 keywords: 'trends trips'
               }
             ]

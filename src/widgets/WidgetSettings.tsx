@@ -1,7 +1,8 @@
-import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { cn } from 'cn'
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Card, Row } from '@/components/Card'
+import { BARE, Line } from '@/components/Line'
 import { Message } from '@/components/Message'
 import { SearchField } from '@/components/SearchField'
 import { Sheet } from '@/components/Sheet'
@@ -16,17 +17,22 @@ import { typeOf } from './catalog'
 import {
   candidates,
   changeChoice,
+  choiceFor,
   choiceOf,
+  deviceName,
+  devicesOf,
   displayOf,
   isSetUp,
   optionsOf,
+  readWidget,
+  rootOf,
   sampleOf,
   sizeOf,
   slotData,
   unitsFor,
   type Context
 } from './slots'
-import type { OptionDef, SlotDef } from './types'
+import type { OptionDef, SlotDef, WidgetType } from './types'
 import { Preview } from './Widget'
 
 export const SIZE_NAMES: Record<Size, string> = { '1x1': 'Small', '2x1': 'Wide', '1x2': 'Tall', '2x2': 'Large' }
@@ -59,7 +65,7 @@ export function WidgetSettings({ item, ...props }: WidgetSettingsProps) {
  */
 const lacksRange = (item: WidgetItem, context: Context) =>
   Object.entries(typeOf(item.widget)?.slots ?? {}).some(([name, slot]) => {
-    const choice = choiceOf(item, name)
+    const choice = choiceFor(item, typeOf(item.widget), name)
     return slot.scaled && !!choice && context.byPath.has(choice.path) && !slotData(choice, context).scale
   })
 
@@ -95,6 +101,25 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
     if (value === undefined || value === '') delete options[name]
     setDraft({ ...draft, options })
   }
+  const device = type.device
+  const root = rootOf(draft)
+  if (choosing === DEVICE && device)
+    return (
+      <DevicePicker
+        type={type}
+        items={items}
+        context={context}
+        chosen={root}
+        onBack={() => setChoosing(undefined)}
+        onChoose={(next) => {
+          // What was set for one device's values means nothing for another's.
+          const { paths: _, ...rest } = draft
+          setDraft({ ...rest, root: next })
+          if (lacksRange({ ...rest, root: next }, context)) setAsked(undefined)
+          setChoosing(undefined)
+        }}
+      />
+    )
   const slot = choosing && type.slots[choosing]
   if (choosing && slot)
     return (
@@ -116,8 +141,16 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
     )
   // Until a value is chosen the sizes are shown with the type's sample, which says more than an empty tile.
   const shown = isSetUp(draft, type) ? { item: draft, context } : sampleOf(type)
-  const slots = Object.entries(type.slots)
-  const first = slotData(choiceOf(draft, Object.keys(type.slots)[0] ?? ''), context)
+  // A device's values are found under it. Only the ones drawn against a range have anything to set.
+  const slots = Object.entries(type.slots).filter(
+    ([name, each]) => !device || (each.scaled && context.byPath.has(choiceFor(draft, type, name)?.path ?? ''))
+  )
+  const automatic = readWidget({ ...draft, options: { ...draft.options, label: undefined } }, type, context).name
+  /** A change to how one slot is shown. A device's slot is then kept by its path, as one chosen by hand is. */
+  const changeSlot = (name: string, change: Partial<SlotChoice>) => {
+    const path = choiceFor(draft, type, name)?.path
+    setDraft(changeChoice(draft, name, device && path ? { path, ...change } : change))
+  }
   return (
     <form
       className="flex min-h-0 flex-1 flex-col"
@@ -171,18 +204,28 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <Card className="divide-y">
-          {slots.map(([name, each]) => (
-            <SlotFields
-              key={name}
-              part="value"
-              slot={each}
-              choice={choiceOf(draft, name)}
-              context={context}
-              onChoose={() => setChoosing(name)}
-              onChange={(change) => setDraft(changeChoice(draft, name, change))}
-              onProblem={setHasProblem}
+          {device ? (
+            <Chooser
+              title={device.title}
+              line={
+                root ? `${deviceName(root, device, context.byPath)} · ${root}` : `Which ${device.noun} the widget shows`
+              }
+              onChoose={() => setChoosing(DEVICE)}
             />
-          ))}
+          ) : (
+            slots.map(([name, each]) => (
+              <SlotFields
+                key={name}
+                part="value"
+                slot={each}
+                choice={choiceOf(draft, name)}
+                context={context}
+                onChoose={() => setChoosing(name)}
+                onChange={(change) => changeSlot(name, change)}
+                onProblem={setHasProblem}
+              />
+            ))
+          )}
         </Card>
         {/* A value's own settings in Data already say how to show it, so most widgets need nothing below here. */}
         <button
@@ -203,10 +246,12 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
                 key={name}
                 part="more"
                 slot={each}
-                choice={choiceOf(draft, name)}
+                // A device shows several values, so each one's settings say which they are for.
+                heading={device ? each.title : undefined}
+                choice={choiceFor(draft, type, name)}
                 context={context}
                 onChoose={() => setChoosing(name)}
-                onChange={(change) => setDraft(changeChoice(draft, name, change))}
+                onChange={(change) => changeSlot(name, change)}
                 onProblem={setHasProblem}
               />
             ))}
@@ -217,8 +262,13 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
                   value={isCustom ? 'custom' : (optionsOf(draft).name ?? SAME)}
                   options={[
                     [SAME, 'Automatic'],
-                    ['short', 'Short'],
-                    ['full', 'Full'],
+                    // A device's name has one length.
+                    ...(device
+                      ? []
+                      : ([
+                          ['short', 'Short'],
+                          ['full', 'Full']
+                        ] as [string, string][])),
                     ['custom', 'Custom']
                   ]}
                   onChange={(next) => {
@@ -238,7 +288,7 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
                   <Input
                     id={id}
                     value={optionsOf(draft).label ?? ''}
-                    placeholder={first.name}
+                    placeholder={automatic}
                     className={BARE}
                     onChange={(event) => setOption('label', event.target.value)}
                   />
@@ -257,23 +307,6 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
         )}
       </div>
     </form>
-  )
-}
-
-// What a control in a row looks like: no box of its own, and its words against the row's far edge.
-const BARE =
-  'h-9 border-transparent bg-transparent text-right shadow-none hover:bg-muted focus-visible:bg-muted dark:bg-transparent'
-
-/** One row of the form: what it sets, and the control that sets it. */
-function Line({ label, children }: { label: string; children: (id: string) => ReactNode }) {
-  const id = useId()
-  return (
-    <div className="flex min-h-14 items-center gap-3 py-2 pr-2 pl-4">
-      <label htmlFor={id} className="flex-none font-medium">
-        {label}
-      </label>
-      <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5">{children(id)}</div>
-    </div>
   )
 }
 
@@ -304,10 +337,31 @@ function Choice({ id, value, options, onChange }: ChoiceProps) {
 
 // A select can't hold an empty value, so this stands for "whatever it would be anyway".
 const SAME = '-'
+// What is being chosen when it is the widget's device and not one of its slots, which are named by their type.
+const DEVICE = '\u0000device'
+
+/** A row that leads to choosing something, and says what is chosen. */
+function Chooser({ title, line, onChoose }: { title: string; line: string; onChoose: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onChoose}
+      className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium">{title}</span>
+        <span className="mt-0.5 block truncate text-sm text-muted-foreground">{line}</span>
+      </span>
+      <ChevronRight className="size-5 flex-none text-muted-foreground/70" />
+    </button>
+  )
+}
 
 interface SlotFieldsProps {
   /** The path that fills it, or everything this widget can show differently from the path's own settings. */
   part: 'value' | 'more'
+  /** Said above the settings, where the form holds more than one slot's. */
+  heading?: string
   slot: SlotDef
   choice?: SlotChoice
   context: Context
@@ -318,35 +372,27 @@ interface SlotFieldsProps {
 }
 
 /** One slot: which path fills it, and what this widget shows differently from the path's own settings. */
-function SlotFields({ part, slot, choice, context, onChoose, onChange, onProblem }: SlotFieldsProps) {
+function SlotFields({ part, heading, slot, choice, context, onChoose, onChange, onProblem }: SlotFieldsProps) {
   const item = choice ? context.byPath.get(choice.path) : undefined
   const set = onChange
   const sources = Object.keys(item?.values ?? {})
   const units = unitsFor(item, context.definitions)
   if (part === 'value')
     return (
-      <button
-        type="button"
-        onClick={onChoose}
-        className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
-      >
-        <span className="min-w-0 flex-1">
-          <span className="block font-medium">{slot.title}</span>
-          {choice ? (
-            <span className="mt-0.5 block truncate text-sm text-muted-foreground">
-              {itemName(item ?? { path: choice.path })} · {choice.path}
-              {/* A path can be chosen before the boat reports it, and the tile then waits for it. */}
-              {!item && ' · not reported right now'}
-            </span>
-          ) : (
-            <span className="mt-0.5 block text-sm text-muted-foreground">What the widget shows</span>
-          )}
-        </span>
-        <ChevronRight className="size-5 flex-none text-muted-foreground/70" />
-      </button>
+      <Chooser
+        title={slot.title}
+        line={
+          choice
+            ? // A path can be chosen before the boat reports it, and the tile then waits for it.
+              `${itemName(item ?? { path: choice.path })} · ${choice.path}${item ? '' : ' · not reported right now'}`
+            : 'What the widget shows'
+        }
+        onChoose={onChoose}
+      />
     )
   return (
     <>
+      {heading && <p className="px-4 pt-3 pb-1 text-sm font-medium text-muted-foreground">{heading}</p>}
       {choice && sources.length > 1 && (
         <Line label="Source">
           {(id) => (
@@ -365,10 +411,7 @@ function SlotFields({ part, slot, choice, context, onChoose, onChange, onProblem
             <Choice
               id={id}
               value={choice.unit ?? SAME}
-              options={[
-                [SAME, 'Same as everywhere'],
-                ...units.map((unit): [string, string] => [unit.name, unit.label])
-              ]}
+              options={[[SAME, 'Default'], ...units.map((unit): [string, string] => [unit.name, unit.label])]}
               // A range is kept in the unit the value is stored in, so it survives a change of unit.
               onChange={(unit) => set({ unit: unit === SAME ? undefined : unit })}
             />
@@ -528,6 +571,52 @@ function OptionField({
         />
       )}
     </Line>
+  )
+}
+
+interface DevicePickerProps {
+  type: WidgetType
+  items: readonly Item[]
+  context: Context
+  chosen?: string
+  onBack: () => void
+  onChoose: (root: string) => void
+}
+
+/** The boat's devices of the kind a widget is about, to pick one from. */
+function DevicePicker({ type, items, context, chosen, onBack, onChoose }: DevicePickerProps) {
+  const device = type.device!
+  const found = useMemo(() => devicesOf(type, items), [type, items])
+  return (
+    <>
+      <div className="flex flex-none items-center gap-1 p-3 pb-2">
+        <Button type="button" variant="ghost" size="icon" aria-label="Back" onClick={onBack}>
+          <ChevronLeft />
+        </Button>
+        <h2 className="truncate text-base font-semibold">{device.title}</h2>
+      </div>
+      <ul
+        aria-label={device.title}
+        className="min-h-0 flex-1 overflow-y-auto border-t pb-[env(safe-area-inset-bottom)]"
+      >
+        {found.length ? (
+          found.map((root) => (
+            <li key={root} className="border-b border-border/60 last:border-0">
+              <button
+                type="button"
+                aria-current={root === chosen || undefined}
+                onClick={() => onChoose(root)}
+                className="block w-full text-left outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset aria-current:bg-muted"
+              >
+                <Row title={deviceName(root, device, context.byPath)} line={root} />
+              </button>
+            </li>
+          ))
+        ) : (
+          <Message title={`The boat reports no ${device.title.toLowerCase()}`} />
+        )}
+      </ul>
+    </>
   )
 }
 

@@ -265,7 +265,7 @@ export function DataPage() {
     </Message>
   ) : isOther && !everything.length ? (
     <Message title="Not heard lately">
-      Signal K lets go of a vessel’s data when nothing has reported it for a while.
+      Nothing has reported this vessel for a while. Its data comes back when it’s heard again.
     </Message>
   ) : !everything.length && !hasOthers ? (
     <Message title="No data yet">Data shows up here as connections and add-ons send it.</Message>
@@ -577,7 +577,7 @@ function ItemDetail({ item, all, notifications, query, isPending, named, context
                 title={
                   <span className="flex items-center gap-2 text-primary">
                     <Plus className="size-5" />
-                    Add a limit
+                    Add alarm limit
                   </span>
                 }
               />
@@ -588,11 +588,7 @@ function ItemDetail({ item, all, notifications, query, isPending, named, context
       {sources.length > 0 && (
         <Section
           title={sources.length === 1 ? 'Source' : 'Sources'}
-          description={
-            sources.length > 1 && isOwn
-              ? 'Signal K uses one at a time. Change which in Settings › Source priority.'
-              : undefined
-          }
+          description={sources.length > 1 && isOwn ? 'Signal K uses one at a time.' : undefined}
         >
           <Card>
             {sources.map(([source, reading]) => (

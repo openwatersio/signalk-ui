@@ -29,6 +29,9 @@ test.beforeEach(async ({ page }) => {
   await page.goto('./')
   await report(page, LOOKS[look])
   await expect(page.locator('html')).toHaveAttribute('data-theme', look)
+  // A new server takes a while to hear from its instruments.
+  const depth = '/signalk/v1/api/vessels/self/environment/depth/belowTransducer'
+  await expect.poll(async () => (await page.request.get(depth)).ok(), { timeout: 25_000 }).toBe(true)
   // The screen then loads as a page of its own, so waiting for the network means waiting for that screen.
   await page.goto('about:blank')
 })

@@ -126,11 +126,12 @@ export function problemWith(form: MetaForm): string | undefined {
     const lower = number(zone.lower)
     const upper = number(zone.upper)
     if (lower !== undefined && upper !== undefined && lower > upper) return 'An alarm limit starts above where it ends'
-    if (!isNumber(zone.delay) || (number(zone.delay) ?? 0) < 0) return 'Waits need a number of seconds'
+    if (!isNumber(zone.delay) || (number(zone.delay) ?? 0) < 0) return 'The delay needs a number of seconds'
   }
   if (!isNumber(form.scaleLower) || !isNumber(form.scaleUpper)) return 'The gauge range needs numbers'
   if (form.scaleType === 'power' && !(Number(form.scalePower) > 0)) return 'A power scale needs a power above 0'
-  if (form.timeout === 'seconds' && !(Number(form.timeoutSeconds) > 0)) return 'Time out after more than 0 seconds'
+  if (form.timeout === 'seconds' && !(Number(form.timeoutSeconds) > 0))
+    return 'The timeout needs to be more than 0 seconds'
   return undefined
 }
 

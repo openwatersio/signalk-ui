@@ -104,7 +104,7 @@ test.describe('for people who aren’t admins', () => {
     const context = await stranger(browser)
     const crew = await context.newPage()
     await crew.goto('./')
-    await crew.getByLabel('User name').fill('crew')
+    await crew.getByLabel('Username').fill('crew')
     await crew.getByLabel('Password').fill('crew-password')
     await crew.getByRole('button', { name: 'Sign in' }).click()
     await expect(crew.getByRole('link', { name: 'Freeboard-SK' })).toBeVisible()
@@ -133,7 +133,7 @@ test.describe('for people who aren’t admins', () => {
     await crew.goto('#/data/environment/wind/speedApparent')
     await expect(crew.getByText('Raw data')).toBeVisible()
     await expect(
-      crew.getByRole('main').getByRole('link', { name: /Settings|Source priority|Add a limit/ })
+      crew.getByRole('main').getByRole('link', { name: /Settings|Source priority|Add alarm limit/ })
     ).toHaveCount(0)
     expect(refused).toEqual([])
     await context.close()
@@ -155,12 +155,12 @@ test.describe('for people who aren’t admins', () => {
 
     await visitor.getByRole('button', { name: 'Account' }).click()
     await visitor.getByRole('menuitem', { name: 'Sign in' }).click()
-    await visitor.getByRole('link', { name: 'Not now' }).click()
+    await visitor.getByRole('link', { name: 'Continue without signing in' }).click()
     await expect(visitor.getByRole('button', { name: 'Find an app' })).toBeVisible()
 
     // A page that needs an admin asks, then carries on to where they were going.
     await visitor.goto('#/settings/users')
-    await visitor.getByLabel('User name').fill('admin')
+    await visitor.getByLabel('Username').fill('admin')
     await visitor.getByLabel('Password').fill('admin')
     await visitor.getByRole('button', { name: 'Sign in' }).click()
     await expect(visitor.getByRole('heading', { name: 'Users' })).toBeVisible()

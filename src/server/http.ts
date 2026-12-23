@@ -23,7 +23,7 @@ export async function request<T>(path: string, { method = 'GET', body, signal }:
     body: body === undefined ? undefined : JSON.stringify(body)
   }).catch((error: unknown) => {
     if (signal?.aborted) throw error
-    throw new ServerError(0, "Can't reach the server.")
+    throw new ServerError(0, 'Can’t reach the server.')
   })
   const text = await response.text()
   let data: unknown = text

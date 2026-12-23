@@ -30,6 +30,21 @@
       translate: 0.5px -0.5px;
     }
   }
+  /* A page of Home comes in from the side it was turned to from. */
+  --animate-page-next: page-next 0.22s ease-out;
+  --animate-page-previous: page-previous 0.22s ease-out;
+  @keyframes page-next {
+    from {
+      opacity: 0;
+      translate: 2.5rem 0;
+    }
+  }
+  @keyframes page-previous {
+    from {
+      opacity: 0;
+      translate: -2.5rem 0;
+    }
+  }
   --font-heading: var(--font-sans);
   --font-sans: 'Geist Variable', system-ui, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
@@ -186,13 +201,13 @@ body,
   height: 100%;
 }
 /*
- * On an iPhone's home screen the page runs under the status bar, and iOS 26 then leaves 100% short of the bottom of
- * the screen by the bar's height. The viewport's own height is the whole screen. In a browser tab it would reach
- * under the browser's toolbar, so it is used only in a window of the UI's own.
+ * On an iPhone's home screen the page may run under the status bar, and iOS 26 then leaves 100% short of the bottom
+ * of the screen by the bar's height, which is the inset. Where iOS keeps the page below the bar instead, the inset is
+ * none and 100% is already the room there is. The viewport's height is the whole screen in both, so it can't be used.
  */
 @media (display-mode: standalone) {
   html {
-    height: 100vh;
+    height: calc(100% + env(safe-area-inset-top));
   }
 }
 
@@ -202,6 +217,10 @@ html {
 }
 body {
   -webkit-font-smoothing: antialiased;
+}
+/* A sentence doesn't end with one word on a line of its own. */
+p {
+  text-wrap: pretty;
 }
 
 /* Text written elsewhere, as Markdown. */

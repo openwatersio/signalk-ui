@@ -166,7 +166,7 @@ Notifications is a page of its own, which the bell in the main menu opens. It ha
 | Section | Holds | Who sees it |
 | --- | --- | --- |
 | **Boat** | Data notifications, most urgent first | Everyone |
-| **Access requests** | People and devices asking for access, answered in place | Admins |
+| **Access requests** | People and devices requesting access, answered in place | Admins |
 | **Signal K** | Updates, restarts, add-on errors | Admins |
 
 Access requests and everything under Signal K are Listed and stay there. An update never chimes. This is a proposed answer to the open question in [structure.md](../structure.md#open-questions) about how a dragging anchor and an available update share one place.

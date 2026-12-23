@@ -3,7 +3,10 @@ import userEvent from '@testing-library/user-event'
 import type { RJSFSchema } from '@rjsf/utils'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { expect, it, vi } from 'vitest'
+import { connectionSchema, explainErrors as explainConnection } from './connections'
+import { timeoutsSchema, timeoutsToForm, timeoutsToServer } from './data'
 import { startingConfiguration } from './defaults'
+import { explainErrors as explainUser, newUserSchema } from './security'
 import SettingsForm from './SettingsForm'
 
 function show(
@@ -53,10 +56,16 @@ it('offers to save only once something changes, and keeps settings it does not k
   expect(onSave).toHaveBeenCalledWith({ name: 'Bow', radius: 45.5, loud: true, sensors: [], mystery: { kept: [1, 2] } })
 })
 
+it('can’t cancel what is already being saved', async () => {
+  const { user } = show(schema, { name: 'Bow' }, { isSaving: true })
+  await user.type(screen.getByLabelText(/^Name/), ' anchor')
+  expect(screen.getByRole('button', { name: 'Cancel' })).toHaveProperty('disabled', true)
+})
+
 it('undoes changes', async () => {
   const { user } = show(schema, { name: 'Bow' })
   await user.type(screen.getByLabelText(/^Name/), ' anchor')
-  await user.click(screen.getByRole('button', { name: 'Undo' }))
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
   expect(screen.getByLabelText(/^Name/)).toHaveProperty('value', 'Bow')
 })
 
@@ -70,13 +79,68 @@ it('says what is wrong next to the setting, and does not save', async () => {
 
 it('adds, names and removes items of a list', async () => {
   const { onSave, user } = show(schema, { name: 'Bow', sensors: [{ label: 'Fridge' }] })
-  await user.click(screen.getByRole('button', { name: 'Add' }))
+  await user.click(screen.getByRole('button', { name: 'Add to Sensors' }))
   await user.type(screen.getByLabelText('Label'), 'Cabin')
-  expect(screen.getByRole('button', { name: /Cabin/ })).toBeTruthy()
-  await user.click(screen.getByRole('button', { name: /Fridge/ }))
-  await user.click(screen.getAllByRole('button', { name: 'Remove' })[0]!)
+  expect(screen.getByRole('button', { name: 'Cabin' })).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: 'Fridge' }))
+  await user.click(screen.getByRole('button', { name: 'Remove Fridge' }))
   await user.click(save())
   expect(onSave.mock.lastCall![0]).toMatchObject({ sensors: [{ label: 'Cabin' }] })
+})
+
+it('doesn’t name a new item after what it starts with', async () => {
+  const items = { type: 'object', properties: { side: { type: 'string', default: 'starboard' } } } as const
+  const { user } = show({ properties: { antennas: { type: 'array', title: 'Antennas', items } } }, {})
+  await user.click(screen.getByRole('button', { name: 'Add to Antennas' }))
+  expect(screen.getByRole('button', { name: 'Item 1' })).toBeTruthy()
+})
+
+it.each([
+  [newUserSchema, explainUser, { userId: 'a/b', password: 'x', type: 'admin' }, /without slashes/],
+  [connectionSchema([]), explainConnection, { id: 'my gps', type: 'SignalK' }, /without spaces or dots/]
+])('says what a name can’t have in words, not as a rule', async (form, transformErrors, entered, says) => {
+  const { onSave, user } = show(form, entered, { transformErrors, saveLabel: 'Save' })
+  await user.click(save())
+  expect(onSave).not.toHaveBeenCalled()
+  expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toContainEqual(expect.stringMatching(says))
+  expect(screen.queryByText(/pattern/)).toBeNull()
+})
+
+it('doesn’t name an item after a password', async () => {
+  const items = {
+    type: 'object',
+    properties: {
+      side: { type: 'string', default: 'starboard' },
+      login: { type: 'string', format: 'password' },
+      authToken: { type: 'string' },
+      pin: { type: 'string' }
+    }
+  } as const
+  const antennas = [{ side: 'starboard', login: 'hunter2', authToken: 'abc123', pin: '1234', unlisted: 'hunter3' }]
+  const uiSchema = { antennas: { items: { pin: { 'ui:widget': 'password' } } } }
+  show({ properties: { antennas: { type: 'array', title: 'Antennas', items } } }, { antennas }, { uiSchema })
+  expect(screen.getByRole('button', { name: 'Item 1' })).toBeTruthy()
+  expect(screen.queryByText('hunter2')).toBeNull()
+})
+
+it('leaves the default timeout to Signal K when it has none set', async () => {
+  const { onSave, user } = show(timeoutsSchema, timeoutsToForm({ options: {} }))
+  await user.click(screen.getByRole('switch', { name: /Clear values/ }))
+  await user.click(save())
+  const { staleness } = timeoutsToServer(onSave.mock.lastCall![0])
+  expect(staleness).toMatchObject({ enforceDataTimeouts: true })
+  expect(staleness?.defaultTimeout).toBeUndefined()
+})
+
+it.each([
+  ['a secret', { pin: '1234' }, 'Item 1'],
+  ['text it doesn’t list', { wifiLabel: 'hunter2' }, 'Item 1'],
+  ['its own text', { pin: '1234', host: 'pi.local' }, 'pi.local']
+])('looks in the forms an item can choose between, and finds %s', (_, item, name) => {
+  const properties = { pin: { type: 'string', format: 'password' }, host: { type: 'string' } } as const
+  const items: RJSFSchema = { type: 'object', oneOf: [{ title: 'Remote', properties }] }
+  show({ properties: { links: { type: 'array', title: 'Links', items } } }, { links: [item] })
+  expect(screen.getByRole('button', { name })).toBeTruthy()
 })
 
 it('opens a closed group when something inside needs fixing', async () => {

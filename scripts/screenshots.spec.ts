@@ -9,6 +9,9 @@ const TABLET = { viewport: { width: 1100, height: 760 }, deviceScaleFactor: 2 }
 const { defaultBrowserType: _, ...pixel } = devices['Pixel 7']
 const PHONE = { ...pixel, viewport: { width: 390, height: 760 } }
 
+/** The heading a screen shows once its data is in. The page has another one before then. */
+const READY: Record<string, string> = { data: 'Alarm limits', 'alarm-limit': 'New alarm limit' }
+
 const SCREENS = {
   home: '#/',
   data: '#/data/environment/depth/belowTransducer',
@@ -28,6 +31,15 @@ async function settle(page: Page) {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await page.waitForLoadState('networkidle')
   await page.waitForTimeout(500)
+}
+
+/** Waits for a value a new server may not have yet, then opens the page again with the value there from the start. */
+async function arrived(page: Page, name: string) {
+  if (!READY[name]) return
+  const heading = page.getByRole('heading', { name: READY[name] })
+  await expect(heading).toBeVisible({ timeout: 25_000 })
+  await page.reload()
+  await expect(heading).toBeInViewport()
 }
 
 async function shoot(page: Page, name: string) {
@@ -51,6 +63,7 @@ test.afterEach(async ({ page }) => {
 for (const [name, address] of Object.entries(SCREENS))
   test(name, async ({ page }) => {
     await page.goto(address)
+    await arrived(page, name)
     await shoot(page, name)
   })
 
@@ -96,6 +109,7 @@ test.describe('on a phone', () => {
   for (const name of ['home', 'data', 'addons'] as const)
     test(`${name} on a phone`, async ({ page }) => {
       await page.goto(SCREENS[name])
+      await arrived(page, name)
       await shoot(page, `phone-${name}`)
     })
 })

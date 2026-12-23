@@ -87,7 +87,7 @@ Run `npm run check`, `npm test` and `npm run test:e2e` before opening one, and s
 
 ### Design
 
-A change to what people see or touch follows the [design guidelines](docs/design.md). Feedback on a screen goes back into them as a rule that holds everywhere: sharpen the rule it belongs to, or add one when it fits none, in the same pull request as the fix.
+A change to what people see or touch follows the [design guidelines](docs/design/README.md). Feedback on a screen goes back into them as a rule that holds everywhere: sharpen the rule it belongs to, or add one when it fits none, in the same pull request as the fix.
 
 ### Screenshots
 

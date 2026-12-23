@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { accessUntil, securityToForm, securityToServer, whyKeep } from './security'
+import type { RJSFSchema } from '@rjsf/utils'
+import type { SecurityConfig } from '@/server/types'
+import { accessUntil, securitySchema, securityToForm, securityToServer, whyKeep } from './security'
 
 const admin = { userId: 'admin', type: 'admin' }
 const crew = { userId: 'crew', type: 'readwrite' }
@@ -23,7 +25,7 @@ describe('accessUntil', () => {
   const now = Date.UTC(2026, 5, 1)
   it('says when access ends, or ended', () => {
     expect(accessUntil(undefined, now)).toBe('Never expires')
-    expect(accessUntil(now / 1000 + 86_400 * 30, now)).toMatch(/^Until /)
+    expect(accessUntil(now / 1000 + 86_400 * 30, now)).toMatch(/^Expires /)
     expect(accessUntil(now / 1000 - 60, now)).toMatch(/^Expired /)
   })
 })
@@ -48,4 +50,10 @@ describe('security settings', () => {
     expect(sent).not.toHaveProperty('devices')
     expect(sent).not.toHaveProperty('immutableConfig')
   })
+})
+
+it('says the whole of each session expiration, and keeps one it doesn’t offer', () => {
+  const { oneOf } = securitySchema({ expiration: '12h' } as SecurityConfig).properties!.expiration as RJSFSchema
+  const titles = oneOf!.map((choice) => (choice as RJSFSchema).title)
+  expect(titles).toEqual(expect.arrayContaining(['Never expires', 'Expires after a week', 'Expires after 12h']))
 })
