@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '../fixtures'
+import { expect, SIGNED_IN, test, type APIRequestContext, type Page } from '../fixtures'
 
 const HOME = '/signalk/v1/applicationData/SCOPE/signalk-ui/1.0.0/home'
 let admin: APIRequestContext
@@ -10,7 +10,7 @@ const saved = async (scope: string) =>
 
 test.use({ colorScheme: 'light' })
 test.beforeEach(async ({ playwright, baseURL }) => {
-  admin = await playwright.request.newContext({ baseURL, storageState: 'test-results/signed-in.json' })
+  admin = await playwright.request.newContext({ baseURL, storageState: SIGNED_IN })
   await forget()
 })
 test.afterEach(async () => {

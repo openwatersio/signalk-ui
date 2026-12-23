@@ -2,6 +2,8 @@ import { expect, test, type Locator, type Page } from '../fixtures'
 
 /** Small, has a few settings, and needs nothing else. */
 const ADDON = { id: 'signalk-anchoralarm-plugin', name: 'Anchor Alarm' }
+/** Stays installed on the worker's server, so no other test can expect it to be missing. */
+const UPDATED = { id: '@signalk/calibration', name: 'Calibration', from: '1.3.1' }
 
 /** The page of the add-on that changed has a Restart button, and so does Notifications. */
 const restart = async (page: Page, from: Locator) => {
@@ -82,13 +84,14 @@ test('explains what to do when the server will not restart itself', async ({ pag
 
 test('updates an add-on from Notifications', async ({ page }) => {
   test.setTimeout(240_000)
-  const { id, name } = ADDON
+  const { id, name, from } = UPDATED
+  const address = `#/addons/${encodeURIComponent(id)}`
   await page.goto('#/addons')
   const installed = await page.request.post('/skServer/appstore/install-with-deps', {
-    data: { name: id, version: '2.0.0' }
+    data: { name: id, version: from }
   })
   expect(installed.ok()).toBe(true)
-  await page.goto(`#/addons/${id}`)
+  await page.goto(address)
   await expect(page.getByRole('button', { name: 'Restart to finish' })).toBeVisible({ timeout: 90_000 })
   await restart(page, page.getByRole('main'))
 
@@ -98,12 +101,15 @@ test('updates an add-on from Notifications', async ({ page }) => {
     .getByRole('link', { name: /update/ })
     .click()
   await expect(page.getByRole('heading', { name: 'Updates', level: 1 })).toBeVisible()
+  const { updates } = await (await page.request.get('/skServer/appstore/available/')).json()
+  const to = updates.find((update: { name: string }) => update.name === id).version
+  expect(to).not.toBe(from)
   await page.getByRole('button', { name: `Update ${name}` }).click()
   await expect(page.getByRole('link', { name: new RegExp(`^${name}.*Needs restart`) })).toBeVisible({ timeout: 90_000 })
   await restart(page, page.getByRole('main'))
   await expect(page.getByRole('link', { name: new RegExp(`^${name}`) })).toBeHidden()
-  await page.goto(`#/addons/${id}`)
-  await expect(page.getByRole('link', { name: 'About 2.0.1' })).toBeVisible()
+  await page.goto(address)
+  await expect(page.getByRole('link', { name: `About ${to}` })).toBeVisible()
 })
 
 test('updates everything at once', async ({ page }) => {

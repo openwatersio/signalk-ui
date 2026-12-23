@@ -142,3 +142,11 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **Evidence:** read from a dev server on signalk-server 2.38.2, where `navigation.speedOverGround`, `environment.wind.angleApparent` and `environment.depth.belowTransducer` each have a description, units and display units, and no names.
 - **In this UI:** [src/data/abbreviations.ts](../src/data/abbreviations.ts) lists the abbreviations sailors know on sight, and reads one from the description for a path it doesn't list. A `shortName` set on the value wins over both.
 - **Status:** not reported upstream.
+
+## A refused npm search looks like an empty or short catalog
+
+- **Where:** `src/modules.ts`, `searchByKeyword` and `findModulesWithKeyword`.
+- **What happens:** when npm refuses a page of a search, the server stops there and treats the pages it has as the whole answer. `GET /skServer/appstore/available/` then succeeds with add-ons missing, or none at all, and the server keeps that answer for a minute.
+- **Evidence:** on signalk-server 2.38.2, with the `signalk:modules:npm` debug log on, several servers searching at once were refused with status 429. The catalog of one of them came back empty.
+- **In this UI:** an add-on that isn't in the answer can't be found, as though it didn't exist. The browser tests start several servers, so they share npm's answers through [test/npm-search.mjs](../test/npm-search.mjs).
+- **Status:** not reported upstream.

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from '../fixtures'
 import { report } from '../report'
 
 const FERRY = 'urn:mrn:imo:mmsi:230000001'
