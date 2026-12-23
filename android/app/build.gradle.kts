@@ -32,11 +32,19 @@ android {
 }
 
 dependencies {
-    implementation(project(":core"))
+    implementation(project(":server"))
     implementation(platform(libs.compose.bom))
     implementation(libs.activity.compose)
     implementation(libs.material3)
     implementation(libs.material3.navigation.suite)
+    implementation(libs.navigation3)
+    implementation(libs.lifecycle.compose)
+    implementation(libs.lifecycle.process)
+    implementation(libs.coroutines.android)
+    implementation(libs.webkit)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.okhttp)
+    implementation(libs.coil.svg)
     testImplementation(libs.junit)
 }
 

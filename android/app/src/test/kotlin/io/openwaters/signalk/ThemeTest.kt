@@ -33,4 +33,11 @@ class ThemeTest {
         val lit = roles(colorScheme(Look.NIGHT)).filterValues { it.green > it.red / 2 || it.blue > it.red / 2 }
         assertEquals(emptyMap<String, Color>(), lit.filterValues { it != Color.Black })
     }
+
+    @Test fun picturesHaveNoGreenOrBlueAtNight() {
+        val night = requireNotNull(pictureFilter(Look.NIGHT))
+        fun lit(row: Int) = 255 * (night[row, 0] + night[row, 1] + night[row, 2]) + night[row, 4]
+        assertTrue("green ${lit(1)}, blue ${lit(2)}, red ${lit(0)}", lit(1) <= lit(0) / 2 && lit(2) <= lit(0) / 2)
+        assertEquals(null, pictureFilter(Look.LIGHT))
+    }
 }

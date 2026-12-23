@@ -71,6 +71,7 @@ Built last, after the web's own redesign.
 | Automatic follows the boat | Done |
 | A connection that comes back by itself, and says when it is gone | Done |
 | Several boats, each with its own sign-in | Different on purpose. A browser has one boat at each address |
+| A sign-in goes only to the addresses where someone signed in, and only once the boat there has been checked | Different on purpose. A browser sends it to whatever answers at the address |
 | Finding boats on the network | Different on purpose. A browser can't look for them |
 | Alarms while the app is closed | Behind. They arrive for about half a minute after the app leaves the screen. More needs Local Push, which Apple has to allow |
 | Nothing bright at Night | Behind. The system draws the clock and battery in white, and an app can only hide them |

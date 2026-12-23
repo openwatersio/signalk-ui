@@ -1,0 +1,209 @@
+package io.openwaters.signalk
+
+import android.content.res.Configuration
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
+
+/** A page with a large title that shrinks as it scrolls. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun Page(
+    title: @Composable () -> Unit,
+    onBack: (() -> Unit)? = null,
+    snackbar: SnackbarHostState? = null,
+    floatingButton: @Composable () -> Unit = {},
+    actions: @Composable RowScope.() -> Unit = {},
+    content: @Composable (PaddingValues) -> Unit,
+) {
+    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    Scaffold(
+        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+        topBar = {
+            LargeFlexibleTopAppBar(
+                title = title,
+                navigationIcon = { if (onBack != null) BackButton(onBack) },
+                actions = actions,
+                scrollBehavior = scroll,
+            )
+        },
+        snackbarHost = { snackbar?.let { SnackbarHost(it) } },
+        floatingActionButton = floatingButton,
+        content = content,
+    )
+}
+
+@Composable
+fun BackButton(onBack: () -> Unit) = IconButton(onBack) { Icon(painterResource(R.drawable.ic_back), contentDescription = "Back") }
+
+/** A page that is one list. */
+@Composable
+fun ListPage(
+    title: String,
+    onBack: (() -> Unit)? = null,
+    snackbar: SnackbarHostState? = null,
+    floatingButton: @Composable () -> Unit = {},
+    content: LazyListScope.() -> Unit,
+) = Page({ Text(title) }, onBack, snackbar = snackbar, floatingButton = floatingButton) { inside ->
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = 16.dp, end = 16.dp, top = inside.calculateTopPadding() + 8.dp, bottom = inside.calculateBottomPadding() + 24.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+        content = content,
+    )
+}
+
+/** Rows that belong together, with a heading above and what explains them below. */
+fun <T> LazyListScope.group(
+    rows: List<T>,
+    title: String? = null,
+    footer: String? = null,
+    key: ((T) -> Any)? = null,
+    row: @Composable (item: T, index: Int) -> Unit,
+) {
+    if (rows.isEmpty()) return
+    item { if (title == null) SpaceBetweenGroups() else Heading(title) }
+    items(rows.size, key?.let { { index -> it(rows[index]) } }) { index -> row(rows[index], index) }
+    if (footer != null) item { Footer(footer) }
+}
+
+/** A group of its own, for one thing. */
+fun LazyListScope.single(title: String? = null, footer: String? = null, row: @Composable () -> Unit) =
+    group(listOf(Unit), title, footer) { _, _ -> row() }
+
+@Composable
+private fun SpaceBetweenGroups() = Text("", Modifier.padding(top = 4.dp), style = TextStyle(fontSize = MaterialTheme.typography.labelSmall.fontSize))
+
+@Composable
+fun Heading(text: String) = Text(
+    text,
+    Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 6.dp).semantics { heading() },
+    style = MaterialTheme.typography.titleMedium,
+)
+
+@Composable
+fun Footer(text: String) = Text(
+    text,
+    Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    style = MaterialTheme.typography.bodyMedium,
+)
+
+/**
+ * One row in a group.
+ *
+ * @param end what sits at its end, which moves under the title when the text is large.
+ */
+@Composable
+fun Row(
+    title: String,
+    index: Int = 0,
+    count: Int = 1,
+    onClick: (() -> Unit)? = null,
+    icon: Int? = null,
+    line: (@Composable () -> Unit)? = null,
+    leading: (@Composable () -> Unit)? = icon?.let { { RowIcon(it) } },
+    end: (@Composable () -> Unit)? = null,
+    stacks: Boolean = false,
+) {
+    val isStacked = end != null && (stacks || LocalDensity.current.fontScale >= LARGE_TEXT)
+    val under: (@Composable () -> Unit)? = if (!isStacked) line else { { Column { end(); line?.invoke() } } }
+    val shapes = ListItemDefaults.segmentedShapes(index, count)
+    val headline: @Composable () -> Unit = { Text(title) }
+    val colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+    if (onClick == null) SegmentedListItem(
+        shapes, colors = colors, leadingContent = leading, trailingContent = end.takeIf { !isStacked }, supportingContent = under, content = headline,
+    ) else SegmentedListItem(
+        onClick, shapes, colors = colors, leadingContent = leading, trailingContent = end.takeIf { !isStacked }, supportingContent = under, content = headline,
+    )
+}
+
+/** From here on a value under its title is easier to read than one squeezed in beside it. */
+const val LARGE_TEXT = 1.3f
+
+@Composable
+fun RowIcon(icon: Int) = Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+
+/** What to call this device. */
+val Configuration.deviceName get() = if (smallestScreenWidthDp >= 600) "tablet" else "phone"
+
+/** Digits of equal width, so a value that changes doesn't jitter. */
+val TextStyle.steady get() = copy(fontFeatureSettings = "tnum")
+
+/** What a page says when it has nothing else to show. */
+@Composable
+fun Message(title: String, text: String, modifier: Modifier = Modifier, actions: @Composable () -> Unit = {}) = Column(
+    modifier.fillMaxSize().padding(32.dp).wrapContentSize(Alignment.Center).widthIn(max = 420.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+) {
+    Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+    Text(text, Modifier.padding(bottom = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+    actions()
+}
+
+/** Waits a moment before it shows, since most answers come sooner. */
+@Composable
+fun Loading(modifier: Modifier = Modifier) {
+    val isSlow = produceState(false) {
+        delay(0.4.seconds)
+        value = true
+    }
+    if (isSlow.value) CircularProgressIndicator(modifier.fillMaxWidth().padding(48.dp).wrapContentSize())
+}
+
+/** The time in milliseconds, for saying how long ago something was. It stands still while nobody looks. */
+@Composable
+fun rememberNow(every: Duration = 1.seconds): State<Long> {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    return produceState(System.currentTimeMillis(), every) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                value = System.currentTimeMillis()
+                delay(every)
+            }
+        }
+    }
+}

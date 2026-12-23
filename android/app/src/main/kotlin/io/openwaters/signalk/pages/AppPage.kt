@@ -1,0 +1,316 @@
+package io.openwaters.signalk.pages
+
+import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.Paint
+import android.net.http.SslCertificate
+import android.net.http.SslError
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.ServiceWorkerClient
+import android.webkit.ServiceWorkerController
+import android.webkit.SslErrorHandler
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.net.toUri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.webkit.ProfileStore
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import io.openwaters.signalk.BackButton
+import io.openwaters.signalk.Loading
+import io.openwaters.signalk.Message
+import io.openwaters.signalk.pictureFilter
+import io.openwaters.signalk.server.Session
+import io.openwaters.signalk.server.sha256
+import java.io.ByteArrayInputStream
+import java.security.cert.CertificateFactory
+import java.security.cert.X509Certificate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+
+/** A web app from the boat, already signed in. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AppPage(session: Session, id: String, onBack: () -> Unit) {
+    val home by session.home.collectAsStateWithLifecycle()
+    val state by session.state.collectAsStateWithLifecycle()
+    val app = home.installed.find { it.id == id }
+    // The app stays open while the boat is away, since loading it again would lose what someone was doing.
+    var url by remember { mutableStateOf<String?>(null) }
+    if (state.url != null && url != state.url) url = state.url
+    Scaffold(
+        topBar = {
+            TopAppBar(title = { Text(app?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) }, navigationIcon = { BackButton(onBack) })
+        },
+    ) { inside ->
+        val origin = url
+        val trouble = state.trouble
+        when {
+            // An open app would go on sending the sign-in to whoever answers.
+            trouble != null -> TroubleMessage(session, trouble, Modifier.padding(inside))
+            app == null && !home.isLoading && home.error == null ->
+                Message("This app isn’t here", "It may have been turned off or uninstalled.", Modifier.padding(inside))
+            app == null || origin == null -> Loading(Modifier.padding(inside))
+            else -> {
+                var stops by remember { mutableIntStateOf(0) }
+                key(origin, stops) { WebApp(session, origin, app.open, Modifier.padding(inside).imePadding(), onStop = { stops++ }) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WebApp(session: Session, origin: String, path: String, modifier: Modifier, onStop: () -> Unit) {
+    var progress by remember { mutableIntStateOf(0) }
+    var canGoBack by remember { mutableStateOf(false) }
+    var isDrawn by remember { mutableStateOf(false) }
+    var view by remember { mutableStateOf<WebView?>(null) }
+    val page = MaterialTheme.colorScheme.background.toArgb()
+    val filter = MaterialTheme.pictureFilter
+    val context = LocalContext.current
+    // The page goes on asking on its own, so its sign-in is only there while this boat is known to be at the address.
+    LaunchedEffect(view) {
+        val web = view ?: return@LaunchedEffect
+        var wasAway = false
+        session.state.map { it.url == origin }.distinctUntilChanged().collect { isHere ->
+            signIn(session, origin)
+            // One that connected again before its sign-in was back sees nothing, and wouldn't say so.
+            if (isHere && wasAway) web.reload()
+            wasAway = !isHere
+        }
+    }
+    // Whoever signed out is gone at once, even while another app is in front and nothing here is drawn.
+    LaunchedEffect(view) {
+        val web = view ?: return@LaunchedEffect
+        session.signOuts.collect { web.loadUrl("about:blank") }
+    }
+    BackHandler(canGoBack) { view?.goBack() }
+    Box(modifier) {
+        AndroidView(
+            factory = {
+                WebView(context).apply {
+                    // Without this the page sees a window with no height, and an app that fills the window shows nothing.
+                    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                    keepApart(this, session)
+                    signIn(session, origin)
+                    prepare(this)
+                    webViewClient = BoatClient(session, origin, onDrawn = { isDrawn = true }, onMoved = { canGoBack = it }, onStop)
+                    webChromeClient = object : WebChromeClient() {
+                        override fun onProgressChanged(view: WebView, newProgress: Int) {
+                            progress = newProgress
+                        }
+                    }
+                    loadUrl(origin + path)
+                    view = this
+                }
+            },
+            modifier = Modifier.fillMaxSize(),
+            onRelease = WebView::destroy,
+        ) { web ->
+            // Until the app has drawn, the page's own color stands in for the browser's white.
+            web.setBackgroundColor(page)
+            web.alpha = if (isDrawn) 1f else 0f
+            web.setLayerType(
+                if (filter == null) View.LAYER_TYPE_NONE else View.LAYER_TYPE_HARDWARE,
+                filter?.let { Paint().apply { colorFilter = ColorMatrixColorFilter(it.values) } },
+            )
+        }
+        if (progress < 100) LinearProgressIndicator({ progress / 100f }, Modifier.fillMaxWidth().align(Alignment.TopCenter))
+    }
+}
+
+@SuppressLint("SetJavaScriptEnabled") // These are apps, and nearly all of them are made of it.
+private fun prepare(web: WebView) = with(web.settings) {
+    javaScriptEnabled = true
+    domStorageEnabled = true
+    // The files on this device are none of a web app's business.
+    allowFileAccess = false
+    allowContentAccess = false
+    mediaPlaybackRequiresUserGesture = false
+}
+
+/** Each boat's web apps keep their cookies and storage to themselves, even when two boats share an address. */
+private fun keepApart(web: WebView, session: Session) {
+    hasOpenedOne = true
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) WebViewCompat.setProfile(web, session.id)
+    else CookieManager.getInstance().removeAllCookies(null)
+}
+
+/** Gives the web apps this boat's sign-in while it is known to be at the address, and takes it away otherwise. */
+private fun signIn(session: Session, origin: String) {
+    val cookies = cookiesOf(session)
+    cookies.withhold(origin)
+    val token = session.saved.value.tokenFor(origin)
+    if (token == null || session.state.value.url != origin) return
+    // With no domain, it goes to this host and no other.
+    cookies.setCookie(origin, "$COOKIE=$token; Path=/; HttpOnly; SameSite=Strict${if (origin.startsWith("https:")) "; Secure" else ""}")
+}
+
+private fun cookiesOf(session: Session) = if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
+    ProfileStore.getInstance().getOrCreateProfile(session.id).cookieManager
+else CookieManager.getInstance()
+
+/** One from https also counts for http at the same host, which can neither replace nor remove it. */
+private fun CookieManager.withhold(url: String, then: () -> Unit = {}) =
+    setCookie(url.replaceFirst("http:", "https:"), "$COOKIE=; Path=/; Max-Age=0; Secure") { then() }
+
+/** Whether a web app can be asking for anything. Finding out from the browser itself would load all of it. */
+private var hasOpenedOne = false
+
+/** Takes the sign-in from every open web app until its boat has been found again. */
+fun withholdSignIns(sessions: List<Session>, then: () -> Unit) {
+    val all = if (hasOpenedOne) sessions.flatMap { session -> session.saved.value.addresses.map { session to it } } else emptyList()
+    if (all.isEmpty()) return then()
+    var left = all.size
+    for ((session, url) in all) cookiesOf(session).withhold(url) { if (--left == 0) then() }
+}
+
+/**
+ * Takes the sign-in from a boat's web apps, and what they fetched with it. Their local storage and databases stay, as they
+ * do in a browser. What a page keeps for its session goes with the page.
+ */
+fun signOutWebApps(context: Context, session: Session) {
+    // Without a profile, nobody opened one.
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE) && ProfileStore.getInstance().getProfile(session.id) == null) return
+    cookiesOf(session).removeAllCookies(null)
+    val web = WebView(context)
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) WebViewCompat.setProfile(web, session.id)
+    web.clearCache(true)
+    val workers = if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
+        ProfileStore.getInstance().getOrCreateProfile(session.id).serviceWorkerController
+    else ServiceWorkerController.getInstance()
+    val pages = session.saved.value.addresses.map { "$it/" }
+    fun clearing(request: WebResourceRequest) =
+        if (request.url.toString() in pages) WebResourceResponse("text/html", "utf-8", CLEAR_FETCHED.byteInputStream()) else null
+    // A service worker answers for the page's own address, so what it kept has to go before the page can load there. And
+    // only a page that loaded there may remove it.
+    val left = ArrayDeque(pages.flatMap { url -> listOf({ web.loadDataWithBaseURL(url, CLEAR_FETCHED, "text/html", null, null) }, { web.loadUrl(url) }) })
+    var isDone = false
+    fun finish() {
+        if (isDone) return
+        isDone = true
+        workers.setServiceWorkerClient(null)
+        web.destroy()
+    }
+    fun next() = left.removeFirstOrNull()?.invoke() ?: finish()
+    workers.setServiceWorkerClient(object : ServiceWorkerClient() {
+        override fun shouldInterceptRequest(request: WebResourceRequest) = clearing(request)
+    })
+    web.webViewClient = object : WebViewClient() {
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) = clearing(request)
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            finish()
+            return true
+        }
+    }
+    Handler(Looper.getMainLooper()).postDelayed(::finish, CLEAR_LIMIT_MS)
+    @SuppressLint("SetJavaScriptEnabled") // Only the page above runs, and nothing else can clear these and leave the rest.
+    web.settings.javaScriptEnabled = true
+    web.settings.blockNetworkLoads = true
+    web.webChromeClient = object : WebChromeClient() {
+        override fun onReceivedTitle(view: WebView, title: String?) {
+            if (title == CLEARED) next()
+        }
+    }
+    next()
+}
+
+private const val CLEARED = "cleared"
+private const val CLEAR_LIMIT_MS = 10_000L
+
+/** Runs as the server's own page. Plain http has neither of the two, except on this device. */
+private const val CLEAR_FETCHED = """<script>
+Promise.allSettled([
+  self.caches?.keys().then(names => Promise.all(names.map(name => caches.delete(name)))),
+  navigator.serviceWorker?.getRegistrations().then(all => Promise.all(all.map(one => one.unregister()))),
+]).then(() => document.title = "$CLEARED")
+</script>"""
+
+/** The name the server's own sign-in uses. */
+private const val COOKIE = "JAUTHENTICATION"
+
+private class BoatClient(
+    private val session: Session,
+    private val origin: String,
+    private val onDrawn: () -> Unit,
+    private val onMoved: (canGoBack: Boolean) -> Unit,
+    private val onStop: () -> Unit,
+) : WebViewClient() {
+    /** Another site opens in the browser, where it has no way to the boat's sign-in. */
+    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+        val url = request.url
+        if (url.toString().startsWith("$origin/") || !request.isForMainFrame) return false
+        if (url.scheme == "http" || url.scheme == "https") try {
+            view.context.startActivity(Intent(Intent.ACTION_VIEW, url.toString().toUri()))
+        } catch (_: ActivityNotFoundException) {
+            // Without a browser there is nowhere for it to go.
+        }
+        return true
+    }
+
+    /** Android stops a web app to get memory back, and takes this one along unless the app opens it again. */
+    override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+        onStop()
+        return true
+    }
+
+    override fun onPageCommitVisible(view: WebView, url: String) = onDrawn()
+
+    override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) = onMoved(view.canGoBack())
+
+    override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) = onMoved(view.canGoBack())
+
+    /** The browser trusts what the device does. Beyond that, only the certificate someone agreed to for this address. */
+    @SuppressLint("WebViewClientOnReceivedSslError")
+    override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+        val remembered = session.saved.value.certificates[origin]
+        // A live connection has the same address, with wss in place of https.
+        val isHere = error.url.toUri().authority == origin.toUri().authority
+        if (remembered != null && isHere && error.certificate.x509?.sha256() == remembered) handler.proceed() else handler.cancel()
+    }
+}
+
+private val SslCertificate.x509: X509Certificate?
+    get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) x509Certificate
+    else SslCertificate.saveState(this)?.getByteArray("x509-certificate")?.let {
+        CertificateFactory.getInstance("X.509").generateCertificate(ByteArrayInputStream(it)) as X509Certificate
+    }

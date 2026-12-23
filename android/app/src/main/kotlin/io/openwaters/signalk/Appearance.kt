@@ -12,10 +12,16 @@ enum class Appearance(val label: String, private val look: Look?) {
     DARK("Dark", Look.DARK),
     NIGHT("Night", Look.NIGHT);
 
-    fun look(conditions: Conditions, devicePrefersDark: Boolean) = look ?: Look.of(conditions, devicePrefersDark)
+    /**
+     * @param conditions what the open boat says, or null while there is no telling.
+     * @param last what Automatic chose last, so opening the app at night stays dark until the boat answers.
+     */
+    fun look(conditions: Conditions?, last: Look?, devicePrefersDark: Boolean) =
+        look ?: conditions?.let { Look.of(it, devicePrefersDark) } ?: last ?: Look.of(Conditions(), devicePrefersDark)
 
     companion object {
         private const val KEY = "appearance"
+        private const val LAST = "automatic"
         private fun preferences(context: Context) = context.getSharedPreferences("device", Context.MODE_PRIVATE)
 
         fun saved(context: Context) =
@@ -23,5 +29,9 @@ enum class Appearance(val label: String, private val look: Look?) {
 
         fun save(context: Context, appearance: Appearance) =
             preferences(context).edit { putString(KEY, appearance.name) }
+
+        fun last(context: Context) = preferences(context).getString(LAST, null).let { name -> Look.entries.find { it.name == name } }
+
+        fun saveLast(context: Context, look: Look) = preferences(context).edit { putString(LAST, look.name) }
     }
 }

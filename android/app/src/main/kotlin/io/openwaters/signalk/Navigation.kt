@@ -1,0 +1,107 @@
+package io.openwaters.signalk
+
+import androidx.annotation.DrawableRes
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
+
+/** A page. Its [address] is what is kept while the app is away. */
+sealed class Screen(val address: String) {
+    data object Home : Screen("home")
+    /** A web app on the boat, by its package name. */
+    data class App(val id: String) : Screen("app $id")
+    /** A level of the boat's data, or a value. An empty path is the top. */
+    data class Data(val path: String) : Screen("data $path")
+    data object Notifications : Screen("notifications")
+    data object Account : Screen("account")
+    data object Servers : Screen("servers")
+    data object AddServer : Screen("add")
+    data object SignIn : Screen("sign-in")
+    data object Alerts : Screen("alerts")
+
+    /** Whether the main menu makes room for it. */
+    val isFullScreen get() = this is App || this == AddServer
+
+    companion object {
+        fun at(address: String): Screen = when (address.substringBefore(' ')) {
+            "app" -> App(address.substringAfter(' '))
+            "data" -> Data(address.substringAfter(' ', ""))
+            else -> listOf(Home, Notifications, Account, Servers, AddServer, SignIn, Alerts).first { it.address == address }
+        }
+    }
+}
+
+/** What the main menu leads to. */
+enum class Place(val label: String, @param:DrawableRes val icon: Int, val start: Screen) {
+    HOME("Home", R.drawable.ic_home, Screen.Home),
+    DATA("Data", R.drawable.ic_data, Screen.Data("")),
+    NOTIFICATIONS("Notifications", R.drawable.ic_notifications, Screen.Notifications),
+    ACCOUNT("Account", R.drawable.ic_account, Screen.Account),
+}
+
+/** Where someone is in the app. Each place keeps its own way back, and Home is behind all of them. */
+class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen>>) {
+    constructor() : this(Place.HOME, Place.entries.associateWith { listOf(it.start) })
+
+    var place by mutableStateOf(place)
+        private set
+    private val stacks: Map<Place, SnapshotStateList<Screen>> =
+        stacks.mapValues { (_, screens) -> mutableStateListOf<Screen>().apply { addAll(screens) } }
+
+    val current: Screen get() = stacks.getValue(place).last()
+
+    /** Every page from Home to the current one. */
+    val behind: List<Screen>
+        get() = if (place == Place.HOME) stacks.getValue(place).toList() else listOf(Screen.Home) + stacks.getValue(place)
+
+    /** Touching the place that is already open goes back to its start. */
+    fun go(to: Place) {
+        if (to == place) startOver(to) else place = to
+    }
+
+    fun open(screen: Screen) {
+        val stack = stacks.getValue(place)
+        if (stack.last() != screen) stack += screen
+    }
+
+    fun back() {
+        val stack = stacks.getValue(place)
+        if (stack.size > 1) stack.removeAt(stack.lastIndex) else place = Place.HOME
+    }
+
+    /** Leaves any web app, wherever someone is now. */
+    fun closeApps() = stacks.values.forEach { stack -> stack.removeAll { it is Screen.App } }
+
+    fun showNotifications() {
+        startOver(Place.NOTIFICATIONS)
+        place = Place.NOTIFICATIONS
+    }
+
+    /** Another boat has other pages, so nothing of the last one's stays open. */
+    fun startOver() = Place.entries.forEach(::startOver)
+
+    private fun startOver(place: Place) {
+        val stack = stacks.getValue(place)
+        while (stack.size > 1) stack.removeAt(stack.lastIndex)
+    }
+
+    companion object {
+        val Saver = listSaver<Navigator, String>(
+            save = { navigator ->
+                listOf(navigator.place.name) + navigator.stacks.flatMap { (place, screens) -> screens.map { "${place.name} ${it.address}" } }
+            },
+            restore = { kept ->
+                val screens = kept.drop(1).groupBy({ Place.valueOf(it.substringBefore(' ')) }, { Screen.at(it.substringAfter(' ')) })
+                Navigator(Place.valueOf(kept.first()), screens)
+            },
+        )
+    }
+}
+
+@Composable
+fun rememberNavigator() = rememberSaveable(saver = Navigator.Saver) { Navigator() }
