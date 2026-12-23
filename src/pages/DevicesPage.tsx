@@ -7,7 +7,7 @@ import { Card, Row } from '@/components/Card'
 import { Confirm } from '@/components/Confirm'
 import { Loaded, Loading, Message } from '@/components/Message'
 import { Page } from '@/components/Page'
-import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { queries, useDeleteDevice, useUpdateDevice } from '@/server/queries'
 import type { Permission } from '@/server/types'
 import { SAVED } from '@/settings/saved'
@@ -64,12 +64,9 @@ export function DevicePage() {
       back="/settings/devices"
       menu={
         device && (
-          <>
-            <DropdownMenuItem variant="destructive" onClick={() => setIsRemoving(true)}>
-              <Trash2 /> Remove device
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-          </>
+          <DropdownMenuItem variant="destructive" onClick={() => setIsRemoving(true)}>
+            <Trash2 /> Remove device
+          </DropdownMenuItem>
         )
       }
     >

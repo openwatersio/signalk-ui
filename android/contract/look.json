@@ -1,0 +1,264 @@
+{
+  "about": "The colors Automatic chooses, from what the boat says and what the device prefers.",
+  "lookFor": [
+    {
+      "name": "follows a light device when the boat says nothing",
+      "conditions": {},
+      "devicePrefersDark": false,
+      "expected": "light"
+    },
+    {
+      "name": "follows a dark device when the boat says nothing",
+      "conditions": {},
+      "devicePrefersDark": true,
+      "expected": "dark"
+    },
+    {
+      "name": "is light by day, whatever the device prefers",
+      "conditions": {
+        "mode": "day"
+      },
+      "devicePrefersDark": true,
+      "expected": "light"
+    },
+    {
+      "name": "is dark at night when the boat doesn’t say if it is underway",
+      "conditions": {
+        "mode": "night"
+      },
+      "devicePrefersDark": false,
+      "expected": "dark"
+    },
+    {
+      "name": "is dark at night when the state is anchored",
+      "conditions": {
+        "mode": "night",
+        "state": "anchored"
+      },
+      "devicePrefersDark": false,
+      "expected": "dark"
+    },
+    {
+      "name": "is dark at night when the state is Moored",
+      "conditions": {
+        "mode": "night",
+        "state": "Moored"
+      },
+      "devicePrefersDark": false,
+      "expected": "dark"
+    },
+    {
+      "name": "is dark at night when the state is aground",
+      "conditions": {
+        "mode": "night",
+        "state": "aground"
+      },
+      "devicePrefersDark": false,
+      "expected": "dark"
+    },
+    {
+      "name": "is dark at night when the state is not-under-way",
+      "conditions": {
+        "mode": "night",
+        "state": "not-under-way"
+      },
+      "devicePrefersDark": false,
+      "expected": "dark"
+    },
+    {
+      "name": "is dark at night when the state is Reserved for future use-11",
+      "conditions": {
+        "mode": "night",
+        "state": "Reserved for future use-11"
+      },
+      "devicePrefersDark": false,
+      "expected": "dark"
+    },
+    {
+      "name": "is dark at night when the state is None",
+      "conditions": {
+        "mode": "night",
+        "state": null
+      },
+      "devicePrefersDark": false,
+      "expected": "dark"
+    },
+    {
+      "name": "is night at night when the state is sailing",
+      "conditions": {
+        "mode": "night",
+        "state": "sailing"
+      },
+      "devicePrefersDark": false,
+      "expected": "night"
+    },
+    {
+      "name": "is night at night when the state is motoring",
+      "conditions": {
+        "mode": "night",
+        "state": "motoring"
+      },
+      "devicePrefersDark": false,
+      "expected": "night"
+    },
+    {
+      "name": "is night at night when the state is fishing",
+      "conditions": {
+        "mode": "night",
+        "state": "fishing"
+      },
+      "devicePrefersDark": false,
+      "expected": "night"
+    },
+    {
+      "name": "is night at night when the state is not under command",
+      "conditions": {
+        "mode": "night",
+        "state": "not under command"
+      },
+      "devicePrefersDark": false,
+      "expected": "night"
+    },
+    {
+      "name": "puts the display’s day before the night outside",
+      "conditions": {
+        "displayMode": "day",
+        "mode": "night",
+        "state": "sailing"
+      },
+      "devicePrefersDark": true,
+      "expected": "light"
+    },
+    {
+      "name": "puts the display’s night before the day outside",
+      "conditions": {
+        "displayMode": "night",
+        "mode": "day",
+        "state": "sailing"
+      },
+      "devicePrefersDark": false,
+      "expected": "night"
+    },
+    {
+      "name": "passes over a display mode that says nothing",
+      "conditions": {
+        "displayMode": null,
+        "mode": "night"
+      },
+      "devicePrefersDark": false,
+      "expected": "dark"
+    },
+    {
+      "name": "reads a display mode that comes with a backlight",
+      "conditions": {
+        "displayMode": {
+          "mode": "day",
+          "backlight": 5
+        },
+        "mode": "night"
+      },
+      "devicePrefersDark": true,
+      "expected": "light"
+    },
+    {
+      "name": "passes over a mode that is neither, on a dark device",
+      "conditions": {
+        "mode": "restricted visibility"
+      },
+      "devicePrefersDark": true,
+      "expected": "dark"
+    },
+    {
+      "name": "passes over a mode that is neither, on a light device",
+      "conditions": {
+        "mode": "restricted visibility"
+      },
+      "devicePrefersDark": false,
+      "expected": "light"
+    }
+  ],
+  "readConditions": [
+    {
+      "name": "picks out the paths that decide the look",
+      "start": {},
+      "deltas": [
+        {
+          "updates": [
+            {
+              "values": [
+                {
+                  "path": "environment.mode",
+                  "value": "night"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "updates": [
+            {
+              "values": [
+                {
+                  "path": "navigation.state",
+                  "value": "sailing"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "updates": [
+            {
+              "values": [
+                {
+                  "path": "environment.displayMode",
+                  "value": "day"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "displayMode": "day",
+        "mode": "night",
+        "state": "sailing"
+      }
+    },
+    {
+      "name": "keeps what it knew when nothing changed",
+      "start": {
+        "mode": "night"
+      },
+      "deltas": [
+        {
+          "updates": [
+            {
+              "values": [
+                {
+                  "path": "environment.mode",
+                  "value": "night"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "updates": [
+            {
+              "values": [
+                {
+                  "path": "navigation.speedOverGround",
+                  "value": 3
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "mode": "night"
+      }
+    }
+  ]
+}

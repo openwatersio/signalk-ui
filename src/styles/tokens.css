@@ -1,0 +1,53 @@
+/* Generated from design/tokens.json by scripts/tokens.mjs. Change it there. */
+:root {
+  --page: #f2f4f7;
+  --card: #ffffff;
+  --foreground: #15191f;
+  --muted-foreground: #626b78;
+  --border: #e6e9ee;
+  --muted: #e8ebf0;
+  /* Signal K blue, as in its logo. It is too dark to read on a dark page, so there it is the same blue made lighter. */
+  --primary: #003399;
+  --primary-foreground: #ffffff;
+  --destructive: #c2331f;
+  --destructive-foreground: #ffffff;
+  /* Night keeps to reds and ambers, so a warning is told from an alarm mostly by its shape. */
+  --warning: #9a5a00;
+  /* The logo's own blue and yellow, as signalk.org shows them on a dark page: lighter blue so it shows, softer yellow so it doesn't glare. */
+  --logo-ink: #003399;
+  --logo-sail: #ffcc00;
+  --radius: 0.75rem;
+  --card-radius: 1.125rem;
+}
+[data-theme='dark'] {
+  color-scheme: dark;
+  --page: #0e1216;
+  --card: #1a2026;
+  --foreground: #f1f4f7;
+  --muted-foreground: #98a3b0;
+  --border: #2a323a;
+  --muted: #272f37;
+  --primary: #86a8ff;
+  --primary-foreground: #00163f;
+  --destructive: #ff8a75;
+  --destructive-foreground: #3a0800;
+  --warning: #f2b544;
+  --logo-ink: #2a4bcc;
+  --logo-sail: #d1ad45;
+}
+[data-theme='night'] {
+  color-scheme: dark;
+  --page: #090000;
+  --card: #170403;
+  --foreground: #de5a45;
+  --muted-foreground: #a23f30;
+  --border: #2e0b08;
+  --muted: #2a0907;
+  --primary: #c9412d;
+  --primary-foreground: #140000;
+  --destructive: #f0705a;
+  --destructive-foreground: #140000;
+  --warning: #d98a4a;
+  --logo-ink: #de5a45;
+  --logo-sail: #a23f30;
+}

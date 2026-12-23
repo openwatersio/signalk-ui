@@ -1,0 +1,951 @@
+{
+  "about": "Notifications as signalk-server 2.38.2 sends them. An expected notification lists only the fields that matter to the case, and null means nothing needs anyone.",
+  "read": [
+    {
+      "name": "reads what the server sends",
+      "path": "notifications.environment.depth.belowTransducer",
+      "value": {
+        "state": "warn",
+        "message": "Shallow water",
+        "method": ["visual", "sound"],
+        "id": "62bcc57f",
+        "status": {
+          "silenced": false,
+          "acknowledged": false,
+          "canSilence": true,
+          "canAcknowledge": true,
+          "canClear": false
+        }
+      },
+      "timestamp": "2026-12-22T04:43:21.888Z",
+      "source": "self.notificationhandler",
+      "expected": {
+        "path": "notifications.environment.depth.belowTransducer",
+        "source": "self.notificationhandler",
+        "id": "62bcc57f",
+        "level": "warn",
+        "message": "Shallow water",
+        "timestamp": "2026-12-22T04:43:21.888Z",
+        "hasSound": true,
+        "isSilenced": false,
+        "isAcknowledged": false,
+        "canSilence": true,
+        "canAcknowledge": true
+      }
+    },
+    {
+      "name": "doesn’t offer Silence twice, though the server leaves its flags on",
+      "path": "notifications.environment.depth.belowTransducer",
+      "value": {
+        "state": "warn",
+        "message": "Shallow water",
+        "method": ["visual"],
+        "id": "62bcc57f",
+        "status": {
+          "silenced": true,
+          "acknowledged": false,
+          "canSilence": true,
+          "canAcknowledge": true,
+          "canClear": false
+        }
+      },
+      "expected": {
+        "isSilenced": true,
+        "canSilence": false,
+        "canAcknowledge": true
+      }
+    },
+    {
+      "name": "offers nothing once acknowledged",
+      "path": "notifications.environment.depth.belowTransducer",
+      "value": {
+        "state": "warn",
+        "message": "Shallow water",
+        "method": [],
+        "id": "62bcc57f",
+        "status": {
+          "silenced": true,
+          "acknowledged": true,
+          "canSilence": true,
+          "canAcknowledge": true,
+          "canClear": false,
+          "acknowledgedAt": "2026-12-22T04:43:59.408Z"
+        }
+      },
+      "expected": {
+        "isAcknowledged": true,
+        "acknowledgedAt": "2026-12-22T04:43:59.408Z",
+        "canSilence": false,
+        "canAcknowledge": false
+      }
+    },
+    {
+      "name": "never offers to silence an emergency",
+      "path": "notifications.mob.8122c0ce",
+      "value": {
+        "state": "emergency",
+        "method": ["visual", "sound"],
+        "message": "Test MOB",
+        "status": {
+          "silenced": false,
+          "acknowledged": false,
+          "canSilence": false,
+          "canAcknowledge": true,
+          "canClear": true
+        },
+        "createdAt": "2026-12-22T04:44:06.080Z",
+        "id": "8122c0ce"
+      },
+      "expected": {
+        "level": "emergency",
+        "createdAt": "2026-12-22T04:44:06.080Z",
+        "canSilence": false,
+        "canAcknowledge": true
+      }
+    },
+    {
+      "name": "never offers to silence an emergency the server says can be",
+      "path": "notifications.mob.8122c0ce",
+      "value": {
+        "state": "emergency",
+        "method": ["visual", "sound"],
+        "message": "Test MOB",
+        "status": {
+          "silenced": false,
+          "acknowledged": false,
+          "canSilence": true,
+          "canAcknowledge": true,
+          "canClear": true
+        },
+        "createdAt": "2026-12-22T04:44:06.080Z",
+        "id": "8122c0ce"
+      },
+      "expected": {
+        "canSilence": false
+      }
+    },
+    {
+      "name": "doesn’t offer to silence one that makes no sound",
+      "path": "notifications.environment.depth.belowTransducer",
+      "value": {
+        "state": "warn",
+        "message": "Shallow water",
+        "method": ["visual"],
+        "id": "62bcc57f",
+        "status": {
+          "silenced": false,
+          "acknowledged": false,
+          "canSilence": true,
+          "canAcknowledge": true,
+          "canClear": false
+        }
+      },
+      "expected": {
+        "hasSound": false,
+        "canSilence": false
+      }
+    },
+    {
+      "name": "can’t be answered without the server’s id and status",
+      "path": "notifications.environment.depth.belowTransducer",
+      "value": {
+        "state": "alarm",
+        "message": "Shallow",
+        "method": ["sound"]
+      },
+      "expected": {
+        "level": "alarm",
+        "canSilence": false,
+        "canAcknowledge": false,
+        "isAcknowledged": false
+      }
+    },
+    {
+      "name": "reads nothing from normal",
+      "path": "notifications.environment.depth.belowTransducer",
+      "value": {
+        "state": "normal",
+        "method": []
+      },
+      "expected": null
+    },
+    {
+      "name": "reads nothing from nominal",
+      "path": "notifications.environment.depth.belowTransducer",
+      "value": {
+        "state": "nominal",
+        "method": []
+      },
+      "expected": null
+    },
+    {
+      "name": "reads nothing from a cleared one",
+      "path": "notifications.environment.depth.belowTransducer",
+      "value": null,
+      "expected": null
+    },
+    {
+      "name": "reads nothing from other data",
+      "path": "environment.depth.belowTransducer",
+      "value": {
+        "state": "warn",
+        "message": "Shallow water",
+        "method": ["visual", "sound"],
+        "id": "62bcc57f",
+        "status": {
+          "silenced": false,
+          "acknowledged": false,
+          "canSilence": true,
+          "canAcknowledge": true,
+          "canClear": false
+        }
+      },
+      "expected": null
+    },
+    {
+      "name": "can’t answer one with an empty id",
+      "path": "notifications.fire",
+      "value": {
+        "state": "alarm",
+        "message": "Check",
+        "method": ["sound"],
+        "status": {
+          "canSilence": true,
+          "canAcknowledge": true
+        },
+        "id": ""
+      },
+      "expected": {
+        "canSilence": false,
+        "canAcknowledge": false
+      }
+    }
+  ],
+  "apply": [
+    {
+      "name": "adds one",
+      "deltas": [
+        {
+          "updates": [
+            {
+              "timestamp": "2026-12-22T04:43:21.888Z",
+              "values": [
+                {
+                  "path": "notifications.environment.depth.belowTransducer",
+                  "value": {
+                    "state": "warn",
+                    "message": "Shallow water",
+                    "method": ["visual", "sound"],
+                    "id": "62bcc57f",
+                    "status": {
+                      "silenced": false,
+                      "acknowledged": false,
+                      "canSilence": true,
+                      "canAcknowledge": true,
+                      "canClear": false
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "path": "notifications.environment.depth.belowTransducer",
+          "isAcknowledged": false
+        }
+      ]
+    },
+    {
+      "name": "replaces one",
+      "deltas": [
+        {
+          "updates": [
+            {
+              "timestamp": "2026-12-22T04:43:21.888Z",
+              "values": [
+                {
+                  "path": "notifications.environment.depth.belowTransducer",
+                  "value": {
+                    "state": "warn",
+                    "message": "Shallow water",
+                    "method": ["visual", "sound"],
+                    "id": "62bcc57f",
+                    "status": {
+                      "silenced": false,
+                      "acknowledged": false,
+                      "canSilence": true,
+                      "canAcknowledge": true,
+                      "canClear": false
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "updates": [
+            {
+              "timestamp": "2026-12-22T04:43:21.888Z",
+              "values": [
+                {
+                  "path": "notifications.environment.depth.belowTransducer",
+                  "value": {
+                    "state": "warn",
+                    "message": "Shallow water",
+                    "method": [],
+                    "id": "62bcc57f",
+                    "status": {
+                      "silenced": true,
+                      "acknowledged": true,
+                      "canSilence": true,
+                      "canAcknowledge": true,
+                      "canClear": false,
+                      "acknowledgedAt": "2026-12-22T04:43:59.408Z"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "path": "notifications.environment.depth.belowTransducer",
+          "isAcknowledged": true
+        }
+      ]
+    },
+    {
+      "name": "ends one that went back to normal",
+      "deltas": [
+        {
+          "updates": [
+            {
+              "timestamp": "2026-12-22T04:43:21.888Z",
+              "values": [
+                {
+                  "path": "notifications.environment.depth.belowTransducer",
+                  "value": {
+                    "state": "warn",
+                    "message": "Shallow water",
+                    "method": ["visual", "sound"],
+                    "id": "62bcc57f",
+                    "status": {
+                      "silenced": false,
+                      "acknowledged": false,
+                      "canSilence": true,
+                      "canAcknowledge": true,
+                      "canClear": false
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "updates": [
+            {
+              "timestamp": "2026-12-22T04:43:21.888Z",
+              "values": [
+                {
+                  "path": "notifications.environment.depth.belowTransducer",
+                  "value": {
+                    "state": "normal",
+                    "method": []
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": []
+    },
+    {
+      "name": "ends one that was cleared",
+      "deltas": [
+        {
+          "updates": [
+            {
+              "timestamp": "2026-12-22T04:43:21.888Z",
+              "values": [
+                {
+                  "path": "notifications.environment.depth.belowTransducer",
+                  "value": {
+                    "state": "warn",
+                    "message": "Shallow water",
+                    "method": ["visual", "sound"],
+                    "id": "62bcc57f",
+                    "status": {
+                      "silenced": false,
+                      "acknowledged": false,
+                      "canSilence": true,
+                      "canAcknowledge": true,
+                      "canClear": false
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "updates": [
+            {
+              "timestamp": "2026-12-22T04:43:21.888Z",
+              "values": [
+                {
+                  "path": "notifications.environment.depth.belowTransducer",
+                  "value": null
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": []
+    },
+    {
+      "name": "passes over other data",
+      "deltas": [
+        {
+          "updates": [
+            {
+              "timestamp": "2026-12-22T04:43:21.888Z",
+              "values": [
+                {
+                  "path": "notifications.environment.depth.belowTransducer",
+                  "value": {
+                    "state": "warn",
+                    "message": "Shallow water",
+                    "method": ["visual", "sound"],
+                    "id": "62bcc57f",
+                    "status": {
+                      "silenced": false,
+                      "acknowledged": false,
+                      "canSilence": true,
+                      "canAcknowledge": true,
+                      "canClear": false
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "updates": [
+            {
+              "timestamp": "2026-12-22T04:43:21.888Z",
+              "values": [
+                {
+                  "path": "navigation.speedOverGround",
+                  "value": 3
+                }
+              ]
+            }
+          ]
+        },
+        {}
+      ],
+      "expected": [
+        {
+          "path": "notifications.environment.depth.belowTransducer"
+        }
+      ]
+    },
+    {
+      "name": "keeps one from each source of a path",
+      "deltas": [
+        {
+          "updates": [
+            {
+              "timestamp": "2026-12-22T04:43:21.888Z",
+              "$source": "self.notificationhandler",
+              "values": [
+                {
+                  "path": "notifications.environment.depth.belowTransducer",
+                  "value": {
+                    "state": "warn",
+                    "message": "Shallow water",
+                    "method": ["visual", "sound"],
+                    "id": "62bcc57f",
+                    "status": {
+                      "silenced": false,
+                      "acknowledged": false,
+                      "canSilence": true,
+                      "canAcknowledge": true,
+                      "canClear": false
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "updates": [
+            {
+              "timestamp": "2026-12-22T04:43:21.888Z",
+              "$source": "depth-plugin",
+              "values": [
+                {
+                  "path": "notifications.environment.depth.belowTransducer",
+                  "value": {
+                    "state": "alarm",
+                    "message": "Shallow water",
+                    "method": ["visual", "sound"],
+                    "id": "other",
+                    "status": {
+                      "silenced": false,
+                      "acknowledged": false,
+                      "canSilence": true,
+                      "canAcknowledge": true,
+                      "canClear": false
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "source": "depth-plugin",
+          "level": "alarm"
+        },
+        {
+          "source": "self.notificationhandler",
+          "level": "warn"
+        }
+      ]
+    },
+    {
+      "name": "ends each source’s own",
+      "deltas": [
+        {
+          "updates": [
+            {
+              "timestamp": "2026-12-22T04:43:21.888Z",
+              "$source": "self.notificationhandler",
+              "values": [
+                {
+                  "path": "notifications.environment.depth.belowTransducer",
+                  "value": {
+                    "state": "warn",
+                    "message": "Shallow water",
+                    "method": ["visual", "sound"],
+                    "id": "62bcc57f",
+                    "status": {
+                      "silenced": false,
+                      "acknowledged": false,
+                      "canSilence": true,
+                      "canAcknowledge": true,
+                      "canClear": false
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "updates": [
+            {
+              "timestamp": "2026-12-22T04:43:21.888Z",
+              "$source": "depth-plugin",
+              "values": [
+                {
+                  "path": "notifications.environment.depth.belowTransducer",
+                  "value": {
+                    "state": "alarm",
+                    "message": "Shallow water",
+                    "method": ["visual", "sound"],
+                    "id": "other",
+                    "status": {
+                      "silenced": false,
+                      "acknowledged": false,
+                      "canSilence": true,
+                      "canAcknowledge": true,
+                      "canClear": false
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "updates": [
+            {
+              "timestamp": "2026-12-22T04:43:21.888Z",
+              "$source": "self.notificationhandler",
+              "values": [
+                {
+                  "path": "notifications.environment.depth.belowTransducer",
+                  "value": {
+                    "state": "normal"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "id": "other"
+        }
+      ]
+    },
+    {
+      "name": "ends one whose source is named the older way",
+      "deltas": [
+        {
+          "updates": [
+            {
+              "timestamp": "2026-12-22T04:43:21.888Z",
+              "$source": "n2k.115",
+              "values": [
+                {
+                  "path": "notifications.environment.depth.belowTransducer",
+                  "value": {
+                    "state": "warn",
+                    "message": "Shallow water",
+                    "method": ["visual", "sound"],
+                    "id": "62bcc57f",
+                    "status": {
+                      "silenced": false,
+                      "acknowledged": false,
+                      "canSilence": true,
+                      "canAcknowledge": true,
+                      "canClear": false
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "updates": [
+            {
+              "timestamp": "2026-12-22T04:43:21.888Z",
+              "source": {
+                "label": "n2k",
+                "src": "115"
+              },
+              "values": [
+                {
+                  "path": "notifications.environment.depth.belowTransducer",
+                  "value": null
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": []
+    },
+    {
+      "name": "leaves out requests for access",
+      "deltas": [
+        {
+          "updates": [
+            {
+              "timestamp": "2026-12-22T04:43:21.888Z",
+              "values": [
+                {
+                  "path": "notifications.security.accessRequest.readwrite.helm",
+                  "value": {
+                    "state": "alert",
+                    "message": "Shallow water",
+                    "method": ["visual", "sound"],
+                    "id": "62bcc57f",
+                    "status": {
+                      "silenced": false,
+                      "acknowledged": false,
+                      "canSilence": true,
+                      "canAcknowledge": true,
+                      "canClear": false
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": []
+    },
+    {
+      "name": "leaves out the server’s own business",
+      "deltas": [
+        {
+          "updates": [
+            {
+              "timestamp": "2026-12-22T04:43:21.888Z",
+              "values": [
+                {
+                  "path": "notifications.server.history.defaultProvider",
+                  "value": {
+                    "state": "warn",
+                    "message": "Shallow water",
+                    "method": ["visual", "sound"],
+                    "id": "62bcc57f",
+                    "status": {
+                      "silenced": false,
+                      "acknowledged": false,
+                      "canSilence": true,
+                      "canAcknowledge": true,
+                      "canClear": false
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": []
+    }
+  ],
+  "order": [
+    {
+      "name": "puts the unanswered first, then the most urgent, then the newest",
+      "notifications": [
+        {
+          "path": "notifications.fire",
+          "value": {
+            "state": "emergency",
+            "message": "Shallow water",
+            "method": [],
+            "id": "62bcc57f",
+            "status": {
+              "silenced": true,
+              "acknowledged": true,
+              "canSilence": true,
+              "canAcknowledge": true,
+              "canClear": false,
+              "acknowledgedAt": "2026-12-22T04:43:59.408Z"
+            }
+          }
+        },
+        {
+          "path": "notifications.environment.depth.belowTransducer",
+          "value": {
+            "state": "warn",
+            "message": "Shallow water",
+            "method": ["visual", "sound"],
+            "id": "62bcc57f",
+            "status": {
+              "silenced": false,
+              "acknowledged": false,
+              "canSilence": true,
+              "canAcknowledge": true,
+              "canClear": false
+            }
+          },
+          "timestamp": "2026-12-22T04:00:00Z"
+        },
+        {
+          "path": "notifications.tanks.fuel.0.currentLevel",
+          "value": {
+            "state": "warn",
+            "message": "Shallow water",
+            "method": ["visual", "sound"],
+            "id": "62bcc57f",
+            "status": {
+              "silenced": false,
+              "acknowledged": false,
+              "canSilence": true,
+              "canAcknowledge": true,
+              "canClear": false
+            }
+          },
+          "timestamp": "2026-12-22T05:00:00Z"
+        },
+        {
+          "path": "notifications.mob.8122c0ce",
+          "value": {
+            "state": "emergency",
+            "method": ["visual", "sound"],
+            "message": "Test MOB",
+            "status": {
+              "silenced": false,
+              "acknowledged": false,
+              "canSilence": false,
+              "canAcknowledge": true,
+              "canClear": true
+            },
+            "createdAt": "2026-12-22T04:44:06.080Z",
+            "id": "8122c0ce"
+          }
+        }
+      ],
+      "expected": [
+        "notifications.mob.8122c0ce",
+        "notifications.tanks.fuel.0.currentLevel",
+        "notifications.environment.depth.belowTransducer",
+        "notifications.fire"
+      ],
+      "mostUrgent": "notifications.mob.8122c0ce"
+    },
+    {
+      "name": "shows nothing on the bell once everything is answered",
+      "notifications": [
+        {
+          "path": "notifications.fire",
+          "value": {
+            "state": "emergency",
+            "message": "Shallow water",
+            "method": [],
+            "id": "62bcc57f",
+            "status": {
+              "silenced": true,
+              "acknowledged": true,
+              "canSilence": true,
+              "canAcknowledge": true,
+              "canClear": false,
+              "acknowledgedAt": "2026-12-22T04:43:59.408Z"
+            }
+          }
+        }
+      ],
+      "expected": ["notifications.fire"],
+      "mostUrgent": null
+    },
+    {
+      "name": "orders those raised together by path",
+      "notifications": [
+        {
+          "path": "notifications.alpha",
+          "value": {
+            "state": "alarm",
+            "message": "Check",
+            "method": ["sound"],
+            "status": {
+              "canSilence": true,
+              "canAcknowledge": true
+            },
+            "id": "1"
+          },
+          "timestamp": "2026-12-22T04:00:00Z"
+        },
+        {
+          "path": "notifications.Zulu",
+          "value": {
+            "state": "alarm",
+            "message": "Check",
+            "method": ["sound"],
+            "status": {
+              "canSilence": true,
+              "canAcknowledge": true
+            },
+            "id": "2"
+          },
+          "timestamp": "2026-12-22T04:00:00Z"
+        }
+      ],
+      "expected": ["notifications.Zulu", "notifications.alpha"],
+      "mostUrgent": "notifications.Zulu"
+    },
+    {
+      "name": "orders paths by code unit",
+      "notifications": [
+        {
+          "path": "notifications.！",
+          "value": {
+            "state": "alarm",
+            "message": "Check",
+            "method": ["sound"],
+            "id": "1"
+          },
+          "timestamp": "2026-12-22T04:00:00Z"
+        },
+        {
+          "path": "notifications.😀",
+          "value": {
+            "state": "alarm",
+            "message": "Check",
+            "method": ["sound"],
+            "id": "2"
+          },
+          "timestamp": "2026-12-22T04:00:00Z"
+        }
+      ],
+      "expected": ["notifications.😀", "notifications.！"],
+      "mostUrgent": "notifications.😀"
+    }
+  ],
+  "names": [
+    {
+      "name": "names what a limit’s notification is about",
+      "path": "notifications.environment.depth.belowTransducer",
+      "value": {
+        "state": "warn",
+        "message": "Shallow water",
+        "method": ["visual", "sound"],
+        "id": "62bcc57f",
+        "status": {
+          "silenced": false,
+          "acknowledged": false,
+          "canSilence": true,
+          "canAcknowledge": true,
+          "canClear": false
+        }
+      },
+      "subject": "environment.depth.belowTransducer",
+      "subjectName": "Depth › Below transducer",
+      "title": "Shallow water"
+    },
+    {
+      "name": "puts a name where the server’s own message has a path",
+      "path": "notifications.environment.depth.belowTransducer",
+      "value": {
+        "state": "warn",
+        "message": "environment.depth.belowTransducer at or below 2",
+        "method": ["visual", "sound"],
+        "id": "62bcc57f",
+        "status": {
+          "silenced": false,
+          "acknowledged": false,
+          "canSilence": true,
+          "canAcknowledge": true,
+          "canClear": false
+        }
+      },
+      "subject": "environment.depth.belowTransducer",
+      "subjectName": "Depth › Below transducer",
+      "title": "Depth › Below transducer at or below 2"
+    },
+    {
+      "name": "leaves out the id the server adds, and knows the emergencies by name",
+      "path": "notifications.mob.8122c0ce",
+      "value": {
+        "state": "emergency",
+        "method": ["visual", "sound"],
+        "message": "",
+        "status": {
+          "silenced": false,
+          "acknowledged": false,
+          "canSilence": false,
+          "canAcknowledge": true,
+          "canClear": true
+        },
+        "createdAt": "2026-12-22T04:44:06.080Z",
+        "id": "8122c0ce"
+      },
+      "subject": "mob",
+      "subjectName": "Man overboard",
+      "title": "Man overboard"
+    }
+  ]
+}

@@ -20,7 +20,7 @@ test.afterEach(async () => {
 
 const backdrop = (page: Page) => page.locator('img[src*="/signalk-ui/backgrounds/"]:not([src*="small"])').last()
 const open = async (page: Page) => {
-  await page.getByRole('button', { name: 'Account and appearance' }).click()
+  await page.getByRole('button', { name: 'Account' }).click()
   await page.getByRole('menuitem', { name: 'Preferences' }).click()
   return page.getByRole('group', { name: 'Home background' })
 }

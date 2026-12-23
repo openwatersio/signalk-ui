@@ -8,7 +8,7 @@ import { Card, Row } from '@/components/Card'
 import { Confirm } from '@/components/Confirm'
 import { Loaded, Loading, Message } from '@/components/Message'
 import { Page } from '@/components/Page'
-import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Switch } from '@/components/ui/switch'
 import { queries, useDeleteConnection, useSaveConnection } from '@/server/queries'
 import type { Connection } from '@/server/types'
@@ -116,12 +116,9 @@ export function ConnectionPage() {
       back="/settings/connections"
       menu={
         connection && (
-          <>
-            <DropdownMenuItem variant="destructive" onClick={() => setIsRemoving(true)}>
-              <Trash2 /> Remove connection
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-          </>
+          <DropdownMenuItem variant="destructive" onClick={() => setIsRemoving(true)}>
+            <Trash2 /> Remove connection
+          </DropdownMenuItem>
         )
       }
     >

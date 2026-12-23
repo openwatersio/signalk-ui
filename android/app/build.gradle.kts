@@ -1,0 +1,43 @@
+plugins {
+    alias(libs.plugins.android)
+    alias(libs.plugins.compose)
+}
+
+android {
+    // A stand-in until the app's name and permanent ID are final. An ID can't change after the first upload.
+    namespace = "io.openwaters.signalk"
+    // Compose needs 37.1 or later to compile. What the app is built to run on is targetSdk.
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
+    defaultConfig {
+        applicationId = "io.openwaters.signalk"
+        minSdk = 26
+        targetSdk = 37
+        versionCode = 1
+        versionName = "0.1.0"
+    }
+    buildTypes.getByName("release") {
+        isMinifyEnabled = true
+        isShrinkResources = true
+        proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+    }
+    buildFeatures { compose = true }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    lint {
+        warningsAsErrors = true
+        // A new release of a dependency shouldn't fail a build that didn't change.
+        disable += listOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi")
+        // Asks to move the icon out of mipmap-anydpi-v26, but the resource linker only finds it there.
+        disable += "ObsoleteSdkInt"
+    }
+}
+
+dependencies {
+    implementation(project(":core"))
+    implementation(platform(libs.compose.bom))
+    implementation(libs.activity.compose)
+    implementation(libs.material3)
+    implementation(libs.material3.navigation.suite)
+    testImplementation(libs.junit)
+}
+
+kotlin { compilerOptions { allWarningsAsErrors = true } }
