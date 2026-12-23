@@ -42,22 +42,29 @@ test('the boat chooses the colors, until someone picks others', async ({ page })
 
     await page.getByRole('button', { name: 'Account' }).click()
     await page.getByRole('menuitem', { name: 'Preferences' }).click()
-    const appearance = page.getByRole('radiogroup', { name: 'Appearance' })
-    const automatic = appearance.getByRole('radio', { name: /^Automatic/ })
-    await expect(automatic).toBeChecked()
-    await expect(automatic).toContainText('Light now')
+    const colors = page.getByRole('combobox', { name: 'Colors' })
+    const choose = async (name: RegExp) => {
+      await colors.click()
+      await page.getByRole('option', { name }).click()
+    }
+    await expect(colors).toContainText('Automatic')
+    await colors.click()
+    await expect(page.getByRole('option', { name: /^Automatic/ })).toContainText('Light now')
+    await page.keyboard.press('Escape')
     // Picking the colors Automatic already chose keeps them, whatever the boat says next.
-    await appearance.getByRole('radio', { name: /^Light/ }).click()
-    await expect(automatic).not.toBeChecked()
+    await choose(/^Light/)
+    await expect(colors).toContainText('Light')
     await report(page, { 'environment.displayMode': 'night' })
     await page.waitForTimeout(1000)
     await expect(html).toHaveAttribute('data-theme', 'light')
-    await appearance.getByRole('radio', { name: /^Dark/ }).click()
+    await choose(/^Dark/)
     await expect(html).toHaveAttribute('data-theme', 'dark')
 
-    await automatic.click()
+    await choose(/^Automatic/)
     await expect(html).toHaveAttribute('data-theme', 'night')
-    await expect(automatic).toContainText('Night now')
+    await colors.click()
+    await expect(page.getByRole('option', { name: /^Automatic/ })).toContainText('Night now')
+    await page.keyboard.press('Escape')
 
     // Leaving the data pages ends their updates, and the colors still follow the boat.
     await page.goto('#/data')

@@ -167,6 +167,12 @@ export function settingsGroups({ isSecure, canChooseHistory, security, server }:
           keywords: 'stale old',
           schema: timeoutsSchema
         },
+        {
+          to: '/settings/units',
+          title: 'Units',
+          line: 'The default units, and the presets to choose from',
+          keywords: 'presets import export metric imperial nautical knots feet meters fahrenheit celsius'
+        },
         ...(canChooseHistory
           ? [
               {

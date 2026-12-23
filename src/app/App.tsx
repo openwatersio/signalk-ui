@@ -28,6 +28,8 @@ import { DebugPage, ServerLogPage } from '@/pages/ServerLogPage'
 import { PriorityPage, TimeoutsPage } from '@/pages/DataPages'
 import { NotificationsPage } from '@/pages/NotificationsPage'
 import { PreferencesPage } from '@/pages/PreferencesPage'
+import { PresetPage } from '@/pages/PresetPage'
+import { UnitsSettingsPage } from '@/pages/UnitsSettingsPage'
 import { SourcePage } from '@/pages/SourcePage'
 import { ConnectionPage, ConnectionsPage } from '@/pages/ConnectionsPage'
 import { DataPage } from '@/pages/DataPage'
@@ -111,7 +113,9 @@ const router = createHashRouter([
           { path: 'connections/new', element: <ConnectionPage /> },
           { path: 'connections/:id', element: <ConnectionPage /> },
           { path: 'connections/:id/devices/:device', element: <SourcePage /> },
-          { path: 'history', element: <HistoryPage /> }
+          { path: 'history', element: <HistoryPage /> },
+          { path: 'units', element: <UnitsSettingsPage /> },
+          { path: 'units/:id', element: <PresetPage /> }
         ]
       },
       { path: '*', element: <Navigate to="/" replace /> }

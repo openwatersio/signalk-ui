@@ -33,7 +33,7 @@ Add-ons, most of Settings, the Notifications page and Home's apps are built. Dat
 | --- | --- | --- |
 | **Add-ons** | The installed list, each add-on's page with its settings, status, log and about, on and off, the catalog by category, install, update, uninstall, choosing a version, the install log, what an add-on needs, its release notes, the registry's checks and the author's test results, full-screen screenshots, and plugins' own settings screens in a frame | Plugins' settings screens that need React 16 link to the stock UI |
 | **Settings** | Boat, GPS antennas, users, devices, security and the first admin, connections with their health and the devices behind them, naming those devices, source priority, data timeouts, network settings, server features, server update, logs with debug switches, data logs, the history provider, backups and restore | NMEA 2000 instances and conflicts, Bluetooth, single sign-on settings, developer tools, and a list of every alert under Settings > Data |
-| **Data** | Browsing by path in columns, search and a source filter that narrow the tree, live values in the preferred units, sources for each value, timed-out values, a value's settings (names, units, gauge range, updates, timeout), alarm limits with how each one alerts, each person's choice of units with a default for the boat, and the data of other vessels and everything else on AIS | Changing the unit for one kind of value, custom units, seeing one path across every vessel, pausing the live values |
+| **Data** | Browsing by path in columns, search and a source filter that narrow the tree, live values in the preferred units, sources for each value, timed-out values, a value's settings (names, units, gauge range, updates, timeout), alarm limits with how each one alerts, each person's choice of units with a default for the boat, and presets that admins change, import, export and delete under Settings, and the data of other vessels and everything else on AIS | Custom units, seeing one path across every vessel, pausing the live values |
 | **Notifications** | Notifications in the main menu for everyone, with what the boat's data raises, most urgent first, and acknowledge and silence shared by every device. Admins also get add-on updates, a Signal K update, access requests to approve or deny, and a history add-on that isn't running. Values with a notification are marked in Data | Sound, a banner, and getting louder when nobody answers. See [what is built](../features/notifications.md) and [the design](../specs/notifications.md) |
 | **Home** | The installed apps, which people can arrange, and a launcher that finds any of them | Custom screens, widgets and several pages |
 | **Search** | Search within Data, within Settings down to single settings, and within Add-ons | Search across the whole app. See [structure.md](../structure.md#search) |
@@ -41,7 +41,7 @@ Add-ons, most of Settings, the Notifications page and Home's apps are built. Dat
 
 ### Data, in order
 
-1. **Unit preferences:** the server's presets, a default for the boat and each user's own are built. Still to do: changing the unit for one kind of value, such as depth, and custom conversions.
+1. **Unit preferences:** the server's presets, a default for the boat, each user's own, and custom presets that change one kind of value, such as depth, are built. Still to do: custom units, with conversions of their own.
 2. **Across vessels:** one path from every vessel at once, such as everyone's speed, which the stock Data Browser shows as "ALL". Browsing one vessel at a time is built.
 3. **Pause:** holding the live values still, as the stock Data Browser can.
 
@@ -65,7 +65,7 @@ The [parity table](../research/01-admin-ui.md#parity), row by row, with every "m
 | Data Browser | must | Done by path, with search and a source filter, for the boat and for other vessels. One path across every vessel and pause are still to do |
 | Restart and restart-required state | must | Done, with the limits under Restart above |
 | Vessel identity and dimensions | must | Done |
-| Units | must | Each value's unit, each person's preset and the boat's. Changing one kind of value and custom units are still to do |
+| Units | must | Each value's unit, each person's preset and the boat's, and custom presets with import, export and delete. Custom units are still to do |
 | Priorities | must | Done |
 | Logs with debug switches | must | Done |
 | NMEA 2000 devices and instance conflicts | should | Not started |
@@ -92,7 +92,8 @@ The [parity table](../research/01-admin-ui.md#parity), row by row, with every "m
 - **A user or connection named "new"** can't be opened, because `new` is the address for adding one.
 - **The account menu's Restart** doesn't first check that the server can restart itself, or wait for add-ons that are still installing.
 - **Units stick for other apps on older servers.** This UI's request for the boat's data sets off a server bug that pins display units in REST responses. Data takes units from the live connection, so it isn't affected. See [server-issues.md](../server-issues.md#display-units-stick-in-the-rest-tree).
-- **The boat's unit preset is saved as a whole file**, so two admins saving at the same moment can lose one change. See [server-issues.md](../server-issues.md#the-boats-unit-preset-can-only-be-saved-as-a-whole-file).
+- **The boat's unit preset is saved as a whole file**, so two admins saving at the same moment can lose one change. Saving or deleting a preset saves that file again, so open pages get the new units. See [server-issues.md](../server-issues.md#the-boats-unit-preset-can-only-be-saved-as-a-whole-file).
+- **Only admins can change one kind of value**, in a preset everyone shares. See [server-issues.md](../server-issues.md#only-admins-can-change-one-kind-of-value).
 
 ## Stage 1: Add-ons
 

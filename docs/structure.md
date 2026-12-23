@@ -23,7 +23,7 @@ This document covers the second: what the sections are, what they're called, and
 - **Settings** (admins)
   - **Boat**: name, MMSI, dimensions, ship type, sensor offsets
   - **Connections**: each connection and its health, the devices behind it, and later NMEA 2000 instances and Bluetooth
-  - **Data**: alerts, priority and whether instruments can set the course, data timeouts and when other boats are forgotten, and which add-on answers questions about the past
+  - **Data**: alerts, priority and whether instruments can set the course, data timeouts and when other boats are forgotten, which add-on answers questions about the past, and units: the default preset and the presets themselves
   - **Users**
   - **Devices**: the tablets, displays and apps that sign in
   - **Security**: security on or off, public viewing, who can ask for access, and single sign-on under "Advanced"
@@ -108,7 +108,7 @@ Every page in the stock UI.
 | Data > NMEA Discovery | **Settings > Connections**, with the devices behind each NMEA 2000 connection |
 | Data > Priorities | On the piece of data itself, and also under **Settings > Data > Priority** |
 | Data > Preferences: sensor offsets | **Settings > Boat**. Also visible in Data on each piece of data they affect, with a context menu link for admins to the settings page |
-| Data > Preferences: units | **User preferences**. Admins can also set the default for all users |
+| Data > Preferences: units | **User preferences** for each person's own choice, a dropdown whose options show each preset's sample units. **Settings > Data > Units** for the default and for changing, importing, exporting and deleting presets, where changing a built-in preset saves a new one |
 | Data > Fiddler | **Settings > Developer tools**. Maybe also in a context menu on the Data page |
 | Data > BLE Manager | **Settings > Connections**, alongside the other connections |
 | Apps & Plugins > Store, Configuration | **Add-ons**, one landing page in the main menu, only visible to admins |
