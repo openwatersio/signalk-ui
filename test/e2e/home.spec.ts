@@ -1,4 +1,4 @@
-import { expect, stubPhotos, test, type APIRequestContext, type Browser } from '../fixtures'
+import { expect, SIGNED_IN, stubPhotos, test, type APIRequestContext, type Browser } from '../fixtures'
 
 const MENU = ['Home', 'Data', 'Add-ons', 'Settings', /^Notifications/]
 
@@ -86,7 +86,7 @@ test.describe('for people who aren’t admins', () => {
   // Owned by the hooks, so the server is put back even when a test times out.
   let admin: APIRequestContext
   test.beforeEach(async ({ playwright, baseURL }) => {
-    admin = await playwright.request.newContext({ baseURL, storageState: 'test-results/signed-in.json' })
+    admin = await playwright.request.newContext({ baseURL, storageState: SIGNED_IN })
     await admin.delete('/skServer/security/users/crew')
   })
   test.afterEach(async () => {

@@ -1,7 +1,7 @@
 // Keeps each native app's copy of the shared tokens, app names and contract cases at the web commit the app matches.
 //
 //   node scripts/native.mjs pin ios [commit]   Move an app to a web commit, HEAD unless one is given.
-//   node scripts/native.mjs check              Say whether each app's copy and parity list are right.
+//   node scripts/native.mjs check [ios]        Say whether each app's copy and parity list are right, or one app's.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -64,12 +64,13 @@ function problemsWith(app) {
 
 const [command, app, commit = 'HEAD'] = process.argv.slice(2)
 if (command === 'pin' && APPS.includes(app)) pin(app, commit)
-else if (command === 'check') {
-  const problems = APPS.flatMap(problemsWith)
+else if (command === 'check' && (!app || APPS.includes(app))) {
+  const checked = app ? [app] : APPS
+  const problems = checked.flatMap(problemsWith)
   for (const problem of problems) console.error(problem)
   if (problems.length) process.exitCode = 1
-  else console.log('Both apps hold what their web commit has.')
+  else console.log(`${checked.join(' and ')}: same as the web commit.`)
 } else {
-  console.error('Usage: node scripts/native.mjs pin <ios|android> [commit], or check')
+  console.error('Usage: node scripts/native.mjs pin <ios|android> [commit], or check [ios|android]')
   process.exitCode = 2
 }

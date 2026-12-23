@@ -107,7 +107,7 @@ function Priority({ saved, found }: { saved: Priorities; found: SourceGroup[] })
   return (
     <>
       {groups.length ? (
-        <div className="grid gap-6 @3xl:grid-cols-2">
+        <div className="grid gap-6">
           {groups.map((g) => (
             <Group key={g.id} group={g} aliases={aliases} onChange={change} />
           ))}

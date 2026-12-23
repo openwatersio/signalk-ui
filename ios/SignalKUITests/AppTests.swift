@@ -5,6 +5,9 @@ import XCTest
 final class AppTests: XCTestCase {
     private var servers: [String] = []
     private var app: XCUIApplication!
+    @MainActor private var springboard: XCUIApplication { XCUIApplication(bundleIdentifier: "com.apple.springboard") }
+    /// How many times longer to wait than on a fast Mac.
+    private let patience = max(1, Double(ProcessInfo.processInfo.environment["SIGNALK_TEST_PATIENCE"] ?? "") ?? 1)
 
     override func setUp() async throws {
         continueAfterFailure = false
@@ -26,7 +29,7 @@ final class AppTests: XCTestCase {
     }
 
     @MainActor @discardableResult private func see(_ element: XCUIElement, _ line: UInt = #line) -> XCUIElement {
-        XCTAssertTrue(element.waitForExistence(timeout: 15), "Never saw \(element)", line: line)
+        XCTAssertTrue(element.waitForExistence(timeout: 15 * patience), "Never saw \(element)", line: line)
         return element
     }
 
@@ -49,7 +52,7 @@ final class AppTests: XCTestCase {
     /// The system offers to keep the password, over whatever comes next. It ignores a touch while it is still arriving.
     @MainActor private func declineToSave() {
         let button = app.buttons["Not Now"]
-        guard button.waitForExistence(timeout: 6) else { return }
+        guard button.waitForExistence(timeout: 6 * patience) else { return }
         for _ in 0..<5 where button.exists {
             button.tap()
             _ = button.waitForNonExistence(timeout: 2)
@@ -62,6 +65,13 @@ final class AppTests: XCTestCase {
     }
 
     @MainActor private func go(to place: String) { see(app.buttons[place].firstMatch).tap() }
+
+    @MainActor private func turnOnAlerts() {
+        see(app.buttons["Alerts"]).tap()
+        see(app.switches.firstMatch).switches.firstMatch.tap()
+        if springboard.buttons["Allow"].waitForExistence(timeout: 5 * patience) { springboard.buttons["Allow"].tap() }
+        XCTAssertTrue(see(app.buttons["Send a test"]).wait(for: \.isEnabled, toEqual: true, timeout: 15 * patience), "Alerts are not on")
+    }
 
     @MainActor func testFirstBoatFromAddressToLiveValue() {
         launch()
@@ -180,15 +190,12 @@ final class AppTests: XCTestCase {
         signIn()
         see(app.staticTexts["Freeboard-SK"])
         go(to: "Account")
-        see(app.buttons["Alerts"]).tap()
-        see(app.switches.firstMatch).switches.firstMatch.tap()
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        if springboard.buttons["Allow"].waitForExistence(timeout: 5) { springboard.buttons["Allow"].tap() }
-        see(app.buttons["Send a test"]).tap()
+        turnOnAlerts()
+        app.buttons["Send a test"].tap()
         picture("1 Alerts")
         XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
         let alert = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Test alarm'")).firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 25))
+        XCTAssertTrue(alert.waitForExistence(timeout: 25 * patience))
         picture("2 Lock screen")
     }
 
@@ -221,10 +228,7 @@ final class AppTests: XCTestCase {
         signIn()
         see(app.staticTexts["Freeboard-SK"])
         go(to: "Account")
-        see(app.buttons["Alerts"]).tap()
-        see(app.switches.firstMatch).switches.firstMatch.tap()
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        if springboard.buttons["Allow"].waitForExistence(timeout: 5) { springboard.buttons["Allow"].tap() }
+        turnOnAlerts()
 
         go(to: "Home")
         see(app.staticTexts["Freeboard-SK"]).tap()
@@ -244,7 +248,7 @@ final class AppTests: XCTestCase {
         try await Task.sleep(for: .seconds(8))
         try await raise("navigation.anchor", "alarm", "Anchor dragging")
         let alert = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Anchor dragging'")).firstMatch
-        let isHeard = alert.waitForExistence(timeout: 15)
+        let isHeard = alert.waitForExistence(timeout: 15 * patience)
         picture("3 From the boat while locked")
         try await raise("mob", "normal", "")
         try await raise("navigation.anchor", "normal", "")

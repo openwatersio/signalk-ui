@@ -1,6 +1,7 @@
 import { cn } from 'cn'
 import { Bell } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
+import { useAccessRequests } from '@/notifications/AccessRequest'
 import { useHousekeeping } from '@/notifications/housekeeping'
 import { useBoatNotifications } from '@/server/connection'
 import { useIsAdmin } from '@/server/queries'
@@ -13,16 +14,18 @@ export function Notifications({ isWide }: { isWide: boolean }) {
   return useIsAdmin() ? <ForAdmins isWide={isWide} /> : <BellLink isWide={isWide} />
 }
 
-/** Admins also wait on what Signal K itself needs, which only they can ask the server for. */
+/** Admins also wait on access requests and what Signal K itself needs, which only they can ask the server for. */
 function ForAdmins({ isWide }: { isWide: boolean }) {
-  return <BellLink isWide={isWide} housekeeping={useHousekeeping().length} />
+  const { requests, failed } = useAccessRequests()
+  // Requests that can't be loaded count as one, since the page then has something to say.
+  return <BellLink isWide={isWide} forAdmins={requests.length + (failed ? 1 : 0) + useHousekeeping().length} />
 }
 
-function BellLink({ isWide, housekeeping = 0 }: { isWide: boolean; housekeeping?: number }) {
+function BellLink({ isWide, forAdmins = 0 }: { isWide: boolean; forAdmins?: number }) {
   const { pathname } = useLocation()
   // One that was acknowledged stays listed while it lasts, and no longer waits on anyone.
   const waiting = useBoatNotifications().filter((n) => !n.isAcknowledged)
-  const count = waiting.length + housekeeping
+  const count = waiting.length + forAdmins
   const dot = waiting[0] ? DOT[waiting[0].level] : 'bg-primary'
   return (
     <Link

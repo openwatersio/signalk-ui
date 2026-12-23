@@ -83,7 +83,7 @@ struct SignInView: View {
             } footer: {
                 VStack(alignment: .leading, spacing: 8) {
                     switch session.refusal {
-                    case .denied: Text("The request was turned down.").foregroundStyle(.red)
+                    case .denied: Text("The request was denied.").foregroundStyle(.red)
                     case .lost: Text("Signal K restarted and lost the request. Ask again.").foregroundStyle(.red)
                     case nil: EmptyView()
                     }

@@ -215,6 +215,7 @@ export function HomePage() {
         />
       )}
       <Page
+        wide
         // The first page is the boat's own. The others are known by their names.
         title={current === 0 ? (boat ?? 'Home') : name}
         heading={current === 0 ? <Header /> : <PageHeading page={page} name={name} />}

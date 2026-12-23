@@ -72,7 +72,7 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         try await session.ask(as: device)
         #expect(session.server.asked != nil)
         try await answer("denied")
-        await until("hears it was turned down") { session.refusal == .denied && session.server.asked == nil }
+        await until("hears it was denied") { session.refusal == .denied && session.server.asked == nil }
 
         try await session.ask(as: device)
         // The app was closed meanwhile.

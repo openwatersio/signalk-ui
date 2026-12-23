@@ -225,6 +225,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				CODE_SIGN_ENTITLEMENTS = SignalK.entitlements;
+				DEVELOPMENT_TEAM = Z59BQLF5VQ;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Signal K";
@@ -244,9 +245,11 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_STYLE = Automatic;
+				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "$(NIGHTLY_IDENTITY:default=Apple Development)";
+				CODE_SIGN_STYLE = "$(NIGHTLY_SIGN_STYLE:default=Automatic)";
 				CURRENT_PROJECT_VERSION = 1;
 				CODE_SIGN_ENTITLEMENTS = SignalK.entitlements;
+				DEVELOPMENT_TEAM = Z59BQLF5VQ;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Signal K";
@@ -257,6 +260,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = io.openwaters.signalk;
 				PRODUCT_MODULE_NAME = SignalK;
 				PRODUCT_NAME = "Signal K";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "$(NIGHTLY_PROFILE)";
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};

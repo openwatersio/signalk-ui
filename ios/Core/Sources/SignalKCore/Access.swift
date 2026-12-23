@@ -6,7 +6,7 @@ public struct Access: Sendable, Equatable {
     public let canRead: Bool
     public let canWrite: Bool
     public let isAdmin: Bool
-    /// Whether a device can ask an admin to let it in, with no password.
+    /// Whether a device can ask an admin to approve it, with no password.
     public let canAsk: Bool
     /// Who is signed in. A device that asked for access is named by its ID.
     public let name: String?

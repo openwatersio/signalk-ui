@@ -2,6 +2,7 @@ import { createContext, use, useState, type ReactNode } from 'react'
 import {
   getInputProps,
   getUiOptions,
+  optionsList,
   type ArrayFieldItemTemplateProps,
   type ArrayFieldTemplateProps,
   type BaseInputTemplateProps,
@@ -147,7 +148,8 @@ function FieldTemplate(props: FieldTemplateProps) {
     schema,
     uiSchema,
     fieldPathId,
-    registry
+    registry,
+    formData
   } = props
   const { className: marked, ...sought } = useSought(id, use(SoughtContext) === id)
   if (hidden) return <div hidden>{children}</div>
@@ -172,11 +174,14 @@ function FieldTemplate(props: FieldTemplateProps) {
   const isWide =
     ['textarea', 'checkboxes', 'radio'].includes(String(getUiOptions(uiSchema, registry.globalUiOptions).widget)) ||
     schema.type === 'array'
+  // A menu with something chosen can't go back to nothing, so there is nothing to require.
+  const isChosen =
+    registry.schemaUtils.isSelect(schema) && !!optionsList(schema, uiSchema)?.some((o) => o.value === formData)
   const text = (
     <span className="min-w-0 flex-1">
       <label htmlFor={id} className="block leading-snug break-words">
         {label}
-        {required && !isSwitch && <span className="text-muted-foreground"> (required)</span>}
+        {required && !isSwitch && !isChosen && <span className="text-muted-foreground"> (required)</span>}
       </label>
       {rawDescription && <span className="mt-0.5 block text-sm text-muted-foreground">{description}</span>}
       {help}

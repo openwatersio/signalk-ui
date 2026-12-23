@@ -20,10 +20,14 @@ The core's tests need only Swift, and also run on Linux:
 swift test --package-path Core
 ```
 
-The rest needs two real servers. Start each from the root of the repository with a folder and a port of its own, and let both have the user `admin` with the password `admin`. The UI tests expect boats named Aurora and Wren.
+The rest needs two real servers, on boats named Aurora and Wren. Start both from the root of the repository, the second once the first is up:
 
 ```bash
-PORT=3710 SIGNALK_DEV_DIR=/tmp/aurora npm run server
+PORT=3710 SIGNALK_DEV_NAME=Aurora SIGNALK_DEV_DIR=/tmp/aurora npm run server
+```
+
+```bash
+PORT=3720 SIGNALK_DEV_NAME=Wren SIGNALK_DEV_DIR=/tmp/wren npm run server
 ```
 
 Then name both to the tests, which skip what they can't reach:
@@ -36,4 +40,4 @@ SIGNALK_TEST_SERVERS=http://localhost:3710,http://localhost:3720 swift test --pa
 TEST_RUNNER_SIGNALK_TEST_SERVERS=http://localhost:3710,http://localhost:3720 xcodebuild test -project SignalK.xcodeproj -scheme SignalK -destination 'platform=iOS Simulator,name=iPhone 18 Pro'
 ```
 
-`SIGNALK_TEST_SECURE_SERVER` names the first server again behind a self-signed certificate, for the test that needs one.
+`SIGNALK_TEST_SECURE_SERVER` names the first server again behind a self-signed certificate, for the test that needs one. On a slow Mac, put `TEST_RUNNER_SIGNALK_TEST_PATIENCE=4` in front of the `xcodebuild` command to make the app tests wait four times longer.

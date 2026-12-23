@@ -21,5 +21,7 @@ To try alerts, turn on Account › Alerts on this phone, touch Send a test, and 
 The checks to run before a pull request:
 
 ```bash
-./gradlew :core:test :server:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
+./gradlew :core:test :server:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:bundleRelease
 ```
+
+`app/src/main/assets/third-party-notices.txt` credits the software the app includes. Add to it with a new dependency.
