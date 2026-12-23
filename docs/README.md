@@ -6,13 +6,14 @@ The core docs, which guide everything in the UI, are in this folder:
 - [What a plugin shouldn't have to build](plugins.md): the jobs every plugin shares, which belong to the interface
 - [Where things live](structure.md): the sections, their names and where each thing goes
 - [How it looks](look.md): the look, the design system and why
-- [Design guidelines](design.md): the rules a screen is checked against
+- [Design guidelines](design/README.md): the rules a screen is checked against, with a page each for the [web](design/web.md), [iOS](design/ios.md) and [Android](design/android.md)
 - [Server issues](server-issues.md): what this UI runs into in Signal K server, each meant to become an issue or pull request there
 
 The rest have a folder for each kind, so it's clear what is built, what is proposed and what is background.
 
 | Folder | What's in it | How to read it |
 | --- | --- | --- |
+| [design](design) | What a screen has to get right, shared and on each platform | The rules to check a screen against |
 | [features](features) | How something built works, and why | True of the UI today |
 | [specs](specs) | What something should do | The design to build to. Each says at the top how much is built |
 | [plans](plans) | What gets built, and in what order | Where things stand and what's next |
@@ -40,8 +41,6 @@ What the UI does, with pictures, is in the [README](../README.md#features).
 
 - [Plan](native/PLAN.md): what gets built, in what order, and how the apps stay in step with the web. The first slice of both is built: servers, signing in, Home, Data and the first alerts
 - [Design system](native/design-system.md): how each part of the web UI's design becomes native on each platform
-- [iOS guidelines](native/ios-guidelines.md): what a screen has to get right on iPhone and iPad
-- [Android guidelines](native/android-guidelines.md): what a screen has to get right on Android phones and tablets
 - [Releasing to testers](native/releasing.md): the nightly builds on TestFlight and Google Play, and how to set them up
 - [Web patterns that don't suit native](native/web-patterns.md): what the web could change so that all three fit
 

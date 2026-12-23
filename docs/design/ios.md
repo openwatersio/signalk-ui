@@ -1,6 +1,6 @@
 # iOS guidelines
 
-What a screen has to get right on iPhone and iPad, to check it against before it ships. Each rule links to the page it comes from, mostly Apple's Human Interface Guidelines (HIG). [design-system.md](design-system.md) says what each part of the web UI becomes, and [android-guidelines.md](android-guidelines.md) is this page for Android.
+What a screen has to get right on iPhone and iPad, to check it against before it ships. The [design guidelines](README.md) that all three interfaces share come first. Each rule links to the page it comes from, mostly Apple's Human Interface Guidelines (HIG). [design-system.md](../native/design-system.md) says what each part of the web UI becomes, and [android.md](android.md) is this page for Android.
 
 A rule marked **ours** is our own choice where Apple gives none.
 

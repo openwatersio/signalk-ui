@@ -1,6 +1,6 @@
 # Android guidelines
 
-What a screen has to get right on Android phones and tablets, to check it against before it ships. Each rule links to the page it comes from: Android's design guides, Material 3, Google's quality lists, or the guidelines for Android's own settings. [design-system.md](design-system.md) says what each part of the web UI becomes, and [ios-guidelines.md](ios-guidelines.md) is this page for iOS.
+What a screen has to get right on Android phones and tablets, to check it against before it ships. The [design guidelines](README.md) that all three interfaces share come first. Each rule links to the page it comes from: Android's design guides, Material 3, Google's quality lists, or the guidelines for Android's own settings. [design-system.md](../native/design-system.md) says what each part of the web UI becomes, and [ios.md](ios.md) is this page for iOS.
 
 A rule marked **ours** is our own choice where Google gives none.
 
@@ -105,7 +105,7 @@ A rule marked **ours** is our own choice where Google gives none.
 ## Color
 
 - Colors are used in their pairs, such as `onPrimary` on `primary`. `outline` draws what needs to be seen, and `outlineVariant` what separates. [Material](https://m3.material.io/styles/color/roles)
-- Google recommends taking colors from the wallpaper. [Android](https://developer.android.com/design/ui/mobile/guides/styles/themes#takeaways) **Ours:** we don't, as [design-system.md](design-system.md#color) explains.
+- Google recommends taking colors from the wallpaper. [Android](https://developer.android.com/design/ui/mobile/guides/styles/themes#takeaways) **Ours:** we don't, as [design-system.md](../native/design-system.md#color) explains.
 - Light and dark both work, and a choice in the app starts at the device's own setting. [Android](https://developer.android.com/develop/ui/views/theming/darktheme#change-themes) **Ours:** the boat comes before the device.
 
 ## Motion and touch feedback

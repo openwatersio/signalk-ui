@@ -1,6 +1,12 @@
 # Design guidelines
 
-Rules for how the UI is laid out and worded. [How it looks](look.md) covers the references and the visual direction; this page is what to check a screen against before it ships. In the native apps, the [iOS](native/ios-guidelines.md) and [Android](native/android-guidelines.md) guidelines decide how the same rule looks on each platform, and [web patterns that don't suit native](native/web-patterns.md) lists where a rule here gets in their way.
+Rules for how every screen is laid out and worded, on the web, iOS and Android, to check a screen against before it ships. Each platform has a page of its own for what a screen has to get right there:
+
+- [Web](web.md)
+- [iOS](ios.md)
+- [Android](android.md)
+
+A rule that holds everywhere goes on this page. One that holds on a single platform goes on that platform's page, which also decides how a shared rule looks there. [How it looks](../look.md) covers the references and the visual direction, and [the design on web, iOS and Android](../native/design-system.md) says what each part of the web UI becomes in the apps.
 
 Each rule is a pattern that holds everywhere, with an example of where it applies. When feedback on one screen shows a gap, the rule it belongs to is sharpened, or a new one is added when it fits none. A rule that names a single screen is not finished.
 
@@ -12,7 +18,6 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 
 ## Use of space
 
-- **Settings and lists are one column of rows, however wide the screen.** A wider screen gets wider margins and longer rows, not a second column, so there is one order to read in. Grids are for things picked by their look, such as apps, add-ons and photos.
 - **What it is goes on the left, what to do about it on the right.** Labels and descriptions start each row. Values, controls and buttons end it, so they line up down the page.
 - **A line separates one thing from the next.** Rows that each stand alone have a line between them. The parts of one thing, such as a request and its choices, are held together by spacing.
 
@@ -41,19 +46,18 @@ Check every button, menu item, field and page name against these.
 - **A page or field has the usual label for what it holds.** One or two words, such as "Permission" or "Expiration", not a sentence or a question. The text under it does the explaining.
 - **A choice makes sense without its label.** The eye lands on the control first, so what is chosen says the whole thing: "Never expires", not "Never".
 - **Read it out of context.** A name has to make sense in search results, to a screen reader and in translation. Idioms, jokes and phrasal verbs with several meanings fail all three.
-- **Icons alone are for answers that repeat down a list of short rows.** They take the same place and look on every row, and carry their name for a screen reader and on hover. Where there is room, the icon has its word beside it.
+- **Icons alone are for answers that repeat down a list of short rows.** They take the same place and look on every row, and carry their name for a screen reader. Where there is room, the icon has its word beside it.
 
 ## Forms
 
-- **A form looks like the settings around it.** Grouped rows, with the label on the left and the control on the right, on one line. A control gets a line of its own only when its content needs the width, or on a screen too narrow for both.
-- **One choice from a list is a dropdown in a row.** A setting that takes one value from a list of words, such as the colors or a unit preset, is a row with its name and a dropdown, not a list of every option on the page. An option can carry a line under it in the dropdown, such as what it means or what it shows.
-- **Something that can't change can still be edited, into a new one.** Rather than a button to make a copy first, the page opens ready to edit, and saving makes the new thing. The save button appears only once something has changed, and saving asks for the new name, empty, rather than suggest one such as "X copy" that says nothing.
+- **A form looks like the settings around it.** It has the same grouped rows, and labels and controls in the same places.
+- **Something that can't change can still be edited, into a new one.** Rather than a button to make a copy first, the page opens ready to edit, and saving makes the new thing. Saving asks for the new name, empty, rather than suggest one such as "X copy" that says nothing.
 - **A menu doesn't end with a divider.** A divider goes between groups of items, never after the last one.
 - **The data's own settings are the defaults.** What a value's metadata already says, such as its unit, range and name, is not asked again. A form asks only for what can't be known.
 - **Say only what someone can act on.** A field is marked required only while it can be left empty. A menu with something already chosen can't be, so it isn't.
 - **Rarely changed options are out of the way.** They sit in a section that is closed until someone wants it, and that opens by itself when one of them is already set.
 - **What was asked for is a starting point.** When someone answers a request, what it asks for is already chosen, and every other answer they are allowed to give is in view beside it.
-- **One sign per action.** A row that opens something shows a chevron, and no word saying the same. A control is not labeled twice.
+- **One sign per action.** A control is not labeled twice.
 
 ## Moving around
 
