@@ -58,7 +58,7 @@ for (const [name, address] of Object.entries(PAGES)) {
     await expect(
       page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: NOTIFICATIONS })
     ).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Account and appearance' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Account' })).toBeVisible()
     const title = page.getByRole('heading', { level: 1 })
     for (const width of [320, page.viewportSize()!.width]) {
       await page.setViewportSize({ width, height: 820 })

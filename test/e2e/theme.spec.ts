@@ -3,7 +3,7 @@ import { report } from '../report'
 
 test.use({ colorScheme: 'light' })
 
-test('the boat chooses the colors, until someone turns that off', async ({ page }) => {
+test('the boat chooses the colors, until someone picks others', async ({ page }) => {
   await page.goto('./')
   const html = page.locator('html')
   // The device's status bar takes the page's color.
@@ -39,28 +39,26 @@ test('the boat chooses the colors, until someone turns that off', async ({ page 
     await report(page, { 'environment.displayMode': 'day' })
     await expect(html).toHaveAttribute('data-theme', 'light')
 
-    // Turning Automatic off keeps the colors as they are.
-    await page.getByRole('button', { name: 'Account and appearance' }).click()
-    const automatic = page.getByRole('menuitemcheckbox', { name: 'Automatic' })
+    await page.getByRole('button', { name: 'Account' }).click()
+    await page.getByRole('menuitem', { name: 'Preferences' }).click()
+    const appearance = page.getByRole('radiogroup', { name: 'Appearance' })
+    const automatic = appearance.getByRole('radio', { name: /^Automatic/ })
     await expect(automatic).toBeChecked()
-    await expect(page.getByRole('menuitemradio', { name: 'Light' })).toBeChecked()
-    await automatic.click()
+    await expect(automatic).toContainText('Light now')
+    // Picking the colors Automatic already chose keeps them, whatever the boat says next.
+    await appearance.getByRole('radio', { name: /^Light/ }).click()
+    await expect(automatic).not.toBeChecked()
     await report(page, { 'environment.displayMode': 'night' })
     await page.waitForTimeout(1000)
     await expect(html).toHaveAttribute('data-theme', 'light')
-    await page.getByRole('menuitemradio', { name: 'Dark' }).click()
+    await appearance.getByRole('radio', { name: /^Dark/ }).click()
     await expect(html).toHaveAttribute('data-theme', 'dark')
-    await expect(automatic).not.toBeChecked()
 
     await automatic.click()
     await expect(html).toHaveAttribute('data-theme', 'night')
-    // Picking the colors Automatic already chose turns it off too.
-    await page.getByRole('menuitemradio', { name: 'Night' }).click()
-    await expect(automatic).not.toBeChecked()
-    await automatic.click()
+    await expect(automatic).toContainText('Night now')
 
     // Leaving the data pages ends their updates, and the colors still follow the boat.
-    await page.keyboard.press('Escape')
     await page.goto('#/data')
     await expect(page.getByRole('link', { name: /^Navigation/ })).toBeVisible()
     await page.goto('#/')

@@ -63,7 +63,8 @@ test('the colors the boat chooses', async ({ page }) => {
     night: { 'environment.mode': 'night', 'navigation.state': 'sailing' }
   }
   await page.setViewportSize({ width: 900, height: 560 })
-  await page.getByRole('button', { name: 'Account and appearance' }).click()
+  await page.goto('#/preferences')
+  await expect(page.getByRole('radio', { name: /^Automatic/ }).first()).toBeVisible()
   for (const [look, values] of Object.entries(looks)) {
     await report(page, values)
     await expect(page.locator('html')).toHaveAttribute('data-theme', look)

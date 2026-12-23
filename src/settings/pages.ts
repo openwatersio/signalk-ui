@@ -82,8 +82,9 @@ const FOUND_ONLY: SettingsPage[] = [
     // It opens from the account menu too, where there's nothing to go back to.
     to: '/preferences?from=settings',
     title: 'Preferences',
-    line: 'Units, and what is behind Home',
-    keywords: 'background photo picture metric imperial nautical knots feet meters fahrenheit celsius'
+    line: 'Colors, units, and what is behind Home',
+    keywords:
+      'appearance theme automatic light dark night mode red background photo picture metric imperial nautical knots feet meters fahrenheit celsius'
   }
 ]
 

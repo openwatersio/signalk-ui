@@ -28,7 +28,8 @@ it.each([
   ['conections', '/settings/connections'],
   ['units', '/preferences?from=settings'],
   ['upgrade', '/settings?setting=version'],
-  ['background', '/preferences?from=settings']
+  ['background', '/preferences?from=settings'],
+  ['dark mode', '/preferences?from=settings']
 ])('finds %s', (query, to) => expect(find(query)).toContain(to))
 
 it('finds a page by its name without everything on it', () => {
