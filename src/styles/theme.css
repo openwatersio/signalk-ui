@@ -30,6 +30,21 @@
       translate: 0.5px -0.5px;
     }
   }
+  /* A page of Home comes in from the side it was turned to from. */
+  --animate-page-next: page-next 0.22s ease-out;
+  --animate-page-previous: page-previous 0.22s ease-out;
+  @keyframes page-next {
+    from {
+      opacity: 0;
+      translate: 2.5rem 0;
+    }
+  }
+  @keyframes page-previous {
+    from {
+      opacity: 0;
+      translate: -2.5rem 0;
+    }
+  }
   --font-heading: var(--font-sans);
   --font-sans: 'Geist Variable', system-ui, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);

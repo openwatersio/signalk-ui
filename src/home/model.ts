@@ -53,7 +53,16 @@ export interface WidgetItem {
 /** One thing on Home. */
 export type LayoutItem = AppItem | WidgetItem
 
+/**
+ * One page of Home. Like an item it is read from storage as it was saved, so `id`, `name` and `icon` can be missing
+ * or hold something else. Read them through `pageIds` and `pageName` in home/layout, and `PageIcon` in home/Pages.
+ */
 export interface LayoutPage {
+  /** Unique among the pages, and what the address holds. A page saved before pages had ids has none. */
+  id?: string
+  name?: string
+  /** One of the names in `PAGE_ICONS`. */
+  icon?: string
   items: LayoutItem[]
 }
 
