@@ -57,6 +57,12 @@ export function readSaved(value: unknown): Saved {
 export const pagesFor = (apps: App[], own: Saved = {}, boat: Saved = {}): LayoutPage[] =>
   own.pages ?? boat.pages ?? defaultPages(apps)
 
+/** The first page's apps that are installed. One that was uninstalled keeps its place for when it comes back. */
+export const appsOn = (pages: LayoutPage[], apps: App[]): App[] => {
+  const appOf = new Map(apps.map((app) => [app.id, app]))
+  return (pages[0]?.items ?? []).flatMap((item) => (item.type === 'app' ? (appOf.get(item.id) ?? []) : []))
+}
+
 export const isOn = (pages: LayoutPage[], id: string) => pages.some((page) => page.items.some((item) => item.id === id))
 
 /** Puts the item at `from` where the one at `to` is, on the first page. */

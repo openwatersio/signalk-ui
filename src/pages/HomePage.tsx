@@ -27,7 +27,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { nextPhoto, useShownBackground } from '@/home/backgrounds'
 import { Header, useBoatName } from '@/home/Header'
 import { Launcher } from '@/home/Launcher'
-import { move, remove } from '@/home/layout'
+import { appsOn, move, remove } from '@/home/layout'
 import { appPath, type App, type LayoutPage as Pages } from '@/home/model'
 import { useApps } from '@/home/useApps'
 import { useLayout } from '@/home/useLayout'
@@ -213,12 +213,6 @@ function Credit({ photo }: { photo: NonNullable<ReturnType<typeof useShownBackgr
       )}
     </p>
   )
-}
-
-/** The first page's apps that are installed. One that was uninstalled keeps its place for when it comes back. */
-const appsOn = (pages: Pages[], apps: App[]) => {
-  const appOf = new Map(apps.map((app) => [app.id, app]))
-  return (pages[0]?.items ?? []).flatMap((item) => (item.type === 'app' ? (appOf.get(item.id) ?? []) : []))
 }
 
 function Tile({ app }: { app: App }) {

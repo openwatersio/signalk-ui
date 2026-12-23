@@ -1,23 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { add, byLastUsed, isOn, move, pagesFor, readSaved, remove } from './layout'
+import contract from '../../test/contract/home.json'
+import { add, appsOn, byLastUsed, isOn, move, pagesFor, readSaved, remove } from './layout'
 import { buildApps, type LayoutPage } from './model'
 
 const page = (...ids: string[]): LayoutPage => ({ items: ids.map((id) => ({ type: 'app', id })) })
 const ids = (pages: LayoutPage[]) => pages.map((each) => each.items.map((item) => item.id))
 const apps = buildApps([{ name: 'a' }, { name: 'b' }, { name: 'c' }])
 
-describe('pagesFor', () => {
-  it('shows every app until someone arranges them', () => {
-    expect(ids(pagesFor(apps))).toEqual([['a', 'b', 'c']])
-  })
-
-  it('prefers this person’s pages, then the boat’s', () => {
-    expect(ids(pagesFor(apps, {}, { pages: [page('c')] }))).toEqual([['c']])
-    expect(ids(pagesFor(apps, { pages: [page('b', 'a')] }, { pages: [page('c')] }))).toEqual([['b', 'a']])
-  })
-
-  it('keeps an emptied Home empty', () => {
-    expect(ids(pagesFor(apps, { pages: [page()] }))).toEqual([[]])
+describe('what Home shows', () => {
+  it.each(contract.shown)('$name', ({ installed, own, boat, expected }) => {
+    const found = buildApps(installed.map((name) => ({ name })))
+    expect(appsOn(pagesFor(found, readSaved(own), readSaved(boat)), found).map((app) => app.id)).toEqual(expected)
   })
 })
 
