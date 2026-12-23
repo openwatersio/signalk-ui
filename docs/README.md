@@ -15,6 +15,7 @@ The rest have a folder for each kind, so it's clear what is built, what is propo
 | [features](features) | How something built works, and why | True of the UI today |
 | [specs](specs) | What something should do | The design to build to. Each says at the top how much is built |
 | [plans](plans) | What gets built, and in what order | Where things stand and what's next |
+| [native](native) | The iOS and Android apps | The plan, and how the design becomes native |
 | [research](research) | What we found out before deciding | A snapshot from its date. It isn't a decision, and isn't kept up to date |
 
 What the UI does, with pictures, is in the [README](../README.md#features).
@@ -33,6 +34,11 @@ What the UI does, with pictures, is in the [README](../README.md#features).
 ## Plans
 
 - [Roadmap](plans/roadmap.md): the stages, what is done and what comes next
+
+## Native apps
+
+- [Plan](native/PLAN.md): what gets built, in what order, and how the apps stay in step with the web. The first shells are built
+- [Design system](native/design-system.md): how each part of the web UI's design becomes native on each platform
 
 ## Research
 

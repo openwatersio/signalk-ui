@@ -1,0 +1,101 @@
+name: Native apps
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  # Decides which apps a change can affect, and checks what each one says it
+  # matches. A web change alone runs neither app: each keeps its own copy of the
+  # shared files until it is moved to a newer web commit.
+  changes:
+    name: Check pins
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ios: ${{ steps.changed.outputs.ios }}
+      android: ${{ steps.changed.outputs.android }}
+    steps:
+      # The whole history, because an app can match any earlier commit.
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - run: node scripts/native.mjs check
+
+      - id: changed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # The first push to a branch has no commit before it.
+          git cat-file -e "$BASE^{commit}" 2>/dev/null || BASE=$(git hash-object -t tree /dev/null)
+          files=$(git diff --name-only "$BASE" HEAD)
+          for app in ios android; do
+            if grep -qE "^($app/|\.github/workflows/native\.yml$)" <<< "$files"; then echo "$app=true"; else echo "$app=false"; fi
+          done | tee -a "$GITHUB_OUTPUT"
+
+  ios-core:
+    name: iOS core
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: swift:6.4.4-bookworm@sha256:37ae0d69ba39e61cd452d1ec0f0767bbf79885a3a2049c7bb9cd81ada3831b5a
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - run: swift test
+        working-directory: ios/Core
+
+  android:
+    name: Android
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v4.0.4
+        with:
+          packages: platforms;android-37.2 build-tools;37.0.0
+
+      - uses: gradle/actions/setup-gradle@v6.5.0
+
+      - run: ./gradlew :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
+        working-directory: android
+
+  # The one check to require. The jobs above can be skipped, and a required check
+  # that never reports would block every pull request.
+  native:
+    name: Native apps
+    if: always()
+    needs: [changes, ios-core, android]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          PINS: ${{ needs.changes.result }}
+          IOS: ${{ needs.ios-core.result }}
+          ANDROID: ${{ needs.android.result }}
+        run: |
+          echo "Pins: $PINS, iOS core: $IOS, Android: $ANDROID"
+          [[ $PINS == success && $IOS =~ ^(success|skipped)$ && $ANDROID =~ ^(success|skipped)$ ]]

@@ -26,6 +26,9 @@ The [philosophy](docs/philosophy.md) says what this UI is for. Before adding som
 | [src/panel](src/panel)                       | The frame for plugins that bring their own settings screen                                                      |
 | [src/server](src/server)                     | The only code that talks to Signal K                                                                            |
 | [plugin](plugin)                             | The Signal K plugin                                                                                             |
+| [design](design)                             | The colors and corners the web and native apps share                                                            |
+| [test/contract](test/contract)               | Test cases the web and native apps share                                                                        |
+| [ios](ios), [android](android)               | The native apps. Each README says how to build it and how it follows the web                                    |
 
 Names, descriptions and categories for well-known add-ons come from [src/addons/starter-set.md](src/addons/starter-set.md).
 

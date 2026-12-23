@@ -1,5 +1,5 @@
 import { sourceOf } from '@/data/model'
-import { pathName } from '@/lib/names'
+import { inCodeOrder, pathName } from '@/lib/names'
 
 /** The levels that need someone, from least to most urgent, as Signal K names them. */
 export const URGENT_LEVELS = ['alert', 'warn', 'alarm', 'emergency'] as const
@@ -48,7 +48,7 @@ export function readNotification(
   const level = URGENT_LEVELS.find((l) => l === value.state)
   if (!level) return undefined
   const status = isObject(value.status) ? value.status : {}
-  const id = typeof value.id === 'string' ? value.id : undefined
+  const id = typeof value.id === 'string' && value.id ? value.id : undefined
   const hasSound = Array.isArray(value.method) && value.method.includes('sound')
   const isSilenced = status.silenced === true
   const isAcknowledged = status.acknowledged === true
@@ -67,8 +67,13 @@ export function readNotification(
     acknowledgedAt: typeof status.acknowledgedAt === 'string' ? status.acknowledgedAt : undefined,
     // The server leaves both of its own flags on after an answer, and refuses to silence an emergency.
     canSilence:
-      !!id && status.canSilence === true && hasSound && !isSilenced && !isAcknowledged && level !== 'emergency',
-    canAcknowledge: !!id && status.canAcknowledge === true && !isAcknowledged
+      id !== undefined &&
+      status.canSilence === true &&
+      hasSound &&
+      !isSilenced &&
+      !isAcknowledged &&
+      level !== 'emergency',
+    canAcknowledge: id !== undefined && status.canAcknowledge === true && !isAcknowledged
   }
 }
 
@@ -110,7 +115,7 @@ export const inOrder = (notifications: Iterable<BoatNotification>) =>
       Number(a.isAcknowledged) - Number(b.isAcknowledged) ||
       urgency(b) - urgency(a) ||
       raised(b) - raised(a) ||
-      a.key.localeCompare(b.key)
+      inCodeOrder(a.key, b.key)
   )
 
 /** The most urgent one nobody has acknowledged, which is what the bell shows. */
