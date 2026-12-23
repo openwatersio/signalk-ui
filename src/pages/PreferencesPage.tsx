@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
+import { AppearanceSettings } from '@/app/AppearanceSettings'
 import { Card } from '@/components/Card'
 import { Option } from '@/components/Option'
 import { Page, Section } from '@/components/Page'
@@ -13,8 +14,8 @@ import { queries } from '@/server/queries'
 const SAMPLE = ['speed', 'depth', 'temperature', 'pressure']
 
 /**
- * How the UI looks to you: units and what is behind Home. Signed in, you pick your own units or keep the boat's, and an
- * admin can make theirs the boat's. With security off there's only the boat's.
+ * How the UI looks to you: its colors, units and what is behind Home. Signed in, you pick your own units or keep the
+ * boat's, and an admin can make theirs the boat's. With security off there's only the boat's.
  */
 export function PreferencesPage() {
   const { presets, boat, own, canChooseOwn, canSetBoat, isPending, who } = useUnitChoice()
@@ -30,6 +31,7 @@ export function PreferencesPage() {
   }
   return (
     <Page title="Preferences" back={isFromSettings ? '/settings' : undefined} isBusy={isPending}>
+      <AppearanceSettings />
       <Section
         title="Units"
         description={

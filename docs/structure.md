@@ -33,7 +33,7 @@ This document covers the second: what the sections are, what they're called, and
 **On every page**
 
 - **Notifications**: one place for everything on the boat that needs the crew's attention
-- **Current user**: preferences (including units and the Home background), help, sign in and sign out
+- **Current user**: preferences (including appearance, units and the Home background), help, sign in and sign out
 - **Search**: one search for the whole app. See [Search](#search)
 
 On a tablet or laptop the main menu runs down the side, with Home, Data and Add-ons at the top and Settings, Notifications and the account at the bottom. On a wide screen each shows its icon and label, and Notifications shows a count. On a narrower screen, or while an app is open, the menu is a narrow strip: each item is an icon with a small label under it, and the bell has a dot when something is waiting.
@@ -147,6 +147,7 @@ A check on the outline. Each should have one obvious answer.
 | Choose which GPS to use | Data, on position. Also Settings > Data > Priority |
 | Set a low battery alarm | Data, on the battery. Also Settings > Data > Alerts |
 | See depth in feet | Current user > Preferences |
+| Turn on dark or night colors | Current user > Preferences |
 | Let a new tablet connect | Notifications. Also Settings > Devices |
 | See what needs updating | Notifications |
 | See why an alarm is sounding | Notifications |
