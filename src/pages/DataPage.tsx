@@ -53,7 +53,7 @@ import { LevelIcon as NotificationIcon, NotificationCard } from '@/notifications
 import { LimitEditor } from '@/pages/LimitEditor'
 import { ValueSettings } from '@/pages/ValueSettings'
 import { VesselList } from '@/pages/VesselList'
-import { useBoatNotifications, useConnectionState } from '@/server/connection'
+import { useBoatNotifications } from '@/server/connection'
 import { useIsAdmin } from '@/server/queries'
 import { SAVED } from '@/settings/saved'
 import { Disclosure } from '@/settings/Disclosure'
@@ -145,7 +145,6 @@ export function DataPage() {
   const { items: everything, isPending, error, refetch } = data.shown
   const { items: own } = data.own
   const { vessels, pausedAt } = data
-  const isConnected = useConnectionState() === 'open'
   const reported = useMemo(() => (source ? fromSource(everything, source) : everything), [everything, source])
   const items = useMemo(
     () => (query && !isList ? reported.filter((item) => matches(item, query)) : reported),
@@ -383,8 +382,8 @@ export function DataPage() {
             Resume
           </Button>
         ) : (
-          // With no connection the values are already still, and from before it was lost.
-          <Button variant="raised" disabled={!isConnected} onClick={data.pause}>
+          // Without a connection the values are already still, and from before it was lost.
+          <Button variant="raised" disabled={!data.canPause} onClick={data.pause}>
             <Pause />
             Pause
           </Button>
@@ -468,7 +467,6 @@ const clock = (time: number) => new Date(time).toLocaleTimeString([], { timeStyl
 /** Says the values aren't live and how old they are, so nobody takes an old depth for the depth now. */
 function PausedNotice({ at, heldAt = at, name }: { at: number; heldAt?: number; name: string }) {
   const now = useNow(1000)
-  const isLater = clock(heldAt) !== clock(at)
   return (
     // Solid by day to stand out in sunlight, and only an outline in the dark, where that much light spoils night vision.
     <div className="flex items-center gap-3 rounded-card border border-foreground bg-foreground px-4 py-2.5 text-background dark:bg-card dark:text-foreground">
@@ -477,7 +475,7 @@ function PausedNotice({ at, heldAt = at, name }: { at: number; heldAt?: number; 
         <span role="status" className="font-medium">
           Paused at {clock(at)}
         </span>
-        <span>{isLater ? `${name} as of ${clock(heldAt)}` : ago(at, now)}</span>
+        <span>{[heldAt !== at && `${name} as of ${clock(heldAt)}`, ago(heldAt, now)].filter(Boolean).join(' · ')}</span>
       </p>
     </div>
   )

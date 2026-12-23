@@ -143,22 +143,41 @@ it('keeps what came while the tree was being read, which can be older', async ()
   expect(speedOf(OTHER)).toBe(4)
 })
 
-it('says data is current only once the server has answered this time', () => {
-  const { live } = connection.feed(OTHER)
+it('says data is current only once all of it has been read since it was last followed', () => {
+  const feed = connection.feed(OTHER)
+  const { live } = feed
+  const tree = () => ({ navigation: { speedOverGround: { value: 9, $source: 'ais.AI' } } })
+  const first = tree()
   const done = read(live)
-  expect(live.isCurrent).toBe(false)
   socket.receive(speed(OTHER, 9))
   vi.advanceTimersByTime(600)
+  expect(live.isCurrent).toBe(false)
+  feed.load(first)
   expect(live.isCurrent).toBe(true)
-  // Read again later, it holds the old value until the server sends the new one.
+  // Read again later, it holds what the server may have let go of, and no answer says so.
   done()
   expect(live.isCurrent).toBe(false)
   read(live)
+  feed.load(first)
+  vi.advanceTimersByTime(60_000)
   expect(speedOf(OTHER)).toBe(9)
   expect(live.isCurrent).toBe(false)
-  // The server says nothing about one it has let go of.
-  vi.advanceTimersByTime(2100)
+  feed.load({})
+  expect(speedOf(OTHER)).toBeUndefined()
   expect(live.isCurrent).toBe(true)
   socket.onclose!()
   expect(live.isCurrent).toBe(false)
+  // One that arrives with no changes behind it.
+  feed.load(tree())
+  expect(live.isCurrent).toBe(false)
+})
+
+it('says the list of vessels is current once the server has had time to answer', () => {
+  read(connection.vessels)
+  socket.receive({ context: OTHER, updates: [{ values: [{ path: 'name', value: 'x' }] }] })
+  vi.advanceTimersByTime(400)
+  expect(connection.vessels.isCurrent).toBe(false)
+  vi.advanceTimersByTime(200)
+  expect(connection.vessels.data).toHaveLength(1)
+  expect(connection.vessels.isCurrent).toBe(true)
 })

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useVessels } from '@/server/connection'
 import type { Item } from './model'
 import { useBoatData } from './useBoatData'
@@ -18,16 +18,20 @@ interface Pause {
   vessels?: readonly Vessel[]
 }
 
-/** Held values with today's metadata, so a name, limit or unit that changes while paused shows. Only values are held. */
-export function withMeta(held: readonly Item[], live: readonly Item[]): readonly Item[] {
+const isNotification = (path: string) => path.startsWith('notifications.')
+
+/**
+ * The held values, with what doesn't wait: metadata, so a name, limit or unit that changes shows, and notifications,
+ * which Signal K also keeps among the data.
+ */
+export function holdValues(held: readonly Item[], live: readonly Item[]): readonly Item[] {
   const metas = new Map(live.map((item) => [item.path, item.meta]))
-  let isSame = true
-  const items = held.map((item) => {
-    if (!metas.has(item.path) || metas.get(item.path) === item.meta) return item
-    isSame = false
-    return { ...item, meta: metas.get(item.path) }
-  })
-  return isSame ? held : items
+  return [
+    ...held
+      .filter((item) => !isNotification(item.path))
+      .map((item) => (metas.has(item.path) ? { ...item, meta: metas.get(item.path) } : item)),
+    ...live.filter((item) => isNotification(item.path))
+  ]
 }
 
 /**
@@ -43,44 +47,51 @@ export function usePausableData(context: string) {
   const vessels = useVessels()
   const [pause, setPause] = useState<Pause>()
 
-  // What isn't what the server says now can't be held as if it were. It is once the server has answered.
-  const add = (pause: Pause): Pause => {
-    // The moment it was held, kept from the first render that has it.
-    // oxlint-disable-next-line react/purity
-    const now = Date.now()
+  // Only what is current can be held, or an old value would be held as if it were from now.
+  const add = (pause: Pause, now: number): Pause => {
     const items = new Map(pause.items)
     for (const [key, { items: data, isCurrent }] of [
       [SELF, own],
       [context, shown]
     ] as const)
-      if (!items.has(key) && isCurrent && data.length) items.set(key, { data, at: now })
+      if (!items.has(key) && isCurrent) items.set(key, { data, at: now })
     const list = pause.vessels ?? (vessels.isCurrent ? vessels.data : undefined)
     return items.size === pause.items.size && list === pause.vessels ? pause : { ...pause, items, vessels: list }
   }
-  const next = pause && add(pause)
+  // The time is kept from the first render that has it.
+  // oxlint-disable-next-line react/purity
+  const next = pause && add(pause, Date.now())
   if (next !== pause) setPause(next)
 
-  const holding = (key: string, live: typeof own) => {
-    if (!pause) return live
-    const held = pause.items.get(key)
-    if (held) return { ...live, items: withMeta(held.data, live.items), isPending: false, error: null }
-    return {
-      ...live,
-      items: [],
-      isPending: live.isPending || (!live.error && !live.isCurrent)
-    }
-  }
   return {
-    own: holding(SELF, own),
-    shown: holding(context, shown),
-    vessels: pause ? pause.vessels : vessels.data,
+    own: useHeld(pause, SELF, own),
+    shown: useHeld(pause, context, shown),
+    vessels: pause?.vessels ?? vessels.data,
+    /** Whether what's shown is current, and so can be held. */
+    canPause: own.isCurrent && shown.isCurrent,
     /** When Data was paused, if it is. */
     pausedAt: pause?.at,
     /** When what's shown of this vessel is from, which is later for one opened while paused. */
     heldAt: pause?.items.get(context)?.at,
     /** Whether a path has arrived since. */
     isNew: (path: string) => !!pause && shown.items.some((item) => item.path === path),
-    pause: () => setPause(add({ at: Date.now(), items: new Map() })),
+    pause: () => {
+      const now = Date.now()
+      setPause(add({ at: now, items: new Map() }, now))
+    },
     resume: () => setPause(undefined)
   }
+}
+
+/** A vessel's data as it's held, or still being read when it was opened while paused. */
+function useHeld(pause: Pause | undefined, context: string, live: ReturnType<typeof useBoatData>) {
+  const held = pause?.items.get(context)?.data
+  const items = useMemo(
+    () => (!pause ? live.items : held ? holdValues(held, live.items) : []),
+    [pause, held, live.items]
+  )
+  if (!pause) return live
+  return held
+    ? { ...live, items, isPending: false, error: null }
+    : { ...live, items, isPending: live.isPending || !live.error }
 }

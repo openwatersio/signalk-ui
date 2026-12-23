@@ -74,12 +74,40 @@ it('holds a vessel opened while paused from when the server answers, and says wh
   expect(values(result.current.shown.items)).toEqual({ speed: 7 })
 })
 
-it('says a vessel nobody hears has nothing, and why one couldn’t be read', () => {
+it('keeps a vessel nobody hears empty, and says why one couldn’t be read', () => {
   other([])
   const { result, rerender } = start(OTHER)
   act(() => result.current.pause())
   expect(result.current.shown).toMatchObject({ items: [], isPending: false })
-  server.data[OTHER] = { items: [], isCurrent: false, error: new Error('Gone') }
+  other([item('speed', 5)])
   rerender({ context: OTHER })
+  expect(result.current.shown.items).toEqual([])
+
+  const GONE = 'vessels.gone'
+  server.data[GONE] = { items: [], isCurrent: false, error: new Error('Gone') }
+  rerender({ context: GONE })
   expect(result.current.shown).toMatchObject({ isPending: false, error: new Error('Gone') })
+})
+
+it('never holds notifications', () => {
+  const fire = 'notifications.fire'
+  own([item('depth', 9), item(fire, { state: 'emergency' })])
+  const { result, rerender } = start()
+  act(() => result.current.pause())
+  own([item('depth', 2), item(fire, null), item('notifications.mob', { state: 'emergency' })])
+  rerender({ context: SELF })
+  expect(values(result.current.own.items)).toEqual({
+    depth: 9,
+    [fire]: null,
+    'notifications.mob': { state: 'emergency' }
+  })
+})
+
+it('can’t pause until what is shown is current, which would lose what someone is editing', () => {
+  own([item('depth', 9)], false)
+  const { result, rerender } = start()
+  expect(result.current.canPause).toBe(false)
+  own([item('depth', 9)])
+  rerender({ context: SELF })
+  expect(result.current.canPause).toBe(true)
 })

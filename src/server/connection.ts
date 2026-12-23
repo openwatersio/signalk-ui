@@ -35,8 +35,6 @@ const LOG_LINES = 1000
 const DATA_REDRAW_MS = 500
 /** A busy harbor has hundreds of vessels, and nothing in their list needs to be quicker. */
 const LIST_REDRAW_MS = 2000
-/** How long the server has to start answering for a vessel. It says nothing when it has nothing. */
-const ANSWER_LIMIT_MS = 2000
 /** How often to drop vessels that have gone silent, for when nothing else is heard to redraw the list. */
 const FORGET_EVERY_MS = 60_000
 
@@ -44,8 +42,6 @@ const FORGET_EVERY_MS = 60_000
 class Live<T> {
   private listeners = new Set<() => void>()
   private timer?: ReturnType<typeof setTimeout>
-  private due = 0
-  private isAsked = false
   /** Whether `data` is what the server says now. Until it has answered, `data` can be from the last time it was read. */
   isCurrent = false
   readers = 0
@@ -67,30 +63,24 @@ class Live<T> {
     }
   }
 
-  /** The server has been asked for it, and has this long to start answering. */
-  asked(ms: number) {
-    this.isAsked = true
-    this.redrawSoon(ms)
+  /** All of it has come from this connection since it was last asked for. */
+  arrived() {
+    this.isCurrent = true
+    this.redraw()
   }
 
   /** The server no longer keeps it current. */
   dropped() {
-    this.isAsked = false
     if (!this.isCurrent) return
     this.isCurrent = false
     this.notify()
   }
 
   redrawSoon(ms: number) {
-    const due = Date.now() + ms
-    if (this.timer && this.due <= due) return
-    clearTimeout(this.timer)
-    this.due = due
-    this.timer = setTimeout(() => this.redraw(), ms)
+    this.timer ??= setTimeout(() => this.redraw(), ms)
   }
 
   redraw() {
-    this.isCurrent = this.isAsked
     this.reset(this.collect())
   }
 
@@ -134,6 +124,15 @@ class Feed {
     this.meta = new Map()
     this.since = undefined
     this.live.redraw()
+  }
+
+  /** Whether changes are coming. A tree read without them is out of date as soon as it's here. */
+  isFollowed = false
+
+  /** Changes have stopped, so what is here gets old. It is current again once followed and the whole tree is read again. */
+  unfollow() {
+    this.isFollowed = false
+    this.live.dropped()
   }
 
   /** A new connection is sent each path's metadata again. */
@@ -183,7 +182,8 @@ class Feed {
       })
     )
     for (const [delta, at] of this.since ?? []) this.change(delta, at)
-    this.live.redraw()
+    if (this.isFollowed) this.live.arrived()
+    else this.live.redraw()
   }
 
   /** Replaces one value's metadata, such as after saving its settings. A meta update from the server only adds fields. */
@@ -219,6 +219,7 @@ class Connection {
   private followed = new Set<string>()
   private listed = new Map<string, Vessel>()
   private forgetting?: ReturnType<typeof setInterval>
+  private settling?: ReturnType<typeof setTimeout>
   /** Everything else Signal K hears, kept current while a page is reading it. Undefined until it has been asked. */
   readonly vessels = new Live<readonly Vessel[] | undefined>(
     undefined,
@@ -484,15 +485,21 @@ class Connection {
       if (name === LIST) {
         this.listed = new Map()
         // Soon even if nothing comes, because the server says nothing when there are no others.
-        this.vessels.asked(DATA_REDRAW_MS)
-      } else this.feeds.get(name)!.live.asked(ANSWER_LIMIT_MS)
+        this.settling = setTimeout(() => this.vessels.arrived(), DATA_REDRAW_MS)
+      } else {
+        this.feeds.get(name)!.isFollowed = true
+        // A tree from the last time it was followed can hold values the server has let go of, and changes don't say so.
+        // One being read now is new enough.
+        void this.client?.invalidateQueries({ queryKey: queries.vesselData(name).queryKey }, { cancelRefetch: false })
+      }
     }
   }
 
   private unfollow() {
     this.followed = new Set()
+    clearTimeout(this.settling)
     this.vessels.dropped()
-    for (const feed of this.feeds.values()) feed.live.dropped()
+    for (const feed of this.feeds.values()) feed.unfollow()
   }
 
   readonly subscribe = (notify: () => void) => {
