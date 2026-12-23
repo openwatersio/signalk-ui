@@ -1,5 +1,22 @@
 import { describe, expect, it } from 'vitest'
-import { add, addItem, byLastUsed, isOn, move, pagesFor, readSaved, remove, replace } from './layout'
+import {
+  add,
+  addItem,
+  byLastUsed,
+  changePage,
+  isOn,
+  move,
+  movePage,
+  moveTo,
+  newPage,
+  pageIds,
+  pageName,
+  pagesFor,
+  readSaved,
+  remove,
+  removePage,
+  replace
+} from './layout'
 import { buildApps, type LayoutPage } from './model'
 
 const page = (...ids: string[]): LayoutPage => ({ items: ids.map((id) => ({ type: 'app', id })) })
@@ -117,4 +134,72 @@ describe('readSaved', () => {
 it('lists the most recently used first, then the rest by name', () => {
   expect(byLastUsed(apps, { c: 20, b: 10 }).map((app) => app.id)).toEqual(['c', 'b', 'a'])
   expect(byLastUsed(apps).map((app) => app.id)).toEqual(['a', 'b', 'c'])
+})
+
+describe('pages', () => {
+  const pages: LayoutPage[] = [page('a', 'b'), { ...page('c'), id: 'x1', name: 'Sailing' }, page()]
+
+  it('calls a page by its id, and by its place when it has none', () => {
+    expect(pageIds(pages)).toEqual(['home', 'x1', 'page-3'])
+    expect(
+      pageIds([
+        { ...page(), id: 'x1' },
+        { ...page(), id: 'x1' }
+      ])
+    ).toEqual(['x1', 'page-2'])
+    // A page called by its place never takes an id another page was saved with.
+    expect(pageIds([{ ...page(), id: 'page-2' }, page()])).toEqual(['page-2', 'page-2-2'])
+    expect(pageIds([{ ...page(), id: 'page-3' }, page(), page()])).toEqual(['page-3', 'page-2', 'page-3-2'])
+    expect(pageIds([page(), { ...page(), id: 'home' }])).toEqual(['page-1', 'home'])
+  })
+
+  it('names a page that has no name by its place', () => {
+    expect(pages.map(pageName)).toEqual(['Home', 'Sailing', 'Page 3'])
+    expect(pageName({ ...page(), name: '  ' }, 1)).toBe('Page 2')
+  })
+
+  it('arranges one page without touching the others', () => {
+    expect(ids(move(pages, 0, 1))).toEqual([['b', 'a'], ['c'], []])
+    expect(ids(add(pages, 'd', 2))).toEqual([['a', 'b'], ['c'], ['d']])
+    // Already on another page, so it stays there.
+    expect(ids(add(pages, 'a', 2))).toEqual(ids(pages))
+    expect(ids(move(pages, 0, 1, 5))).toEqual(ids(pages))
+  })
+
+  it('gives a layout with no pages its first when something is added', () => {
+    expect(ids(add([], 'a'))).toEqual([['a']])
+  })
+
+  it('carries something to another page', () => {
+    expect(ids(moveTo(pages, 'a', 1))).toEqual([['b'], ['c', 'a'], []])
+    expect(moveTo(pages, 'a', 9)).toBe(pages)
+    expect(moveTo(pages, 'nope', 1)).toBe(pages)
+  })
+
+  it('adds, moves, renames and removes pages', () => {
+    const added = [...pages, newPage(pages)]
+    expect(added[3]).toMatchObject({ name: 'Page 4', items: [] })
+    expect(added[3]!.id).toMatch(/^[0-9a-f]{8}$/)
+    expect(ids(movePage(pages, 1, 0))).toEqual([['c'], ['a', 'b'], []])
+    expect(movePage(pages, 0, 9)).toBe(pages)
+    expect(changePage(pages, 1, { name: 'Under sail', icon: 'wind' })[1]).toMatchObject({
+      id: 'x1',
+      name: 'Under sail',
+      icon: 'wind'
+    })
+    expect(changePage(pages, 1, { name: ' ' })[1]).not.toHaveProperty('name')
+    expect(changePage(pages, 1, { name: ' Under sail ' })[1]!.name).toBe('Under sail')
+    // What isn't being changed stays, even an icon this version has no picture for.
+    const newer = [{ ...page(), name: 'Deck', icon: 'kayak' }]
+    expect(changePage(newer, 0, { name: 'Foredeck' })[0]).toEqual({ items: [], name: 'Foredeck', icon: 'kayak' })
+    // A new page takes the next number no page is called by.
+    expect(newPage([page(), { ...page(), name: 'Page 3' }]).name).toBe('Page 4')
+    expect(ids(removePage(pages, 0))).toEqual([['c'], []])
+    expect(removePage([page('a')], 0)).toHaveLength(1)
+  })
+
+  it('keeps a page’s own fields, and ones it doesn’t know, when read from storage', () => {
+    const saved = readSaved({ pages: [{ id: 'x1', name: 'Sailing', icon: 'wind', preset: 'sailing', items: [] }] })
+    expect(saved.pages).toEqual([{ id: 'x1', name: 'Sailing', icon: 'wind', preset: 'sailing', items: [] }])
+  })
 })

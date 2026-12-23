@@ -1,7 +1,8 @@
-import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { cn } from 'cn'
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Card, Row } from '@/components/Card'
+import { BARE, Line } from '@/components/Line'
 import { Message } from '@/components/Message'
 import { SearchField } from '@/components/SearchField'
 import { Sheet } from '@/components/Sheet'
@@ -257,23 +258,6 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
         )}
       </div>
     </form>
-  )
-}
-
-// What a control in a row looks like: no box of its own, and its words against the row's far edge.
-const BARE =
-  'h-9 border-transparent bg-transparent text-right shadow-none hover:bg-muted focus-visible:bg-muted dark:bg-transparent'
-
-/** One row of the form: what it sets, and the control that sets it. */
-function Line({ label, children }: { label: string; children: (id: string) => ReactNode }) {
-  const id = useId()
-  return (
-    <div className="flex min-h-14 items-center gap-3 py-2 pr-2 pl-4">
-      <label htmlFor={id} className="flex-none font-medium">
-        {label}
-      </label>
-      <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5">{children(id)}</div>
-    </div>
   )
 }
 

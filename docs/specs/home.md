@@ -81,7 +81,7 @@ Nothing yet. The grid is built from a list of pages, each a list of items. An it
 
 ### Editing
 
-Holding an app picks it up and starts editing in the same press, so it can be dragged straight to its new place. "Edit" in the page's menu starts editing too. The apps wiggle, unless the device asks for less motion, and the page bar shows only Add and Done, and Cancel once something has changed. While editing, an app follows a finger as soon as it moves, and the page scrolls from the space around the apps or when an app is dragged to the edge. A button on the corner of each icon removes it. Everything a drag does can also be done without one (move earlier, move later, remove), because drags fail on a wet screen.
+Holding an app picks it up and starts editing in the same press, so it can be dragged straight to its new place. "Edit" in the page's menu starts editing too. The apps wiggle, unless the device asks for less motion, and the page bar shows only Add, "This page" and Done, and Cancel once something has changed. While editing, an app follows a finger as soon as it moves, and the page scrolls from the space around the apps or when an app is dragged to the edge. A button on the corner of each icon removes it. Everything a drag does can also be done without one (move earlier, move later, remove), because drags fail on a wet screen.
 
 Nothing is saved until Done, and Cancel leaves Home as it was. Leaving the page with changes asks first. Editing waits until the saved layout has loaded. For an admin, Done asks whether to save for them or for everyone.
 
@@ -171,21 +171,26 @@ KIP and Skip are a good guide to what people want from widgets: gauges, wind, ba
 
 ## Milestone 4: Pages
 
-Home has several pages, side by side, as a phone's home screen does.
+Home has several pages, side by side, as a phone's home screen does. Moving between pages and arranging them are built. [Ready-made pages](#ready-made-pages) are not.
 
 ### Moving between pages
 
-- A swipe sideways moves to the next page, with a row of dots at the bottom showing how many there are and which is showing. A touch on a dot goes to its page.
+- A swipe sideways moves to the next page, with a row of dots at the bottom showing how many there are and which is showing. A touch on a dot goes to its page. Home with one page has no dots.
 - With a mouse or keyboard, arrows at the sides of the page and the left and right arrow keys do the same.
-- Each page has a name and an icon, which show in its heading. The first page is headed by [the boat's name and readings](#the-header).
-- The address holds the page, so a page can be bookmarked or set as what a helm display opens on.
+- Each page has a name and an icon, which show in its heading. The first page is headed by [the boat's name and readings](#the-header), whichever page that is.
+- The address holds the page, as `?page=` and the page's id, so a page can be bookmarked or set as what a helm display opens on. The first page has no id in its address. An address for a page that is gone shows the first.
+- Turning a page replaces the address, so Back leaves Home in one step however many pages were turned.
 - The background photo stays put behind every page.
+- A swipe is a finger moving mostly sideways across Home and lifting. One that starts at the very edge of the screen is left to the browser, which uses it to go back. The page comes in from the side it was turned to from, and doesn't follow the finger on the way.
 
 ### Arranging pages
 
-- Editing Home adds "Add page" after the last page. Dragging an app or widget to the edge of the screen carries it to the next page.
-- A page can be renamed, moved and removed from its menu while editing. Removing a page that has things on it asks first.
+- While editing, Add offers "Page", and a plus beside the dots does the same. The new page goes after the last and is shown at once.
+- "This page" in the bar, while editing, has the page's name and icon, moving it earlier or later, and removing it. Removing a page that has things on it asks first, and an empty one goes at once. The last page can't be removed.
+- An app or widget is carried to another page from its menu while editing: "Move to" and the page's name. It goes at the end of that page. Swiping is off while editing, when a moving finger is carrying something, and the dots still turn the page.
+- An app added from the launcher goes on the page that is showing. An app is on Home once, whichever page that is.
 - Pages are saved with the layout, in the same places and for the same people as in [Saving](#saving). An admin's "Save for everyone" gives the whole boat the same pages to start from.
+- Dragging an app or widget to the edge of the screen to carry it to the next page is not built.
 
 ### Ready-made pages
 
@@ -229,15 +234,15 @@ What is saved for a page:
 
 | Field | Meaning |
 | --- | --- |
-| `id`, `name`, `icon` | The page |
+| `id`, `name`, `icon` | The page. A page saved without an id is known by its place. Editing Home gives every page one, saved with the next change made while editing. `icon` is one of a set of names this UI has pictures for |
 | `items` | Its apps and widgets, in order. An ordinary page has only these |
 | `preset` | The ready-made page it follows, if any |
 | `hidden`, `order`, `sizes` | What the person changed on a ready-made page, by device path |
 
 ### Open questions
 
-- Whether the header's readings show on every page or only the first. On a phone they take a third of the screen.
-- Whether a swipe is safe beside dragging while editing, and beside the browser's own back swipe on a phone.
+- Whether the header's readings show on every page or only the first. On a phone they take a third of the screen. They show on the first only.
+- Whether a page should follow the finger as it is swiped, as a phone's home screen does.
 - Whether a page can come forward on its own, such as Sailing when the boat gets under way. Skip has a page say which path and value bring it up.
 - How a ready-made page is laid out on a wide screen: one grid that flows, or a column for each section as an instrument panel has.
 - What "everything under `electrical`" misses. Boats name and nest these paths in ways the specification doesn't, and the first version should be tried against several real boats' data.
