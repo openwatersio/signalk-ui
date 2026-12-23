@@ -100,11 +100,14 @@ export function keepTime(before: Clock, listed: readonly Timed[], { now, opens, 
       continue
     }
     changed = true
+    // A created time says when it was first raised, and not when its priority changed or its answer was forgotten.
+    const time = last && !goesOn ? changedAt : says
+    // One no later than the last is from before the change, or from a boat whose clock went back when it restarted.
+    const isLater = !last || timeOf(time) > timeOf(last.says)
+    const raised = isLater ? timeOf(time) - boatAhead : NaN
     // While the connection was away it may have ended and been raised again, which only a later time gives away.
-    const isRaisedAgain = last?.gone?.isAway && timeOf(says) > timeOf(last.says)
-    // A created time says when it was first raised, and not when its priority changed.
-    const raised = timeOf(last && !goesOn ? changedAt : says) - boatAhead
-    const since = goesOn && !isRaisedAgain ? last.since : raised < now ? raised : now
+    const isSame = goesOn && !(last.gone?.isAway && isLater)
+    const since = isSame ? last.since : raised < now ? raised : now
     climbs.set(n.key, { level: n.level, isAnswered, since, says })
   }
 

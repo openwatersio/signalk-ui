@@ -699,6 +699,132 @@
       }
     },
     {
+      "name": "starts again when a restart forgets the answer and gives an old time",
+      "steps": [
+        {
+          "now": "2026-12-22T04:00:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T04:00:00Z"
+            }
+          ]
+        },
+        {
+          "now": "2026-12-22T04:10:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T04:10:00Z",
+              "isAcknowledged": true
+            }
+          ]
+        },
+        {
+          "now": "2026-12-22T04:20:00Z",
+          "opens": 2,
+          "notifications": []
+        },
+        {
+          "now": "2026-12-22T04:20:01Z",
+          "opens": 2,
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T01:00:00Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:20:01Z"
+      }
+    },
+    {
+      "name": "starts at the restart that forgot the answer, when it says so",
+      "steps": [
+        {
+          "now": "2026-12-22T04:00:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T04:00:00Z"
+            }
+          ]
+        },
+        {
+          "now": "2026-12-22T04:10:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T04:10:00Z",
+              "isAcknowledged": true
+            }
+          ]
+        },
+        {
+          "now": "2026-12-22T04:20:00Z",
+          "opens": 2,
+          "notifications": []
+        },
+        {
+          "now": "2026-12-22T04:20:01Z",
+          "opens": 2,
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T04:19:00Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:19:00Z"
+      }
+    },
+    {
+      "name": "starts when seen to rise if the time it carries is an old one",
+      "steps": [
+        {
+          "now": "2026-12-22T04:00:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T04:00:00Z"
+            }
+          ]
+        },
+        {
+          "now": "2026-12-22T04:02:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "alarm",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T03:00:00Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:02:00Z"
+      }
+    },
+    {
       "name": "goes on for an emergency that says it is silenced",
       "steps": [
         {

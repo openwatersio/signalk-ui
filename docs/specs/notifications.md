@@ -107,7 +107,7 @@ For the last kind, a device counts from when it first saw the notification. One 
 - **The boat's clock can be wrong,** such as a Raspberry Pi's before it has GPS. Ages are measured by the clock in the server's first message, not the device's own.
 - **It starts again when the priority changes,** up or down. A created time says when the notification was first raised, so a device that saw the change counts from then.
 - **It carries on through a dropped connection,** for a notification that is back within 5 minutes, unless it carries a later time than before, which usually means it was raised again in between. That is the same time the [toasts](#toasts) allow.
-- **It starts again after a restart that forgot the answer.** Somebody had already seen it, so it doesn't come back at its loudest.
+- **It starts again after a restart that forgot the answer.** Somebody had already seen it, so it doesn't come back at its loudest. The time it carries counts only if it is later than the last one, since a boat's clock can go back when it restarts.
 
 ## What each client does
 
