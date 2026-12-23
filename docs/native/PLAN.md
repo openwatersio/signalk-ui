@@ -182,7 +182,7 @@ Only real devices can answer the rest: whether an alarm wakes someone, a whole n
 | Colors and other tokens | [design/tokens.json](../../design/tokens.json), which also generates [tokens.css](../../src/styles/tokens.css) | Each app generates its own colors from the same file. Nobody copies a hex code |
 | Rules | `test/contract/*.json`: inputs and expected results for units, the data tree, names, search, colors, layouts and schemas | All three run the same cases |
 | Names, short lines and categories for add-ons | [starter-set.md](../../src/addons/starter-set.md) | Bundled when the app is built, once Add-ons is |
-| How notifications get louder | A contract file for the ladder, written with the web's own | All three run the same cases |
+| How notifications get louder | [ladder.json](../../test/contract/ladder.json) | All three run the same cases |
 | Pages | The routes in [App.tsx](../../src/app/App.tsx) | Each app's parity list has a row for every one, and CI fails if one is missing |
 | Behavior and wording | The docs, and the pages themselves | Read by whoever ports the change |
 
@@ -243,7 +243,7 @@ The loop is a job on the Mac and not an open Claude session, because a session's
 - **Data's layout is chosen for the web as well,** so the apps don't copy a page that is about to change. The web follows the result instead of leading it.
 - **Data comes before Notifications** because a notification opens the value it's about.
 - **Testers get a build each night** from stage 2 on, as [releasing.md](releasing.md) says, so each layout and alert is tried on real phones as it is built.
-- **Stage 3 follows the web's ladder.** The page is built and the ladder isn't, so the ladder's contract cases are written first and the web uses them too.
+- **Stage 3 follows the web's ladder.** Its rule and its clock are in [ladder.json](../../test/contract/ladder.json), which each app gets when its pin moves. The sound and the screens aren't built on the web yet.
 - **In stages 2 to 4 the pin moves by hand,** once per area. Starting the loop sooner would have it chase the web and the backlog at the same time.
 - **Stage 1 answers the risky questions on purpose:** plain HTTP, the permission prompts, recognizing the right boat, the web view's sign-in, Night, and alerts. Local Push on iOS can't be tried until Apple allows it, so stage 1 tries Android's route and iOS's notifications without it.
 

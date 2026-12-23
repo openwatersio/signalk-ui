@@ -1,0 +1,1210 @@
+{
+  "about": "How hard to try to reach someone about a notification. In levels, seconds is how long since its climb started, attention is how hard to try, and makesSound is whether it may make any sound at all, a chime included. In clock, each step is what is listed at a moment: now is this device's clock, boatTime is what the boat's clock says at that moment, the same as now when left out, and opens is how many times the connection has opened, 1 when left out. What is listed is empty when a connection opens. isSilenced and isAcknowledged are false when left out. Expected is when the climb of each one listed in the last step started, by this device's clock.",
+  "levels": [
+    {
+      "name": "shows an alert",
+      "level": "alert",
+      "hasSound": true,
+      "isSilenced": false,
+      "isAcknowledged": false,
+      "seconds": 0,
+      "expected": {
+        "attention": "shown",
+        "makesSound": true
+      }
+    },
+    {
+      "name": "never climbs from an alert by time alone",
+      "level": "alert",
+      "hasSound": true,
+      "isSilenced": false,
+      "isAcknowledged": false,
+      "seconds": 86400,
+      "expected": {
+        "attention": "shown",
+        "makesSound": true
+      }
+    },
+    {
+      "name": "shows a warning",
+      "level": "warn",
+      "hasSound": true,
+      "isSilenced": false,
+      "isAcknowledged": false,
+      "seconds": 0,
+      "expected": {
+        "attention": "shown",
+        "makesSound": true
+      }
+    },
+    {
+      "name": "still only shows a warning just before a minute",
+      "level": "warn",
+      "hasSound": true,
+      "isSilenced": false,
+      "isAcknowledged": false,
+      "seconds": 59,
+      "expected": {
+        "attention": "shown",
+        "makesSound": true
+      }
+    },
+    {
+      "name": "asks about a warning after a minute",
+      "level": "warn",
+      "hasSound": true,
+      "isSilenced": false,
+      "isAcknowledged": false,
+      "seconds": 60,
+      "expected": {
+        "attention": "asking",
+        "makesSound": true
+      }
+    },
+    {
+      "name": "still asks just before five minutes",
+      "level": "warn",
+      "hasSound": true,
+      "isSilenced": false,
+      "isAcknowledged": false,
+      "seconds": 299,
+      "expected": {
+        "attention": "asking",
+        "makesSound": true
+      }
+    },
+    {
+      "name": "sounds a warning after five minutes",
+      "level": "warn",
+      "hasSound": true,
+      "isSilenced": false,
+      "isAcknowledged": false,
+      "seconds": 300,
+      "expected": {
+        "attention": "sounding",
+        "makesSound": true
+      }
+    },
+    {
+      "name": "never climbs past sounding for a warning",
+      "level": "warn",
+      "hasSound": true,
+      "isSilenced": false,
+      "isAcknowledged": false,
+      "seconds": 86400,
+      "expected": {
+        "attention": "sounding",
+        "makesSound": true
+      }
+    },
+    {
+      "name": "sounds an alarm at once",
+      "level": "alarm",
+      "hasSound": true,
+      "isSilenced": false,
+      "isAcknowledged": false,
+      "seconds": 0,
+      "expected": {
+        "attention": "sounding",
+        "makesSound": true
+      }
+    },
+    {
+      "name": "still only sounds an alarm just before a minute",
+      "level": "alarm",
+      "hasSound": true,
+      "isSilenced": false,
+      "isAcknowledged": false,
+      "seconds": 59,
+      "expected": {
+        "attention": "sounding",
+        "makesSound": true
+      }
+    },
+    {
+      "name": "reaches out about an alarm after a minute",
+      "level": "alarm",
+      "hasSound": true,
+      "isSilenced": false,
+      "isAcknowledged": false,
+      "seconds": 60,
+      "expected": {
+        "attention": "reachingOut",
+        "makesSound": true
+      }
+    },
+    {
+      "name": "stays at reaching out",
+      "level": "alarm",
+      "hasSound": true,
+      "isSilenced": false,
+      "isAcknowledged": false,
+      "seconds": 86400,
+      "expected": {
+        "attention": "reachingOut",
+        "makesSound": true
+      }
+    },
+    {
+      "name": "reaches out about an emergency at once",
+      "level": "emergency",
+      "hasSound": true,
+      "isSilenced": false,
+      "isAcknowledged": false,
+      "seconds": 0,
+      "expected": {
+        "attention": "reachingOut",
+        "makesSound": true
+      }
+    },
+    {
+      "name": "starts at the first step when the time is before the start",
+      "level": "alarm",
+      "hasSound": true,
+      "isSilenced": false,
+      "isAcknowledged": false,
+      "seconds": -5,
+      "expected": {
+        "attention": "sounding",
+        "makesSound": true
+      }
+    },
+    {
+      "name": "only shows a warning that has no sound",
+      "level": "warn",
+      "hasSound": false,
+      "isSilenced": false,
+      "isAcknowledged": false,
+      "seconds": 600,
+      "expected": {
+        "attention": "shown",
+        "makesSound": false
+      }
+    },
+    {
+      "name": "only shows an alarm that has no sound",
+      "level": "alarm",
+      "hasSound": false,
+      "isSilenced": false,
+      "isAcknowledged": false,
+      "seconds": 600,
+      "expected": {
+        "attention": "shown",
+        "makesSound": false
+      }
+    },
+    {
+      "name": "only shows an emergency that has no sound",
+      "level": "emergency",
+      "hasSound": false,
+      "isSilenced": false,
+      "isAcknowledged": false,
+      "seconds": 600,
+      "expected": {
+        "attention": "shown",
+        "makesSound": false
+      }
+    },
+    {
+      "name": "shows one that was silenced, however long it lasts",
+      "level": "alarm",
+      "hasSound": false,
+      "isSilenced": true,
+      "isAcknowledged": false,
+      "seconds": 600,
+      "expected": {
+        "attention": "shown",
+        "makesSound": false
+      }
+    },
+    {
+      "name": "goes by the silence when the sound is still on",
+      "level": "warn",
+      "hasSound": true,
+      "isSilenced": true,
+      "isAcknowledged": false,
+      "seconds": 600,
+      "expected": {
+        "attention": "shown",
+        "makesSound": false
+      }
+    },
+    {
+      "name": "takes no notice of silence for an emergency",
+      "level": "emergency",
+      "hasSound": true,
+      "isSilenced": true,
+      "isAcknowledged": false,
+      "seconds": 0,
+      "expected": {
+        "attention": "reachingOut",
+        "makesSound": true
+      }
+    },
+    {
+      "name": "takes no notice of an instrument that took the sound off a silenced emergency",
+      "level": "emergency",
+      "hasSound": false,
+      "isSilenced": true,
+      "isAcknowledged": false,
+      "seconds": 0,
+      "expected": {
+        "attention": "reachingOut",
+        "makesSound": true
+      }
+    },
+    {
+      "name": "only lists an acknowledged alert",
+      "level": "alert",
+      "hasSound": false,
+      "isSilenced": false,
+      "isAcknowledged": true,
+      "seconds": 600,
+      "expected": {
+        "attention": "listed",
+        "makesSound": false
+      }
+    },
+    {
+      "name": "only lists an acknowledged warning",
+      "level": "warn",
+      "hasSound": false,
+      "isSilenced": false,
+      "isAcknowledged": true,
+      "seconds": 600,
+      "expected": {
+        "attention": "listed",
+        "makesSound": false
+      }
+    },
+    {
+      "name": "only lists an acknowledged alarm",
+      "level": "alarm",
+      "hasSound": false,
+      "isSilenced": false,
+      "isAcknowledged": true,
+      "seconds": 600,
+      "expected": {
+        "attention": "listed",
+        "makesSound": false
+      }
+    },
+    {
+      "name": "only lists an acknowledged emergency",
+      "level": "emergency",
+      "hasSound": false,
+      "isSilenced": false,
+      "isAcknowledged": true,
+      "seconds": 600,
+      "expected": {
+        "attention": "listed",
+        "makesSound": false
+      }
+    },
+    {
+      "name": "goes by the acknowledgment when the sound is still on",
+      "level": "alarm",
+      "hasSound": true,
+      "isSilenced": false,
+      "isAcknowledged": true,
+      "seconds": 600,
+      "expected": {
+        "attention": "listed",
+        "makesSound": false
+      }
+    },
+    {
+      "name": "lists one that was silenced and then acknowledged",
+      "level": "alarm",
+      "hasSound": false,
+      "isSilenced": true,
+      "isAcknowledged": true,
+      "seconds": 600,
+      "expected": {
+        "attention": "listed",
+        "makesSound": false
+      }
+    }
+  ],
+  "clock": [
+    {
+      "name": "starts when the value crossed its limit",
+      "steps": [
+        {
+          "now": "2026-12-22T04:10:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T04:00:00Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:00:00Z"
+      }
+    },
+    {
+      "name": "starts at the created time",
+      "steps": [
+        {
+          "now": "2026-12-22T04:10:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "emergency",
+              "source": "notificationsApi",
+              "createdAt": "2026-12-22T04:00:00Z",
+              "timestamp": "2026-12-22T04:05:00Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:00:00Z"
+      }
+    },
+    {
+      "name": "starts when first seen for a source that repeats itself",
+      "steps": [
+        {
+          "now": "2026-12-22T04:10:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "n2k.36",
+              "timestamp": "2026-12-22T04:09:59Z"
+            }
+          ]
+        },
+        {
+          "now": "2026-12-22T04:11:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "n2k.36",
+              "timestamp": "2026-12-22T04:10:59Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:10:00Z"
+      }
+    },
+    {
+      "name": "starts when first seen without a time",
+      "steps": [
+        {
+          "now": "2026-12-22T04:10:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "self.notificationhandler"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:10:00Z"
+      }
+    },
+    {
+      "name": "starts when first seen with a time that can’t be read",
+      "steps": [
+        {
+          "now": "2026-12-22T04:10:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "self.notificationhandler",
+              "timestamp": "soon"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:10:00Z"
+      }
+    },
+    {
+      "name": "never starts later than first seen",
+      "steps": [
+        {
+          "now": "2026-12-22T04:10:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T05:00:00Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:10:00Z"
+      }
+    },
+    {
+      "name": "allows for a boat’s clock that is behind",
+      "steps": [
+        {
+          "now": "2026-12-22T04:10:00Z",
+          "boatTime": "2026-12-22T01:10:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T01:05:00Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:05:00Z"
+      }
+    },
+    {
+      "name": "allows for a boat’s clock that is ahead",
+      "steps": [
+        {
+          "now": "2026-12-22T04:10:00Z",
+          "boatTime": "2026-12-22T09:10:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T09:05:00Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:05:00Z"
+      }
+    },
+    {
+      "name": "goes on when the value moves between two limits of the same level",
+      "steps": [
+        {
+          "now": "2026-12-22T04:00:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T04:00:00Z"
+            }
+          ]
+        },
+        {
+          "now": "2026-12-22T04:02:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T04:02:00Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:00:00Z"
+      }
+    },
+    {
+      "name": "starts again when the priority rises",
+      "steps": [
+        {
+          "now": "2026-12-22T04:00:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T04:00:00Z"
+            }
+          ]
+        },
+        {
+          "now": "2026-12-22T04:02:01Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "alarm",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T04:02:00Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:02:00Z"
+      }
+    },
+    {
+      "name": "starts again when the priority falls",
+      "steps": [
+        {
+          "now": "2026-12-22T04:00:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "alarm",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T04:00:00Z"
+            }
+          ]
+        },
+        {
+          "now": "2026-12-22T04:02:01Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T04:02:00Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:02:00Z"
+      }
+    },
+    {
+      "name": "starts again when seen to rise, whatever its created time",
+      "steps": [
+        {
+          "now": "2026-12-22T04:00:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "notificationsApi",
+              "createdAt": "2026-12-22T04:00:00Z"
+            }
+          ]
+        },
+        {
+          "now": "2026-12-22T04:02:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "alarm",
+              "source": "notificationsApi",
+              "createdAt": "2026-12-22T04:00:00Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:02:00Z"
+      }
+    },
+    {
+      "name": "goes on while it is answered",
+      "steps": [
+        {
+          "now": "2026-12-22T04:00:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "n2k.36"
+            }
+          ]
+        },
+        {
+          "now": "2026-12-22T04:01:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "n2k.36",
+              "isSilenced": true
+            }
+          ]
+        },
+        {
+          "now": "2026-12-22T04:02:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "n2k.36",
+              "isSilenced": true,
+              "isAcknowledged": true
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:00:00Z"
+      }
+    },
+    {
+      "name": "starts again when a restart forgets the answer",
+      "steps": [
+        {
+          "now": "2026-12-22T04:00:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "n2k.36"
+            }
+          ]
+        },
+        {
+          "now": "2026-12-22T04:01:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "n2k.36",
+              "isAcknowledged": true
+            }
+          ]
+        },
+        {
+          "now": "2026-12-22T04:20:00Z",
+          "opens": 2,
+          "notifications": []
+        },
+        {
+          "now": "2026-12-22T04:20:00Z",
+          "opens": 2,
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "n2k.36"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:20:00Z"
+      }
+    },
+    {
+      "name": "goes on for an emergency that says it is silenced",
+      "steps": [
+        {
+          "now": "2026-12-22T04:00:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "emergency",
+              "source": "n2k.36",
+              "isSilenced": true
+            }
+          ]
+        },
+        {
+          "now": "2026-12-22T04:01:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "emergency",
+              "source": "n2k.36"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:00:00Z"
+      }
+    },
+    {
+      "name": "goes on for a value that hovers at its limit",
+      "steps": [
+        {
+          "now": "2026-12-22T04:00:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T04:00:00Z"
+            }
+          ]
+        },
+        {
+          "now": "2026-12-22T04:00:30Z",
+          "notifications": []
+        },
+        {
+          "now": "2026-12-22T04:01:29Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T04:01:29Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:00:00Z"
+      }
+    },
+    {
+      "name": "goes on for an alarm that hovers too",
+      "steps": [
+        {
+          "now": "2026-12-22T04:00:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "alarm",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T04:00:00Z"
+            }
+          ]
+        },
+        {
+          "now": "2026-12-22T04:00:30Z",
+          "notifications": []
+        },
+        {
+          "now": "2026-12-22T04:00:50Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "alarm",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T04:00:50Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:00:00Z"
+      }
+    },
+    {
+      "name": "starts again when it comes back a minute after it ended",
+      "steps": [
+        {
+          "now": "2026-12-22T04:00:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "n2k.36"
+            }
+          ]
+        },
+        {
+          "now": "2026-12-22T04:00:30Z",
+          "notifications": []
+        },
+        {
+          "now": "2026-12-22T04:01:30Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "n2k.36"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:01:30Z"
+      }
+    },
+    {
+      "name": "starts again when it was answered, ended and came straight back",
+      "steps": [
+        {
+          "now": "2026-12-22T04:00:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "n2k.36"
+            }
+          ]
+        },
+        {
+          "now": "2026-12-22T04:00:20Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "n2k.36",
+              "isAcknowledged": true
+            }
+          ]
+        },
+        {
+          "now": "2026-12-22T04:00:30Z",
+          "notifications": []
+        },
+        {
+          "now": "2026-12-22T04:00:40Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "n2k.36"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:00:40Z"
+      }
+    },
+    {
+      "name": "goes on when the connection comes back",
+      "steps": [
+        {
+          "now": "2026-12-22T04:00:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "n2k.36"
+            }
+          ]
+        },
+        {
+          "now": "2026-12-22T04:03:00Z",
+          "opens": 2,
+          "notifications": []
+        },
+        {
+          "now": "2026-12-22T04:07:59Z",
+          "opens": 2,
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "n2k.36"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:00:00Z"
+      }
+    },
+    {
+      "name": "starts again five minutes after the connection came back",
+      "steps": [
+        {
+          "now": "2026-12-22T04:00:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "n2k.36"
+            }
+          ]
+        },
+        {
+          "now": "2026-12-22T04:03:00Z",
+          "opens": 2,
+          "notifications": []
+        },
+        {
+          "now": "2026-12-22T04:08:00Z",
+          "opens": 2,
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "n2k.36"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:08:00Z"
+      }
+    },
+    {
+      "name": "starts again when it rose while the connection was away",
+      "steps": [
+        {
+          "now": "2026-12-22T04:00:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T04:00:00Z"
+            }
+          ]
+        },
+        {
+          "now": "2026-12-22T04:03:00Z",
+          "opens": 2,
+          "notifications": []
+        },
+        {
+          "now": "2026-12-22T04:03:01Z",
+          "opens": 2,
+          "notifications": [
+            {
+              "key": "a",
+              "level": "alarm",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T04:02:00Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:02:00Z"
+      }
+    },
+    {
+      "name": "times each on its own",
+      "steps": [
+        {
+          "now": "2026-12-22T04:00:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "n2k.36"
+            }
+          ]
+        },
+        {
+          "now": "2026-12-22T04:01:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "n2k.36"
+            },
+            {
+              "key": "b",
+              "level": "alarm",
+              "source": "n2k.36"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:00:00Z",
+        "b": "2026-12-22T04:01:00Z"
+      }
+    },
+    {
+      "name": "starts again when it was raised again while the connection was away",
+      "steps": [
+        {
+          "now": "2026-12-22T04:00:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T04:00:00Z"
+            }
+          ]
+        },
+        {
+          "now": "2026-12-22T04:03:00Z",
+          "opens": 2,
+          "notifications": []
+        },
+        {
+          "now": "2026-12-22T04:03:01Z",
+          "opens": 2,
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T04:02:30Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:02:30Z"
+      }
+    },
+    {
+      "name": "goes on through a dropped connection after moving between two limits of the same level",
+      "steps": [
+        {
+          "now": "2026-12-22T04:00:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T04:00:00Z"
+            }
+          ]
+        },
+        {
+          "now": "2026-12-22T04:02:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T04:02:00Z"
+            }
+          ]
+        },
+        {
+          "now": "2026-12-22T04:04:00Z",
+          "opens": 2,
+          "notifications": []
+        },
+        {
+          "now": "2026-12-22T04:04:01Z",
+          "opens": 2,
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T04:02:00Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:00:00Z"
+      }
+    },
+    {
+      "name": "goes on through a dropped connection when the boat’s clock has been set",
+      "steps": [
+        {
+          "now": "2026-12-22T04:00:00Z",
+          "boatTime": "2026-12-22T01:00:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T01:00:00Z"
+            }
+          ]
+        },
+        {
+          "now": "2026-12-22T04:04:00Z",
+          "opens": 2,
+          "notifications": []
+        },
+        {
+          "now": "2026-12-22T04:04:01Z",
+          "opens": 2,
+          "boatTime": "2026-12-22T00:30:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T01:00:00Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:00:00Z"
+      }
+    },
+    {
+      "name": "isn’t kept longer by a connection that keeps dropping",
+      "steps": [
+        {
+          "now": "2026-12-22T04:00:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "n2k.36"
+            }
+          ]
+        },
+        {
+          "now": "2026-12-22T04:03:00Z",
+          "opens": 2,
+          "notifications": []
+        },
+        {
+          "now": "2026-12-22T04:07:00Z",
+          "opens": 3,
+          "notifications": []
+        },
+        {
+          "now": "2026-12-22T04:08:00Z",
+          "opens": 3,
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "n2k.36"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:08:00Z"
+      }
+    },
+    {
+      "name": "starts when first seen with a time that has no zone",
+      "steps": [
+        {
+          "now": "2026-12-22T04:10:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T01:00:00"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:10:00Z"
+      }
+    },
+    {
+      "name": "starts when first seen with a time that is only a number",
+      "steps": [
+        {
+          "now": "2026-12-22T04:10:00Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "emergency",
+              "source": "notificationsApi",
+              "createdAt": "1"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:10:00Z"
+      }
+    }
+  ]
+}
