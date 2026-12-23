@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from '../fixtures'
 
 // Every test signs in as the same admin, so whatever this changes goes back for the rest.
 test.afterEach(async ({ page }) => {

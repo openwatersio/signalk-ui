@@ -1,6 +1,6 @@
-import { test as base, type BrowserContext } from '@playwright/test'
+import { test as base, type BrowserContext } from './server'
 
-export * from '@playwright/test'
+export * from './server'
 
 // The smallest JPEG there is.
 const JPEG = Buffer.from(
@@ -12,7 +12,7 @@ const JPEG = Buffer.from(
 export const stubPhotos = (context: BrowserContext) =>
   context.route('**/signalk-ui/backgrounds/*.jpg', (route) => route.fulfill({ contentType: 'image/jpeg', body: JPEG }))
 
-/** Playwright's `test`, with the background photos answered for in every page it opens. */
+/** `test` on the worker's own server, with the background photos answered for in every page it opens. */
 export const test = base.extend<{ photos: void }>({
   photos: [
     async ({ context }, use) => {
