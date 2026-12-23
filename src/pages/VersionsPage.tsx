@@ -42,7 +42,7 @@ function Versions({ addon: e }: { addon: Addon }) {
   const installed = e.installed?.version
   if (versions.isPending) return <Loading />
   if (versions.isSuccess && !versions.data.all.length)
-    return <Message title="No versions to choose from">npm has none of {e.name} that its author still offers.</Message>
+    return <Message title="No versions to choose from">The author of {e.name} doesn’t offer any.</Message>
   if (versions.isError)
     return (
       <Message
@@ -53,7 +53,7 @@ function Versions({ addon: e }: { addon: Addon }) {
           </Button>
         }
       >
-        The list comes from npm, which needs the internet.
+        This needs the internet.
       </Message>
     )
   const { recent, all, newest, tags } = versions.data

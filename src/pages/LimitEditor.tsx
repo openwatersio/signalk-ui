@@ -112,7 +112,7 @@ function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: Ret
             {(id) => <Input id={id} value={zone.message} onChange={(event) => set({ message: event.target.value })} />}
           </Field>
           {canWait && (
-            <Field label="Delay (seconds)" hint="How long the value is in the range first.">
+            <Field label="Delay (seconds)" hint="How long the value must stay in the range before it alerts.">
               {(id) => (
                 <Input
                   id={id}

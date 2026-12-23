@@ -31,8 +31,8 @@ export function ChecksPage() {
             <p className="max-w-prose px-1 text-muted-foreground">
               {isTested(checks) || detail.pluginCi ? (
                 <>
-                  The {registry} tries every add-on automatically. This is what it found for {addon.name}. It says
-                  whether the add-on works, not whether it suits your boat.
+                  What the {registry} found when it tried {addon.name}. It says whether the add-on works, not whether it
+                  suits your boat.
                 </>
               ) : (
                 <>

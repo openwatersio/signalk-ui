@@ -36,7 +36,7 @@ export function BackupsPage() {
   const [withAddons, setWithAddons] = useState(false)
   return (
     <Page title="Backups" back="/settings">
-      <Section title="Back up" description="Keep it somewhere other than this computer.">
+      <Section title="Back up" description="Keep it somewhere other than the computer Signal K runs on.">
         <Card>
           <Row
             title="Include add-ons"
@@ -143,7 +143,7 @@ function Restore() {
         ) : (
           <div className="flex flex-col gap-3 @xl:flex-row @xl:items-center @xl:gap-4">
             <p className="flex-1 text-sm text-muted-foreground">
-              Choose a backup file. Its name starts with “signalk-” and ends with “.backup”.
+              A backup’s name starts with “signalk-” and ends with “.backup”.
             </p>
             <Button variant="secondary" disabled={check.isPending} onClick={() => input.current?.click()}>
               {check.isPending ? <Spinner className="text-current" /> : <Upload />} Choose a backup

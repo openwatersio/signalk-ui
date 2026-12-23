@@ -3,7 +3,9 @@ import userEvent from '@testing-library/user-event'
 import type { RJSFSchema } from '@rjsf/utils'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { expect, it, vi } from 'vitest'
+import { connectionSchema, explainErrors as explainConnection } from './connections'
 import { startingConfiguration } from './defaults'
+import { explainErrors as explainUser, newUserSchema } from './security'
 import SettingsForm from './SettingsForm'
 
 function show(
@@ -90,6 +92,17 @@ it('doesn’t name a new item after what it starts with', async () => {
   const { user } = show({ properties: { antennas: { type: 'array', title: 'Antennas', items } } }, {})
   await user.click(screen.getByRole('button', { name: 'Add to Antennas' }))
   expect(screen.getByRole('button', { name: 'Item 1' })).toBeTruthy()
+})
+
+it.each([
+  [newUserSchema, explainUser, { userId: 'a/b', password: 'x', type: 'admin' }, /without slashes/],
+  [connectionSchema([]), explainConnection, { id: 'my gps', type: 'SignalK' }, /without spaces or dots/]
+])('says what a name can’t have in words, not as a rule', async (form, transformErrors, entered, says) => {
+  const { onSave, user } = show(form, entered, { transformErrors, saveLabel: 'Save' })
+  await user.click(save())
+  expect(onSave).not.toHaveBeenCalled()
+  expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toContainEqual(expect.stringMatching(says))
+  expect(screen.queryByText(/pattern/)).toBeNull()
 })
 
 it('doesn’t name an item after a password', async () => {

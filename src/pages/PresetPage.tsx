@@ -130,7 +130,7 @@ export function PresetPage() {
         onClose={() => setIsDeleting(false)}
       >
         {boat === id
-          ? `The boat uses it, so the boat goes back to ${nameOf(DEFAULT_PRESET, list)}. Anyone who chose it goes back to the default too.`
+          ? `It’s the default, so ${nameOf(DEFAULT_PRESET, list)} becomes the default. Anyone who chose it goes back to the default too.`
           : 'Anyone who chose it goes back to the default.'}
       </Confirm>
     </Page>

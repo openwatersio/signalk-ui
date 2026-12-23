@@ -100,7 +100,7 @@ test('edits a built-in preset as a new one, and changes the copy in place', asyn
   // Deleting the default puts the boat back on Nautical (Metric).
   await page.getByRole('button', { name: 'More' }).click()
   await page.getByRole('menuitem', { name: 'Delete preset' }).click()
-  await expect(page.getByRole('alertdialog')).toContainText('The boat uses it')
+  await expect(page.getByRole('alertdialog')).toContainText('It’s the default')
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
   await expect(defaults).toContainText('Nautical (Metric)')
   await expect(page.getByRole('link', { name: /^Feet below/ })).toHaveCount(0)

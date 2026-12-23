@@ -13,13 +13,9 @@ export function HistoryPage() {
   const canChoose = useCanChooseHistory()
   return (
     <Page title="History" back="/settings">
-      <p className="max-w-prose px-1 pb-5 text-muted-foreground">
-        Apps that show trends and past trips ask Signal K what happened. An add-on keeps that history and answers.
-      </p>
+      <p className="max-w-prose px-1 pb-5 text-muted-foreground">Which add-on to use for trends and past trips.</p>
       {!canChoose ? (
-        <Message title="Needs a newer Signal K">
-          This version of Signal K doesn’t say which add-ons keep history. Update Signal K to choose one here.
-        </Message>
+        <Message title="Needs a newer Signal K">Update Signal K to choose which add-on to use.</Message>
       ) : !isKnown ? (
         <Loading />
       ) : !providers.length ? (
@@ -28,7 +24,7 @@ export function HistoryPage() {
           action={<ButtonLink to="/addons/add?q=history">Find an add-on</ButtonLink>}
         >
           {missing?.isInstalled
-            ? 'It answers again when it’s turned on. No other add-on here keeps history.'
+            ? 'Turn it on to get history back. No other installed add-on keeps history.'
             : 'Add an add-on that keeps history, and turn it on.'}
         </Message>
       ) : (
@@ -36,8 +32,8 @@ export function HistoryPage() {
           {missing && (
             <Card className="mb-5 px-4 py-3.5">
               {missing.isInstalled
-                ? `${missing.name} isn’t running, so ${inUse?.name} is answering for now. ${missing.name} takes over again when it’s turned on.`
-                : `The add-on chosen to answer isn’t installed, so ${inUse?.name} is answering for now. Choose one to keep.`}
+                ? `${missing.name} isn’t running, so ${inUse?.name} is in use for now. ${missing.name} takes over when it’s turned on.`
+                : `The chosen add-on isn’t installed, so ${inUse?.name} is in use for now. Choose one to keep.`}
             </Card>
           )}
           <Card>

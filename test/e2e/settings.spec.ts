@@ -498,14 +498,14 @@ test('chooses which add-on answers for history, and says when the chosen one is 
   })
   await page.goto('#/settings')
   await page.getByRole('link', { name: /^History/ }).click()
-  await expect(page.getByText(/isn’t running, so two is answering for now/)).toBeVisible()
+  await expect(page.getByText(/isn’t running, so two is in use for now/)).toBeVisible()
   await page.getByRole('link', { name: /^Notifications, \d waiting/ }).click()
   await page.getByRole('link', { name: /isn’t keeping history/ }).click()
 
   // One that was uninstalled can't be turned back on, so nothing waits on it.
   configuredId = 'gone'
   await page.reload()
-  await expect(page.getByText('The add-on chosen to answer isn’t installed, so two is answering for now')).toBeVisible()
+  await expect(page.getByText('The chosen add-on isn’t installed, so two is in use for now')).toBeVisible()
   await expect(page.getByRole('link', { name: /isn’t keeping history/ })).toBeHidden()
 
   await page.getByRole('combobox', { name: 'History provider' }).click()

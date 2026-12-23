@@ -414,13 +414,13 @@ test('says what kind of add-on it is, and links to its package', async ({ page }
     'href',
     'https://www.npmjs.com/package/signalk-detailed'
   )
-  await expect(page.getByText(/what the server last saved/)).toBeHidden()
+  await expect(page.getByText(/These details were saved/)).toBeHidden()
   await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('says when the details are ones the server saved earlier', async ({ page }) => {
   await detailed(page, { fromCache: true, storeAvailable: false, fetchedAt: Date.UTC(2026, 0, 2, 12) })
-  await expect(page.getByText(/what the server last saved on January 2, 2026/)).toBeVisible()
+  await expect(page.getByText(/These details were saved on January 2, 2026/)).toBeVisible()
   await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
@@ -531,7 +531,7 @@ test('waits for the catalog before saying an add-on can’t be found', async ({ 
   release()
   await expect(page.getByText('It didn’t start with its default settings')).toBeVisible()
   // Saved details say so here too, not only on About.
-  await expect(page.getByText(/what the server last saved on January 2, 2026/)).toBeVisible()
+  await expect(page.getByText(/These details were saved on January 2, 2026/)).toBeVisible()
   await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 

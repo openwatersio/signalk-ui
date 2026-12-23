@@ -156,21 +156,21 @@ export function settingsGroups({ isSecure, canChooseHistory, security, server }:
         {
           to: '/settings/priority',
           title: 'Source priority',
-          line: 'Which of several devices to use first',
+          line: 'Which source to prefer',
           keywords: 'order switching delay wait several report same fallback',
           schema: server?.courseApi && singleSchema(COURSE_API_ONLY)
         },
         {
           to: '/settings/timeouts',
           title: 'Data timeouts',
-          line: 'When old values and other boats are cleared',
-          keywords: 'stale old forget',
+          line: 'When old data is cleared',
+          keywords: 'stale old forget boats',
           schema: timeoutsSchema
         },
         {
           to: '/settings/units',
           title: 'Units',
-          line: 'The default units, and the presets to choose from',
+          line: 'The default, and the presets',
           keywords: 'presets import export metric imperial nautical knots feet meters fahrenheit celsius'
         },
         ...(canChooseHistory
@@ -178,7 +178,7 @@ export function settingsGroups({ isSecure, canChooseHistory, security, server }:
               {
                 to: '/settings/history',
                 title: 'History',
-                line: 'Which add-on past data comes from',
+                line: 'Which add-on to use for past data',
                 keywords: 'trends trips'
               }
             ]

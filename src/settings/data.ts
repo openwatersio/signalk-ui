@@ -28,12 +28,12 @@ export const timeoutsSchema: RJSFSchema = {
     },
     otherBoats: {
       type: 'object',
-      title: 'Other boats',
+      title: 'Other vessels',
       properties: {
         pruneContextsMinutes: {
           type: 'integer',
           title: 'Timeout (minutes)',
-          description: 'Clears boats and other targets that haven’t been heard from for this long.',
+          description: 'Clears vessels that haven’t been heard from for this long.',
           minimum: 1
         }
       }

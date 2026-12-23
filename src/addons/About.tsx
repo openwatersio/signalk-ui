@@ -124,9 +124,11 @@ export function SavedNotice({ detail }: { detail?: StoreDetail }) {
   if (!detail?.fromCache || detail.storeAvailable !== false) return null
   return (
     <p className="mt-6 px-1 text-muted-foreground">
-      The add-on store can’t be reached, so this is what the server last saved
-      {detail.fetchedAt ? ` on ${new Date(detail.fetchedAt).toLocaleDateString(undefined, { dateStyle: 'long' })}` : ''}
-      . It may be out of date.
+      The add-on store can’t be reached. These details were saved{' '}
+      {detail.fetchedAt
+        ? `on ${new Date(detail.fetchedAt).toLocaleDateString(undefined, { dateStyle: 'long' })}`
+        : 'earlier'}{' '}
+      and may be out of date.
     </p>
   )
 }

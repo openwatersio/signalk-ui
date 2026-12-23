@@ -23,9 +23,7 @@ const timeouts = { schema: () => timeoutsSchema, toForm: timeoutsToForm, toServe
 
 export const TimeoutsPage = () => (
   <Page title="Data timeouts" back="/settings">
-    <p className="mb-4 px-1 text-muted-foreground">
-      How long a value counts as current after it stops arriving. Changes take effect when Signal K restarts.
-    </p>
+    <p className="mb-4 px-1 text-muted-foreground">Changes take effect when Signal K restarts.</p>
     <ServerSettingsForm form={timeouts} name="Data timeouts" />
   </Page>
 )
@@ -35,10 +33,7 @@ export function PriorityPage() {
   const groups = useQuery(queries.sourceGroups)
   return (
     <Page title="Source priority" back="/settings">
-      <p className="mb-6 px-1 text-muted-foreground">
-        When more than one device reports the same thing, such as the position, Signal K uses the first one in the list
-        that is working.
-      </p>
+      <p className="mb-6 px-1 text-muted-foreground">Which source to prefer when several report the same data.</p>
       <Loaded query={priorities} what="the priorities">
         {(saved) => (
           <Loaded query={groups} what="the sources">
@@ -113,9 +108,7 @@ function Priority({ saved, found }: { saved: Priorities; found: SourceGroup[] })
           ))}
         </div>
       ) : (
-        <Message title="Nothing to choose between">
-          Each thing is reported by only one device. When two report the same, they show up here.
-        </Message>
+        <Message title="Nothing to choose between">Data shows up here when more than one source reports it.</Message>
       )}
       <Section title="Switching">
         <Card>

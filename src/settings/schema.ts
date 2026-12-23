@@ -1,4 +1,4 @@
-import { getUiOptions, type RJSFSchema, type UiSchema } from '@rjsf/utils'
+import { getUiOptions, type ErrorTransformer, type RJSFSchema, type UiSchema } from '@rjsf/utils'
 
 const asSchema = (s: unknown) => (s && typeof s === 'object' ? (s as RJSFSchema) : {})
 const typeOf = (schema: RJSFSchema) =>
@@ -77,3 +77,12 @@ export function hasErrors(errors: unknown): boolean {
   if (Array.isArray(errors)) return errors.length > 0
   return !!errors && typeof errors === 'object' && Object.values(errors).some(hasErrors)
 }
+
+/** Says in words what a setting's pattern asks for, by the setting's property, such as ".mmsi". */
+export const explainPatterns =
+  (messages: Record<string, string>): ErrorTransformer =>
+  (errors) =>
+    errors.map((error) => {
+      const message = error.name === 'pattern' && messages[error.property ?? '']
+      return message ? { ...error, message } : error
+    })

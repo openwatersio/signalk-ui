@@ -1,5 +1,6 @@
 import type { RJSFSchema } from '@rjsf/utils'
 import type { Device, Permission, SecurityConfig, User } from '@/server/types'
+import { explainPatterns } from './schema'
 
 export const PERMISSIONS: { value: Permission; title: string; line: string }[] = [
   { value: 'admin', title: 'Admin', line: 'Can change everything, including settings and add-ons' },
@@ -35,6 +36,8 @@ const expirations = (current?: string) =>
   ).map((e) => ({ ...e, title: e.const === 'NEVER' ? 'Never expires' : `Expires ${e.title.toLowerCase()}` }))
 
 /* Users */
+
+export const explainErrors = explainPatterns({ '.userId': 'Use a name other than “new”, without slashes' })
 
 export const newUserSchema: RJSFSchema = {
   type: 'object',

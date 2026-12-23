@@ -28,6 +28,9 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 - **Names are what a person would say.** "Apparent wind speed", not "Wind › Speed apparent". A name is built from how the data is organized only when the result reads as speech.
 - **Names come from rules, not lists.** A name or abbreviation for every value is made by a rule that also covers values nobody has seen yet. A list is kept only for what a rule can't produce, such as the abbreviations sailors already know.
 - **Short forms are used where the full one doesn't fit, and nowhere else.** An abbreviation saves room. Where there is room, the whole word is clearer.
+- **A description says what the reader is choosing or what will happen, and says it first.** "Which source to prefer when several report the same data", not how Signal K goes through a list. How it works inside is left out, unless someone needs it to act.
+- **Text never repeats what is next to it.** A line under a title, label or button adds something, or isn't there.
+- **Places are named from where the reader is.** "This" and "here" mean the phone or tablet they hold. The server's machine is "the computer Signal K runs on".
 - **Text does not break at random.** A label stays on one line, or breaks where a reader would pause. Where it can't fit, it gets a shorter form before it is cut off.
 
 ### Naming actions and things

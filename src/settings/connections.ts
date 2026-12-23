@@ -1,5 +1,6 @@
 import type { RJSFSchema } from '@rjsf/utils'
 import type { Connection } from '@/server/types'
+import { explainPatterns } from './schema'
 
 type Field =
   'device' | 'baudrate' | 'host' | 'port' | 'interface' | 'selfHandling' | 'selfsignedcert' | 'gpio' | 'gpioInvert'
@@ -29,7 +30,7 @@ const KINDS: Record<string, { title: string; kinds: Record<string, Kind> }> = {
       'w2k-1-n2k-ascii-canboatjs': { title: 'Actisense W2K-1, N2K ASCII', fields: ['host', 'port'] },
       'w2k-1-n2k-actisense-canboatjs': { title: 'Actisense W2K-1, Actisense format', fields: ['host', 'port'] },
       'canbus-canboatjs': {
-        title: 'CAN bus on this computer (SocketCAN)',
+        title: 'CAN bus on Signal K’s computer (SocketCAN)',
         fields: ['interface'],
         defaults: { interface: 'can0' }
       }
@@ -118,6 +119,7 @@ function withCurrent(choices: { const: string; title: string }[], value: unknown
 
 /** Dots would split its data's source, and "new" is the address of the page that adds one. */
 const ID_PATTERN = '^(?!new$)[^.\\s]+$'
+export const explainErrors = explainPatterns({ '.id': 'Use a name other than “new”, without spaces or dots' })
 
 /**
  * One form for every type: choosing a type, then how it connects, brings up the fields that need. A current setting this
@@ -150,7 +152,7 @@ export function connectionSchema(ports: string[], current?: Connection): RJSFSch
       id: {
         type: 'string',
         title: 'Name',
-        description: 'Shown as the start of its data’s source.',
+        description: 'No spaces or dots. Its sources’ names start with it.',
         // One made elsewhere keeps its name.
         ...((!current || new RegExp(ID_PATTERN).test(current.id)) && { pattern: ID_PATTERN })
       },
@@ -199,7 +201,11 @@ export function connectionSchema(ports: string[], current?: Connection): RJSFSch
             properties: {
               type: { const: 'FileStream' },
               dataType: { type: 'string', title: 'Format', default: 'NMEA0183', oneOf: FILE_TYPES },
-              filename: { type: 'string', title: 'File', description: 'Its full path on this computer.' }
+              filename: {
+                type: 'string',
+                title: 'File',
+                description: 'Its full path on the computer Signal K runs on.'
+              }
             },
             required: ['dataType', 'filename']
           }
