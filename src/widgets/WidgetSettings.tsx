@@ -53,11 +53,15 @@ export function WidgetSettings({ item, ...props }: WidgetSettingsProps) {
   )
 }
 
-/** Whether a level or dial has a value and no range to draw it against, and so draws nothing. */
+/**
+ * Whether a level or dial has a value and no range to draw it against, and so draws nothing. A value the boat hasn't
+ * reported yet isn't counted: its own range comes with it, and until then nobody can tell.
+ */
 const lacksRange = (item: WidgetItem, context: Context) =>
-  Object.entries(typeOf(item.widget)?.slots ?? {}).some(
-    ([name, slot]) => slot.scaled && !!choiceOf(item, name) && !slotData(choiceOf(item, name), context).scale
-  )
+  Object.entries(typeOf(item.widget)?.slots ?? {}).some(([name, slot]) => {
+    const choice = choiceOf(item, name)
+    return slot.scaled && !!choice && context.byPath.has(choice.path) && !slotData(choice, context).scale
+  })
 
 function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSettingsProps & { item: WidgetItem }) {
   const [draft, setDraft] = useState(item)
@@ -66,15 +70,19 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
   const [hasProblem, setHasProblem] = useState(false)
   // Kept apart from the name itself, which is empty between choosing to write one and writing it.
   const [isCustom, setIsCustom] = useState(() => optionsOf(item).label !== undefined)
-  // Open from the start when something there is already set, so a choice made earlier isn't hidden, and when the
-  // widget has no range to draw against. It then stays as it is until asked to change: closing by itself as the
-  // range became valid would take the field away in the middle of typing it.
-  const [isAdvanced, setIsAdvanced] = useState(
+  // What the Advanced button last asked for. Until it is touched, Advanced is open when it has had a reason to be.
+  const [asked, setAsked] = useState<boolean>()
+  // A reason is something already set there, so a choice made earlier isn't hidden, or a widget with no range to
+  // draw against. Once there has been one it is kept: closing as the range became valid would take the field away
+  // in the middle of typing it. The range is looked at on every draw, since a value's own can arrive after the form.
+  const [hadReason, setHadReason] = useState(
     () =>
-      lacksRange(item, context) ||
       Object.values(optionsOf(item)).some((value) => value !== undefined) ||
       Object.keys(typeOf(item.widget)?.slots ?? {}).some((name) => Object.keys(choiceOf(item, name) ?? {}).length > 1)
   )
+  const needsRange = lacksRange(draft, context)
+  if (needsRange && !hadReason) setHadReason(true)
+  const isAdvanced = asked ?? (hadReason || needsRange)
   const type = typeOf(draft.widget)
   if (!type)
     return (
@@ -100,7 +108,8 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
           // What is saved for the other slots stays as it is, whatever it holds.
           const next = { ...draft, paths: { ...draft.paths, [choosing]: { path } } }
           setDraft(next)
-          if (lacksRange(next, context)) setIsAdvanced(true)
+          // A new value with nothing to draw against opens Advanced again, even after it was closed.
+          if (lacksRange(next, context)) setAsked(undefined)
           setChoosing(undefined)
         }}
       />
@@ -179,7 +188,7 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
         <button
           type="button"
           aria-expanded={isAdvanced}
-          onClick={() => setIsAdvanced(!isAdvanced)}
+          onClick={() => setAsked(!isAdvanced)}
           className="mt-4 flex min-h-11 w-full items-center justify-between rounded-lg px-1 text-[17px] font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           Advanced
@@ -374,6 +383,7 @@ function SlotFields({ part, slot, choice, context, onChoose, onChange, onProblem
           display={displayOf(item, choice, context.definitions)}
           fallback={slotData({ path: choice.path }, context).scale}
           symbol={displayOf(item, choice, context.definitions)?.symbol ?? item.meta?.units}
+          stored={item.meta?.units}
           onChange={(scale) => set({ scale })}
           onProblem={onProblem}
         />
@@ -394,6 +404,8 @@ interface RangeProps {
   /** The range it has when nothing is typed. */
   fallback?: { lower: number; upper: number }
   symbol?: string
+  /** The unit the value is stored in. */
+  stored?: string
   onChange: (scale?: { lower: number; upper: number }) => void
   /** Whether what is typed can't be saved as it stands. */
   onProblem: (isWrong: boolean) => void
@@ -402,7 +414,7 @@ interface RangeProps {
 const tidy = (value: number) => String(Number(value.toPrecision(6)))
 
 /** The range a bar or gauge covers, typed in the unit it is shown in and kept in the unit it is stored in. */
-function Range({ choice, display, fallback, symbol, onChange, onProblem }: RangeProps) {
+function Range({ choice, display, fallback, symbol, stored, onChange, onProblem }: RangeProps) {
   const canConvert = !!display?.formula && !!display.inverseFormula
   const toShown = (value: number) => (canConvert ? (convert(value, display.formula!) ?? value) : value)
   const toStored = (value: number) => (canConvert ? (convert(value, display.inverseFormula!) ?? value) : value)
@@ -427,7 +439,8 @@ function Range({ choice, display, fallback, symbol, onChange, onProblem }: Range
   const isPartial = !isEmpty(text) && !rangeOf(text)
   // What was typed goes with the fields, so a problem in it can't outlast them and leave Save off for no reason.
   useEffect(() => () => onProblem(false), [onProblem])
-  const unit = canConvert ? symbol : undefined
+  // The numbers are typed in the shown unit where they can be turned back, and in the stored one where they can't.
+  const unit = canConvert || !display?.formula ? symbol : stored
   return (
     <div role="group" aria-label="Range">
       <div className="flex min-h-14 items-center gap-3 py-2 pr-2 pl-4">
