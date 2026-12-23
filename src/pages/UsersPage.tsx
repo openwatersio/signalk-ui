@@ -8,7 +8,7 @@ import { Card, Row } from '@/components/Card'
 import { Confirm } from '@/components/Confirm'
 import { Loaded, Loading, Message } from '@/components/Message'
 import { Page } from '@/components/Page'
-import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { queries, useAddUser, useDeleteUser, useLogin, useUpdateUser } from '@/server/queries'
 import type { Permission } from '@/server/types'
 import { SAVED } from '@/settings/saved'
@@ -121,12 +121,9 @@ export function UserPage() {
       back="/settings/users"
       menu={
         user && (
-          <>
-            <DropdownMenuItem variant="destructive" disabled={!!keep} onClick={() => setIsRemoving(true)}>
-              <Trash2 /> Remove user
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-          </>
+          <DropdownMenuItem variant="destructive" disabled={!!keep} onClick={() => setIsRemoving(true)}>
+            <Trash2 /> Remove user
+          </DropdownMenuItem>
         )
       }
     >

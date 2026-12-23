@@ -54,6 +54,7 @@ export function fromSource(items: Iterable<Item>, ref: string): Item[] {
       timestamp: reading.timestamp,
       heardAt: reading.heardAt,
       timedOut: reading.timedOut,
+      lastTimestamp: reading.lastTimestamp,
       values
     })
   }

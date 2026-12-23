@@ -179,7 +179,7 @@ test('an edit isn’t lost to Escape or to leaving the page', async ({ page }) =
   await expect(page.getByRole('button', { name: 'Done' })).toBeVisible()
 
   // Signing out isn't a change of page, and asks too.
-  await page.getByRole('button', { name: 'Account and appearance' }).click()
+  await page.getByRole('button', { name: 'Account' }).click()
   await page.getByRole('menuitem', { name: 'Sign out' }).click()
   await page.getByRole('button', { name: 'Keep editing' }).click()
   await expect(page.getByRole('button', { name: 'Done' })).toBeVisible()

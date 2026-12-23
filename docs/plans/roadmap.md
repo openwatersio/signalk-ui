@@ -90,7 +90,7 @@ The [parity table](../research/01-admin-ui.md#parity), row by row, with every "m
 - **The list of other vessels drops one an hour after it last arrived in the browser.** The server doesn't say when it lets go of a vessel, so one can stay listed a while after that, or go early on a server set to keep them longer. Opening Data again brings back what the server still has.
 - **The server shows up as an add-on** in the installed list.
 - **A user or connection named "new"** can't be opened, because `new` is the address for adding one.
-- **The More menu's Restart** doesn't first check that the server can restart itself.
+- **The account menu's Restart** doesn't first check that the server can restart itself, or wait for add-ons that are still installing.
 - **Units stick for other apps on older servers.** This UI's request for the boat's data sets off a server bug that pins display units in REST responses. Data takes units from the live connection, so it isn't affected. See [server-issues.md](../server-issues.md#display-units-stick-in-the-rest-tree).
 - **The boat's unit preset is saved as a whole file**, so two admins saving at the same moment can lose one change. See [server-issues.md](../server-issues.md#the-boats-unit-preset-can-only-be-saved-as-a-whole-file).
 

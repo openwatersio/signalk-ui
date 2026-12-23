@@ -1,0 +1,115 @@
+package io.openwaters.signalk.alerts
+
+import android.app.KeyguardManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.core.content.getSystemService
+import androidx.lifecycle.lifecycleScope
+import io.openwaters.signalk.MainActivity
+import io.openwaters.signalk.R
+import io.openwaters.signalk.SignalKApp
+import io.openwaters.signalk.SignalKTheme
+import io.openwaters.signalk.core.Look
+import io.openwaters.signalk.server.Session
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+/** An emergency over the lock screen. It shows what is wrong and nothing else of the boat, since anyone can see it. */
+class AlarmActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        // Android can bring the screen back without what it was about, after the app was updated.
+        val tag = intent.getStringExtra(TAG) ?: return finish()
+        val session = (application as SignalKApp).servers.all.value.find { it.id == intent.getStringExtra(SERVER) }
+        if (session != null) lifecycleScope.launch {
+            session.state.first { state -> state.notifications.ordered.none { !it.isAcknowledged && AlertService.tagOf(session, it) == tag } }
+            finish()
+        }
+        setContent {
+            // Whoever it wakes at night should still be able to see outside.
+            SignalKTheme(Look.NIGHT) {
+                Surface(Modifier.fillMaxSize()) {
+                    Column(
+                        Modifier.safeDrawingPadding().padding(horizontal = 32.dp, vertical = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        // Only the words scroll, so what stops the sound is always in reach.
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            Column(
+                                Modifier.verticalScroll(rememberScrollState()),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(16.dp),
+                            ) {
+                                Icon(painterResource(R.drawable.ic_emergency), null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.error)
+                                Text(intent.getStringExtra(TITLE).orEmpty(), style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
+                                Text(intent.getStringExtra(TEXT).orEmpty(), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+                            }
+                        }
+                        Button(::open, Modifier.fillMaxWidth()) { Text("Open") }
+                        TextButton(::quiet, Modifier.fillMaxWidth()) { Text("Stop the sound here") }
+                    }
+                }
+            }
+        }
+    }
+
+    /** Another emergency takes the place of the one it shows. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        recreate()
+    }
+
+    private fun open() {
+        quiet()
+        startActivity(MainActivity.notificationsOf(this, intent.getStringExtra(SERVER).orEmpty()))
+        getSystemService<KeyguardManager>()?.requestDismissKeyguard(this, null)
+    }
+
+    /** Only this phone goes quiet. The boat's alarm goes on until someone answers it. */
+    private fun quiet() {
+        startService(AlertService.stopping(this, intent.getStringExtra(TAG).orEmpty()))
+        finish()
+    }
+
+    companion object {
+        private const val TAG = "tag"
+        private const val SERVER = "server"
+        private const val TITLE = "title"
+        private const val TEXT = "text"
+
+        fun over(context: Context, tag: String, session: Session?, title: String, text: String): PendingIntent = PendingIntent.getActivity(
+            context, tag.hashCode(),
+            Intent(context, AlarmActivity::class.java).putExtra(TAG, tag).putExtra(SERVER, session?.id).putExtra(TITLE, title).putExtra(TEXT, text),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    }
+}

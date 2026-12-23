@@ -66,7 +66,7 @@ export function parseFormula(formula: string): Node | null {
     }
     if (/^[\d.]/.test(token)) return { kind: 'number', value: Number(token) }
     if (token === 'value') return { kind: 'value' }
-    if (token in FUNCTIONS && peek() === '(') {
+    if (Object.hasOwn(FUNCTIONS, token) && peek() === '(') {
       take()
       const arg = sum()
       if (take() !== ')') throw new Error('Missing )')
@@ -118,12 +118,19 @@ export function convert(value: number, formula: string): number | undefined {
 
 const DURATION = /^formatDuration(\w+)\(\s*value\s*\)$/
 
-/** Seconds as the server's duration formats show them. */
-export function formatDuration(seconds: number, style: string): string {
+const LONGEST_DURATION = 1e12
+
+/** Seconds as the server's duration formats show them, or nothing when there are too many to be a duration. */
+export function formatDuration(seconds: number, style: string): string | undefined {
+  if (!(Math.abs(seconds) < LONGEST_DURATION)) return undefined
   const sign = seconds < 0 ? '-' : ''
   let rest = Math.abs(seconds)
-  const ms = Math.round((rest % 1) * 1000)
+  let ms = Math.round((rest % 1) * 1000)
   rest = Math.floor(rest)
+  if (ms === 1000 && style.endsWith('Millis')) {
+    rest += 1
+    ms = 0
+  }
   const d = Math.floor(rest / 86400)
   const h = Math.floor((rest % 86400) / 3600)
   const m = Math.floor((rest % 3600) / 60)
@@ -163,8 +170,10 @@ export function numberParts(
   siUnits?: string,
   decimals?: number
 ): { text: string; unit?: string } {
-  const duration = display?.formula?.match(DURATION)
-  if (duration) return { text: formatDuration(value, duration[1]!) }
+  const style = display?.formula?.match(DURATION)?.[1]
+  // A duration too long to tell is shown as the number it is.
+  const duration = style && formatDuration(value, style)
+  if (duration) return { text: duration }
   const converted = display?.formula ? convert(value, display.formula) : undefined
   if (converted !== undefined)
     return {

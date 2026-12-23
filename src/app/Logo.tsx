@@ -1,4 +1,4 @@
-/** The Signal K logo, with or without its name. Its colors change with the theme, so it shows on a dark page and stays red at night; they are in styles/theme.css. */
+/** The Signal K logo, with or without its name. Its colors change with the theme, so it shows on a dark page and stays red at night; they are in design/tokens.json. */
 export function Logo({ name = false, className }: { name?: boolean; className?: string }) {
   return (
     <svg
