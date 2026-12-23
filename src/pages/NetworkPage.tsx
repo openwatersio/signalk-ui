@@ -4,9 +4,7 @@ import { ServerSettingsForm } from '@/settings/ServerSettingsForm'
 
 export const NetworkPage = () => (
   <Page title="Network" back="/settings">
-    <p className="mb-4 px-1 text-muted-foreground">
-      How devices and apps reach Signal K. Changes take effect when it restarts.
-    </p>
+    <p className="mb-4 px-1 text-muted-foreground">Changes take effect when Signal K restarts.</p>
     <ServerSettingsForm form={network} name="Network settings" />
   </Page>
 )

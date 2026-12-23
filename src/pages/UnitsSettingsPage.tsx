@@ -128,7 +128,7 @@ function Import() {
         onConfirm={() => replacing && store(replacing.id, replacing.preset)}
         onClose={() => setReplacing(undefined)}
       >
-        A preset with this name is already here. Anyone who uses it will see the units from the file.
+        Anyone who uses it will see the units from the file.
       </Confirm>
     </Section>
   )

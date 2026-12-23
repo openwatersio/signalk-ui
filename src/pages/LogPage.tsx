@@ -54,7 +54,7 @@ function Recording({ plugin }: { plugin: NonNullable<NonNullable<Addon['installe
   return (
     <>
       <Row
-        title="Record more detail"
+        title="Debug logging"
         line="Useful when reporting a problem"
         htmlFor="debug"
         end={

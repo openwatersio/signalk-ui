@@ -60,7 +60,7 @@ test('adds, changes and removes an alarm limit, one at a time', async ({ page })
   const value = page.getByRole('region', { name: 'Value', exact: true })
   const limits = value.locator('section', { has: page.getByRole('heading', { name: 'Alarm limits' }) })
 
-  await limits.getByRole('link', { name: 'Add a limit' }).click()
+  await limits.getByRole('link', { name: 'Add alarm limit' }).click()
   await value.getByLabel('To').fill('3')
   await value.getByLabel('Message').fill('Shallow water')
   await value.getByRole('checkbox', { name: 'Sound' }).click()
@@ -68,7 +68,7 @@ test('adds, changes and removes an alarm limit, one at a time', async ({ page })
   await expect(page.getByText('Added', { exact: true })).toBeVisible()
   await expect(page).not.toHaveURL(/limit/)
   // Adding is always the last row.
-  await expect(limits.getByRole('link').last()).toHaveText(/Add a limit/)
+  await expect(limits.getByRole('link').last()).toHaveText(/Add alarm limit/)
   const shallow = limits.getByRole('link', { name: /Shallow water/ })
   await expect(shallow).toContainText(/– 3\.0 m/)
 
@@ -81,7 +81,7 @@ test('adds, changes and removes an alarm limit, one at a time', async ({ page })
   await expect(limits.getByRole('link', { name: /Very shallow/ })).toBeVisible()
 
   await limits.getByRole('link', { name: /Very shallow/ }).click()
-  await page.getByRole('button', { name: 'Remove this limit' }).click()
+  await page.getByRole('button', { name: 'Remove alarm limit' }).click()
   await expect(page.getByText('Removed', { exact: true })).toBeVisible()
   await expect(limits.getByRole('link')).toHaveCount(1)
 })
@@ -105,7 +105,7 @@ test('changes a value’s name, and goes back to the default', async ({ page }) 
 
 test('shows what one source sends, and names it in Settings', async ({ page }) => {
   await page.goto('#/data/navigation')
-  await page.getByRole('button', { name: 'Show data from one source' }).click()
+  await page.getByRole('button', { name: 'Filter by source' }).click()
   // Connections come first, and each opens a list of its devices. Everything else is behind Other sources.
   await expect(page.getByRole('button', { name: 'Other sources' })).toBeVisible()
   await page.getByRole('button', { name: 'nmea0183-sample-data', exact: true }).click()
@@ -117,7 +117,7 @@ test('shows what one source sends, and names it in Settings', async ({ page }) =
   // A search narrows it further, and removing the source keeps the search.
   await page.getByLabel('Search the boat’s data').fill('ground')
   await expect(page.getByRole('link', { name: /^Speed through water/ })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Stop showing only Instruments' }).click()
+  await page.getByRole('button', { name: 'Remove filter: Instruments' }).click()
   await expect(page).toHaveURL(/#\/data\/navigation\?q=ground$/)
   // Backspace at the start of the search picks the source, and again removes it.
   await page.goto('#/data/navigation?source=nmea0183-sample-data.II')
@@ -127,7 +127,7 @@ test('shows what one source sends, and names it in Settings', async ({ page }) =
   await search.press('Backspace')
   await expect(page).toHaveURL(/#\/data\/navigation$/)
   // A connection's whole list is one choice too, so the GPS's position comes back.
-  await page.getByRole('button', { name: 'Show data from one source' }).click()
+  await page.getByRole('button', { name: 'Filter by source' }).click()
   await page.getByRole('button', { name: 'nmea0183-sample-data', exact: true }).click()
   await page.getByRole('button', { name: 'All', exact: true }).click()
   await expect(page).toHaveURL(/#\/data\/navigation\?source=nmea0183-sample-data$/)

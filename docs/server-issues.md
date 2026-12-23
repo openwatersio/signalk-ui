@@ -128,6 +128,22 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **In this UI:** Server features says so before turning Web apps off, and warns that neither UI will open when Plugins is off too.
 - **Status:** not reported upstream.
 
+## Restoring a backup doesn't install add-ons
+
+- **Where:** `src/modules.ts`, `restoreModules`, called at the end of `POST /skServer/restore`.
+- **What happens:** the last step of a restore, "Installing Plugins", runs `npm --save --ignore-scripts remove` with no package name. npm refuses, and the server says the restore is complete whatever npm answered. A backup made without `includePlugins` puts the list of add-ons back but not the add-ons.
+- **Evidence:** read in 2.38.2. The same command, run by hand with npm 11 in a folder whose `package.json` lists a package that isn't installed, fails with "Must provide a package name to remove" and installs nothing. Not tried through a restore on a clean server.
+- **In this UI:** Backups says that including add-ons saves reinstalling them.
+- **Status:** not reported upstream.
+
+## Source priority isn't restored
+
+- **Where:** `src/serverroutes.ts`, `safeFiles` in `listSafeRestoreFiles`. It lists the files a restore may put back, and `priorities.json` isn't among them.
+- **What happens:** the file is in the backup, but the server leaves it out of what it offers to restore, so a restored server keeps its own source order.
+- **Evidence:** read in 2.38.2.
+- **In this UI:** Backups offers only what the server lists. It has a name ready for the file.
+- **Status:** not reported upstream.
+
 ## Application data keeps only objects
 
 - **Where:** `POST /signalk/v1/applicationData/<scope>/<app>/<version>/<path>`.

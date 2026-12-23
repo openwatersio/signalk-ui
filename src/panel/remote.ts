@@ -37,7 +37,7 @@ async function loadContainer(packageName: string, url: string, source: string): 
     document.head.append(script)
   })
   const container = (window as unknown as Record<string, Container | undefined>)[packageName.replace(/[-@/]/g, '_')]
-  if (!container) throw new Error(`${url} didn't provide a settings screen.`)
+  if (!container) throw new Error(`${url} didn’t provide a settings screen.`)
   return container
 }
 

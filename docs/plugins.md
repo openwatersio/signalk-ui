@@ -29,7 +29,7 @@ Three screens do what no declared form could, and each is a tool more than a set
 - **What the host gives:** the add-on's page shows the status and version of what it runs, and updates it, the way it does for the add-on itself.
 - **Where it stands:** not designed.
 
-## Asking for access
+## Requesting access
 
 - **What plugins build today:** 4 packages need a token or a permission from the server, and each builds its own way to request one and have the signed-in admin approve it.
 - **Why it's the host's job:** granting access is a security decision, and it should look the same and be reviewed in the same place every time.

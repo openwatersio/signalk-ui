@@ -1,5 +1,6 @@
 import type { RJSFSchema } from '@rjsf/utils'
 import type { Connection } from '@/server/types'
+import { explainPatterns } from './schema'
 
 type Field =
   'device' | 'baudrate' | 'host' | 'port' | 'interface' | 'selfHandling' | 'selfsignedcert' | 'gpio' | 'gpioInvert'
@@ -29,7 +30,7 @@ const KINDS: Record<string, { title: string; kinds: Record<string, Kind> }> = {
       'w2k-1-n2k-ascii-canboatjs': { title: 'Actisense W2K-1, N2K ASCII', fields: ['host', 'port'] },
       'w2k-1-n2k-actisense-canboatjs': { title: 'Actisense W2K-1, Actisense format', fields: ['host', 'port'] },
       'canbus-canboatjs': {
-        title: 'CAN bus on this computer (SocketCAN)',
+        title: 'CAN bus on Signal K’s computer (SocketCAN)',
         fields: ['interface'],
         defaults: { interface: 'can0' }
       }
@@ -83,8 +84,8 @@ export const typeTitle = (c: Pick<Connection, 'type' | 'options'>) => {
 }
 
 const SELF_HANDLING = [
-  { const: 'useRemoteSelf', title: 'Is this boat' },
-  { const: 'noSelf', title: 'Is another boat' }
+  { const: 'useRemoteSelf', title: 'Same as this boat' },
+  { const: 'noSelf', title: 'Another boat' }
 ]
 
 const fieldSchemas = (ports: string[], current?: Connection): Record<Field, RJSFSchema> => ({
@@ -94,15 +95,16 @@ const fieldSchemas = (ports: string[], current?: Connection): Record<Field, RJSF
     ...(ports.length && { examples: ports }),
     description: 'Such as /dev/ttyUSB0. Names under /dev/serial/by-id stay the same after a restart.'
   },
-  baudrate: { type: 'integer', title: 'Speed (baud)' },
+  baudrate: { type: 'integer', title: 'Baud rate' },
   host: { type: 'string', title: 'Address', description: 'Its IP address or name on the network.' },
   port: { type: 'integer', title: 'Network port', minimum: 1, maximum: 65535 },
   interface: { type: 'string', title: 'Interface', description: 'Such as can0.' },
   selfHandling: {
     type: 'string',
-    title: 'The other server’s boat',
+    title: 'Remote boat',
+    description: 'The boat the other Signal K server is on.',
     default: 'useRemoteSelf',
-    oneOf: withCurrent(SELF_HANDLING, current?.options?.selfHandling, { manualSelf: 'Is set by hand' })
+    oneOf: withCurrent(SELF_HANDLING, current?.options?.selfHandling, { manualSelf: 'Set by hand' })
   },
   selfsignedcert: { type: 'boolean', title: 'Accept a self-signed certificate' },
   gpio: { type: 'string', title: 'GPIO pin', description: 'Such as GPIO4.' },
@@ -117,6 +119,7 @@ function withCurrent(choices: { const: string; title: string }[], value: unknown
 
 /** Dots would split its data's source, and "new" is the address of the page that adds one. */
 const ID_PATTERN = '^(?!new$)[^.\\s]+$'
+export const explainErrors = explainPatterns({ '.id': 'Use a name other than “new”, without spaces or dots' })
 
 /**
  * One form for every type: choosing a type, then how it connects, brings up the fields that need. A current setting this
@@ -149,15 +152,15 @@ export function connectionSchema(ports: string[], current?: Connection): RJSFSch
       id: {
         type: 'string',
         title: 'Name',
-        description: 'Shown as the start of its data’s source.',
+        description: 'No spaces or dots. Its sources’ names start with it.',
         // One made elsewhere keeps its name.
         ...((!current || new RegExp(ID_PATTERN).test(current.id)) && { pattern: ID_PATTERN })
       },
-      enabled: { type: 'boolean', title: 'On', default: true },
+      enabled: { type: 'boolean', title: 'Turned on', default: true },
       logging: {
         type: 'boolean',
-        title: 'Record its data',
-        description: 'In the data logs, under Server.',
+        title: 'Keep a data log',
+        description: 'Records what it receives, in Settings › Data logs.',
         default: false
       },
       type: { type: 'string', title: 'Type', oneOf: types }
@@ -170,7 +173,7 @@ export function connectionSchema(ports: string[], current?: Connection): RJSFSch
               type: { const: value },
               kind: {
                 type: 'string',
-                title: 'Connects through',
+                title: 'Connection method',
                 oneOf: Object.entries(t.kinds).map(([k, kind]) => ({ const: k, title: kind.title }))
               }
             },
@@ -197,8 +200,12 @@ export function connectionSchema(ports: string[], current?: Connection): RJSFSch
           {
             properties: {
               type: { const: 'FileStream' },
-              dataType: { type: 'string', title: 'What’s in it', default: 'NMEA0183', oneOf: FILE_TYPES },
-              filename: { type: 'string', title: 'File', description: 'Its full path on this computer.' }
+              dataType: { type: 'string', title: 'Format', default: 'NMEA0183', oneOf: FILE_TYPES },
+              filename: {
+                type: 'string',
+                title: 'File',
+                description: 'Its full path on the computer Signal K runs on.'
+              }
             },
             required: ['dataType', 'filename']
           }

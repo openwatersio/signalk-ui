@@ -35,14 +35,14 @@ export const network: ServerForm = {
         ssl: on('Use HTTPS', 'Needs a certificate in the settings folder.'),
         sslport: { type: 'integer', title: 'HTTPS port', minimum: 1, maximum: 65535 }
       }),
-      mdns: on('Let devices find Signal K', 'Announces it on the network, so apps can find it by themselves.'),
+      mdns: on('Network discovery', 'Announces Signal K on the network, so apps and devices can find it.'),
       advanced: {
         type: 'object',
         title: 'Advanced',
         properties: {
           wsCompression: on('Compress live data', 'Uses less of a slow connection, and more of the computer.'),
           ...(isSwitch(options.trustProxy) && {
-            trustProxy: on('Behind a proxy', 'Trust the addresses a reverse proxy reports.')
+            trustProxy: on('Trust a reverse proxy', 'Uses the addresses it reports. Only for a server behind one.')
           })
         }
       }
@@ -80,7 +80,7 @@ export const dataLogs: ServerForm = {
   schema: ({ logCountToKeep }) => ({
     type: 'object',
     properties: {
-      enablePluginLogging: on('Let add-ons keep data logs', 'Each add-on’s log page turns its own on.'),
+      enablePluginLogging: on('Allow add-ons to keep data logs', 'Each add-on’s log page turns its own on.'),
       loggingDirectory: {
         type: 'string',
         title: 'Folder',
@@ -134,7 +134,7 @@ const FEATURES: { name: string; title: string; features: Record<string, Feature>
     features: {
       appstore: {
         title: 'Add-on store',
-        loss: 'Add-ons can’t be found, installed, updated or removed, and Signal K can’t be updated.'
+        loss: 'Add-ons can’t be found, installed, updated or uninstalled, and Signal K can’t be updated.'
       },
       plugins: { title: 'Plugins', loss: 'Every plugin stops, including the one this interface runs on.' },
       wasm: { title: 'WebAssembly plugins' },
@@ -225,7 +225,7 @@ export function lossesFrom({ interfaces = {} }: ServerSettings, form: Form) {
 export const ACCESS_LOGGING = {
   name: 'accessLogging',
   title: 'Log each request',
-  line: 'From every page and app that uses Signal K'
+  line: 'From every page and app'
 }
 export const COURSE_API_ONLY = {
   name: 'apiOnly',

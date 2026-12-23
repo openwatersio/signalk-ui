@@ -8,7 +8,7 @@ Our own names, short lines and categories override the catalog's for the add-ons
 
 ## The pages
 
-Pages use the full width of the window. Lists go from one column on a phone to six on a very wide screen, and the page for one add-on puts its details beside the screenshots when there's room.
+Pages for finding add-ons use the full width of the window. Lists go from one column on a phone to six on a very wide screen, and the page for one add-on puts its details beside the screenshots when there's room. An installed add-on's own page is settings, so it is one column of rows like the rest of them, with the switch, status and links first.
 
 **First page.** Search, then four things:
 

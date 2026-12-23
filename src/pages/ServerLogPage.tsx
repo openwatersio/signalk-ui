@@ -38,7 +38,7 @@ export function ServerLogPage() {
       <Card>
         <Row
           to="/settings/server-log/detail"
-          title="Record more detail"
+          title="Debug logging"
           line={
             count ? `For ${count} ${count === 1 ? 'part' : 'parts'} of Signal K` : 'Useful when reporting a problem'
           }
@@ -76,10 +76,10 @@ export function DebugPage() {
   const enabled = enabledKeys(debug?.debugEnabled)
   const failed = (problem: Error) => toast.error('Couldn’t change it', { description: problem.message })
   return (
-    <Page title="Record more detail" back="/settings/server-log">
+    <Page title="Debug logging" back="/settings/server-log">
       <Card>
         <Row
-          title="Keep recording after a restart"
+          title="Keep logging after a restart"
           htmlFor="remember"
           end={
             <Switch
@@ -94,7 +94,7 @@ export function DebugPage() {
       <div className="mt-6 mb-4">
         <SearchField label="Search" value={find} onChange={setFind} />
       </div>
-      <Loaded query={keys} what="what can be recorded">
+      <Loaded query={keys} what="the parts of Signal K">
         {(list) => {
           // Ones turned on by hand may not be known to the server yet.
           const all = [...new Set([...enabled, ...list])].filter((k) => k.toLowerCase().includes(find.toLowerCase()))

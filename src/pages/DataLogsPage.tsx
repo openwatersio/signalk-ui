@@ -15,7 +15,7 @@ export function DataLogsPage() {
     <Page title="Data logs" back="/settings">
       <ServerSettingsForm form={dataLogs} name="Data log settings" />
       <Section
-        title="Recordings"
+        title="Files"
         action={
           files.data?.length ? (
             <ButtonLink href="/skServer/ziplogs" download variant="secondary" size="sm">
@@ -40,6 +40,7 @@ export function DataLogsPage() {
                           href={`/skServer/logfiles/${encodeURIComponent(name)}`}
                           download
                           aria-label={`Download ${name}`}
+                          title="Download"
                           className="rounded-full p-2 text-primary hover:bg-muted"
                         >
                           <Download className="size-5" />
@@ -49,7 +50,9 @@ export function DataLogsPage() {
                   ))}
               </Card>
             ) : (
-              <Message title="No data logs">Turn on logging for a connection to record what it receives.</Message>
+              <Message title="No data logs">
+                Turn on “Keep a data log” for a connection or an add-on to record one.
+              </Message>
             )
           }
         </Loaded>
