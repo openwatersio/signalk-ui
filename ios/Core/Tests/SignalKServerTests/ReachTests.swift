@@ -13,27 +13,6 @@ enum Live {
     static let nowhere = "http://127.0.0.1:9"
 }
 
-@Suite struct SavedServerTests {
-    @Test func reachesAHostOneWay() {
-        var server = SavedServer(
-            name: "Boat", arrival: Arrival(address: "https://signalk.local:3443", vessel: "vessels.a"), certificate: "abc")
-        server.signedInAt = ["https://signalk.local:3443"]
-        server.add("https://boat.example.com")
-        #expect(server.addresses == ["https://boat.example.com", "https://signalk.local:3443"])
-        let isDowngraded = server.add("http://signalk.local:3000")
-        #expect(!isDowngraded)
-        #expect(server.addresses.count == 2 && server.certificates.count == 1 && server.signedInAt.count == 1)
-
-        server.add("http://192.168.1.10")
-        server.signedInAt.insert("http://192.168.1.10")
-        server.asked = AskedAccess(address: "http://192.168.1.10", href: "/", device: "Phone")
-        let isUpgraded = server.add("https://192.168.1.10")
-        #expect(isUpgraded)
-        #expect(!server.addresses.contains("http://192.168.1.10") && server.asked == nil)
-        #expect(server.signedInAt == ["https://signalk.local:3443"])
-    }
-}
-
 @Suite(.enabled(if: Live.addresses.count == 2)) struct ReachTests {
     @Test func namesTheBoatBeforeSigningIn() async throws {
         let arrival = try await reach([Live.nowhere, Live.addresses[0]])
@@ -62,11 +41,11 @@ enum Live {
         await #expect(throws: ReachError.changedCertificate(try #require(certificate), address: address)) {
             try await reach([address], certificates: [address: String(repeating: "0", count: 64)])
         }
-        // Plain HTTP answers too, and isn't taken instead.
+        // Plain HTTP answers too. It isn't taken instead, or before one that is vouched for.
         await #expect(throws: ReachError.changedCertificate(try #require(certificate), address: address)) {
             try await reach([Live.addresses[0], address], certificates: [address: String(repeating: "0", count: 64)])
         }
-        #expect(try await reach([Live.addresses[0], address], certificates: [address: fingerprint]).address == Live.addresses[0])
+        #expect(try await reach([Live.addresses[0], address], certificates: [address: fingerprint]).address == address)
     }
 
     @Test func saysWhenNothingAnswers() async {

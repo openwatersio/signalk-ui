@@ -13,8 +13,8 @@ final class Alerts: NSObject {
     /// The device's owner has turned them off in Settings.
     private(set) var isRefused = false
     @ObservationIgnored weak var servers: Servers?
-    /// How urgent each one was when it was last told, so it's told again only when it gets worse.
-    @ObservationIgnored private var told: [String: UrgentLevel] = [:]
+    /// How loud each one is now, so it's told again only when it gets louder.
+    @ObservationIgnored private var told: [String: Loudness] = [:]
 
     private static let boat = "boat"
     private var center: UNUserNotificationCenter { .current() }
@@ -57,18 +57,23 @@ final class Alerts: NSObject {
             for id in over { told[id] = nil }
         }
         for one in raised {
-            if let level = told[one.id], level >= one.level { continue }
-            told[one.id] = one.level
-            post(id: one.id, title: one.title, boat: one.boat, server: one.server, level: one.level)
+            let last = told.updateValue(one.loudness, forKey: one.id)
+            if let last, last >= one.loudness { continue }
+            post(id: one.id, title: one.title, boat: one.boat, server: one.server, level: one.level, loudness: one.loudness)
         }
     }
 
-    private func post(id: String, title: String, boat: String?, server: UUID?, level: UrgentLevel, after delay: Double? = nil) {
+    private func post(id: String, title: String, boat: String?, server: UUID?, level: UrgentLevel, loudness: Loudness, after delay: Double? = nil) {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = [level.name, boat].compactMap(\.self).joined(separator: " · ")
-        content.interruptionLevel = level >= .alarm ? .timeSensitive : level == .warn ? .active : .passive
-        content.sound = level >= .warn ? .default : nil
+        content.interruptionLevel =
+            switch loudness {
+            case .listed: .passive
+            case .shown: .active
+            case .sounding, .reachingOut: .timeSensitive
+            }
+        content.sound = loudness == .listed ? nil : .default
         if let server {
             content.threadIdentifier = server.uuidString
             content.userInfo = [Self.boat: server.uuidString]
@@ -78,7 +83,14 @@ final class Alerts: NSObject {
     }
 
     /// One that arrives by itself in a while, so there is time to lock the device.
-    func test() { post(id: "test", title: "Test alarm", boat: nil, server: servers?.openID, level: .alarm, after: 10) }
+    func test() { post(id: "test", title: "Test alarm", boat: nil, server: servers?.openID, level: .alarm, loudness: .sounding, after: 10) }
+
+    /// The rungs of the ladder in docs/specs/notifications.md.
+    enum Loudness: Int, Comparable {
+        case listed, shown, sounding, reachingOut
+
+        static func < (a: Loudness, b: Loudness) -> Bool { a.rawValue < b.rawValue }
+    }
 
     struct Raised: Equatable {
         let id: String
@@ -86,6 +98,20 @@ final class Alerts: NSObject {
         let boat: String?
         let server: UUID
         let level: UrgentLevel
+        let loudness: Loudness
+    }
+}
+
+extension BoatNotification {
+    /// One that someone silenced, or that an admin gave no sound, is only listed.
+    fileprivate var loudness: Alerts.Loudness {
+        if isSilenced || !hasSound { return .listed }
+        return switch level {
+        case .alert: .listed
+        case .warn: .shown
+        case .alarm: .sounding
+        case .emergency: .reachingOut
+        }
     }
 }
 
@@ -122,7 +148,7 @@ struct Alerting: ViewModifier {
             session.notifications.filter { !$0.isAcknowledged }.map {
                 Alerts.Raised(
                     id: "\(session.id) \($0.id)", title: $0.title, boat: servers.sessions.count > 1 ? session.server.name : nil,
-                    server: session.id, level: $0.level)
+                    server: session.id, level: $0.level, loudness: $0.loudness)
             }
         }
     }

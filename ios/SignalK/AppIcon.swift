@@ -33,7 +33,7 @@ struct AppIcon: View {
         .accessibilityHidden(true)
         .task(id: "\(app.icon ?? "") \(session.link == nil)") {
             guard image == nil, let icon = app.icon, let link = session.link else { return }
-            image = await AppIcons.image(icon, from: link)
+            image = await AppIcons.image(icon, of: session.id, from: link)
         }
     }
 }
@@ -42,8 +42,9 @@ struct AppIcon: View {
 enum AppIcons {
     private static let drawn = NSCache<NSString, UIImage>()
 
-    static func image(_ path: String, from link: Connection) async -> UIImage? {
-        let key = "\(link.address)\(path)" as NSString
+    static func image(_ path: String, of server: UUID, from link: Connection) async -> UIImage? {
+        // Two boats can have one address, on networks of their own.
+        let key = "\(server) \(path)" as NSString
         if let image = drawn.object(forKey: key) { return image }
         guard let path = path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
             let data = try? await link.data(path)
@@ -77,6 +78,8 @@ private final class VectorDrawing: NSObject, WKNavigationDelegate {
                 <img style="width:100vw;height:100vh;object-fit:cover" src="data:image/svg+xml;base64,\(data.base64EncodedString())">
                 """, baseURL: nil)
         }
+        // The view doesn't keep its delegate.
+        withExtendedLifetime(drawing) {}
         return try? await view.takeSnapshot(configuration: nil)
     }
 

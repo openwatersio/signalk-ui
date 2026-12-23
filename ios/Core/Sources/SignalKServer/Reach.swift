@@ -2,13 +2,6 @@
 import Foundation
 import SignalKCore
 
-/// An address where Signal K answered, and the boat it belongs to.
-public struct Arrival: Sendable, Equatable {
-    public let address: String
-    /// The boat's own ID, such as vessels.urn:mrn:signalk:uuid:…
-    public let vessel: String
-}
-
 public enum ReachError: Error, Sendable, Equatable {
     /// Nothing answered, or what did isn't Signal K.
     case unreachable
@@ -27,14 +20,16 @@ public enum ReachError: Error, Sendable, Equatable {
 /// Many boats use the same address, so one boat's sign-in could go to another. A server names its boat in the first
 /// message of the live connection, even to someone it won't let in, so that is read before any token is sent.
 ///
-/// An address with a remembered certificate is always heard first. If its certificate has changed, no plain HTTP address
-/// is used in its place, or someone could get around the certificate by blocking it.
+/// Where a certificate is remembered, https is heard first and is the better address. If a certificate has changed, no
+/// plain HTTP address is used in its place.
 ///
 /// - Parameters:
 ///   - addresses: The ones to try, best first. All are tried at once.
 ///   - vessel: The boat to look for, or nothing to take the first that answers.
 ///   - certificates: The fingerprints remembered, by address.
 public func reach(_ addresses: [String], vessel: String? = nil, certificates: [String: String] = [:]) async throws(ReachError) -> Arrival {
+    let isVouched = addresses.contains { certificates[$0] != nil }
+    let addresses = isVouched ? addresses.filter { $0.hasPrefix("https:") } + addresses.filter { !$0.hasPrefix("https:") } : addresses
     var results: [Int: Result<Arrival, ReachError>] = [:]
     let vouched = addresses.indices.filter { certificates[addresses[$0]] != nil }
     func isAllowed(_ arrival: Arrival) -> Bool {

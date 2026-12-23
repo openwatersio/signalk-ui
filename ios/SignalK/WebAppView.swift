@@ -7,6 +7,7 @@ import WebKit
 struct WebAppView: View {
     let app: WebApp
     @Environment(Session.self) private var session
+    @Environment(Servers.self) private var servers
     @Environment(\.isNight) private var isNight
     @Environment(\.openURL) private var openURL
     @State private var page = WebAppPage()
@@ -25,6 +26,12 @@ struct WebAppView: View {
                 if page.isLoading { ProgressView() }
             }
         }
+        // The menu is hidden here, and with it every other sign of an alarm.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let alarm = servers.alarm {
+                AlarmLine(session: alarm.session, notification: alarm.notification).padding(.vertical, 12).background(.bar)
+            }
+        }
         .navigationTitle(app.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(.hidden, for: .tabBar)
@@ -34,7 +41,7 @@ struct WebAppView: View {
             }
         }
         // The sign-in goes to the page only while the right boat is known to be at its address.
-        .task(id: "\(session.link?.address ?? "") \(session.token ?? "")") {
+        .task(id: "\(session.isConfirmed) \(session.link?.address ?? "") \(session.token ?? "")") {
             page.openElsewhere = { openURL($0) }
             await page.follow(session, app: app)
         }
@@ -69,16 +76,23 @@ final class WebAppPage: NSObject {
     @ObservationIgnored private var start: URL?
     /// Who the page was opened as. It holds what that person could see, so it never outlasts them.
     @ObservationIgnored private var token: String?
+    /// The page has been without its sign-in, and may have connected again as nobody.
+    @ObservationIgnored private var wasWithheld = false
 
     /// The name the server's own sign-in uses for its cookie.
     private static let cookie = "JAUTHENTICATION"
 
     func follow(_ session: Session, app: WebApp) async {
+        // While the same network only drops the connection, the page keeps its sign-in and connects again by itself.
+        if session.isConfirmed, session.link == nil { return }
         let store = WKWebsiteDataStore(forIdentifier: session.id)
         for cookie in await store.httpCookieStore.allCookies() where cookie.name == Self.cookie {
             await store.httpCookieStore.deleteCookie(cookie)
         }
-        guard let link = session.link, let url = URL(string: link.address + app.open), let host = url.host() else { return }
+        guard let link = session.link, let url = URL(string: link.address + app.open), let host = url.host() else {
+            wasWithheld = token != nil
+            return
+        }
         if let token = session.token {
             var properties: [HTTPCookiePropertyKey: Any] = [
                 .name: Self.cookie, .value: token, .domain: host, .path: "/", .sameSitePolicy: HTTPCookieStringPolicy.sameSiteStrict,
@@ -92,7 +106,11 @@ final class WebAppPage: NSObject {
         self.link = link
         if view != nil, token != session.token { close() }
         token = session.token
-        guard view == nil || hasMoved else { return }
+        defer { wasWithheld = false }
+        if view != nil, !hasMoved {
+            if wasWithheld { reload() }
+            return
+        }
         if view == nil {
             let configuration = WKWebViewConfiguration()
             configuration.websiteDataStore = store
@@ -110,12 +128,24 @@ final class WebAppPage: NSObject {
         view?.load(URLRequest(url: url))
     }
 
-    /// Takes out what the last person's web apps had fetched, and every cookie, since an app can keep a sign-in of its
-    /// own. Settings an app saved stay, as in a browser.
-    static func forgetSignIn(_ server: UUID) async {
-        let store = WKWebsiteDataStore(forIdentifier: server)
+    /// Takes out what the last person's web apps had fetched, and every cookie.
+    ///
+    /// - Parameter andSettings: Whether what an app saved for itself goes too. Some keep a sign-in of their own there, so it
+    ///   does when someone signs out. A sign-in that ran out leaves it, as a browser would.
+    static func forgetSignIn(_ server: UUID, andSettings: Bool) async {
         let settings: Set = [WKWebsiteDataTypeLocalStorage, WKWebsiteDataTypeIndexedDBDatabases]
-        await store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes().subtracting(settings), modifiedSince: .distantPast)
+        var types = WKWebsiteDataStore.allWebsiteDataTypes()
+        if !andSettings { types.subtract(settings) }
+        await WKWebsiteDataStore(forIdentifier: server).removeData(ofTypes: types, modifiedSince: .distantPast)
+    }
+
+    /// Removes what is left of servers that are gone.
+    static func keepOnly(_ servers: [UUID]) async {
+        // WebKit crashes when this is the first thing it is asked, in iOS 27.3. Making a store starts it.
+        _ = WKWebsiteDataStore.nonPersistent()
+        for id in await WKWebsiteDataStore.allDataStoreIdentifiers where !servers.contains(id) {
+            try? await WKWebsiteDataStore.remove(forIdentifier: id)
+        }
     }
 
     private func close() {

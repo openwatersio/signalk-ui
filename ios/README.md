@@ -3,7 +3,7 @@
 The iPhone and iPad app, in SwiftUI. The [plan](../docs/native/PLAN.md) says what gets built and when, and the [design system](../docs/native/design-system.md) says how the web UI's design becomes native.
 
 - `SignalK/` is the app. Files added to it join the build on their own.
-- `Core/` is a Swift package with no interface. `SignalKCore` holds the rules the web UI and both apps share. `SignalKServer` finds, trusts, signs in to and listens to servers, and needs Apple's networking, so it is empty on Linux.
+- `Core/` is a Swift package with no interface. `SignalKCore` holds the rules the web UI and both apps share. `SignalKServer` finds, trusts, signs in to and listens to servers, and needs Apple's networking, so on Linux only what it saves is built and tested.
 - `SignalKUITests/` drives the app against real servers.
 - `contract/` and `upstream.lock.json` are the shared tokens and cases from the web commit this app matches. `node scripts/native.mjs pin ios <commit>` changes them; don't edit them by hand. After moving the pin, merge with a merge commit: a squash or rebase replaces the commit it names.
 - `parity.md` says how each page compares with the web UI.

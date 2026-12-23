@@ -28,15 +28,24 @@ struct NotificationsView: View {
 
     private func row(_ notification: BoatNotification, now: Date) -> some View {
         NavigationLink(value: DataStep.value(notification.subject)) {
-            Label {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(notification.title)
-                    Text(notification.standing(now: now)).font(.subheadline).foregroundStyle(.secondary)
-                }
-            } icon: {
-                Image(systemName: notification.level.systemImage).foregroundStyle(notification.level.color)
-            }
+            NotificationLabel(notification: notification, now: now)
         }
         .opacity(notification.isAcknowledged ? 0.6 : 1)
+    }
+}
+
+struct NotificationLabel: View {
+    let notification: BoatNotification
+    let now: Date
+
+    var body: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(notification.title)
+                Text(notification.standing(now: now)).font(.subheadline).foregroundStyle(.secondary)
+            }
+        } icon: {
+            Image(systemName: notification.level.systemImage).foregroundStyle(notification.level.color)
+        }
     }
 }

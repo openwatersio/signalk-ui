@@ -18,7 +18,7 @@ struct MainView: View {
             menu(session)
                 .environment(session)
                 .sheet(isPresented: $isSigningIn) {
-                    NavigationStack { SignInView(session: session) }.themed()
+                    NavigationStack { SignInView(session: session).id(session.id) }.themed()
                 }
                 .environment(\.isSigningIn, $isSigningIn)
         } else {
@@ -61,31 +61,40 @@ private struct StatusAccessory: ViewModifier {
             let elsewhere = servers.alarmElsewhere
             content.tabViewBottomAccessory(isEnabled: elsewhere != nil || isLost) {
                 if let elsewhere {
-                    Button { servers.open(elsewhere.session, at: .notifications) } label: {
-                        Line(
-                            text: "\(elsewhere.session.server.name): \(elsewhere.notification.title)",
-                            systemImage: elsewhere.notification.level.systemImage, color: .red)
-                    }
-                    .buttonStyle(.plain)
+                    AlarmLine(session: elsewhere.session, notification: elsewhere.notification)
                 } else if isLost {
-                    Line(text: "Can’t reach Signal K. Trying again…", systemImage: "wifi.exclamationmark", color: .secondary)
+                    StatusLine(text: "Can’t reach Signal K. Trying again…", systemImage: "wifi.exclamationmark", color: .secondary)
                 }
             }
         }
     }
+}
 
-    private struct Line: View {
-        let text: String
-        let systemImage: String
-        let color: Color
+/// An alarm in one line, with the boat it's on. Touching it goes there.
+struct AlarmLine: View {
+    let session: Session
+    let notification: BoatNotification
+    @Environment(Servers.self) private var servers
 
-        var body: some View {
-            Label { Text(text).lineLimit(2).minimumScaleFactor(0.8) } icon: { Image(systemName: systemImage).foregroundStyle(color) }
-                .font(.subheadline.weight(.medium))
-                .padding(.horizontal)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(.rect)
+    var body: some View {
+        Button { servers.open(session, at: .notifications) } label: {
+            StatusLine(text: "\(session.server.name): \(notification.title)", systemImage: notification.level.systemImage, color: .red)
         }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct StatusLine: View {
+    let text: String
+    let systemImage: String
+    let color: Color
+
+    var body: some View {
+        Label { Text(text).lineLimit(2).minimumScaleFactor(0.8) } icon: { Image(systemName: systemImage).foregroundStyle(color) }
+            .font(.subheadline.weight(.medium))
+            .padding(.horizontal)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
     }
 }
 
@@ -141,7 +150,7 @@ struct CertificateView: View {
         } description: {
             Text(
                 isChanged
-                    ? "It may have been renewed, or this may be another server. Your sign-in wasn’t sent."
+                    ? "It may have been renewed, or this may be another server. Your sign-in wasn’t sent, and if you trust this one you sign in to it again."
                     : "This server made its own certificate, so nobody else vouches for it. If you trust this network, the app remembers the certificate and refuses any other.")
             Text(certificate.name)
             Text(certificate.readable).font(.caption.monospaced())

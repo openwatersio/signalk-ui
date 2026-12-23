@@ -15,8 +15,12 @@ public struct WebApp: Sendable, Equatable, Identifiable, Hashable {
 
     /// Every app in the server's list, by name.
     public static func all(_ webapps: JSON) -> [WebApp] {
-        (webapps.array ?? []).compactMap(WebApp.init).filter { !hidden.contains($0.id) }
-            .sorted { inNameOrder(($0.name, $0.id), ($1.name, $1.id)) }
+        // Two with one name keep the server's order, which Swift's own sort doesn't promise.
+        (webapps.array ?? []).compactMap(WebApp.init).filter { !hidden.contains($0.id) }.enumerated()
+            .sorted { a, b in
+                a.element.name == b.element.name ? a.offset < b.offset : inNameOrder(a.element.name, b.element.name)
+            }
+            .map(\.element)
     }
 
     private init?(_ webapp: JSON) {

@@ -15,6 +15,9 @@ public struct Access: Sendable, Equatable {
 
     public var canSignIn: Bool { !isOpen && !isSignedIn }
 
+    /// Whether an answer is the server's at all. A proxy can answer in its place, and that says nothing about a sign-in.
+    public static func isAnswer(_ login: JSON) -> Bool { login["status"]?.string != nil }
+
     public init(_ login: JSON) {
         isOpen = login["authenticationRequired"]?.bool == false
         isSignedIn = !isOpen && login["status"]?.string == "loggedIn"

@@ -127,11 +127,19 @@ private struct ValueView: View {
     @State private var isRawShown = false
 
     var body: some View {
-        LiveData { data in
-            if let item = data.items[path] {
-                TimelineView(.periodic(from: .now, by: 1)) { details(item, now: $0.date) }
+        Group {
+            if !notified.isEmpty, session.data.value?.items[path] == nil {
+                // Man overboard is about no value, and a page about it can't wait for one either.
+                TimelineView(.periodic(from: .now, by: 1)) { timeline in List { cards(now: timeline.date) } }
+                    .task { await session.readData() }
             } else {
-                Stopped()
+                LiveData { data in
+                    if let item = data.items[path] {
+                        TimelineView(.periodic(from: .now, by: 1)) { details(item, now: $0.date) }
+                    } else {
+                        Stopped()
+                    }
+                }
             }
         }
         .navigationTitle(title)
@@ -139,15 +147,22 @@ private struct ValueView: View {
     }
 
     @Environment(Session.self) private var session
-    private var title: String { session.data.value?.items[path]?.leafName ?? pathName(path) }
+    private var title: String { session.data.value?.items[path]?.leafName ?? notified.first?.subjectName ?? pathName(path) }
+    /// Several can be about one thing, such as two people overboard.
+    private var notified: [BoatNotification] { session.notifications.filter { $0.subject == path } }
+
+    @ViewBuilder private func cards(now: Date) -> some View {
+        if !notified.isEmpty { Section { ForEach(notified) { NotificationLabel(notification: $0, now: now) } } }
+    }
 
     private func details(_ item: Item, now: Date) -> some View {
         List {
+            cards(now: now)
             Section {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(item.text).font(.largeTitle.weight(.semibold)).monospacedDigit().textSelection(.enabled)
                     if item.reading.isTimedOut {
-                        Text("Timed out · last heard \(ago(item.reading, now))").foregroundStyle(.red)
+                        Text(timedOut(item.reading, now)).foregroundStyle(.red)
                     }
                     if let description = item.meta?.description { Text(description).foregroundStyle(.secondary) }
                 }
@@ -163,9 +178,9 @@ private struct ValueView: View {
                         } label: {
                             Text(source)
                             if reading.isTimedOut {
-                                Text("Timed out · last heard \(ago(reading, now))").foregroundStyle(.red)
+                                Text(timedOut(reading, now)).foregroundStyle(.red)
                             } else {
-                                Text((source == item.source && sources.count > 1 ? "In use · " : "") + ago(reading, now))
+                                Text((source == item.source && sources.count > 1 ? "In use · " : "") + (ago(reading, now) ?? "a while ago"))
                             }
                         }
                     }
@@ -179,11 +194,13 @@ private struct ValueView: View {
         }
     }
 
-    private func ago(_ reading: Reading, _ now: Date) -> String {
-        guard let heard = reading.heardAt ?? reading.timestamp.flatMap(date).map({ $0.timeIntervalSince1970 * 1000 }) else {
-            return "a while ago"
-        }
-        return BoatData.ago(seconds: now.timeIntervalSince1970 - heard / 1000)
+    private func ago(_ reading: Reading, _ now: Date) -> String? {
+        let heard = reading.heardAt ?? reading.timestamp.flatMap(date).map { $0.timeIntervalSince1970 * 1000 }
+        return heard.map { BoatData.ago(seconds: now.timeIntervalSince1970 - $0 / 1000) }
+    }
+
+    private func timedOut(_ reading: Reading, _ now: Date) -> String {
+        ["Timed out", ago(reading, now).map { "last heard \($0)" }].compactMap(\.self).joined(separator: " · ")
     }
 
     private func raw(_ item: Item) -> String {

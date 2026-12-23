@@ -27,10 +27,12 @@ final class Servers {
         // A UI test starts from a new install.
         if CommandLine.arguments.contains("-reset") { defaults.dictionaryRepresentation().keys.forEach(defaults.removeObject) }
         #endif
-        let saved = defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode([SavedServer].self, from: $0) }
-        sessions = (saved ?? []).map(session)
+        let saved = defaults.data(forKey: Self.key).map(SavedServer.all) ?? []
+        sessions = saved.map(session)
         openID = defaults.string(forKey: Self.openKey).flatMap(UUID.init)
         if open == nil { openID = sessions.first?.id }
+        secrets.keepOnly(saved.map(\.id))
+        Task { await WebAppPage.keepOnly(saved.map(\.id)) }
     }
 
     var open: Session? { sessions.first { $0.id == openID } }
@@ -39,8 +41,8 @@ final class Servers {
         let id = server.id
         return Session(server, secrets: secrets) { [weak self] _ in
             self?.save()
-        } onSignOut: {
-            Task { await WebAppPage.forgetSignIn(id) }
+        } onSignOut: { isChosen in
+            Task { await WebAppPage.forgetSignIn(id, andSettings: isChosen) }
         }
     }
 
@@ -95,18 +97,31 @@ final class Servers {
     /// Forgets a server, with its sign-in and whatever its web apps kept here.
     func remove(_ session: Session) {
         session.stop()
-        secrets.setToken(nil, for: session.id)
+        secrets.forget(session.id)
         sessions.removeAll { $0.id == session.id }
         if openID == session.id { openID = sessions.first?.id }
         save()
         let id = session.id
-        Task { try? await WKWebsiteDataStore.remove(forIdentifier: id) }
+        Task {
+            await WebAppPage.forgetSignIn(id, andSettings: true)
+            // The empty store goes the next time the app opens, if a page still holds it now.
+            try? await WKWebsiteDataStore.remove(forIdentifier: id)
+        }
+    }
+
+    /// Whether someone already chose to believe this certificate at this address.
+    func knows(_ certificate: Certificate, at address: String) -> Bool {
+        sessions.contains { $0.server.certificates[address] == certificate.fingerprint }
     }
 
     /// The most urgent alarm on a boat that isn't open.
-    var alarmElsewhere: (session: Session, notification: BoatNotification)? {
-        sessions.filter { $0.id != openID }
-            .compactMap { session in session.urgent.map { (session, $0) } }
+    var alarmElsewhere: (session: Session, notification: BoatNotification)? { alarm(on: sessions.filter { $0.id != openID }) }
+
+    /// The most urgent alarm on any boat.
+    var alarm: (session: Session, notification: BoatNotification)? { alarm(on: sessions) }
+
+    private func alarm(on sessions: [Session]) -> (session: Session, notification: BoatNotification)? {
+        sessions.compactMap { session in session.urgent.map { (session, $0) } }
             .filter { $0.1.level >= .alarm }
             .max { $0.1.level < $1.1.level }
     }

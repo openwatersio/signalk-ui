@@ -176,7 +176,7 @@ The items match the web's: Home, Data, Add-ons, Notifications and Account. Notif
 
 **Account is a screen in the apps.** On the web it opens a menu, but a tab has to lead somewhere. It lists the server that is open and who is signed in, a way to [switch](#servers), Appearance, Preferences, Settings, Help, and Sign out. On a tablet, Settings has its own place in the menu, as on the web.
 
-An open web app hides the bar on a phone and collapses the menu on a tablet. There is always a visible way back.
+An open web app hides the bar on a phone and collapses the menu on a tablet. There is always a visible way back, and an alarm shows in a line at the bottom.
 
 When search across the whole app arrives, iOS gives it the separate search tab beside the bar, as [structure.md](../structure.md#search) describes. That makes six items on a phone, so one has to move first.
 

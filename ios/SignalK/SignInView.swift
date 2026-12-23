@@ -61,7 +61,11 @@ struct SignInView: View {
                 .submitLabel(.go)
                 .onSubmit(signIn)
         } footer: {
-            if let problem { Label(problem, systemImage: "exclamationmark.circle").foregroundStyle(.red) }
+            if let problem {
+                Label(problem, systemImage: "exclamationmark.circle").foregroundStyle(.red)
+            } else if let host = URL(string: session.address)?.host() {
+                Text("Your password goes to \(host).")
+            }
         }
         Section {
             Button(action: signIn) {
@@ -97,7 +101,10 @@ struct SignInView: View {
         work { try await session.signIn(name: name, password: password) }
     }
 
-    private func ask() { work { try await session.ask(as: "Signal K on \(UIDevice.current.name)") } }
+    /// Apps are only told that this is an iPhone, so a code tells an admin which one is asking.
+    private func ask() {
+        work { try await session.ask(as: "Signal K on \(UIDevice.current.name) (\(UUID().uuidString.prefix(4)))") }
+    }
 
     private func work(_ what: @escaping () async throws -> Void) {
         guard !isWorking else { return }

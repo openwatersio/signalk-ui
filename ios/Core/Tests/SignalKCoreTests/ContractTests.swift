@@ -228,4 +228,13 @@ import Testing
         ])
         #expect(actual == c.expected)
     }
+
+    /// A proxy's own page says nothing about a sign-in.
+    @Test func tellsAnAnswerFromSomethingElse() throws {
+        #expect(Access.isAnswer(object(["status": "notLoggedIn"])))
+        for text in ["null", #""<html>""#, "{}", #"{"error":"down"}"#, #"{"status":502}"#] {
+            let answer = try JSON.parse(Data(text.utf8))
+            #expect(!Access.isAnswer(answer))
+        }
+    }
 }

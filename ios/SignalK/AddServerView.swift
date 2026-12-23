@@ -124,6 +124,9 @@ struct AddServerView: View {
                     problem = "\(error.name) uses https at this address. To use plain http instead, remove the boat and add it again."
                 }
             } catch .unknownCertificate(let certificate, let address), .changedCertificate(let certificate, let address) {
+                if servers.knows(certificate, at: address), certificates[address] == nil {
+                    return attempt(addresses, name: name, certificates: [address: certificate.fingerprint])
+                }
                 question = Question(certificate: certificate, address: address, addresses: addresses, name: name)
             } catch .notAllowed {
                 problem = "Signal K isn’t allowed to use your network. You can change that in Settings."

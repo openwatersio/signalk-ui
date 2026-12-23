@@ -36,7 +36,13 @@ struct HomeView: View {
             .searchable(text: $search, isPresented: $isSearching, prompt: "Find an app")
             .navigationDestination(for: WebApp.self) { WebAppView(app: $0) }
         }
-        .onChange(of: session.state) { if session.state == .needsSignIn { path = [] } }
+        // An open app would go on talking to whoever is at the address now.
+        .onChange(of: session.state) {
+            switch session.state {
+            case .needsSignIn, .otherBoat, .certificate: path = []
+            default: break
+            }
+        }
     }
 
     private var isWaiting: Bool { if case .waiting = session.apps { true } else { false } }

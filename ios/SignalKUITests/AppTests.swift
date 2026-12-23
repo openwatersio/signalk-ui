@@ -82,12 +82,16 @@ final class AppTests: XCTestCase {
         see(app.staticTexts["Freeboard-SK"])
         see(app.navigationBars["Aurora"])
         picture("3 Home")
-        app.searchFields.firstMatch.tap()
+        // An iPad shows a button until someone searches.
+        if app.searchFields.firstMatch.exists { app.searchFields.firstMatch.tap() } else { app.navigationBars.buttons["Search"].firstMatch.tap() }
+        see(app.searchFields.firstMatch)
         app.searchFields.firstMatch.typeText("panel")
         see(app.staticTexts["Instrument Panel"])
         XCTAssertFalse(app.staticTexts["KIP"].exists)
         picture("3b Search")
-        app.buttons.matching(NSPredicate(format: "label IN {'Close', 'Cancel', 'close'}")).firstMatch.tap()
+        let close = app.buttons.matching(NSPredicate(format: "label IN {'Close', 'Cancel', 'close'}")).firstMatch
+        // Where there is none, an empty search lists every app.
+        if close.exists { close.tap() } else { app.searchFields.firstMatch.buttons.firstMatch.tap() }
         see(app.staticTexts["Freeboard-SK"]).tap()
         see(app.webViews.firstMatch)
         sleep(6)
@@ -186,5 +190,64 @@ final class AppTests: XCTestCase {
         let alert = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Test alarm'")).firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 25))
         picture("2 Lock screen")
+    }
+
+    /// Has the boat raise something, or end it, as an add-on would.
+    @MainActor private func raise(_ path: String, _ state: String, _ message: String) async throws {
+        var login = URLRequest(url: URL(string: servers[0] + "/signalk/v1/auth/login")!)
+        login.httpMethod = "POST"
+        login.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        login.httpBody = try JSONSerialization.data(withJSONObject: ["username": "admin", "password": "admin"])
+        let answer = try JSONSerialization.jsonObject(with: await URLSession.shared.data(for: login).0) as? [String: Any]
+        var stream = URLRequest(url: URL(string: servers[0].replacingOccurrences(of: "http", with: "ws") + "/signalk/v1/stream?subscribe=none")!)
+        stream.setValue("Bearer \(answer?["token"] as? String ?? "")", forHTTPHeaderField: "Authorization")
+        let socket = URLSession.shared.webSocketTask(with: stream)
+        socket.resume()
+        _ = try await socket.receive()
+        let value: [String: Any] = ["state": state, "method": ["visual", "sound"], "message": message]
+        let delta: [String: Any] = ["updates": [["values": [["path": "notifications.\(path)", "value": value]]]]]
+        try await socket.send(.string(String(decoding: JSONSerialization.data(withJSONObject: delta), as: UTF8.self)))
+        try await Task.sleep(for: .seconds(1))
+        socket.cancel()
+    }
+
+    @MainActor func testAlarmFromTheBoat() async throws {
+        try await raise("mob", "normal", "")
+        try await raise("navigation.anchor", "normal", "")
+        launch()
+        connect(to: servers[0])
+        see(app.buttons["Sign in"]).tap()
+        see(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Your password goes to'")).firstMatch)
+        signIn()
+        see(app.staticTexts["Freeboard-SK"])
+        go(to: "Account")
+        see(app.buttons["Alerts"]).tap()
+        see(app.switches.firstMatch).switches.firstMatch.tap()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        if springboard.buttons["Allow"].waitForExistence(timeout: 5) { springboard.buttons["Allow"].tap() }
+
+        go(to: "Home")
+        see(app.staticTexts["Freeboard-SK"]).tap()
+        see(app.webViews.firstMatch)
+        try await raise("mob", "emergency", "")
+        let line = see(labeled("Aurora: Man overboard"))
+        try await Task.sleep(for: .seconds(8))
+        picture("1 Alarm over a web app")
+        line.tap()
+        see(app.navigationBars["Notifications"])
+        see(app.staticTexts["Man overboard"].firstMatch).tap()
+        see(app.navigationBars["Man overboard"])
+        XCTAssertFalse(app.staticTexts["Nothing is reporting this"].exists)
+        picture("2 About no value")
+
+        XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
+        try await Task.sleep(for: .seconds(8))
+        try await raise("navigation.anchor", "alarm", "Anchor dragging")
+        let alert = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Anchor dragging'")).firstMatch
+        let isHeard = alert.waitForExistence(timeout: 15)
+        picture("3 From the boat while locked")
+        try await raise("mob", "normal", "")
+        try await raise("navigation.anchor", "normal", "")
+        XCTAssertTrue(isHeard)
     }
 }

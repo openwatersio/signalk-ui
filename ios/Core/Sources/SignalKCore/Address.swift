@@ -37,8 +37,8 @@ public enum Address: Sendable, Equatable {
 
     /// Whether a host is on the boat's own network, or a private one such as a VPN, and never the internet.
     public static func isLocal(_ host: String) -> Bool {
-        if host.contains(":") {
-            return host == "::1" || ["fc", "fd", "fe8", "fe9", "fea", "feb"].contains { host.hasPrefix($0) }
+        if let groups = ipv6(host) {
+            return groups == [0, 0, 0, 0, 0, 0, 0, 1] || groups[0] & 0xFFC0 == 0xFE80 || groups[0] & 0xFE00 == 0xFC00
         }
         if let numbers = ipv4(host) {
             return switch (numbers[0], numbers[1]) {
@@ -52,13 +52,31 @@ public enum Address: Sendable, Equatable {
         return !host.contains(".") || ["local", "lan", "home", "internal", "home.arpa"].contains { host.hasSuffix(".\($0)") }
     }
 
+    /// A number that starts with a zero is refused: some systems read it as octal, which can turn a private address into a
+    /// public one.
     fileprivate static func ipv4(_ host: String) -> [Int]? {
         let parts = parts(of: host)
-        guard parts.count == 4, parts.allSatisfy({ !$0.isEmpty && $0.utf8.allSatisfy((0x30...0x39).contains) }) else {
-            return nil
-        }
+        guard parts.count == 4,
+            parts.allSatisfy({ (1...3).contains($0.utf8.count) && $0.utf8.allSatisfy((0x30...0x39).contains) && ($0 == "0" || $0.first != "0") })
+        else { return nil }
         let numbers = parts.compactMap(Int.init).filter { $0 <= 255 }
         return numbers.count == 4 ? numbers : nil
+    }
+
+    /// An IPv6 address's eight groups, or nothing when it isn't one.
+    fileprivate static func ipv6(_ host: String) -> [Int]? {
+        func groups(_ text: Substring) -> [Int]? {
+            if text.isEmpty { return [] }
+            let read = text.split(separator: ":", omittingEmptySubsequences: false).map { group in
+                (1...4).contains(group.utf8.count) && group.first != "+" && group.first != "-" ? Int(group, radix: 16) : nil
+            }
+            return read.contains(nil) ? nil : read.compactMap(\.self)
+        }
+        guard host.contains(":") else { return nil }
+        guard let gap = host.firstRange(of: "::") else { return groups(host[...]).flatMap { $0.count == 8 ? $0 : nil } }
+        guard let start = groups(host[..<gap.lowerBound]), let end = groups(host[gap.upperBound...]) else { return nil }
+        let missing = 8 - start.count - end.count
+        return missing < 1 ? nil : start + Array(repeating: 0, count: missing) + end
     }
 }
 
@@ -102,13 +120,13 @@ private struct Typed {
     }
 
     private static func isHost(_ host: String) -> Bool {
-        if host.contains(":") { return host.utf8.allSatisfy { Character(Unicode.Scalar($0)).isHexDigit || $0 == 0x3A || $0 == 0x2E } }
+        if host.contains(":") { return Address.ipv6(host) != nil }
         let labels = parts(of: host)
         // Four numbers that aren't an address can't be a name either.
         if labels.allSatisfy({ $0.utf8.allSatisfy((0x30...0x39).contains) }) { return Address.ipv4(host) != nil }
         return labels.allSatisfy { label in
             !label.isEmpty && !label.hasPrefix("-") && !label.hasSuffix("-")
-                && label.unicodeScalars.allSatisfy { $0.value > 127 || $0.properties.isAlphabetic || (0x30...0x39).contains($0.value) || $0 == "-" || $0 == "_" }
+                && label.unicodeScalars.allSatisfy { ("a"..."z").contains($0) || ("0"..."9").contains($0) || $0 == "-" || $0 == "_" }
         }
     }
 }

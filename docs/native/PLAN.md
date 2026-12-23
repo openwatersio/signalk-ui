@@ -31,7 +31,7 @@ One server is open at a time, and alerts come from all of them.
 - **Everything belongs to one server:** the sign-in, what the person may do, its certificate, and what the app has cached. Home and Preferences are already kept on the server, so they follow.
 - **Appearance belongs to the device.** Automatic follows the server that is open.
 - **An alert names its boat,** and tapping it opens that server at that notification. When another server raises an alarm while the app is open, it shows over the current one.
-- **The app checks which boat it reached before it sends a sign-in.** Many boats use `signalk.local` or `192.168.1.10`, and one boat's token must not go to another. The check uses the vessel's own ID, and the certificate where there is one. A server names its vessel in the first message of the live connection, even to someone it won't let in, so the app reads that before it sends anything. A server that doesn't say never gets the sign-in. When the device changes networks, the check starts over. A sign-in also goes only to addresses where someone signed in, so a new address that claims to be a known boat has to ask. A host is reached one way: HTTPS takes the place of plain HTTP there and never the reverse, and when a remembered certificate changes the app stops. What remains is a deliberate impostor at a plain HTTP address someone already uses, since a boat announces its ID to everyone nearby. Only a certificate stops that.
+- **The app checks which boat it reached before it sends a sign-in.** Many boats use `signalk.local` or `192.168.1.10`, and one boat's token must not go to another. The check uses the vessel's own ID, and the certificate where there is one. A server names its vessel in the first message of the live connection, even to someone it won't let in, so the app reads that before it sends anything. A server that doesn't say never gets the sign-in. When the device changes networks, the check starts over. Each address keeps a sign-in of its own, so a new address that claims to be a known boat has to ask, and so does one whose certificate someone trusts anew. A host is reached one way: HTTPS takes the place of plain HTTP there and never the reverse, and when a remembered certificate changes the app stops. A certificate the device itself trusts for that name may take its place, since that proves more. What remains is a deliberate impostor at a plain HTTP address someone already uses, since a boat announces its ID to everyone nearby. Only a certificate stops that.
 
 In code, everything about a server lives in one object that is passed to the screens, and nothing is global. That also leaves room for two servers side by side in two iPad windows.
 
@@ -140,7 +140,7 @@ The signature App has to be allowed into this repository, and `cla` has to be a 
 | Built for | iOS 27 SDK | API 37 |
 | Language | Swift 6 | Kotlin |
 | Project | A committed Xcode project, as the Open Waters standards ask | Gradle with a version catalog |
-| Logic | A Swift package with no UI, so its tests run on Linux too | A plain Kotlin module with no Android in it |
+| Logic | A Swift package with no UI, so its rules are tested on Linux too. Talking to a server needs a Mac | A plain Kotlin module with no Android in it |
 | Network | `URLSession` | OkHttp |
 
 The iOS app gets two extra parts that run on their own: one for Local Push, and one for widgets and Live Activities. An iPad that can't run iOS 26.1 keeps the web UI.
@@ -166,7 +166,7 @@ There is no shared Kotlin or C core. The rules are small, and a shared test suit
 | **Self-signed certificates** | Common on boats that turn SSL on | Show the certificate once, remember it, and refuse if it changes |
 | **Boat Wi-Fi without internet** | Android keeps mobile data as the default network, where no boat can be reached | The Android app ties itself to Wi-Fi or Ethernet when there is one, unless a VPN is the default. Tried on an emulator, not yet on a phone |
 | **Local network permission** | iOS asks for it. Android 17 [blocks the local network](https://developer.android.com/privacy-and-security/local-network-permission) until it is granted, and a blocked connection just times out | Explain before asking. Offer Android's own service picker, which needs no permission for the server it finds. Tell "not allowed" from "not there" |
-| **Web apps signed in** | The server's web apps use a login cookie | Put the token in the login cookie, in a web view store that belongs to that server only. A token from asking for access works the same way. The cookie is taken out whenever the boat is out of reach |
+| **Web apps signed in** | The server's web apps use a login cookie | Put the token in the login cookie, in a web view store that belongs to that server only. A token from asking for access works the same way. The cookie is taken out whenever the device may have changed networks, until the boat has been checked again. It reaches every port of that host, as in a browser. Signing out clears everything the web apps saved, since some keep a sign-in of their own |
 | **Single sign-on** | It ends with a cookie in the system browser, which the app can't read | Offer "Ask for access" on those boats |
 | **Night colors** | Neither platform has a red mode, and parts of the screen belong to the system | See [Night](design-system.md#night) |
 

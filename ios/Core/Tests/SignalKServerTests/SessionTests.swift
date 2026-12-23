@@ -7,9 +7,10 @@ import Testing
 @testable import SignalKServer
 
 private final class Pocket: Secrets {
-    private let tokens = Mutex<[UUID: String]>([:])
-    func token(for server: UUID) -> String? { tokens.withLock { $0[server] } }
-    func setToken(_ token: String?, for server: UUID) { tokens.withLock { $0[server] = token } }
+    private let tokens = Mutex<[UUID: [String: String]]>([:])
+    func token(for server: UUID, at address: String) -> String? { tokens.withLock { $0[server]?[address] } }
+    func setToken(_ token: String?, for server: UUID, at address: String) { tokens.withLock { $0[server, default: [:]][address] = token } }
+    func forget(_ server: UUID) { tokens.withLock { $0[server] = nil } }
 }
 
 @MainActor private func until(_ what: Comment, within limit: Double = 10, _ isDone: () -> Bool) async {
@@ -83,29 +84,55 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         session.stop()
     }
 
-    @Test func dropsASignInTheServerRefuses() async throws {
-        let secrets = Pocket()
+    @Test func hearsThatARequestWasLost() async throws {
         let arrival = try await reach([Live.addresses[0]])
         var server = SavedServer(name: "Boat", arrival: arrival)
-        server.signedInAt = [arrival.address]
-        let session = Session(server, secrets: secrets)
-        secrets.setToken("not.a.token", for: session.id)
+        server.asked = AskedAccess(address: arrival.address, href: "/signalk/v1/requests/\(UUID())", device: "Phone")
+        let session = Session(server, secrets: Pocket())
         session.start()
-        await until("asks again") { session.state == .needsSignIn }
-        #expect(session.isSignedOut && secrets.token(for: session.id) == nil)
+        await until("gives up") { session.refusal == .lost && session.server.asked == nil }
         session.stop()
     }
 
-    @Test func asksAgainAtAnAddressNobodySignedInAt() async throws {
+    @Test func dropsASignInTheServerRefuses() async throws {
+        let secrets = Pocket()
+        var chosen: [Bool] = []
+        let arrival = try await reach([Live.addresses[0]])
+        let session = Session(SavedServer(name: "Boat", arrival: arrival), secrets: secrets) { _ in } onSignOut: { chosen.append($0) }
+        secrets.setToken("not.a.token", for: session.id, at: arrival.address)
+        secrets.setToken("elsewhere", for: session.id, at: Live.nowhere)
+        session.start()
+        await until("asks again") { session.state == .needsSignIn }
+        #expect(session.isSignedOut && secrets.token(for: session.id, at: arrival.address) == nil)
+        #expect(secrets.token(for: session.id, at: Live.nowhere) == "elsewhere")
+        session.signOut()
+        #expect(secrets.token(for: session.id, at: Live.nowhere) == nil && chosen == [false, true])
+        session.stop()
+    }
+
+    @Test func keepsEachAddressItsOwnSignIn() async throws {
         let secrets = Pocket()
         let session = try await session(secrets: secrets)
-        secrets.setToken("secret", for: session.id)
+        secrets.setToken("elsewhere", for: session.id, at: Live.nowhere)
         session.start()
         await until("asks") { session.state == .needsSignIn }
-        #expect(session.token == nil && !session.isSignedOut && secrets.token(for: session.id) == "secret")
+        #expect(session.token == nil && !session.isSignedOut)
         try await session.signIn(name: "admin", password: "admin")
         await until("connects") { session.state == .open }
-        #expect(session.server.signedInAt == [Live.addresses[0]])
+        #expect(session.token != nil && secrets.token(for: session.id, at: Live.nowhere) == "elsewhere")
+        session.stop()
+    }
+
+    @Test func asksAgainWhenACertificateChanges() {
+        let address = "https://127.0.0.1:9"
+        let secrets = Pocket()
+        let arrival = Arrival(address: address, vessel: "vessels.a")
+        let session = Session(SavedServer(name: "Boat", arrival: arrival, certificate: "one"), secrets: secrets)
+        secrets.setToken("secret", for: session.id, at: address)
+        _ = session.add(arrival, certificate: "one")
+        #expect(secrets.token(for: session.id, at: address) == "secret")
+        _ = session.add(arrival, certificate: "two")
+        #expect(secrets.token(for: session.id, at: address) == nil && session.server.certificates[address] == "two")
         session.stop()
     }
 
@@ -114,12 +141,11 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         let first = try await reach([Live.addresses[0]])
         var server = SavedServer(name: "Boat", arrival: first)
         server.addresses = [Live.addresses[1]]
-        server.signedInAt = [Live.addresses[1]]
         let session = Session(server, secrets: secrets)
-        secrets.setToken("secret", for: session.id)
+        secrets.setToken("secret", for: session.id, at: Live.addresses[1])
         session.start()
         await until("notices") { session.state == .otherBoat }
-        #expect(session.link == nil && secrets.token(for: session.id) == "secret")
+        #expect(session.link == nil && secrets.token(for: session.id, at: Live.addresses[1]) == "secret")
         await #expect(throws: ServerError.self) { try await session.signIn(name: "admin", password: "admin") }
         session.stop()
     }

@@ -10,7 +10,7 @@ let package = Package(
     ],
     targets: [
         .target(name: "SignalKCore"),
-        // The only code that talks to Signal K. It needs Apple's networking and is empty on Linux.
+        // The only code that talks to Signal K. It needs Apple's networking, so on Linux only what is saved is left.
         .target(name: "SignalKServer", dependencies: ["SignalKCore"]),
         .testTarget(name: "SignalKCoreTests", dependencies: ["SignalKCore"]),
         .testTarget(name: "SignalKServerTests", dependencies: ["SignalKServer"])

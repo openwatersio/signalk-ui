@@ -7,7 +7,8 @@ struct AccountView: View {
     @Environment(Servers.self) private var servers
     @Environment(\.isSigningIn) @Binding private var isSigningIn
     @AppStorage("appearance") private var appearance = Appearance.automatic
-    @State private var isSigningOut = false
+    /// The boat to sign out of, which stays the one asked about if another opens meanwhile.
+    @State private var signingOut: Session?
 
     var body: some View {
         NavigationStack {
@@ -15,10 +16,7 @@ struct AccountView: View {
                 Section {
                     NavigationLink { ServersView() } label: { ServerLabel(session: session, line: who) }
                     if session.access?.isSignedIn == true {
-                        Button("Sign out", role: .destructive) { isSigningOut = true }
-                            .confirm(
-                                "Sign out of \(session.server.name)?", isPresented: $isSigningOut,
-                                message: "The boat stays in your list.", action: "Sign out") { session.signOut() }
+                        Button("Sign out", role: .destructive) { signingOut = session }
                     } else if session.access?.canSignIn == true {
                         Button("Sign in") { isSigningIn = true }
                     }
@@ -29,6 +27,11 @@ struct AccountView: View {
                 }
             }
             .navigationTitle("Account")
+            .confirm(
+                "Sign out of \(signingOut?.server.name ?? "")?",
+                isPresented: Binding { signingOut != nil } set: { if !$0 { signingOut = nil } },
+                message: "The boat stays in your list. What its web apps saved on this \(UIDevice.current.model) goes too.", action: "Sign out"
+            ) { [signingOut] in signingOut?.signOut() }
         }
     }
 
