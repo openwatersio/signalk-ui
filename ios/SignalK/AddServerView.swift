@@ -60,7 +60,7 @@ struct AddServerView: View {
                 .disabled(text.isEmpty || isTrying)
             } header: { Text("Address") } footer: {
                 if let problem {
-                    Label(problem, systemImage: "exclamationmark.circle").foregroundStyle(.red)
+                    Label(problem, systemImage: "exclamationmark.circle").foregroundStyle(.wrong)
                 } else {
                     Text("The address you use in a browser works here.")
                 }

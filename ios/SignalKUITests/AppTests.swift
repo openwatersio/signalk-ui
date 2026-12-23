@@ -1,3 +1,4 @@
+import Network
 import XCTest
 
 /// Drives the app against two real servers, such as those `npm run server` starts. Pass where they are, and whose they
@@ -78,6 +79,7 @@ final class AppTests: XCTestCase {
         picture("1 Add a server")
         connect(to: "my boat")
         see(app.staticTexts["That doesn’t look like an address."])
+        picture("1b Not an address")
         app.textFields["Address"].tap()
         app.textFields["Address"].typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 10))
         connect(to: servers[0])
@@ -85,6 +87,7 @@ final class AppTests: XCTestCase {
         picture("2 Sign in")
         signIn(password: "wrong")
         see(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Invalid'")).firstMatch)
+        picture("2b Wrong password")
         app.secureTextFields["Password"].tap()
         app.secureTextFields["Password"].typeText("admin\n")
         declineToSave()
@@ -135,6 +138,25 @@ final class AppTests: XCTestCase {
         go(to: "Home")
         see(app.buttons["Sign in"])
         XCTAssertFalse(app.webViews.firstMatch.exists)
+    }
+
+    /// A boat that goes quiet can keep a connection open without ever answering on it.
+    @MainActor func testWebAppFromABoatThatStopsAnswering() async throws {
+        let way = try await Way(to: servers[0])
+        launch()
+        connect(to: way.address)
+        see(app.buttons["Sign in"]).tap()
+        signIn()
+        see(app.staticTexts["Freeboard-SK"])
+        way.isOpen = false
+        app.staticTexts["Freeboard-SK"].tap()
+        XCTAssertTrue(app.staticTexts["Couldn’t open Freeboard-SK"].waitForExistence(timeout: 40 * patience), "Still waiting")
+        picture("1 No answer")
+        app.navigationBars.buttons["Reload"].tap()
+        XCTAssertTrue(app.staticTexts["Couldn’t open Freeboard-SK"].waitForNonExistence(timeout: 5), "Reload did nothing")
+        way.isOpen = true
+        see(app.webViews.firstMatch.buttons.firstMatch)
+        picture("2 Answered")
     }
 
     @MainActor func testTwoBoats() {
@@ -253,5 +275,61 @@ final class AppTests: XCTestCase {
         try await raise("mob", "normal", "")
         try await raise("navigation.anchor", "normal", "")
         XCTAssertTrue(isHeard)
+    }
+}
+
+/// A way to a server that can be closed, as when a boat goes out of range: connections open, and nothing comes back.
+private final class Way: @unchecked Sendable {
+    private let listener: NWListener
+    private let server: NWEndpoint
+    private let queue = DispatchQueue(label: "way")
+    private var connections: [NWConnection] = []
+    private var lets = true
+    var address: String { "http://localhost:\(listener.port!.rawValue)" }
+
+    var isOpen: Bool {
+        get { queue.sync { lets } }
+        set {
+            queue.sync {
+                lets = newValue
+                connections.forEach { $0.cancel() }
+                connections = []
+            }
+        }
+    }
+
+    init(to server: String) async throws {
+        let url = URL(string: server)!
+        self.server = .hostPort(host: .init(url.host()!), port: .init(rawValue: UInt16(url.port!))!)
+        listener = try NWListener(using: .tcp)
+        listener.newConnectionHandler = { [unowned self] in accept($0) }
+        await withCheckedContinuation { ready in
+            listener.stateUpdateHandler = { if case .ready = $0 { ready.resume() } }
+            listener.start(queue: queue)
+        }
+    }
+
+    deinit { listener.cancel() }
+
+    private func accept(_ connection: NWConnection) {
+        connections.append(connection)
+        connection.start(queue: queue)
+        guard lets else { return }
+        let onward = NWConnection(to: server, using: .tcp)
+        connections.append(onward)
+        onward.start(queue: queue)
+        pass(from: connection, to: onward)
+        pass(from: onward, to: connection)
+    }
+
+    private func pass(from: NWConnection, to: NWConnection) {
+        from.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, isDone, error in
+            if let data { to.send(content: data, completion: .idempotent) }
+            if isDone || error != nil {
+                to.send(content: nil, contentContext: .finalMessage, isComplete: true, completion: .idempotent)
+            } else {
+                self?.pass(from: from, to: to)
+            }
+        }
     }
 }

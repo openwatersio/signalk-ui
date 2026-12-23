@@ -62,7 +62,7 @@ struct SignInView: View {
                 .onSubmit(signIn)
         } footer: {
             if let problem {
-                Label(problem, systemImage: "exclamationmark.circle").foregroundStyle(.red)
+                Label(problem, systemImage: "exclamationmark.circle").foregroundStyle(.wrong)
             } else if let host = URL(string: session.address)?.host() {
                 Text("Your password goes to \(host).")
             }
@@ -83,8 +83,8 @@ struct SignInView: View {
             } footer: {
                 VStack(alignment: .leading, spacing: 8) {
                     switch session.refusal {
-                    case .denied: Text("The request was denied.").foregroundStyle(.red)
-                    case .lost: Text("Signal K restarted and lost the request. Ask again.").foregroundStyle(.red)
+                    case .denied: Text("The request was denied.").foregroundStyle(.wrong)
+                    case .lost: Text("Signal K restarted and lost the request. Ask again.").foregroundStyle(.wrong)
                     case nil: EmptyView()
                     }
                     if let provider = session.access?.singleSignOn {
