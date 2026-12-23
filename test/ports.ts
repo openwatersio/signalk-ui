@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 // Each checkout of the repository gets its own ports for the browser tests, so test runs in different worktrees at the same time don't collide or reuse each other's servers.
-// Each port moves within its own block of SLOTS ports, and the blocks don't overlap, so no two ports in any two slots are the same.
+// Each port moves within its own block of SLOTS ports, and the blocks don't overlap, so no two ports in any two slots or workers are the same.
 const SLOTS = 100
 const root = path.resolve(import.meta.dirname, '..')
 
@@ -56,9 +56,21 @@ function claimed() {
 }
 
 export const SLOT = slot()
-export const SERVER_PORT = 3100 + SLOT
-// Not near 5173, where `vite` dev servers start and count up when it's taken.
-export const UI_PORT = 3200 + SLOT
-export const TCP_STREAM_PORT = 8376 + SLOT
-export const NMEA0183_PORT = 10111 + SLOT
+
+/** Which of the workers running at the same time this process is, from 0. It's 0 outside a worker too. */
+export const WORKER = Number(process.env.TEST_PARALLEL_INDEX ?? 0)
+// Each worker's server and UI take the next two blocks, and must stay below 5173, where `vite` dev servers start and count up when it's taken.
+const MAX_WORKERS = 10
+
+export function portsOf(worker: number) {
+  if (worker >= MAX_WORKERS) throw new Error(`The browser tests have ports for at most ${MAX_WORKERS} workers`)
+  return {
+    SERVER_PORT: 3100 + SLOT + worker * 2 * SLOTS,
+    UI_PORT: 3200 + SLOT + worker * 2 * SLOTS,
+    TCP_STREAM_PORT: 8376 + SLOT + worker * SLOTS,
+    NMEA0183_PORT: 10111 + SLOT + worker * SLOTS
+  }
+}
+
+export const { SERVER_PORT, UI_PORT, TCP_STREAM_PORT, NMEA0183_PORT } = portsOf(WORKER)
 export const SERVER_URL = `http://localhost:${SERVER_PORT}`

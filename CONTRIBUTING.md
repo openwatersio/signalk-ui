@@ -55,17 +55,19 @@ To work against another Signal K server, skip `npm run server`, copy [.env.examp
 
 ## Commands
 
-| Command                           | What it does                                                                                                                                                                            |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run check`                   | Checks types, lint and formatting                                                                                                                                                       |
-| `npm run format`                  | Formats everything                                                                                                                                                                      |
-| `npm test`                        | Runs the unit tests                                                                                                                                                                     |
-| `npm run test:e2e`                | Runs the browser tests on their own server, including a real install, restart and uninstall. Needs `npx playwright install chromium` once, and the internet                             |
-| `npm run screenshots`             | Takes the README's screenshots again, into [docs/screenshots](docs/screenshots), using the browser tests' server. [scripts/screenshots.spec.ts](scripts/screenshots.spec.ts) lists them |
-| `npm run build`                   | Builds the UI into `dist/`, which is what the plugin serves                                                                                                                             |
-| `npm run server -- --no-security` | Runs the local server with security off                                                                                                                                                 |
+| Command                           | What it does                                                                                                                                                                             |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check`                   | Checks types, lint and formatting                                                                                                                                                        |
+| `npm run format`                  | Formats everything                                                                                                                                                                       |
+| `npm test`                        | Runs the unit tests                                                                                                                                                                      |
+| `npm run test:e2e`                | Runs the browser tests on their own servers, including a real install, restart and uninstall. Needs `npx playwright install chromium` once, and the internet                             |
+| `npm run screenshots`             | Takes the README's screenshots again, into [docs/screenshots](docs/screenshots), using the browser tests' servers. [scripts/screenshots.spec.ts](scripts/screenshots.spec.ts) lists them |
+| `npm run build`                   | Builds the UI into `dist/`, which is what the plugin serves                                                                                                                              |
+| `npm run server -- --no-security` | Runs the local server with security off                                                                                                                                                  |
 
-Each checkout runs the browser tests on its own ports, so test runs in different worktrees can go at the same time without sharing servers. The first run in a checkout claims a free slot from 1 to 99 in `.git/e2e-port-slots/`, which all worktrees share, and keeps it. The test server is at port 3100 plus the slot, and the UI at 3200 plus the slot. CI uses slot 0. To choose the slot yourself, set `E2E_PORT_SLOT`. [test/ports.ts](test/ports.ts) has the details.
+The browser tests run in parallel, and each worker has a Signal K server of its own that keeps its state from one test to the next. Any other test may run before or after a test on the same server, so a test can't rely on what another left behind, and puts back a change that another could trip over. To use fewer workers on a busy machine, run `npm run test:e2e -- --workers=2`. The servers' logs are in `test-results/`.
+
+Each checkout runs the browser tests on its own ports, so test runs in different worktrees can go at the same time without sharing servers. Two runs in one checkout can't: the second one deletes the first one's files. The first run in a checkout claims a free slot from 1 to 99 in `.git/e2e-port-slots/`, which all worktrees share, and keeps it. CI uses slot 0. To choose the slot yourself, set `E2E_PORT_SLOT`. [test/ports.ts](test/ports.ts) works out each worker's ports from the slot.
 
 ## Checks
 

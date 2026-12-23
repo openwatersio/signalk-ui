@@ -29,11 +29,17 @@ if (!fs.existsSync(path.join(configDir, 'package.json'))) {
 
 let child
 let stopping = false
-for (const signal of ['SIGINT', 'SIGTERM'])
-  process.on(signal, () => {
-    stopping = true
-    child?.kill(signal)
-  })
+function stop(signal) {
+  stopping = true
+  // Between restarts there is no server to wait for.
+  if (!child || child.exitCode !== null || child.signalCode !== null) process.exit(0)
+  child.kill(signal)
+  // A server that is busy shutting down must not keep its port.
+  setTimeout(() => child.kill('SIGKILL'), 10_000)
+}
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, stop)
+// Sent when whatever started this over an IPC channel, such as the browser tests, is gone.
+process.on('disconnect', () => stop('SIGTERM'))
 
 /**
  * This checkout is installed as the plugin it is, so its server side runs too. The pages still come from `npm run dev`.
