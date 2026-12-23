@@ -195,8 +195,7 @@ private struct ValueView: View {
     }
 
     private func ago(_ reading: Reading, _ now: Date) -> String? {
-        let heard = reading.heardAt ?? reading.timestamp.flatMap(date).map { $0.timeIntervalSince1970 * 1000 }
-        return heard.map { BoatData.ago(seconds: now.timeIntervalSince1970 - $0 / 1000) }
+        reading.lastHeard.map { BoatData.ago(seconds: now.timeIntervalSince1970 - $0 / 1000) }
     }
 
     private func timedOut(_ reading: Reading, _ now: Date) -> String {

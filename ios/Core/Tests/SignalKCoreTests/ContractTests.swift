@@ -74,7 +74,7 @@ import Testing
     private func json(_ reading: Reading) -> KeyValuePairs<String, JSON?> {
         [
             "value": reading.value, "timestamp": JSON(reading.timestamp), "heardAt": reading.heardAt.map(JSON.number),
-            "timedOut": .bool(reading.isTimedOut)
+            "timedOut": .bool(reading.isTimedOut), "lastTimestamp": JSON(reading.lastTimestamp)
         ]
     }
 
