@@ -29,6 +29,6 @@ Add to it whenever a page is ported and something has to be bent to fit.
 
 ## Where the apps found something better
 
-- **Asking for access** needs no password, works with single sign-on, and an admin can take it back. The web could offer it on a shared tablet.
+- **Requesting access** needs no password, works with single sign-on, and an admin can take it back. The web could offer it on a shared tablet.
 - **The boat's name is the title of Home,** in all three. With several boats it also says which one is open, so it should never be replaced by "Home".
 - **A value can be copied** by holding its row. The web only has the raw data to copy from.

@@ -53,10 +53,16 @@ it('offers to save only once something changes, and keeps settings it does not k
   expect(onSave).toHaveBeenCalledWith({ name: 'Bow', radius: 45.5, loud: true, sensors: [], mystery: { kept: [1, 2] } })
 })
 
+it('can’t cancel what is already being saved', async () => {
+  const { user } = show(schema, { name: 'Bow' }, { isSaving: true })
+  await user.type(screen.getByLabelText(/^Name/), ' anchor')
+  expect(screen.getByRole('button', { name: 'Cancel' })).toHaveProperty('disabled', true)
+})
+
 it('undoes changes', async () => {
   const { user } = show(schema, { name: 'Bow' })
   await user.type(screen.getByLabelText(/^Name/), ' anchor')
-  await user.click(screen.getByRole('button', { name: 'Undo' }))
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
   expect(screen.getByLabelText(/^Name/)).toHaveProperty('value', 'Bow')
 })
 
@@ -70,13 +76,35 @@ it('says what is wrong next to the setting, and does not save', async () => {
 
 it('adds, names and removes items of a list', async () => {
   const { onSave, user } = show(schema, { name: 'Bow', sensors: [{ label: 'Fridge' }] })
-  await user.click(screen.getByRole('button', { name: 'Add' }))
+  await user.click(screen.getByRole('button', { name: 'Add to Sensors' }))
   await user.type(screen.getByLabelText('Label'), 'Cabin')
-  expect(screen.getByRole('button', { name: /Cabin/ })).toBeTruthy()
-  await user.click(screen.getByRole('button', { name: /Fridge/ }))
-  await user.click(screen.getAllByRole('button', { name: 'Remove' })[0]!)
+  expect(screen.getByRole('button', { name: 'Cabin' })).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: 'Fridge' }))
+  await user.click(screen.getByRole('button', { name: 'Remove Fridge' }))
   await user.click(save())
   expect(onSave.mock.lastCall![0]).toMatchObject({ sensors: [{ label: 'Cabin' }] })
+})
+
+it('doesn’t name a new item after what it starts with', async () => {
+  const items = { type: 'object', properties: { side: { type: 'string', default: 'starboard' } } } as const
+  const { user } = show({ properties: { antennas: { type: 'array', title: 'Antennas', items } } }, {})
+  await user.click(screen.getByRole('button', { name: 'Add to Antennas' }))
+  expect(screen.getByRole('button', { name: 'Item 1' })).toBeTruthy()
+})
+
+it('doesn’t name an item after a password', async () => {
+  const items = {
+    type: 'object',
+    properties: {
+      side: { type: 'string', default: 'starboard' },
+      login: { type: 'string', format: 'password' },
+      authToken: { type: 'string' }
+    }
+  } as const
+  const antennas = [{ side: 'starboard', login: 'hunter2', authToken: 'abc123' }]
+  show({ properties: { antennas: { type: 'array', title: 'Antennas', items } } }, { antennas })
+  expect(screen.getByRole('button', { name: 'Item 1' })).toBeTruthy()
+  expect(screen.queryByText('hunter2')).toBeNull()
 })
 
 it('opens a closed group when something inside needs fixing', async () => {

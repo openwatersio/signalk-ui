@@ -42,7 +42,7 @@ export function HistoryPage() {
           )}
           <Card>
             <Row
-              title="Answered by"
+              title="History provider"
               htmlFor="provider"
               end={
                 <Select
@@ -58,7 +58,7 @@ export function HistoryPage() {
                     })
                   }
                 >
-                  <SelectTrigger id="provider" aria-label="Answered by">
+                  <SelectTrigger id="provider" aria-label="History provider">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent align="end">

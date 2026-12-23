@@ -39,7 +39,7 @@ export function DevicesPage() {
               </Card>
             ) : (
               <Message title="No devices yet">
-                A display or app that asks for access shows up in Notifications. Once it’s approved, it’s listed here.
+                A display or app that requests access shows up in Notifications. Once it’s approved, it’s listed here.
               </Message>
             )
           }
@@ -122,7 +122,7 @@ export function DevicePage() {
         }
         onClose={() => setIsRemoving(false)}
       >
-        It loses access right away. To connect again, it has to ask again.
+        It loses access right away. To connect again, it has to request access.
       </Confirm>
     </Page>
   )

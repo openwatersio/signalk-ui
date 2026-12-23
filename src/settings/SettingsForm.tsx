@@ -98,7 +98,7 @@ export default function SettingsForm({
           status={isSaving ? 'Saving…' : saveLabel ? '' : isChanged ? 'Not saved yet' : 'Not set up yet'}
           isSaving={isSaving}
           label={saveLabel ?? (isFirstTime ? 'Save and turn on' : 'Save')}
-          onUndo={isChanged && !saveLabel ? () => setData(basis) : undefined}
+          onCancel={isChanged && !saveLabel ? () => setData(basis) : undefined}
         />
       )}
       <LeaveGuard when={isChanged && !isSaving} />

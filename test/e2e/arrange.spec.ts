@@ -143,7 +143,7 @@ test('an admin sets what everyone starts from, and someone who can’t save keep
   const refused: string[] = []
   crew.on('response', (response) => response.status() >= 400 && refused.push(response.url()))
   await crew.goto('./')
-  await crew.getByLabel('User name').fill('crew')
+  await crew.getByLabel('Username').fill('crew')
   await crew.getByLabel('Password').fill('crew-password')
   await crew.getByRole('button', { name: 'Sign in' }).click()
   await expect.poll(() => order(crew)).toEqual(['Freeboard-SK', 'KIP'])

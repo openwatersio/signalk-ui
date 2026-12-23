@@ -44,7 +44,7 @@ export function About({ addon: e }: { addon: Addon }) {
           <Card className="divide-y">
             {/* The list still knows how the registry's tests went when the details can't be loaded. */}
             {e.starts !== undefined && !showsChecks && !detail.isPending && <Fact label="Checks">{tests}</Fact>}
-            {e.author && <Fact label="Made by">{e.author}</Fact>}
+            {e.author && <Fact label="Author">{e.author}</Fact>}
             {e.updated && (
               <Fact label="Updated">{new Date(e.updated).toLocaleDateString(undefined, { dateStyle: 'long' })}</Fact>
             )}
@@ -52,7 +52,7 @@ export function About({ addon: e }: { addon: Addon }) {
             {e.installed?.blockedUpdate && (
               <Fact label="Newest version">{e.installed.blockedUpdate}, but updates are turned off on this server</Fact>
             )}
-            {e.kind && <Fact label="Kind">{KINDS[e.kind] + (e.isWasm ? ', built as WebAssembly' : '')}</Fact>}
+            {e.kind && <Fact label="Type">{KINDS[e.kind] + (e.isWasm ? ', built as WebAssembly' : '')}</Fact>}
             {e.categories.length > 0 && <Fact label="Categories">{e.categories.join(', ')}</Fact>}
             <Fact label="Package">
               {e.npm ? (
@@ -85,8 +85,8 @@ export function About({ addon: e }: { addon: Addon }) {
             </Card>
           )}
         </Section>
-        <Others title="Needs" description="Installed along with it." ids={e.requires} />
-        <Others title="Works well with" ids={e.recommends} />
+        <Others title="Required add-ons" description="Installed along with it." ids={e.requires} />
+        <Others title="Recommended add-ons" ids={e.recommends} />
       </div>
     </div>
   )
@@ -124,7 +124,7 @@ export function SavedNotice({ detail }: { detail?: StoreDetail }) {
   if (!detail?.fromCache || detail.storeAvailable !== false) return null
   return (
     <p className="mt-6 px-1 text-muted-foreground">
-      The catalog can’t be reached, so this is what the server last saved
+      The add-on store can’t be reached, so this is what the server last saved
       {detail.fetchedAt ? ` on ${new Date(detail.fetchedAt).toLocaleDateString(undefined, { dateStyle: 'long' })}` : ''}
       . It may be out of date.
     </p>

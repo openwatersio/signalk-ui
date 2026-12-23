@@ -150,7 +150,7 @@ test.describe('access requests', () => {
     await expect(page.getByText('Denied Unknown phone')).toBeVisible()
 
     await page.goto('#/settings/devices')
-    await expect(page.getByRole('link', { name: /^Bridge tablet\s*Admin · Until / })).toBeVisible()
+    await expect(page.getByRole('link', { name: /^Bridge tablet\s*Admin · Expires / })).toBeVisible()
     await expect(page.getByRole('link', { name: /^Unknown phone/ })).toHaveCount(0)
     await device.dispose()
   })
@@ -256,7 +256,7 @@ test('asks before turning off a feature this UI needs', async ({ page }) => {
   expect(sent[1]).toMatchObject({ interfaces: { webapps: false } })
   await page.unrouteAll({ behavior: 'ignoreErrors' })
   // What was "saved" never reached the server, so the form still has it to save.
-  await page.getByRole('button', { name: 'Undo' }).click()
+  await page.getByRole('button', { name: 'Cancel' }).click()
 })
 
 test('sets how data logs are kept', async ({ page }) => {
@@ -301,7 +301,7 @@ test('lets only apps set the course, right away', async ({ page }) => {
   await expect(only).not.toBeChecked()
   expect(await read()).toEqual({ apiOnly: false })
   await only.click()
-  await dialog.getByRole('button', { name: 'Ignore them' }).click()
+  await dialog.getByRole('button', { name: 'Ignore courses' }).click()
   await expect(only).toBeChecked()
   expect(await read()).toEqual({ apiOnly: true })
   await only.click()
@@ -363,13 +363,13 @@ test('says when it couldn’t search every setting', async ({ page }) => {
 
 test('records more detail in the server log', async ({ page }) => {
   await page.goto('#/settings/server-log')
-  await page.getByRole('link', { name: /^Record more detail/ }).click()
+  await page.getByRole('link', { name: /^Debug logging/ }).click()
   await page.getByLabel('Search').fill('api:course')
   await page.getByRole('switch', { name: 'signalk-server:api:course' }).click()
   await expect(page.getByRole('switch', { name: 'signalk-server:api:course' })).toBeChecked()
   await page.getByRole('button', { name: 'Back' }).click()
   await expect(page.getByText('For 1 part of Signal K')).toBeVisible()
-  await page.getByRole('link', { name: /^Record more detail/ }).click()
+  await page.getByRole('link', { name: /^Debug logging/ }).click()
   await page.getByLabel('Search').fill('api:course')
   await page.getByRole('switch', { name: 'signalk-server:api:course' }).click()
   await expect(page.getByRole('switch', { name: 'signalk-server:api:course' })).not.toBeChecked()
@@ -385,7 +385,7 @@ test('backs up and restores', async ({ page }) => {
   await backup.saveAs(file)
 
   await page.getByLabel('Backup file').setInputFiles(file)
-  await expect(page.getByText('Choose what to bring back:')).toBeVisible()
+  await expect(page.getByText('Choose what to restore:')).toBeVisible()
   await expect(page.getByRole('checkbox', { name: /The boat’s details/ })).toBeChecked()
   for (const box of await page.getByRole('checkbox').all()) {
     const name = await box.evaluate((el) => el.closest('label')?.textContent ?? '')
@@ -419,7 +419,7 @@ test('puts sources in order', async ({ page }) => {
   await page.getByRole('link', { name: /^Source priority/ }).click()
   const group = page.getByRole('region', { name: 'Position and Speed over ground' })
   await group.getByRole('button', { name: 'Move gps2.GP up' }).click()
-  await page.getByLabel('Wait before switching (seconds)').fill('30')
+  await page.getByLabel('Delay (seconds)').fill('30')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText('Saved', { exact: true })).toBeVisible()
   await expect(page.getByText('Not saved yet')).toHaveCount(0)
@@ -434,7 +434,7 @@ test('saves data timeouts', async ({ page }) => {
   await page.goto('#/settings/timeouts')
   await page.getByRole('switch', { name: 'Clear values that stop arriving' }).click()
   await page.getByLabel('Timeout (seconds)').fill('45')
-  await page.getByLabel('Forget after (minutes)').fill('90')
+  await page.getByLabel('Timeout (minutes)').fill('90')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText('Saved. Restart Signal K to use them.')).toBeVisible()
   const settings = await (await page.request.get('/skServer/settings')).json()
@@ -449,7 +449,7 @@ test('adds a connection, changes it, turns it off and removes it', async ({ page
   await page.getByLabel('Name').fill('plotter')
   await page.getByRole('combobox', { name: 'Type' }).click()
   await page.getByRole('option', { name: 'NMEA 0183' }).click()
-  await page.getByRole('combobox', { name: 'Connects through' }).click()
+  await page.getByRole('combobox', { name: 'Connection method' }).click()
   await page.getByRole('option', { name: 'TCP, from another device' }).click()
   await expect(page.getByLabel('Network port')).toHaveValue('10110')
   await page.getByLabel('Address').fill('127.0.0.1')
@@ -508,7 +508,7 @@ test('chooses which add-on answers for history, and says when the chosen one is 
   await expect(page.getByText('The add-on chosen to answer isn’t installed, so two is answering for now')).toBeVisible()
   await expect(page.getByRole('link', { name: /isn’t keeping history/ })).toBeHidden()
 
-  await page.getByRole('combobox', { name: 'Answered by' }).click()
+  await page.getByRole('combobox', { name: 'History provider' }).click()
   await page.getByRole('option').first().click()
   await expect(page.getByText('Saved')).toBeVisible()
   expect(chosen).toEqual(['one'])

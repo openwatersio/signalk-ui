@@ -28,7 +28,7 @@ const firstAdminSchema: RJSFSchema = {
     password: { type: 'string', title: 'Password' },
     allow_readonly: {
       type: 'boolean',
-      title: 'Let anyone see the boat’s data',
+      title: 'Allow anyone to view data',
       description: 'Without signing in. They can’t change anything.',
       default: true
     }

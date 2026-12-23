@@ -577,7 +577,7 @@ function ItemDetail({ item, all, notifications, query, isPending, named, context
                 title={
                   <span className="flex items-center gap-2 text-primary">
                     <Plus className="size-5" />
-                    Add a limit
+                    Add alarm limit
                   </span>
                 }
               />

@@ -24,11 +24,15 @@ export const EXPIRATIONS = [
   { const: '1y', title: 'After a year' }
 ]
 
-/** Any other value the server already has stays a choice, so saving doesn't change it. */
+/**
+ * Said in full, so the chosen one makes sense without its label. Any other value the server already has stays a choice,
+ * so saving doesn't change it.
+ */
 const expirations = (current?: string) =>
-  current && !EXPIRATIONS.some((e) => e.const === current)
+  (current && !EXPIRATIONS.some((e) => e.const === current)
     ? [...EXPIRATIONS, { const: current, title: `After ${current}` }]
     : EXPIRATIONS
+  ).map((e) => ({ ...e, title: e.const === 'NEVER' ? 'Never expires' : `Expires ${e.title.toLowerCase()}` }))
 
 /* Users */
 
@@ -66,7 +70,7 @@ const isAdmin = (u: User) => u.type === 'admin'
 export function whyKeep(target: User, users: User[], me?: string): string | undefined {
   if (target.userId === me) return 'This is you. Sign in as another admin to change it.'
   if (isAdmin(target) && users.filter(isAdmin).length === 1)
-    return 'This is the only admin. Make someone else one first.'
+    return 'This is the only admin. Make someone else an admin first.'
 }
 
 /* Devices */
@@ -86,7 +90,7 @@ export function accessUntil(tokenExpiry?: number, now = Date.now()) {
   if (!tokenExpiry) return 'Never expires'
   const date = new Date(tokenExpiry * 1000)
   const text = date.toLocaleDateString(undefined, { dateStyle: 'medium' })
-  return date.getTime() < now ? `Expired ${text}` : `Until ${text}`
+  return date.getTime() < now ? `Expired ${text}` : `Expires ${text}`
 }
 
 /* Security settings */
@@ -96,30 +100,31 @@ export const securitySchema = (config: SecurityConfig): RJSFSchema => ({
   properties: {
     allow_readonly: {
       type: 'boolean',
-      title: 'Let anyone see the boat’s data',
+      title: 'Allow anyone to view data',
       description: 'Without signing in. They can’t change anything.'
     },
     expiration: {
       type: 'string',
-      title: 'Sign people out',
-      description: 'A device’s own time is set when its access request is approved.',
+      title: 'Session expiration',
+      description: 'How long people stay signed in. A device’s own expiration is set when its request is approved.',
       default: 'NEVER',
       oneOf: expirations(config.expiration)
     },
     allowNewUserRegistration: {
       type: 'boolean',
-      title: 'Let people ask for an account',
+      title: 'Allow people to request accounts',
       description: 'Their requests show up in Notifications for an admin to answer.'
     },
     allowDeviceAccessRequests: {
       type: 'boolean',
-      title: 'Let devices ask for access',
+      title: 'Allow devices to request access',
       description: 'Such as a display or phone app. Requests show up in Notifications.'
     },
     allowedCorsOrigins: {
       type: 'string',
-      title: 'Other websites that may use Signal K',
-      description: 'Addresses separated by commas, such as https://example.com. Takes effect after a restart.'
+      title: 'Allowed websites',
+      description:
+        'Other sites that may use Signal K, separated by commas, such as https://example.com. Takes effect after a restart.'
     }
   }
 })

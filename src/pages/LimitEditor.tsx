@@ -86,7 +86,7 @@ function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: Ret
               />
             )}
           </Field>
-          <Field label="When it’s between" isGroup>
+          <Field label="Range" hint="Alerts while the value is in it." isGroup>
             {() => (
               <div className="flex items-center gap-2">
                 <Input
@@ -96,7 +96,7 @@ function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: Ret
                   value={zone.lower}
                   onChange={(event) => set({ lower: event.target.value })}
                 />
-                <span className="text-muted-foreground">and</span>
+                <span className="text-muted-foreground">to</span>
                 <Input
                   aria-label="To"
                   inputMode="decimal"
@@ -112,12 +112,12 @@ function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: Ret
             {(id) => <Input id={id} value={zone.message} onChange={(event) => set({ message: event.target.value })} />}
           </Field>
           {canWait && (
-            <Field label="Wait before alerting (seconds)">
+            <Field label="Delay (seconds)" hint="How long the value is in the range first.">
               {(id) => (
                 <Input
                   id={id}
                   inputMode="numeric"
-                  placeholder="Alert straight away"
+                  placeholder="No delay"
                   value={zone.delay}
                   onChange={(event) => set({ delay: event.target.value })}
                 />
@@ -154,7 +154,7 @@ function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: Ret
           disabled={save.isPending}
           onClick={() => saveForm({ ...initial, zones: initial.zones.filter((_, i) => i !== limit) }, 'Removed')}
         >
-          Remove this limit
+          Remove alarm limit
         </Button>
       )}
       {(isChanged || save.isPending) && (
@@ -163,7 +163,7 @@ function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: Ret
           label={isNew ? 'Add' : 'Save'}
           isSaving={save.isPending}
           disabled={!!problem || !hasRange}
-          onUndo={isNew ? undefined : () => (setZone(existing!), setMethods(initial.methods))}
+          onCancel={isNew ? undefined : () => (setZone(existing!), setMethods(initial.methods))}
           onSave={() => saveForm(form, isNew ? 'Added' : 'Saved')}
         />
       )}

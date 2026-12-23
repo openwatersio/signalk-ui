@@ -32,13 +32,24 @@ export const timeoutsSchema: RJSFSchema = {
       properties: {
         pruneContextsMinutes: {
           type: 'integer',
-          title: 'Forget after (minutes)',
-          description: 'Boats and other targets that haven’t been heard from for this long.',
+          title: 'Timeout (minutes)',
+          description: 'Clears boats and other targets that haven’t been heard from for this long.',
           minimum: 1
         }
       }
     }
   }
+}
+
+/** The server's own default when none is set. */
+const DEFAULT_TIMEOUT_SECONDS = 60
+
+/** What happens to a value without a timeout of its own. Nothing times out until the server is told to clear values. */
+export function describeDefaultTimeout(settings: ServerSettings | undefined) {
+  if (!settings) return 'Signal K’s default'
+  const { enforceDataTimeouts, useDefaultTimeouts, defaultTimeout = DEFAULT_TIMEOUT_SECONDS } = settings.staleness ?? {}
+  const never = !enforceDataTimeouts || useDefaultTimeouts === false || defaultTimeout === 0
+  return never ? 'Never times out (default)' : `Times out after ${defaultTimeout} s (default)`
 }
 
 export const timeoutsToForm = ({ staleness, pruneContextsMinutes }: ServerSettings) => ({
