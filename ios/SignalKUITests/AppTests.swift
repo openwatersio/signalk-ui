@@ -46,11 +46,13 @@ final class AppTests: XCTestCase {
         if password == "admin" { declineToSave() }
     }
 
-    /// The system offers to keep the password, over whatever comes next.
+    /// The system offers to keep the password, over whatever comes next. It ignores a touch while it is still arriving.
     @MainActor private func declineToSave() {
-        for owner in [app!, XCUIApplication(bundleIdentifier: "com.apple.springboard")] {
-            let button = owner.buttons["Not Now"]
-            if button.waitForExistence(timeout: 4) { return button.tap() }
+        let button = app.buttons["Not Now"]
+        guard button.waitForExistence(timeout: 6) else { return }
+        for _ in 0..<5 where button.exists {
+            button.tap()
+            _ = button.waitForNonExistence(timeout: 2)
         }
     }
 
@@ -59,13 +61,7 @@ final class AppTests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
     }
 
-    /// A sheet that is still closing covers the menu.
-    @MainActor private func go(to place: String) {
-        let button = see(app.buttons[place].firstMatch)
-        expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: button)
-        waitForExpectations(timeout: 15)
-        button.tap()
-    }
+    @MainActor private func go(to place: String) { see(app.buttons[place].firstMatch).tap() }
 
     @MainActor func testFirstBoatFromAddressToLiveValue() {
         launch()
@@ -114,6 +110,17 @@ final class AppTests: XCTestCase {
         go(to: "Account")
         see(app.staticTexts["Signed in as admin"])
         picture("9 Account")
+
+        go(to: "Home")
+        see(app.staticTexts["Freeboard-SK"]).tap()
+        see(app.webViews.firstMatch)
+        app.navigationBars.buttons.firstMatch.tap()
+        go(to: "Account")
+        see(app.buttons["Sign out"]).tap()
+        see(app.alerts.buttons["Sign out"]).tap()
+        go(to: "Home")
+        see(app.buttons["Sign in"])
+        XCTAssertFalse(app.webViews.firstMatch.exists)
     }
 
     @MainActor func testTwoBoats() {

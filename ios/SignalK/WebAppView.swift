@@ -34,7 +34,7 @@ struct WebAppView: View {
             }
         }
         // The sign-in goes to the page only while the right boat is known to be at its address.
-        .task(id: session.link?.address) {
+        .task(id: "\(session.link?.address ?? "") \(session.token ?? "")") {
             page.openElsewhere = { openURL($0) }
             await page.follow(session, app: app)
         }
@@ -67,6 +67,8 @@ final class WebAppPage: NSObject {
     @ObservationIgnored var openElsewhere: (URL) -> Void = { _ in }
     @ObservationIgnored private var link: Connection?
     @ObservationIgnored private var start: URL?
+    /// Who the page was opened as. It holds what that person could see, so it never outlasts them.
+    @ObservationIgnored private var token: String?
 
     /// The name the server's own sign-in uses for its cookie.
     private static let cookie = "JAUTHENTICATION"
@@ -88,6 +90,8 @@ final class WebAppPage: NSObject {
         if Task.isCancelled { return }
         let hasMoved = self.link?.address != link.address
         self.link = link
+        if view != nil, token != session.token { close() }
+        token = session.token
         guard view == nil || hasMoved else { return }
         if view == nil {
             let configuration = WKWebViewConfiguration()
@@ -104,6 +108,20 @@ final class WebAppPage: NSObject {
         }
         start = url
         view?.load(URLRequest(url: url))
+    }
+
+    /// Takes out every cookie, since a web app can keep a sign-in of its own. Their settings stay, as in a browser.
+    static func forgetSignIn(_ server: UUID) async {
+        let store = WKWebsiteDataStore(forIdentifier: server)
+        await store.removeData(ofTypes: [WKWebsiteDataTypeCookies], modifiedSince: .distantPast)
+    }
+
+    private func close() {
+        view?.stopLoading()
+        view?.removeFromSuperview()
+        view = nil
+        isLoading = true
+        failure = nil
     }
 
     func reload() {

@@ -88,6 +88,12 @@ final class Servers {
         return added
     }
 
+    func signOut(_ session: Session) {
+        session.signOut()
+        let id = session.id
+        Task { await WebAppPage.forgetSignIn(id) }
+    }
+
     /// Forgets a server, with its sign-in and whatever its web apps kept here.
     func remove(_ session: Session) {
         session.stop()

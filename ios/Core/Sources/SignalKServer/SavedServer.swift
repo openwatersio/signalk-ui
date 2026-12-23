@@ -14,6 +14,9 @@ public struct SavedServer: Codable, Sendable, Equatable, Identifiable {
     public var addresses: [String]
     /// Fingerprints of the certificates someone chose to believe, by address.
     public var certificates: [String: String] = [:]
+    /// The addresses where someone signed in, and the only ones the token is sent to. A boat announces its ID to everyone
+    /// nearby, so a new address with the same ID could be anyone's.
+    public var signedInAt: Set<String> = []
     /// Access this device has asked for and not heard about.
     public var asked: AskedAccess?
 

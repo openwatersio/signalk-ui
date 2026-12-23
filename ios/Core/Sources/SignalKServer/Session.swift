@@ -76,8 +76,12 @@ public final class Session: Identifiable {
         self.onChange = onChange
     }
 
-    /// The token, for a web app that signs in the same way. Only for the address the boat answered at.
-    public var token: String? { secrets.token(for: id) }
+    /// The token for where the boat is now, if someone has signed in there. Web apps sign in the same way.
+    public var token: String? { link.flatMap { token(at: $0.address) } }
+
+    private func token(at address: String) -> String? {
+        server.signedInAt.contains(address) ? secrets.token(for: id) : nil
+    }
 
     /// Whether the boat has been out of reach long enough to say so.
     public func isLost(at now: Date) -> Bool {
@@ -133,6 +137,7 @@ public final class Session: Identifiable {
         }
         if Task.isCancelled { return false }
         if server.addresses.first != found.address { server.add(found.address) }
+        let token = token(at: found.address)
         let link = Connection(address: found.address, token: token, certificate: server.certificates[found.address])
         self.link = link
         do {
@@ -142,6 +147,7 @@ public final class Session: Identifiable {
             // The server answers as if to a stranger when it doesn't know the token.
             if token != nil, !access.isOpen, !access.isSignedIn {
                 secrets.setToken(nil, for: id)
+                server.signedInAt = []
                 isSignedOut = true
                 forgetBoat()
                 // A boat anyone may look at still shows that much, without the token.
@@ -410,13 +416,15 @@ public final class Session: Identifiable {
 
     public func signIn(name: String, password: String) async throws {
         let body = JSON.object(["username": .string(name), "password": .string(password), "rememberMe": true])
-        let answer = try await confirmed().json("/signalk/v1/auth/login", method: "POST", body: body)
+        let link = try await confirmed()
+        let answer = try await link.json("/signalk/v1/auth/login", method: "POST", body: body)
         guard let token = answer["token"]?.string else { throw ServerError(status: nil, message: "Couldn’t sign in.") }
-        take(token)
+        take(token, from: link.address)
     }
 
-    private func take(_ token: String) {
+    private func take(_ token: String, from address: String) {
         secrets.setToken(token, for: id)
+        server.signedInAt.insert(address)
         server.asked = nil
         refusal = nil
         isSignedOut = false
@@ -426,6 +434,7 @@ public final class Session: Identifiable {
 
     public func signOut() {
         secrets.setToken(nil, for: id)
+        server.signedInAt = []
         access = nil
         isSignedOut = false
         forgetBoat()
@@ -459,10 +468,11 @@ public final class Session: Identifiable {
         asking = Task {
             while !Task.isCancelled {
                 do {
-                    let answer = try await confirmed().json(asked.href)
+                    let link = try await confirmed()
+                    let answer = try await link.json(asked.href)
                     if Task.isCancelled { return }
                     if answer["state"]?.string == "COMPLETED" {
-                        if let token = answer["accessRequest"]?["token"]?.string { return take(token) }
+                        if let token = answer["accessRequest"]?["token"]?.string { return take(token, from: link.address) }
                         return endRequest(.denied)
                     }
                 } catch let error as ServerError where error.status == 404 {

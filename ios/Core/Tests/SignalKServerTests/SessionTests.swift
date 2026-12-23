@@ -85,11 +85,27 @@ private func admin(_ index: Int = 0) async throws -> Connection {
 
     @Test func dropsASignInTheServerRefuses() async throws {
         let secrets = Pocket()
-        let session = try await session(secrets: secrets)
+        let arrival = try await reach([Live.addresses[0]])
+        var server = SavedServer(name: "Boat", arrival: arrival)
+        server.signedInAt = [arrival.address]
+        let session = Session(server, secrets: secrets)
         secrets.setToken("not.a.token", for: session.id)
         session.start()
         await until("asks again") { session.state == .needsSignIn }
         #expect(session.isSignedOut && secrets.token(for: session.id) == nil)
+        session.stop()
+    }
+
+    @Test func asksAgainAtAnAddressNobodySignedInAt() async throws {
+        let secrets = Pocket()
+        let session = try await session(secrets: secrets)
+        secrets.setToken("secret", for: session.id)
+        session.start()
+        await until("asks") { session.state == .needsSignIn }
+        #expect(session.token == nil && !session.isSignedOut && secrets.token(for: session.id) == "secret")
+        try await session.signIn(name: "admin", password: "admin")
+        await until("connects") { session.state == .open }
+        #expect(session.server.signedInAt == [Live.addresses[0]])
         session.stop()
     }
 
@@ -98,6 +114,7 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         let first = try await reach([Live.addresses[0]])
         var server = SavedServer(name: "Boat", arrival: first)
         server.addresses = [Live.addresses[1]]
+        server.signedInAt = [Live.addresses[1]]
         let session = Session(server, secrets: secrets)
         secrets.setToken("secret", for: session.id)
         session.start()

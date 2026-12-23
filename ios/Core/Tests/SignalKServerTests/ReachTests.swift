@@ -41,6 +41,11 @@ enum Live {
         await #expect(throws: ReachError.changedCertificate(try #require(certificate), address: address)) {
             try await reach([address], certificates: [address: String(repeating: "0", count: 64)])
         }
+        // Plain HTTP answers too, and isn't taken instead.
+        await #expect(throws: ReachError.changedCertificate(try #require(certificate), address: address)) {
+            try await reach([Live.addresses[0], address], certificates: [address: String(repeating: "0", count: 64)])
+        }
+        #expect(try await reach([Live.addresses[0], address], certificates: [address: fingerprint]).address == Live.addresses[0])
     }
 
     @Test func saysWhenNothingAnswers() async {

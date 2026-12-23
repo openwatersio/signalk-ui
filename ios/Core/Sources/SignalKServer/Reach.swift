@@ -27,22 +27,38 @@ public enum ReachError: Error, Sendable, Equatable {
 /// Many boats use the same address, so one boat's sign-in could go to another. A server names its boat in the first
 /// message of the live connection, even to someone it won't let in, so that is read before any token is sent.
 ///
+/// An address with a remembered certificate is always heard first. If its certificate has changed, no plain HTTP address
+/// is used in its place, or someone could get around the certificate by blocking it.
+///
 /// - Parameters:
 ///   - addresses: The ones to try, best first. All are tried at once.
 ///   - vessel: The boat to look for, or nothing to take the first that answers.
 ///   - certificates: The fingerprints remembered, by address.
 public func reach(_ addresses: [String], vessel: String? = nil, certificates: [String: String] = [:]) async throws(ReachError) -> Arrival {
     var results: [Int: Result<Arrival, ReachError>] = [:]
+    let vouched = addresses.indices.filter { certificates[addresses[$0]] != nil }
+    func isAllowed(_ arrival: Arrival) -> Bool {
+        if arrival.address.hasPrefix("https:") { return true }
+        return vouched.allSatisfy {
+            switch results[$0] {
+            case nil, .failure(.changedCertificate): false
+            default: true
+            }
+        }
+    }
     /// The best address so far, once nothing better can still answer.
     func settled() -> Arrival? {
         for index in addresses.indices {
             guard let result = results[index] else { return nil }
-            if case .success(let arrival) = result, vessel == nil || arrival.vessel == vessel { return arrival }
+            if case .success(let arrival) = result, vessel == nil || arrival.vessel == vessel {
+                return isAllowed(arrival) ? arrival : nil
+            }
         }
         return nil
     }
     func best() -> Arrival? {
-        addresses.indices.lazy.compactMap { try? results[$0]?.get() }.first { vessel == nil || $0.vessel == vessel }
+        addresses.indices.lazy.compactMap { try? results[$0]?.get() }
+            .first { (vessel == nil || $0.vessel == vessel) && isAllowed($0) }
     }
     let found = await withTaskGroup(of: (Int, Result<Arrival, ReachError>)?.self) { group -> Arrival? in
         for (index, address) in addresses.enumerated() {
@@ -50,7 +66,10 @@ public func reach(_ addresses: [String], vessel: String? = nil, certificates: [S
         }
         var isHurrying = false
         while let next = await group.next() {
-            guard let (index, result) = next else { break }
+            guard let (index, result) = next else {
+                if best() != nil { break }
+                continue
+            }
             results[index] = result
             if settled() != nil { break }
             // A better address gets a moment more, and then the one that answered will do.
@@ -69,6 +88,7 @@ public func reach(_ addresses: [String], vessel: String? = nil, certificates: [S
     let failures = addresses.indices.compactMap { index -> ReachError? in
         if case .failure(let error) = results[index] { error } else { nil }
     }
+    if let changed = failures.first(where: { if case .changedCertificate = $0 { true } else { false } }) { throw changed }
     if failures.count < results.count { throw .otherBoat }
     // Anything that says more than "no answer" is worth hearing.
     throw failures.first { $0 != .unreachable } ?? .unreachable
