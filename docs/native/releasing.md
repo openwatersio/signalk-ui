@@ -1,0 +1,128 @@
+# Releasing the apps to testers
+
+The [Nightly workflow](../../.github/workflows/nightly.yml) uploads the iOS app to TestFlight and the Android app to Google Play's internal testing. It can't publish to anyone else: neither upload reaches the public stores or a public test.
+
+## What a night does
+
+It runs at 10:47 UTC on the latest commit on `main`.
+
+1. **Chooses.** An app goes up if its folder changed since its last upload, and if it is switched on in the `NIGHTLY_APPS` variable. One whose last upload failed goes up too, because the store may have taken that build. An app that hasn't changed goes up again after about a month, because TestFlight builds stop working after 90 days.
+2. **Tests** both apps, the same way a pull request does. A failure in either one stops the night.
+3. **Uploads** each app on its own, so a problem at one store doesn't hold back the other. Testers see the titles of the pull requests merged since the last build.
+
+Both apps get the same build number: the date and the quarter hour, in UTC. 26122343 is December 23, 2026, at 10:45. It only goes up. The version people see is `MARKETING_VERSION` in the Xcode project and `versionName` in [build.gradle.kts](../../android/app/build.gradle.kts), and both change by hand.
+
+To upload now, changed or not:
+
+```bash
+gh workflow run nightly.yml --ref main -f app=both
+```
+
+`app` is `ios`, `android` or `both`. If a run fails, start a new one. Running an old one again is refused, because it would upload its old commit. GitHub stops scheduled workflows after 60 days without activity in the repository, and says so on the Actions tab.
+
+## Switching it on
+
+Each app can be set up and switched on by itself. The app ID on both stores is `io.openwaters.signalk`, and it can't change after the first upload.
+
+### TestFlight
+
+The distribution certificate and the App Store Connect key belong to the Open Waters team (`Z59BQLF5VQ`), not to one app, so Slackwater's work here too.
+
+1. In the [developer portal](https://developer.apple.com/account/resources/identifiers/list), register the App ID `io.openwaters.signalk` and turn on **Time Sensitive Notifications**.
+2. Under **Profiles**, create an **App Store Connect** distribution profile for it with the team's distribution certificate, and name it exactly `Signal K App Store`. The workflow downloads it by that name. Make it again after adding a capability to the App ID or renewing the certificate.
+3. In [App Store Connect](https://appstoreconnect.apple.com/apps), create the app with that ID.
+4. On its **TestFlight** tab, create an internal group with automatic distribution, and add people. They have to be users of the App Store Connect team, up to 100. Internal builds need no review.
+5. Create the GitHub environment and its secrets:
+
+   ```bash
+   gh api -X PUT repos/openwatersio/signalk-ui/environments/testflight -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true'
+   ```
+
+   ```bash
+   gh api -X POST repos/openwatersio/signalk-ui/environments/testflight/deployment-branch-policies -f name=main
+   ```
+
+   | Secret | Holds |
+   | --- | --- |
+   | `ASC_KEY_ID`, `ASC_ISSUER_ID` | The App Store Connect key's ID and issuer |
+   | `ASC_KEY` | The contents of its `.p8` file |
+   | `SIGNING_P12` | The certificate and its private key as a `.p12` file, in base64 |
+   | `SIGNING_P12_PASSWORD` | That file's password |
+
+   Set each with `gh secret set <name> --env testflight`, which asks for the value. Only `main` can use the environment, so a workflow on another branch can't read them.
+
+### Google Play
+
+1. In [Play Console](https://play.google.com/console), create the app. Its ID comes from the first bundle.
+2. Make an upload key, outside the repository, and keep it in the organization's password manager:
+
+   ```bash
+   keytool -genkeypair -storetype PKCS12 -keyalg RSA -keysize 2048 -validity 10000 -alias upload -keystore signalk-upload.p12
+   ```
+
+3. Create the GitHub environment, for `main` only:
+
+   ```bash
+   gh api -X PUT repos/openwatersio/signalk-ui/environments/play -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true'
+   ```
+
+   ```bash
+   gh api -X POST repos/openwatersio/signalk-ui/environments/play/deployment-branch-policies -f name=main
+   ```
+
+   ```bash
+   base64 < signalk-upload.p12 | gh secret set UPLOAD_KEYSTORE_BASE64 --env play --repo openwatersio/signalk-ui
+   ```
+
+   ```bash
+   gh secret set UPLOAD_KEYSTORE_PASSWORD --env play --repo openwatersio/signalk-ui
+   ```
+
+4. Upload the first bundle by hand, which is the only way Google Play takes it. Run the workflow for `android`: its last step fails, but the signed bundle is on the run's page as `android-signed`. In Play Console, create a release under **Testing > Internal testing** with it, and add testers there, up to 100.
+5. Fill in what Play Console asks for under **App content**. The alerts service needs a declaration for its `connectedDevice` foreground service with a short video of it working, and another for full-screen notifications.
+6. Let GitHub act for Google Play without keeping a Google key. In a Google Cloud project that belongs to Open Waters, with `PROJECT_ID` and `PROJECT_NUMBER` replaced:
+
+   ```bash
+   gcloud services enable androidpublisher.googleapis.com iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com --project=PROJECT_ID
+   ```
+
+   ```bash
+   gcloud iam service-accounts create signalk-play-upload --display-name="Signal K Play upload" --project=PROJECT_ID
+   ```
+
+   The pool is this repository's own, so no other repository's rules let anyone into it:
+
+   ```bash
+   gcloud iam workload-identity-pools create signalk-ui --location=global --display-name="Signal K UI" --project=PROJECT_ID
+   ```
+
+   `1505751692` is this repository's ID, which stays the same if it is renamed:
+
+   ```bash
+   gcloud iam workload-identity-pools providers create-oidc github --location=global --workload-identity-pool=signalk-ui --issuer-uri="https://token.actions.githubusercontent.com" --attribute-mapping="google.subject=assertion.sub,attribute.repository_id=assertion.repository_id" --attribute-condition="assertion.repository_id == '1505751692' && assertion.environment == 'play' && assertion.ref == 'refs/heads/main'" --project=PROJECT_ID
+   ```
+
+   ```bash
+   gcloud iam service-accounts add-iam-policy-binding signalk-play-upload@PROJECT_ID.iam.gserviceaccount.com --role=roles/iam.workloadIdentityUser --member="principalSet://iam.googleapis.com/projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/signalk-ui/attribute.repository_id/1505751692" --project=PROJECT_ID
+   ```
+
+7. In Play Console, under **Users and permissions**, invite `signalk-play-upload@PROJECT_ID.iam.gserviceaccount.com`. Give it only this app, and only **Release apps to testing tracks**.
+8. Set the `play` environment's variables with `gh variable set <name> --env play`:
+
+   | Variable | Holds |
+   | --- | --- |
+   | `PLAY_WORKLOAD_IDENTITY_PROVIDER` | `projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/signalk-ui/providers/github` |
+   | `PLAY_SERVICE_ACCOUNT` | `signalk-play-upload@PROJECT_ID.iam.gserviceaccount.com` |
+   | `PLAY_RELEASE_STATUS` | `draft` if Google Play answers that it takes only drafts, which it can until the app's setup is finished. Someone then has to release each build in Play Console. Otherwise leave it out |
+
+### Turning on the nights
+
+Run the workflow by hand until the app arrives on a phone. Then list the apps that should go up on their own:
+
+```bash
+gh variable set NIGHTLY_APPS --repo openwatersio/signalk-ui --body "ios android"
+```
+
+## Later
+
+Wider testing, with TestFlight's public link and Google Play's closed testing, waits until stage 3's alerts work and the app's name is agreed with the Signal K project. A build that goes there is a nightly someone has picked.

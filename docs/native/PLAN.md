@@ -90,11 +90,13 @@ An anchor watch is the first one: distance from the anchor, the limit, and depth
 
 The apps live in this repository, beside the web UI.
 
-| Folder | Holds | License |
-| --- | --- | --- |
-| The root, as it is | The web UI, the plugin, the tokens and the contract cases | Apache-2.0 |
-| `ios/` | The iOS app | GPL-3.0 |
-| `android/` | The Android app | GPL-3.0 |
+| Folder | Holds |
+| --- | --- |
+| The root, as it is | The web UI, the plugin, the tokens and the contract cases |
+| `ios/` | The iOS app |
+| `android/` | The Android app |
+
+All of it is [Apache-2.0](../../LICENSE), with no contributor agreement, so code can move between the web and the apps in either direction. The license doesn't cover the Signal K name or logo.
 
 The whole job is keeping three UIs in step, and one repository makes that easier:
 
@@ -106,30 +108,13 @@ What it costs, and the answer:
 
 | Cost | Answer |
 | --- | --- |
-| Two licenses in one place | Each app's folder has its own `LICENSE`, and the README says which covers what. The npm package lists its files, so no GPL code ships in the plugin |
+| The apps in the npm package | The package lists its files, so the plugin ships without them |
 | Slow Mac builds on web changes | Each app's CI runs only when its folder changes. One small job always reports, so required checks don't hang |
 | A web change breaking the apps' tests | Each app tests against the contract as of its own [pin](#the-pin-and-the-parity-list), so web work never waits for native |
 | Releases | App tags are `ios-v1.0.0` and `android-v1.0.0`. The npm release workflow ignores them |
 | Web tools reading native code | `ios` and `android` join the ignore lists for Prettier and Oxlint |
 
 The relay, when it comes, is a service and not an app, and gets a repository of its own.
-
-### License and CLA
-
-The apps are planned as GPL-3.0, the same as Slackwater. AGPL-3.0 differs only for software that people use over a network, which an app on a phone isn't. The license and the CLA are settled before the repository goes public, and the files below are added then.
-
-| Piece | From Slackwater | Change |
-| --- | --- | --- |
-| `CLA.md` | The same text in both repositories | None |
-| `.github/workflows/cla.yml` and `cla-trigger.yml` | The Open Waters CLA action with the signature App | None |
-| `.cla.json` | Signatures | Starts empty |
-| `docs/licensing.md` | Why a copyleft app on the App Store needs a CLA | Says which folders are GPL-3.0 |
-| `LICENSE`, `THIRD-PARTY-NOTICES.md` | GPL-3.0 | None, in each app's folder |
-
-The signature App has to be allowed into this repository, and `cla` has to be a required check.
-
-- **The CLA covers the whole repository,** so someone fixing the web UI signs once too. In return, code from signed contributions can move between the web and the apps in either direction.
-- Code from anyone who hasn't signed can move from the web to the apps, because Apache-2.0 allows it, but not back.
 
 ## How they're built
 
@@ -247,7 +232,7 @@ The loop is a job on the Mac and not an open Claude session, because a session's
 | **2. Data on tablets** | One layout for Data on tablets, chosen by trying two or three on real ones with a large boat's data. Then all of browsing in that layout: search, the source filter and other vessels | You have picked the layout on a real iPad and Android tablet, both apps browse everything the web does, and it is settled whether the web changes too |
 | **3. Notifications and alerts aboard** | The Notifications page, the ladder, alerts as loud as each platform allows without special approval, acknowledging from the lock screen, and showing whether alerts work. The requests to Apple | A phone locked for a night on Wi-Fi without internet gets a test alarm. On silent too, once Apple allows it |
 | **4. Catch up** | Values' settings and alarm limits, Preferences and Settings | Every row of the parity list outside Add-ons is done or explained, at one web commit |
-| **5. The loop** | The script, its limits and its notifications, with TestFlight and Play internal builds each night | It has carried a week of web changes without help |
+| **5. The loop** | The script, its limits and its notifications | It has carried a week of web changes without help |
 | **6. Alerts away, then Live Activities** | The plugin's part, the relay, and the anchor watch. Can follow the first release | An alarm on the boat reaches a phone ashore |
 | **7. Stores** | Listings, the sample boat, privacy answers, review | Public, no earlier than the web UI's own first release |
 | **8. Add-ons** | The list, installing, updating, and settings forms | The web's Add-ons redesign is merged, and every row of the parity list is done or explained |
@@ -257,6 +242,7 @@ The loop is a job on the Mac and not an open Claude session, because a session's
 - **The first layout to try has a fixed number of columns:** groups such as Electrical, then everything in the chosen group under headings such as "House battery", then the value. A group with hundreds of values is the risk, so it is compared with one closer to the web's columns.
 - **Data's layout is chosen for the web as well,** so the apps don't copy a page that is about to change. The web follows the result instead of leading it.
 - **Data comes before Notifications** because a notification opens the value it's about.
+- **Testers get a build each night** from stage 2 on, as [releasing.md](releasing.md) says, so each layout and alert is tried on real phones as it is built.
 - **Stage 3 follows the web's ladder.** The page is built and the ladder isn't, so the ladder's contract cases are written first and the web uses them too.
 - **In stages 2 to 4 the pin moves by hand,** once per area. Starting the loop sooner would have it chase the web and the backlog at the same time.
 - **Stage 1 answers the risky questions on purpose:** plain HTTP, the permission prompts, recognizing the right boat, the web view's sign-in, Night, and alerts. Local Push on iOS can't be tried until Apple allows it, so stage 1 tries Android's route and iOS's notifications without it.
@@ -277,12 +263,12 @@ The loop is a job on the Mac and not an open Claude session, because a session's
 | --- | --- |
 | Xcode 27 and a simulator on the Mac Studio | Installed |
 | Android SDK and an emulator on the Mac Studio | Installed |
-| GitHub's macOS machines | Free once this repository is public. Until then the iOS app is built on the Mac Studio, and CI runs its core on Linux |
-| `signalk-ui` public | Agreed, not yet done. The license and CLA come first |
-| The app's name and permanent ID | "Signal K", with `io.openwaters.signalk` as a stand-in ID. Final before anything is submitted |
+| GitHub's macOS machines | In use. They are free for a public repository |
+| The app's permanent ID | `io.openwaters.signalk`, on both stores |
+| The app's name | "Signal K", to be agreed with the project before anyone outside the team tests it |
 | Critical alerts and Local Push entitlements | Requested in stage 3 from the Apple developer account |
 | Real phones, and Wi-Fi without internet | Needed in stage 1. A simulator can't show whether an alarm wakes anyone |
-| App Store Connect and Play Console entries | Needed by stage 5 |
+| App Store Connect and Play Console entries, and the secrets for the nights | Needed for the [nightly builds](releasing.md) |
 | Somewhere to run the relay | Needed by stage 6 |
 
 ## Risks
@@ -296,12 +282,11 @@ The loop is a job on the Mac and not an open Claude session, because a session's
 | Three UIs drift apart in small ways | The contract cases, the parity list and side-by-side screenshots |
 | The loop produces more than anyone can review | One pull request for each app, with screenshots first |
 | Signal K's admin endpoints change, since they are undocumented | One module talks to the server, and the weekly run tries the current release |
-| "Signal K" in the name or logo needs the project's agreement | Being arranged with them. The app ID can't change after the first upload, so nothing is uploaded before it is final |
+| "Signal K" in the name or logo needs the project's agreement | Being arranged with them. Without it the app gets a name and icon of its own, and keeps its ID |
 
 ## Open decisions
 
 | Decision | Proposal |
 | --- | --- |
 | Who merges the loop's pull requests | You do, until the loop has run for a month. Then let it merge changes that only bring in new tokens or contract cases and pass every check |
-| License and CLA | GPL-3.0 for the apps, and one CLA for the whole repository. Settled before it goes public |
 | Who runs the relay | Open Waters |

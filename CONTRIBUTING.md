@@ -102,6 +102,8 @@ Changes nobody would notice by looking, such as a refactor, a test or a one-pixe
 
 ## Releases
 
+This is how the web UI is released. The native apps have [their own nightly builds](docs/native/releasing.md).
+
 The version in `package.json` is the version that gets published. The [Release workflow](.github/workflows/release.yml) runs when a GitHub release is published, checks that its tag matches that version and is higher than the one on npm, and publishes with npm trusted publishing. It never writes to `main`.
 
 1. Open a pull request that runs `npm version <version> --no-git-tag-version`, which updates `package.json` and `package-lock.json`, with the checklist below done.
