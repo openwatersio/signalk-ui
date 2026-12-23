@@ -24,7 +24,7 @@ Three screens do what no declared form could, and each is a tool more than a set
 
 ## Running a program in a container
 
-- **What plugins build today:** 11 packages run another program in a container, and each has a panel showing its status and version, with buttons to check for an update and apply it. Nine share one helper library for the panel.
+- **What plugins build today:** 10 packages run another program in a container, and each has a panel showing its status and version, with buttons to check for an update and apply it. Nine share one helper library for the panel.
 - **Why it's the host's job:** installing, updating and watching what runs on the boat is what Add-ons is for. A person shouldn't learn a second way to update for each add-on that happens to run in a container.
 - **What the host gives:** the add-on's page shows the status and version of what it runs, and updates it, the way it does for the add-on itself.
 - **Where it stands:** not designed.

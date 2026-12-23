@@ -11,7 +11,7 @@ Researched 2026-12-22. All 44 npm packages with the keyword `signalk-plugin-conf
 - **Three additions to a declared form cover most of them:** a status block the plugin publishes (about 31 packages would use it), action buttons (about 26) and options fetched from the plugin (about 22).
 - **With those and a few smaller additions, 37 of 44 need no screen of their own.** 3 are covered by a good renderer alone and 34 need the additions. 4 are partly covered. 3 are not.
 - **The three that aren't covered are tools, not settings:** a database migration and repair console, a container manager and a permission review console. Each would sit better as a page or app of its own beside a generated form.
-- **11 packages build the same panel** for a program they run in a container: its status, its version, and checking for and applying updates. Nine share one helper library for it.
+- **10 packages build the same panel** for a program they run in a container: its status, its version, and checking for and applying updates. Nine share one helper library for it.
 
 ## Why each screen exists
 
@@ -35,7 +35,7 @@ Counts overlap, since a panel usually needs several, and are approximate.
 | A status block the plugin publishes | 31 | State, a few named values, links, a QR code, status for each row |
 | Action buttons | 26 | With a confirmation, progress and a result |
 | Options fetched from the plugin | 22 | Versions, models, voices, webapps, network interfaces |
-| A managed-container block | 11 | Status, version, and checking for and applying updates |
+| A managed-container block | 10 | Status, version, and checking for and applying updates |
 | A list of found items | 8 | Scan, add, and a form for each item |
 | A Signal K path and source picker | 8 | |
 | Dependent fields | 6 | Standard JSON Schema already says this. It only needs a renderer that follows it |
