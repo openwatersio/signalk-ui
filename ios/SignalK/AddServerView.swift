@@ -114,26 +114,30 @@ struct AddServerView: View {
         problem = nil
         isTrying = true
         Task {
-            defer { isTrying = false }
-            do throws(ReachError) {
-                let arrival = try await reach(addresses, certificates: certificates)
-                let host = URL(string: arrival.address)?.host() ?? arrival.address
-                do throws(UsesHTTPS) {
-                    await arrived(at: try servers.add(arrival, name: name ?? host, certificate: certificates[arrival.address]))
-                } catch {
-                    problem = "\(error.name) uses https at this address. To use plain http instead, remove the boat and add it again."
-                }
-            } catch .unknownCertificate(let certificate, let address), .changedCertificate(let certificate, let address) {
-                if servers.knows(certificate, at: address), certificates[address] == nil {
-                    return attempt(addresses, name: name, certificates: [address: certificate.fingerprint])
-                }
-                question = Question(certificate: certificate, address: address, addresses: addresses, name: name)
-            } catch .notAllowed {
-                problem = "Signal K isn’t allowed to use your network. You can change that in Settings."
+            await look(addresses, name: name, certificates: certificates)
+            isTrying = false
+        }
+    }
+
+    private func look(_ addresses: [String], name: String?, certificates: [String: String]) async {
+        do throws(ReachError) {
+            let arrival = try await reach(addresses, certificates: certificates)
+            let host = URL(string: arrival.address)?.host() ?? arrival.address
+            do throws(UsesHTTPS) {
+                await arrived(at: try servers.add(arrival, name: name ?? host, certificate: certificates[arrival.address]))
             } catch {
-                let tried = name ?? text.trimmingCharacters(in: .whitespaces)
-                problem = "Can’t reach Signal K at \(tried). Check that this device is on the boat’s network."
+                problem = "\(error.name) uses https at this address. To use plain http instead, remove the boat and add it again."
             }
+        } catch .unknownCertificate(let certificate, let address), .changedCertificate(let certificate, let address) {
+            if servers.knows(certificate, at: address), certificates[address] == nil {
+                return await look(addresses, name: name, certificates: [address: certificate.fingerprint])
+            }
+            question = Question(certificate: certificate, address: address, addresses: addresses, name: name)
+        } catch .notAllowed {
+            problem = "Signal K isn’t allowed to use your network. You can change that in Settings."
+        } catch {
+            let tried = name ?? text.trimmingCharacters(in: .whitespaces)
+            problem = "Can’t reach Signal K at \(tried). Check that this device is on the boat’s network."
         }
     }
 

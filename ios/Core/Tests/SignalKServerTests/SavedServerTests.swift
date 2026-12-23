@@ -27,9 +27,10 @@ import Testing
     @Test func survivesWhatItCannotRead() throws {
         let whole = String(decoding: try JSONEncoder().encode(server()), as: UTF8.self)
         let bare = #"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","vessel":"vessels.b","addresses":["http://b.local"],"asked":{"href":"/"}}"#
-        let saved = SavedServer.all(in: Data("[\(whole),\(bare),{\"id\":4},null]".utf8))
+        let (saved, isWhole) = SavedServer.all(in: Data("[\(whole),\(bare),{\"id\":4},null]".utf8))
+        #expect(!isWhole && SavedServer.all(in: Data("[\(whole),\(bare)]".utf8)).isWhole)
         #expect(saved.map(\.vessel) == ["vessels.a", "vessels.b"])
         #expect(saved.last?.asked == nil && saved.last?.isRenamed == false)
-        #expect(SavedServer.all(in: Data("?".utf8)).isEmpty)
+        #expect(SavedServer.all(in: Data("?".utf8)) == ([], false))
     }
 }

@@ -127,12 +127,16 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         let address = "https://127.0.0.1:9"
         let secrets = Pocket()
         let arrival = Arrival(address: address, vessel: "vessels.a")
-        let session = Session(SavedServer(name: "Boat", arrival: arrival, certificate: "one"), secrets: secrets)
+        var forgets: [Bool] = []
+        var server = SavedServer(name: "Boat", arrival: arrival, certificate: "one")
+        server.asked = AskedAccess(address: address, href: "/request", device: "Phone")
+        let session = Session(server, secrets: secrets) { _ in } onSignOut: { forgets.append($0) }
         secrets.setToken("secret", for: session.id, at: address)
         _ = session.add(arrival, certificate: "one")
-        #expect(secrets.token(for: session.id, at: address) == "secret")
+        #expect(secrets.token(for: session.id, at: address) == "secret" && session.server.asked != nil && forgets.isEmpty)
         _ = session.add(arrival, certificate: "two")
         #expect(secrets.token(for: session.id, at: address) == nil && session.server.certificates[address] == "two")
+        #expect(session.server.asked == nil && forgets == [true])
         session.stop()
     }
 

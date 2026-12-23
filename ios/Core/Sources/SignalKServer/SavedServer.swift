@@ -44,12 +44,16 @@ public struct SavedServer: Codable, Sendable, Equatable, Identifiable {
     }
 
     /// The servers in what was saved. One that can't be read is left out, and doesn't take the others with it.
-    public static func all(in saved: Data) -> [SavedServer] {
+    ///
+    /// - Returns: The servers, and whether that is every one there was.
+    public static func all(in saved: Data) -> (servers: [SavedServer], isWhole: Bool) {
         struct Entry: Decodable {
             let server: SavedServer?
             init(from decoder: any Decoder) { server = try? SavedServer(from: decoder) }
         }
-        return ((try? JSONDecoder().decode([Entry].self, from: saved)) ?? []).compactMap(\.server)
+        guard let entries = try? JSONDecoder().decode([Entry].self, from: saved) else { return ([], false) }
+        let servers = entries.compactMap(\.server)
+        return (servers, servers.count == entries.count)
     }
 
     /// Puts an address first, and says whether it could. A host is reached one way: https takes the place of plain HTTP

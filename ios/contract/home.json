@@ -256,7 +256,7 @@
       ]
     },
     {
-      "name": "keeps the server’s order for two with one name",
+      "name": "keeps the server’s order for names that differ only by capitals or accents",
       "webapps": [
         {
           "name": "z",
@@ -268,7 +268,14 @@
         {
           "name": "a",
           "signalk": {
-            "displayName": "Chart"
+            "displayName": "chart"
+          },
+          "keywords": ["signalk-webapp"]
+        },
+        {
+          "name": "m",
+          "signalk": {
+            "displayName": "Chárt"
           },
           "keywords": ["signalk-webapp"]
         }
@@ -281,8 +288,13 @@
         },
         {
           "id": "a",
-          "name": "Chart",
+          "name": "chart",
           "open": "/a/"
+        },
+        {
+          "id": "m",
+          "name": "Chárt",
+          "open": "/m/"
         }
       ]
     }
@@ -510,6 +522,26 @@
         ]
       },
       "expected": ["b"]
+    },
+    {
+      "name": "passes over a thing that doesn’t say what it is",
+      "installed": ["a"],
+      "own": {
+        "pages": [
+          {
+            "items": [
+              {
+                "id": "a"
+              },
+              {
+                "type": "app",
+                "id": "a"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": ["a"]
     }
   ]
 }

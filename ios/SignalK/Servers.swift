@@ -27,10 +27,12 @@ final class Servers {
         // A UI test starts from a new install.
         if CommandLine.arguments.contains("-reset") { defaults.dictionaryRepresentation().keys.forEach(defaults.removeObject) }
         #endif
-        let saved = defaults.data(forKey: Self.key).map(SavedServer.all) ?? []
+        let (saved, isWhole) = defaults.data(forKey: Self.key).map(SavedServer.all) ?? ([], true)
         sessions = saved.map(session)
         openID = defaults.string(forKey: Self.openKey).flatMap(UUID.init)
         if open == nil { openID = sessions.first?.id }
+        // What belongs to one this version can't read waits for a version that can.
+        guard isWhole else { return }
         secrets.keepOnly(saved.map(\.id))
         Task { await WebAppPage.keepOnly(saved.map(\.id)) }
     }
@@ -41,9 +43,9 @@ final class Servers {
         let id = server.id
         return Session(server, secrets: secrets) { [weak self] _ in
             self?.save()
-        } onSignOut: { isChosen in
+        } onSignOut: { forgetsAll in
             WebAppPage.close(id)
-            Task { await WebAppPage.forgetSignIn(id, andSettings: isChosen) }
+            Task { await WebAppPage.forgetSignIn(id, andSettings: forgetsAll) }
         }
     }
 

@@ -55,7 +55,7 @@ public final class Session: Identifiable {
 
     @ObservationIgnored private let secrets: any Secrets
     @ObservationIgnored private let onChange: (SavedServer) -> Void
-    @ObservationIgnored private let onSignOut: (_ isChosen: Bool) -> Void
+    @ObservationIgnored private let onSignOut: (_ forgetsAll: Bool) -> Void
     @ObservationIgnored private var running: Task<Void, Never>?
     @ObservationIgnored private var asking: Task<Void, Never>?
     @ObservationIgnored private var socket: URLSessionWebSocketTask?
@@ -74,10 +74,11 @@ public final class Session: Identifiable {
     private static let redrawEvery = Duration.milliseconds(500)
     private static let selfContext = "vessels.self"
 
-    /// - Parameter onSignOut: What else has to forget the sign-in, whether someone chose to or the server refused it.
+    /// - Parameter onSignOut: What else has to forget the sign-in. Whether it forgets all that was kept too: when someone
+    ///   chose to, or when another server may be there now, but not when the server only refused it.
     public init(
         _ server: SavedServer, secrets: any Secrets, onChange: @escaping (SavedServer) -> Void = { _ in },
-        onSignOut: @escaping (_ isChosen: Bool) -> Void = { _ in }
+        onSignOut: @escaping (_ forgetsAll: Bool) -> Void = { _ in }
     ) {
         id = server.id
         self.server = server
@@ -511,10 +512,18 @@ public final class Session: Identifiable {
 
     /// Believes a certificate someone has looked at, and tries again.
     public func trust(_ certificate: Certificate, at address: String) {
-        // Whoever holds another certificate may be another server, so someone has to sign in to it again.
-        if server.certificates[address] != certificate.fingerprint { secrets.setToken(nil, for: id, at: address) }
+        let isAnother = server.certificates[address] != certificate.fingerprint
         server.certificates[address] = certificate.fingerprint
+        if isAnother { distrust(address) }
         restart()
+    }
+
+    /// Whoever holds another certificate may be another server, so someone has to sign in to it again. It could also read
+    /// what the web apps kept for that address, or answer a request for access.
+    private func distrust(_ address: String) {
+        secrets.setToken(nil, for: id, at: address)
+        if server.asked?.address == address { server.asked = nil }
+        onSignOut(true)
     }
 
     public func rename(_ name: String) {
@@ -527,7 +536,9 @@ public final class Session: Identifiable {
         guard arrival.vessel == server.vessel else { return false }
         let known = server
         guard server.add(arrival.address, certificate: certificate) else { return false }
-        if let certificate, known.certificates[arrival.address] != certificate { secrets.setToken(nil, for: id, at: arrival.address) }
+        if let certificate, known.addresses.contains(arrival.address), known.certificates[arrival.address] != certificate {
+            distrust(arrival.address)
+        }
         for gone in known.addresses where !server.addresses.contains(gone) { secrets.setToken(nil, for: id, at: gone) }
         restart()
         return true

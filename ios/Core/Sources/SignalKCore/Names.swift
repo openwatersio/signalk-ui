@@ -18,11 +18,13 @@ public func pathName(_ path: String) -> String {
     return words.prefix(1).uppercased() + words.dropFirst()
 }
 
+/// Without capitals and accents.
+func plain(_ text: String) -> String {
+    text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en"))
+}
+
 /// Orders names as people expect: capitals and accents only break a tie.
 func inNameOrder(_ a: String, _ b: String) -> Bool {
-    func plain(_ text: String) -> String {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en"))
-    }
     let (x, y) = (plain(a), plain(b))
     return x == y ? a > b : x < y
 }
