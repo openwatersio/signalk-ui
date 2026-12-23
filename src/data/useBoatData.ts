@@ -18,6 +18,8 @@ export function useBoatData(context = SELF) {
     items,
     name: tree.data?.name,
     isPending: tree.isPending && !items.length,
+    /** The whole of it has been read, or couldn't be. Live updates can arrive before that, with only part of it. */
+    isRead: !tree.isPending,
     error: tree.error,
     refetch: tree.refetch
   }

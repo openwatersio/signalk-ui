@@ -27,6 +27,7 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 - **Text in the same place is the same length.** Descriptions, labels and names that repeat down a list or across a grid take the same number of lines. One that runs longer than its neighbors is rewritten, not wrapped.
 - **The same value keeps its size as it changes.** A number does not grow or shrink as its digits come and go. Sizes are set for the longest value expected, and digits are tabular.
 - **One rule decides what every instance shows.** Where the same kind of thing appears several times on a screen, what each shows follows from one rule a person could guess, such as "the longest name that fits". Two neighbors never differ for a reason that can't be seen.
+- **Space is as even as the things it separates.** Nothing touches the edge of the screen, the menu, or the thing beside it. The gap on one side of a control matches the gap on the other, and controls of a kind keep the same gap wherever they appear. Gaps come from the spacing scale, not from a number chosen for one spot.
 
 ## Words
 
@@ -42,7 +43,9 @@ Check every button, menu item, field and page name against these.
 - **An action is named with the standard verb for it.** Use the word other software uses for the same decision: Approve and Deny, Add and Remove, Save and Cancel, Turn on and Turn off. "Let in" and "Turn down" make someone stop and work out what will happen. Plain words are for explaining an action, not for renaming it.
 - **The verb says what happens, on its own.** Someone who reads only the button knows the result. A verb that could mean something else, as "turn down" could mean volume, is the wrong one. Where the verb alone isn't clear, it gets its object: "Remove device".
 - **Opposite actions are a pair.** The two answers to one question are the same kind of word and about the same length, so each explains the other.
+- **No line holds one word.** A sentence that wraps is broken so its last line has company. Every paragraph is set that way, so no screen has to ask for it.
 - **One word for one thing, everywhere.** The button, the message after it, the help text, the docs and the native apps use the same word. "Approve" leads to "Approved", and a device that was denied is told it was denied.
+- **The choice that follows a setting made elsewhere is called Default.** A menu that can override something set in one place for everything names the choice that leaves it alone "Default", first in the list. A phrase such as "Same as everywhere" makes someone work out what it is the same as.
 - **A page or field has the usual label for what it holds.** One or two words, such as "Permission" or "Expiration", not a sentence or a question. The text under it does the explaining.
 - **A choice makes sense without its label.** The eye lands on the control first, so what is chosen says the whole thing: "Never expires", not "Never".
 - **Read it out of context.** A name has to make sense in search results, to a screen reader and in translation. Idioms, jokes and phrasal verbs with several meanings fail all three.
@@ -64,6 +67,15 @@ Check every button, menu item, field and page name against these.
 - **A page has something to do on it.** A screen that only repeats what the choice that led to it already shows isn't worth opening. What helps someone choose, such as a sample of each option, goes in the choice itself.
 - **What changes things for everyone is in Settings.** A personal page, such as Preferences, holds each person's own choices, with enough of each option shown to choose. Changing what everyone shares, such as the presets and the default, happens under Settings, and the personal page links admins there.
 - **A thing has one home.** Something that waits for an answer is in Notifications and answered there, and what it leaves behind is in Settings. A second page for the same thing is one more place to look.
+- **A thing is changed where it stands.** While something is being edited, its own name becomes a field and its own picture opens the pictures to choose from, each looking like the control it is. Nothing moves when editing starts. A menu or a separate sheet is for what has no place on the page, such as moving or removing. A page is renamed in its heading.
+- **Every way of moving a device has does the same thing.** Where a finger swipes, two fingers on a trackpad scroll, a wheel turns, and the arrow keys step. Someone who knows the gesture on one device finds it on the next.
+- **Controls that float over a page have room of their own.** Dots and anything else laid over a page stand in space kept for them, and never on top of what the page shows. Each is as clear of the screen's edge and the menu as of the page.
+- **Room is spent on names.** Where a screen has room, the parts of a page are named where they are chosen, as tabs. Dots and other marks that only count are for a screen with no room for words. A control that only steps to the next thing is left out where each thing can be chosen by name.
+- **A default is whole.** Something that has a name before anyone names it has its picture too. Things of a kind look alike whether or not someone has set them up, so the one nobody touched doesn't look unfinished beside the rest.
+- **A new screen starts with an example of what it can hold.** Where someone can add and arrange things, the screen nobody has touched already holds a few useful ones, made the same way as any they would add. They show what the screen is for and that it can be changed, and they are removed like anything else. Nothing fixed sits beside them doing the same job.
+- **What applies everywhere applies here.** A screen that is special in how it is filled still takes the ordinary actions. If Add works on one page it works on every page, and a control is not disabled to protect a rule the person never sees.
+- **One way in for one kind of job.** Everything of a kind is added from one place, with a choice inside it, not from a menu that leads to a different sheet for each. A button that would open a menu of one or two items does the thing itself.
+- **A control sits beside what it acts on.** What names and moves a page is the tab or dots that stand for it, what removes it is in the page's bar, and what changes found widgets is under them. A menu that gathers a page's actions in one corner is the last resort.
 - **Every step has a way back.** A flow of several steps lets someone return to the step before without losing the rest, and close from any step.
 - **What a decision depends on is in view before the buttons.** The choices come first and the buttons that act on them come last, with nothing hidden behind a press.
 

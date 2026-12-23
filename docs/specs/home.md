@@ -81,7 +81,7 @@ Nothing yet. The grid is built from a list of pages, each a list of items. An it
 
 ### Editing
 
-Holding an app picks it up and starts editing in the same press, so it can be dragged straight to its new place. "Edit" in the page's menu starts editing too. The apps wiggle, unless the device asks for less motion, and the page bar shows only Add, "This page" and Done, and Cancel once something has changed. While editing, an app follows a finger as soon as it moves, and the page scrolls from the space around the apps or when an app is dragged to the edge. A button on the corner of each icon removes it. Everything a drag does can also be done without one (move earlier, move later, remove), because drags fail on a wet screen.
+Holding an app picks it up and starts editing in the same press, so it can be dragged straight to its new place. "Edit" in the page's menu starts editing too. The apps wiggle, unless the device asks for less motion, and the page bar shows only Add, a button that removes the page when there is more than one, and Done, and Cancel once something has changed. While editing, an app follows a finger as soon as it moves, and the page scrolls from the space around the apps or when an app is dragged to the edge. A button on the corner of each icon removes it. Everything a drag does can also be done without one (move earlier, move later, remove), because drags fail on a wet screen.
 
 Nothing is saved until Done, and Cancel leaves Home as it was. Leaving the page with changes asks first. Editing waits until the saved layout has loaded. For an admin, Done asks whether to save for them or for everyone.
 
@@ -90,6 +90,8 @@ Once it has been edited, Home shows the apps someone chose. Removing an app take
 ### Launcher
 
 A search button on Home, and a keyboard shortcut, open the launcher. It lists every installed app, by name or by when it was last used, and typing narrows the list. Each app can be opened or added to Home.
+
+The launcher is also where everything is added from. For someone who can change Home it lists the kinds of widget beside the apps, with a choice between the two at the top, and one search for both. Add, while editing, opens it.
 
 ### Saving
 
@@ -110,9 +112,7 @@ A layout kept in the browser belongs to that browser, not to a person: everyone 
 
 Home is headed by the boat's name, or "Home" on a server that hasn't been given one. Beside it are the time and date, and under it a line saying what the boat is doing.
 
-A row of readings follows, each one a link to its path in Data. Only what the boat reports is shown, eight at most. Under way the row leads with speed, course, wind and depth. At rest it leads with position, wind, depth, tide and weather. Battery, fresh water and fuel follow, and an alarm or warning comes before everything. Values are in the units the owner chose on the server, and otherwise in knots, meters, degrees Celsius and percent.
-
-The readings are fixed. Widgets someone can choose and arrange are [milestone 3](#milestone-3-widgets).
+What the boat reports is shown by widgets under the header, which someone can change. A Home nobody has arranged starts with a few: speed, course, wind and depth, each from the first of a few paths the boat reports, and none for what it doesn't report. Every app follows them. They show that Home can be edited, and are removed or changed like any widget.
 
 ## Background
 
@@ -154,7 +154,7 @@ The format, the types and the order they are built in are in [widgets.md](widget
 ### What Home has
 
 - **Three types.** Number shows one value. Level shows how full or how far along something is, as a bar. Gauge shows a value on a dial with its alarm zones.
-- **Adding one.** While editing, Add offers "App" and "Widget". A widget is chosen from a list with a picture of each type, drawn with sample values at one shared size, then given a value from a list of what the boat reports, which can be searched. It joins Home when its settings are saved.
+- **Adding one.** Add opens [the launcher](#launcher), which lists widgets beside apps. A widget is chosen from a list with a picture of each type, drawn with sample values at one shared size, then given a value from a list of what the boat reports, which can be searched. It joins Home when its settings are saved.
 - **Settings.** The top of the settings shows the widget at every size it comes in, with the chosen one marked, and each follows the other settings as they change. Each widget has a value. Under "Advanced" are its name, its value's source, unit and range, whether its alarm zones show, and decimal places. Left alone, a widget's name stays on one line. It is the value's whole name where the tile has room, such as "Apparent wind speed", the short name an instrument would use where it doesn't, such as AWS, and cut off only when there is neither. The name can also be set to always short, to always whole, which may take a second line, or written by hand. A level or gauge needs a range to draw against: the value's own, 0 to 100% for a ratio, or one set in the widget. Where there is none, the settings open at Range and say so. Anything left alone follows the value's own settings in Data, so a unit or zone changed there changes the widget too.
 - **Sizes.** An app's icon is one cell of the grid. A widget is one cell, two wide, two tall or two by two, from the sizes its type has. Rows are one height, and later items move up into the gaps a large widget leaves, so what shows can be in a different order from the list that "Move earlier" and the keyboard follow.
 - **Touching one** opens its value in Data. While editing it opens a menu with Settings, the sizes, and the same moves an app has.
@@ -165,19 +165,18 @@ Widgets are saved in the layout as items of type `widget`, holding only what the
 ### What comes next
 
 - Switches and trends, then widgets made from parts, then drawings. See the [build order](widgets.md#build-order).
-- The readings in [the header](#the-header) become widgets. The header then holds a set of widgets for each thing the boat can be doing, and shows the set that fits, as it swaps its readings now.
 
 KIP and Skip are a good guide to what people want from widgets: gauges, wind, batteries, tanks, switches, trends and night mode.
 
 ## Milestone 4: Pages
 
-Home has several pages, side by side, as a phone's home screen does. Moving between pages and arranging them are built. [Ready-made pages](#ready-made-pages) are not.
+Home has several pages, side by side, as a phone's home screen does. Moving between pages, arranging them and the first [ready-made pages](#ready-made-pages) are built.
 
 ### Moving between pages
 
-- A swipe sideways moves to the next page, with a row of dots at the bottom showing how many there are and which is showing. A touch on a dot goes to its page. Home with one page has no dots.
-- With a mouse or keyboard, arrows at the sides of the page and the left and right arrow keys do the same.
-- Each page has a name and an icon, which show in its heading. The first page is headed by [the boat's name and readings](#the-header), whichever page that is.
+- Where there is room, each page has a tab in the bar at the top, with its icon and name, and the one showing marked. The first page has a house for its icon until it is given another. A touch on a tab goes to its page, and a row of tabs too long for the bar scrolls sideways. Where there isn't room, as on a phone, a row of dots at the bottom shows how many pages there are and which is showing, and a touch on a dot goes to its page. Home with one page has neither.
+- A swipe sideways moves to the next page. The left and right arrow keys do the same, and so does scrolling sideways with a trackpad or wheel. One push across a trackpad turns one page, however long it coasts. Something on the page that scrolls sideways itself keeps the scroll.
+- Each page has a name and an icon. Where the pages are tabs, a page's tab holds its name and icon and the page has no heading of its own. Where they are dots, the name and icon head the page. The first page is headed by [the boat's name](#the-header) either way, and is called Home until it is given a name.
 - The address holds the page, as `?page=` and the page's id, so a page can be bookmarked or set as what a helm display opens on. The first page has no id in its address. An address for a page that is gone shows the first.
 - Turning a page replaces the address, so Back leaves Home in one step however many pages were turned.
 - The background photo stays put behind every page.
@@ -185,16 +184,16 @@ Home has several pages, side by side, as a phone's home screen does. Moving betw
 
 ### Arranging pages
 
-- While editing, Add offers "Page", and a plus beside the dots does the same. The new page goes after the last and is shown at once.
-- "This page" in the bar, while editing, has the page's name and icon, moving it earlier or later, and removing it. Removing a page that has things on it asks first, and an empty one goes at once. The last page can't be removed.
-- An app or widget is carried to another page from its menu while editing: "Move to" and the page's name. It goes at the end of that page. Swiping is off while editing, when a moving finger is carrying something, and the dots still turn the page.
+- While editing, a plus after the tabs or beside the dots adds a page. The new page goes after the last and is shown at once.
+- While editing, a tab is dragged along the row to move its page, or the arrows at either end of the row move the page that is showing, and touching the tab of the page that is showing makes it a field: its name is typed where it stands, and touching its icon opens the icons to choose from. Where the pages are dots, the page's heading is that field, arrows at either end of the dots move the page that is showing earlier or later, and the first page, headed by the boat, has no name to change. In both, a button in the bar removes it. Removing a page that has things added to it asks first, and one that doesn't goes at once. The last page can't be removed.
+- An app or widget is carried to another page from its menu while editing: "Move to" and the page's name. It goes at the end of that page. Swiping is off while editing, when a moving finger is carrying something, and the tabs or dots still turn the page.
 - An app added from the launcher goes on the page that is showing. An app is on Home once, whichever page that is.
 - Pages are saved with the layout, in the same places and for the same people as in [Saving](#saving). An admin's "Save for everyone" gives the whole boat the same pages to start from.
 - Dragging an app or widget to the edge of the screen to carry it to the next page is not built.
 
 ### Ready-made pages
 
-"Add page" offers an empty page and a list of ready-made ones. A ready-made page looks at what the boat reports and lays out a widget for everything it finds, so nobody has to add a battery at a time.
+Adding a page offers an empty page and a list of ready-made ones. A ready-made page looks at what the boat reports and lays out a widget for everything it finds, so nobody has to add a battery at a time.
 
 | Page | Finds | Shows |
 | --- | --- | --- |
@@ -205,13 +204,22 @@ Home has several pages, side by side, as a phone's home screen does. Moving betw
 | **Sailing** | Wind, speed, heading and performance paths | A wind instrument, speeds, and depth |
 | **Weather** | `environment` outside the boat, and the weather API's forecast | Barometer with its trend, temperatures, wind and the forecast |
 
-Electrical is built first. The list is a start, and more are expected.
+Electrical, Tanks, Engines and Sailing are built, each as far as the widgets there are allow:
+
+- **Electrical** finds batteries, solar chargers, chargers and alternators, and shows a widget for each. It has no summary of power in and out, and nothing for inverters or AC.
+- **Tanks** shows a level for each tank with what is left, grouped as fuel, fresh water, waste and other.
+- **Engines** shows revolutions, temperatures, oil pressure and alternator voltage for each engine, and not its hours.
+- **Sailing** shows a number for each wind, speed, heading and depth value the boat reports. It has no wind instrument.
+
+Overview and Weather wait for a summary widget and for the forecast. The list is a start, and more are expected.
+
+A ready-made page is laid out as a heading for each kind of thing it found, with a grid of widgets under it. A page that found one kind has no headings. What it found isn't dragged: while editing, a widget's menu resizes it, moves it among its kind and hides it, and a button under what it found shows what is hidden again. "Make this my own page" is beside it. Apps and widgets are added to a ready-made page as to any other. They come after what it found, in a grid of their own, and are arranged there as on any page.
 
 - **Only pages with something to show are offered.** A boat with no tanks isn't offered Tanks.
-- **Names come from the boat.** A device is called by its `name` in the data, then its metadata's `displayName`, then its key, such as "house".
+- **Names come from the boat.** A device is called by the `name` it reports, and failing that by where it is: `electrical.batteries.house` is "House battery". A numbered one is called by its kind, and by its number, counted from one, only when there is more than one: "Fuel tank", "Fresh water tank 2". A narrow tile leaves out the kind of thing it is, which its heading says: "Fresh water 2".
 - **A page keeps up with the boat.** A battery monitor added next month appears on the Electrical page without anyone editing it, and a device that is gone leaves it.
 - **A page can lead with a summary.** Victron's Brief page is the example to learn from: one picture of every level on board, with power in on one side and out on the other, readable from across a cabin. See [marine displays](../research/05-marine-displays.md).
-- **Making it your own.** On a ready-made page a person can hide a device, change its order and change a widget's size, and those choices are saved on top of what the page finds. "Make this my own page" turns it into an ordinary page with its widgets as they stand, which then stops keeping up.
+- **Making it your own.** On a ready-made page a person can hide a device, change its order and change a widget's size, and those choices are saved on top of what the page finds. "Make this my own page" turns it into an ordinary page with its widgets as they stand and what was added after them, which then stops keeping up.
 
 A ready-made page is data, like a widget. It is a list of rules, each naming where to look and which widget to make for what is found:
 
@@ -228,23 +236,28 @@ A ready-made page is data, like a widget. It is a list of rules, each naming whe
 }
 ```
 
-Each match becomes a widget [rooted](widgets.md#an-instance) at the device's path, so one `battery` type serves every battery. An add-on can ship a ready-made page for its own data the same way it ships widget types.
+- **`each`** is where to look, with `*` for one part of a path. A list looks in several places.
+- **`widget`** and **`size`** are the widget made for each thing found.
+- **`slot`**, when given, makes the rule about values and not devices: each path in `each` that the boat reports fills that slot of a widget, in the order the rule lists them.
+
+Without `slot`, each match becomes a widget [rooted](widgets.md#an-instance) at the device's path, so one `battery` type serves every battery. A device is a match once it reports something its widget can show. What two rules both find is shown by the first. Each widget is known by where it was found, which is what `hidden`, `order` and `sizes` are kept by.
+
+A page whose `preset` this version doesn't know is one a newer version added. It is kept as it was saved, and shows only what was added to it by hand. An add-on can ship a ready-made page for its own data the same way it ships widget types.
 
 What is saved for a page:
 
 | Field | Meaning |
 | --- | --- |
 | `id`, `name`, `icon` | The page. A page saved without an id is known by its place. Editing Home gives every page one, saved with the next change made while editing. `icon` is one of a set of names this UI has pictures for |
-| `items` | Its apps and widgets, in order. An ordinary page has only these |
+| `items` | Its apps and widgets, in order. An ordinary page has only these. On a ready-made page they are what was added by hand |
 | `preset` | The ready-made page it follows, if any |
 | `hidden`, `order`, `sizes` | What the person changed on a ready-made page, by device path |
 
 ### Open questions
 
-- Whether the header's readings show on every page or only the first. On a phone they take a third of the screen. They show on the first only.
 - Whether a page should follow the finger as it is swiped, as a phone's home screen does.
 - Whether a page can come forward on its own, such as Sailing when the boat gets under way. Skip has a page say which path and value bring it up.
-- How a ready-made page is laid out on a wide screen: one grid that flows, or a column for each section as an instrument panel has.
+- How a ready-made page is laid out on a wide screen: one grid that flows, or a column for each section as an instrument panel has. Each section is its own grid.
 - What "everything under `electrical`" misses. Boats name and nest these paths in ways the specification doesn't, and the first version should be tried against several real boats' data.
 
 ## Later
