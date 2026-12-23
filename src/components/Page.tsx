@@ -23,6 +23,8 @@ interface PageProps {
   isBusy?: boolean
   /** Fills the screen without scrolling, for children that scroll on their own. */
   fill?: boolean
+  /** Shown in the middle of the bar, such as tabs between the parts of the page. */
+  center?: ReactNode
   children: ReactNode
 }
 
@@ -31,7 +33,19 @@ interface PageProps {
  * the page is busy. The large title scrolls away with the page, and then the bar shows a small one. Children can use
  * container queries such as `@3xl:`.
  */
-export function Page({ title, heading, aside, back, backGoesUp, actions, menu, isBusy, fill, children }: PageProps) {
+export function Page({
+  title,
+  heading,
+  aside,
+  back,
+  backGoesUp,
+  actions,
+  menu,
+  isBusy,
+  fill,
+  center,
+  children
+}: PageProps) {
   const bar = useRef<HTMLDivElement>(null)
   const large = useRef<HTMLDivElement>(null)
   const isScrolledAway = useIsUnder(bar, large, title)
@@ -39,20 +53,27 @@ export function Page({ title, heading, aside, back, backGoesUp, actions, menu, i
     <div className={cn('@container px-4 md:px-8', fill ? 'flex h-full flex-col' : 'pb-8')}>
       <div
         ref={bar}
-        className="page-bar sticky top-0 z-20 -mx-4 flex items-center gap-3 px-4 pt-4 pb-1 md:-mx-8 md:px-8"
+        className={cn(
+          'page-bar sticky top-0 z-20 -mx-4 items-center gap-3 px-4 pt-4 pb-1 md:-mx-8 md:px-8',
+          // The middle stays in the middle while there is room, and takes the title's room before the buttons'.
+          center ? 'grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(max-content,1fr)]' : 'flex'
+        )}
       >
-        {back && <BackButton to={back} up={backGoesUp} />}
-        <div
-          aria-hidden
-          data-slot="bar-title"
-          className={cn(
-            'min-w-0 flex-1 truncate px-1 text-lg font-semibold transition duration-200 motion-reduce:transition-none',
-            !isScrolledAway && 'translate-y-2 opacity-0'
-          )}
-        >
-          {title}
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          {back && <BackButton to={back} up={backGoesUp} />}
+          <div
+            aria-hidden
+            data-slot="bar-title"
+            className={cn(
+              'min-w-0 flex-1 truncate px-1 text-lg font-semibold transition duration-200 motion-reduce:transition-none',
+              !isScrolledAway && 'translate-y-2 opacity-0'
+            )}
+          >
+            {title}
+          </div>
         </div>
-        <div className="flex flex-none items-center gap-2">
+        {center && <div className="flex min-w-0 justify-center">{center}</div>}
+        <div className="flex flex-none items-center justify-end gap-2">
           {actions}
           {!isBusy && <MoreMenu>{menu}</MoreMenu>}
         </div>

@@ -94,8 +94,39 @@ export function buildApps(webapps: Webapp[] = []): App[] {
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
 }
 
-/** The layout nobody has arranged: every app, in one page. */
-export const defaultPages = (apps: App[]): LayoutPage[] => [{ items: apps.map(({ id }) => ({ type: 'app', id })) }]
+// What most boats report and most people look for first. Each line is one widget, from the first of its paths the
+// boat reports.
+const STARTERS = [
+  ['navigation.speedOverGround', 'navigation.speedThroughWater'],
+  ['navigation.courseOverGroundTrue', 'navigation.headingTrue', 'navigation.headingMagnetic'],
+  ['environment.wind.speedApparent', 'environment.wind.speedTrue'],
+  ['environment.depth.belowTransducer', 'environment.depth.belowKeel', 'environment.depth.belowSurface']
+]
+
+/** The paths of the widgets a new Home starts with, from what the boat reports. */
+export const starterPaths = (reported: Iterable<string>): string[] => {
+  const has = new Set(reported)
+  return STARTERS.flatMap((paths) => paths.find((path) => has.has(path)) ?? [])
+}
+
+/**
+ * The layout nobody has arranged: a few widgets for what the boat reports, so Home shows something of the boat and
+ * shows that it can be changed, then every app, in one page.
+ */
+export const defaultPages = (apps: App[], starters: string[] = []): LayoutPage[] => [
+  {
+    items: [
+      // Known by its path, so it is the same widget each time this is worked out.
+      ...starters.map((path): WidgetItem => ({
+        type: 'widget',
+        id: `start:${path}`,
+        widget: 'number',
+        paths: { value: { path } }
+      })),
+      ...apps.map(({ id }): LayoutItem => ({ type: 'app', id }))
+    ]
+  }
+]
 
 /** Where an app shows inside this UI. */
 export const appPath = (id: string) => `/apps/${encodeURIComponent(id)}`

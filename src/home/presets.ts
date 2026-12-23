@@ -178,13 +178,17 @@ export function sectionsOf(preset: Preset, items: readonly Item[], page: LayoutP
 export const countFor = (preset: Preset, items: readonly Item[]) =>
   sectionsOf(preset, items).reduce((count, section) => count + section.widgets.length, 0)
 
-/** The page as an ordinary one, with its widgets as they stand. It then stops keeping up with the boat. */
+/**
+ * The page as an ordinary one, with its widgets as they stand and what was added to it after them. It then stops
+ * keeping up with the boat.
+ */
 export function ownPage(preset: Preset, items: readonly Item[], page: LayoutPage): LayoutPage {
   const { preset: _, hidden: __, order: ___, sizes: ____, ...rest } = page
   const widgets = sectionsOf(preset, items, page).flatMap((section) => section.widgets)
   // Each becomes a widget of its own with an id of its own, as one added by hand has. The same page can be added
   // and made someone's own again, and two widgets on Home never share an id.
-  return { ...rest, items: widgets.map((widget) => ({ ...widget, id: newWidget(typeOf(widget.widget)!).id })) }
+  const own = widgets.map((widget) => ({ ...widget, id: newWidget(typeOf(widget.widget)!).id }))
+  return { ...rest, items: [...own, ...page.items] }
 }
 
 /** A ready-made page with one of the things it found hidden, or every one of them shown again. */

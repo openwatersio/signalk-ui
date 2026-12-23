@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
+import { DndContext, MouseSensor, TouchSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core'
+import { SortableContext, horizontalListSortingStrategy, useSortable } from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
 import { cn } from 'cn'
 import {
   Anchor,
+  ArrowLeft,
+  ArrowRight,
   BatteryMedium,
-  ChevronLeft,
-  ChevronRight,
   Cloud,
   Cog,
   Compass,
@@ -14,21 +17,21 @@ import {
   House,
   Lightbulb,
   Map,
+  Pencil,
   Plus,
   Sailboat,
+  SmilePlus,
   Star,
   Thermometer,
   Wind,
   Wrench,
   type LucideIcon
 } from 'lucide-react'
-import { Card } from '@/components/Card'
-import { BARE, Line } from '@/components/Line'
 import { Sheet } from '@/components/Sheet'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { Item } from '@/data/model'
-import { pageName } from './layout'
+import { pageIds, pageName } from './layout'
 import type { LayoutPage } from './model'
 import { countFor, PRESETS, type Preset } from './presets'
 
@@ -88,10 +91,18 @@ interface PageDotsProps {
   onGo: (index: number) => void
   /** Adds a page after the last. Offered only while editing. */
   onAdd?: () => void
+  /** While pages are being arranged, arrows at either end move the page that is showing. */
+  isArranging?: boolean
+  /** Missing where the page can't move that way. */
+  onEarlier?: () => void
+  onLater?: () => void
 }
 
 /** A dot for each page, with the one showing marked. A touch on a dot goes to its page. */
-export function PageDots({ pages, current, onGo, onAdd }: PageDotsProps) {
+const DOT_BUTTON =
+  'flex size-8 items-center justify-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-35'
+
+export function PageDots({ pages, current, onGo, onAdd, isArranging, onEarlier, onLater }: PageDotsProps) {
   if (pages.length < 2 && !onAdd) return null
   return (
     <nav
@@ -99,6 +110,18 @@ export function PageDots({ pages, current, onGo, onAdd }: PageDotsProps) {
       data-glass
       className="pointer-events-auto flex items-center gap-0.5 rounded-full bg-card px-1.5 shadow-card in-data-photo:bg-black/35"
     >
+      {isArranging && (
+        <button
+          type="button"
+          aria-label="Move page earlier"
+          title="Move page earlier"
+          disabled={!onEarlier}
+          onClick={onEarlier}
+          className={DOT_BUTTON}
+        >
+          <ArrowLeft className="size-4" strokeWidth={2.5} />
+        </button>
+      )}
       {pages.map((page, index) => (
         <button
           // A page's place is the one thing every page has, and the dots are in that order.
@@ -112,13 +135,118 @@ export function PageDots({ pages, current, onGo, onAdd }: PageDotsProps) {
           <span className="size-2 rounded-full bg-foreground/30 transition-[background-color,scale] group-hover:bg-foreground/60 group-aria-[current]:scale-125 group-aria-[current]:bg-foreground motion-reduce:transition-none" />
         </button>
       ))}
+      {isArranging && (
+        <button
+          type="button"
+          aria-label="Move page later"
+          title="Move page later"
+          disabled={!onLater}
+          onClick={onLater}
+          className={DOT_BUTTON}
+        >
+          <ArrowRight className="size-4" strokeWidth={2.5} />
+        </button>
+      )}
+      {onAdd && (
+        <button type="button" aria-label="Add page" title="Add page" onClick={onAdd} className={DOT_BUTTON}>
+          <Plus className="size-4" strokeWidth={2.5} />
+        </button>
+      )}
+    </nav>
+  )
+}
+
+// Wide enough for a tab to each page beside the page's buttons. Narrower than this, a dot stands for each page.
+const WIDE_PX = 700
+
+/** Whether `box` has room for tabs. It is the room Home has that counts, which a menu beside it takes from. */
+export function useIsWide(box: RefObject<HTMLElement | null>) {
+  const [isWide, setIsWide] = useState(() => typeof innerWidth === 'number' && innerWidth >= WIDE_PX)
+  useEffect(() => {
+    const element = box.current
+    if (!element) return
+    const observer = new ResizeObserver(([entry]) => setIsWide(entry!.contentRect.width >= WIDE_PX))
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [box])
+  return isWide
+}
+
+interface PageTabsProps {
+  pages: LayoutPage[]
+  current: number
+  onGo: (index: number) => void
+  /** Adds a page after the last. Offered only while editing. */
+  onAdd?: () => void
+  /** Given while editing: a tab dragged from one place to another. */
+  onMove?: (from: number, to: number) => void
+  /** Given while editing: a change to the name or icon of the page that is showing. */
+  onChange?: (change: { name?: string; icon?: string }) => void
+}
+
+const TAB =
+  'flex h-9 flex-none items-center gap-1.5 rounded-full px-4 text-sm font-semibold whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current]:bg-foreground/15 aria-[current]:text-foreground'
+
+/**
+ * A tab for each page, with its icon and name, where there is room for them. While Home is edited a tab is dragged to move its
+ * page, and the tab of the page that is showing is touched again to change its name and icon.
+ */
+export function PageTabs({ pages, current, onGo, onAdd, onMove, onChange }: PageTabsProps) {
+  // The page being named, so that turning to another page ends it.
+  const [naming, setNaming] = useState<number>()
+  // A tab that is let go of after a drag is also clicked, which isn't a touch on it.
+  const dragged = useRef(false)
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } })
+  )
+  const ids = pageIds(pages)
+  if (pages.length < 2 && !onChange) return null
+  return (
+    <nav
+      aria-label="Pages"
+      data-glass
+      className="flex max-w-full [scrollbar-width:none] items-center gap-0.5 overflow-x-auto rounded-full bg-card p-1 shadow-card in-data-photo:bg-black/35"
+    >
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        onDragStart={() => (dragged.current = true)}
+        onDragCancel={() => (dragged.current = false)}
+        onDragEnd={({ active, over }) => {
+          setTimeout(() => (dragged.current = false))
+          const [from, to] = [ids.indexOf(String(active.id)), over ? ids.indexOf(String(over.id)) : -1]
+          if (from >= 0 && to >= 0 && from !== to) onMove?.(from, to)
+        }}
+      >
+        <SortableContext items={ids} strategy={horizontalListSortingStrategy}>
+          {pages.map((page, index) => (
+            <PageTab
+              key={ids[index]}
+              id={ids[index]!}
+              page={page}
+              index={index}
+              isCurrent={index === current}
+              isNaming={!!onChange && naming === index && index === current}
+              canMove={!!onMove}
+              onChange={onChange}
+              onDone={() => setNaming(undefined)}
+              onTouch={() => {
+                if (dragged.current) return
+                if (onChange && index === current) setNaming(index)
+                else onGo(index)
+              }}
+            />
+          ))}
+        </SortableContext>
+      </DndContext>
       {onAdd && (
         <button
           type="button"
           aria-label="Add page"
           title="Add page"
           onClick={onAdd}
-          className="flex size-8 items-center justify-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="flex size-9 flex-none items-center justify-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <Plus className="size-4" strokeWidth={2.5} />
         </button>
@@ -127,33 +255,55 @@ export function PageDots({ pages, current, onGo, onAdd }: PageDotsProps) {
   )
 }
 
-interface PageArrowsProps {
-  /** Missing where there is no page that way. */
-  onEarlier?: () => void
-  onLater?: () => void
+interface PageTabProps {
+  id: string
+  page: LayoutPage
+  index: number
+  isCurrent: boolean
+  isNaming: boolean
+  canMove: boolean
+  onChange?: (change: { name?: string; icon?: string }) => void
+  onDone: () => void
+  onTouch: () => void
 }
 
-const ARROW =
-  'pointer-events-auto absolute top-0 hidden size-8 -translate-y-1/2 items-center justify-center rounded-full bg-card text-foreground shadow-card outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 in-data-photo:bg-black/35 [@media(hover:hover)]:flex'
-
-/**
- * Arrows at the sides of Home for a mouse, which can't swipe. They stay halfway down the screen as the page scrolls,
- * and are left out where there is only a finger to use.
- */
-export function PageArrows({ onEarlier, onLater }: PageArrowsProps) {
+function PageTab({ id, page, index, isCurrent, isNaming, canMove, onChange, onDone, onTouch }: PageTabProps) {
+  const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id,
+    disabled: !canMove || isNaming
+  })
+  const tab = useRef<HTMLElement | null>(null)
+  // The tab of the page that is showing is kept in sight in a row too long to show whole.
+  useEffect(() => {
+    if (isCurrent) tab.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [isCurrent])
+  const place = (element: HTMLElement | null) => {
+    tab.current = element
+    setNodeRef(element)
+  }
+  // A tab moves along its row and never out of it.
+  const style = { transform: CSS.Translate.toString(transform && { ...transform, y: 0 }), transition }
+  if (isNaming && onChange)
+    return (
+      <div ref={place} style={style} className="flex-none">
+        <PageField page={page} index={index} onChange={onChange} onDone={onDone} isSmall />
+      </div>
+    )
   return (
-    <div className="pointer-events-none sticky top-1/2 z-10 h-0">
-      {onEarlier && (
-        <button type="button" data-glass aria-label="Previous page" onClick={onEarlier} className={cn(ARROW, 'left-0')}>
-          <ChevronLeft className="size-5" />
-        </button>
-      )}
-      {onLater && (
-        <button type="button" data-glass aria-label="Next page" onClick={onLater} className={cn(ARROW, 'right-0')}>
-          <ChevronRight className="size-5" />
-        </button>
-      )}
-    </div>
+    <button
+      ref={place}
+      style={style}
+      type="button"
+      aria-current={isCurrent ? 'page' : undefined}
+      title={onChange && isCurrent ? 'Change the name and icon' : undefined}
+      onClick={onTouch}
+      className={cn(TAB, isDragging && 'z-10 opacity-80', canMove && 'touch-none')}
+      {...listeners}
+    >
+      <PageIcon page={page} className="-ml-0.5 size-4 flex-none opacity-80" />
+      {pageName(page, index)}
+      {onChange && isCurrent && <Pencil aria-hidden className="size-3.5 opacity-60" />}
+    </button>
   )
 }
 
@@ -243,64 +393,53 @@ export function useSwipe(box: RefObject<HTMLElement | null>, turn: (by: 1 | -1) 
   }, [box])
 }
 
-interface PageSettingsProps {
-  /** The page being named, or nothing while this is closed. */
-  page?: LayoutPage
+interface PageFieldProps {
+  page: LayoutPage
   index: number
   /** Only what was changed, so a name or icon this version can't show stays as it was saved. */
-  onSave: (change: { name?: string; icon?: string }) => void
-  onClose: () => void
+  onChange: (change: { name?: string; icon?: string }) => void
+  /** Sized to sit in a row of tabs, and ready to type in as soon as it shows. */
+  isSmall?: boolean
+  /** Called when Enter or Escape says the name is finished. */
+  onDone?: () => void
 }
 
-/** A page's name and icon. */
-export function PageSettings({ page, index, onSave, onClose }: PageSettingsProps) {
+/**
+ * A page's icon and name as a field, which is what its heading becomes while Home is edited. The icon opens the
+ * icons to choose from, and the name is typed where it stands.
+ */
+export function PageField({ page, index, onChange, isSmall, onDone }: PageFieldProps) {
+  // What is typed is kept as typed. The page's saved name is trimmed, and would take a space away as it is typed.
+  const [name, setName] = useState(typeof page.name === 'string' ? page.name : '')
+  const [isChoosing, setIsChoosing] = useState(false)
+  const icon = iconOf(page)
   return (
-    <Sheet label="Page settings" open={!!page} onOpenChange={(open) => !open && onClose()}>
-      {/* Made anew for each page it opens on, so it starts from that page's name. */}
-      {page && <Form key={index} page={page} index={index} onSave={onSave} onClose={onClose} />}
-    </Sheet>
-  )
-}
-
-function Form({ page, index, onSave, onClose }: PageSettingsProps & { page: LayoutPage }) {
-  const was = { name: typeof page.name === 'string' ? page.name : '', icon: iconOf(page) }
-  const [name, setName] = useState(was.name)
-  const [icon, setIcon] = useState(was.icon)
-  return (
-    <form
-      className="flex min-h-0 flex-1 flex-col"
-      onSubmit={(event) => {
-        event.preventDefault()
-        onSave({ ...(name !== was.name && { name }), ...(icon !== was.icon && { icon }) })
-      }}
+    <div
+      data-glass
+      // Drawn around the heading where it stands, so starting to edit moves nothing: the icon and the name stay put.
+      className={cn(
+        'flex items-center bg-card font-[inherit] focus-within:ring-3 focus-within:ring-ring/50',
+        isSmall
+          ? 'h-9 gap-0.5 rounded-full pr-3 pl-1 text-sm'
+          : '-my-1.5 -ml-2 h-12 w-full max-w-md gap-1 rounded-xl pr-3 pl-1.5 shadow-card'
+      )}
     >
-      <div className="flex flex-none items-center justify-between gap-2 border-b p-3">
-        <Button type="button" variant="ghost" onClick={onClose}>
-          Cancel
-        </Button>
-        <h2 className="text-base font-semibold">Page</h2>
-        <Button type="submit">Save</Button>
-      </div>
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-        <Card>
-          <Line label="Name">
-            {(id) => (
-              <Input
-                id={id}
-                value={name}
-                placeholder={pageName(undefined, index)}
-                maxLength={40}
-                autoComplete="off"
-                className={BARE}
-                onChange={(event) => setName(event.target.value)}
-              />
-            )}
-          </Line>
-        </Card>
-        {/* The icons need the sheet's whole width, so they get lines of their own under what they are. */}
-        <div role="group" aria-label="Icon" className="space-y-2">
-          <span className="px-1 font-medium">Icon</span>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-1.5">
+      <Popover open={isChoosing} onOpenChange={setIsChoosing}>
+        <PopoverTrigger
+          aria-label={icon ? `Icon: ${ICON_NAMES[icon]}` : 'Choose an icon'}
+          className={cn(
+            'flex flex-none items-center justify-center text-muted-foreground outline-none hover:bg-foreground/10 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50',
+            isSmall ? 'size-7 rounded-full' : 'size-10 rounded-lg'
+          )}
+        >
+          {icon ? (
+            <PageIcon page={page} className={isSmall ? 'size-4' : 'size-7'} />
+          ) : (
+            <SmilePlus className={cn('opacity-70', isSmall ? 'size-4' : 'size-7')} />
+          )}
+        </PopoverTrigger>
+        <PopoverContent align="start" aria-label="Icon" className="w-80 p-3">
+          <div className="grid grid-cols-6 gap-1.5">
             {Object.entries(PAGE_ICONS).map(([key, Icon]) => (
               <button
                 key={key}
@@ -308,16 +447,46 @@ function Form({ page, index, onSave, onClose }: PageSettingsProps & { page: Layo
                 aria-label={ICON_NAMES[key]}
                 aria-pressed={icon === key}
                 // Touching the chosen one again leaves the page without an icon.
-                onClick={() => setIcon(icon === key ? undefined : key)}
+                onClick={() => {
+                  onChange({ icon: icon === key ? undefined : key })
+                  setIsChoosing(false)
+                }}
                 className="flex aspect-square items-center justify-center rounded-lg bg-muted text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:bg-primary aria-pressed:text-primary-foreground"
               >
                 <Icon className="size-5" />
               </button>
             ))}
           </div>
-        </div>
-      </div>
-    </form>
+        </PopoverContent>
+      </Popover>
+      <input
+        aria-label="Page name"
+        value={name}
+        placeholder={pageName(undefined, index)}
+        maxLength={40}
+        autoComplete="off"
+        enterKeyHint="done"
+        // eslint-disable-next-line jsx-a11y/no-autofocus -- Asked for by touching the tab, so typing is what comes next.
+        autoFocus={isSmall}
+        // As wide as the name, so the row of tabs doesn't jump as one becomes a field.
+        size={isSmall ? Math.max(name.length, 6) : undefined}
+        className={cn(
+          'h-full min-w-0 bg-transparent outline-none placeholder:text-muted-foreground',
+          isSmall ? 'font-semibold' : 'flex-1 font-bold tracking-tight'
+        )}
+        onChange={(event) => {
+          setName(event.target.value)
+          onChange({ name: event.target.value })
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' && event.key !== 'Escape') return
+          // Escape ends the naming, and goes no further to end the editing of Home with it.
+          if (onDone) event.stopPropagation()
+          event.currentTarget.blur()
+          onDone?.()
+        }}
+      />
+    </div>
   )
 }
 

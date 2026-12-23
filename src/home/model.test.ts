@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appPath, buildApps, defaultPages } from './model'
+import { appPath, buildApps, defaultPages, starterPaths } from './model'
 
 describe('buildApps', () => {
   it('uses the name we wrote, then the app’s own, then one made from the package name', () => {
@@ -42,6 +42,26 @@ describe('buildApps', () => {
     ]).map((app) => app.name)
     expect(names).toEqual(['Alpha', 'mike', 'zulu'])
   })
+})
+
+it('starts with a widget for each of a few things the boat reports, then every app', () => {
+  const reported = ['environment.depth.belowKeel', 'navigation.speedThroughWater', 'navigation.speedOverGround']
+  // One for each kind, from the first of its paths the boat reports, and none for what it doesn't report.
+  expect(starterPaths(reported)).toEqual(['navigation.speedOverGround', 'environment.depth.belowKeel'])
+  expect(starterPaths([])).toEqual([])
+  expect(defaultPages(buildApps([{ name: 'a' }]), ['environment.depth.belowKeel'])).toEqual([
+    {
+      items: [
+        {
+          type: 'widget',
+          id: 'start:environment.depth.belowKeel',
+          widget: 'number',
+          paths: { value: { path: 'environment.depth.belowKeel' } }
+        },
+        { type: 'app', id: 'a' }
+      ]
+    }
+  ])
 })
 
 it('starts with every app on one page', () => {

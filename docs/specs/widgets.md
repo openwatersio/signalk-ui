@@ -318,7 +318,7 @@ A definition says how to draw from settings and a snapshot of data, and each hos
    - Next: `switch` and `trend`, which need [actions](#actions) and history. A slot's `state` follows the path's zones only, and not yet its notifications. The picker knows the kinds `number` and `ratio`.
 2. **The tree**, so those built-ins are written in the format they define, and "New widget" composes from the same primitives.
    - Built: the primitives `stack`, `value`, `label`, `icon`, `bar`, `gauge` and `state`, bodies by size, and every [operation](#operations). Every built-in type is a tree. `root`, `under` and `device` are built, with the types `battery`, `tank`, `engine`, `solar-charger`, `charger` and `alternator`, which [ready-made pages](home.md#ready-made-pages) are made of.
-   - Next: "New widget", the header's readings as widgets, `gauge` shapes other than the arc, and `trend`, `switch`, `button` and `each`.
+   - Next: "New widget", `gauge` shapes other than the arc, and `trend`, `switch`, `button` and `each`.
 3. **Drawings**, with the subset check.
 4. **Add-on types**, read from installed packages.
 5. **Import** from KIP and Skip.

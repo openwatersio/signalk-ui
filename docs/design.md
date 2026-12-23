@@ -16,6 +16,7 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 - **Text in the same place is the same length.** Descriptions, labels and names that repeat down a list or across a grid take the same number of lines. One that runs longer than its neighbors is rewritten, not wrapped.
 - **The same value keeps its size as it changes.** A number does not grow or shrink as its digits come and go. Sizes are set for the longest value expected, and digits are tabular.
 - **One rule decides what every instance shows.** Where the same kind of thing appears several times on a screen, what each shows follows from one rule a person could guess, such as "the longest name that fits". Two neighbors never differ for a reason that can't be seen.
+- **Space is as even as the things it separates.** Nothing touches the edge of the screen, the menu, or the thing beside it. The gap on one side of a control matches the gap on the other, and controls of a kind keep the same gap wherever they appear. Gaps come from the spacing scale, not from a number chosen for one spot.
 
 ## Words
 
@@ -33,8 +34,14 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 
 ## Moving around
 
-- **A thing is changed by touching the thing.** While something is being edited, its own name, picture or tile opens what changes it, and shows that it can be touched. A menu elsewhere can offer the same, and is never the only way in. A page is renamed from its name.
+- **A thing is changed where it stands.** While something is being edited, its own name becomes a field and its own picture opens the pictures to choose from, each looking like the control it is. Nothing moves when editing starts. A menu or a separate sheet is for what has no place on the page, such as moving or removing. A page is renamed in its heading.
 - **Every way of moving a device has does the same thing.** Where a finger swipes, two fingers on a trackpad scroll, a wheel turns, and the arrow keys step. Someone who knows the gesture on one device finds it on the next.
+- **Controls that float over a page have room of their own.** Dots and anything else laid over a page stand in space kept for them, and never on top of what the page shows. Each is as clear of the screen's edge and the menu as of the page.
+- **Room is spent on names.** Where a screen has room, the parts of a page are named where they are chosen, as tabs. Dots and other marks that only count are for a screen with no room for words. A control that only steps to the next thing is left out where each thing can be chosen by name.
+- **A new screen starts with an example of what it can hold.** Where someone can add and arrange things, the screen nobody has touched already holds a few useful ones, made the same way as any they would add. They show what the screen is for and that it can be changed, and they are removed like anything else. Nothing fixed sits beside them doing the same job.
+- **What applies everywhere applies here.** A screen that is special in how it is filled still takes the ordinary actions. If Add works on one page it works on every page, and a control is not disabled to protect a rule the person never sees.
+- **One way in for one kind of job.** Everything of a kind is added from one place, with a choice inside it, not from a menu that leads to a different sheet for each. A button that would open a menu of one or two items does the thing itself.
+- **A control sits beside what it acts on.** What names and moves a page is the tab or dots that stand for it, what removes it is in the page's bar, and what changes found widgets is under them. A menu that gathers a page's actions in one corner is the last resort.
 - **Every step has a way back.** A flow of several steps lets someone return to the step before without losing the rest, and close from any step.
 
 ## Surfaces

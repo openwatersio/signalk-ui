@@ -62,9 +62,9 @@ export function readSaved(value: unknown): Saved {
   return saved
 }
 
-/** The pages to show: this person's, else the boat's, else every app. */
-export const pagesFor = (apps: App[], own: Saved = {}, boat: Saved = {}): LayoutPage[] =>
-  own.pages ?? boat.pages ?? defaultPages(apps)
+/** The pages to show: this person's, else the boat's, else a few widgets and every app. */
+export const pagesFor = (apps: App[], own: Saved = {}, boat: Saved = {}, starters: string[] = []): LayoutPage[] =>
+  own.pages ?? boat.pages ?? defaultPages(apps, starters)
 
 export const isOn = (pages: LayoutPage[], id: string) => pages.some((page) => page.items.some((item) => item.id === id))
 
@@ -91,17 +91,14 @@ export const remove = (pages: LayoutPage[], id: string): LayoutPage[] =>
 export const add = (pages: LayoutPage[], id: string, on = 0): LayoutPage[] =>
   isOn(pages, id) ? pages : addItem(pages, { type: 'app', id }, on)
 
-/** Goes at the end of a page, or where things added from that page land. */
-export function addItem(pages: LayoutPage[], item: LayoutItem, on = 0): LayoutPage[] {
-  const to = landing(pages, on)
-  return onPage(to.pages, to.on, (page) => ({ ...page, items: [...page.items, item] }))
-}
+/** Goes at the end of a page. */
+export const addItem = (pages: LayoutPage[], item: LayoutItem, on = 0): LayoutPage[] =>
+  onPage(pages, on, (page) => ({ ...page, items: [...page.items, item] }))
 
 /** Takes something off the page it is on and puts it at the end of another. */
 export function moveTo(pages: LayoutPage[], id: string, to: number): LayoutPage[] {
   const item = pages.flatMap((page) => page.items).find((each) => each.id === id)
-  // A ready-made page holds nothing of its own, so nothing is carried to one.
-  return item && pages[to] && !fillsItself(pages[to]) ? addItem(remove(pages, id), item, to) : pages
+  return item && pages[to] ? addItem(remove(pages, id), item, to) : pages
 }
 
 const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined)
@@ -156,26 +153,9 @@ export function movePage(pages: LayoutPage[], from: number, to: number): LayoutP
   return next
 }
 
-/**
- * Whether a page is a ready-made one, which shows what it finds and holds nothing put there by hand. One of a kind
- * this version doesn't know counts too: a newer version shows what that page finds, and anything put in its `items`
- * here would show nowhere there.
- */
-export const fillsItself = (page: LayoutPage | undefined) => !!text(page?.preset)
-
 /** The pages with one of them replaced. */
 export const setPage = (pages: LayoutPage[], at: number, page: LayoutPage): LayoutPage[] =>
   pages.map((each, index) => (index === at ? page : each))
-
-/**
- * Where something added from a page lands. A ready-made page shows what it finds and holds nothing of its own, so
- * what is added from one goes to the first page that does, and to a new page when there is none.
- */
-export function landing(pages: LayoutPage[], on: number): { pages: LayoutPage[]; on: number } {
-  if (!fillsItself(pages[on])) return { pages, on }
-  const first = pages.findIndex((page) => !fillsItself(page))
-  return first < 0 ? { pages: [...pages, newPage(pages)], on: pages.length } : { pages, on: first }
-}
 
 /**
  * A page with its name or icon changed. One changed to nothing goes back to what it had by default, and one that

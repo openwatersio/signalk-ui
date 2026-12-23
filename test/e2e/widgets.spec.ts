@@ -58,12 +58,15 @@ const tileOf = (page: Page, type: string) =>
 
 const settings = (page: Page) => page.getByRole('dialog', { name: 'Widget settings' })
 
+/** The one sheet that lists what can go on Home: apps, and the kinds of widget. */
+const gallery = (page: Page) => page.getByRole('dialog', { name: 'Apps and widgets' })
+
 /** From edit mode to the settings of a new widget. */
 const startWidget = async (page: Page, type: 'Number' | 'Level' | 'Gauge') => {
   await page.getByRole('button', { name: 'Add', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'Widget' }).click()
-  await page
-    .getByRole('dialog', { name: 'Add a widget' })
+  await gallery(page).getByRole('button', { name: 'Widgets', exact: true }).click()
+  await gallery(page)
+    .getByRole('list', { name: 'Widgets' })
     .getByRole('button', { name: new RegExp(`^${type}`) })
     .click()
   await expect(settings(page)).toBeVisible()
@@ -100,7 +103,21 @@ const order = (page: Page) =>
     KNOWN
   )
 
+test('a Home nobody has arranged starts with a few widgets for what the boat reports', async ({ page }) => {
+  await page.goto('./')
+  // Ahead of the apps, and changed as any widget is.
+  await expect.poll(() => order(page)).toEqual(['widget', 'widget', 'widget', 'widget', ...KNOWN])
+  await expect(tileOf(page, 'number').first()).toContainText('SOG')
+  await edit(page)
+  await tileOf(page, 'number')
+    .first()
+    .getByRole('button', { name: /^Remove / })
+    .click()
+  await expect(tileOf(page, 'number')).toHaveCount(3)
+})
+
 test('adds a widget and keeps it', async ({ page }) => {
+  await seed('user', APPS)
   await page.goto('./')
   await edit(page)
   await startWidget(page, 'Number')
@@ -124,6 +141,7 @@ test('adds a widget and keeps it', async ({ page }) => {
 })
 
 test('going back from a new widget’s settings adds nothing', async ({ page }) => {
+  await seed('user', APPS)
   await page.goto('./')
   await edit(page)
   await startWidget(page, 'Number')
@@ -131,10 +149,11 @@ test('going back from a new widget’s settings adds nothing', async ({ page }) 
   // Back is the gallery, where another kind can be chosen, and closing that leaves Home as it was.
   await settings(page).getByRole('button', { name: 'Widgets' }).click()
   await expect(settings(page)).toHaveCount(0)
-  const gallery = page.getByRole('dialog', { name: 'Add a widget' })
-  await expect(gallery.getByRole('button', { name: /Gauge/ })).toBeVisible()
-  await gallery.getByRole('button', { name: 'Close' }).click()
-  await expect(gallery).toHaveCount(0)
+  await expect(
+    gallery(page).getByRole('list', { name: 'Widgets' }).getByRole('button', { name: /Gauge/ })
+  ).toBeVisible()
+  await gallery(page).getByRole('button', { name: 'Close' }).click()
+  await expect(gallery(page)).toHaveCount(0)
   await expect.poll(() => order(page)).toEqual(KNOWN)
   // Nothing changed, so there is nothing to cancel, and Done asks no one.
   await expect(page.getByRole('button', { name: 'Cancel' })).toHaveCount(0)
@@ -195,6 +214,7 @@ test('changes a widget’s settings and size', async ({ page }) => {
 })
 
 test('moves and removes a widget with its menu', async ({ page }) => {
+  await seed('user', APPS)
   await page.goto('./')
   await edit(page)
   await startWidget(page, 'Number')

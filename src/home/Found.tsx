@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Check, EyeOff, Minus } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, Hand, Minus } from 'lucide-react'
 import { Link } from 'react-router'
 import { cn } from 'cn'
 import { Message } from '@/components/Message'
+import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import type { Item } from '@/data/model'
 import { dataPath } from '@/pages/DataPage'
@@ -12,7 +13,7 @@ import { describe, SizeIcon, Widget } from '@/widgets/Widget'
 import { SIZE_NAMES } from '@/widgets/WidgetSettings'
 import { GRID, SPANS } from './grid'
 import type { LayoutPage, Size, WidgetItem } from './model'
-import { foundAt, hideFound, resizeFound, sectionsOf, shiftFound, type Preset } from './presets'
+import { changesOf, foundAt, hideFound, resizeFound, sectionsOf, shiftFound, type Preset } from './presets'
 
 interface FoundProps {
   preset: Preset
@@ -20,25 +21,30 @@ interface FoundProps {
   items: readonly Item[]
   context: Context
   isEditing: boolean
+  /** Nothing else is on the page, so when nothing is found either, this says so. */
+  isAlone: boolean
   onChange: (page: LayoutPage) => void
+  /** Turns the page into an ordinary one, with what it found as widgets of its own. */
+  onOwn: () => void
 }
 
 /**
- * A ready-made page: a widget for everything it finds on the boat, under a heading for each kind. Nothing here is
- * placed by hand, so nothing is dragged. While editing, a widget can be resized, moved among its kind, or hidden.
+ * What a ready-made page finds: a widget for everything of its kind on the boat, under a heading for each kind.
+ * Nothing here is placed by hand, so nothing is dragged. While editing, a widget can be resized, moved among its kind, or hidden.
  */
-export function Found({ preset, page, items, context, isEditing, onChange }: FoundProps) {
+export function Found({ preset, page, items, context, isEditing, isAlone, onChange, onOwn }: FoundProps) {
   const sections = sectionsOf(preset, items, page)
-  if (!sections.some((section) => section.widgets.length))
-    return (
-      <Message title={sections.length ? 'Everything here is hidden' : 'Nothing to show yet'}>
-        {sections.length
-          ? '“This page” shows it again while editing.'
-          : `${preset.description} It fills in as the boat reports them.`}
-      </Message>
-    )
+  const hidden = changesOf(page).hidden.size
+  const isEmpty = !sections.some((section) => section.widgets.length)
   return (
     <>
+      {isEmpty && isAlone && (
+        <Message title={sections.length ? 'Everything here is hidden' : 'Nothing to show yet'}>
+          {sections.length
+            ? 'It can be shown again while editing.'
+            : `${preset.description} It fills in as the boat reports them.`}
+        </Message>
+      )}
       {sections.map(
         (section) =>
           section.widgets.length > 0 && (
@@ -71,6 +77,26 @@ export function Found({ preset, page, items, context, isEditing, onChange }: Fou
               </ul>
             </section>
           )
+      )}
+      {/* What is done to everything the page found, said under it. */}
+      {isEditing && (
+        <div className="flex flex-wrap gap-2 px-1 pt-4">
+          {hidden > 0 && (
+            <Button variant="raised" size="sm" onClick={() => onChange(hideFound(page))}>
+              <Eye /> Show {hidden} hidden
+            </Button>
+          )}
+          {!isEmpty && (
+            <Button
+              variant="raised"
+              size="sm"
+              title="Turns these into widgets of your own, which stop following what the boat reports"
+              onClick={onOwn}
+            >
+              <Hand /> Make this my own page
+            </Button>
+          )}
+        </div>
       )}
     </>
   )
