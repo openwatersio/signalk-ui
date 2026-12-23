@@ -41,24 +41,22 @@ public struct WebApp: Sendable, Equatable, Identifiable, Hashable {
 
     /// The apps Home shows: this person's arrangement, else the boat's, else every one.
     ///
-    /// Several pages can be saved, and the first one is Home. An app that was uninstalled keeps its place in what is
-    /// saved, for when it comes back.
+    /// Several pages can be saved, and this has the apps of all of them, from first to last. An app that was uninstalled
+    /// keeps its place in what is saved, for when it comes back.
     public static func shown(_ apps: [WebApp], own: JSON?, boat: JSON?) -> [WebApp] {
         guard let pages = arranged(own) ?? arranged(boat) else { return apps }
         let byID = Dictionary(apps.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return (pages.first ?? []).compactMap { byID[$0] }
+        return pages.compactMap { byID[$0] }
     }
 
-    /// The apps on each page someone saved. Anything can be in the server's storage, so what has the wrong shape is
+    /// The apps someone saved, from every page. Anything can be in the server's storage, so what has the wrong shape is
     /// passed over, and an app that is there twice counts once.
-    private static func arranged(_ saved: JSON?) -> [[String]]? {
+    private static func arranged(_ saved: JSON?) -> [String]? {
         guard let pages = saved?["pages"]?.array else { return nil }
         var seen: Set<String> = []
-        return pages.compactMap { $0["items"]?.array }.map { items in
-            items.compactMap { item in
-                guard let id = item["id"]?.string, let kind = item["type"], seen.insert(id).inserted else { return nil }
-                return kind == .string("app") ? id : nil
-            }
+        return pages.flatMap { $0["items"]?.array ?? [] }.compactMap { item in
+            guard let id = item["id"]?.string, let kind = item["type"], seen.insert(id).inserted else { return nil }
+            return kind == .string("app") ? id : nil
         }
     }
 }
