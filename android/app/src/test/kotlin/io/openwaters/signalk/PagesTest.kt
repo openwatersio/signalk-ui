@@ -115,6 +115,12 @@ class PagesTest {
         for (place in Place.entries) assertWhole(place.label)
     }
 
+    @Test @Config(qualifiers = "w800dp-h1280dp-port")
+    fun everyMenuLabelIsWholeOnAnUprightTablet() {
+        showApp(textSize = 2f)
+        for (place in Place.entries) assertWhole(place.label)
+    }
+
     @Test fun aButtonStaysAtTheEndOfItsRowAtTheLargestText() {
         show(textSize = 2f) { ServersPage(remember { boats(1) }, {}, {}, {}) }
         val button = compose.onNodeWithContentDescription("More for Boat 0").box

@@ -47,14 +47,17 @@ struct WebAppView: View {
         }
         .task(id: page.attempt) {
             try? await Task.sleep(for: .seconds(20))
-            if !Task.isCancelled { page.giveUp("Can’t reach \(session.server.name). Check that this device is on the boat’s network.") }
+            // A boat that is there may only be slow, and WebKit has its own limit for that.
+            guard !Task.isCancelled, session.link == nil else { return }
+            page.giveUp("Can’t reach \(session.server.name). Check that this device is on the boat’s network.")
         }
     }
 
     private func reload() {
-        // Without a boat there is nothing to load, so this looks for it again instead of waiting for the next try.
-        if session.link == nil { session.restart() }
-        page.reload()
+        if session.link != nil { return page.reload() }
+        // Another boat can be at this address by now, so nothing is asked of it before the search has found the right one.
+        page.wait()
+        session.restart()
     }
 }
 
@@ -91,8 +94,9 @@ final class WebAppPage: NSObject {
     @ObservationIgnored private var hasArrived = false
     /// Who the page was opened as. It holds what that person could see, so it never outlasts them.
     @ObservationIgnored private var token: String?
-    /// The page has been without its sign-in, and may have connected again as nobody.
-    @ObservationIgnored private var wasWithheld = false
+    /// The page has to be asked for again once the boat is there. It was without its sign-in and may have connected again as
+    /// nobody, or someone is waiting for it.
+    @ObservationIgnored private var isDue = false
 
     @ObservationIgnored private var server: UUID?
     private static let all = NSHashTable<WebAppPage>.weakObjects()
@@ -108,7 +112,7 @@ final class WebAppPage: NSObject {
             await store.httpCookieStore.deleteCookie(cookie)
         }
         guard let link = session.link, let url = URL(string: link.address + app.open), let host = url.host() else {
-            wasWithheld = token != nil
+            if token != nil { isDue = true }
             return
         }
         if let token = session.token {
@@ -124,9 +128,9 @@ final class WebAppPage: NSObject {
         self.link = link
         if view != nil, token != session.token { close() }
         token = session.token
-        defer { wasWithheld = false }
+        defer { isDue = false }
         if view != nil, !hasMoved {
-            if wasWithheld { reload() }
+            if isDue || failure != nil { reload() }
             return
         }
         if view == nil {
@@ -178,18 +182,27 @@ final class WebAppPage: NSObject {
         view?.stopLoading()
         view?.removeFromSuperview()
         view = nil
-        reload()
+        wait()
     }
 
-    /// Asks for the page again, or goes on waiting for the boat while there is no view to ask with.
-    func reload() {
+    /// Goes back to waiting for the boat. The page is asked for once it is there.
+    func wait() {
+        isDue = true
+        startWaiting()
+    }
+
+    private func startWaiting() {
         failure = nil
         isLoading = true
         attempt += 1
+    }
+
+    func reload() {
+        startWaiting()
         if hasArrived { view?.reload() } else if let start { view?.load(URLRequest(url: start)) }
     }
 
-    /// Says why nothing is there, once waiting any longer makes no sense. A boat that comes back still opens the page.
+    /// Says why nothing is there. A boat that comes back still opens the page.
     func giveUp(_ why: String) {
         guard isLoading else { return }
         view?.stopLoading()

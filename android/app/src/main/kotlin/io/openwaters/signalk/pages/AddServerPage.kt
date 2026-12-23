@@ -104,6 +104,9 @@ fun AddServerPage(servers: Servers, onBack: (() -> Unit)?, onAdded: () -> Unit) 
         }
     }
 
+    // Allowed after all, in Android's settings.
+    if (network.isGranted && error == NOT_ALLOWED) error = null
+
     ListPage("Add a server", onBack) {
         if (network.isGranted) nearby { boat -> connect(boat.urls, boat.name, tried = boat.name) }
         else single("Nearby", footer = "Android asks before an app may reach other devices on your network.") {

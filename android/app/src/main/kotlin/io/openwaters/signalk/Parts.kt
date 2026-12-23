@@ -4,6 +4,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -13,6 +14,8 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
@@ -72,7 +75,7 @@ val WindowAdaptiveInfo.isShort get() = !windowSizeClass.isHeightAtLeastBreakpoin
 private val covered @Composable get() = WindowInsets.systemBars.union(WindowInsets.displayCutout)
 
 /** A page with a large title that shrinks as it scrolls, or a small one where there is little height. */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun Page(
     title: @Composable () -> Unit,
@@ -89,7 +92,9 @@ fun Page(
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            if (isShort) TopAppBar(title, navigationIcon = back, actions = actions, windowInsets = beside, scrollBehavior = scroll)
+            // With a keyboard up as well, a title would leave no room for the field someone is typing in.
+            if (isShort && WindowInsets.isImeVisible) Unit
+            else if (isShort) TopAppBar(title, navigationIcon = back, actions = actions, windowInsets = beside, scrollBehavior = scroll)
             else LargeFlexibleTopAppBar(title, navigationIcon = back, actions = actions, windowInsets = beside, scrollBehavior = scroll)
         },
         snackbarHost = { snackbar?.let { SnackbarHost(it) } },
@@ -113,7 +118,7 @@ fun ListPage(
 ) = Page({ Text(title) }, onBack, snackbar = snackbar, floatingButton = floatingButton) { inside ->
     val direction = LocalLayoutDirection.current
     LazyColumn(
-        Modifier.fillMaxSize(),
+        Modifier.fillMaxSize().imePadding(),
         contentPadding = PaddingValues(
             start = inside.calculateStartPadding(direction) + 16.dp, end = inside.calculateEndPadding(direction) + 16.dp,
             top = inside.calculateTopPadding() + 8.dp,
@@ -188,7 +193,7 @@ fun Row(
     stacks: Boolean = false,
     isSelected: Boolean? = null,
 ) {
-    val isStacked = value != null && (stacks || LocalDensity.current.fontScale >= LARGE_TEXT)
+    val isStacked = value != null && (stacks || end != null || LocalDensity.current.fontScale >= LARGE_TEXT)
     val under: (@Composable () -> Unit)? = if (!isStacked) line else { { Column { value(); line?.invoke() } } }
     val trailing = end ?: value.takeIf { !isStacked }
     val shapes = ListItemDefaults.segmentedShapes(index, count)

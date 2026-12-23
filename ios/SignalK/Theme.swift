@@ -70,10 +70,12 @@ private struct Themed: ViewModifier {
 }
 
 /// Words that say something is wrong. The system's red is for icons and buttons: as small text on white it is too faint.
+///
+/// At night these words look like any other. Our red for them is brighter than the filter lets through, and a darker one
+/// would be hard to read.
 nonisolated struct Wrong: ShapeStyle {
     func resolve(in environment: EnvironmentValues) -> Color {
-        let night = Look.night.palette
-        if environment.isNight { return Color(rgb: night.destructive, through: night.foreground) }
+        if environment.isNight { return .white }
         return Color(rgb: (environment.colorScheme == .dark ? Look.dark : .light).palette.destructive)
     }
 }

@@ -56,7 +56,7 @@ data class BoatApp(
         fun shown(installed: List<BoatApp>, own: JsonElement?, boat: JsonElement?): List<BoatApp> {
             val pages = own["pages"] as? JsonArray ?: boat["pages"] as? JsonArray ?: return installed
             // An ID belongs to the first thing that has it, whatever its kind and page.
-            return pages.flatMap { it["items"].array }.filter { it["id"].string != null && "type" in it.fields }.distinctBy { it["id"].string }
+            return pages.flatMap { it["items"].array }.filter { it["id"].string != null && it["type"].string != null }.distinctBy { it["id"].string }
                 .filter { it["type"].string == "app" }.mapNotNull { item -> installed.find { it.id == item["id"].string } }
         }
     }

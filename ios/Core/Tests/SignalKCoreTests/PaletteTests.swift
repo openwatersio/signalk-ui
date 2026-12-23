@@ -9,10 +9,17 @@ import Testing
     ] as [(Look, [UInt32])])
     func wordsAboutAProblemCanBeRead(_ look: Look, _ backgrounds: [UInt32]) {
         for background in backgrounds {
-            // At night a filter of the text color lies over everything, and only darkens what is behind the words.
-            let contrast = contrast(look.palette.destructive, background)
+            // At night the app draws these words in white, and a filter of the text color lies over everything.
+            let filter = look.palette.foreground
+            let contrast =
+                look == .night
+                ? contrast(filter, multiply(background, filter)) : contrast(look.palette.destructive, background)
             #expect(contrast >= 4.5, "\(look) on \(String(background, radix: 16)) is \(contrast)")
         }
+    }
+
+    private func multiply(_ one: UInt32, _ other: UInt32) -> UInt32 {
+        [16, 8, 0].reduce(0) { $0 | ((one >> $1 & 0xFF) * (other >> $1 & 0xFF) / 255) << $1 }
     }
 
     private func contrast(_ one: UInt32, _ other: UInt32) -> Double {

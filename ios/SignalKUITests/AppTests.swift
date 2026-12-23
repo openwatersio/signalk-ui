@@ -156,6 +156,13 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Couldn’t open Freeboard-SK"].waitForNonExistence(timeout: 5), "Reload did nothing")
         way.isOpen = true
         see(app.webViews.firstMatch.buttons.firstMatch)
+
+        // The page is there this time, and has to come back on its own.
+        way.isOpen = false
+        app.navigationBars.buttons["Reload"].tap()
+        XCTAssertTrue(app.staticTexts["Couldn’t open Freeboard-SK"].waitForExistence(timeout: 60 * patience), "Still waiting")
+        way.isOpen = true
+        see(app.webViews.firstMatch.buttons.firstMatch)
         picture("2 Answered")
     }
 
@@ -301,11 +308,17 @@ private final class Way: @unchecked Sendable {
     init(to server: String) async throws {
         let url = URL(string: server)!
         self.server = .hostPort(host: .init(url.host()!), port: .init(rawValue: UInt16(url.port!))!)
-        listener = try NWListener(using: .tcp)
+        let listener = try NWListener(using: .tcp)
+        self.listener = listener
         listener.newConnectionHandler = { [unowned self] in accept($0) }
-        await withCheckedContinuation { ready in
-            listener.stateUpdateHandler = { if case .ready = $0 { ready.resume() } }
-            listener.start(queue: queue)
+        let states = AsyncStream<NWListener.State> { states in listener.stateUpdateHandler = { states.yield($0) } }
+        listener.start(queue: queue)
+        for await state in states {
+            switch state {
+            case .ready: return
+            case .failed(let error), .waiting(let error): throw error
+            default: continue
+            }
         }
     }
 

@@ -55,8 +55,8 @@ public struct WebApp: Sendable, Equatable, Identifiable, Hashable {
         guard let pages = saved?["pages"]?.array else { return nil }
         var seen: Set<String> = []
         return pages.flatMap { $0["items"]?.array ?? [] }.compactMap { item in
-            guard let id = item["id"]?.string, let kind = item["type"], seen.insert(id).inserted else { return nil }
-            return kind == .string("app") ? id : nil
+            guard let id = item["id"]?.string, let kind = item["type"]?.string, seen.insert(id).inserted else { return nil }
+            return kind == "app" ? id : nil
         }
     }
 }
