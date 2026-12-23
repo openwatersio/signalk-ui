@@ -244,6 +244,7 @@ class Connection {
   start(client: QueryClient) {
     this.client = client
     this.state = 'connecting'
+    this.unfollow()
     // What the last person could see isn't for the next one.
     for (const feed of this.feeds.values()) feed.reset()
     this.listed = new Map()
