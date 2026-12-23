@@ -13,6 +13,7 @@ import io.openwaters.signalk.server.ServerStore
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.security.KeyStore
@@ -30,22 +31,30 @@ class DeviceStore(context: Context) : ServerStore {
     /** The tokens in [tokens], so one that hasn't changed isn't at risk from a phone that can't encrypt just then. */
     private var kept = emptyMap<String, Map<String, String>>()
 
+    /** Saved servers this version can't read. They can come from a newer one, so they are kept for it. */
+    private var unread = emptyList<JsonElement>()
+
     override fun load(): List<SavedServer> = try {
-        Json.parseToJsonElement(servers.getString("all", "[]")!!).array.mapNotNull { json ->
-            SavedServer.from(json, json["id"].string?.let { tokens.getString(it, null) }?.let(vault::open).orEmpty())
-        }.also { kept = tokensOf(it) }
+        val saved = Json.parseToJsonElement(servers.getString("all", "[]")!!).array.map { json ->
+            json to SavedServer.from(json, json["id"].string?.let { tokens.getString(it, null) }?.let(vault::open).orEmpty())
+        }
+        unread = saved.filter { it.second == null }.map { it.first }
+        saved.mapNotNull { it.second }.also { kept = tokensOf(it) }
     } catch (_: SerializationException) {
         emptyList()
     }
 
     override fun save(servers: List<SavedServer>) {
-        this.servers.edit { putString("all", JsonArray(servers.map { it.json }).toString()) }
+        this.servers.edit { putString("all", JsonArray(servers.map { it.json } + unread).toString()) }
         val new = tokensOf(servers)
+        val changed = new.filter { (id, those) -> kept[id] != those }.mapValues { vault.seal(it.value) }
         tokens.edit {
-            for (id in tokens.all.keys - new.keys) remove(id)
-            for ((id, those) in new) if (kept[id] != those) putString(id, vault.seal(those))
+            for (id in tokens.all.keys - new.keys - unread.mapNotNull { it["id"].string }.toSet()) remove(id)
+            // Without a new one the old goes too, since it can hold a token that isn't trusted any more.
+            for ((id, sealed) in changed) if (sealed == null) remove(id) else putString(id, sealed)
         }
-        kept = new
+        // One that couldn't be encrypted is tried again the next time.
+        kept = new - changed.filterValues { it == null }.keys
     }
 
     private fun tokensOf(servers: List<SavedServer>) =

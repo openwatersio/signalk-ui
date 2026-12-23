@@ -18,6 +18,8 @@ final class Servers {
     @ObservationIgnored private var monitor: NWPathMonitor?
     @ObservationIgnored private var network: NWPath?
 
+    /// Saved servers this version can't read.
+    @ObservationIgnored private let unread: [Data]
     private static let key = "servers"
     private static let openKey = "openServer"
 
@@ -27,12 +29,13 @@ final class Servers {
         // A UI test starts from a new install.
         if CommandLine.arguments.contains("-reset") { defaults.dictionaryRepresentation().keys.forEach(defaults.removeObject) }
         #endif
-        let (saved, isWhole) = defaults.data(forKey: Self.key).map(SavedServer.all) ?? ([], true)
+        let (saved, unread) = defaults.data(forKey: Self.key).map(SavedServer.all) ?? ([], [])
+        self.unread = unread
         sessions = saved.map(session)
         openID = defaults.string(forKey: Self.openKey).flatMap(UUID.init)
         if open == nil { openID = sessions.first?.id }
         // What belongs to one this version can't read waits for a version that can.
-        guard isWhole else { return }
+        guard unread.isEmpty else { return }
         secrets.keepOnly(saved.map(\.id))
         Task { await WebAppPage.keepOnly(saved.map(\.id)) }
     }
@@ -50,7 +53,7 @@ final class Servers {
     }
 
     private func save() {
-        defaults.set(try? JSONEncoder().encode(sessions.map(\.server)), forKey: Self.key)
+        defaults.set(SavedServer.data(for: sessions.map(\.server), unread: unread), forKey: Self.key)
         defaults.set(openID?.uuidString, forKey: Self.openKey)
     }
 

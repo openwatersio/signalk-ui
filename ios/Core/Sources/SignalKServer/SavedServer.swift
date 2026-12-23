@@ -43,17 +43,22 @@ public struct SavedServer: Codable, Sendable, Equatable, Identifiable {
         asked = try? saved.decodeIfPresent(AskedAccess.self, forKey: .asked)
     }
 
-    /// The servers in what was saved. One that can't be read is left out, and doesn't take the others with it.
-    ///
-    /// - Returns: The servers, and whether that is every one there was.
-    public static func all(in saved: Data) -> (servers: [SavedServer], isWhole: Bool) {
-        struct Entry: Decodable {
-            let server: SavedServer?
-            init(from decoder: any Decoder) { server = try? SavedServer(from: decoder) }
+    /// The servers in what was saved, and each entry that can't be read. One of those can come from a newer version of the
+    /// app, so it's kept for that version, and doesn't take the others with it.
+    public static func all(in saved: Data) -> (servers: [SavedServer], unread: [Data]) {
+        var servers: [SavedServer] = []
+        var unread: [Data] = []
+        for entry in (try? JSONSerialization.jsonObject(with: saved)) as? [Any] ?? [] {
+            guard let data = try? JSONSerialization.data(withJSONObject: entry, options: .fragmentsAllowed) else { continue }
+            if let server = try? JSONDecoder().decode(SavedServer.self, from: data) { servers.append(server) } else { unread.append(data) }
         }
-        guard let entries = try? JSONDecoder().decode([Entry].self, from: saved) else { return ([], false) }
-        let servers = entries.compactMap(\.server)
-        return (servers, servers.count == entries.count)
+        return (servers, unread)
+    }
+
+    /// What to save: the servers, and the entries that couldn't be read as they were.
+    public static func data(for servers: [SavedServer], unread: [Data]) -> Data {
+        let entries = servers.compactMap { try? JSONEncoder().encode($0) } + unread
+        return Data("[".utf8) + entries.joined(separator: Data(",".utf8)) + Data("]".utf8)
     }
 
     /// Puts an address first, and says whether it could. A host is reached one way: https takes the place of plain HTTP
