@@ -19,13 +19,15 @@ interface LauncherProps {
   onOpenChange: (open: boolean) => void
   apps: App[]
   pages: LayoutPage[]
+  /** The page an app added here goes on. */
+  on?: number
   lastUsed?: Record<string, number>
   /** Missing while Home can't be changed, and then the apps can only be opened. */
   onChange?: (pages: LayoutPage[]) => void
 }
 
 /** Every installed app, on Home or not: find one, open it, or put it on Home. */
-export function Launcher({ open, onOpenChange, apps, pages, lastUsed, onChange }: LauncherProps) {
+export function Launcher({ open, onOpenChange, apps, pages, on = 0, lastUsed, onChange }: LauncherProps) {
   const [query, setQuery] = useState('')
   const [order, setOrder] = useState<Order>('recent')
   const navigate = useNavigate()
@@ -90,7 +92,7 @@ export function Launcher({ open, onOpenChange, apps, pages, lastUsed, onChange }
                       aria-pressed={isThere}
                       aria-label={`${app.name} on Home`}
                       title={isThere ? 'Remove from Home' : 'Add to Home'}
-                      onClick={() => onChange(isThere ? remove(pages, app.id) : add(pages, app.id))}
+                      onClick={() => onChange(isThere ? remove(pages, app.id) : add(pages, app.id, on))}
                     >
                       {isThere ? <Check className="text-primary" /> : <Plus />}
                     </Button>

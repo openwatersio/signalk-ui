@@ -69,10 +69,10 @@ export const pagesFor = (apps: App[], own: Saved = {}, boat: Saved = {}): Layout
 /** Something Home shows: an app that is installed, or a widget. */
 export type Shown = { item: LayoutItem; app: App } | { item: WidgetItem; app?: undefined }
 
-/** What the first page shows. An app that was uninstalled keeps its place for when it comes back. */
-export const shownOn = (pages: LayoutPage[], apps: App[]): Shown[] => {
+/** What one page shows, the first unless told. An app that was uninstalled keeps its place for when it comes back. */
+export const shownOn = (pages: LayoutPage[], apps: App[], on = 0): Shown[] => {
   const appOf = new Map(apps.map((app) => [app.id, app]))
-  return (pages[0]?.items ?? []).flatMap((item): Shown[] => {
+  return (pages[on]?.items ?? []).flatMap((item): Shown[] => {
     if (item.type === 'widget') return [{ item }]
     const app = item.type === 'app' && appOf.get(item.id)
     return app ? [{ item, app }] : []
@@ -81,31 +81,106 @@ export const shownOn = (pages: LayoutPage[], apps: App[]): Shown[] => {
 
 export const isOn = (pages: LayoutPage[], id: string) => pages.some((page) => page.items.some((item) => item.id === id))
 
-/** Puts the item at `from` where the one at `to` is, on the first page. */
-export function move(pages: LayoutPage[], from: number, to: number): LayoutPage[] {
-  const [first = { items: [] }, ...rest] = pages
-  const items = [...first.items]
-  if (from < 0 || from >= items.length) return pages
-  const [moved] = items.splice(from, 1)
-  items.splice(Math.max(0, Math.min(to, items.length)), 0, moved!)
-  return [{ ...first, items }, ...rest]
+/** The pages with one of them changed. A layout with no pages at all gets its first. */
+const onPage = (pages: LayoutPage[], on: number, how: (page: LayoutPage) => LayoutPage): LayoutPage[] =>
+  (pages.length ? pages : [{ items: [] }]).map((page, index) => (index === on ? how(page) : page))
+
+/** Puts the item at `from` where the one at `to` is, on one page. */
+export function move(pages: LayoutPage[], from: number, to: number, on = 0): LayoutPage[] {
+  const count = pages[on]?.items.length ?? 0
+  if (from < 0 || from >= count) return pages
+  return onPage(pages, on, (page) => {
+    const items = [...page.items]
+    const [moved] = items.splice(from, 1)
+    items.splice(Math.max(0, Math.min(to, items.length)), 0, moved!)
+    return { ...page, items }
+  })
 }
 
 export const remove = (pages: LayoutPage[], id: string): LayoutPage[] =>
   pages.map((page) => ({ ...page, items: page.items.filter((item) => item.id !== id) }))
 
-/** Goes at the end of the first page. Something already there stays where it is. */
-export function add(pages: LayoutPage[], id: string): LayoutPage[] {
-  if (isOn(pages, id)) return pages
-  const [first = { items: [] }, ...rest] = pages
-  return [{ ...first, items: [...first.items, { type: 'app', id }] }, ...rest]
+/** Goes at the end of a page. An app already on Home stays where it is, whichever page that is. */
+export const add = (pages: LayoutPage[], id: string, on = 0): LayoutPage[] =>
+  isOn(pages, id) ? pages : addItem(pages, { type: 'app', id }, on)
+
+/** Goes at the end of a page. */
+export const addItem = (pages: LayoutPage[], item: LayoutItem, on = 0): LayoutPage[] =>
+  onPage(pages, on, (page) => ({ ...page, items: [...page.items, item] }))
+
+/** Takes something off the page it is on and puts it at the end of another. */
+export function moveTo(pages: LayoutPage[], id: string, to: number): LayoutPage[] {
+  const item = pages.flatMap((page) => page.items).find((each) => each.id === id)
+  return item && pages[to] ? addItem(remove(pages, id), item, to) : pages
 }
 
-/** Goes at the end of the first page. */
-export function addItem(pages: LayoutPage[], item: LayoutItem): LayoutPage[] {
-  const [first = { items: [] }, ...rest] = pages
-  return [{ ...first, items: [...first.items, item] }, ...rest]
+const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined)
+
+/**
+ * What the address calls each page, in order. A page saved without an id, or with one another page already has, is
+ * called by where it is.
+ */
+export function pageIds(pages: LayoutPage[]): string[] {
+  // Every id that was saved is spoken for first, so a page called by its place never takes another page's own.
+  const saved = pages.map((page) => text(page.id))
+  const seen = new Set<string>()
+  const own = saved.map((id) => (id && !seen.has(id) && !!seen.add(id) ? id : undefined))
+  return own.map((id, index) => {
+    if (id) return id
+    const place = `page-${index + 1}`
+    let made = index === 0 && !seen.has('home') ? 'home' : place
+    for (let more = 2; seen.has(made); more++) made = `${place}-${more}`
+    seen.add(made)
+    return made
+  })
 }
+
+/** What a page is called. The first is Home until someone names it. */
+export const pageName = (page: LayoutPage | undefined, index: number) =>
+  text(page?.name) ?? (index === 0 ? 'Home' : `Page ${index + 1}`)
+
+/** A page with nothing on it, ready to go after the others. */
+export function newPage(pages: LayoutPage[], more: Partial<LayoutPage> = {}): LayoutPage {
+  const taken = new Set(pages.map(pageName))
+  // The next number no page is called by, so adding one after another was removed doesn't repeat a name.
+  let number = pages.length + 1
+  while (taken.has(`Page ${number}`)) number++
+  return {
+    // A boat is mostly reached over plain HTTP, where the browser has no randomUUID.
+    id: Array.from(crypto.getRandomValues(new Uint8Array(4)), (byte) => byte.toString(16).padStart(2, '0')).join(''),
+    name: `Page ${number}`,
+    items: [],
+    ...more
+  }
+}
+
+/** Home keeps its first page, so the last one left can't be taken away. */
+export const removePage = (pages: LayoutPage[], at: number): LayoutPage[] =>
+  pages.length > 1 ? pages.filter((_, index) => index !== at) : pages
+
+export function movePage(pages: LayoutPage[], from: number, to: number): LayoutPage[] {
+  if (!pages[from] || !pages[to] || from === to) return pages
+  const next = [...pages]
+  const [moved] = next.splice(from, 1)
+  next.splice(to, 0, moved!)
+  return next
+}
+
+/**
+ * A page with its name or icon changed. One changed to nothing goes back to what it had by default, and one that
+ * isn't named in the change stays as it was saved, whatever it holds.
+ */
+export const changePage = (pages: LayoutPage[], at: number, change: { name?: string; icon?: string }): LayoutPage[] =>
+  onPage(pages, at, (page) => {
+    const next = { ...page }
+    for (const key of ['name', 'icon'] as const) {
+      if (!(key in change)) continue
+      const value = text(change[key])
+      if (value) next[key] = value
+      else delete next[key]
+    }
+    return next
+  })
 
 /** Puts a changed widget where the one with its id is. */
 export const replace = (pages: LayoutPage[], item: WidgetItem): LayoutPage[] =>
