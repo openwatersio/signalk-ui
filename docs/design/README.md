@@ -82,6 +82,14 @@ Check every button, menu item, field and page name against these.
 - **Every step has a way back.** A flow of several steps lets someone return to the step before without losing the rest, and close from any step.
 - **What a decision depends on is in view before the buttons.** The choices come first and the buttons that act on them come last, with nothing hidden behind a press.
 
+## Toasts
+
+- **A toast says what someone would want to know now and might not be looking at.** That is something that has just arrived, or how what they just did turned out. What was already there, or is in view on the page, gets none.
+- **What needs an answer stays, and the rest leaves by itself.** One that stays holds its answers, goes when the thing is dealt with anywhere, and can always be closed.
+- **A toast is never the only place.** Whatever it says about something that waits is also on a page, and touching the toast leads there. Closing it changes nothing.
+- **Several at once share a toast.** It shows the most urgent and how many more there are. There are two at most, one that stays and one that leaves, so toasts never cover the page.
+- **What is urgent is never covered.** An alarm sits over dialogs and over passing messages such as "Saved", and can be answered from there.
+
 ## Surfaces
 
 - **Text is readable over whatever is behind it.** A surface that opens over other content, such as a menu over a form or a form over a photo, is opaque enough that nothing behind shows through its words.

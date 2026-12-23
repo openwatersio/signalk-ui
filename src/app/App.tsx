@@ -130,9 +130,9 @@ export function App() {
       <Reachable />
       <Toaster
         position="top-center"
-        // Sonner's own distances from the top, below a status bar the page runs under.
-        offset={{ top: 'calc(env(safe-area-inset-top) + 24px)' }}
-        mobileOffset={{ top: 'calc(env(safe-area-inset-top) + 16px)' }}
+        // Sonner's own distances from the top, below a status bar the page runs under and what has just arrived.
+        offset={{ top: 'calc(env(safe-area-inset-top) + 24px + var(--arrivals, 0px))' }}
+        mobileOffset={{ top: 'calc(env(safe-area-inset-top) + 16px + var(--arrivals, 0px))' }}
         toastOptions={{
           className:
             '!rounded-card !border-border !bg-popover !text-popover-foreground !shadow-lg !text-base !font-sans'
