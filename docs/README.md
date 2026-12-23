@@ -3,6 +3,7 @@
 The core docs, which guide everything in the UI, are in this folder:
 
 - [Philosophy](philosophy.md): what this UI is for, and what plugins and interfaces each do
+- [What a plugin shouldn't have to build](plugins.md): the jobs every plugin shares, which belong to the interface
 - [Where things live](structure.md): the sections, their names and where each thing goes
 - [How it looks](look.md): the look, the design system and why
 - [Server issues](server-issues.md): what this UI runs into in Signal K server, each meant to become an issue or pull request there
@@ -44,3 +45,4 @@ What the UI does, with pictures, is in the [README](../README.md#features).
 - [Notifications](research/07-notifications.md): what Signal K does with them, and how ships, aircraft and hospitals do
 - [App stores](research/08-app-stores.md): how they present what they have, and what our catalog holds
 - [Design systems](research/09-design-systems.md): the comparison behind how it looks
+- [Plugin settings screens](research/10-plugin-settings-screens.md): why plugins write their own, and what a declared form would need
