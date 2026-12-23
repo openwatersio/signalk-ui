@@ -1,24 +1,30 @@
 # Web patterns that don't suit native
 
-Building the apps shows which of the web UI's patterns only work on the web. This is the list, with what each app does and what the web could change so that all three fit. None of these changes are made on the web yet. The ones at the top matter most.
+Building the apps shows which of the web UI's patterns only work on the web. This is the list, with what each app does and what the web could change so that all three fit. None of these changes are made on the web yet. A rule in the [shared](../design/README.md) or [web](../design/web.md) design guidelines belongs here too when it gets in the way of the [iOS](../design/ios.md) or [Android](../design/android.md) guidelines.
 
 Add to it whenever a page is ported and something has to be bent to fit.
 
 ## Worth changing on the web
 
+The ones at the top matter most.
+
 | Pattern | Why it fights native | What the apps do | What the web could do |
 | --- | --- | --- | --- |
 | **Data as columns that scroll sideways** | Sideways belongs to going back on both platforms, and a tablet shows three columns at most | One level at a time | Make each level a page of its own, and treat columns as how a wide screen shows several. [Stage 2](PLAN.md#stages) chooses the layout for all three |
+| **One column of rows, however wide the screen** | Both platforms show a list with its details beside it on a tablet. Google's quality list also rejects controls stretched across one, and a name is hard to match to a value at the far edge | A stretched phone page today, and both columns from [stage 2](PLAN.md#stages) | Keep one order to read in, give rows a greatest width, and on a wide screen open a row's page beside the list. The [rule](../design/web.md#phones-and-wide-screens) changes with it |
+| **Text that repeats takes the same number of lines,** and is rewritten when it doesn't | People set text to twice its size, and then nothing fits the same lines. Translations do the same | Rows grow, and values move under their titles | Keep the [rule](../design/README.md#repeated-things-match) for text at its normal size, and let a `Row` wrap and stack its value below when it is narrow or the text is large |
 | **Account as a pop-up menu** in the main menu | A tab has to lead somewhere, and phones have no menu that hangs off one | A page: who is signed in, the boats, Appearance, Alerts | Make Account a page. Preferences and Settings hang off it already |
 | **Raw paths and names,** such as "Mmsi" and `nmea0183-sample-data.II` | They look like a mistake in a native list, where every other row reads as a sentence | The same words as the web | Give abbreviations their capitals in the shared naming rules, and name sources by connection and device. All three get it through the contract cases |
-| **Row titles cut short with "…"** | Both platforms let people make text much larger, and expect rows to grow | The value moves under the title when there isn't room | Let a `Row` wrap, and stack its value below when it is narrow |
-| **Answers as small icons in a list row** | A row does one thing when touched, and Silence beside Acknowledge is easy to miss on a moving boat | The row opens what it's about. Answering comes in stage 3 | Put the answers, in words, on the notification's own page. Swiping a row can be the quick way |
-| **Back goes up a level** | Android's Back returns to where you were, which can be somewhere else | Each place in the menu keeps its own history | Tell "up" from "back": the button goes up, and the browser's Back goes back |
+| **Answers as small icons in a list row** | Neither platform forbids a button in a row, but Silence beside Acknowledge is easy to miss on a moving boat, and a name that shows on hover never shows on a touch screen | The row opens what it's about. Answering comes in stage 3 | Put the answers, in words, on the notification's own page. Swiping a row can be the quick way |
+| **Back goes up a level** | Android's Back returns to where you were, which can be somewhere else, and the arrow in its bar does the same | Each place in the menu keeps its own history | Tell "up" from "back" on the web: the page's button goes up, and the browser's Back goes back |
+| **A preview pinned above the form** that configures it | With the keyboard open, large text, or a phone on its side, the preview leaves no room for the form | Nothing yet. An iPhone would show the form in a half-height sheet over the real thing | Let the preview shrink, then scroll away, when the window is short |
 
 ## Worth settling once for all three
 
 | Pattern | Why it fights native | What the apps do | What to settle |
 | --- | --- | --- | --- |
+| **Boat and server for the same thing** | The apps hold several, so the word is on many more screens than on the web | "Add a server", then "Is this your boat?" | One word. "Boat" is what a person would say, with "server" kept for the software |
+| **Alert, alarm and notification** | Phones already have notifications and alarms of their own, and "Alert" is also the mildest of our levels | "Alerts" for the setting, "Notifications" for the page | One word for what reaches a locked phone. "Alarms" fits, with "Notifications" kept for the page |
 | **Web apps at night** | Reddening a white chart gives a bright red one, on the web too | The same red filter over the web view, after asking the page for its dark colors | Tell web apps which look is on. A setting in the address or a value they can read would let a chart draw its own night |
 | **Dim text at Night** | Second lines and help are about 3:1 against their background. Both platforms expect 4.5:1 for small text, and their accessibility checks say so | The same token as the web | Lighten the muted Night color, or keep it for text that is large or repeats something. One token changes all three |
 | **Web apps with a sign-in of their own,** such as KIP | Signing out of the boat leaves someone signed in there | Signing out clears what the boat's web apps saved, and says so | Ask those apps to use the server's own sign-in, and decide what signing out clears on a shared browser |
@@ -26,6 +32,38 @@ Add to it whenever a page is ported and something has to be bent to fit.
 | **A bar for a lost connection across the top** | iOS has a place for this above the tab bar, where it doesn't move the page | iOS uses that place. Android uses a bar at the top | Nothing for the connection. Decide whether an alarm on another boat deserves the same bar or a louder one |
 | **Components named after how they look:** `Card`, `Disclosure`, `Select`, a toast | Each platform draws them differently, so the name hides what is meant | A grouped list, a row that expands, a menu or a list, a message in place | Describe each by what it's for in [the component table](design-system.md#components): choose one, tell, ask, show more |
 | **Links inside a sentence of help** | Too small to touch, and neither platform's list footer is made for it | Plain text | Give the destination a row of its own |
+
+## Fine as they are
+
+These rules look different on each platform and mean the same, so nothing has to change.
+
+| Rule | On iOS | On Android |
+| --- | --- | --- |
+| A row that opens something shows a chevron | The same | No chevron, as is usual there |
+| One choice from a list is a dropdown in a row | A menu in the row | The row opens a dialog of radio buttons |
+| The label on the left and the control on the right | The same | A text field has its label inside, on a line of its own |
+| Buttons come after what they decide | Cancel and Save are at the top of a sheet | Close and Save are in the bar |
+| The save button appears once something has changed | It is always there, and can't be touched until then | It is always there |
+| Values end the row | The same | A live reading does. A setting's value goes under its title |
+| What opens over other content is opaque | Glass, which the system keeps readable | The same as the web |
+| Sentence case | The same, though Apple capitalizes most buttons and titles | The same |
+
+## Where iOS and Android differ from each other
+
+Someone who moves from one to the other should find the same things in the same places. These differ for no reason a person could see, so the apps should settle on one.
+
+| What | iOS | Android | Settle on |
+| --- | --- | --- | --- |
+| **An alarm on another boat** | A quiet line above the tab bar, with a red icon | A solid red bar across the top | The same weight on both: a red line in each platform's own place, with the boat's name first |
+| **What Account shows** | Appearance is a row that opens | Every appearance is on the page | A row that opens |
+| **The name of the setting** | Alerts | Alerts on this phone | The same words on both |
+| **The boats** | The first row of Account opens the list | The first row switches, and a second row opens the list | The first row opens the list, where touching one opens it |
+| **Rename and Remove** | Only by swiping or holding a row | In a "…" menu on the row | A control that shows on both. On iOS, an Edit button or an info button |
+| **Signing in** | A message with a button, then a sheet | The form takes the place of the page | The form at once |
+| **An empty page** | An icon over the words | Words alone | The icon on both |
+| **An emergency's icon** | A flashing light | A star | One shape by meaning, in the [icon table](design-system.md#icons) |
+
+These differ on purpose: where the menu sits, how to go back, how a page slides in, switches and radio buttons, search as a field or an icon, the switcher beside or in Home's title, and Night's shade of red.
 
 ## Where the apps found something better
 
