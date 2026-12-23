@@ -209,7 +209,7 @@ export function PageTabs({ pages, current, onGo, onAdd, onMove, onChange }: Page
     <nav
       aria-label="Pages"
       data-glass
-      className="flex max-w-full [scrollbar-width:none] items-center gap-0.5 overflow-x-auto rounded-full bg-card p-1 shadow-card in-data-photo:bg-black/35"
+      className="flex max-w-full items-center gap-0.5 rounded-full bg-card p-1 shadow-card in-data-photo:bg-black/35"
     >
       {/* A drag fails on a wet screen and can't be done from a keyboard, so the page that is showing also moves by arrow. */}
       {onMove && pages.length > 1 && (
@@ -224,38 +224,41 @@ export function PageTabs({ pages, current, onGo, onAdd, onMove, onChange }: Page
           <ArrowLeft className="size-4" strokeWidth={2.5} />
         </button>
       )}
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCenter}
-        onDragStart={() => (dragged.current = true)}
-        onDragCancel={() => (dragged.current = false)}
-        onDragEnd={({ active, over }) => {
-          setTimeout(() => (dragged.current = false))
-          const [from, to] = [ids.indexOf(String(active.id)), over ? ids.indexOf(String(over.id)) : -1]
-          if (from >= 0 && to >= 0 && from !== to) onMove?.(from, to)
-        }}
-      >
-        <SortableContext items={ids} strategy={horizontalListSortingStrategy}>
-          {pages.map((page, index) => (
-            <PageTab
-              key={ids[index]}
-              id={ids[index]!}
-              page={page}
-              index={index}
-              isCurrent={index === current}
-              isNaming={!!onChange && naming === index && index === current}
-              canMove={!!onMove}
-              onChange={onChange}
-              onDone={() => setNaming(undefined)}
-              onTouch={() => {
-                if (dragged.current) return
-                if (onChange && index === current) setNaming(index)
-                else onGo(index)
-              }}
-            />
-          ))}
-        </SortableContext>
-      </DndContext>
+      {/* Only the tabs scroll when the row is too long, so the buttons at either end stay in reach. */}
+      <div data-tabs className="flex min-w-0 [scrollbar-width:none] items-center gap-0.5 overflow-x-auto rounded-full">
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragStart={() => (dragged.current = true)}
+          onDragCancel={() => (dragged.current = false)}
+          onDragEnd={({ active, over }) => {
+            setTimeout(() => (dragged.current = false))
+            const [from, to] = [ids.indexOf(String(active.id)), over ? ids.indexOf(String(over.id)) : -1]
+            if (from >= 0 && to >= 0 && from !== to) onMove?.(from, to)
+          }}
+        >
+          <SortableContext items={ids} strategy={horizontalListSortingStrategy}>
+            {pages.map((page, index) => (
+              <PageTab
+                key={ids[index]}
+                id={ids[index]!}
+                page={page}
+                index={index}
+                isCurrent={index === current}
+                isNaming={!!onChange && naming === index && index === current}
+                canMove={!!onMove}
+                onChange={onChange}
+                onDone={() => setNaming(undefined)}
+                onTouch={() => {
+                  if (dragged.current) return
+                  if (onChange && index === current) setNaming(index)
+                  else onGo(index)
+                }}
+              />
+            ))}
+          </SortableContext>
+        </DndContext>
+      </div>
       {onMove && pages.length > 1 && (
         <button
           type="button"
@@ -299,7 +302,7 @@ function PageTab({ id, page, index, isCurrent, isNaming, canMove, onChange, onDo
   // scrollIntoView would also move the page under it, and lose the place someone came back to.
   useEffect(() => {
     const element = tab.current
-    const row = element?.closest('nav')
+    const row = element?.closest<HTMLElement>('[data-tabs]')
     if (!isCurrent || !element || !row) return
     const [inner, outer] = [element.getBoundingClientRect(), row.getBoundingClientRect()]
     if (inner.left < outer.left) row.scrollLeft -= outer.left - inner.left

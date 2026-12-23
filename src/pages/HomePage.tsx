@@ -73,7 +73,7 @@ export function HomePage() {
   const apps = useApps()
   const background = useShownBackground()
   const boat = useBoatName()
-  const { items, isPending: isReading } = useBoatData()
+  const { items, isRead } = useBoatData()
   // As one string, so the layout is worked out again only when what the boat reports of these changes.
   const starters = starterPaths(items.map((item) => item.path)).join(' ')
   const layout = useLayout(apps.data, starters)
@@ -162,7 +162,7 @@ export function HomePage() {
   }, [isChanged, setting, isAddingPage, isFinding, removing])
   // Editing what hasn't loaded would save an empty layout over the real one. A Home nobody has arranged starts with
   // widgets for what the boat reports, so it waits for the boat's data too.
-  const isReady = !!apps.data && !layout.isPending && !layout.error && !layout.isUnsure && !isReading
+  const isReady = !!apps.data && !layout.isPending && !layout.error && !layout.isUnsure && isRead
   const edit = () => {
     if (!isReady) return
     // Every page gets an id to be known by, so one keeps its address when the pages are moved around. Giving them
