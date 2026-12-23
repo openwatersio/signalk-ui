@@ -39,6 +39,7 @@ Check every button, menu item, field and page name against these.
 - **The verb says what happens, on its own.** Someone who reads only the button knows the result. A verb that could mean something else, as "turn down" could mean volume, is the wrong one. Where the verb alone isn't clear, it gets its object: "Remove device".
 - **Opposite actions are a pair.** The two answers to one question are the same kind of word and about the same length, so each explains the other.
 - **One word for one thing, everywhere.** The button, the message after it, the help text, the docs and the native apps use the same word. "Approve" leads to "Approved", and a device that was denied is told it was denied.
+- **The choice that follows a setting made elsewhere is called Default.** A menu that can override something set in one place for everything names the choice that leaves it alone "Default", first in the list. A phrase such as "Same as everywhere" makes someone work out what it is the same as.
 - **A page or field has the usual label for what it holds.** One or two words, such as "Permission" or "Expiration", not a sentence or a question. The text under it does the explaining.
 - **A choice makes sense without its label.** The eye lands on the control first, so what is chosen says the whole thing: "Never expires", not "Never".
 - **Read it out of context.** A name has to make sense in search results, to a screen reader and in translation. Idioms, jokes and phrasal verbs with several meanings fail all three.
