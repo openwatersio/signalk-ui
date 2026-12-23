@@ -161,8 +161,12 @@ export function buildAddons({ plugins = [], webapps = [], store, statuses = [] }
 /** A newer version that isn't on its way yet. One that failed can be tried again. */
 export const hasUpdate = (e: Addon) => !!e.installed?.update && (!e.change || e.change.step === 'failed')
 
-export const hasProblem = (e: Addon) =>
+/** Something is wrong that someone can do something about. */
+export const needsAttention = (e: Addon) =>
   e.change?.step === 'failed' || !!e.installed?.cantRun || e.installed?.status?.type === 'error'
+
+/** Being given up on by its author counts: it is something to know before installing or keeping an add-on. */
+export const hasProblem = (e: Addon) => needsAttention(e) || !!e.deprecated
 
 /** Addresses come from package authors, so only ones a browser opens as a web page become links. */
 export function webAddress(url?: string | null) {

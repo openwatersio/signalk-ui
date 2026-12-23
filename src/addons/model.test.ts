@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { entry, plugin, store } from '@/test/samples'
-import { buildAddons, hasProblem, hasUpdate, nameFromPackage, shorten, withoutPrefix } from './model'
+import { buildAddons, hasProblem, hasUpdate, needsAttention, nameFromPackage, shorten, withoutPrefix } from './model'
 
 const only = (sources: Parameters<typeof buildAddons>[0]) => buildAddons(sources)[0]!
 
@@ -87,6 +87,13 @@ describe('buildAddons', () => {
     const e = only({ plugins: [plugin('a', { type: 'wasm', state: 'disabled' })] })
     expect(e.installed?.cantRun).toBe(true)
     expect(hasProblem(e)).toBe(true)
+    expect(needsAttention(e)).toBe(true)
+  })
+
+  it('counts an abandoned add-on as a problem, but not one to act on', () => {
+    const e = only({ store: store({ available: [entry('a', { deprecated: true })] }) })
+    expect(hasProblem(e)).toBe(true)
+    expect(needsAttention(e)).toBe(false)
   })
 
   it('says what kind of thing it is, from what is installed or what the catalog says', () => {

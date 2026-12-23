@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
 import { cn } from 'cn'
+import { TriangleAlert } from 'lucide-react'
 import { Card, Row } from '@/components/Card'
 import { Spinner } from '@/components/Message'
-import type { Change, Addon } from './model'
+import { hasProblem, needsAttention, type Change, type Addon } from './model'
 import { AddonIcon } from './AddonIcon'
 
 // One card of rows on a phone, then as many columns of cards as fit.
@@ -31,18 +32,21 @@ interface AddonListProps {
 export function AddonList({ addons, short, line = (e) => e.line, end = installState, action }: AddonListProps) {
   return (
     <Card className={cn(LAYOUT, short && SHORT)}>
-      {addons.map((e) => (
-        <Row
-          key={e.id}
-          to={addressOf(e)}
-          media={<AddonIcon addon={e} />}
-          title={e.name}
-          line={line(e)}
-          end={end(e)}
-          action={action?.(e)}
-          className={CELL}
-        />
-      ))}
+      {addons.map((e) => {
+        const mark = end(e)
+        return (
+          <Row
+            key={e.id}
+            to={addressOf(e)}
+            media={<AddonIcon addon={e} />}
+            title={e.name}
+            line={line(e)}
+            end={withProblem(e, mark)}
+            action={action?.(e)}
+            className={CELL}
+          />
+        )
+      })}
     </Card>
   )
 }
@@ -54,7 +58,30 @@ export const addressOf = (e: Pick<Addon, 'id'>, page?: 'about' | 'log' | 'versio
 export const versionsOf = ({ installed }: Addon) =>
   installed && (installed.update ? `${installed.version} to ${installed.update}` : installed.version)
 
-const installState = (e: Addon) => (e.change ? <ChangeMark change={e.change} /> : e.installed && 'Installed')
+/** One mark for anything wrong with an add-on. Its page says what. Color is kept for what someone can act on. */
+const Problem = ({ addon }: { addon: Addon }) => (
+  <TriangleAlert
+    role="img"
+    aria-label="Has a problem"
+    className={cn('size-4', needsAttention(addon) && 'text-destructive')}
+  />
+)
+
+/** The end of a row, led by the mark when something is wrong with the add-on. */
+export const withProblem = (e: Addon, mark: ReactNode) =>
+  hasProblem(e) ? (
+    <>
+      <Problem addon={e} />
+      {mark}
+    </>
+  ) : (
+    mark
+  )
+
+function installState(e: Addon) {
+  if (e.change) return <ChangeMark change={e.change} />
+  return e.installed && 'Installed'
+}
 
 const WORDS: Record<Change['kind'], { working: string; failed: string }> = {
   install: { working: 'Installing', failed: 'Not installed' },

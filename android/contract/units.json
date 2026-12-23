@@ -1,0 +1,416 @@
+{
+  "about": "Turning a stored SI value into what people read. An expected null means the formula or the duration is refused.",
+  "convert": [
+    {
+      "name": "scales",
+      "value": 1,
+      "formula": "value * 1.94384",
+      "expected": 1.94384,
+      "within": 0.005
+    },
+    {
+      "name": "converts to Fahrenheit",
+      "value": 300,
+      "formula": "(value - 273.15) * 9/5 + 32",
+      "expected": 80.33,
+      "within": 0.005
+    },
+    {
+      "name": "raises to a fraction",
+      "value": 8,
+      "formula": "(value / 0.836)^(2/3)",
+      "expected": 4.508,
+      "within": 0.005
+    },
+    {
+      "name": "takes a logarithm",
+      "value": 100,
+      "formula": "10 * log10(value)",
+      "expected": 20,
+      "within": 0.005
+    },
+    {
+      "name": "raises before it negates",
+      "value": 2,
+      "formula": "-value ^ 2",
+      "expected": -4,
+      "within": 0
+    },
+    {
+      "name": "raises from right to left",
+      "value": 2,
+      "formula": "value ^ 3 ^ 2",
+      "expected": 512,
+      "within": 0
+    },
+    {
+      "name": "subtracts from left to right",
+      "value": 10,
+      "formula": "value - 3 - 2",
+      "expected": 5,
+      "within": 0
+    },
+    {
+      "name": "allows a sign after an operator",
+      "value": 3,
+      "formula": "value * -2",
+      "expected": -6,
+      "within": 0
+    },
+    {
+      "name": "reads numbers with an exponent or no leading digit",
+      "value": 2,
+      "formula": "value * 1e3 + .5",
+      "expected": 2000.5,
+      "within": 0
+    },
+    {
+      "name": "names functions in lower case only",
+      "value": 1,
+      "formula": "LOG(value)",
+      "expected": null
+    },
+    {
+      "name": "refuses a call",
+      "value": 1,
+      "formula": "alert(1)",
+      "expected": null
+    },
+    {
+      "name": "refuses a property",
+      "value": 1,
+      "formula": "value.constructor",
+      "expected": null
+    },
+    {
+      "name": "refuses a property of a call",
+      "value": 1,
+      "formula": "zeros(3).log",
+      "expected": null
+    },
+    {
+      "name": "refuses an unfinished formula",
+      "value": 1,
+      "formula": "value * ",
+      "expected": null
+    },
+    {
+      "name": "refuses an unknown name",
+      "value": 1,
+      "formula": "window",
+      "expected": null
+    },
+    {
+      "name": "refuses an unclosed bracket",
+      "value": 1,
+      "formula": "(value + 1",
+      "expected": null
+    },
+    {
+      "name": "refuses one longer than 256 characters",
+      "value": 1,
+      "formula": "value + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1",
+      "expected": null
+    },
+    {
+      "name": "gives nothing for a division by zero",
+      "value": 1,
+      "formula": "value / 0",
+      "expected": null
+    },
+    {
+      "name": "refuses __proto__(value)",
+      "value": 5,
+      "formula": "__proto__(value)",
+      "expected": null
+    },
+    {
+      "name": "refuses hasOwnProperty(value) + 1",
+      "value": 5,
+      "formula": "hasOwnProperty(value) + 1",
+      "expected": null
+    }
+  ],
+  "format": [
+    {
+      "name": "shows the preferred units",
+      "value": 3.2,
+      "displayUnits": {
+        "formula": "value * 1.94384",
+        "symbol": "kn",
+        "displayFormat": "0.0"
+      },
+      "units": "m/s",
+      "expected": "6.2 kn"
+    },
+    {
+      "name": "puts a degree sign against the number",
+      "value": 0.5,
+      "displayUnits": {
+        "formula": "value * 57.2958",
+        "symbol": "°",
+        "displayFormat": "0"
+      },
+      "expected": "29°"
+    },
+    {
+      "name": "writes deg as a degree sign",
+      "value": 12,
+      "displayUnits": {
+        "formula": "value",
+        "symbol": "deg",
+        "displayFormat": "0"
+      },
+      "expected": "12°"
+    },
+    {
+      "name": "puts a percent sign against the number",
+      "value": 0.5,
+      "displayUnits": {
+        "formula": "value * 100",
+        "symbol": "%",
+        "displayFormat": "0"
+      },
+      "expected": "50%"
+    },
+    {
+      "name": "chooses two decimals under 10",
+      "value": 1.23456,
+      "displayUnits": {
+        "formula": "value",
+        "symbol": "m"
+      },
+      "expected": "1.23 m"
+    },
+    {
+      "name": "chooses one decimal under 100",
+      "value": 12.3456,
+      "displayUnits": {
+        "formula": "value",
+        "symbol": "m"
+      },
+      "expected": "12.3 m"
+    },
+    {
+      "name": "chooses no decimals from 100",
+      "value": 1013.25,
+      "displayUnits": {
+        "formula": "value",
+        "symbol": "hPa"
+      },
+      "expected": "1013 hPa"
+    },
+    {
+      "name": "rounds a half away from zero",
+      "value": 2.5,
+      "displayUnits": {
+        "formula": "value",
+        "symbol": "m",
+        "displayFormat": "0"
+      },
+      "expected": "3 m"
+    },
+    {
+      "name": "rounds a negative half away from zero",
+      "value": -2.5,
+      "displayUnits": {
+        "formula": "value",
+        "symbol": "m",
+        "displayFormat": "0"
+      },
+      "expected": "-3 m"
+    },
+    {
+      "name": "rounds what is stored, which is just under a half",
+      "value": 1.005,
+      "displayUnits": {
+        "formula": "value",
+        "symbol": "m",
+        "displayFormat": "0.00"
+      },
+      "expected": "1.00 m"
+    },
+    {
+      "name": "keeps the sign of a small negative value",
+      "value": -0.001,
+      "displayUnits": {
+        "formula": "value",
+        "symbol": "m",
+        "displayFormat": "0.00"
+      },
+      "expected": "-0.00 m"
+    },
+    {
+      "name": "falls back to SI units, to six digits",
+      "value": 3.123456789,
+      "units": "m/s",
+      "expected": "3.12346 m/s"
+    },
+    {
+      "name": "falls back to SI units when the formula is refused",
+      "value": 3,
+      "displayUnits": {
+        "formula": "nope()",
+        "symbol": "kn"
+      },
+      "units": "m/s",
+      "expected": "3 m/s"
+    },
+    {
+      "name": "drops zeros at the end in SI units",
+      "value": 101325,
+      "units": "Pa",
+      "expected": "101325 Pa"
+    },
+    {
+      "name": "keeps large numbers whole",
+      "value": 1234567,
+      "units": "J",
+      "expected": "1234570 J"
+    },
+    {
+      "name": "uses an exponent for the very small",
+      "value": 1.2345678e-7,
+      "units": "m",
+      "expected": "1.23457e-7 m"
+    },
+    {
+      "name": "has no units to show",
+      "value": 4,
+      "expected": "4"
+    },
+    {
+      "name": "formats a duration",
+      "value": 3725,
+      "displayUnits": {
+        "formula": "formatDurationHMS(value)"
+      },
+      "expected": "01:02:05"
+    },
+    {
+      "name": "shows seconds when there are too many to be a duration",
+      "value": 1e30,
+      "displayUnits": {
+        "formula": "formatDurationHMS(value)"
+      },
+      "units": "s",
+      "expected": "1e+30 s"
+    }
+  ],
+  "duration": [
+    {
+      "name": "days",
+      "seconds": 90061,
+      "style": "DHMS",
+      "expected": "1d 01:01:01"
+    },
+    {
+      "name": "hours",
+      "seconds": 3725,
+      "style": "HMS",
+      "expected": "01:02:05"
+    },
+    {
+      "name": "hours past a day",
+      "seconds": 90061,
+      "style": "HMS",
+      "expected": "25:01:01"
+    },
+    {
+      "name": "minutes",
+      "seconds": 3725,
+      "style": "MS",
+      "expected": "62:05"
+    },
+    {
+      "name": "minutes with milliseconds",
+      "seconds": 65.25,
+      "style": "MSMillis",
+      "expected": "01:05.250"
+    },
+    {
+      "name": "hours with milliseconds",
+      "seconds": 3725.5,
+      "style": "HMSMillis",
+      "expected": "01:02:05.500"
+    },
+    {
+      "name": "words",
+      "seconds": 65,
+      "style": "Verbose",
+      "expected": "1 min 5 s"
+    },
+    {
+      "name": "short, in days",
+      "seconds": 93600,
+      "style": "Compact",
+      "expected": "1d 2h"
+    },
+    {
+      "name": "short, in hours",
+      "seconds": 3725,
+      "style": "Compact",
+      "expected": "1h 2m"
+    },
+    {
+      "name": "short, in minutes",
+      "seconds": 65,
+      "style": "Compact",
+      "expected": "1m 5s"
+    },
+    {
+      "name": "short, in seconds",
+      "seconds": 5,
+      "style": "Compact",
+      "expected": "5s"
+    },
+    {
+      "name": "negative",
+      "seconds": -65,
+      "style": "MS",
+      "expected": "-01:05"
+    },
+    {
+      "name": "milliseconds that round up to a second",
+      "seconds": 59.9996,
+      "style": "MSMillis",
+      "expected": "01:00.000"
+    },
+    {
+      "name": "milliseconds that round up to an hour",
+      "seconds": 3599.9996,
+      "style": "HMSMillis",
+      "expected": "01:00:00.000"
+    },
+    {
+      "name": "a part of a second is left out without milliseconds",
+      "seconds": 59.9996,
+      "style": "MS",
+      "expected": "00:59"
+    },
+    {
+      "name": "refuses more seconds than a duration can have",
+      "seconds": 1e20,
+      "style": "HMS",
+      "expected": null
+    },
+    {
+      "name": "refuses as many before zero",
+      "seconds": -1e20,
+      "style": "Compact",
+      "expected": null
+    },
+    {
+      "name": "the longest duration",
+      "seconds": 999999999999,
+      "style": "Compact",
+      "expected": "11574074d 1h"
+    },
+    {
+      "name": "refuses one second more than the longest",
+      "seconds": 1000000000000,
+      "style": "Compact",
+      "expected": null
+    }
+  ]
+}

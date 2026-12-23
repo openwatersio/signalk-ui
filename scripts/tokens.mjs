@@ -1,0 +1,159 @@
+// Writes the colors and corners in design/tokens.json as CSS, Swift and Kotlin, and the names we wrote for apps in
+// src/addons/starter-set.md as Swift and Kotlin. With --check it only says what is stale.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const LOOKS = ['light', 'dark', 'night']
+const SELECTORS = { light: ':root', dark: "[data-theme='dark']", night: "[data-theme='night']" }
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+
+const text = (file) => readFileSync(path.join(root, file), 'utf8')
+
+function tokensIn(file) {
+  const tokens = JSON.parse(text(file))
+  for (const [name, color] of Object.entries(tokens.colors))
+    for (const look of LOOKS)
+      if (!/^#[0-9a-f]{6}$/.test(color[look] ?? ''))
+        throw new Error(`${file}: ${name} needs a ${look} color like #1a2b3c`)
+  return tokens
+}
+
+const camel = (name) => name.replace(/-(\w)/g, (_, letter) => letter.toUpperCase())
+const generated = 'Generated from design/tokens.json by scripts/tokens.mjs. Change it there.'
+
+function css({ colors, radius }) {
+  const blocks = LOOKS.map((look) => {
+    const lines = Object.entries(colors).flatMap(([name, color]) => [
+      ...(look === 'light' && color.why ? [`  /* ${color.why} */`] : []),
+      `  --${name}: ${color[look]};`
+    ])
+    if (look === 'light')
+      lines.push(`  --radius: ${radius.control / 16}rem;`, `  --card-radius: ${radius.card / 16}rem;`)
+    else lines.unshift('  color-scheme: dark;')
+    return `${SELECTORS[look]} {\n${lines.join('\n')}\n}\n`
+  })
+  return `/* ${generated} */\n${blocks.join('')}`
+}
+
+function swift({ colors, radius }) {
+  const names = Object.keys(colors)
+  return `// ${generated}
+
+public struct Palette: Sendable, Equatable {
+${names.map((name) => `    public let ${camel(name)}: UInt32`).join('\n')}
+
+${LOOKS.map(
+  (look) => `    public static let ${look} = Palette(
+${names.map((name) => `        ${camel(name)}: 0x${colors[name][look].slice(1).toUpperCase()}`).join(',\n')}
+    )`
+).join('\n\n')}
+}
+
+public enum Radius {
+${Object.entries(radius)
+  .map(([name, size]) => `    public static let ${camel(name)}: Double = ${size}`)
+  .join('\n')}
+}
+`
+}
+
+function kotlin({ colors, radius }) {
+  const names = Object.keys(colors)
+  return `// ${generated}
+package io.openwaters.signalk.core
+
+/** Colors as 0xRRGGBB. */
+data class Palette(
+${names.map((name) => `    val ${camel(name)}: Int,`).join('\n')}
+) {
+    companion object {
+${LOOKS.map(
+  (look) => `        val ${look} = Palette(
+${names.map((name) => `            ${camel(name)} = 0x${colors[name][look].slice(1).toUpperCase()},`).join('\n')}
+        )`
+).join('\n\n')}
+    }
+}
+
+object Radius {
+${Object.entries(radius)
+  .map(([name, size]) => `    const val ${camel(name)} = ${size}`)
+  .join('\n')}
+}
+`
+}
+
+/** Every row that starts with a link to an add-on, as its package name and the name we gave it. */
+function namesIn(file) {
+  const names = [...text(file).matchAll(/^\| \[([^\]]+)\]\([^)]*\) \| (.+?) \| .+ \|$/gm)].map((row) => [
+    row[1],
+    row[2]
+  ])
+  if (!names.length) throw new Error(`${file} names no add-ons`)
+  // Swift stops the app over a key that is there twice.
+  const twice = names.find(([id], i) => names.findIndex(([other]) => other === id) < i)
+  if (twice) throw new Error(`${file} lists ${twice[0]} twice`)
+  return names
+}
+
+const generatedNames = 'Generated from src/addons/starter-set.md by scripts/tokens.mjs. Change it there.'
+const quoted = (name) => JSON.stringify(name).replaceAll('$', '\\$')
+
+const swiftNames = (names) => `// ${generatedNames}
+
+/// What we call the apps people are most likely to have, by package name.
+let appNames: [String: String] = [
+${names.map(([id, name]) => `    ${JSON.stringify(id)}: ${JSON.stringify(name)}`).join(',\n')}
+]
+`
+
+const kotlinNames = (names) => `// ${generatedNames}
+package io.openwaters.signalk.core
+
+/** What we call the apps people are most likely to have, by package name. */
+internal val appNames = mapOf(
+${names.map(([id, name]) => `    ${quoted(id)} to ${quoted(name)},`).join('\n')}
+)
+`
+
+// Each app reads the copy from the web commit it matches, so a new color here doesn't change it until it catches up.
+const outputs = [
+  { from: 'design/tokens.json', to: 'src/styles/tokens.css', read: tokensIn, write: css },
+  { from: 'ios/contract/tokens.json', to: 'ios/Core/Sources/SignalKCore/Tokens.swift', read: tokensIn, write: swift },
+  {
+    from: 'ios/contract/starter-set.md',
+    to: 'ios/Core/Sources/SignalKCore/AppNames.swift',
+    read: namesIn,
+    write: swiftNames
+  },
+  {
+    from: 'android/contract/tokens.json',
+    to: 'android/core/src/main/kotlin/io/openwaters/signalk/core/Tokens.kt',
+    read: tokensIn,
+    write: kotlin
+  },
+  {
+    from: 'android/contract/starter-set.md',
+    to: 'android/core/src/main/kotlin/io/openwaters/signalk/core/AppNames.kt',
+    read: namesIn,
+    write: kotlinNames
+  }
+]
+
+let isStale = false
+for (const { from, to, read, write } of outputs) {
+  if (!existsSync(path.join(root, from))) continue
+  const target = path.join(root, to)
+  const made = write(read(from))
+  if (existsSync(target) && readFileSync(target, 'utf8') === made) continue
+  if (process.argv.includes('--check')) {
+    console.error(`${to} doesn't match ${from}. Run npm run tokens.`)
+    isStale = true
+  } else {
+    mkdirSync(path.dirname(target), { recursive: true })
+    writeFileSync(target, made)
+    console.log(`Wrote ${to}`)
+  }
+}
+if (isStale) process.exitCode = 1

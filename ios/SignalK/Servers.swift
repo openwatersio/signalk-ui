@@ -1,0 +1,144 @@
+import Foundation
+import Network
+import Observation
+import SignalKCore
+import SignalKServer
+import WebKit
+
+/// Every server this device knows, and which one is open. All stay connected while the app is in front.
+@Observable
+final class Servers {
+    private(set) var sessions: [Session] = []
+    private(set) var openID: UUID?
+    /// Where in the menu to go next, such as after touching an alert.
+    var destination: Place?
+
+    @ObservationIgnored private let secrets = Keychain()
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private var monitor: NWPathMonitor?
+    @ObservationIgnored private var network: NWPath?
+
+    /// Saved servers this version can't read.
+    @ObservationIgnored private let unread: [Data]
+    private static let key = "servers"
+    private static let openKey = "openServer"
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        #if DEBUG
+        // A UI test starts from a new install.
+        if CommandLine.arguments.contains("-reset") { defaults.dictionaryRepresentation().keys.forEach(defaults.removeObject) }
+        #endif
+        let (saved, unread) = defaults.data(forKey: Self.key).map(SavedServer.all) ?? ([], [])
+        self.unread = unread
+        sessions = saved.map(session)
+        openID = defaults.string(forKey: Self.openKey).flatMap(UUID.init)
+        if open == nil { openID = sessions.first?.id }
+        // What belongs to one this version can't read waits for a version that can.
+        guard unread.isEmpty else { return }
+        secrets.keepOnly(saved.map(\.id))
+        Task { await WebAppPage.keepOnly(saved.map(\.id)) }
+    }
+
+    var open: Session? { sessions.first { $0.id == openID } }
+
+    private func session(_ server: SavedServer) -> Session {
+        let id = server.id
+        return Session(server, secrets: secrets) { [weak self] _ in
+            self?.save()
+        } onSignOut: { forgetsAll in
+            WebAppPage.close(id)
+            Task { await WebAppPage.forgetSignIn(id, andSettings: forgetsAll) }
+        }
+    }
+
+    private func save() {
+        defaults.set(SavedServer.data(for: sessions.map(\.server), unread: unread), forKey: Self.key)
+        defaults.set(openID?.uuidString, forKey: Self.openKey)
+    }
+
+    func start() {
+        sessions.forEach { $0.start() }
+        guard monitor == nil else { return }
+        let monitor = NWPathMonitor()
+        // Another network can have another boat at the same address, so finding the right one starts over.
+        monitor.pathUpdateHandler = { [weak self] path in Task { @MainActor in self?.moved(to: path) } }
+        monitor.start(queue: .main)
+        self.monitor = monitor
+    }
+
+    func stop() {
+        monitor?.cancel()
+        monitor = nil
+        network = nil
+        sessions.forEach { $0.stop() }
+    }
+
+    private func moved(to path: NWPath) {
+        defer { network = path }
+        guard let network, network != path, path.status == .satisfied else { return }
+        sessions.forEach { $0.restart() }
+    }
+
+    func open(_ session: Session, at place: Place? = nil) {
+        openID = session.id
+        if let place { destination = place }
+        save()
+    }
+
+    /// Adds a server and opens it. One that is already here learns another address, unless that would undo its https.
+    func add(_ arrival: Arrival, name: String, certificate: String?) throws(UsesHTTPS) -> Session {
+        if let known = sessions.first(where: { $0.server.vessel == arrival.vessel }) {
+            guard known.add(arrival, certificate: certificate) else { throw UsesHTTPS(name: known.server.name) }
+            open(known, at: .home)
+            return known
+        }
+        let added = session(SavedServer(name: name, arrival: arrival, certificate: certificate))
+        sessions.append(added)
+        open(added, at: .home)
+        added.start()
+        return added
+    }
+
+    /// Forgets a server, with its sign-in and whatever its web apps kept here.
+    func remove(_ session: Session) {
+        session.stop()
+        secrets.forget(session.id)
+        sessions.removeAll { $0.id == session.id }
+        if openID == session.id { openID = sessions.first?.id }
+        save()
+        let id = session.id
+        WebAppPage.close(id)
+        Task {
+            await WebAppPage.forgetSignIn(id, andSettings: true)
+            // The empty store goes the next time the app opens, if a page still holds it now.
+            try? await WKWebsiteDataStore.remove(forIdentifier: id)
+        }
+    }
+
+    /// Whether someone already chose to believe this certificate at this address.
+    func knows(_ certificate: Certificate, at address: String) -> Bool {
+        sessions.contains { $0.server.certificates[address] == certificate.fingerprint }
+    }
+
+    /// The most urgent alarm on a boat that isn't open.
+    var alarmElsewhere: (session: Session, notification: BoatNotification)? { alarm(on: sessions.filter { $0.id != openID }) }
+
+    /// The most urgent alarm on any boat.
+    var alarm: (session: Session, notification: BoatNotification)? { alarm(on: sessions) }
+
+    private func alarm(on sessions: [Session]) -> (session: Session, notification: BoatNotification)? {
+        sessions.compactMap { session in session.urgent.map { (session, $0) } }
+            .filter { $0.1.level >= .alarm }
+            .max { $0.1.level < $1.1.level }
+    }
+}
+
+struct UsesHTTPS: Error {
+    let name: String
+}
+
+extension Session {
+    /// The most urgent notification nobody has acknowledged.
+    var urgent: BoatNotification? { notifications.first { !$0.isAcknowledged } }
+}

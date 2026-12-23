@@ -1,46 +1,17 @@
 import { describe, expect, it } from 'vitest'
+import contract from '../../test/contract/home.json'
+import type { Webapp } from '@/server/types'
 import { appPath, buildApps, defaultPages } from './model'
 
 describe('buildApps', () => {
-  it('uses the name we wrote, then the app’s own, then one made from the package name', () => {
-    const apps = buildApps([
-      { name: 'a-app', signalk: { displayName: 'Signal K Barograph' } },
-      { name: '@someone/signalk-b-thing-plugin' },
-      { name: '@signalk/freeboard-sk', signalk: { displayName: 'Something else' } }
-    ])
-    expect(apps).toMatchObject([
-      { id: '@someone/signalk-b-thing-plugin', name: 'B thing' },
-      { id: 'a-app', name: 'Barograph' },
-      { id: '@signalk/freeboard-sk', name: 'Freeboard-SK', category: 0 }
-    ])
+  it.each(contract.apps)('$name', ({ webapps, expected }) => {
+    expect(buildApps(webapps as Webapp[]).map(({ id, name, icon, open }) => ({ id, name, icon, open }))).toEqual(
+      expected
+    )
   })
 
-  it('finds the icon inside the app’s own files', () => {
-    const [app] = buildApps([{ name: '@mxtommy/kip', signalk: { appIcon: './assets/icon.png' } }])
-    expect(app!.icon).toBe('/@mxtommy/kip/assets/icon.png')
-    expect(buildApps([{ name: 'plain' }])[0]!.icon).toBeUndefined()
-  })
-
-  it('opens an app at its own page, or in the stock UI when it was made to live there', () => {
-    const [own, embedded] = buildApps([
-      { name: 'a-own', keywords: ['signalk-webapp', 'signalk-embeddable-webapp'] },
-      { name: '@b/embedded-app', keywords: ['signalk-embeddable-webapp'] }
-    ])
-    expect(own!.open).toBe('/a-own/')
-    expect(embedded!.open).toBe('/admin/#/e/_b_embedded_app')
-  })
-
-  it('leaves out this UI and the stock admin UI', () => {
-    expect(buildApps([{ name: 'signalk-ui' }, { name: '@signalk/server-admin-ui' }, { name: 'other' }])).toHaveLength(1)
-  })
-
-  it('sorts by name, whatever the capitals', () => {
-    const names = buildApps([
-      { name: 'x', signalk: { displayName: 'zulu' } },
-      { name: 'y', signalk: { displayName: 'Alpha' } },
-      { name: 'z', signalk: { displayName: 'mike' } }
-    ]).map((app) => app.name)
-    expect(names).toEqual(['Alpha', 'mike', 'zulu'])
+  it('knows the category of an app we wrote about', () => {
+    expect(buildApps([{ name: '@signalk/freeboard-sk' }])[0]!.category).toBe(0)
   })
 })
 

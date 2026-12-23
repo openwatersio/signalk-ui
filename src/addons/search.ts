@@ -2,13 +2,14 @@ import { createSearch as createTextSearch } from '@/lib/search'
 import type { Addon } from './model'
 import { CATEGORIES } from './starterSet'
 
-export const createSearch = (addons: Addon[], rank = new Map<string, number>()) =>
+/** `within` is the category every one of them is in, whose name would otherwise match them all. */
+export const createSearch = (addons: Addon[], rank = new Map<string, number>(), within?: number) =>
   createTextSearch(
     addons,
     (e) => ({
       name: e.name,
       line: e.line,
-      other: [e.id, e.about, e.author, ...e.keywords, e.category === undefined ? '' : CATEGORIES[e.category]!].join(
+      other: [e.id, e.about, e.author, ...e.keywords, e.category === within ? '' : CATEGORIES[e.category ?? -1]].join(
         ' '
       ),
       id: e.id
