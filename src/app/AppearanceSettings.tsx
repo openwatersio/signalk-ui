@@ -1,7 +1,7 @@
 import { Card } from '@/components/Card'
-import { Option } from '@/components/Option'
 import { Section } from '@/components/Page'
-import type { Look } from './look'
+import { SelectRow } from '@/components/SelectRow'
+import type { Theme } from './theme'
 import { LOOKS, setTheme, useLook, useTheme } from './theme'
 
 /** Chooses the colors, on the Preferences page. The choice is kept on this device, since each screen has its own light. */
@@ -10,22 +10,20 @@ export function AppearanceSettings() {
   const look = useLook()
   return (
     <Section title="Appearance" description="The colors on this device.">
-      <Card role="radiogroup" aria-label="Appearance">
-        <Option
-          title="Automatic"
-          line={theme === 'auto' ? `Follows the boat. ${LOOKS[look]} now.` : 'Follows the boat.'}
-          isChosen={theme === 'auto'}
-          onChoose={() => setTheme('auto')}
+      <Card>
+        <SelectRow
+          title="Colors"
+          value={theme}
+          options={[
+            { value: 'auto', label: 'Automatic', line: `Follows the boat. ${LOOKS[look]} now.` },
+            ...Object.entries(LOOKS).map(([value, label]) => ({
+              value,
+              label,
+              line: value === 'night' ? 'Red, to keep your night vision.' : undefined
+            }))
+          ]}
+          onChange={(value) => setTheme(value as Theme)}
         />
-        {Object.entries(LOOKS).map(([value, label]) => (
-          <Option
-            key={value}
-            title={label}
-            line={value === 'night' ? 'Red, to keep your night vision.' : undefined}
-            isChosen={theme === value}
-            onChoose={() => setTheme(value as Look)}
-          />
-        ))}
       </Card>
     </Section>
   )

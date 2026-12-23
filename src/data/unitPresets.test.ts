@@ -14,6 +14,7 @@ describe('presetId', () => {
   it('makes an ID the server accepts from what people call it', () => {
     expect(presetId('Nautical (Metric) copy', [])).toBe('nautical-metric-copy')
     expect(presetId('Bjørn’s – feet!', [])).toBe('bj-rn-s-feet')
+    expect(presetId('Cafés Über', [])).toBe('cafes-uber')
     expect(presetId('°°°', [])).toBe('preset')
   })
 

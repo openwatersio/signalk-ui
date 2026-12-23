@@ -81,7 +81,7 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 
 - **Where:** custom presets are admin-only (`addAdminMiddleware` on `/presets/custom/:name`) and shared by everyone. A person's own file, `applicationData/user/unitpreferences`, holds only `activePreset` and `primaryCategories`.
 - **What happens:** someone who isn't an admin can choose a preset but can't change one kind of value for themselves, such as showing depth in feet while keeping the rest. They need an admin to make a preset for them, which everyone else can then also see and choose.
-- **In this UI:** admins copy a built-in preset and change it. Everyone else can see what each preset shows, kind by kind, before choosing. A fix would let a person's own file override single categories on top of their preset.
+- **In this UI:** admins change a built-in preset and save it as a new one. Everyone else sees each preset's sample units in the choice. A fix would let a person's own file override single categories on top of their preset.
 
 ## A deleted preset stays chosen
 

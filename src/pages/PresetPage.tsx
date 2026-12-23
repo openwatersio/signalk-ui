@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Copy, Download, Trash2 } from 'lucide-react'
+import { Check, Download, Trash2 } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { Card, Row } from '@/components/Card'
@@ -8,6 +8,7 @@ import { Confirm } from '@/components/Confirm'
 import { LeaveGuard } from '@/components/LeaveGuard'
 import { Loaded, Loading, Message } from '@/components/Message'
 import { Page, Section } from '@/components/Page'
+import { Prompt } from '@/components/Prompt'
 import { SaveBar } from '@/components/SaveBar'
 import { Button } from '@/components/ui/button'
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
@@ -21,7 +22,6 @@ import {
   exportPreset,
   isNameTaken,
   presetId,
-  uniqueName,
   unitChoices,
   unitQueries,
   useDeletePreset,
@@ -39,19 +39,17 @@ import { SAVED } from '@/settings/saved'
 const failed = (what: string) => (error: Error) => toast.error(`Couldn’t ${what}`, { description: error.message })
 
 /**
- * Every category in a preset and the unit it shows in. Opened from Preferences, it's for looking. Opened from Settings,
- * where only admins go, a custom preset can be changed, exported and deleted, and a built-in one copied.
+ * Every category in a preset and the unit it shows in, under Settings, where only admins go. A custom preset can be
+ * changed, exported and deleted, and a built-in one copied.
  */
-export function PresetPage({ isManaging = false }: { isManaging?: boolean }) {
+export function PresetPage() {
   const id = useParams().id!
-  const home = isManaging ? '/settings/units' : '/preferences'
+  const home = '/settings/units'
   const presetQuery = useQuery({ ...unitQueries.preset(id), retry: false })
   const listQuery = useQuery(unitQueries.presets)
   const list = listQuery.data
-  const { boat, canSetBoat } = useUnitChoice()
-  const isAdmin = isManaging && canSetBoat
+  const { boat, canSetBoat: isAdmin } = useUnitChoice()
   const definitionsQuery = useQuery(queries.unitDefinitions)
-  const save = useSavePreset()
   const remove = useDeletePreset()
   const navigate = useNavigate()
   const client = useQueryClient()
@@ -61,49 +59,14 @@ export function PresetPage({ isManaging = false }: { isManaging?: boolean }) {
   const preset = presetQuery.data
   const title = preset?.name ?? id
 
-  const copy = () => {
-    // Without the list, the copy could take the ID or name of a preset that's already there.
-    if (!preset || !list) return
-    const all = [...(list.builtIn ?? []), ...(list.custom ?? [])]
-    const name = uniqueName(
-      `${title} copy`,
-      all.map((p) => p.displayName ?? p.name)
-    )
-    const newId = presetId(
-      name,
-      all.map((p) => p.name)
-    )
-    save.mutate(
-      {
-        id: newId,
-        preset: { ...preset, version: preset.version ?? '1.0.0', name, description: `Started from ${title}.` }
-      },
-      {
-        onSuccess: (warning) => {
-          toast.success(`Made ${name}`)
-          warnAfter(warning)
-          // The copy takes the original's place, so Back goes to the list.
-          void navigate(`/settings/units/${newId}`, { replace: true })
-        },
-        onError: failed('copy it')
-      }
-    )
-  }
+  // A built-in preset can't change, so editing one makes a new preset.
+  if (isAdmin && preset && list && !isCustom && !definitionsQuery.isPending)
+    return <CopyEditor key={id} id={id} title={title} preset={preset} list={list} definitions={definitionsQuery.data} />
 
   return (
     <Page
       title={title}
       back={home}
-      actions={
-        isAdmin &&
-        preset &&
-        listQuery.isSuccess &&
-        !isCustom && (
-          <Button variant="secondary" disabled={save.isPending} onClick={copy}>
-            <Copy /> Make a copy
-          </Button>
-        )
-      }
       menu={
         isAdmin &&
         preset && (
@@ -111,6 +74,7 @@ export function PresetPage({ isManaging = false }: { isManaging?: boolean }) {
             <DropdownMenuItem onClick={() => exportPreset(id, preset)}>
               <Download /> Export
             </DropdownMenuItem>
+            {isCustom && <DropdownMenuSeparator />}
             {isCustom && (
               <DropdownMenuItem
                 variant="destructive"
@@ -123,7 +87,6 @@ export function PresetPage({ isManaging = false }: { isManaging?: boolean }) {
                 <Trash2 /> Delete preset
               </DropdownMenuItem>
             )}
-            <DropdownMenuSeparator />
           </>
         )
       }
@@ -144,7 +107,7 @@ export function PresetPage({ isManaging = false }: { isManaging?: boolean }) {
               <Editor key={id} id={id} preset={loaded} list={listQuery.data} definitions={definitionsQuery.data} />
             ) : (
               // Without the list, admins see it as anyone does, since copying needs the list too.
-              <Units preset={loaded} definitions={definitionsQuery.data} canCopy={isAdmin && listQuery.isSuccess} />
+              <Units preset={loaded} definitions={definitionsQuery.data} />
             )
           }
         </Loaded>
@@ -167,8 +130,8 @@ export function PresetPage({ isManaging = false }: { isManaging?: boolean }) {
         onClose={() => setIsDeleting(false)}
       >
         {boat === id
-          ? `The boat uses it, so the boat goes back to ${nameOf(DEFAULT_PRESET, list)}. Anyone who chose it goes back to the boat’s units too.`
-          : 'Anyone who chose it goes back to the boat’s units.'}
+          ? `The boat uses it, so the boat goes back to ${nameOf(DEFAULT_PRESET, list)}. Anyone who chose it goes back to the default too.`
+          : 'Anyone who chose it goes back to the default.'}
       </Confirm>
     </Page>
   )
@@ -192,19 +155,11 @@ const decimalsLabel = (format?: string) => {
   return places < 0 ? undefined : places === 1 ? '1 decimal place' : `${places} decimal places`
 }
 
-function Units({
-  preset,
-  definitions,
-  canCopy
-}: {
-  preset: Preset
-  definitions?: Record<string, UnitDefinition>
-  canCopy: boolean
-}) {
+function Units({ preset, definitions }: { preset: Preset; definitions?: Record<string, UnitDefinition> }) {
   return (
     <>
       {preset.description && <p className="mb-4 px-1 text-muted-foreground">{preset.description}</p>}
-      <Section description={canCopy ? 'Built-in presets can’t be changed. Make a copy to change it.' : undefined}>
+      <Section>
         <Card>
           {shownCategories(preset, definitions).map(([category, p]) => (
             <Row
@@ -255,7 +210,6 @@ export function Editor({
     if (!isChanged) reset(preset)
   }
   const save = useSavePreset()
-  const nameId = useId()
   const problem = !name.trim()
     ? 'Give it a name'
     : isNameTaken(name, id, list)
@@ -294,34 +248,15 @@ export function Editor({
       }}
     >
       <LeaveGuard when={isChanged && !save.isPending} />
-      <Section>
-        <Card>
-          <div className="flex flex-col gap-2 px-4 py-3">
-            <label htmlFor={nameId} className="text-sm font-medium">
-              Name
-            </label>
-            <Input
-              id={nameId}
-              value={name}
-              aria-invalid={!!problem}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </div>
-        </Card>
-      </Section>
-      <Section title="Units" description="Changes apply to everyone who uses this preset.">
-        <Card>
-          {shownCategories({ categories }, definitions).map(([category, p]) => (
-            <UnitRow
-              key={category}
-              category={category}
-              preference={p}
-              definitions={definitions}
-              onChange={(next) => change(category, next)}
-            />
-          ))}
-        </Card>
-      </Section>
+      <Fields
+        name={name}
+        onName={setName}
+        categories={categories}
+        onChange={change}
+        problem={problem}
+        definitions={definitions}
+        note="Changes apply to everyone who uses this preset."
+      />
       {isChanged && (
         <SaveBar
           form="preset"
@@ -332,6 +267,162 @@ export function Editor({
         />
       )}
     </form>
+  )
+}
+
+/**
+ * A built-in preset, to edit as a new one. The checkmark shows once something has changed, asks for a name, and saves
+ * the new preset. Its page then takes this one's place.
+ */
+function CopyEditor({
+  id: from,
+  title,
+  preset,
+  list,
+  definitions
+}: {
+  id: string
+  title: string
+  preset: Preset
+  list: PresetList
+  definitions?: Record<string, UnitDefinition>
+}) {
+  const all = [...(list.builtIn ?? []), ...(list.custom ?? [])]
+  const start = preset.categories ?? {}
+  const [categories, setCategories] = useState(start)
+  const [isNaming, setIsNaming] = useState(false)
+  const isChanged = JSON.stringify(categories) !== JSON.stringify(start)
+  const save = useSavePreset()
+  const navigate = useNavigate()
+  const submit = (name: string) => {
+    const newName = name.trim()
+    const id = presetId(
+      newName,
+      all.map((p) => p.name)
+    )
+    save.mutate(
+      {
+        id,
+        preset: {
+          ...preset,
+          version: preset.version ?? '1.0.0',
+          name: newName,
+          categories,
+          description: `Started from ${title}.`
+        }
+      },
+      {
+        onSuccess: (warning) => {
+          toast.success(`Saved ${newName}`)
+          warnAfter(warning)
+          // The new preset takes the built-in one's place, so Back goes to the list.
+          void navigate(`/settings/units/${id}`, { replace: true, state: SAVED })
+        },
+        onError: failed('save it')
+      }
+    )
+  }
+  return (
+    <Page
+      title={title}
+      back="/settings/units"
+      actions={
+        isChanged && (
+          <Button
+            size="icon"
+            aria-label="Save as a new preset"
+            title="Save as a new preset"
+            onClick={() => setIsNaming(true)}
+          >
+            <Check />
+          </Button>
+        )
+      }
+      menu={
+        <>
+          <DropdownMenuItem onClick={() => exportPreset(from, preset)}>
+            <Download /> Export
+          </DropdownMenuItem>
+        </>
+      }
+    >
+      <LeaveGuard when={isChanged && !save.isPending} />
+      {preset.description && <p className="mb-4 px-1 text-muted-foreground">{preset.description}</p>}
+      <Fields
+        categories={categories}
+        onChange={(category, next) =>
+          setCategories((current) => ({ ...current, [category]: { ...current[category], ...next } }))
+        }
+        definitions={definitions}
+        note="Built-in presets can’t be changed, so your changes are saved as a new preset."
+      />
+      <Prompt
+        open={isNaming}
+        title="Save as a new preset"
+        label="Name"
+        initial=""
+        action="Save"
+        isBusy={save.isPending}
+        problemWith={(name) => (isNameTaken(name, '', list) ? 'Another preset has this name' : undefined)}
+        onSubmit={submit}
+        onClose={() => setIsNaming(false)}
+      />
+    </Page>
+  )
+}
+
+/** A preset's units and decimal places for each kind of value, and its name when it has one to change. */
+function Fields({
+  name,
+  onName,
+  categories,
+  onChange,
+  problem,
+  definitions,
+  note
+}: {
+  name?: string
+  onName?: (name: string) => void
+  categories: Record<string, UnitPreference>
+  onChange: (category: string, next: Partial<UnitPreference>) => void
+  problem?: string
+  definitions?: Record<string, UnitDefinition>
+  note: string
+}) {
+  const nameId = useId()
+  return (
+    <>
+      {onName && (
+        <Section>
+          <Card>
+            <div className="flex flex-col gap-2 px-4 py-3">
+              <label htmlFor={nameId} className="text-sm font-medium">
+                Name
+              </label>
+              <Input
+                id={nameId}
+                value={name}
+                aria-invalid={!!problem}
+                onChange={(event) => onName(event.target.value)}
+              />
+            </div>
+          </Card>
+        </Section>
+      )}
+      <Section title="Units" description={note}>
+        <Card>
+          {shownCategories({ categories }, definitions).map(([category, p]) => (
+            <UnitRow
+              key={category}
+              category={category}
+              preference={p}
+              definitions={definitions}
+              onChange={(next) => onChange(category, next)}
+            />
+          ))}
+        </Card>
+      </Section>
+    </>
   )
 }
 

@@ -27,13 +27,17 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 ## Forms
 
 - **A form looks like the settings around it.** Grouped rows, with the label on the left and the control on the right, on one line. A control gets a line of its own only when its content needs the width.
+- **One choice from a list is a dropdown in a row.** A setting that takes one value from a list of words, such as the colors or a unit preset, is a row with its name and a dropdown, not a list of every option on the page. An option can carry a line under it in the dropdown, such as what it means or what it shows.
+- **Something that can't change can still be edited, into a new one.** Rather than a button to make a copy first, the page opens ready to edit, and saving makes the new thing. The save button appears only once something has changed, and saving asks for the new name, empty, rather than suggest one such as "X copy" that says nothing.
+- **A menu doesn't end with a divider.** A divider goes between groups of items, never after the last one.
 - **The data's own settings are the defaults.** What a value's metadata already says, such as its unit, range and name, is not asked again. A form asks only for what can't be known.
 - **Rarely changed options are out of the way.** They sit in a section that is closed until someone wants it, and that opens by itself when one of them is already set.
 - **One sign per action.** A row that opens something shows a chevron, and no word saying the same. A control is not labeled twice.
 
 ## Moving around
 
-- **What changes things for everyone is in Settings.** A personal page, such as Preferences, holds each person's own choices and lets them look at what they're choosing from. Changing what everyone shares, such as the presets and the default, happens under Settings, and the personal page links admins there.
+- **A page has something to do on it.** A screen that only repeats what the choice that led to it already shows isn't worth opening. What helps someone choose, such as a sample of each option, goes in the choice itself.
+- **What changes things for everyone is in Settings.** A personal page, such as Preferences, holds each person's own choices, with enough of each option shown to choose. Changing what everyone shares, such as the presets and the default, happens under Settings, and the personal page links admins there.
 - **Every step has a way back.** A flow of several steps lets someone return to the step before without losing the rest, and close from any step.
 
 ## Surfaces

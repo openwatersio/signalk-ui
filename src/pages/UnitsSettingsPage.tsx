@@ -2,10 +2,10 @@ import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Upload } from 'lucide-react'
 import { toast } from 'sonner'
-import { Card } from '@/components/Card'
+import { Card, Row } from '@/components/Card'
 import { Confirm } from '@/components/Confirm'
-import { Option } from '@/components/Option'
 import { Page, Section } from '@/components/Page'
+import { SelectRow } from '@/components/SelectRow'
 import { Button } from '@/components/ui/button'
 import {
   importTarget,
@@ -20,30 +20,42 @@ import {
 import { Sample } from '@/pages/PreferencesPage'
 
 /**
- * The boat's unit presets, for admins: which one is the default, and each preset's own page to change, copy, export or
- * delete it. Everyone chooses their own under Preferences.
+ * The boat's unit presets, for admins: which one is the default, and a list of them that opens each preset's own page
+ * to change, export or delete it. Everyone chooses their own under Preferences.
  */
 export function UnitsSettingsPage() {
   const { presets, boat, isPending } = useUnitChoice()
   const setBoat = useSetBoatUnits()
   return (
     <Page title="Units" back="/settings" isBusy={isPending}>
-      <Section title="Default" description="What anyone who hasn’t chosen their own units sees.">
-        <Card role="radiogroup" aria-label="Default units">
+      <Section>
+        <Card>
+          <SelectRow
+            title="Default units"
+            line="For anyone who hasn’t chosen their own"
+            value={boat ?? ''}
+            disabled={isPending || setBoat.isPending}
+            options={presets.map((preset) => ({
+              value: preset.name,
+              label: preset.displayName ?? preset.name,
+              line: <Sample preset={preset.name} />
+            }))}
+            onChange={(id) =>
+              setBoat.mutate(id, {
+                onError: (error) => toast.error('Couldn’t change the default', { description: error.message })
+              })
+            }
+          />
+        </Card>
+      </Section>
+      <Section title="Presets">
+        <Card>
           {presets.map((preset) => (
-            <Option
+            <Row
               key={preset.name}
+              to={`/settings/units/${preset.name}`}
               title={preset.displayName ?? preset.name}
               line={<Sample preset={preset.name} />}
-              to={`/settings/units/${preset.name}`}
-              toLabel={`Units in ${preset.displayName ?? preset.name}`}
-              isChosen={boat === preset.name}
-              isDisabled={setBoat.isPending}
-              onChoose={() =>
-                setBoat.mutate(preset.name, {
-                  onError: (error) => toast.error('Couldn’t change the default', { description: error.message })
-                })
-              }
             />
           ))}
         </Card>

@@ -108,7 +108,7 @@ Every page in the stock UI.
 | Data > NMEA Discovery | **Settings > Connections**, with the devices behind each NMEA 2000 connection |
 | Data > Priorities | On the piece of data itself, and also under **Settings > Data > Priority** |
 | Data > Preferences: sensor offsets | **Settings > Boat**. Also visible in Data on each piece of data they affect, with a context menu link for admins to the settings page |
-| Data > Preferences: units | **User preferences** for each person's own choice, where anyone can see what a preset shows. **Settings > Data > Units** for the default and for copying, changing, importing, exporting and deleting presets |
+| Data > Preferences: units | **User preferences** for each person's own choice, a dropdown whose options show each preset's sample units. **Settings > Data > Units** for the default and for changing, importing, exporting and deleting presets, where changing a built-in preset saves a new one |
 | Data > Fiddler | **Settings > Developer tools**. Maybe also in a context menu on the Data page |
 | Data > BLE Manager | **Settings > Connections**, alongside the other connections |
 | Apps & Plugins > Store, Configuration | **Add-ons**, one landing page in the main menu, only visible to admins |

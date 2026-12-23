@@ -61,7 +61,6 @@ const router = createHashRouter([
       { index: true, element: <HomePage />, errorElement: <ErrorPage /> },
       { path: 'apps/:id', element: <AppPage />, errorElement: <ErrorPage /> },
       { path: 'preferences', element: <PreferencesPage />, errorElement: <ErrorPage /> },
-      { path: 'preferences/units/:id', element: <PresetPage />, errorElement: <ErrorPage /> },
       { path: 'notifications', element: <NotificationsPage />, errorElement: <ErrorPage /> },
       {
         path: 'addons',
@@ -118,7 +117,7 @@ const router = createHashRouter([
           { path: 'connections/:id/devices/:device', element: <SourcePage /> },
           { path: 'history', element: <HistoryPage /> },
           { path: 'units', element: <UnitsSettingsPage /> },
-          { path: 'units/:id', element: <PresetPage isManaging /> }
+          { path: 'units/:id', element: <PresetPage /> }
         ]
       },
       { path: '*', element: <Navigate to="/" replace /> }

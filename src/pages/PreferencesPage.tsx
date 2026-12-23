@@ -1,14 +1,17 @@
 import { useQuery } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { AppearanceSettings } from '@/app/AppearanceSettings'
-import { Card, Row } from '@/components/Card'
-import { Option } from '@/components/Option'
+import { Card } from '@/components/Card'
+import { SelectRow } from '@/components/SelectRow'
 import { Page, Section } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { symbolOf, unitQueries, useChooseOwnUnits, useSetBoatUnits, useUnitChoice } from '@/data/unitPresets'
 import { BackgroundSettings } from '@/home/BackgroundSettings'
 import { queries } from '@/server/queries'
+
+/** Stands for following the default in the list. Not a preset ID, which can't have a colon. */
+const DEFAULT = ':default'
 
 /** The categories that tell presets apart at a glance. */
 const SAMPLE = ['speed', 'depth', 'temperature', 'pressure']
@@ -21,6 +24,7 @@ const SAMPLE = ['speed', 'depth', 'temperature', 'pressure']
 export function PreferencesPage() {
   const { presets, boat, own, canChooseOwn, canSetBoat, isPending, who } = useUnitChoice()
   const isFromSettings = useSearchParams()[0].get('from') === 'settings'
+  const navigate = useNavigate()
   const chooseOwn = useChooseOwnUnits()
   const setBoat = useSetBoatUnits()
   const isSaving = chooseOwn.isPending || setBoat.isPending
@@ -45,30 +49,24 @@ export function PreferencesPage() {
                 : 'Sign in to choose your own units.'
         }
       >
-        <Card role="radiogroup" aria-label="Units">
-          {canChooseOwn && (
-            <Option
-              title="Default"
-              line={boat && nameOf(boat)}
-              to={boat && `/preferences/units/${boat}`}
-              toLabel="Units in the default"
-              isChosen={!own}
-              isDisabled={isSaving}
-              onChoose={() => pick(undefined)}
-            />
-          )}
-          {presets.map((preset) => (
-            <Option
-              key={preset.name}
-              title={preset.displayName ?? preset.name}
-              line={<Sample preset={preset.name} />}
-              to={`/preferences/units/${preset.name}`}
-              toLabel={`Units in ${preset.displayName ?? preset.name}`}
-              isChosen={canChooseOwn ? own === preset.name : boat === preset.name}
-              isDisabled={isSaving || (!canChooseOwn && !canSetBoat)}
-              onChoose={() => pick(preset.name)}
-            />
-          ))}
+        <Card>
+          <SelectRow
+            title="Preferred units"
+            value={canChooseOwn ? (own ?? DEFAULT) : (boat ?? '')}
+            disabled={isPending || isSaving || (!canChooseOwn && !canSetBoat)}
+            options={[
+              ...(canChooseOwn ? [{ value: DEFAULT, label: 'Default', line: boat && nameOf(boat) }] : []),
+              ...presets.map((preset) => ({
+                value: preset.name,
+                label: preset.displayName ?? preset.name,
+                line: <Sample preset={preset.name} />
+              }))
+            ]}
+            onChange={(value) => pick(value === DEFAULT ? undefined : value)}
+            action={
+              canSetBoat ? { label: 'Manage units…', onSelect: () => void navigate('/settings/units') } : undefined
+            }
+          />
         </Card>
       </Section>
       {canChooseOwn && canSetBoat && own && own !== boat && (
@@ -96,13 +94,6 @@ export function PreferencesPage() {
                 Make default
               </Button>
             </div>
-          </Card>
-        </Section>
-      )}
-      {canSetBoat && (
-        <Section>
-          <Card>
-            <Row to="/settings/units" title="Manage presets…" />
           </Card>
         </Section>
       )}

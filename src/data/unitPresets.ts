@@ -142,7 +142,8 @@ export function useUnitChoice() {
   const canChooseOwn =
     !!login?.authenticationRequired && !!who && (login.userLevel === 'admin' || login.userLevel === 'readwrite')
   const presetsQuery = useQuery(unitQueries.presets)
-  const config = useAdminQuery(unitQueries.config).data
+  const configQuery = useAdminQuery(unitQueries.config)
+  const config = configQuery.data
   const active = useQuery(queries.activeUnits).data as Preset | undefined
   const ownQuery = useQuery({ ...unitQueries.own(who), enabled: canChooseOwn })
   const presets = [...(presetsQuery.data?.builtIn ?? []), ...(presetsQuery.data?.custom ?? [])]
@@ -156,7 +157,8 @@ export function useUnitChoice() {
   const own = saved && (!presetsQuery.isSuccess || presets.some((p) => p.name === saved)) ? saved : undefined
   return {
     presets,
-    isPending: presetsQuery.isPending || (canChooseOwn && ownQuery.isPending),
+    // Until the boat's setting loads, an admin would see the default in its place, and choosing it would do nothing.
+    isPending: presetsQuery.isPending || configQuery.isPending || (canChooseOwn && ownQuery.isPending),
     boat,
     own,
     canChooseOwn,
@@ -219,6 +221,8 @@ export function presetId(displayName: string, taken: string[]) {
   const base =
     displayName
       .normalize('NFKD')
+      // Accents come apart from their letters, and go.
+      .replace(/\p{M}/gu, '')
       .replace(/[^a-zA-Z0-9]+/g, '-')
       .toLowerCase()
       .slice(0, MAX_ID_LENGTH)
@@ -380,18 +384,18 @@ export function useDeletePreset() {
         // Already gone, as asked.
         if (!(error instanceof ServerError && error.status === 404)) throw error
       })
-      const stillNamed = 'If the boat used it, choose the boat’s units again under Preferences.'
+      const stillNamed = 'If the boat used it, choose the default units again under Settings.'
       let config
       try {
         config = await client.fetchQuery({ ...unitQueries.config, staleTime: 0 })
       } catch {
-        return `Couldn’t check the boat’s units. ${stillNamed}`
+        return `Couldn’t check the default units. ${stillNamed}`
       }
       if (config.activePreset !== id) return resendUnits(client)
       // Changing the boat's setting sends everyone their units, as resending would.
       return request(`${BASE}/config`, { method: 'PUT', body: { ...config, activePreset: DEFAULT_PRESET } }).then(
         () => undefined,
-        () => `Couldn’t change the boat’s units. ${stillNamed}`
+        () => `Couldn’t change the default units. ${stillNamed}`
       )
     },
     onSettled: () => Promise.all([refresh(), client.invalidateQueries({ queryKey: unitQueries.presets.queryKey })])

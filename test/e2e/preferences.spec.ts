@@ -15,13 +15,19 @@ test('chooses your own units, and makes them the default', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Account' }).click()
   await page.getByRole('menuitem', { name: 'Preferences' }).click()
-  const units = page.getByRole('radiogroup', { name: 'Units' })
-  await expect(units.getByRole('radio', { name: /^Default/ })).toHaveAttribute('aria-checked', 'true')
-  await expect(units.getByRole('radio', { name: /^Nautical Imperial \(US\)/ })).toContainText('kn · foot · °F · inHg')
+  const preset = page.getByRole('combobox', { name: 'Preferred units' })
+  const choose = async (name: RegExp) => {
+    await preset.click()
+    await page.getByRole('option', { name }).click()
+  }
+  await expect(preset).toContainText('Default')
+  await preset.click()
+  await expect(page.getByRole('option', { name: /^Nautical Imperial \(US\)/ })).toContainText('kn · foot · °F · inHg')
+  await page.keyboard.press('Escape')
 
   // Your own choice shows everywhere at once.
-  await units.getByRole('radio', { name: /^Nautical Imperial \(US\)/ }).click()
-  await expect(units.getByRole('radio', { name: /^Nautical Imperial \(US\)/ })).toHaveAttribute('aria-checked', 'true')
+  await choose(/^Nautical Imperial \(US\)/)
+  await expect(preset).toContainText('Nautical Imperial (US)')
   await page.goto('#/data/environment/depth')
   await expect(page.getByRole('link', { name: /^Below transducer/ })).toContainText(/\d foot$/)
 
@@ -29,56 +35,63 @@ test('chooses your own units, and makes them the default', async ({ page }) => {
   await page.goto('#/preferences')
   await page.getByRole('button', { name: 'Make default' }).click()
   await expect(page.getByText('Nautical Imperial (US) is the default')).toBeVisible()
-  await units.getByRole('radio', { name: /^Default/ }).click()
-  await expect(units.getByRole('radio', { name: /^Default/ })).toHaveAttribute('aria-checked', 'true')
-  const own = await page.request.get('/signalk/v1/applicationData/user/unitpreferences/1.0.0')
-  expect(await own.json()).not.toHaveProperty('activePreset')
-  await expect(units.getByRole('radio', { name: /^Default/ })).toContainText('Nautical Imperial (US)')
+  await choose(/^Default/)
+  await expect(preset).toContainText('Default')
+  await expect
+    .poll(async () => (await page.request.get('/signalk/v1/applicationData/user/unitpreferences/1.0.0')).json())
+    .not.toHaveProperty('activePreset')
   await expect(page.getByRole('button', { name: 'Make default' })).toHaveCount(0)
+  await preset.click()
+  await expect(page.getByRole('option', { name: /^Default/ })).toContainText('Nautical Imperial (US)')
+  await page.keyboard.press('Escape')
   await page.goto('#/data/environment/depth')
   await expect(page.getByRole('link', { name: /^Below transducer/ })).toContainText(/\d foot$/)
 })
 
-test('shows what a preset holds under Preferences, and leaves changing it to Settings', async ({ page }) => {
+test('leaves managing units to Settings, from the end of the choice', async ({ page }) => {
   await page.goto('#/preferences')
-  await page.getByRole('link', { name: 'Units in Nautical (Metric)' }).click()
-  await expect(page.getByRole('heading', { name: 'Nautical (Metric)' })).toBeVisible()
-  await expect(page.getByText('knots (kn)')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Make a copy' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'More' })).toHaveCount(0)
-
-  await page.getByRole('button', { name: 'Back' }).click()
-  await page.getByRole('link', { name: 'Manage presets…' }).click()
-  await expect(page.getByRole('heading', { name: 'Units' })).toBeVisible()
-  await expect(page.getByRole('radiogroup', { name: 'Default units' })).toBeVisible()
+  await page.getByRole('combobox', { name: 'Preferred units' }).click()
+  await page.getByRole('option', { name: 'Manage units…' }).click()
+  await expect(page).toHaveURL(/#\/settings\/units$/)
+  await expect(page.getByRole('combobox', { name: 'Default units' })).toContainText('Nautical (Metric)')
 })
 
-test('changes one kind of value in a copy of a preset', async ({ page, context }) => {
+test('edits a built-in preset as a new one, and changes the copy in place', async ({ page, context }) => {
   await page.goto('#/settings/units')
-  await page.getByRole('link', { name: 'Units in Nautical (Metric)' }).click()
+  await page.getByRole('link', { name: /^Nautical \(Metric\)/ }).click()
   await expect(page.getByRole('heading', { name: 'Nautical (Metric)' })).toBeVisible()
-  await page.getByRole('button', { name: 'Make a copy' }).click()
-  await expect(page.getByRole('heading', { name: 'Nautical (Metric) copy' })).toBeVisible()
+  const check = page.getByRole('button', { name: 'Save as a new preset' })
+  await expect(check).toHaveCount(0)
+  await expect(page.getByLabel('Name')).toHaveCount(0)
 
   await page.getByRole('combobox', { name: 'Depth unit' }).click()
   await page.getByRole('option', { name: 'foot', exact: true }).click()
-  await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
+  await check.click()
+  const naming = page.getByRole('alertdialog')
+  await expect(naming.getByLabel('Name')).toHaveValue('')
+  await expect(naming.getByRole('button', { name: 'Save' })).toBeDisabled()
+  await naming.getByLabel('Name').fill('Nautical (Metric)')
+  await expect(naming).toContainText('Another preset has this name')
+  await naming.getByLabel('Name').fill('Feet below')
+  await naming.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Saved Feet below')).toBeVisible()
+  await expect(page).toHaveURL(/#\/settings\/units\/feet-below$/)
+  await expect(page.getByLabel('Name')).toHaveValue('Feet below')
 
+  // The new preset took the built-in's place, so Back goes to the list.
   await page.getByRole('button', { name: 'Back' }).click()
-  const defaults = page.getByRole('radiogroup', { name: 'Default units' })
-  await defaults.getByRole('radio', { name: /^Nautical \(Metric\) copy/ }).click()
-  await expect(defaults.getByRole('radio', { name: /^Nautical \(Metric\) copy/ })).toHaveAttribute(
-    'aria-checked',
-    'true'
-  )
+  await expect(page).toHaveURL(/#\/settings\/units$/)
+  const defaults = page.getByRole('combobox', { name: 'Default units' })
+  await defaults.click()
+  await page.getByRole('option', { name: /^Feet below/ }).click()
+  await expect(defaults).toContainText('Feet below')
 
   // A page already open follows a change to the preset it shows.
   const data = await context.newPage()
   await data.goto('#/data/environment/depth')
   const depth = data.getByRole('link', { name: /^Below transducer/ })
   await expect(depth).toContainText(/\d foot$/)
-  await page.getByRole('link', { name: 'Units in Nautical (Metric) copy' }).click()
+  await page.getByRole('link', { name: /^Feet below/ }).click()
   await page.getByRole('combobox', { name: 'Depth unit' }).click()
   await page.getByRole('option', { name: /^fathom/ }).click()
   await page.getByRole('button', { name: 'Save' }).click()
@@ -89,11 +102,8 @@ test('changes one kind of value in a copy of a preset', async ({ page, context }
   await page.getByRole('menuitem', { name: 'Delete preset' }).click()
   await expect(page.getByRole('alertdialog')).toContainText('The boat uses it')
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
-  await expect(defaults.getByRole('radio', { name: /^Nautical \(Metric\)(?! copy)/ })).toHaveAttribute(
-    'aria-checked',
-    'true'
-  )
-  await expect(defaults.getByRole('radio', { name: /^Nautical \(Metric\) copy/ })).toHaveCount(0)
+  await expect(defaults).toContainText('Nautical (Metric)')
+  await expect(page.getByRole('link', { name: /^Feet below/ })).toHaveCount(0)
   await expect(depth).toContainText(/\d m$/)
 })
 
@@ -106,15 +116,14 @@ test('imports a preset, and replaces it with a file of the same name', async ({ 
     buffer: Buffer.from(JSON.stringify(preset))
   })
   await page.goto('#/settings/units')
-  const defaults = page.getByRole('radiogroup', { name: 'Default units' })
   await expect(page.getByRole('button', { name: 'Choose file' })).toBeEnabled()
   await page.getByLabel('Preset file').setInputFiles(file('nautical-metric.json', builtIn))
   await expect(page.getByText('Imported Nautical (Metric) 2')).toBeVisible()
-  await expect(defaults.getByRole('radio', { name: /^Nautical \(Metric\) 2/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /^Nautical \(Metric\) 2/ })).toBeVisible()
 
   // The same file name again replaces it, once asked.
   await page.getByLabel('Preset file').setInputFiles(file('nautical-metric-2.json', { ...builtIn, name: 'Replaced' }))
   await page.getByRole('alertdialog').getByRole('button', { name: 'Replace' }).click()
-  await expect(defaults.getByRole('radio', { name: /^Replaced/ })).toBeVisible()
-  await expect(defaults.getByRole('radio', { name: /^Nautical \(Metric\) 2/ })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /^Replaced/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /^Nautical \(Metric\) 2/ })).toHaveCount(0)
 })
