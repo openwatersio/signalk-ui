@@ -24,6 +24,8 @@ describe('positiveSide', () => {
     '+ve is heading change to starboard',
     'A positive number. Fitted to starboard.',
     'Positive to port or starboard depending on configuration',
+    'Positive to port and starboard',
+    'Positive to port and/or starboard',
     'Positive clockwise from north with sensor to port',
     'Clockwise from north, positive to port',
     'positive '.repeat(10_000)

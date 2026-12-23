@@ -14,7 +14,7 @@ const SIGN_FIRST = new RegExp(String.raw`(?:(${SIGNED})${BETWEEN}|((?<!\w)[+-]))
 /** "starboard is positive". */
 const SIDE_FIRST = new RegExp(String.raw`${SIDE}(?:\s+(?:is|side|being)){0,2}\s+(${SIGNED})`, 'gi')
 /** "positive to port or starboard, depending on how it is fitted". */
-const EITHER_SIDE = /\b(port|starboard)\s*(or|\/)\s*(port|starboard)\b/i
+const EITHER_SIDE = /\b(port|starboard)\s*(and|or|and\/or|&|\/)\s*(port|starboard)\b/i
 /** A direction over the ground has no side, whatever else its description mentions. */
 const COMPASS = /\b(north|bearing|heading|compass)\b/i
 
