@@ -4,7 +4,10 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorMatrix
 import io.openwaters.signalk.core.Look
 
 private fun color(rgb: Int) = Color(0xFF000000 or rgb.toLong())
@@ -80,6 +83,25 @@ internal fun colorScheme(look: Look): ColorScheme {
     )
 }
 
+/** The colors in use, for what Material has no role for. */
+private val LocalLook = staticCompositionLocalOf { Look.LIGHT }
+
+/** Something to look at soon. */
+val MaterialTheme.warning: Color
+    @Composable get() = color(LocalLook.current.palette.warning)
+
+/** Turns a picture red at night, with white becoming the color of text. Null leaves it as it is. */
+val MaterialTheme.pictureFilter: ColorMatrix?
+    @Composable get() = pictureFilter(LocalLook.current)
+
+internal fun pictureFilter(look: Look): ColorMatrix? {
+    if (look != Look.NIGHT) return null
+    val white = color(look.palette.foreground)
+    fun row(share: Float) = listOf(0.2126f * share, 0.7152f * share, 0.0722f * share, 0f, 0f)
+    return ColorMatrix((row(white.red) + row(white.green) + row(white.blue) + listOf(0f, 0f, 0f, 1f, 0f)).toFloatArray())
+}
+
 @Composable
-fun SignalKTheme(look: Look, content: @Composable () -> Unit) =
+fun SignalKTheme(look: Look, content: @Composable () -> Unit) = CompositionLocalProvider(LocalLook provides look) {
     MaterialTheme(colorScheme = colorScheme(look), content = content)
+}

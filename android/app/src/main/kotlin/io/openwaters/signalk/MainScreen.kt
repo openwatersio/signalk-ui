@@ -1,119 +1,132 @@
 package io.openwaters.signalk
 
-import androidx.annotation.DrawableRes
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LargeTopAppBar
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.ui.NavDisplay
+import coil3.ImageLoader
+import io.openwaters.signalk.alerts.Alerts
+import io.openwaters.signalk.pages.AccountPage
+import io.openwaters.signalk.pages.AddServerPage
+import io.openwaters.signalk.pages.AlertsPage
+import io.openwaters.signalk.pages.AppPage
+import io.openwaters.signalk.pages.DataPage
+import io.openwaters.signalk.pages.HomePage
+import io.openwaters.signalk.pages.NotificationsPage
+import io.openwaters.signalk.pages.ServersPage
+import io.openwaters.signalk.pages.SignInPage
+import io.openwaters.signalk.pages.WhileClosed
+import io.openwaters.signalk.pages.picturesOf
+import io.openwaters.signalk.server.Servers
+import io.openwaters.signalk.server.Session
 
-private enum class Place(val label: String, @param:DrawableRes val icon: Int) {
-    HOME("Home", R.drawable.ic_home),
-    DATA("Data", R.drawable.ic_data),
-    NOTIFICATIONS("Notifications", R.drawable.ic_notifications),
-    ACCOUNT("Account", R.drawable.ic_account),
-}
-
-/** The main menu and the place it has open: a bar at the bottom of a phone, a rail beside a tablet. */
+/** The main menu and the page it has open: a bar at the bottom of a phone, a rail beside a tablet. */
 @Composable
-fun MainScreen(appearance: Appearance, onAppearance: (Appearance) -> Unit) {
-    var place by rememberSaveable { mutableStateOf(Place.HOME) }
+fun MainScreen(servers: Servers, alerts: Alerts, navigator: Navigator, appearance: Appearance, onAppearance: (Appearance) -> Unit) {
+    val session by servers.open.collectAsStateWithLifecycle()
+    val open = session ?: return AddServerPage(servers, onBack = null, onAdded = navigator::startOver)
+    // Before anything is drawn, or the last boat's page would show this one's data for a moment.
+    remember(open.id) { open.id.also(navigator::show) }
+    val state by open.state.collectAsStateWithLifecycle()
+    val waiting = state.notifications.ordered.count { !it.isAcknowledged }
+    val context = LocalContext.current
+    val pictures = remember(open) { picturesOf(open, context) }
+    LaunchedEffect(open) { open.closings.collect { navigator.closeApps() } }
     NavigationSuiteScaffold(
+        layoutType = if (navigator.current.isFullScreen) NavigationSuiteType.None
+        else NavigationSuiteScaffoldDefaults.navigationSuiteType(currentWindowAdaptiveInfoV2()),
         navigationSuiteItems = {
-            for (item in Place.entries) item(
-                selected = item == place,
-                onClick = { place = item },
-                icon = { Icon(painterResource(item.icon), contentDescription = null) },
-                label = { Text(item.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            for (place in Place.entries) item(
+                selected = place == navigator.place,
+                onClick = { navigator.go(place) },
+                icon = {
+                    val count = if (place == Place.NOTIFICATIONS) waiting else 0
+                    BadgedBox({ if (count > 0) Badge(Modifier.semantics { contentDescription = if (count == 1) "1 needs attention" else "$count need attention" }) { Text("$count") } }) {
+                        Icon(painterResource(place.icon), contentDescription = null)
+                    }
+                },
+                label = { Text(place.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             )
         },
     ) {
-        Page(place.label) { inside ->
-            if (place == Place.ACCOUNT) {
-                Column(inside.verticalScroll(rememberScrollState())) { AppearanceSetting(appearance, onAppearance) }
-            } else {
-                NoServer(inside)
+        Column {
+            val isCovered = Notices(servers, open, isFullScreen = navigator.current.isFullScreen) {
+                servers.open(it)
+                navigator.showNotifications()
+            }
+            val top = WindowInsets.safeDrawing.only(WindowInsetsSides.Top)
+            Box(if (isCovered) Modifier.consumeWindowInsets(top) else Modifier) {
+                // Each boat has its own pages, so nothing of the last one's shows for a moment.
+                key(open.id) {
+                    NavDisplay(navigator.behind, onBack = navigator::back) { screen ->
+                        NavEntry(screen, contentKey = screen.address) {
+                            Destination(screen, servers, open, pictures, alerts, navigator, servers::open, appearance, onAppearance)
+                        }
+                    }
+                }
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Page(title: String, content: @Composable (Modifier) -> Unit) {
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    Scaffold(
-        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
-        topBar = { LargeTopAppBar(title = { Text(title) }, scrollBehavior = scroll) },
-    ) { padding ->
-        content(Modifier.padding(padding).fillMaxSize())
-    }
-}
-
-@Composable
-private fun NoServer(modifier: Modifier) = Column(
-    modifier.padding(32.dp).wrapContentSize(Alignment.Center),
-    horizontalAlignment = Alignment.CenterHorizontally,
+private fun Destination(
+    screen: Screen,
+    servers: Servers,
+    session: Session,
+    pictures: ImageLoader,
+    alerts: Alerts,
+    navigator: Navigator,
+    onServer: (Session) -> Unit,
+    appearance: Appearance,
+    onAppearance: (Appearance) -> Unit,
 ) {
-    Text("No server yet", style = MaterialTheme.typography.titleLarge)
-    Text(
-        "This version can’t connect to Signal K.",
-        Modifier.padding(top = 8.dp),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-    )
-}
-
-@Composable
-private fun AppearanceSetting(appearance: Appearance, onAppearance: (Appearance) -> Unit) {
-    Text(
-        "Appearance",
-        Modifier.padding(start = 32.dp, end = 32.dp, top = 8.dp, bottom = 8.dp),
-        color = MaterialTheme.colorScheme.primary,
-        style = MaterialTheme.typography.titleSmall,
-    )
-    Card(
-        Modifier.padding(horizontal = 16.dp).selectableGroup(),
-        colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer),
-    ) {
-        Appearance.entries.forEachIndexed { index, option ->
-            if (index > 0) HorizontalDivider(Modifier.padding(start = 16.dp))
-            ListItem(
-                modifier = Modifier.selectable(option == appearance, role = Role.RadioButton) { onAppearance(option) },
-                trailingContent = { RadioButton(option == appearance, onClick = null) },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            ) { Text(option.label) }
+    val back = navigator::back
+    val openData = { path: String -> navigator.open(Screen.Data(path)) }
+    when (screen) {
+        Screen.Home -> HomePage(servers, session, pictures, onServer, onServers = { navigator.go(Place.ACCOUNT); navigator.open(Screen.Servers) }) {
+            navigator.open(Screen.App(it.id))
         }
+        is Screen.App -> AppPage(session, screen.id, back)
+        is Screen.Data -> WhileClosed(session, title = { Text("Data") }) {
+            DataPage(session, screen.path, onBack = back.takeIf { screen.path.isNotEmpty() }, openData)
+        }
+        Screen.Notifications -> WhileClosed(session, title = { Text("Notifications") }) { NotificationsPage(session, openData) }
+        Screen.Account -> AccountPage(servers, session, alerts, onServer, navigator::open, appearance, onAppearance)
+        Screen.Servers -> ServersPage(servers, back, onAdd = { navigator.open(Screen.AddServer) }) {
+            onServer(it)
+            navigator.go(Place.HOME)
+        }
+        Screen.AddServer -> AddServerPage(servers, back) {
+            navigator.startOver()
+            if (navigator.place != Place.HOME) navigator.go(Place.HOME)
+        }
+        Screen.SignIn -> SignInPage(session, back)
+        Screen.Alerts -> AlertsPage(alerts, back)
     }
 }

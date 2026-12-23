@@ -5,6 +5,12 @@ compose = "2026.12.00"
 activity = "1.13.1"
 serialization = "1.11.0"
 junit = "4.13.2"
+coroutines = "1.11.0"
+okhttp = "5.5.1"
+coil = "3.7.0"
+webkit = "1.18.0"
+navigation3 = "1.2.2"
+lifecycle = "2.11.1"
 
 [plugins]
 android = { id = "com.android.application", version.ref = "agp" }
@@ -20,3 +26,15 @@ compose-test = { module = "androidx.compose.ui:ui-test-junit4" }
 compose-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 junit = { module = "junit:junit", version.ref = "junit" }
+coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
+coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
+okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
+mockwebserver = { module = "com.squareup.okhttp3:mockwebserver3", version.ref = "okhttp" }
+okhttp-tls = { module = "com.squareup.okhttp3:okhttp-tls", version.ref = "okhttp" }
+coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
+coil-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
+coil-svg = { module = "io.coil-kt.coil3:coil-svg", version.ref = "coil" }
+webkit = { module = "androidx.webkit:webkit", version.ref = "webkit" }
+navigation3 = { module = "androidx.navigation3:navigation3-ui", version.ref = "navigation3" }
+lifecycle-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
+lifecycle-process = { module = "androidx.lifecycle:lifecycle-process", version.ref = "lifecycle" }

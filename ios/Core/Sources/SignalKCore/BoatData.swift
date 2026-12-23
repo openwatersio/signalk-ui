@@ -20,6 +20,13 @@ public struct Reading: Sendable, Equatable {
     public var heardAt: Double?
     /// The server stopped hearing it for longer than its timeout.
     public var isTimedOut = false
+    /// For one that timed out, the time of its last reading. Its timestamp is when the server gave up on it.
+    public var lastTimestamp: String?
+
+    /// When it was last heard from, in milliseconds: when it arrived here, or else the time of its last reading.
+    public var lastHeard: Double? {
+        heardAt ?? (isTimedOut ? lastTimestamp : timestamp).flatMap(date).map { $0.timeIntervalSince1970 * 1000 }
+    }
 }
 
 /// A piece of the boat's data, with every source that reports it.
@@ -90,10 +97,13 @@ public struct BoatData: Sendable {
                 item.reading.timestamp = fields["timestamp"]?.string
                 item.source = fields["$source"]?.string
                 for (source, reading) in fields["values"]?.object?.entries ?? [] {
-                    item.values[source] = Reading(value: reading["value"] ?? .null, timestamp: reading["timestamp"]?.string)
+                    item.values[source] = Reading(
+                        value: reading["value"] ?? .null, timestamp: reading["timestamp"]?.string, isTimedOut: isTimedOut(reading),
+                        lastTimestamp: lastTimestamp(reading))
                 }
-                if let source = item.source, item.values[source] == nil { item.values[source] = item.reading }
                 item.reading.isTimedOut = isTimedOut(node)
+                item.reading.lastTimestamp = lastTimestamp(node)
+                if let source = item.source, item.values[source] == nil { item.values[source] = item.reading }
                 items.append(item)
             } else if key != "meta" {
                 items += flatten(node, below: path)
@@ -127,10 +137,13 @@ public struct BoatData: Sendable {
                 }
                 if value.path.isEmpty || !identity.isEmpty { continue }
                 var item = items[value.path] ?? Item(path: value.path, value: value.value, meta: meta[value.path])
-                // A timeout isn't a reading, so it doesn't count as hearing from the source.
                 func read(after last: Reading?) -> Reading {
-                    let heardAt = value.isTimedOut ? last?.heardAt : now
-                    return Reading(value: value.value, timestamp: update.timestamp, heardAt: heardAt, isTimedOut: value.isTimedOut)
+                    // The server sends what it has when asked to follow it, which can be the hour-old reading already here.
+                    // A timeout isn't a reading either, so neither counts as hearing from the source.
+                    let isSame = update.timestamp != nil && last?.timestamp == update.timestamp && last?.value == value.value
+                    return Reading(
+                        value: value.value, timestamp: update.timestamp, heardAt: value.isTimedOut || isSame ? last?.heardAt : now,
+                        isTimedOut: value.isTimedOut, lastTimestamp: value.lastTimestamp)
                 }
                 let isInUse = item.source == nil || item.source == update.source || newestWins && !value.isTimedOut
                 if isInUse {
@@ -148,6 +161,12 @@ public struct BoatData: Sendable {
             }
         }
         return changed
+    }
+
+    mutating func setDisplayUnits(_ units: JSON, at path: String) {
+        guard var fields = items[path]?.meta?.fields ?? items[path].map({ _ in JSON.Object() }) else { return }
+        fields["displayUnits"] = units
+        items[path]?.meta = Meta(fields)
     }
 
     /// What a vessel is, which Signal K keeps as plain values: no source, time or units.

@@ -111,6 +111,34 @@ class ContractTest(@Suppress("unused") private val name: String, private val che
                     assertEquals(c["title"].string, notification.title)
                 },
             ),
+            "home" to mapOf(
+                "apps" to { c ->
+                    assertEquals(c["expected"], JsonArray(BoatApp.from(c["webapps"]!!).map {
+                        obj("id" to it.id, "name" to it.name, "icon" to it.icon, "open" to it.open)
+                    }))
+                },
+                "shown" to { c ->
+                    val installed = c["installed"].array.map { BoatApp(it.string!!, it.string!!, null, "/") }
+                    assertEquals(c["expected"].array.map { it.string }, BoatApp.shown(installed, c["own"], c["boat"]).map { it.id })
+                },
+            ),
+            "servers" to mapOf(
+                "addresses" to { c ->
+                    val expected = when (c["expected"].string) {
+                        "invalid" -> Address.Invalid
+                        "insecure" -> Address.Insecure
+                        else -> Address.Candidates(c["expected"].array.map { it.string!! })
+                    }
+                    assertEquals(c["text"].string, expected, Address.of(c["text"].string!!))
+                },
+                "access" to { c ->
+                    val access = Access.of(c["login"]!!)
+                    assertEquals(c["expected"], obj(
+                        "canRead" to access.canRead, "canWrite" to access.canWrite, "isAdmin" to access.isAdmin,
+                        "canSignIn" to access.canSignIn, "canAsk" to access.canAsk, "name" to access.name,
+                    ))
+                },
+            ),
         )
 
         @JvmStatic
@@ -122,7 +150,7 @@ class ContractTest(@Suppress("unused") private val name: String, private val che
                 contract.fields.filterKeys { it != "about" }.flatMap { (list, cases) ->
                     val check = checks[file.nameWithoutExtension]?.get(list) ?: error("Nothing checks $list in ${file.name}")
                     cases.array.mapIndexed { index, case ->
-                        arrayOf<Any>("${file.nameWithoutExtension} $list ${case["name"].string ?: index}", check, case)
+                        arrayOf<Any>("${file.nameWithoutExtension} $list ${case["name"].string ?: case["text"].string ?: index}", check, case)
                     }
                 }
             }
@@ -152,7 +180,7 @@ class ContractTest(@Suppress("unused") private val name: String, private val che
 
         private fun json(reading: Reading) = obj(
             "value" to reading.value, "timestamp" to reading.timestamp, "heardAt" to reading.heardAt,
-            "timedOut" to reading.isTimedOut,
+            "timedOut" to reading.isTimedOut, "lastTimestamp" to reading.lastTimestamp,
         )
 
         private fun json(item: Item) = JsonObject(

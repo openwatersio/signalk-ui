@@ -13,6 +13,8 @@ public struct Delta: Sendable {
         public var value: JSON
         /// The server stopped hearing it, and sends null in its place.
         public var isTimedOut: Bool
+        /// The time of the last reading before it stopped.
+        public var lastTimestamp: String?
     }
 
     public var context: String?
@@ -26,7 +28,7 @@ public struct Delta: Sendable {
                 timestamp: update["timestamp"]?.string,
                 values: (update["values"]?.array ?? []).compactMap { entry in
                     guard let path = entry["path"]?.string else { return nil }
-                    return Value(path: path, value: entry["value"] ?? .null, isTimedOut: isTimedOut(entry))
+                    return Value(path: path, value: entry["value"] ?? .null, isTimedOut: isTimedOut(entry), lastTimestamp: lastTimestamp(entry))
                 },
                 meta: (update["meta"]?.array ?? []).compactMap { entry in
                     guard let path = entry["path"]?.string, let value = entry["value"]?.object else { return nil }
@@ -45,3 +47,5 @@ public struct Delta: Sendable {
 
 /// The server marks a value it stopped hearing with a state.
 func isTimedOut(_ node: JSON) -> Bool { node["state"]?["timedOut"]?.bool == true }
+
+func lastTimestamp(_ node: JSON) -> String? { isTimedOut(node) ? node["state"]?["lastValue"]?["timestamp"]?.string : nil }

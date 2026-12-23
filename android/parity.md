@@ -8,13 +8,13 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 
 | Address | Page | State |
 | --- | --- | --- |
-| `/` | Home | Behind |
-| `apps/:id` | An open web app | Behind |
-| `data` | Data | Behind |
-| `data/*` | A level, value or other vessel | Behind |
+| `/` | Home | Behind. Opens apps and finds any installed one by name, and can't add, remove or move them |
+| `apps/:id` | An open web app | Behind. Apps open full screen and signed in, with an alarm on any boat in a bar above them. One can't pick a file, download, or fill the screen with a video |
+| `data` | Data | Behind. One level at a time, with no search and no other vessels |
+| `data/*` | A level, value or other vessel | Behind. Shows levels and values, and can't change anything |
 | `preferences` | Preferences | Behind |
-| `notifications` | Notifications | Behind |
-| `sign-in` | Signing in | Behind |
+| `notifications` | Notifications | Behind. Lists what is active, and can't silence, acknowledge or filter it |
+| `sign-in` | Signing in | Different on purpose. A device can ask for access too. Single sign-on needs a browser the server can send back from, so the app says to ask for access instead |
 
 ## Settings
 
@@ -68,5 +68,13 @@ Built last, after the web's own redesign.
 | --- | --- |
 | Light, Dark and Night, chosen for the device | Done |
 | Automatic follows the device | Done |
-| Automatic follows the boat | Behind. The rule is done, and needs a connection |
+| Automatic follows the boat | Done |
+| A connection that comes back by itself, and says when it is gone | Done |
+| Each address has a sign-in of its own, used only once the boat there has been checked | Different on purpose. A browser sends it to whatever answers at the address |
+| A certificate other than the remembered one ends the sign-in at its address | Different on purpose. A browser keeps its sign-in |
+| Signing out clears what the boat's web apps saved | Different on purpose. A browser keeps it. A sign-in that the server refuses clears only what was fetched with it |
+| Several boats, each with its own sign-in | Different on purpose. A browser has one boat at each address |
+| Reaching a boat over Wi-Fi without internet | Different on purpose. Android sends a browser over mobile data there. The app stays on the Wi-Fi, unless a VPN is on |
+| Finding boats on the network | Different on purpose. A browser can't look for them |
+| Alarms while the app is closed | Different on purpose. A web page can't stay connected with the screen locked. The app can, when someone turns it on, and a warning that nobody answers doesn't get louder yet. One stopped on the phone stays stopped there until it gets worse |
 | Nothing bright at Night | Behind. The system draws the clock and battery in white, and an app can only hide them |

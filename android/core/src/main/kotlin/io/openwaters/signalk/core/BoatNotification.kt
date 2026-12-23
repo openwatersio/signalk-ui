@@ -59,6 +59,8 @@ data class BoatNotification(
             OffsetDateTime.parse(createdAt ?: timestamp.orEmpty()).toInstant().toEpochMilli()
         } catch (_: DateTimeParseException) {
             0
+        } catch (_: ArithmeticException) { // A year too far away for milliseconds.
+            0
         }
 
     companion object {

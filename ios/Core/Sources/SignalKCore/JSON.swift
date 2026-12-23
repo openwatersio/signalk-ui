@@ -77,6 +77,35 @@ private func quoted(_ text: String) -> String {
 }
 
 extension JSON {
+    /// The same as `text`, spread over lines for someone to read.
+    public var indented: String { indented(by: "") }
+
+    private func indented(by margin: String) -> String {
+        let inner = margin + "  "
+        func lines(_ parts: [String], _ open: String, _ close: String) -> String {
+            parts.isEmpty ? open + close : "\(open)\n" + parts.map { inner + $0 }.joined(separator: ",\n") + "\n\(margin)\(close)"
+        }
+        return switch self {
+        case .array(let items): lines(items.map { $0.indented(by: inner) }, "[", "]")
+        case .object(let object):
+            lines(object.entries.map { "\(JSON.string($0.key).text): \($0.value.indented(by: inner))" }, "{", "}")
+        default: text
+        }
+    }
+}
+
+extension JSON: ExpressibleByStringLiteral, ExpressibleByBooleanLiteral {
+    public init(stringLiteral value: String) { self = .string(value) }
+    public init(booleanLiteral value: Bool) { self = .bool(value) }
+}
+
+extension JSON.Object: ExpressibleByDictionaryLiteral {
+    public init(dictionaryLiteral fields: (String, JSON)...) {
+        for (key, value) in fields { self[key] = value }
+    }
+}
+
+extension JSON {
     public struct ParseError: Error, Equatable {
         /// How many bytes in.
         public let offset: Int

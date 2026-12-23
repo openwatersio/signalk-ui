@@ -1,4 +1,5 @@
-// Writes the colors and corners in design/tokens.json as CSS, Swift and Kotlin. With --check it only says what is stale.
+// Writes the colors and corners in design/tokens.json as CSS, Swift and Kotlin, and the names we wrote for apps in
+// src/addons/starter-set.md as Swift and Kotlin. With --check it only says what is stale.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -7,8 +8,10 @@ const LOOKS = ['light', 'dark', 'night']
 const SELECTORS = { light: ':root', dark: "[data-theme='dark']", night: "[data-theme='night']" }
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
-function read(file) {
-  const tokens = JSON.parse(readFileSync(path.join(root, file), 'utf8'))
+const text = (file) => readFileSync(path.join(root, file), 'utf8')
+
+function tokensIn(file) {
+  const tokens = JSON.parse(text(file))
   for (const [name, color] of Object.entries(tokens.colors))
     for (const look of LOOKS)
       if (!/^#[0-9a-f]{6}$/.test(color[look] ?? ''))
@@ -81,29 +84,75 @@ ${Object.entries(radius)
 `
 }
 
+/** Every row that starts with a link to an add-on, as its package name and the name we gave it. */
+function namesIn(file) {
+  const names = [...text(file).matchAll(/^\| \[([^\]]+)\]\([^)]*\) \| (.+?) \| .+ \|$/gm)].map((row) => [
+    row[1],
+    row[2]
+  ])
+  if (!names.length) throw new Error(`${file} names no add-ons`)
+  // Swift stops the app over a key that is there twice.
+  const twice = names.find(([id], i) => names.findIndex(([other]) => other === id) < i)
+  if (twice) throw new Error(`${file} lists ${twice[0]} twice`)
+  return names
+}
+
+const generatedNames = 'Generated from src/addons/starter-set.md by scripts/tokens.mjs. Change it there.'
+const quoted = (name) => JSON.stringify(name).replaceAll('$', '\\$')
+
+const swiftNames = (names) => `// ${generatedNames}
+
+/// What we call the apps people are most likely to have, by package name.
+let appNames: [String: String] = [
+${names.map(([id, name]) => `    ${JSON.stringify(id)}: ${JSON.stringify(name)}`).join(',\n')}
+]
+`
+
+const kotlinNames = (names) => `// ${generatedNames}
+package io.openwaters.signalk.core
+
+/** What we call the apps people are most likely to have, by package name. */
+internal val appNames = mapOf(
+${names.map(([id, name]) => `    ${quoted(id)} to ${quoted(name)},`).join('\n')}
+)
+`
+
 // Each app reads the copy from the web commit it matches, so a new color here doesn't change it until it catches up.
 const outputs = [
-  { from: 'design/tokens.json', to: 'src/styles/tokens.css', write: css },
-  { from: 'ios/contract/tokens.json', to: 'ios/Core/Sources/SignalKCore/Tokens.swift', write: swift },
+  { from: 'design/tokens.json', to: 'src/styles/tokens.css', read: tokensIn, write: css },
+  { from: 'ios/contract/tokens.json', to: 'ios/Core/Sources/SignalKCore/Tokens.swift', read: tokensIn, write: swift },
+  {
+    from: 'ios/contract/starter-set.md',
+    to: 'ios/Core/Sources/SignalKCore/AppNames.swift',
+    read: namesIn,
+    write: swiftNames
+  },
   {
     from: 'android/contract/tokens.json',
     to: 'android/core/src/main/kotlin/io/openwaters/signalk/core/Tokens.kt',
+    read: tokensIn,
     write: kotlin
+  },
+  {
+    from: 'android/contract/starter-set.md',
+    to: 'android/core/src/main/kotlin/io/openwaters/signalk/core/AppNames.kt',
+    read: namesIn,
+    write: kotlinNames
   }
 ]
 
 let isStale = false
-for (const { from, to, write } of outputs) {
+for (const { from, to, read, write } of outputs) {
   if (!existsSync(path.join(root, from))) continue
   const target = path.join(root, to)
-  const text = write(read(from))
-  if (existsSync(target) && readFileSync(target, 'utf8') === text) continue
+  const made = write(read(from))
+  if (existsSync(target) && readFileSync(target, 'utf8') === made) continue
   if (process.argv.includes('--check')) {
     console.error(`${to} doesn't match ${from}. Run npm run tokens.`)
     isStale = true
   } else {
     mkdirSync(path.dirname(target), { recursive: true })
-    writeFileSync(target, text)
+    writeFileSync(target, made)
     console.log(`Wrote ${to}`)
   }
 }

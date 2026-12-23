@@ -9,7 +9,9 @@ import Testing
         "units": ["convert", "format", "duration"],
         "look": ["lookFor", "readConditions"],
         "data": ["flatten", "applyDelta", "names", "values", "matches", "ago", "levels", "trails"],
-        "notifications": ["read", "apply", "order", "names"]
+        "notifications": ["read", "apply", "order", "names"],
+        "home": ["apps", "shown"],
+        "servers": ["addresses", "access"]
     ]
 
     @Test func everyListIsChecked() throws {
@@ -72,7 +74,7 @@ import Testing
     private func json(_ reading: Reading) -> KeyValuePairs<String, JSON?> {
         [
             "value": reading.value, "timestamp": JSON(reading.timestamp), "heardAt": reading.heardAt.map(JSON.number),
-            "timedOut": .bool(reading.isTimedOut)
+            "timedOut": .bool(reading.isTimedOut), "lastTimestamp": JSON(reading.lastTimestamp)
         ]
     }
 
@@ -190,5 +192,49 @@ import Testing
         #expect(notification.subject == c.string("subject"))
         #expect(notification.subjectName == c.string("subjectName"))
         #expect(notification.title == c.string("title"))
+    }
+}
+
+@Suite struct HomeContract {
+    @Test(arguments: Case.all("home", "apps")) func apps(_ c: Case) {
+        let apps = WebApp.all(c["webapps"]!).map {
+            object(["id": JSON($0.id), "name": JSON($0.name), "icon": JSON($0.icon), "open": JSON($0.open)])
+        }
+        #expect(JSON.array(apps) == c.expected)
+    }
+
+    @Test(arguments: Case.all("home", "shown")) func shown(_ c: Case) {
+        let apps = WebApp.all(.array(c.paths("installed").map { object(["name": .string($0)]) }))
+        #expect(WebApp.shown(apps, own: c["own"], boat: c["boat"]).map(\.id) == c.paths("expected"))
+    }
+}
+
+@Suite struct ServersContract {
+    @Test(arguments: Case.all("servers", "addresses")) func addresses(_ c: Case) {
+        let expected: Address =
+            switch c.expected {
+            case .string("invalid"): .invalid
+            case .string("insecure"): .insecure
+            default: .tries(c.paths("expected"))
+            }
+        #expect(Address(c.string("text")) == expected)
+    }
+
+    @Test(arguments: Case.all("servers", "access")) func access(_ c: Case) {
+        let access = Access(c["login"]!)
+        let actual = object([
+            "canRead": .bool(access.canRead), "canWrite": .bool(access.canWrite), "isAdmin": .bool(access.isAdmin),
+            "canSignIn": .bool(access.canSignIn), "canAsk": .bool(access.canAsk), "name": JSON(access.name)
+        ])
+        #expect(actual == c.expected)
+    }
+
+    /// A proxy's own page says nothing about a sign-in.
+    @Test func tellsAnAnswerFromSomethingElse() throws {
+        #expect(Access.isAnswer(object(["status": "notLoggedIn"])))
+        for text in ["null", #""<html>""#, "{}", #"{"error":"down"}"#, #"{"status":502}"#] {
+            let answer = try JSON.parse(Data(text.utf8))
+            #expect(!Access.isAnswer(answer))
+        }
     }
 }

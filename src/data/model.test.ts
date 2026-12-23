@@ -11,10 +11,12 @@ import {
   levelName,
   levelOf,
   matches,
+  timeoutText,
   trailTo,
   type Delta,
   type Item,
-  type Meta
+  type Meta,
+  type Reading
 } from './model'
 
 interface Step {
@@ -23,9 +25,17 @@ interface Step {
   newestWins?: boolean
   meta?: Record<string, Meta>
 }
+/** JSON has no undefined, so the cases give a missing time as null. */
+const withTimes = <T extends Reading>(reading: T) => ({
+  ...reading,
+  heardAt: reading.heardAt ?? null,
+  lastTimestamp: reading.lastTimestamp ?? null
+})
 /** Matches the fields given, and the sources exactly: toMatchObject passes over any extra ones. */
 function expectItem(item: Item | undefined, expected: object) {
-  expect(item).toMatchObject(expected)
+  expect(item).toBeDefined()
+  const values = Object.fromEntries(Object.entries(item!.values).map(([source, r]) => [source, withTimes(r)]))
+  expect({ ...withTimes(item!), values }).toMatchObject(expected)
   if ('values' in expected) expect(Object.keys(item!.values).sort()).toEqual(Object.keys(expected.values!).sort())
 }
 const itemsAt = (paths: string[]): Item[] => paths.map((path) => ({ path, value: 1, values: {} }))
@@ -53,6 +63,14 @@ describe('applyDelta', () => {
     expect(heardAt({ timestamp: '1970-01-01T00:00:01Z' })).toBe(1000)
     expect(heardAt({ timestamp: '1970-01-01T00:00:01Z', heardAt: 5000 })).toBe(5000)
     expect(heardAt({})).toBeUndefined()
+    // The server's own time for a timeout is when it gave up.
+    const timedOut = { timestamp: '1970-01-01T00:00:09Z', timedOut: true }
+    expect(heardAt({ ...timedOut, lastTimestamp: '1970-01-01T00:00:01Z' })).toBe(1000)
+    expect(heardAt(timedOut)).toBeUndefined()
+    expect(timeoutText({ ...timedOut, lastTimestamp: '1970-01-01T00:00:01Z' }, 61_000)).toBe(
+      'Timed out · last heard 1 min ago'
+    )
+    expect(timeoutText(timedOut)).toBe('Timed out')
   })
 })
 

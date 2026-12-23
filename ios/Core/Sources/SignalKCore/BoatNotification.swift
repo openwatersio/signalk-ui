@@ -4,6 +4,8 @@ import Foundation
 public enum UrgentLevel: String, Sendable, CaseIterable, Comparable {
     case alert, warn, alarm, emergency
 
+    public var name: String { self == .warn ? "Warning" : rawValue.capitalized }
+
     public static func < (a: UrgentLevel, b: UrgentLevel) -> Bool {
         allCases.firstIndex(of: a)! < allCases.firstIndex(of: b)!
     }
@@ -92,6 +94,16 @@ public struct BoatNotification: Sendable, Equatable, Identifiable {
     }
 
     fileprivate var raised: Date { (createdAt ?? timestamp).flatMap(date) ?? .distantPast }
+
+    /// Its level and where it stands: "Warning · 2 min ago", "Alarm · silenced", "Warning · acknowledged 5 min ago".
+    public func standing(now: Date) -> String {
+        func ago(_ text: String?) -> String? {
+            text.flatMap(date).map { BoatData.ago(seconds: now.timeIntervalSince($0)) }
+        }
+        if isAcknowledged { return "\(level.name) · acknowledged" + (ago(acknowledgedAt).map { " \($0)" } ?? "") }
+        if isSilenced { return "\(level.name) · silenced" }
+        return [level.name, ago(createdAt ?? timestamp)].compactMap(\.self).joined(separator: " · ")
+    }
 }
 
 /// Reads a time the server sent, with or without fractions of a second.

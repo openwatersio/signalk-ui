@@ -8,13 +8,13 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 
 | Address | Page | State |
 | --- | --- | --- |
-| `/` | Home | Behind |
-| `apps/:id` | An open web app | Behind |
-| `data` | Data | Behind |
-| `data/*` | A level, value or other vessel | Behind |
+| `/` | Home | Behind. Opens apps and finds any of them, and can't add, remove or move them. No readings and no photo |
+| `apps/:id` | An open web app | Behind. Apps open full screen and signed in. A download goes nowhere |
+| `data` | Data | Behind. One level at a time, with no search and no other vessels |
+| `data/*` | A level, value or other vessel | Behind. Shows levels and values, and can't change anything. Sources go by their raw names |
 | `preferences` | Preferences | Behind |
-| `notifications` | Notifications | Behind |
-| `sign-in` | Signing in | Behind |
+| `notifications` | Notifications | Behind. Lists what is active, and can't silence, acknowledge or filter it |
+| `sign-in` | Signing in | Different on purpose. A sheet over the boat's page, and a device can ask for access too. Single sign-on ends in a browser the app can't read, so the app says to ask for access instead |
 
 ## Settings
 
@@ -68,5 +68,10 @@ Built last, after the web's own redesign.
 | --- | --- |
 | Light, Dark and Night, chosen for the device | Done |
 | Automatic follows the device | Done |
-| Automatic follows the boat | Behind. The rule is done, and needs a connection |
+| Automatic follows the boat | Done |
+| A connection that comes back by itself, and says when it is gone | Done |
+| Several boats, each with its own sign-in | Different on purpose. A browser has one boat at each address |
+| A sign-in goes only to the addresses where someone signed in, and only once the boat there has been checked | Different on purpose. A browser sends it to whatever answers at the address |
+| Finding boats on the network | Different on purpose. A browser can't look for them |
+| Alarms while the app is closed | Behind. They arrive for about half a minute after the app leaves the screen. More needs Local Push, which Apple has to allow |
 | Nothing bright at Night | Behind. The system draws the clock and battery in white, and an app can only hide them |
