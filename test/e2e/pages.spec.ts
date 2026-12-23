@@ -81,6 +81,8 @@ test('turns pages by tab, key and swipe, and the address follows', async ({ page
   await page.goto('./')
   await expect(tile(page, 'Freeboard-SK')).toBeVisible()
   await expect(dots(page).getByRole('button')).toHaveText(['Home', 'Sailing'])
+  // The first page has a house until it is given another icon.
+  await expect(dots(page).getByRole('button', { name: 'Home' }).locator('svg')).toHaveCount(1)
   await expect(dots(page).getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
 
   await dots(page).getByRole('button', { name: 'Sailing' }).click()

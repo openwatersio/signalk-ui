@@ -75,13 +75,16 @@ const ICON_NAMES: Record<string, string> = {
   star: 'Star'
 }
 
-/** The name of the icon saved with a page, if it is one this version has. */
-const iconOf = (page?: LayoutPage) =>
-  typeof page?.icon === 'string' && Object.hasOwn(PAGE_ICONS, page.icon) ? page.icon : undefined
+/**
+ * The name of the icon saved with a page, if it is one this version has. The first page is Home until it is made
+ * something else, so it has a house until it is given another.
+ */
+const iconOf = (page?: LayoutPage, index?: number) =>
+  typeof page?.icon === 'string' && Object.hasOwn(PAGE_ICONS, page.icon) ? page.icon : index === 0 ? 'home' : undefined
 
-/** A page's icon, or nothing for a page without one. */
-export function PageIcon({ page, className }: { page?: LayoutPage; className?: string }) {
-  const Icon = PAGE_ICONS[iconOf(page) ?? '']
+/** A page's icon, or nothing for a page without one. `index` is its place among the pages, where it has one. */
+export function PageIcon({ page, index, className }: { page?: LayoutPage; index?: number; className?: string }) {
+  const Icon = PAGE_ICONS[iconOf(page, index) ?? '']
   return Icon ? <Icon aria-hidden className={className} /> : null
 }
 
@@ -331,7 +334,7 @@ function PageTab({ id, page, index, isCurrent, isNaming, canMove, onChange, onDo
       className={cn(TAB, isDragging && 'z-10 opacity-80', canMove && 'touch-manipulation')}
       {...listeners}
     >
-      <PageIcon page={page} className="-ml-0.5 size-4 flex-none opacity-80" />
+      <PageIcon page={page} index={index} className="-ml-0.5 size-4 flex-none opacity-80" />
       {pageName(page, index)}
       {onChange && isCurrent && <Pencil aria-hidden className="size-3.5 opacity-60" />}
     </button>
@@ -450,7 +453,7 @@ export function PageField({ page, index, onChange, isSmall, onDone }: PageFieldP
   // What is typed is kept as typed. The page's saved name is trimmed, and would take a space away as it is typed.
   const [name, setName] = useState(typeof page.name === 'string' ? page.name : '')
   const [isChoosing, setIsChoosing] = useState(false)
-  const icon = iconOf(page)
+  const icon = iconOf(page, index)
   return (
     <div
       data-glass
@@ -471,7 +474,7 @@ export function PageField({ page, index, onChange, isSmall, onDone }: PageFieldP
           )}
         >
           {icon ? (
-            <PageIcon page={page} className={isSmall ? 'size-4' : 'size-7'} />
+            <PageIcon page={page} index={index} className={isSmall ? 'size-4' : 'size-7'} />
           ) : (
             <SmilePlus className={cn('opacity-70', isSmall ? 'size-4' : 'size-7')} />
           )}
