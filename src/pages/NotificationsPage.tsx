@@ -2,10 +2,12 @@ import { Fragment } from 'react'
 import { cn } from 'cn'
 import { ChevronRight } from 'lucide-react'
 import { Link } from 'react-router'
-import { Card } from '@/components/Card'
-import { Message } from '@/components/Message'
+import { Card, Row } from '@/components/Card'
+import { Loading, Message } from '@/components/Message'
 import { Page, Section } from '@/components/Page'
+import { Button } from '@/components/ui/button'
 import { useNow } from '@/data/useBoatData'
+import { AccessRequestRow, useAccessRequests } from '@/notifications/AccessRequest'
 import { useHousekeeping } from '@/notifications/housekeeping'
 import { subjectOf, titleOf, type BoatNotification } from '@/notifications/model'
 import { Answers, LevelIcon, standing } from '@/notifications/parts'
@@ -19,29 +21,39 @@ export function NotificationsPage() {
 }
 
 function ForAdmins() {
-  return <Notifications housekeeping={useHousekeeping()} />
+  return <Notifications access={useAccessRequests()} housekeeping={useHousekeeping()} />
 }
 
-const NONE: ReturnType<typeof useHousekeeping> = []
+interface NotificationsProps {
+  /** What only admins see. */
+  access?: ReturnType<typeof useAccessRequests>
+  housekeeping?: ReturnType<typeof useHousekeeping>
+}
 
-function Notifications({ housekeeping = NONE }: { housekeeping?: ReturnType<typeof useHousekeeping> }) {
+const NO_ACCESS: ReturnType<typeof useAccessRequests> = { requests: [], isLoading: false, failed: undefined }
+
+function Notifications({ access: { requests, isLoading, failed } = NO_ACCESS, housekeeping = [] }: NotificationsProps) {
   const boat = useBoatNotifications()
   const isConnected = useConnectionState() === 'open'
   const now = useNow()
-  const hasBoth = boat.length > 0 && housekeeping.length > 0
+  const hasAccess = requests.length > 0 || !!failed
+  const hasSeveral = [boat.length > 0, hasAccess, housekeeping.length > 0].filter(Boolean).length > 1
   return (
     <Page title="Notifications">
       {!boat.length &&
+        !hasAccess &&
         !housekeeping.length &&
         // Without Signal K there is no telling, so it doesn't say that all is well.
-        (isConnected ? (
+        (isConnected && isLoading ? (
+          <Loading />
+        ) : isConnected ? (
           <Message title="Nothing needs your attention">Notifications show up here when something does.</Message>
         ) : (
           <Message title="Waiting for Signal K">Notifications show up here once it answers.</Message>
         ))}
       <div className="space-y-8">
         {boat.length > 0 && (
-          <Section title={hasBoth ? 'Boat' : undefined}>
+          <Section title={hasSeveral ? 'Boat' : undefined}>
             <Card role="list" className="divide-y">
               {boat.map((notification) => (
                 <BoatRow key={notification.key} notification={notification} now={now} />
@@ -49,8 +61,28 @@ function Notifications({ housekeeping = NONE }: { housekeeping?: ReturnType<type
             </Card>
           </Section>
         )}
+        {hasAccess && (
+          <Section title={hasSeveral ? 'Access requests' : undefined}>
+            <Card className="divide-y">
+              {failed && (
+                <Row
+                  title="Couldn’t load access requests"
+                  line={failed.why}
+                  end={
+                    <Button size="sm" variant="secondary" onClick={() => void failed.retry()}>
+                      Try again
+                    </Button>
+                  }
+                />
+              )}
+              {requests.map((request) => (
+                <AccessRequestRow key={request.requestId} request={request} />
+              ))}
+            </Card>
+          </Section>
+        )}
         {housekeeping.length > 0 && (
-          <Section title={hasBoth ? 'Signal K' : undefined}>
+          <Section title={hasSeveral ? 'Signal K' : undefined}>
             <Card>
               {housekeeping.map(({ id, content }) => (
                 <Fragment key={id}>{content}</Fragment>

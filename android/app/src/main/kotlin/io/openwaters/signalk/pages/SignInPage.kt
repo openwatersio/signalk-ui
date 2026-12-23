@@ -52,7 +52,7 @@ import kotlinx.coroutines.launch
 import java.io.IOException
 
 /**
- * Signing in to a boat, or asking to be let in.
+ * Signing in to a boat, or asking for access.
  *
  * @param onBack leaves without signing in. Null while the boat shows nothing until then.
  */
@@ -124,7 +124,7 @@ private fun SignInForm(session: Session, onBack: (() -> Unit)?, modifier: Modifi
         )
         Button(signIn, Modifier.fillMaxWidth(), enabled = canSend) { Text("Sign in") }
         val refusal = when (state.refusal) {
-            Refusal.TURNED_DOWN -> "The request was turned down."
+            Refusal.DENIED -> "The request was denied."
             Refusal.LOST -> "Signal K restarted and lost the request. Ask again."
             null -> null
         }

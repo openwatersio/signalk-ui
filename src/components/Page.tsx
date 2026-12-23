@@ -23,6 +23,8 @@ interface PageProps {
   isBusy?: boolean
   /** Fills the screen without scrolling, for children that scroll on their own. */
   fill?: boolean
+  /** Uses the whole width, for grids and columns. Without it, a wide screen gets wider margins around the rows. */
+  wide?: boolean
   children: ReactNode
 }
 
@@ -31,7 +33,19 @@ interface PageProps {
  * the page is busy. The large title scrolls away with the page, and then the bar shows a small one. Children can use
  * container queries such as `@3xl:`.
  */
-export function Page({ title, heading, aside, back, backGoesUp, actions, menu, isBusy, fill, children }: PageProps) {
+export function Page({
+  title,
+  heading,
+  aside,
+  back,
+  backGoesUp,
+  actions,
+  menu,
+  isBusy,
+  fill,
+  wide,
+  children
+}: PageProps) {
   const bar = useRef<HTMLDivElement>(null)
   const large = useRef<HTMLDivElement>(null)
   const isScrolledAway = useIsUnder(bar, large, title)
@@ -57,16 +71,18 @@ export function Page({ title, heading, aside, back, backGoesUp, actions, menu, i
           {!isBusy && <MoreMenu>{menu}</MoreMenu>}
         </div>
       </div>
-      <div ref={large} className="flex items-center gap-3 pt-4 pb-4">
-        {heading ??
-          (title && (
-            <h1 className="min-w-0 flex-1 px-1 text-[26px] leading-tight font-bold tracking-tight break-words @2xl:text-3xl">
-              {title}
-            </h1>
-          ))}
-        {aside}
+      <div className={fill || wide ? 'contents' : '@3xl:px-[8cqw]'}>
+        <div ref={large} className="flex items-center gap-3 pt-4 pb-4">
+          {heading ??
+            (title && (
+              <h1 className="min-w-0 flex-1 px-1 text-[26px] leading-tight font-bold tracking-tight break-words @2xl:text-3xl">
+                {title}
+              </h1>
+            ))}
+          {aside}
+        </div>
+        {fill ? <div className="min-h-0 flex-1">{children}</div> : children}
       </div>
-      {fill ? <div className="min-h-0 flex-1">{children}</div> : children}
     </div>
   )
 }

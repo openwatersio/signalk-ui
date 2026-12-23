@@ -12,6 +12,7 @@ export function UpdatesPage() {
   const needsRestart = useNeedsRestart()
   return (
     <Page
+      wide
       title="Updates"
       back="/addons"
       menu={<CheckForUpdates />}

@@ -22,7 +22,7 @@ export function AddPage() {
   const search = useMemo(() => createSearch(all, rank), [all, rank])
   const setQuery = (q: string) => setParams(q ? { q } : {}, { replace: true })
   return (
-    <Page title="Add an add-on" back="/addons">
+    <Page wide title="Add an add-on" back="/addons">
       <SearchField label="Search all add-ons" value={query} onChange={setQuery} />
       <CatalogState catalog={catalog}>
         {query.trim() ? (
@@ -111,7 +111,7 @@ export function CategoryPage() {
   const search = useMemo(() => createSearch(inCategory(index), rank, index), [inCategory, index, rank])
   const found = search(query)
   return (
-    <Page title={name} back="/addons/add">
+    <Page wide title={name} back="/addons/add">
       <SearchField
         label={`Search ${name}`}
         value={query}
@@ -139,7 +139,7 @@ export function CategoryPage() {
 export function AllPage() {
   const { all, catalog } = useCatalog()
   return (
-    <Page title="All add-ons" back="/addons/add">
+    <Page wide title="All add-ons" back="/addons/add">
       <CatalogState catalog={catalog}>
         <AddonList addons={all} />
       </CatalogState>
