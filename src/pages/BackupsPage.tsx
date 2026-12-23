@@ -40,7 +40,7 @@ export function BackupsPage() {
         <Card>
           <Row
             title="Include add-ons"
-            line="Much larger, but saves installing them again"
+            line="Larger, but saves reinstalling them"
             htmlFor="with-addons"
             end={<Switch id="with-addons" checked={withAddons} onCheckedChange={setWithAddons} />}
           />
