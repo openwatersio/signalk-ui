@@ -9,7 +9,10 @@ const vessel = (context: string): Vessel => ({ context, kind: 'vessels', heardAt
 const item = (path: string, value: unknown, more: Partial<Item> = {}): Item => ({ path, value, values: {}, ...more })
 
 type Data = { items: Item[]; isCurrent: boolean; isPending?: boolean; error?: Error | null }
-const server = vi.hoisted(() => ({ data: {} as Record<string, Data>, vessels: {} as { data?: Vessel[] } }))
+const server = vi.hoisted(() => ({
+  data: {} as Record<string, Data>,
+  vessels: {} as { data?: Vessel[]; isCurrent?: boolean }
+}))
 vi.mock('./useBoatData', () => ({
   useBoatData: (context = 'vessels.self') => ({ isPending: false, error: null, ...server.data[context] })
 }))
@@ -108,6 +111,10 @@ it('can’t pause until what is shown is current, which would lose what someone 
   const { result, rerender } = start()
   expect(result.current.canPause).toBe(false)
   own([item('depth', 9)])
+  server.vessels = { data: [vessel(OTHER)], isCurrent: false }
+  rerender({ context: SELF })
+  expect(result.current.canPause).toBe(false)
+  server.vessels = { data: [vessel(OTHER)] }
   rerender({ context: SELF })
   expect(result.current.canPause).toBe(true)
 })

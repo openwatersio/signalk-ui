@@ -68,7 +68,7 @@ export function usePausableData(context: string) {
     shown: useHeld(pause, context, shown),
     vessels: pause?.vessels ?? vessels.data,
     /** Whether what's shown is current, and so can be held. */
-    canPause: own.isCurrent && shown.isCurrent,
+    canPause: own.isCurrent && shown.isCurrent && vessels.isCurrent,
     /** When Data was paused, if it is. */
     pausedAt: pause?.at,
     /** When what's shown of this vessel is from, which is later for one opened while paused. */
