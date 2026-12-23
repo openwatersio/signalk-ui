@@ -62,9 +62,9 @@ export function readSaved(value: unknown): Saved {
   return saved
 }
 
-/** The pages to show: this person's, else the boat's, else every app. */
-export const pagesFor = (apps: App[], own: Saved = {}, boat: Saved = {}): LayoutPage[] =>
-  own.pages ?? boat.pages ?? defaultPages(apps)
+/** The pages to show: this person's, else the boat's, else a few widgets and every app. */
+export const pagesFor = (apps: App[], own: Saved = {}, boat: Saved = {}, starters: string[] = []): LayoutPage[] =>
+  own.pages ?? boat.pages ?? defaultPages(apps, starters)
 
 /** Something Home shows: an app that is installed, or a widget. */
 export type Shown = { item: LayoutItem; app: App } | { item: WidgetItem; app?: undefined }
@@ -165,6 +165,10 @@ export function movePage(pages: LayoutPage[], from: number, to: number): LayoutP
   next.splice(to, 0, moved!)
   return next
 }
+
+/** The pages with one of them replaced. */
+export const setPage = (pages: LayoutPage[], at: number, page: LayoutPage): LayoutPage[] =>
+  pages.map((each, index) => (index === at ? page : each))
 
 /**
  * A page with its name or icon changed. One changed to nothing goes back to what it had by default, and one that
