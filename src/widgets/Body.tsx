@@ -159,7 +159,11 @@ function label(part: Part, drawing: Drawing) {
   return (
     <span
       style={{ ...room(part), color: ROLE_COLORS[role] }}
-      className={cn('min-w-0 truncate text-xs leading-tight', part.align === 'center' && 'text-center')}
+      className={cn(
+        'min-w-0 truncate text-xs leading-tight',
+        part.align === 'center' && 'text-center',
+        part.align === 'end' && 'text-end'
+      )}
     >
       {textOf(part.text, drawing)}
     </span>

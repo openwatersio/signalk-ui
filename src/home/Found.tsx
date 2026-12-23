@@ -13,7 +13,7 @@ import { describe, SizeIcon, Widget } from '@/widgets/Widget'
 import { SIZE_NAMES } from '@/widgets/WidgetSettings'
 import { GRID, SPANS } from './grid'
 import type { LayoutPage, Size, WidgetItem } from './model'
-import { changesOf, foundAt, hideFound, resizeFound, sectionsOf, shiftFound, type Preset } from './presets'
+import { foundAt, hideFound, resizeFound, sectionsOf, shiftFound, type Preset } from './presets'
 
 interface FoundProps {
   preset: Preset
@@ -34,7 +34,8 @@ interface FoundProps {
  */
 export function Found({ preset, page, items, context, isEditing, isAlone, onChange, onOwn }: FoundProps) {
   const sections = sectionsOf(preset, items, page)
-  const hidden = changesOf(page).hidden.size
+  // Counted from what the boat has now. Something hidden that has since left the boat can't be shown again.
+  const hidden = sections.reduce((count, section) => count + section.hidden, 0)
   const isEmpty = !sections.some((section) => section.widgets.length)
   return (
     <>

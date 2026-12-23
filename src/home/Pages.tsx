@@ -187,6 +187,9 @@ interface PageTabsProps {
 const TAB =
   'flex h-9 flex-none items-center gap-1.5 rounded-full px-4 text-sm font-semibold whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current]:bg-foreground/15 aria-[current]:text-foreground'
 
+const TAB_BUTTON =
+  'flex size-9 flex-none items-center justify-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-35'
+
 /**
  * A tab for each page, with its icon and name, where there is room for them. While Home is edited a tab is dragged to move its
  * page, and the tab of the page that is showing is touched again to change its name and icon.
@@ -208,6 +211,19 @@ export function PageTabs({ pages, current, onGo, onAdd, onMove, onChange }: Page
       data-glass
       className="flex max-w-full [scrollbar-width:none] items-center gap-0.5 overflow-x-auto rounded-full bg-card p-1 shadow-card in-data-photo:bg-black/35"
     >
+      {/* A drag fails on a wet screen and can't be done from a keyboard, so the page that is showing also moves by arrow. */}
+      {onMove && pages.length > 1 && (
+        <button
+          type="button"
+          aria-label="Move page earlier"
+          title="Move page earlier"
+          disabled={current === 0}
+          onClick={() => onMove(current, current - 1)}
+          className={TAB_BUTTON}
+        >
+          <ArrowLeft className="size-4" strokeWidth={2.5} />
+        </button>
+      )}
       <DndContext
         sensors={sensors}
         collisionDetection={closestCenter}
@@ -240,14 +256,20 @@ export function PageTabs({ pages, current, onGo, onAdd, onMove, onChange }: Page
           ))}
         </SortableContext>
       </DndContext>
-      {onAdd && (
+      {onMove && pages.length > 1 && (
         <button
           type="button"
-          aria-label="Add page"
-          title="Add page"
-          onClick={onAdd}
-          className="flex size-9 flex-none items-center justify-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+          aria-label="Move page later"
+          title="Move page later"
+          disabled={current === pages.length - 1}
+          onClick={() => onMove(current, current + 1)}
+          className={TAB_BUTTON}
         >
+          <ArrowRight className="size-4" strokeWidth={2.5} />
+        </button>
+      )}
+      {onAdd && (
+        <button type="button" aria-label="Add page" title="Add page" onClick={onAdd} className={TAB_BUTTON}>
           <Plus className="size-4" strokeWidth={2.5} />
         </button>
       )}
@@ -303,7 +325,7 @@ function PageTab({ id, page, index, isCurrent, isNaming, canMove, onChange, onDo
       aria-current={isCurrent ? 'page' : undefined}
       title={onChange && isCurrent ? 'Change the name and icon' : undefined}
       onClick={onTouch}
-      className={cn(TAB, isDragging && 'z-10 opacity-80', canMove && 'touch-none')}
+      className={cn(TAB, isDragging && 'z-10 opacity-80', canMove && 'touch-manipulation')}
       {...listeners}
     >
       <PageIcon page={page} className="-ml-0.5 size-4 flex-none opacity-80" />
@@ -334,12 +356,18 @@ function scrollsAcross(from: EventTarget | null, box: HTMLElement) {
 /**
  * Turns the page when a finger swipes sideways across `box`, or a trackpad or wheel scrolls sideways over it. `turn`
  * gets 1 for the next page and -1 for the one before. With `isOff`, a swipe is left alone, as while editing, when a
- * moving finger is carrying something. A sideways scroll carries nothing, so it turns the page then too.
+ * moving finger is carrying something. A sideways scroll carries nothing, so it turns the page then too. With
+ * `isAlone` there is no page to turn to, and a sideways scroll is left to the browser, which goes back with it.
  */
-export function useSwipe(box: RefObject<HTMLElement | null>, turn: (by: 1 | -1) => void, isOff: boolean) {
-  const latest = useRef({ turn, isOff })
+export function useSwipe(
+  box: RefObject<HTMLElement | null>,
+  turn: (by: 1 | -1) => void,
+  isOff: boolean,
+  isAlone: boolean
+) {
+  const latest = useRef({ turn, isOff, isAlone })
   useEffect(() => {
-    latest.current = { turn, isOff }
+    latest.current = { turn, isOff, isAlone }
   })
   useEffect(() => {
     const element = box.current
@@ -350,7 +378,8 @@ export function useSwipe(box: RefObject<HTMLElement | null>, turn: (by: 1 | -1) 
       // A second finger makes it a pinch, which isn't a swipe.
       if (!touch || event.touches.length > 1) return void (start = undefined)
       const fromEdge = Math.min(touch.clientX, innerWidth - touch.clientX)
-      start = fromEdge < EDGE_PX ? undefined : { x: touch.clientX, y: touch.clientY, id: touch.identifier }
+      const isElsewhere = fromEdge < EDGE_PX || scrollsAcross(event.target, element)
+      start = isElsewhere ? undefined : { x: touch.clientX, y: touch.clientY, id: touch.identifier }
     }
     const onEnd = (event: TouchEvent) => {
       const touch = [...event.changedTouches].find((each) => each.identifier === start?.id)
@@ -370,7 +399,7 @@ export function useSwipe(box: RefObject<HTMLElement | null>, turn: (by: 1 | -1) 
     const onWheel = (event: WheelEvent) => {
       // With the control key it is a pinch, which zooms.
       if (event.ctrlKey || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return
-      if (scrollsAcross(event.target, element)) return
+      if (latest.current.isAlone || scrollsAcross(event.target, element)) return
       // Kept from the browser, which goes back and forward in history with it.
       event.preventDefault()
       clearTimeout(rest)

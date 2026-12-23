@@ -251,6 +251,21 @@ test('the plus beside the dots adds a page while editing', async ({ page }) => {
   await expect(dots(page).getByRole('button', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page')
 })
 
+test('the arrows beside the tabs move the page that is showing without a drag', async ({ page }) => {
+  await seed(TWO)
+  await page.goto('./#/?page=sail')
+  await edit(page)
+  await expect(dots(page).getByRole('button', { name: 'Move page later' })).toBeDisabled()
+  await dots(page).getByRole('button', { name: 'Move page earlier' }).click()
+  await expect(
+    dots(page)
+      .getByRole('button', { name: /Sailing|Home/ })
+      .first()
+  ).toHaveText('Sailing')
+  await expect(dots(page).getByRole('button', { name: 'Move page earlier' })).toBeDisabled()
+  await expect(tile(page, 'KIP')).toBeVisible()
+})
+
 test('moves a page earlier, and it keeps its address', async ({ page }) => {
   await seed(TWO)
   await page.goto('./#/?page=sail')
@@ -262,7 +277,11 @@ test('moves a page earlier, and it keeps its address', async ({ page }) => {
   await page.mouse.down()
   await page.mouse.move(to.x + to.width / 4, to.y + to.height / 2, { steps: 12 })
   await page.mouse.up()
-  await expect(dots(page).getByRole('button').first()).toHaveText('Sailing')
+  await expect(
+    dots(page)
+      .getByRole('button', { name: /Sailing|Home/ })
+      .first()
+  ).toHaveText('Sailing')
   // Letting go of a tab isn't a touch on it, which would start naming the page.
   await expect(page.getByRole('textbox', { name: 'Page name' })).toHaveCount(0)
   await expect(tile(page, 'KIP')).toBeVisible()

@@ -35,6 +35,8 @@ const done = async (page: Page) => {
   const saved = page.waitForResponse(
     (response) => response.request().method() === 'POST' && response.url().includes(`${HOME}/pages`)
   )
+  // A tile's menu that is still closing swallows the press on Done.
+  await expect(page.getByRole('menu')).toHaveCount(0)
   await page.getByRole('button', { name: 'Done' }).click()
   await page.getByRole('menuitem', { name: 'Save for me' }).click()
   expect((await saved).ok()).toBe(true)

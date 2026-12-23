@@ -73,7 +73,7 @@ export function HomePage() {
   const apps = useApps()
   const background = useShownBackground()
   const boat = useBoatName()
-  const { items } = useBoatData()
+  const { items, isPending: isReading } = useBoatData()
   // As one string, so the layout is worked out again only when what the boat reports of these changes.
   const starters = starterPaths(items.map((item) => item.path)).join(' ')
   const layout = useLayout(apps.data, starters)
@@ -121,7 +121,7 @@ export function HomePage() {
   const [isAddingPage, setIsAddingPage] = useState(false)
   const [removing, setRemoving] = useState(false)
   const box = useRef<HTMLDivElement>(null)
-  useSwipe(box, (by) => show(current + by), !!draft)
+  useSwipe(box, (by) => show(current + by), !!draft, pages.length < 2)
   // With room for them, the pages are tabs in the bar. Without, they are dots under the page.
   const isWide = useIsWide(box)
   // The keys are listened for once, and turn from whichever page is showing when one is pressed.
@@ -160,8 +160,9 @@ export function HomePage() {
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
   }, [isChanged, setting, isAddingPage, isFinding, removing])
-  // Editing what hasn't loaded would save an empty layout over the real one.
-  const isReady = !!apps.data && !layout.isPending && !layout.error && !layout.isUnsure
+  // Editing what hasn't loaded would save an empty layout over the real one. A Home nobody has arranged starts with
+  // widgets for what the boat reports, so it waits for the boat's data too.
+  const isReady = !!apps.data && !layout.isPending && !layout.error && !layout.isUnsure && !isReading
   const edit = () => {
     if (!isReady) return
     // Every page gets an id to be known by, so one keeps its address when the pages are moved around. Giving them
