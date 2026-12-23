@@ -176,7 +176,7 @@ Home has several pages, side by side, as a phone's home screen does. Moving betw
 ### Moving between pages
 
 - A swipe sideways moves to the next page, with a row of dots at the bottom showing how many there are and which is showing. A touch on a dot goes to its page. Home with one page has no dots.
-- With a mouse or keyboard, arrows at the sides of the page and the left and right arrow keys do the same.
+- With a mouse or keyboard, arrows at the sides of the page and the left and right arrow keys do the same, and so does scrolling sideways with a trackpad or wheel. One push across a trackpad turns one page, however long it coasts. Something on the page that scrolls sideways itself keeps the scroll.
 - Each page has a name and an icon, which show in its heading. The first page is headed by [the boat's name and readings](#the-header), whichever page that is.
 - The address holds the page, as `?page=` and the page's id, so a page can be bookmarked or set as what a helm display opens on. The first page has no id in its address. An address for a page that is gone shows the first.
 - Turning a page replaces the address, so Back leaves Home in one step however many pages were turned.
@@ -186,7 +186,7 @@ Home has several pages, side by side, as a phone's home screen does. Moving betw
 ### Arranging pages
 
 - While editing, Add offers "Page", and a plus beside the dots does the same. The new page goes after the last and is shown at once.
-- "This page" in the bar, while editing, has the page's name and icon, moving it earlier or later, and removing it. Removing a page that has things on it asks first, and an empty or ready-made one goes at once. The last page can't be removed.
+- While editing, touching a page's name at the top changes its name and icon. "This page" in the bar has the same, along with moving it earlier or later, and removing it. Removing a page that has things on it asks first, and an empty or ready-made one goes at once. The last page can't be removed.
 - An app or widget is carried to another page from its menu while editing: "Move to" and the page's name. It goes at the end of that page. A [ready-made page](#ready-made-pages) isn't offered, since it holds nothing put there by hand. Swiping is off while editing, when a moving finger is carrying something, and the dots still turn the page.
 - An app added from the launcher goes on the page that is showing. An app is on Home once, whichever page that is.
 - Pages are saved with the layout, in the same places and for the same people as in [Saving](#saving). An admin's "Save for everyone" gives the whole boat the same pages to start from.

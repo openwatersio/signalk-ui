@@ -82,6 +82,33 @@ test('offers the ready-made pages that have something to show, and adds one', as
   await expect(page).toHaveURL(/#\/data\/electrical\/batteries\/house\/capacity\/stateOfCharge$/)
 })
 
+test('renames a ready-made page that was just added', async ({ page }) => {
+  await page.goto('./')
+  await edit(page)
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Page' }).click()
+  await adding(page)
+    .getByRole('button', { name: /Sailing/ })
+    .click()
+  // The name itself is what is touched to change it.
+  await page.getByRole('heading', { name: 'Sailing' }).getByRole('button').click()
+  const sheet = page.getByRole('dialog', { name: 'Page settings' })
+  await sheet.getByLabel('Name').fill('Under way')
+  await sheet.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('heading', { name: 'Under way' })).toBeVisible()
+  await done(page)
+  expect((await stored()).pages.at(-1)).toMatchObject({ name: 'Under way', preset: 'sailing' })
+  // And again once it is saved, from a fresh load.
+  await page.reload()
+  await edit(page)
+  await thisPage(page, 'Name and icon')
+  await sheet.getByLabel('Name').fill('Sail')
+  await sheet.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('heading', { name: 'Sail', exact: true })).toBeVisible()
+  await done(page)
+  expect((await stored()).pages.at(-1)).toMatchObject({ name: 'Sail', preset: 'sailing' })
+})
+
 test('doesn’t offer a page with nothing to show, or one already on Home', async ({ page }) => {
   await seed([{ items: [FREEBOARD] }, { ...ELECTRICAL }])
   await report(page, { tanks: { fuel: { 0: { currentLevel: { value: 0.5, meta: { units: 'ratio' } } } } } })

@@ -33,6 +33,8 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 
 ## Moving around
 
+- **A thing is changed by touching the thing.** While something is being edited, its own name, picture or tile opens what changes it, and shows that it can be touched. A menu elsewhere can offer the same, and is never the only way in. A page is renamed from its name.
+- **Every way of moving a device has does the same thing.** Where a finger swipes, two fingers on a trackpad scroll, a wheel turns, and the arrow keys step. Someone who knows the gesture on one device finds it on the next.
 - **Every step has a way back.** A flow of several steps lets someone return to the step before without losing the rest, and close from any step.
 
 ## Surfaces

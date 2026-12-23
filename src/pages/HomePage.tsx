@@ -222,7 +222,13 @@ export function HomePage() {
       <Page
         // The first page is the boat's own. The others are known by their names.
         title={current === 0 ? (boat ?? 'Home') : name}
-        heading={current === 0 ? <Header /> : <PageHeading page={page} name={name} />}
+        heading={
+          current === 0 ? (
+            <Header />
+          ) : (
+            <PageHeading page={page} name={name} onRename={draft ? () => setNaming(true) : undefined} />
+          )
+        }
         isBusy={!!draft}
         actions={
           draft ? (
@@ -457,12 +463,29 @@ export function HomePage() {
   )
 }
 
-/** What a page after the first is headed by: its icon and its name. */
-function PageHeading({ page, name }: { page?: Pages; name: string }) {
-  return (
-    <h1 className="flex min-w-0 flex-1 items-center gap-2.5 px-1 text-[26px] leading-tight font-bold tracking-tight break-words @2xl:text-3xl">
+/** What a page after the first is headed by: its icon and its name. With `onRename`, touching it changes them. */
+function PageHeading({ page, name, onRename }: { page?: Pages; name: string; onRename?: () => void }) {
+  const title = (
+    <>
       <PageIcon page={page} className="size-7 flex-none text-muted-foreground" />
       {name}
+    </>
+  )
+  return (
+    <h1 className="min-w-0 flex-1 px-1 text-[26px] leading-tight font-bold tracking-tight break-words @2xl:text-3xl">
+      {onRename ? (
+        <button
+          type="button"
+          title="Change the name and icon"
+          onClick={onRename}
+          className="-mx-2 flex max-w-full items-center gap-2.5 rounded-lg px-2 py-0.5 text-left outline-none hover:bg-foreground/10 focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          {title}
+          <Pencil aria-hidden className="size-4 flex-none text-muted-foreground" />
+        </button>
+      ) : (
+        <span className="flex items-center gap-2.5">{title}</span>
+      )}
     </h1>
   )
 }

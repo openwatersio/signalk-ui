@@ -124,6 +124,31 @@ test('a swipe turns nothing while editing', async ({ page }) => {
   await expect(dots(page).getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
 })
 
+test('a sideways scroll turns one page, and scrolling up and down turns none', async ({ page }) => {
+  await seed([...TWO, { id: 'third', name: 'Third', items: [] }])
+  await page.goto('./')
+  await expect(dots(page)).toBeVisible()
+  const showing = (name: string) =>
+    expect(dots(page).getByRole('button', { name })).toHaveAttribute('aria-current', 'page')
+  await page.mouse.move(600, 400)
+  await page.mouse.wheel(0, 300)
+  await showing('Home')
+  // One push across a trackpad arrives as many small scrolls, and coasts on after the fingers lift. It is one turn.
+  for (let step = 0; step < 12; step++) await page.mouse.wheel(30, 2)
+  await showing('Sailing')
+  // Once it has come to rest, another turns the next.
+  await page.waitForTimeout(300)
+  for (let step = 0; step < 4; step++) await page.mouse.wheel(30, 0)
+  await showing('Third')
+  await page.waitForTimeout(300)
+  for (let step = 0; step < 4; step++) await page.mouse.wheel(-30, 0)
+  await showing('Sailing')
+  // A page's own name is what is touched to change it while editing.
+  await edit(page)
+  await page.getByRole('heading', { name: 'Sailing' }).getByRole('button').click()
+  await expect(page.getByRole('dialog', { name: 'Page settings' })).toBeVisible()
+})
+
 test('turning a page keeps the rest of the address and starts at the top', async ({ page }) => {
   await seed([{ items: [] }, { id: 'sail', name: 'Sailing', items: [KIP] }])
   await page.goto('./#/?sky=storm')

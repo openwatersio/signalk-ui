@@ -162,10 +162,23 @@ const SWIPE_PX = 56
 const SIDEWAYS = 1.8
 // A swipe from the very edge of a phone belongs to the browser, which goes back and forward with it.
 const EDGE_PX = 24
+// How far two fingers travel across a trackpad before the page turns, and how long the scroll must be still before
+// the next one counts. A trackpad keeps scrolling after the fingers lift, and that coasting is still the same turn.
+const SCROLL_PX = 48
+const SCROLL_REST_MS = 140
+
+/** Whether something between `from` and `box` scrolls sideways itself, and so is what a sideways scroll is for. */
+function scrollsAcross(from: EventTarget | null, box: HTMLElement) {
+  for (let each = from instanceof Element ? from : null; each && each !== box; each = each.parentElement) {
+    if (each.scrollWidth > each.clientWidth && /auto|scroll/.test(getComputedStyle(each).overflowX)) return true
+  }
+  return false
+}
 
 /**
- * Turns the page when a finger swipes sideways across `box`. `turn` gets 1 for the next page and -1 for the one
- * before. With `isOff`, a swipe is left alone, as while editing, when a moving finger is carrying something.
+ * Turns the page when a finger swipes sideways across `box`, or a trackpad or wheel scrolls sideways over it. `turn`
+ * gets 1 for the next page and -1 for the one before. With `isOff`, a swipe is left alone, as while editing, when a
+ * moving finger is carrying something. A sideways scroll carries nothing, so it turns the page then too.
  */
 export function useSwipe(box: RefObject<HTMLElement | null>, turn: (by: 1 | -1) => void, isOff: boolean) {
   const latest = useRef({ turn, isOff })
@@ -195,6 +208,28 @@ export function useSwipe(box: RefObject<HTMLElement | null>, turn: (by: 1 | -1) 
       latest.current.turn(across < 0 ? 1 : -1)
     }
     const onCancel = () => (start = undefined)
+    let across = 0
+    let isTurned = false
+    let rest: ReturnType<typeof setTimeout> | undefined
+    const onWheel = (event: WheelEvent) => {
+      // With the control key it is a pinch, which zooms.
+      if (event.ctrlKey || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return
+      if (scrollsAcross(event.target, element)) return
+      // Kept from the browser, which goes back and forward in history with it.
+      event.preventDefault()
+      clearTimeout(rest)
+      rest = setTimeout(() => {
+        across = 0
+        isTurned = false
+      }, SCROLL_REST_MS)
+      if (isTurned) return
+      across += event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? event.deltaX : event.deltaX * SCROLL_PX
+      if (Math.abs(across) < SCROLL_PX) return
+      isTurned = true
+      latest.current.turn(across > 0 ? 1 : -1)
+    }
+    // Not passive, so the scroll can be kept from the browser.
+    element.addEventListener('wheel', onWheel, { passive: false })
     element.addEventListener('touchstart', onStart, { passive: true })
     element.addEventListener('touchend', onEnd, { passive: true })
     element.addEventListener('touchcancel', onCancel, { passive: true })
@@ -202,6 +237,8 @@ export function useSwipe(box: RefObject<HTMLElement | null>, turn: (by: 1 | -1) 
       element.removeEventListener('touchstart', onStart)
       element.removeEventListener('touchend', onEnd)
       element.removeEventListener('touchcancel', onCancel)
+      element.removeEventListener('wheel', onWheel)
+      clearTimeout(rest)
     }
   }, [box])
 }
