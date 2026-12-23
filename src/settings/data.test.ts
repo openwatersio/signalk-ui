@@ -53,7 +53,8 @@ describe('prioritiesToServer', () => {
 
 describe('describeDefaultTimeout', () => {
   it.each([
-    [{ enforceDataTimeouts: true }, 'Times out after 60 s (default)'],
+    [{ enforceDataTimeouts: true }, 'Signal K’s default'],
+    [{ enforceDataTimeouts: true, defaultTimeout: 60 }, 'Times out after 60 s (default)'],
     [{ enforceDataTimeouts: true, defaultTimeout: 5 }, 'Times out after 5 s (default)'],
     [{ enforceDataTimeouts: true, defaultTimeout: 0 }, 'Never times out (default)'],
     [{ enforceDataTimeouts: true, useDefaultTimeouts: false }, 'Never times out (default)'],
