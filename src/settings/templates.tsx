@@ -22,8 +22,9 @@ import { Section } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Disclosure } from './Disclosure'
-import { FindContext } from './find'
+import { FindContext, SoughtContext } from './find'
 import { hasErrors, isGroup, itemName, mentions, summaryOf, titleOf } from './schema'
+import { useSought } from './useSought'
 
 /*
  * How a plugin's schema becomes a form.
@@ -48,6 +49,7 @@ const Description = ({ children }: { children?: ReactNode }) =>
 function ObjectFieldTemplate(props: ObjectFieldTemplateProps) {
   const { properties, fieldPathId, schema, uiSchema, registry, formData, errorSchema } = props
   const find = use(FindContext).trim()
+  const sought = use(SoughtContext)
   const isTop = fieldPathId.path.length === 0
   const value = (formData ?? {}) as Record<string, unknown>
 
@@ -89,7 +91,11 @@ function ObjectFieldTemplate(props: ObjectFieldTemplateProps) {
       title={titleOf(p.name, p.schema, p.uiSchema)}
       description={description(p)}
       summary={summaryOf(value[p.name])}
-      forceOpen={hasErrors(errorSchema?.[p.name]) || (isTop && !!find && shown.length <= 3)}
+      forceOpen={
+        hasErrors(errorSchema?.[p.name]) ||
+        (isTop && !!find && shown.length <= 3) ||
+        !!sought?.startsWith(`${fieldPathId.$id}_${p.name}_`)
+      }
     >
       {p.content}
     </Disclosure>
@@ -143,6 +149,7 @@ function FieldTemplate(props: FieldTemplateProps) {
     fieldPathId,
     registry
   } = props
+  const { className: marked, ...sought } = useSought(id, use(SoughtContext) === id)
   if (hidden) return <div hidden>{children}</div>
   if (isGroup(schema))
     return (
@@ -178,10 +185,12 @@ function FieldTemplate(props: FieldTemplateProps) {
   return (
     <WrapIfAdditional {...props}>
       <div
+        {...sought}
         className={cn(
           'flex min-h-14 gap-x-6 gap-y-2 px-4 py-2.5',
           isSwitch ? 'items-center' : 'flex-col justify-center',
-          !isSwitch && !isWide && '@xl:flex-row @xl:items-center'
+          !isSwitch && !isWide && '@xl:flex-row @xl:items-center',
+          marked
         )}
       >
         {displayLabel || isSwitch ? text : null}

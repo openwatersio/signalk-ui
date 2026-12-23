@@ -1,0 +1,27 @@
+# Signal K for Android
+
+The phone and tablet app, in Jetpack Compose and Material 3. The [plan](../docs/native/PLAN.md) says what gets built and when, and the [design system](../docs/native/design-system.md) says how the web UI's design becomes native.
+
+- `app/` is the app.
+- `server/` is a Kotlin module that finds, trusts, signs in to and listens to servers, with no Android in it.
+- `core/` is a Kotlin module with the rules the web UI and both apps share, and no Android in it.
+- `contract/` and `upstream.lock.json` are the shared tokens and cases from the web commit this app matches. `node scripts/native.mjs pin android <commit>` changes them; don't edit them by hand. After moving the pin, merge with a merge commit: a squash or rebase replaces the commit it names.
+- `parity.md` says how each page compares with the web UI.
+
+You need Java 21 and an Android SDK, with `ANDROID_HOME` set. From this folder:
+
+```bash
+./gradlew :app:installDebug
+```
+
+Try it against a Signal K server on your network, or on this computer at `10.0.2.2` from an emulator. Give the phone a second server to see how it keeps boats apart.
+
+To try alerts, turn on Account › Alerts on this phone, touch Send a test, and lock the phone. `adb shell dumpsys deviceidle force-idle` puts it to sleep the way a night on the table does, and `adb shell dumpsys deviceidle unforce` wakes it.
+
+The checks to run before a pull request:
+
+```bash
+./gradlew :core:test :server:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:bundleRelease
+```
+
+`app/src/main/assets/third-party-notices.txt` credits the software the app includes. Add to it with a new dependency.

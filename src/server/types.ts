@@ -67,6 +67,8 @@ export interface StoreEntry {
   npmUrl?: string | null
   requires?: string[]
   recommends?: string[]
+  isPlugin?: boolean
+  isWasm?: boolean
   isWebapp?: boolean
   isEmbeddableWebapp?: boolean
   installedVersion?: string
@@ -103,6 +105,42 @@ export interface StoreDetail {
   readme?: string
   screenshots?: string[]
   githubUrl?: string
+  /** The author's release notes. `synthesized` is only a list of version numbers. */
+  changelog?: string
+  changelogFormat?: 'markdown' | 'synthesized'
+  indicators?: {
+    checks?: Check[]
+    rawMetrics?: { stars?: number; downloadsPerWeek?: number; openIssues?: number; contributors?: number }
+  }
+  pluginCi?: TestRun
+  /** Both set when the server couldn't reach the catalog and answered from what it last saved, at `fetchedAt`. */
+  fromCache?: boolean
+  storeAvailable?: boolean
+  fetchedAt?: number
+}
+
+/** One automatic check of an add-on, by the plugin registry or by the server itself. */
+export interface Check {
+  id: string
+  status: 'ok' | 'warn' | 'fail'
+  title: string
+  subtitle: string
+  /** Nothing to judge by. `status` means nothing then. */
+  unknown?: boolean
+}
+
+/** The author's own tests of the published version, when they use the registry's shared workflow. */
+export type TestRun =
+  | { status: 'no-githead' | 'no-run' | 'no-plugin-ci' }
+  | { status: 'in-progress'; workflow_run_url: string }
+  | { status: 'ok'; commit_url: string; workflow_run_url: string; tested_at: string; jobs: TestJob[] }
+
+export interface TestJob {
+  platform: string
+  node: number
+  conclusion: 'success' | 'failure' | 'skipped' | 'cancelled' | 'in_progress' | null
+  server_version?: string
+  job_url?: string
 }
 
 export interface Status {

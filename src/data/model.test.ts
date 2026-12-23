@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import contract from '../../test/contract/data.json'
 import {
   ago,
   applyDelta,
@@ -10,199 +11,103 @@ import {
   levelName,
   levelOf,
   matches,
+  timeoutText,
   trailTo,
-  type Item
+  type Delta,
+  type Item,
+  type Meta,
+  type Reading
 } from './model'
 
-const tree = {
-  uuid: 'urn:mrn:signalk:uuid:x',
-  name: 'Wren',
-  navigation: {
-    speedOverGround: {
-      meta: { units: 'm/s', description: 'Speed over ground' },
-      value: 2,
-      $source: 'gps.GP',
-      timestamp: '2026-06-01T00:00:00Z',
-      values: {
-        'gps.GP': { value: 2, timestamp: '2026-06-01T00:00:00Z' },
-        'plotter.GP': { value: 2.1, timestamp: '2026-06-01T00:00:00Z' }
-      }
-    },
-    position: { value: { latitude: 52.5, longitude: -4.25 }, $source: 'gps.GP' }
-  },
-  environment: { depth: { belowTransducer: { value: 3.4, $source: 'sounder.II', meta: { units: 'm' } } } }
+interface Step {
+  now: number
+  delta: Delta
+  newestWins?: boolean
+  meta?: Record<string, Meta>
 }
+/** JSON has no undefined, so the cases give a missing time as null. */
+const withTimes = <T extends Reading>(reading: T) => ({
+  ...reading,
+  heardAt: reading.heardAt ?? null,
+  lastTimestamp: reading.lastTimestamp ?? null
+})
+/** Matches the fields given, and the sources exactly: toMatchObject passes over any extra ones. */
+function expectItem(item: Item | undefined, expected: object) {
+  expect(item).toBeDefined()
+  const values = Object.fromEntries(Object.entries(item!.values).map(([source, r]) => [source, withTimes(r)]))
+  expect({ ...withTimes(item!), values }).toMatchObject(expected)
+  if ('values' in expected) expect(Object.keys(item!.values).sort()).toEqual(Object.keys(expected.values!).sort())
+}
+const itemsAt = (paths: string[]): Item[] => paths.map((path) => ({ path, value: 1, values: {} }))
 
 describe('flatten', () => {
-  it('finds every piece of data, with its sources', () => {
-    const items = flatten(tree)
-    expect(items.map((i) => i.path)).toEqual([
-      'name',
-      'navigation.speedOverGround',
-      'navigation.position',
-      'environment.depth.belowTransducer'
-    ])
-    expect(Object.keys(items[1]!.values)).toEqual(['gps.GP', 'plotter.GP'])
-    expect(items[3]!.values).toEqual({ 'sounder.II': { value: 3.4, timestamp: undefined } })
+  it.each(contract.flatten)('$name', ({ tree, expected }) => {
+    const items = flatten(structuredClone(tree))
+    expect(items.map((i) => i.path)).toEqual(expected.map((i) => i.path))
+    expected.forEach((item, index) => expectItem(items[index], item))
   })
 })
 
 describe('applyDelta', () => {
-  const start = () => new Map(flatten(tree).map((i) => [i.path, i] as [string, Item]))
-
-  it('updates the value in use, and every source’s own reading', () => {
-    const items = start()
-    applyDelta(items, {
-      updates: [{ $source: 'plotter.GP', timestamp: 'T1', values: [{ path: 'navigation.speedOverGround', value: 9 }] }]
-    })
-    const sog = items.get('navigation.speedOverGround')!
-    expect(sog.value).toBe(2)
-    expect(sog.values['plotter.GP']).toMatchObject({ value: 9, timestamp: 'T1' })
-
-    applyDelta(items, {
-      updates: [{ $source: 'gps.GP', timestamp: 'T2', values: [{ path: 'navigation.speedOverGround', value: 3 }] }]
-    })
-    expect(items.get('navigation.speedOverGround')).toMatchObject({ value: 3, timestamp: 'T2' })
+  it.each(contract.applyDelta)('$name', ({ tree, steps, expected }) => {
+    const items = new Map(flatten(structuredClone(tree)).map((i) => [i.path, i] as [string, Item]))
+    for (const { now, delta, newestWins, meta } of steps as Step[])
+      expect(applyDelta(items, delta, now, { newestWins, meta: new Map(Object.entries(meta ?? {})) })).toBe(true)
+    for (const [path, item] of Object.entries(expected)) {
+      if (item === null) expect(items.has(path)).toBe(false)
+      else expectItem(items.get(path), item)
+    }
   })
 
-  it('remembers when each value arrived, whatever its own timestamp says', () => {
-    const items = start()
-    applyDelta(
-      items,
-      {
-        updates: [
-          { $source: 'gps.GP', timestamp: '2001-01-01T00:00:00Z', values: [{ path: 'navigation.position', value: {} }] }
-        ]
-      },
-      1000
+  it('says when a value was last heard from its own timestamp until one arrives', () => {
+    expect(heardAt({ timestamp: '1970-01-01T00:00:01Z' })).toBe(1000)
+    expect(heardAt({ timestamp: '1970-01-01T00:00:01Z', heardAt: 5000 })).toBe(5000)
+    expect(heardAt({})).toBeUndefined()
+    // The server's own time for a timeout is when it gave up.
+    const timedOut = { timestamp: '1970-01-01T00:00:09Z', timedOut: true }
+    expect(heardAt({ ...timedOut, lastTimestamp: '1970-01-01T00:00:01Z' })).toBe(1000)
+    expect(heardAt(timedOut)).toBeUndefined()
+    expect(timeoutText({ ...timedOut, lastTimestamp: '1970-01-01T00:00:01Z' }, 61_000)).toBe(
+      'Timed out · last heard 1 min ago'
     )
-    const position = items.get('navigation.position')!
-    expect(heardAt(position)).toBe(1000)
-    expect(heardAt(position.values['gps.GP']!)).toBe(1000)
-    expect(heardAt(items.get('environment.depth.belowTransducer')!)).toBeUndefined()
-  })
-
-  it('adds data it hasn’t seen, and names sources the older way', () => {
-    const items = start()
-    applyDelta(items, {
-      updates: [{ source: { label: 'n2k', src: '115' }, values: [{ path: 'tanks.fuel.0.currentLevel', value: 0.5 }] }]
-    })
-    expect(items.get('tanks.fuel.0.currentLevel')).toMatchObject({ value: 0.5, $source: 'n2k.115' })
+    expect(timeoutText(timedOut)).toBe('Timed out')
   })
 })
 
 describe('names and values', () => {
-  it('names a path in words below its group', () => {
-    expect(itemName({ path: 'environment.depth.belowTransducer' })).toBe('Depth › Below transducer')
-    expect(itemName({ path: 'x.y', meta: { displayName: 'Mine' } })).toBe('Mine')
+  it.each(contract.names)('names "$path"', ({ path, displayName, ...expected }) => {
+    const item = { path, meta: { displayName } }
+    expect({ itemName: itemName(item), leafName: leafName(item), levelName: levelName(path) }).toEqual(expected)
   })
 
-  it('shows positions in degrees and minutes', () => {
-    expect(formatValue({ latitude: 52.5, longitude: -4.25 })).toBe('52°30.000′ N  4°15.000′ W')
-    expect(formatValue(null)).toBe('—')
-    expect(formatValue(true)).toBe('Yes')
+  it.each(contract.values)('shows $name', ({ value, meta, expected }) => {
+    expect(formatValue(value, meta)).toBe(expected)
   })
 
-  it('searches names, paths and sources', () => {
-    const sog = flatten(tree)[1]!
-    expect(matches(sog, 'speed plotter')).toBe(true)
-    expect(matches(sog, 'navigation.speed')).toBe(true)
-    expect(matches(sog, 'depth')).toBe(false)
+  it.each(contract.matches)('searches for "$query"', ({ query, path, tree, expected }) => {
+    expect(
+      matches(
+        flatten(structuredClone(tree)).find((i) => i.path === path)!,
+        query
+      )
+    ).toBe(expected)
   })
 
-  it('says how long ago', () => {
+  it.each(contract.ago)('says $seconds seconds as "$expected"', ({ seconds, expected }) => {
     const now = Date.parse('2026-06-01T00:10:00Z')
-    expect(ago('2026-06-01T00:09:58Z', now)).toBe('just now')
-    expect(ago('2026-06-01T00:00:00Z', now)).toBe('10 min ago')
+    expect(ago(now - seconds * 1000, now)).toBe(expected)
+    expect(ago(new Date(now - seconds * 1000).toISOString(), now)).toBe(expected)
   })
 })
 
 describe('the tree', () => {
-  const at = (path: string): Item => ({ path, value: 1, values: {} })
-  const items = [
-    at('name'),
-    at('electrical.batteries.house.voltage'),
-    at('electrical.batteries.house.current'),
-    at('electrical.batteries.start.voltage'),
-    at('navigation.speedOverGround'),
-    at('navigation.position'),
-    at('notifications.mob'),
-    at('notifications.mob.extra')
-  ]
-
-  it('lists the values at a level and the levels below', () => {
-    const top = levelOf(items, '')
-    expect(top.values.map((i) => i.path)).toEqual(['name'])
-    expect(top.levels).toEqual(['navigation', 'electrical', 'notifications'])
-    const batteries = levelOf(items, 'electrical.batteries')
-    expect(batteries.values).toEqual([])
-    expect(batteries.levels).toEqual(['electrical.batteries.house', 'electrical.batteries.start'])
-    expect(levelOf(items, 'electrical.batteries.house').values.map(leafName)).toEqual(['Current', 'Voltage'])
+  it.each(contract.levels)('$name', ({ paths, path, expected }) => {
+    const { own, values, levels } = levelOf(itemsAt(paths), path)
+    expect({ own: own?.path, values: values.map((i) => i.path), levels }).toEqual({ own: undefined, ...expected })
   })
 
-  it('keeps a value that also has values below it at the top of its own level', () => {
-    const mob = levelOf(items, 'notifications.mob')
-    expect(mob.own?.path).toBe('notifications.mob')
-    expect(mob.values.map((i) => i.path)).toEqual(['notifications.mob.extra'])
-    expect(levelOf(items, 'notifications')).toMatchObject({
-      values: [],
-      levels: ['notifications.mob']
-    })
-  })
-
-  it('finds the levels down to a value', () => {
-    expect(trailTo(items, 'electrical.batteries.house.voltage')).toEqual({
-      levels: ['', 'electrical', 'electrical.batteries', 'electrical.batteries.house'],
-      value: 'electrical.batteries.house.voltage'
-    })
-    expect(trailTo(items, 'electrical.batteries')).toEqual({
-      levels: ['', 'electrical', 'electrical.batteries'],
-      value: undefined
-    })
-    expect(trailTo(items, 'notifications.mob').value).toBeUndefined()
-    expect(trailTo(items, 'navigation.nothingHere')).toEqual({
-      levels: ['', 'navigation'],
-      value: 'navigation.nothingHere'
-    })
-  })
-
-  it('names levels', () => {
-    expect(levelName('')).toBe('Data')
-    expect(levelName('propulsion')).toBe('Engines')
-    expect(levelName('electrical.batteries')).toBe('Batteries')
-  })
-})
-
-describe('timeouts', () => {
-  it('marks a value the server stopped hearing, without counting it as heard', () => {
-    const items = new Map<string, Item>()
-    applyDelta(
-      items,
-      { updates: [{ $source: 'gps', values: [{ path: 'navigation.speedOverGround', value: 3 }] }] },
-      1000
-    )
-    applyDelta(
-      items,
-      {
-        updates: [
-          { $source: 'gps', values: [{ path: 'navigation.speedOverGround', value: null, state: { timedOut: true } }] }
-        ]
-      },
-      9000
-    )
-    const item = items.get('navigation.speedOverGround')!
-    expect(item).toMatchObject({ value: null, timedOut: true, heardAt: 1000 })
-    expect(item.values.gps).toMatchObject({ timedOut: true, heardAt: 1000 })
-    applyDelta(
-      items,
-      { updates: [{ $source: 'gps', values: [{ path: 'navigation.speedOverGround', value: 4 }] }] },
-      9500
-    )
-    expect(items.get('navigation.speedOverGround')).toMatchObject({ value: 4, timedOut: false })
-  })
-
-  it('reads a timeout from the full tree', () => {
-    const [item] = flatten({ navigation: { speedOverGround: { value: null, state: { timedOut: true } } } })
-    expect(item!.timedOut).toBe(true)
+  it.each(contract.trails)('$name', ({ paths, path, expected }) => {
+    const { levels, value = null } = trailTo(itemsAt(paths), path)
+    expect({ levels, value }).toEqual(expected)
   })
 })

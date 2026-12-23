@@ -1,0 +1,240 @@
+import Foundation
+import Testing
+
+@testable import SignalKCore
+
+@Suite struct WholeContract {
+    /// The lists the suites below run. A new one fails here until something runs it.
+    private let checked: [String: Set<String>] = [
+        "units": ["convert", "format", "duration"],
+        "look": ["lookFor", "readConditions"],
+        "data": ["flatten", "applyDelta", "names", "values", "matches", "ago", "levels", "trails"],
+        "notifications": ["read", "apply", "order", "names"],
+        "home": ["apps", "shown"],
+        "servers": ["addresses", "access"]
+    ]
+
+    @Test func everyListIsChecked() throws {
+        let files = try FileManager.default.contentsOfDirectory(atPath: Case.folder.path)
+            .filter { $0.hasSuffix(".json") && $0 != "tokens.json" }.map { String($0.dropLast(5)) }
+        #expect(Set(files) == Set(checked.keys))
+        for file in files {
+            let lists = Case.contract(file).object!.keys.filter { $0 != "about" }
+            #expect(Set(lists) == checked[file], "\(file).json")
+        }
+    }
+
+    @Test(arguments: [1e19, 1e400, -Double.infinity, .nan]) func survivesAnyNumber(_ number: Double) {
+        let position = object(["latitude": .number(number), "longitude": .number(0)])
+        #expect(!BoatData.text(position).contains("°"))
+        #expect(Units.duration(number, "HMSMillis") == nil)
+        #expect(!Units.format(number, DisplayUnits(formula: "formatDurationHMS(value)")).isEmpty)
+        #expect(!BoatData.ago(seconds: number).isEmpty)
+    }
+}
+
+@Suite struct UnitsContract {
+    @Test(arguments: Case.all("units", "convert")) func convert(_ c: Case) throws {
+        let converted = Units.convert(c.number("value"), c.string("formula"))
+        guard let expected = c.expected.number else {
+            #expect(converted == nil)
+            return
+        }
+        #expect(abs(try #require(converted) - expected) <= c["within"]?.number ?? 0)
+    }
+
+    @Test(arguments: Case.all("units", "format")) func format(_ c: Case) {
+        let display = c["displayUnits"].map(DisplayUnits.init)
+        #expect(Units.format(c.number("value"), display, units: c["units"]?.string) == c.expected.string)
+    }
+
+    @Test(arguments: Case.all("units", "duration")) func duration(_ c: Case) {
+        #expect(Units.duration(c.number("seconds"), c.string("style")) == c.expected.string)
+    }
+}
+
+@Suite struct LookContract {
+    private func conditions(_ json: JSON?) -> Conditions {
+        Conditions(displayMode: json?["displayMode"], mode: json?["mode"], state: json?["state"])
+    }
+
+    @Test(arguments: Case.all("look", "lookFor")) func look(_ c: Case) {
+        let look = Look(conditions(c["conditions"]), devicePrefersDark: c["devicePrefersDark"]!.bool!)
+        #expect(look.rawValue == c.expected.string)
+    }
+
+    @Test(arguments: Case.all("look", "readConditions")) func readConditions(_ c: Case) {
+        var current = conditions(c["start"])
+        for delta in c["deltas"]!.array! { current.apply(Delta(delta)) }
+        #expect(current == conditions(c.expected))
+    }
+}
+
+@Suite struct DataContract {
+    private func json(_ reading: Reading) -> KeyValuePairs<String, JSON?> {
+        [
+            "value": reading.value, "timestamp": JSON(reading.timestamp), "heardAt": reading.heardAt.map(JSON.number),
+            "timedOut": .bool(reading.isTimedOut), "lastTimestamp": JSON(reading.lastTimestamp)
+        ]
+    }
+
+    private func json(_ item: Item) -> JSON {
+        var values = JSON.Object()
+        for (source, reading) in item.values { values[source] = object(json(reading)) }
+        let rest = object([
+            "path": .string(item.path), "$source": JSON(item.source), "meta": item.meta.map { .object($0.fields) },
+            "values": .object(values)
+        ])
+        return .object(object(json(item.reading)).object!.merging(rest.object!))
+    }
+
+    private func data(at paths: [String]) -> BoatData {
+        var data = BoatData()
+        for path in paths {
+            data.apply(Delta(object(["updates": .array([object(["values": .array([object(["path": .string(path), "value": .number(1)])])])])])), now: 0)
+        }
+        return data
+    }
+
+    @Test(arguments: Case.all("data", "flatten")) func flatten(_ c: Case) {
+        let items = BoatData.flatten(c["tree"]!)
+        let expected = c.expected.array!
+        #expect(items.map(\.path) == expected.map { $0["path"]!.string! })
+        for (item, expected) in zip(items, expected) { expectMatch(json(item), expected) }
+    }
+
+    @Test(arguments: Case.all("data", "applyDelta")) func applyDelta(_ c: Case) {
+        var data = BoatData(tree: c["tree"]!)
+        for step in c["steps"]!.array! {
+            let meta = (step["meta"]?.object?.entries ?? []).map { ($0.key, Meta($0.value.object!)) }
+            let changed = data.apply(
+                Delta(step["delta"]!), now: step["now"]!.number!, newestWins: step["newestWins"]?.bool ?? false,
+                meta: Dictionary(uniqueKeysWithValues: meta))
+            #expect(changed)
+        }
+        for (path, expected) in c.expected.object!.entries {
+            expectMatch(data.items[path].map(json) ?? .null, expected, path)
+        }
+    }
+
+    @Test(arguments: Case.all("data", "names")) func names(_ c: Case) {
+        let path = c.string("path")
+        let item = Item(path: path, value: .null, meta: Meta(c.json.object!))
+        #expect(item.name == c.string("itemName"))
+        #expect(item.leafName == c.string("leafName"))
+        #expect(BoatData.levelName(path) == c.string("levelName"))
+    }
+
+    @Test(arguments: Case.all("data", "values")) func values(_ c: Case) {
+        #expect(BoatData.text(c["value"]!, c["meta"]?.object.map(Meta.init)) == c.expected.string)
+    }
+
+    @Test(arguments: Case.all("data", "matches")) func matches(_ c: Case) throws {
+        let item = try #require(BoatData(tree: c["tree"]!).items[c.string("path")])
+        #expect(item.matches(c.string("query")) == c.expected.bool)
+    }
+
+    @Test(arguments: Case.all("data", "ago")) func ago(_ c: Case) {
+        #expect(BoatData.ago(seconds: c.number("seconds")) == c.expected.string)
+    }
+
+    @Test(arguments: Case.all("data", "levels")) func levels(_ c: Case) {
+        let level = data(at: c.paths("paths")).level(at: c.string("path"))
+        #expect(level.own?.path == c.expected["own"]?.string)
+        #expect(level.values.map(\.path) == c.expected["values"]!.array!.map { $0.string! })
+        #expect(level.levels == c.expected["levels"]!.array!.map { $0.string! })
+    }
+
+    @Test(arguments: Case.all("data", "trails")) func trails(_ c: Case) {
+        let trail = data(at: c.paths("paths")).trail(to: c.string("path"))
+        #expect(trail.levels == c.expected["levels"]!.array!.map { $0.string! })
+        #expect(trail.value == c.expected["value"]!.string)
+    }
+}
+
+@Suite struct NotificationsContract {
+    private func json(_ n: BoatNotification) -> JSON {
+        object([
+            "path": .string(n.path), "source": JSON(n.source), "id": JSON(n.serverID), "level": .string(n.level.rawValue),
+            "message": .string(n.message), "timestamp": JSON(n.timestamp), "createdAt": JSON(n.createdAt),
+            "hasSound": .bool(n.hasSound), "isSilenced": .bool(n.isSilenced), "isAcknowledged": .bool(n.isAcknowledged),
+            "acknowledgedAt": JSON(n.acknowledgedAt), "canSilence": .bool(n.canSilence),
+            "canAcknowledge": .bool(n.canAcknowledge)
+        ])
+    }
+
+    private func read(_ json: JSON) -> BoatNotification? {
+        BoatNotification(
+            path: json["path"]!.string!, value: json["value"]!, timestamp: json["timestamp"]?.string,
+            source: json["source"]?.string)
+    }
+
+    @Test(arguments: Case.all("notifications", "read")) func read(_ c: Case) {
+        expectMatch(read(c.json).map(json) ?? .null, c.expected)
+    }
+
+    @Test(arguments: Case.all("notifications", "apply")) func apply(_ c: Case) {
+        var notifications = BoatNotifications()
+        for delta in c["deltas"]!.array! { notifications.apply(Delta(delta)) }
+        let expected = c.expected.array!
+        #expect(notifications.ordered.count == expected.count)
+        for (notification, expected) in zip(notifications.ordered, expected) { expectMatch(json(notification), expected) }
+    }
+
+    @Test(arguments: Case.all("notifications", "order")) func order(_ c: Case) {
+        let ordered = BoatNotifications.inOrder(c["notifications"]!.array!.compactMap(read))
+        #expect(ordered.map(\.path) == c.paths("expected"))
+        #expect(ordered.first { !$0.isAcknowledged }?.path == c["mostUrgent"]!.string)
+    }
+
+    @Test(arguments: Case.all("notifications", "names")) func names(_ c: Case) throws {
+        let notification = try #require(read(c.json))
+        #expect(notification.subject == c.string("subject"))
+        #expect(notification.subjectName == c.string("subjectName"))
+        #expect(notification.title == c.string("title"))
+    }
+}
+
+@Suite struct HomeContract {
+    @Test(arguments: Case.all("home", "apps")) func apps(_ c: Case) {
+        let apps = WebApp.all(c["webapps"]!).map {
+            object(["id": JSON($0.id), "name": JSON($0.name), "icon": JSON($0.icon), "open": JSON($0.open)])
+        }
+        #expect(JSON.array(apps) == c.expected)
+    }
+
+    @Test(arguments: Case.all("home", "shown")) func shown(_ c: Case) {
+        let apps = WebApp.all(.array(c.paths("installed").map { object(["name": .string($0)]) }))
+        #expect(WebApp.shown(apps, own: c["own"], boat: c["boat"]).map(\.id) == c.paths("expected"))
+    }
+}
+
+@Suite struct ServersContract {
+    @Test(arguments: Case.all("servers", "addresses")) func addresses(_ c: Case) {
+        let expected: Address =
+            switch c.expected {
+            case .string("invalid"): .invalid
+            case .string("insecure"): .insecure
+            default: .tries(c.paths("expected"))
+            }
+        #expect(Address(c.string("text")) == expected)
+    }
+
+    @Test(arguments: Case.all("servers", "access")) func access(_ c: Case) {
+        let access = Access(c["login"]!)
+        let actual = object([
+            "canRead": .bool(access.canRead), "canWrite": .bool(access.canWrite), "isAdmin": .bool(access.isAdmin),
+            "canSignIn": .bool(access.canSignIn), "canAsk": .bool(access.canAsk), "name": JSON(access.name)
+        ])
+        #expect(actual == c.expected)
+    }
+
+    /// A proxy's own page says nothing about a sign-in.
+    @Test func tellsAnAnswerFromSomethingElse() throws {
+        #expect(Access.isAnswer(object(["status": "notLoggedIn"])))
+        for text in ["null", #""<html>""#, "{}", #"{"error":"down"}"#, #"{"status":502}"#] {
+            let answer = try JSON.parse(Data(text.utf8))
+            #expect(!Access.isAnswer(answer))
+        }
+    }
+}

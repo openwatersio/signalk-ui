@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { entry, plugin, store } from '@/test/samples'
-import { buildAddons, hasProblem, hasUpdate, nameFromPackage, shorten, withoutPrefix } from './model'
+import { buildAddons, hasProblem, hasUpdate, needsAttention, nameFromPackage, shorten, withoutPrefix } from './model'
 
 const only = (sources: Parameters<typeof buildAddons>[0]) => buildAddons(sources)[0]!
 
@@ -87,6 +87,32 @@ describe('buildAddons', () => {
     const e = only({ plugins: [plugin('a', { type: 'wasm', state: 'disabled' })] })
     expect(e.installed?.cantRun).toBe(true)
     expect(hasProblem(e)).toBe(true)
+    expect(needsAttention(e)).toBe(true)
+  })
+
+  it('counts an abandoned add-on as a problem, but not one to act on', () => {
+    const e = only({ store: store({ available: [entry('a', { deprecated: true })] }) })
+    expect(hasProblem(e)).toBe(true)
+    expect(needsAttention(e)).toBe(false)
+  })
+
+  it('says what kind of thing it is, from what is installed or what the catalog says', () => {
+    expect(only({ plugins: [plugin('a')] }).kind).toBe('plugin')
+    expect(only({ plugins: [plugin('a', { type: 'wasm' })] })).toMatchObject({ kind: 'plugin', isWasm: true })
+    expect(only({ plugins: [plugin('a')], webapps: [{ name: 'a' }] }).kind).toBe('both')
+    expect(only({ store: store({ available: [entry('a', { isWebapp: true })] }) }).kind).toBe('app')
+    expect(only({ store: store({ available: [entry('a')] }) }).kind).toBeUndefined()
+  })
+
+  it('links to npm only for a package the catalog found there', () => {
+    const npmUrl = 'https://www.npmjs.com/package/a'
+    expect(
+      only({ store: store({ available: [entry('a', { npmUrl, categories: ['AIS', 'Utility'] })] }) })
+    ).toMatchObject({ npm: npmUrl, categories: ['AIS', 'Utility'] })
+    expect(only({ plugins: [plugin('a')] })).toMatchObject({ npm: undefined, categories: [] })
+    // An author can put anything in a package's addresses.
+    const unsafe = entry('a', { npmUrl: 'javascript:alert(1)', githubUrl: 'javascript:alert(2)' })
+    expect(only({ store: store({ available: [unsafe] }) })).toMatchObject({ npm: undefined, website: undefined })
   })
 
   it('keeps an update the server has turned off apart from ones it offers', () => {

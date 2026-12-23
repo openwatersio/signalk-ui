@@ -50,7 +50,7 @@ describe('search', () => {
   it('shows everything when empty', () => expect(search('  ')).toHaveLength(3))
 })
 
-describe('docs/starter-set.md', () => {
+describe('starter-set.md', () => {
   it('is read in full', () => {
     expect(CATEGORIES).toHaveLength(CATEGORY_ICONS.length)
     expect(STARTER_ENTRIES.size).toBe(100)

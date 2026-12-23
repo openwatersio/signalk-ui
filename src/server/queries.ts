@@ -1,4 +1,5 @@
 import { listVersions, type Packument } from '@/addons/versions'
+import { SELF } from '@/data/vessels'
 import type { SourcesTree } from '@/data/sources'
 import {
   QueryClient,
@@ -147,11 +148,23 @@ export const queries = {
     staleTime: Infinity,
     enabled: false
   }),
-  /** The boat's whole data tree, with descriptions and units. Live updates come from the connection. */
-  selfData: queryOptions({
-    queryKey: ['selfData'],
+  /**
+   * A vessel's whole data tree, with descriptions and units, by its context. Live updates come from the connection. Any
+   * other vessel the server no longer hears has no data.
+   */
+  vesselData: (context: string) => ({
+    queryKey: ['vesselData', context],
     staleTime: Infinity,
-    queryFn: () => request<Record<string, unknown>>('/signalk/v1/api/vessels/self')
+    // The connection tells a tree it has loaded by its identity.
+    structuralSharing: false,
+    // The server compares the ID as it arrives, so its colons can't be escaped.
+    read: () =>
+      request<Record<string, unknown>>(`/signalk/v1/api/${encodeURI(context.replaceAll('.', '/'))}`).catch(
+        (error: unknown): Record<string, unknown> => {
+          if (context !== SELF && error instanceof ServerError && error.status === 404) return {}
+          throw error
+        }
+      )
   }),
   /** For each unit Signal K stores in, the units it can be shown in, with how to convert both ways. */
   unitDefinitions: queryOptions({
@@ -257,6 +270,12 @@ export const useLogin = () => useQuery(queries.login)
 export function useIsAdmin() {
   const { data: login } = useLogin()
   return !!login && (!login.authenticationRequired || login.userLevel === 'admin')
+}
+
+/** Whether the server lets this person change anything on the boat, such as answering a notification. */
+export function useCanWrite() {
+  const { data: login } = useLogin()
+  return !!login && (!login.authenticationRequired || login.userLevel === 'admin' || login.userLevel === 'readwrite')
 }
 
 /**
@@ -408,6 +427,22 @@ export function useSaveServerSettings() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: (settings: Partial<ServerSettings>) => request('/skServer/settings', { method: 'PUT', body: settings }),
+    onSuccess: () => {
+      // The folder they're in may have changed.
+      void client.invalidateQueries({ queryKey: queries.dataLogs.queryKey })
+      return client.invalidateQueries({ queryKey: queries.serverSettings.queryKey })
+    }
+  })
+}
+
+/** Whether only apps can set the course. Takes effect right away, and turning it on clears an instrument's course. */
+export function useSaveCourseSource() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (apiOnly: boolean) =>
+      request('/signalk/v2/api/vessels/self/navigation/course/_config/apiOnly', {
+        method: apiOnly ? 'POST' : 'DELETE'
+      }),
     onSuccess: () => client.invalidateQueries({ queryKey: queries.serverSettings.queryKey })
   })
 }
@@ -469,6 +504,13 @@ export const useSetDebug = () =>
 export const useRememberDebug = () =>
   useMutation({
     mutationFn: (value: boolean) => request('/skServer/rememberDebug', { method: 'POST', body: { value } })
+  })
+
+/** Silences or acknowledges a notification for every device. The change comes back through the connection. */
+export const useAnswerNotification = () =>
+  useMutation({
+    mutationFn: ({ id, answer }: { id: string; answer: 'silence' | 'acknowledge' }) =>
+      request(`/signalk/v2/api/notifications/${encodeURIComponent(id)}/${answer}`, { method: 'POST' })
   })
 
 export const useClearLog = () => useMutation({ mutationFn: () => request('/skServer/log', { method: 'DELETE' }) })

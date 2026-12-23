@@ -1,4 +1,4 @@
-import { pathName } from '@/lib/names'
+import { inCodeOrder, pathName } from '@/lib/names'
 import { formatNumber, type DisplayUnits } from './units'
 
 /** A range of values with an alarm level. Bounds are in the units the value is stored in, and either can be open. */
@@ -35,6 +35,8 @@ export interface Reading {
   heardAt?: number
   /** The server stopped hearing it for longer than its timeout. */
   timedOut?: boolean
+  /** For one that timed out, the time of its last reading. Its timestamp is when the server gave up on it. */
+  lastTimestamp?: string
 }
 
 /** A piece of the boat's data, with every source that reports it. */
@@ -51,13 +53,26 @@ export interface Item {
   heardAt?: number
   /** The server stopped hearing the source in use for longer than the value's timeout. */
   timedOut?: boolean
+  /** For one that timed out, the time of its last reading. */
+  lastTimestamp?: string
 }
 
 type Tree = Record<string, unknown>
 const isObject = (v: unknown): v is Tree => typeof v === 'object' && v !== null && !Array.isArray(v)
 
+/** What a vessel is, which Signal K keeps as plain values: no source, time or units. */
+const isIdentity = (path: string) => /^(name$|mmsi$|communication\.callsignVhf$|registrations\.)/.test(path)
+
 /** The server marks a value it stopped hearing with a state, and sends null for it. */
 const isTimedOut = (node: unknown) => isObject(node) && isObject(node.state) && node.state.timedOut === true
+
+/** The server says with it when the last reading was. */
+const timeoutOf = (node: unknown) => {
+  if (!isTimedOut(node)) return undefined
+  const { lastValue } = (node as { state: Tree }).state
+  const last = isObject(lastValue) ? lastValue.timestamp : undefined
+  return { timedOut: true, ...(typeof last === 'string' && { lastTimestamp: last }) }
+}
 
 /** A node in the server's tree is a piece of data when it holds a value; otherwise its keys lead further down. */
 export function flatten(tree: Tree, prefix = ''): Item[] {
@@ -65,14 +80,19 @@ export function flatten(tree: Tree, prefix = ''): Item[] {
   for (const [key, node] of Object.entries(tree)) {
     const path = prefix ? `${prefix}.${key}` : key
     if (!isObject(node)) {
-      // Such as the boat's name and MMSI at the top.
-      if (!prefix && key !== 'uuid') items.push({ path, value: node, values: {} })
+      // Such as the boat's name and MMSI at the top, or its call sign.
+      if ((!prefix && key !== 'uuid') || isIdentity(path)) items.push({ path, value: node, values: {} })
       continue
     }
     if ('value' in node || 'values' in node) {
-      const values = isObject(node.values) ? (node.values as Record<string, Reading>) : {}
+      const values: Record<string, Reading> = Object.fromEntries(
+        Object.entries(isObject(node.values) ? (node.values as Record<string, Reading>) : {}).map(
+          ([source, reading]) => [source, { ...reading, ...timeoutOf(reading) }]
+        )
+      )
       const $source = typeof node.$source === 'string' ? node.$source : undefined
-      if ($source && !values[$source]) values[$source] = { value: node.value, timestamp: node.timestamp as string }
+      if ($source && !values[$source])
+        values[$source] = { value: node.value, timestamp: node.timestamp as string, ...timeoutOf(node) }
       items.push({
         path,
         value: node.value,
@@ -80,14 +100,14 @@ export function flatten(tree: Tree, prefix = ''): Item[] {
         timestamp: node.timestamp as string | undefined,
         meta: node.meta as Meta | undefined,
         values,
-        ...(isTimedOut(node) && { timedOut: true })
+        ...timeoutOf(node)
       })
     } else if (key !== 'meta') items.push(...flatten(node, path))
   }
   return items
 }
 
-interface Delta {
+export interface Delta {
   context?: string
   updates?: {
     $source?: string
@@ -99,30 +119,61 @@ interface Delta {
 }
 
 /** The `$source` the server would give an update that names its source the older way. */
-const sourceOf = (u: NonNullable<Delta['updates']>[number]) =>
+export const sourceOf = (u: Pick<NonNullable<Delta['updates']>[number], '$source' | 'source'>) =>
   u.$source ?? [u.source?.label, u.source?.src ?? u.source?.talker].filter(Boolean).join('.')
+
+/** The plain values inside an update with an empty path, such as { communication: { callsignVhf: '7JDP' } }. */
+function identityIn(value: unknown, prefix = ''): { path: string; value: unknown }[] {
+  if (!isObject(value)) return []
+  return Object.entries(value).flatMap(([key, inner]) => {
+    const path = prefix ? `${prefix}.${key}` : key
+    return isObject(inner) ? identityIn(inner, path) : isIdentity(path) ? [{ path, value: inner }] : []
+  })
+}
+
+interface DeltaOptions {
+  /** Signal K ranks the sources of your own boat only, so for any other vessel the newest reading is the value. */
+  newestWins?: boolean
+  /** Metadata by path. The server sends it just before the first value, when there is no item to keep it. */
+  meta?: ReadonlyMap<string, Meta>
+}
 
 /**
  * Brings items up to date with a delta. The newest reading becomes the value; which source the server prefers isn't in a
  * delta, so the one in use only changes when it is the one reporting.
  */
-export function applyDelta(items: Map<string, Item>, delta: Delta, now = Date.now()): boolean {
+export function applyDelta(
+  items: Map<string, Item>,
+  delta: Delta,
+  now = Date.now(),
+  options: DeltaOptions = {}
+): boolean {
   let changed = false
   for (const u of delta.updates ?? []) {
     const source = sourceOf(u)
     for (const update of u.values ?? []) {
       const { path, value } = update
-      // An empty path carries a whole object, such as the boat's name.
-      if (!path) continue
-      const item = items.get(path) ?? { path, value, values: {} }
-      const isInUse = !item.$source || item.$source === source
+      const identity = !path ? identityIn(value) : isIdentity(path) ? [update] : []
+      for (const { path, value } of identity) {
+        items.set(path, { ...items.get(path), path, value, values: {} })
+        changed = true
+      }
+      if (!path || identity.length) continue
+      const item = items.get(path) ?? { path, value, meta: options.meta?.get(path), values: {} }
       const timedOut = isTimedOut(update)
-      // A timeout isn't a reading, so it doesn't count as hearing from the source.
-      const heard = timedOut ? {} : { heardAt: now }
-      const reading: Reading = { ...item.values[source], value, timestamp: u.timestamp, ...heard, timedOut }
+      const isInUse = !item.$source || item.$source === source || (!!options.newestWins && !timedOut)
+      const next = (last?: Reading) => {
+        // The server sends what it has when asked to follow it, which can be the hour-old reading already here. A timeout
+        // isn't a reading either, so neither counts as hearing from the source.
+        const isSame =
+          !!u.timestamp && last?.timestamp === u.timestamp && JSON.stringify(last.value) === JSON.stringify(value)
+        const heard = timedOut || isSame ? {} : { heardAt: now }
+        return { value, timestamp: u.timestamp, timedOut, lastTimestamp: timeoutOf(update)?.lastTimestamp, ...heard }
+      }
+      const reading: Reading = { ...item.values[source], ...next(item.values[source]) }
       items.set(path, {
         ...item,
-        ...(isInUse && { value, timestamp: u.timestamp, $source: source || item.$source, ...heard, timedOut }),
+        ...(isInUse && { ...next(items.get(path)), $source: source || item.$source }),
         values: source ? { ...item.values, [source]: reading } : item.values
       })
       changed = true
@@ -149,7 +200,7 @@ const GROUPS: Record<string, string> = {
   communication: 'Communication',
   design: 'Boat',
   sensors: 'Sensors',
-  notifications: 'Alerts',
+  notifications: 'Notifications',
   providers: 'Connections'
 }
 
@@ -158,11 +209,46 @@ export const groupOf = (path: string) => (path.includes('.') ? path.split('.')[0
 
 export const groupName = (group: string) => GROUPS[group] ?? pathName(group)
 
-/** The path below its group, in words: environment.depth.belowTransducer is "Depth › Below transducer". */
+const wordsOf = (part: string) =>
+  part
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .split(' ')
+
+/** Words a path puts after its noun and people say before it: speedApparent is "apparent speed". */
+const QUALIFIERS = new Set(['apparent', 'true', 'magnetic', 'compass'])
+
+/** Parts of a path that only hold other values, and say nothing a name needs. */
+const HOLDERS = new Set(['calcValues'])
+
+/** What a battery's capacity holds that is named well enough alone: "House state of charge". */
+const OF_CAPACITY = new Set(['stateOfCharge', 'stateOfHealth', 'timeRemaining'])
+
+/**
+ * A value's name as someone would say it, made from its path: environment.wind.speedApparent is "Apparent wind
+ * speed", and electrical.batteries.house.voltage is "House voltage". The path's order is kept but for a qualifier,
+ * which goes first, so a path this has never seen still reads well.
+ */
 export function itemName(item: Pick<Item, 'path' | 'meta'>) {
   if (item.meta?.displayName) return item.meta.displayName
-  const parts = item.path.split('.').slice(1)
-  return parts.length ? parts.map(pathName).join(' › ') : pathName(item.path)
+  const parts = item.path.split('.')
+  if (parts.length === 1) return pathName(item.path)
+  // The group is a heading elsewhere. A battery with a name of its own is known by it, where a numbered one, or any
+  // other kind of device, needs its kind said: "House voltage", "Batteries 0 voltage", "Chargers house voltage".
+  const isNamedBattery =
+    parts[0] === 'electrical' && parts[1] === 'batteries' && parts.length > 3 && !/^\d/.test(parts[2]!)
+  const between = parts
+    .slice(isNamedBattery ? 2 : 1, -1)
+    .filter((part) => !HOLDERS.has(part) && !(part === 'capacity' && OF_CAPACITY.has(parts.at(-1)!)))
+  const leaf = wordsOf(parts.at(-1)!)
+  const words = [
+    ...leaf.filter((word) => QUALIFIERS.has(word)),
+    ...between.flatMap(wordsOf),
+    ...leaf.filter((word) => !QUALIFIERS.has(word))
+  ]
+  // A leaf often starts with the word above it, as in depth.depthBelowKeel.
+  const said = words.filter((word, index) => word !== words[index - 1]).join(' ')
+  return said.charAt(0).toUpperCase() + said.slice(1)
 }
 
 /* The tree */
@@ -194,8 +280,10 @@ export function levelOf(items: Iterable<Item>, path: string): Level {
   }
   // A value with more below it is listed as a level, and shows at the top of that level.
   level.values = level.values.filter((item) => !below.has(item.path))
-  level.values.sort((a, b) => leafName(a).localeCompare(leafName(b)))
-  level.levels = [...below].sort((a, b) => rank(a) - rank(b) || levelName(a).localeCompare(levelName(b)))
+  level.values.sort((a, b) => leafName(a).localeCompare(leafName(b)) || inCodeOrder(a.path, b.path))
+  level.levels = [...below].sort(
+    (a, b) => rank(a) - rank(b) || levelName(a).localeCompare(levelName(b)) || inCodeOrder(a, b)
+  )
   return level
 }
 
@@ -227,15 +315,19 @@ export function levelName(path: string) {
 
 /** A value's name within its level: environment.wind.speedApparent is "Speed apparent". */
 export const leafName = (item: Pick<Item, 'path' | 'meta'>) =>
-  item.meta?.displayName ?? pathName(item.path.slice(item.path.lastIndexOf('.') + 1))
+  item.meta?.displayName || pathName(item.path.slice(item.path.lastIndexOf('.') + 1))
 
 /* Values */
 
 function degrees(value: number, positive: string, negative: string) {
   const abs = Math.abs(value)
-  const whole = Math.floor(abs)
-  const minutes = (abs - whole) * 60
-  return `${whole}°${minutes.toFixed(3).padStart(6, '0')}′ ${value < 0 ? negative : positive}`
+  let whole = Math.floor(abs)
+  let minutes = ((abs - whole) * 60).toFixed(3)
+  if (minutes === '60.000') {
+    whole += 1
+    minutes = '0.000'
+  }
+  return `${whole}°${minutes.padStart(6, '0')}′ ${value < 0 ? negative : positive}`
 }
 
 /** A value as people read it: in the units they prefer, a position in degrees and minutes. */
@@ -245,8 +337,10 @@ export function formatValue(value: unknown, meta?: Meta): string {
   if (typeof value === 'boolean') return value ? 'Yes' : 'No'
   if (typeof value === 'string') return value
   if (isObject(value)) {
-    if (typeof value.latitude === 'number' && typeof value.longitude === 'number')
-      return `${degrees(value.latitude, 'N', 'S')}  ${degrees(value.longitude, 'E', 'W')}`
+    const { latitude, longitude } = value
+    if (typeof latitude === 'number' && typeof longitude === 'number')
+      if (Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180)
+        return `${degrees(latitude, 'N', 'S')}  ${degrees(longitude, 'E', 'W')}`
     if (typeof value.message === 'string') return value.message
     const entries = Object.entries(value).filter(([, v]) => v !== null && typeof v !== 'object')
     if (entries.length && entries.length <= 3) return entries.map(([k, v]) => `${pathName(k)} ${String(v)}`).join(', ')
@@ -254,9 +348,15 @@ export function formatValue(value: unknown, meta?: Meta): string {
   return JSON.stringify(value)
 }
 
-/** When it was last heard from: when it arrived here, or else its own timestamp. */
-export const heardAt = (item: Pick<Item | Reading, 'heardAt' | 'timestamp'>) =>
-  item.heardAt ?? (item.timestamp ? Date.parse(item.timestamp) : undefined)
+/** When it was last heard from: when it arrived here, or else the time of its last reading. */
+export const heardAt = (item: Pick<Reading, 'heardAt' | 'timestamp' | 'timedOut' | 'lastTimestamp'>) => {
+  const last = item.timedOut ? item.lastTimestamp : item.timestamp
+  return item.heardAt ?? (last ? Date.parse(last) : undefined)
+}
+
+/** What to say about one that timed out. */
+export const timeoutText = (item: Parameters<typeof heardAt>[0], now?: number) =>
+  ['Timed out', heardAt(item) !== undefined && `last heard ${ago(heardAt(item), now)}`].filter(Boolean).join(' · ')
 
 /** How long ago, in a few words. */
 export function ago(time: string | number | undefined, now = Date.now()) {

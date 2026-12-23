@@ -2,7 +2,7 @@ import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { queries, saveAppData, useLogin } from '@/server/queries'
-import { pagesFor, readSaved, type Saved } from './layout'
+import { pagesFor, readSaved, type Background, type Saved } from './layout'
 import type { App, LayoutPage } from './model'
 
 const PART = 'home'
@@ -58,7 +58,7 @@ function inTurn(save: () => Promise<unknown>, onFail: (error: Error, isLast: boo
 
 /**
  * Home’s layout, and the ways to change it. Each person's layout sits over the boat's, which sits over
- * "every app". See docs/home.md for who can save what, and where.
+ * "every app". See docs/specs/home.md for who can save what, and where.
  */
 export function useLayout(apps: App[] = []) {
   const { data: login } = useLogin()
@@ -80,7 +80,11 @@ export function useLayout(apps: App[] = []) {
   const pages = useMemo(() => pagesFor(apps, own, boat), [apps, own, boat])
 
   const change = useCallback(
-    <Part extends 'pages' | 'lastUsed'>(part: Part, how: (saved: Saved) => Saved[Part], { quietly = false } = {}) => {
+    <Part extends 'pages' | 'lastUsed' | 'background'>(
+      part: Part,
+      how: (saved: Saved) => Saved[Part],
+      { quietly = false } = {}
+    ) => {
       const put = (saved: Saved, value: Saved[Part]) => {
         const next = { ...saved, [part]: value }
         if (value === undefined) delete next[part]
@@ -107,7 +111,7 @@ export function useLayout(apps: App[] = []) {
           client.getQueryData(queries.login.queryKey)?.username !== who
             ? Promise.resolve()
             : // Taking a part away fails on the server when it's already gone, as after Undo on another device, so
-              // it's replaced with something that doesn't read as pages.
+              // it's replaced with something that doesn't read as that part.
               saveAppData('user', path, value ?? {}),
         (error, isLast) => {
           if (!quietly) toast.error('Couldn’t save Home', { description: error.message })
@@ -144,6 +148,18 @@ export function useLayout(apps: App[] = []) {
       (id: string) => change('lastUsed', (saved) => ({ ...saved.lastUsed, [id]: Date.now() }), { quietly: true }),
       [change]
     ),
+    /** What this person chose to have behind Home, and what the boat has for everyone who hasn't chosen. */
+    background: useMemo(() => ({ own: own.background, boat: boat.background }), [own.background, boat.background]),
+    /** With nothing, back to the boat's background. */
+    setBackground: useCallback((next?: Background) => change('background', () => next), [change]),
+    /** For admins: makes this the background for everyone who hasn't chosen their own. */
+    saveBackgroundForBoat: canSaveBoat
+      ? async (next: Background) => {
+          const { queryKey } = queries.appData('global')
+          await saveAppData('global', `${PART}/background`, next)
+          await client.invalidateQueries({ queryKey })
+        }
+      : undefined,
     /** For admins: makes these pages what everyone starts from. */
     saveForBoat: canSaveBoat
       ? async (next: LayoutPage[]) => {

@@ -6,6 +6,7 @@ import { queries } from '@/server/queries'
 import type { Conversion, Preference } from './meta'
 import type { Item, Meta } from './model'
 import { convert } from './units'
+import { SELF } from './vessels'
 
 const metaUrl = (path: string) =>
   `/signalk/v1/api/vessels/self/${path.split('.').map(encodeURIComponent).join('/')}/meta`
@@ -42,8 +43,11 @@ export function useSaveMeta(path: string) {
       for (const [field, value] of Object.entries(changes)) {
         const url = `${metaUrl(path)}/${encodeURIComponent(field)}`
         try {
-          if (value === undefined) await settled(await request<Reply>(url, { method: 'DELETE' }))
-          else await settled(await request<Reply>(url, { method: 'PUT', body: { value } }))
+          if (value === undefined) {
+            // The server keeps a limit's notification going when its limits are removed, and ends it for an empty list.
+            if (field === 'zones') await settled(await request<Reply>(url, { method: 'PUT', body: { value: [] } }))
+            await settled(await request<Reply>(url, { method: 'DELETE' }))
+          } else await settled(await request<Reply>(url, { method: 'PUT', body: { value } }))
         } catch (error) {
           // Nothing of its own to remove: it was already the default.
           if (value === undefined && error instanceof ServerError && error.status === 404) continue
@@ -52,7 +56,7 @@ export function useSaveMeta(path: string) {
       }
       return request<Meta>(metaUrl(path))
     },
-    onSuccess: (meta) => connection.setMeta(path, meta)
+    onSuccess: (meta) => connection.feed(SELF).setMeta(path, meta)
   })
 }
 

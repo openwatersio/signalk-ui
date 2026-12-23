@@ -1,0 +1,84 @@
+import { expect, test, type APIRequestContext, type Browser } from '@playwright/test'
+
+const META = '/signalk/v1/api/vessels/self/navigation/speedOverGround/meta'
+const stranger = (browser: Browser) => browser.newContext({ storageState: { cookies: [], origins: [] } })
+
+// Owned by the hooks, so the server is put back even when a test times out.
+let admin: APIRequestContext
+test.beforeEach(async ({ playwright, baseURL }) => {
+  admin = await playwright.request.newContext({ baseURL, storageState: 'test-results/signed-in.json' })
+  await admin.delete('/skServer/security/users/watch')
+  // The sample data is always moving, so any speed is over this limit.
+  await admin.put(`${META}/alarmMethod`, { data: { value: ['visual', 'sound'] } })
+  const set = await admin.put(`${META}/zones`, {
+    data: { value: [{ lower: 0, state: 'alarm', message: 'Going too fast' }] }
+  })
+  expect(set.ok()).toBe(true)
+})
+/** Signal K only ends a limit's notification for an empty list, not when the limits are removed. */
+const removeLimits = async () => {
+  await admin.put(`${META}/zones`, { data: { value: [] } })
+  await admin.delete(`${META}/zones`)
+}
+test.afterEach(async () => {
+  await removeLimits()
+  await admin.delete(`${META}/alarmMethod`)
+  await admin.delete('/skServer/security/users/watch')
+  await admin.dispose()
+})
+
+test('lists what the boat needs, and an answer on one screen reaches the others', async ({ page, context }) => {
+  await page.goto('./')
+  await page.getByRole('link', { name: /^Notifications, \d+ waiting/ }).click()
+  const list = page.getByRole('main')
+  const item = list.getByRole('listitem').filter({ hasText: 'Going too fast' })
+  await expect(item.getByRole('img', { name: 'Alarm' })).toBeVisible()
+  await expect(item.getByText(/^Alarm · (just now|\d+ s ago)$/)).toBeVisible()
+
+  // A second screen shows it on the value it's about, and in the list that leads there.
+  const other = await context.newPage()
+  await other.goto('#/data/navigation')
+  const row = other.getByRole('link', { name: /^Speed over ground/ })
+  await expect(row.getByRole('img', { name: 'Alarm' })).toBeVisible()
+  await row.click()
+  const card = other.getByRole('group', { name: 'Notification' })
+  await expect(card.getByText('Going too fast')).toBeVisible()
+
+  await item.getByRole('button', { name: 'Silence' }).click()
+  await expect(item.getByText('Alarm · silenced')).toBeVisible()
+  await expect(item.getByRole('button', { name: 'Silence' })).toHaveCount(0)
+  await expect(card.getByText('Alarm · silenced')).toBeVisible()
+
+  await card.getByRole('button', { name: 'Acknowledge' }).click()
+  await expect(card.getByText(/^Alarm · acknowledged/)).toBeVisible()
+  await expect(item.getByText(/^Alarm · acknowledged/)).toBeVisible()
+  await expect(item.getByRole('button')).toHaveCount(0)
+  // Acknowledged, it no longer marks the row.
+  await expect(row.getByRole('img', { name: 'Alarm' })).toHaveCount(0)
+
+  // It leads to the value, and goes when the condition ends.
+  await item.getByRole('link', { name: /Going too fast/ }).click()
+  await expect(page).toHaveURL(/#\/data\/navigation\/speedOverGround/)
+  await expect(page.getByRole('group', { name: 'Notification' })).toBeVisible()
+  await removeLimits()
+  await expect(page.getByRole('group', { name: 'Notification' })).toHaveCount(0)
+  await expect(card).toHaveCount(0)
+})
+
+test('someone who can only look sees it, with nothing to answer', async ({ browser }) => {
+  const made = await admin.post('/skServer/security/users/watch', {
+    data: { type: 'readonly', password: 'watch-password' }
+  })
+  expect(made.ok()).toBe(true)
+  const context = await stranger(browser)
+  const page = await context.newPage()
+  await page.goto('./')
+  await page.getByLabel('User name').fill('watch')
+  await page.getByLabel('Password').fill('watch-password')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.getByRole('link', { name: /^Notifications, 1 waiting/ }).click()
+  const list = page.getByRole('main')
+  await expect(list.getByText('Going too fast')).toBeVisible()
+  await expect(list.getByRole('list').getByRole('button')).toHaveCount(0)
+  await context.close()
+})

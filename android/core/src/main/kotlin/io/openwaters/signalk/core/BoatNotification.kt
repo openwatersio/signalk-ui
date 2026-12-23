@@ -1,0 +1,134 @@
+package io.openwaters.signalk.core
+
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import java.time.OffsetDateTime
+import java.time.format.DateTimeParseException
+
+/** The levels that need someone, from least to most urgent, as Signal K names them. */
+enum class UrgentLevel { ALERT, WARN, ALARM, EMERGENCY }
+
+/** Something on the boat that needs someone, as Signal K reports it. */
+data class BoatNotification(
+    /** Where Signal K keeps it, such as notifications.environment.depth.belowTransducer. */
+    val path: String,
+    /** What raised it. Several sources can each raise one at the same path, and each ends on its own. */
+    val source: String?,
+    /** What answers are sent to. Missing when the server isn't managing notifications, and then it can't be answered. */
+    val id: String?,
+    val level: UrgentLevel,
+    val message: String,
+    /** When the server last changed it: when it reached this level, or when someone silenced it. */
+    val timestamp: String?,
+    /** When it was raised. Only some carry one. */
+    val createdAt: String?,
+    /** Whether it asks for sound. Silencing takes this away. */
+    val hasSound: Boolean,
+    val isSilenced: Boolean,
+    val isAcknowledged: Boolean,
+    val acknowledgedAt: String?,
+    val canSilence: Boolean,
+    val canAcknowledge: Boolean,
+) {
+    /** Tells it from every other one on this boat. */
+    val key get() = keyOf(path, source)
+
+    /** The path of the value it's about, which a limit's notification mirrors: environment.depth.belowTransducer. */
+    val subject: String
+        get() {
+            val parts = path.removePrefix(PREFIX).split('.')
+            // One raised through the server ends in its own id, which names nothing.
+            return (if (parts.size > 1 && parts.last() == id) parts.dropLast(1) else parts).joinToString(".")
+        }
+
+    /** What it's about, in words: "Depth › Below transducer", or "Man overboard". */
+    val subjectName: String
+        get() = KNOWN[subject] ?: subject.split('.').let { if (it.size > 1) it.drop(1) else it }
+            .joinToString(" › ", transform = ::pathName)
+
+    /** The headline: its message, or what it's about when it came without one. */
+    val title: String
+        get() = when {
+            // The server's own message for a limit starts with the value's path when the value has no name.
+            message.startsWith("$subject ") -> subjectName + message.drop(subject.length)
+            else -> message.ifEmpty { subjectName }
+        }
+
+    internal val raised: Long
+        get() = try {
+            OffsetDateTime.parse(createdAt ?: timestamp.orEmpty()).toInstant().toEpochMilli()
+        } catch (_: DateTimeParseException) {
+            0
+        } catch (_: ArithmeticException) { // A year too far away for milliseconds.
+            0
+        }
+
+    companion object {
+        internal const val PREFIX = "notifications."
+
+        /** Signal K's own business, such as someone asking for access. Admins see it from what the server tells them. */
+        private val HOUSEKEEPING = listOf("notifications.security.", "notifications.server.")
+
+        /** The names Signal K sets aside for emergencies, in words. */
+        private val KNOWN = mapOf(
+            "mob" to "Man overboard", "fire" to "Fire", "sinking" to "Sinking", "flooding" to "Flooding",
+            "collision" to "Collision", "grounding" to "Grounding", "listing" to "Listing", "adrift" to "Adrift",
+            "piracy" to "Piracy", "abandon" to "Abandon ship",
+        )
+
+        internal fun keyOf(path: String, source: String?) = "$path ${source.orEmpty()}"
+
+        /** Reads one from the value at its path. Nothing comes back for normal, nominal, a cleared one, or anything else. */
+        fun read(path: String, value: JsonElement, timestamp: String? = null, source: String? = null): BoatNotification? {
+            if (!path.startsWith(PREFIX) || HOUSEKEEPING.any(path::startsWith)) return null
+            val level = UrgentLevel.entries.find { it.name.lowercase() == value["state"].string } ?: return null
+            val status = value["status"]
+            val id = value["id"].string?.ifEmpty { null }
+            val hasSound = JsonPrimitive("sound") in value["method"].array
+            val isSilenced = status["silenced"].bool == true
+            val isAcknowledged = status["acknowledged"].bool == true
+            // The server leaves both of its own flags on after an answer, and refuses to silence an emergency.
+            val isOpen = id != null && !isAcknowledged
+            return BoatNotification(
+                path, source, id, level, value["message"].string.orEmpty().trim(), timestamp, value["createdAt"].string,
+                hasSound, isSilenced, isAcknowledged, status["acknowledgedAt"].string,
+                canSilence = isOpen && status["canSilence"].bool == true && hasSound && !isSilenced &&
+                    level != UrgentLevel.EMERGENCY,
+                canAcknowledge = isOpen && status["canAcknowledge"].bool == true,
+            )
+        }
+    }
+}
+
+/** Everything on one boat that needs someone. */
+class BoatNotifications private constructor(private val byKey: Map<String, BoatNotification>) {
+    constructor() : this(emptyMap())
+
+    /** The list after a delta, or the same object when nothing in it changed. */
+    fun apply(delta: Delta): BoatNotifications {
+        val next = byKey.toMutableMap()
+        for (update in delta.updates) {
+            val source = update.source.ifEmpty { null }
+            for (value in update.values) {
+                if (!value.path.startsWith(BoatNotification.PREFIX)) continue
+                val key = BoatNotification.keyOf(value.path, source)
+                val notification = BoatNotification.read(value.path, value.value, update.timestamp, source)
+                if (notification == null) next.remove(key) else next[key] = notification
+            }
+        }
+        return if (next == byKey) this else BoatNotifications(next)
+    }
+
+    /** Those nobody has acknowledged come first, then the most urgent, then the newest. */
+    val ordered by lazy { byKey.values.sortedWith(ORDER) }
+
+    /** The most urgent one nobody has acknowledged. */
+    val mostUrgent get() = ordered.firstOrNull { !it.isAcknowledged }
+
+    companion object {
+        internal val ORDER = compareBy<BoatNotification> { it.isAcknowledged }
+            .thenByDescending { it.level }
+            .thenByDescending { it.raised }
+            .thenBy { it.key }
+    }
+}

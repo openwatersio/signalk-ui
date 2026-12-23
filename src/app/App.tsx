@@ -13,6 +13,8 @@ import { AddonsPage } from '@/pages/AddonsPage'
 import { HistoryPage } from '@/pages/HistoryPage'
 import { LogPage } from '@/pages/LogPage'
 import { VersionsPage } from '@/pages/VersionsPage'
+import { ChangesPage } from '@/pages/ChangesPage'
+import { ChecksPage } from '@/pages/ChecksPage'
 import { AntennasPage } from '@/pages/AntennasPage'
 import { BoatPage } from '@/pages/BoatPage'
 import { SettingsPage } from '@/pages/SettingsPage'
@@ -20,10 +22,12 @@ import { AccessRequestsPage } from '@/pages/AccessRequestsPage'
 import { DevicePage, DevicesPage } from '@/pages/DevicesPage'
 import { SecurityPage } from '@/pages/SecurityPage'
 import { BackupsPage } from '@/pages/BackupsPage'
+import { FeaturesPage } from '@/pages/FeaturesPage'
+import { NetworkPage } from '@/pages/NetworkPage'
 import { DataLogsPage } from '@/pages/DataLogsPage'
 import { DebugPage, ServerLogPage } from '@/pages/ServerLogPage'
-import { ServerPage } from '@/pages/ServerPage'
 import { PriorityPage, TimeoutsPage } from '@/pages/DataPages'
+import { NotificationsPage } from '@/pages/NotificationsPage'
 import { PreferencesPage } from '@/pages/PreferencesPage'
 import { PresetPage } from '@/pages/PresetPage'
 import { SourcePage } from '@/pages/SourcePage'
@@ -57,6 +61,7 @@ const router = createHashRouter([
       { path: 'apps/:id', element: <AppPage />, errorElement: <ErrorPage /> },
       { path: 'preferences', element: <PreferencesPage />, errorElement: <ErrorPage /> },
       { path: 'preferences/units/:id', element: <PresetPage />, errorElement: <ErrorPage /> },
+      { path: 'notifications', element: <NotificationsPage />, errorElement: <ErrorPage /> },
       {
         path: 'addons',
         element: <AdminsOnly />,
@@ -70,6 +75,8 @@ const router = createHashRouter([
           { path: ':id', element: <AddonPage /> },
           { path: ':id/about', element: <AboutPage /> },
           { path: ':id/versions', element: <VersionsPage /> },
+          { path: ':id/changes', element: <ChangesPage /> },
+          { path: ':id/checks', element: <ChecksPage /> },
           { path: ':id/log', element: <LogPage /> }
         ]
       },
@@ -96,11 +103,12 @@ const router = createHashRouter([
           { path: 'devices/:id', element: <DevicePage /> },
           { path: 'access-requests', element: <AccessRequestsPage /> },
           { path: 'security', element: <SecurityPage /> },
-          { path: 'server', element: <ServerPage /> },
-          { path: 'server/log', element: <ServerLogPage /> },
-          { path: 'server/log/detail', element: <DebugPage /> },
-          { path: 'server/data-logs', element: <DataLogsPage /> },
-          { path: 'server/backups', element: <BackupsPage /> },
+          { path: 'network', element: <NetworkPage /> },
+          { path: 'features', element: <FeaturesPage /> },
+          { path: 'server-log', element: <ServerLogPage /> },
+          { path: 'server-log/detail', element: <DebugPage /> },
+          { path: 'data-logs', element: <DataLogsPage /> },
+          { path: 'backups', element: <BackupsPage /> },
           { path: 'priority', element: <PriorityPage /> },
           { path: 'timeouts', element: <TimeoutsPage /> },
           { path: 'connections', element: <ConnectionsPage /> },
@@ -122,6 +130,9 @@ export function App() {
       <Reachable />
       <Toaster
         position="top-center"
+        // Sonner's own distances from the top, below a status bar the page runs under.
+        offset={{ top: 'calc(env(safe-area-inset-top) + 24px)' }}
+        mobileOffset={{ top: 'calc(env(safe-area-inset-top) + 16px)' }}
         toastOptions={{
           className:
             '!rounded-card !border-border !bg-popover !text-popover-foreground !shadow-lg !text-base !font-sans'

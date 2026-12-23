@@ -1,11 +1,13 @@
 /*
- * The look of the whole UI. Change a color, corner, shadow or font here and it changes everywhere.
+ * The look of the whole UI. Colors and corners are in design/tokens.json, which the native apps share. Everything else is
+ * here. After changing a token, run npm run tokens.
  * Components use the names (bg-card, text-muted-foreground, rounded-card…), never a raw color.
  */
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 @import '@fontsource-variable/geist';
+@import './tokens.css';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -14,10 +16,10 @@
   --animate-wiggle: wiggle-turn 0.13s ease-in-out infinite alternate, wiggle-shift 0.17s ease-in-out infinite alternate;
   @keyframes wiggle-turn {
     from {
-      rotate: -1.4deg;
+      rotate: calc(-1.4deg * var(--wiggle, 1));
     }
     to {
-      rotate: 1.4deg;
+      rotate: calc(1.4deg * var(--wiggle, 1));
     }
   }
   @keyframes wiggle-shift {
@@ -47,6 +49,7 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-warning: var(--warning);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -61,7 +64,7 @@
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
-  --radius-card: calc(var(--radius) * 1.5);
+  --radius-card: var(--card-radius);
   --shadow-card: var(--shadow-card-value);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -73,49 +76,8 @@
 }
 
 :root {
-  --background: #f2f4f7;
-  --card: #ffffff;
-  --foreground: #15191f;
-  --muted-foreground: #626b78;
-  --border: #e6e9ee;
-  --muted: #e8ebf0;
+  --background: var(--page);
   --shadow-card-value: 0 1px 2px rgb(16 24 40 / 0.08);
-  /* Signal K blue and yellow, as in its logo. */
-  --primary: #003399;
-  --primary-foreground: #ffffff;
-  --destructive: #c2331f;
-  --logo-ink: #003399;
-  --logo-sail: #ffcc00;
-}
-[data-theme='dark'] {
-  color-scheme: dark;
-  --background: #0e1216;
-  --card: #1a2026;
-  --foreground: #f1f4f7;
-  --muted-foreground: #98a3b0;
-  --border: #2a323a;
-  --muted: #272f37;
-  /* Signal K blue is too dark to read here, so this is the same blue made lighter. */
-  --primary: #86a8ff;
-  --primary-foreground: #00163f;
-  /* The logo's own blue and yellow, as signalk.org shows them on a dark page: lighter blue so it shows, softer yellow so it doesn't glare. */
-  --logo-ink: #2a4bcc;
-  --logo-sail: #d1ad45;
-  --destructive: #ff8a75;
-}
-[data-theme='night'] {
-  color-scheme: dark;
-  --background: #090000;
-  --card: #170403;
-  --foreground: #de5a45;
-  --muted-foreground: #a23f30;
-  --border: #2e0b08;
-  --muted: #2a0907;
-  --primary: #c9412d;
-  --primary-foreground: #140000;
-  --logo-ink: var(--foreground);
-  --logo-sail: var(--muted-foreground);
-  --destructive: #f0705a;
 }
 :root,
 .dark {
@@ -128,7 +90,6 @@
   --accent-foreground: var(--foreground);
   --input: var(--border);
   --ring: var(--primary);
-  --radius: 0.75rem;
   --sidebar: var(--card);
   --sidebar-foreground: var(--foreground);
   --sidebar-accent: var(--muted);
@@ -144,6 +105,8 @@
   }
   html {
     @apply font-sans;
+    /* Safari tints its bars with this, and it shows past the ends of the page. theme.ts changes it while a photo shows. */
+    background-color: var(--window, var(--page));
   }
 }
 /* Pictures we didn't draw have to be dimmed and reddened to keep night vision. */
@@ -160,10 +123,82 @@
   filter: invert(1) grayscale(1) brightness(0.55) sepia(1) hue-rotate(-42deg) saturate(5);
   mix-blend-mode: screen;
 }
+/*
+ * Over Home's photo everything is dark glass with white words: the menu, buttons, and what they open. Dark reads on a
+ * bright beach and on a storm alike, so it is the same in the light and dark looks.
+ */
+html[data-photo] {
+  color-scheme: dark;
+  --background: transparent;
+  --foreground: #fff;
+  --card: rgb(16 24 34 / 0.4);
+  --popover: rgb(16 24 34 / 0.62);
+  --muted: rgb(255 255 255 / 0.16);
+  --muted-foreground: rgb(255 255 255 / 0.8);
+  --border: rgb(255 255 255 / 0.2);
+  --primary: #fff;
+  --primary-foreground: #0c1420;
+  --logo-ink: #fff;
+  --destructive: #ffb3a4;
+  --warning: #ffd27a;
+}
+html[data-photo]
+  :is(
+    nav[aria-label='Main'],
+    [data-slot='button'],
+    [data-glass],
+    [data-slot='popover-content'],
+    [data-slot='dropdown-menu-content'],
+    [data-slot='alert-dialog-content'],
+    [role='dialog']
+  ) {
+  backdrop-filter: blur(24px) saturate(1.6);
+}
+/* A list of choices opens over a sheet that is already glass, and words under words can't be read. */
+html[data-photo] [data-slot='select-content'] {
+  background: rgb(16 24 34 / 0.96);
+}
+/* The glass already sets the menu apart from the photo, and a line along its edge reads as a scratch. */
+html[data-photo] nav[aria-label='Main'] {
+  border-color: transparent;
+}
+/* Words that sit straight on the photo need an edge. */
+html[data-photo] main :is(h1, [data-on-photo], ul:not([aria-label='Now']) a, [data-credit]) {
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.7);
+}
+/*
+ * Safari colors the status bar from a fixed strip along the top of the page. The strip's color is clipped to its
+ * words, and it has none, so it gives the color without drawing over the page.
+ */
+#tint {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 100;
+  height: 12px;
+  pointer-events: none;
+  background-color: var(--window, var(--page));
+  -webkit-background-clip: text;
+  background-clip: text;
+}
 html,
 body,
 #root {
   height: 100%;
+}
+/*
+ * On an iPhone's home screen the page runs under the status bar, and iOS 26 then leaves 100% short of the bottom of
+ * the screen by the bar's height. The viewport's own height is the whole screen. In a browser tab it would reach
+ * under the browser's toolbar, so it is used only in a window of the UI's own.
+ */
+@media (display-mode: standalone) {
+  html {
+    height: 100vh;
+  }
+}
+
+/* The document never scrolls, only parts of it do. Without this, iOS drags the whole UI along with a swipe that starts on the menu. Vertical only, since browsers use a sideways swipe to go back. */
+html {
+  overscroll-behavior-y: none;
 }
 body {
   -webkit-font-smoothing: antialiased;

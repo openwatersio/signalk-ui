@@ -1,0 +1,295 @@
+{
+  "about": "What only the native apps do, since the web UI belongs to the one server that sent it. `addresses` is what to try, in order, for an address someone typed. “invalid” means it isn’t an address, and “insecure” that it asks for plain HTTP over the internet, which would show the sign-in to anyone on the way. `access` is what the server’s answer to /skServer/loginStatus lets someone do.",
+  "addresses": [
+    {
+      "text": "signalk.local",
+      "expected": [
+        "http://signalk.local:3000",
+        "http://signalk.local",
+        "https://signalk.local:3443",
+        "https://signalk.local"
+      ]
+    },
+    {
+      "text": "  SignalK.local ",
+      "expected": [
+        "http://signalk.local:3000",
+        "http://signalk.local",
+        "https://signalk.local:3443",
+        "https://signalk.local"
+      ]
+    },
+    {
+      "text": "192.168.1.10",
+      "expected": [
+        "http://192.168.1.10:3000",
+        "http://192.168.1.10",
+        "https://192.168.1.10:3443",
+        "https://192.168.1.10"
+      ]
+    },
+    {
+      "text": "192.168.1.10:3000",
+      "expected": ["http://192.168.1.10:3000", "https://192.168.1.10:3000"]
+    },
+    {
+      "text": "openplotter",
+      "expected": ["http://openplotter:3000", "http://openplotter", "https://openplotter:3443", "https://openplotter"]
+    },
+    {
+      "text": "boat.lan:80",
+      "expected": ["http://boat.lan", "https://boat.lan:80"]
+    },
+    {
+      "text": "signalk.local:443",
+      "expected": ["https://signalk.local"]
+    },
+    {
+      "text": "signalk.local:3443",
+      "expected": ["https://signalk.local:3443"]
+    },
+    {
+      "text": "http://signalk.local:3000/admin/#/dashboard",
+      "expected": ["http://signalk.local:3000"]
+    },
+    {
+      "text": "HTTPS://signalk.local/",
+      "expected": ["https://signalk.local"]
+    },
+    {
+      "text": "http://10.10.10.1",
+      "expected": ["http://10.10.10.1"]
+    },
+    {
+      "text": "http://172.16.0.4:80",
+      "expected": ["http://172.16.0.4"]
+    },
+    {
+      "text": "100.101.102.103:3000",
+      "expected": ["http://100.101.102.103:3000", "https://100.101.102.103:3000"]
+    },
+    {
+      "text": "boat.example.com",
+      "expected": ["https://boat.example.com", "https://boat.example.com:3443"]
+    },
+    {
+      "text": "boat.example.com:8443",
+      "expected": ["https://boat.example.com:8443"]
+    },
+    {
+      "text": "https://boat.example.com:443/ui/",
+      "expected": ["https://boat.example.com"]
+    },
+    {
+      "text": "http://boat.example.com",
+      "expected": "insecure"
+    },
+    {
+      "text": "http://172.32.0.1",
+      "expected": "insecure"
+    },
+    {
+      "text": "8.8.8.8",
+      "expected": ["https://8.8.8.8", "https://8.8.8.8:3443"]
+    },
+    {
+      "text": "[fe80::1]:3000",
+      "expected": ["http://[fe80::1]:3000", "https://[fe80::1]:3000"]
+    },
+    {
+      "text": "fd12::7",
+      "expected": ["http://[fd12::7]:3000", "http://[fd12::7]", "https://[fd12::7]:3443", "https://[fd12::7]"]
+    },
+    {
+      "text": "2001:db8::1",
+      "expected": ["https://[2001:db8::1]", "https://[2001:db8::1]:3443"]
+    },
+    {
+      "text": "",
+      "expected": "invalid"
+    },
+    {
+      "text": "my boat",
+      "expected": "invalid"
+    },
+    {
+      "text": "ftp://signalk.local",
+      "expected": "invalid"
+    },
+    {
+      "text": "signalk.local:0",
+      "expected": "invalid"
+    },
+    {
+      "text": "signalk.local:70000",
+      "expected": "invalid"
+    },
+    {
+      "text": "signalk.local:port",
+      "expected": "invalid"
+    },
+    {
+      "text": "http://",
+      "expected": "invalid"
+    },
+    {
+      "text": "me:secret@signalk.local",
+      "expected": "invalid"
+    },
+    {
+      "text": "300.1.1.1",
+      "expected": "invalid"
+    },
+    {
+      "text": "-boat.local",
+      "expected": "invalid"
+    },
+    {
+      "text": "boat..local",
+      "expected": "invalid"
+    },
+    {
+      "text": "010.0.0.1",
+      "expected": "invalid"
+    },
+    {
+      "text": "1000.0.0.1",
+      "expected": "invalid"
+    },
+    {
+      "text": "[fd12:::7]",
+      "expected": "invalid"
+    },
+    {
+      "text": "[fd12::7::1]",
+      "expected": "invalid"
+    },
+    {
+      "text": "[::ffff:10.0.0.1]",
+      "expected": "invalid"
+    },
+    {
+      "text": "fe8::1",
+      "expected": ["https://[fe8::1]", "https://[fe8::1]:3443"]
+    },
+    {
+      "text": "http://[fc::1]:3000",
+      "expected": "insecure"
+    },
+    {
+      "text": "bóat.local",
+      "expected": "invalid"
+    }
+  ],
+  "access": [
+    {
+      "name": "with security off, everyone is an admin",
+      "login": {
+        "status": "notLoggedIn",
+        "authenticationRequired": false
+      },
+      "expected": {
+        "canRead": true,
+        "canWrite": true,
+        "isAdmin": true,
+        "canSignIn": false,
+        "canAsk": false
+      }
+    },
+    {
+      "name": "a locked boat shows nothing until someone signs in",
+      "login": {
+        "status": "notLoggedIn",
+        "authenticationRequired": true,
+        "readOnlyAccess": false,
+        "allowDeviceAccessRequests": true
+      },
+      "expected": {
+        "canRead": false,
+        "canWrite": false,
+        "isAdmin": false,
+        "canSignIn": true,
+        "canAsk": true
+      }
+    },
+    {
+      "name": "a boat with public viewing can be read",
+      "login": {
+        "status": "notLoggedIn",
+        "authenticationRequired": true,
+        "readOnlyAccess": true,
+        "allowDeviceAccessRequests": false
+      },
+      "expected": {
+        "canRead": true,
+        "canWrite": false,
+        "isAdmin": false,
+        "canSignIn": true,
+        "canAsk": false
+      }
+    },
+    {
+      "name": "an admin",
+      "login": {
+        "status": "loggedIn",
+        "authenticationRequired": true,
+        "userLevel": "admin",
+        "username": "skipper"
+      },
+      "expected": {
+        "canRead": true,
+        "canWrite": true,
+        "isAdmin": true,
+        "canSignIn": false,
+        "canAsk": false,
+        "name": "skipper"
+      }
+    },
+    {
+      "name": "someone who can change things",
+      "login": {
+        "status": "loggedIn",
+        "authenticationRequired": true,
+        "userLevel": "readwrite",
+        "username": "mate",
+        "allowDeviceAccessRequests": true
+      },
+      "expected": {
+        "canRead": true,
+        "canWrite": true,
+        "isAdmin": false,
+        "canSignIn": false,
+        "canAsk": false,
+        "name": "mate"
+      }
+    },
+    {
+      "name": "someone who can only look",
+      "login": {
+        "status": "loggedIn",
+        "authenticationRequired": true,
+        "userLevel": "readonly",
+        "username": "guest"
+      },
+      "expected": {
+        "canRead": true,
+        "canWrite": false,
+        "isAdmin": false,
+        "canSignIn": false,
+        "canAsk": false,
+        "name": "guest"
+      }
+    },
+    {
+      "name": "an answer that says little lets nobody in",
+      "login": {},
+      "expected": {
+        "canRead": false,
+        "canWrite": false,
+        "isAdmin": false,
+        "canSignIn": true,
+        "canAsk": false
+      }
+    }
+  ]
+}

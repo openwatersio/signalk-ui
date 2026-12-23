@@ -1,14 +1,18 @@
-import { expect, test, type APIRequestContext, type Browser } from '@playwright/test'
+import { expect, stubPhotos, test, type APIRequestContext, type Browser } from '../fixtures'
 
-const MENU = ['Home', 'Data', 'Add-ons', 'Settings']
+const MENU = ['Home', 'Data', 'Add-ons', 'Settings', /^Notifications/]
 
 /** A visitor with no session, as on a tablet that has never signed in. */
-const stranger = (browser: Browser) => browser.newContext({ storageState: { cookies: [], origins: [] } })
+const stranger = async (browser: Browser) => {
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
+  await stubPhotos(context)
+  return context
+}
 
 test('opens an app beside the menu, and Home leads back', async ({ page }) => {
   await page.goto('./')
   const menu = page.getByRole('navigation', { name: 'Main' })
-  await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Find an app' })).toBeVisible()
   await expect(menu.getByRole('link')).toHaveText(MENU)
   // This UI is an app to the server too, and isn't one of its own.
   await expect(page.getByRole('link', { name: 'Signal K UI' })).toHaveCount(0)
@@ -24,7 +28,7 @@ test('opens an app beside the menu, and Home leads back', async ({ page }) => {
   await expect(menu.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
 
   await menu.getByRole('link', { name: 'Home' }).click()
-  await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Find an app' })).toBeVisible()
   await expect(app).toHaveCount(0)
 })
 
@@ -32,31 +36,50 @@ test('keeps Settings, notifications and the account in the menu, at every size',
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('./')
   const menu = page.getByRole('navigation', { name: 'Main' })
-  await expect(menu.getByRole('button')).toHaveText([/^Notifications/, 'Account'])
+  await expect(menu.getByRole('button')).toHaveText(['Account'])
   // The page's own bar has neither.
   await expect(page.getByRole('main').getByRole('button', { name: /Notifications|Account/ })).toHaveCount(0)
-  await menu.getByRole('button', { name: 'Notifications' }).click()
-  await expect(page.getByText('Nothing needs your attention.')).toBeVisible()
-  await page.keyboard.press('Escape')
+  await menu.getByRole('link', { name: 'Notifications' }).click()
+  await expect(page.getByRole('heading', { name: 'Notifications', level: 1 })).toBeVisible()
+  await expect(page.getByText('Nothing needs your attention')).toBeVisible()
+  await menu.getByRole('link', { name: 'Home' }).click()
 
   // They stay while an app has the room.
   await page.getByRole('link', { name: 'KIP' }).click()
   await expect(page.locator('iframe[title="KIP"]')).toBeVisible()
-  await expect(menu.getByRole('button')).toHaveCount(2)
+  await expect(menu.getByRole('link', { name: 'Notifications' })).toBeVisible()
+  await expect(menu.getByRole('button')).toHaveCount(1)
 
   // A phone's bar has no room for Settings, so the account menu leads there.
   await page.setViewportSize({ width: 390, height: 760 })
-  await expect(menu.getByRole('link')).toHaveText(['Home', 'Data', 'Add-ons'])
-  await menu.getByRole('button', { name: 'Account and appearance' }).click()
+  await expect(menu.getByRole('link')).toHaveText(['Home', 'Data', 'Add-ons', /^Notifications/])
+  await menu.getByRole('button', { name: 'Account' }).click()
   await page.getByRole('menuitem', { name: 'Settings' }).click()
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+})
+
+test('restarting is in the account menu, not in each page’s', async ({ page }) => {
+  await page.goto('./')
+  await page.getByRole('button', { name: 'More' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Edit Home' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Restart Signal K' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Account' }).click()
+  await page.getByRole('menuitem', { name: 'Restart Signal K' }).click()
+  await expect(page.getByRole('alertdialog', { name: 'Restart Signal K?' })).toBeVisible()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+
+  // A page with nothing of its own to offer has no menu.
+  await page.goto('#/settings')
+  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'More' })).toHaveCount(0)
 })
 
 test('says so when an app isn’t there', async ({ page }) => {
   await page.goto('#/apps/not-installed')
   await expect(page.getByText('This app isn’t here')).toBeVisible()
   await page.getByRole('link', { name: 'See the boat’s apps' }).click()
-  await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Find an app' })).toBeVisible()
 })
 
 test.describe('for people who aren’t admins', () => {
@@ -85,10 +108,21 @@ test.describe('for people who aren’t admins', () => {
     await crew.getByLabel('Password').fill('crew-password')
     await crew.getByRole('button', { name: 'Sign in' }).click()
     await expect(crew.getByRole('link', { name: 'Freeboard-SK' })).toBeVisible()
-    await expect(crew.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['Home', 'Data'])
-    await expect(crew.getByRole('button', { name: /^Notifications/ })).toHaveCount(0)
+    await expect(crew.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText([
+      'Home',
+      'Data',
+      /^Notifications/
+    ])
+    // Notifications is for everyone. What only an admin can deal with isn't in it.
+    await crew.getByRole('link', { name: /^Notifications/ }).click()
+    await expect(crew.getByRole('heading', { name: 'Notifications', level: 1 })).toBeVisible()
+    await expect(crew.getByRole('main').getByText(/update|access/i)).toHaveCount(0)
+    await crew.getByRole('link', { name: 'Home' }).click()
     await crew.getByRole('button', { name: 'More' }).click()
     await expect(crew.getByRole('menuitem', { name: 'Edit Home' })).toBeVisible()
+    await crew.keyboard.press('Escape')
+    await crew.getByRole('button', { name: 'Account' }).click()
+    await expect(crew.getByRole('menuitem', { name: 'Preferences' })).toBeVisible()
     await expect(crew.getByRole('menuitem', { name: 'Restart Signal K' })).toHaveCount(0)
     await crew.keyboard.press('Escape')
 
@@ -113,12 +147,16 @@ test.describe('for people who aren’t admins', () => {
     const visitor = await context.newPage()
     await visitor.goto('./')
     await expect(visitor.getByRole('link', { name: 'Freeboard-SK' })).toBeVisible()
-    await expect(visitor.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['Home', 'Data'])
+    await expect(visitor.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText([
+      'Home',
+      'Data',
+      /^Notifications/
+    ])
 
-    await visitor.getByRole('button', { name: 'Account and appearance' }).click()
+    await visitor.getByRole('button', { name: 'Account' }).click()
     await visitor.getByRole('menuitem', { name: 'Sign in' }).click()
     await visitor.getByRole('link', { name: 'Not now' }).click()
-    await expect(visitor.getByRole('heading', { name: 'Home' })).toBeVisible()
+    await expect(visitor.getByRole('button', { name: 'Find an app' })).toBeVisible()
 
     // A page that needs an admin asks, then carries on to where they were going.
     await visitor.goto('#/settings/users')

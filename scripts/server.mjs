@@ -4,6 +4,7 @@
 //   npm run server                     sign in as admin / admin
 //   npm run server -- --no-security    security off, which also means it can't restart itself
 //   PORT=3001 npm run server
+//   SIGNALK_DEV_NAME=Aurora npm run server    names a new boat
 import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -25,6 +26,10 @@ if (!fs.existsSync(bin)) {
 if (!fs.existsSync(path.join(configDir, 'package.json'))) {
   fs.mkdirSync(path.join(configDir, 'node_modules'), { recursive: true })
   fs.writeFileSync(path.join(configDir, 'package.json'), '{"private":true,"dependencies":{}}')
+  const name = process.env.SIGNALK_DEV_NAME
+  const deltas = [{ context: 'vessels.self', updates: [{ values: [{ path: '', value: { name } }] }] }]
+  const file = path.join(configDir, 'baseDeltas.json')
+  if (name && !fs.existsSync(file)) fs.writeFileSync(file, JSON.stringify(deltas))
 }
 
 let child
@@ -35,7 +40,23 @@ for (const signal of ['SIGINT', 'SIGTERM'])
     child?.kill(signal)
   })
 
+/**
+ * This checkout is installed as the plugin it is, so its server side runs too. The pages still come from `npm run dev`.
+ * Installing another plugin makes npm remove it, as something the config's package.json doesn't list, so it is put
+ * back before every start.
+ */
+function link() {
+  const plugin = path.join(configDir, 'node_modules/signalk-ui')
+  // A link left by a checkout that has moved points nowhere, and one from another checkout runs the wrong code.
+  if (fs.lstatSync(plugin, { throwIfNoEntry: false })?.isSymbolicLink()) {
+    if (fs.readlinkSync(plugin) === root) return
+    fs.unlinkSync(plugin)
+  }
+  if (!fs.existsSync(plugin)) fs.symlinkSync(root, plugin, 'dir')
+}
+
 function start() {
+  link()
   const started = Date.now()
   child = spawn(process.execPath, [bin, '-c', configDir, '--sample-nmea0183-data'], {
     cwd: serverDir,

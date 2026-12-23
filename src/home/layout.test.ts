@@ -1,28 +1,31 @@
 import { describe, expect, it } from 'vitest'
-import { add, byLastUsed, isOn, move, pagesFor, readSaved, remove } from './layout'
+import contract from '../../test/contract/home.json'
+import { add, addItem, byLastUsed, isOn, move, pagesFor, readSaved, remove, replace, shownOn } from './layout'
 import { buildApps, type LayoutPage } from './model'
 
 const page = (...ids: string[]): LayoutPage => ({ items: ids.map((id) => ({ type: 'app', id })) })
 const ids = (pages: LayoutPage[]) => pages.map((each) => each.items.map((item) => item.id))
 const apps = buildApps([{ name: 'a' }, { name: 'b' }, { name: 'c' }])
 
-describe('pagesFor', () => {
-  it('shows every app until someone arranges them', () => {
-    expect(ids(pagesFor(apps))).toEqual([['a', 'b', 'c']])
-  })
-
-  it('prefers this person’s pages, then the boat’s', () => {
-    expect(ids(pagesFor(apps, {}, { pages: [page('c')] }))).toEqual([['c']])
-    expect(ids(pagesFor(apps, { pages: [page('b', 'a')] }, { pages: [page('c')] }))).toEqual([['b', 'a']])
-  })
-
-  it('keeps an emptied Home empty', () => {
-    expect(ids(pagesFor(apps, { pages: [page()] }))).toEqual([[]])
+describe('what Home shows', () => {
+  it.each(contract.shown)('$name', ({ installed, own, boat, expected }) => {
+    const found = buildApps(installed.map((name) => ({ name })))
+    const shown = shownOn(pagesFor(found, readSaved(own), readSaved(boat)), found)
+    expect(shown.flatMap(({ app }) => app?.id ?? [])).toEqual(expected)
   })
 })
 
 describe('arranging', () => {
   const pages = [page('a', 'b', 'c')]
+
+  it('adds a widget at the end, and puts a changed one where it was', () => {
+    const widget = { type: 'widget', id: 'w1', widget: 'number' } as const
+    const added = addItem(pages, widget)
+    expect(ids(added)).toEqual([['a', 'b', 'c', 'w1']])
+    const changed = replace(move(added, 3, 0), { ...widget, size: '2x1' })
+    expect(changed[0]!.items[0]).toEqual({ ...widget, size: '2x1' })
+    expect(ids(changed)).toEqual([['w1', 'a', 'b', 'c']])
+  })
 
   it('moves an app to where another is', () => {
     expect(ids(move(pages, 0, 2))).toEqual([['b', 'c', 'a']])
@@ -70,6 +73,14 @@ describe('readSaved', () => {
     })
   })
 
+  it('keeps a background that is one of the choices', () => {
+    for (const background of [{ kind: 'auto' }, { kind: 'none' }, { kind: 'photo', id: 1234 }])
+      expect(readSaved({ background })).toEqual({ background })
+    // An empty object is what a choice that was taken back is saved as.
+    for (const background of [{}, 'auto', { kind: 'photo' }, { kind: 'photo', id: 1.5 }, null])
+      expect(readSaved({ background })).toEqual({})
+  })
+
   it('keeps the first of anything that is there twice', () => {
     const app = { type: 'app', id: 'a' }
     expect(readSaved({ pages: [{ items: [app, { type: 'app', id: 'b' }, app] }, { items: [app] }] }).pages).toEqual([
@@ -78,9 +89,22 @@ describe('readSaved', () => {
     ])
   })
 
-  it('keeps a kind of item it doesn’t know yet', () => {
-    const widget = { type: 'widget', id: 'depth', size: '2x1' }
+  it('keeps a widget whole, with what this version doesn’t understand', () => {
+    const widget = {
+      type: 'widget',
+      id: 'w1',
+      widget: 'ext:somewhere/tanks',
+      size: '4x2',
+      later: 'kept',
+      paths: { tanks: { paths: ['tanks.fuel.0.currentLevel'] }, value: { path: 'a.b', scale: { lower: 5, upper: 1 } } },
+      options: { label: 'Tanks', decimals: 99 }
+    }
     expect(readSaved({ pages: [{ items: [widget] }] }).pages![0]!.items).toEqual([widget])
+  })
+
+  it('keeps a kind of item it doesn’t know yet', () => {
+    const folder = { type: 'folder', id: 'tools', items: ['a'] }
+    expect(readSaved({ pages: [{ items: [folder] }] }).pages![0]!.items).toEqual([folder])
   })
 })
 

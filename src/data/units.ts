@@ -66,7 +66,7 @@ export function parseFormula(formula: string): Node | null {
     }
     if (/^[\d.]/.test(token)) return { kind: 'number', value: Number(token) }
     if (token === 'value') return { kind: 'value' }
-    if (token in FUNCTIONS && peek() === '(') {
+    if (Object.hasOwn(FUNCTIONS, token) && peek() === '(') {
       take()
       const arg = sum()
       if (take() !== ')') throw new Error('Missing )')
@@ -118,12 +118,19 @@ export function convert(value: number, formula: string): number | undefined {
 
 const DURATION = /^formatDuration(\w+)\(\s*value\s*\)$/
 
-/** Seconds as the server's duration formats show them. */
-export function formatDuration(seconds: number, style: string): string {
+const LONGEST_DURATION = 1e12
+
+/** Seconds as the server's duration formats show them, or nothing when there are too many to be a duration. */
+export function formatDuration(seconds: number, style: string): string | undefined {
+  if (!(Math.abs(seconds) < LONGEST_DURATION)) return undefined
   const sign = seconds < 0 ? '-' : ''
   let rest = Math.abs(seconds)
-  const ms = Math.round((rest % 1) * 1000)
+  let ms = Math.round((rest % 1) * 1000)
   rest = Math.floor(rest)
+  if (ms === 1000 && style.endsWith('Millis')) {
+    rest += 1
+    ms = 0
+  }
   const d = Math.floor(rest / 86400)
   const h = Math.floor((rest % 86400) / 3600)
   const m = Math.floor((rest % 3600) / 60)
@@ -153,21 +160,42 @@ const decimalsOf = (format?: string) => {
   return match ? match[1]!.length : format ? 0 : undefined
 }
 
+/**
+ * A number and its unit apart, for where they are set in different sizes. `decimals` overrides what the preferences
+ * ask for.
+ */
+export function numberParts(
+  value: number,
+  display?: DisplayUnits,
+  siUnits?: string,
+  decimals?: number
+): { text: string; unit?: string } {
+  const style = display?.formula?.match(DURATION)?.[1]
+  // A duration too long to tell is shown as the number it is.
+  const duration = style && formatDuration(value, style)
+  if (duration) return { text: duration }
+  const converted = display?.formula ? convert(value, display.formula) : undefined
+  if (converted !== undefined)
+    return {
+      text: converted.toFixed(decimals ?? decimalsOf(display?.displayFormat) ?? defaultDecimals(converted)),
+      unit: display?.symbol
+    }
+  return {
+    text: decimals === undefined ? String(Number(value.toPrecision(6))) : value.toFixed(decimals),
+    unit: siUnits
+  }
+}
+
 /** A number in the units the server's preferences ask for, or in SI units when they can't be used. */
 export function formatNumber(value: number, display?: DisplayUnits, siUnits?: string): string {
-  const duration = display?.formula?.match(DURATION)
-  if (duration) return formatDuration(value, duration[1]!)
-  const converted = display?.formula ? convert(value, display.formula) : undefined
-  if (converted !== undefined) {
-    const decimals = decimalsOf(display?.displayFormat) ?? defaultDecimals(converted)
-    return withUnit(converted.toFixed(decimals), display?.symbol)
-  }
-  return withUnit(String(Number(value.toPrecision(6))), siUnits)
+  const { text, unit } = numberParts(value, display, siUnits)
+  return withUnit(text, unit)
 }
 
 const defaultDecimals = (n: number) => (Math.abs(n) >= 100 ? 0 : Math.abs(n) >= 10 ? 1 : 2)
 
-const withUnit = (text: string, unit?: string) =>
+/** A degree or percent sign sits against the number, and any other unit after a space. */
+export const withUnit = (text: string, unit?: string) =>
   !unit
     ? text
     : unit === '°' || unit === 'deg' || unit === '%'

@@ -1,6 +1,6 @@
 # Server issues
 
-Problems in Signal K server that this UI runs into, each with where it is, how it shows, what the UI does about it, and whether a fix is upstream yet. Each one is meant to become an issue or pull request on [SignalK/signalk-server](https://github.com/SignalK/signalk-server). Features the server lacks are in [PLAN.md](PLAN.md#server-changes-to-propose-later).
+Problems in Signal K server that this UI runs into, each with where it is, how it shows, what the UI does about it, and whether a fix is upstream yet. Each one is meant to become an issue or pull request on [SignalK/signalk-server](https://github.com/SignalK/signalk-server). Features the server lacks are in [the roadmap](plans/roadmap.md#server-changes-to-propose-later).
 
 ## Display units stick in the REST tree
 
@@ -15,7 +15,7 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **Where:** `src/interfaces/rest.js`, `sendResult`. For `GET /signalk/v1/api/` and `GET /signalk/v1/api/vessels`, the path passed to unit resolution keeps the `vessels.<id>` prefix.
 - **What happens:** the lookup of each path's listed category misses, so units fall back to the unit's primary category. Depth comes out in the distance unit, which is nautical miles under the default preset. Contexts other than vessels (aircraft, atons, sar, shore) are never resolved.
 - **Evidence:** found by reading the code, not yet reproduced.
-- **In this UI:** not reached. Data reads `/vessels/self`.
+- **In this UI:** not reached for vessels, which Data reads one at a time. For the others, units come from the live connection.
 
 ## Some metadata endpoints serve units resolved for someone else
 
@@ -42,6 +42,20 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **Where:** the stream (`sourcePolicy=preferred` or `all`) and `/skServer/livePreferredSources`.
 - **What happens:** a delta doesn't say whether its source is the one the server prefers. `livePreferredSources` does, but it is admin-only and empty without priorities. For everyone else the REST tree's `$source` is the only answer, and reading the tree sets off the sticking units above.
 - **In this UI:** Data still loads the tree for values and sources.
+
+## Escaped characters in a REST path aren't decoded
+
+- **Where:** `src/interfaces/rest.js`, the handler for `/signalk/v1/api/*`, which splits `req.path` as it arrives.
+- **What happens:** `GET /signalk/v1/api/vessels/urn%3Amrn%3Aimo%3Ammsi%3A230000001` answers 404, while the same address with plain colons works. Clients that escape each part of a path, as `encodeURIComponent` does, can't read any vessel by its ID.
+- **Evidence:** seen on 2.38.2 while building this UI.
+- **In this UI:** it leaves the colons as they are.
+
+## One subscription can't be ended alone
+
+- **Where:** `src/subscriptionmanager.ts` in 2.38.2.
+- **What happens:** the only unsubscribe it accepts ends every subscription, and any other closes the connection.
+- **In this UI:** a vessel's updates go on until no page is reading any data.
+- **Status:** fixed by [#3288](https://github.com/SignalK/signalk-server/pull/3288), which isn't released yet.
 
 ## The symbol for feet is "foot"
 
@@ -74,3 +88,57 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **Where:** `DELETE /signalk/v1/unitpreferences/presets/custom/:name` removes the file. Each person's own `activePreset` still names it.
 - **What happens:** the server falls back to the boat's preset while the name is missing. A later preset with the same ID, such as a second copy of the same built-in, silently becomes the choice of everyone who had picked the deleted one.
 - **In this UI:** shows anyone whose choice is missing as using the boat's. It can't clear other people's files, since only their owner can read them.
+
+## An add-on's last release date is the date it was last tested
+
+- **Where:** `src/interfaces/appstore.js`, where the detail of one package is put together. When the plugin registry knows the package, `indicators.rawMetrics.lastReleaseDate` is set from the registry's `last_tested`.
+- **What happens:** the stock UI shows that date as "Last release" on the Indicators tab. The registry tests packages again without a new release, so the date can be later than the newest version's.
+- **Evidence:** found by reading the code of 2.38.2, not yet reproduced.
+- **In this UI:** not shown. An add-on's About gives the date of its newest version from the catalog's `updated`.
+- **Status:** not reported.
+
+## Release notes come from the whole repository
+
+- **Where:** `src/appstore/github-releases.ts`, `parseGithubSlug`. It keeps the owner and repository of a package's GitHub address and drops any folder after them.
+- **What happens:** for a package that lives in a folder of a larger repository, the changelog in its detail is every release of that repository, including releases of other packages.
+- **Evidence:** found by reading the code of 2.38.2, not yet reproduced.
+- **In this UI:** What's new shows them as the add-on's release notes.
+- **Status:** not reported.
+
+## An add-on the registry hasn't tested is reported as failing to install
+
+- **Where:** `src/appstore/registry.ts`, `badgesToIndicators`. A registry entry without `badges_stable` gets an empty set of badges, and the `compatible` check is `fail` whenever that badge is missing.
+- **What happens:** an add-on the registry lists but has no stable results for is shown with "Plugin failed to install", in the list and in its detail.
+- **Evidence:** found by reading the code of 2.38.2, not yet reproduced.
+- **In this UI:** such an add-on shows "Problems found" and a failed Installs check.
+- **Status:** not reported.
+
+## Removing a value's limits leaves its notification going
+
+- **Where:** `src/zones.ts`. It ends a value's notification when its `zones` are set to `null` or to an empty list. A `DELETE` of `…/meta/zones` reaches it as neither.
+- **What happens:** a value past a limit has a notification. Remove the limits with `DELETE /signalk/v1/api/vessels/self/<path>/meta/zones` and the notification stays, at its last level, until the server restarts or limits are set again.
+- **Evidence:** reproduced on 2.38.2. After the `DELETE`, `GET /signalk/v2/api/notifications` still lists it and no delta arrives. A `PUT` of `[]` sends `state: normal` at once.
+- **In this UI:** removing a value's last limit sets an empty list first, then removes it.
+
+## The standard admin UI crashes when web apps are off
+
+- **Where:** `src/serverroutes.ts`, `serveIndexWithAddonScripts`. It lists `app.addons`, `app.pluginconfigurators` and `app.embeddablewebapps`, which only the `webapps` interface sets.
+- **What happens:** with `interfaces.webapps` set to `false`, `GET /admin/` throws on the unset lists inside a file callback, and the request never gets an answer. Turning the interface back on then takes another client or an edit to `settings.json`.
+- **Evidence:** a clean 2.38.2 server with only that interface off. `/admin/` gave no answer in 10 seconds and logged the stack trace. With the interface on, it answers in milliseconds.
+- **In this UI:** Server features says so before turning Web apps off, and warns that neither UI will open when Plugins is off too.
+- **Status:** not reported upstream.
+
+## Application data keeps only objects
+
+- **Where:** `POST /signalk/v1/applicationData/<scope>/<app>/<version>/<path>`.
+- **What happens:** a body that is a bare string or number is answered as saved and stored as `{}`.
+- **Evidence:** reproduced on a dev server by saving a string to a path and reading it back.
+- **In this UI:** the Home background is saved as an object, `{ "kind": "auto" }`, where a string would do.
+
+## Standard paths have no short name
+
+- **Where:** the metadata of any standard path, such as `/signalk/v1/api/vessels/self/navigation/speedOverGround/meta`.
+- **What happens:** the specification gives metadata a `shortName`, and the server fills none in. The usual abbreviation appears only inside the description, as "Commonly abbreviated SOG." The schema package ships `dist/i18n/en.json` with a `shortName` for about 200 paths, which the server doesn't serve, and which mixes abbreviations (`SOG`, `DBT`) with full words (`Angle Apparent`) and gives the true wind speed's `TWS` to `environment.wind.speedOverGround`.
+- **Evidence:** read from a dev server on signalk-server 2.38.2, where `navigation.speedOverGround`, `environment.wind.angleApparent` and `environment.depth.belowTransducer` each have a description, units and display units, and no names.
+- **In this UI:** [src/data/abbreviations.ts](../src/data/abbreviations.ts) lists the abbreviations sailors know on sight, and reads one from the description for a path it doesn't list. A `shortName` set on the value wins over both.
+- **Status:** not reported upstream.

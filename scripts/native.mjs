@@ -1,0 +1,76 @@
+// Keeps each native app's copy of the shared tokens, app names and contract cases at the web commit the app matches.
+//
+//   node scripts/native.mjs pin ios [commit]   Move an app to a web commit, HEAD unless one is given.
+//   node scripts/native.mjs check [ios]        Say whether each app's copy and parity list are right, or one app's.
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { routesIn } from './routes.mjs'
+
+const APPS = ['ios', 'android']
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+const lockOf = (app) => path.join(root, app, 'upstream.lock.json')
+
+/** The shared files as a commit has them, by the name each app keeps them under. */
+function sharedAt(commit) {
+  const listed = git('ls-tree', '-r', '--name-only', commit, 'test/contract').split('\n')
+  const cases = listed.filter((file) => file.endsWith('.json'))
+  if (!cases.length) throw new Error(`${commit} has no contract cases.`)
+  const files = ['design/tokens.json', 'src/addons/starter-set.md', ...cases]
+  // An app keeps them all in one folder, so one would overwrite the other.
+  if (new Set(files.map((file) => path.basename(file))).size < files.length)
+    throw new Error(`${commit} has two shared files with the same name.`)
+  return new Map(files.map((file) => [path.basename(file), git('show', `${commit}:${file}`)]))
+}
+
+function pin(app, commit) {
+  const sha = git('rev-parse', '--verify', `${commit}^{commit}`).trim()
+  const files = sharedAt(sha)
+  const folder = path.join(root, app, 'contract')
+  rmSync(folder, { recursive: true, force: true })
+  mkdirSync(folder)
+  for (const [name, text] of files) writeFileSync(path.join(folder, name), text)
+  writeFileSync(lockOf(app), `${JSON.stringify({ commit: sha }, null, 2)}\n`)
+  console.log(`${app} matches ${sha}. Run npm run tokens next.`)
+}
+
+function problemsWith(app) {
+  const { commit } = JSON.parse(readFileSync(lockOf(app), 'utf8'))
+  let shared
+  try {
+    shared = sharedAt(commit)
+  } catch (error) {
+    return [`${app}/upstream.lock.json names ${commit}, which can't be read: ${error.message.trim()}`]
+  }
+  const folder = path.join(root, app, 'contract')
+  const stale = [...new Set([...shared.keys(), ...readdirSync(folder)])].filter((name) => {
+    try {
+      return readFileSync(path.join(folder, name), 'utf8') !== shared.get(name)
+    } catch {
+      return true
+    }
+  })
+  const parity = readFileSync(path.join(root, app, 'parity.md'), 'utf8')
+  const missing = [...routesIn(git('show', `${commit}:src/app/App.tsx`))].filter(
+    (route) => !parity.includes(`\n| \`${route}\` |`)
+  )
+  return [
+    ...stale.map((name) => `${app}/contract/${name} isn't what ${commit.slice(0, 7)} has.`),
+    ...missing.map((route) => `${app}/parity.md has no row for \`${route}\`.`)
+  ]
+}
+
+const [command, app, commit = 'HEAD'] = process.argv.slice(2)
+if (command === 'pin' && APPS.includes(app)) pin(app, commit)
+else if (command === 'check' && (!app || APPS.includes(app))) {
+  const checked = app ? [app] : APPS
+  const problems = checked.flatMap(problemsWith)
+  for (const problem of problems) console.error(problem)
+  if (problems.length) process.exitCode = 1
+  else console.log(`${checked.join(' and ')}: same as the web commit.`)
+} else {
+  console.error('Usage: node scripts/native.mjs pin <ios|android> [commit], or check [ios|android]')
+  process.exitCode = 2
+}

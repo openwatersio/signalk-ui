@@ -1,0 +1,15 @@
+# The Signal K plugin registry scores the plugin using the run on the commit each release is published from.
+name: Signal K plugin CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  plugin-ci:
+    uses: SignalK/signalk-server/.github/workflows/plugin-ci.yml@4960c9cae22e06e2e3255206158719d3939c6790 # master

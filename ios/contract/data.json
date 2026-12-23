@@ -1,0 +1,1764 @@
+{
+  "about": "The boat’s data: reading the server’s tree, following changes, finding a way through it, and putting it in words. An expected item lists only the fields that matter to the case, except that its `values` name every source. Null means there is no such item.",
+  "flatten": [
+    {
+      "name": "finds every piece of data, with its sources",
+      "tree": {
+        "uuid": "urn:mrn:signalk:uuid:x",
+        "name": "Wren",
+        "navigation": {
+          "speedOverGround": {
+            "meta": {
+              "units": "m/s",
+              "description": "Speed over ground"
+            },
+            "value": 2,
+            "$source": "gps.GP",
+            "timestamp": "2026-06-01T00:00:00Z",
+            "values": {
+              "gps.GP": {
+                "value": 2,
+                "timestamp": "2026-06-01T00:00:00Z"
+              },
+              "plotter.GP": {
+                "value": 2.1,
+                "timestamp": "2026-06-01T00:00:00Z"
+              }
+            }
+          },
+          "position": {
+            "value": {
+              "latitude": 52.5,
+              "longitude": -4.25
+            },
+            "$source": "gps.GP"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 3.4,
+              "$source": "sounder.II",
+              "meta": {
+                "units": "m"
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "path": "name",
+          "value": "Wren",
+          "values": {}
+        },
+        {
+          "path": "navigation.speedOverGround",
+          "value": 2,
+          "$source": "gps.GP",
+          "values": {
+            "gps.GP": {
+              "value": 2
+            },
+            "plotter.GP": {
+              "value": 2.1
+            }
+          }
+        },
+        {
+          "path": "navigation.position",
+          "$source": "gps.GP"
+        },
+        {
+          "path": "environment.depth.belowTransducer",
+          "value": 3.4,
+          "values": {
+            "sounder.II": {
+              "value": 3.4
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "finds the call sign and registrations, which are plain values below a group",
+      "tree": {
+        "communication": {
+          "callsignVhf": "7JDP"
+        },
+        "registrations": {
+          "imo": "IMO 1"
+        }
+      },
+      "expected": [
+        {
+          "path": "communication.callsignVhf",
+          "value": "7JDP"
+        },
+        {
+          "path": "registrations.imo",
+          "value": "IMO 1"
+        }
+      ]
+    },
+    {
+      "name": "reads a timeout",
+      "tree": {
+        "navigation": {
+          "speedOverGround": {
+            "value": null,
+            "state": {
+              "timedOut": true
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "path": "navigation.speedOverGround",
+          "value": null,
+          "timedOut": true
+        }
+      ]
+    },
+    {
+      "name": "keeps both when a key spells out the same path",
+      "tree": {
+        "a.b": {
+          "value": 1
+        },
+        "a": {
+          "b": {
+            "value": 2
+          }
+        }
+      },
+      "expected": [
+        {
+          "path": "a.b",
+          "value": 1
+        },
+        {
+          "path": "a.b",
+          "value": 2
+        }
+      ]
+    }
+  ],
+  "applyDelta": [
+    {
+      "name": "keeps the value in use when another source reports",
+      "tree": {
+        "uuid": "urn:mrn:signalk:uuid:x",
+        "name": "Wren",
+        "navigation": {
+          "speedOverGround": {
+            "meta": {
+              "units": "m/s",
+              "description": "Speed over ground"
+            },
+            "value": 2,
+            "$source": "gps.GP",
+            "timestamp": "2026-06-01T00:00:00Z",
+            "values": {
+              "gps.GP": {
+                "value": 2,
+                "timestamp": "2026-06-01T00:00:00Z"
+              },
+              "plotter.GP": {
+                "value": 2.1,
+                "timestamp": "2026-06-01T00:00:00Z"
+              }
+            }
+          },
+          "position": {
+            "value": {
+              "latitude": 52.5,
+              "longitude": -4.25
+            },
+            "$source": "gps.GP"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 3.4,
+              "$source": "sounder.II",
+              "meta": {
+                "units": "m"
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "now": 1000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "plotter.GP",
+                "timestamp": "T1",
+                "values": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": 9
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "navigation.speedOverGround": {
+          "value": 2,
+          "values": {
+            "gps.GP": {
+              "value": 2
+            },
+            "plotter.GP": {
+              "value": 9,
+              "timestamp": "T1"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "updates the value when the source in use reports",
+      "tree": {
+        "uuid": "urn:mrn:signalk:uuid:x",
+        "name": "Wren",
+        "navigation": {
+          "speedOverGround": {
+            "meta": {
+              "units": "m/s",
+              "description": "Speed over ground"
+            },
+            "value": 2,
+            "$source": "gps.GP",
+            "timestamp": "2026-06-01T00:00:00Z",
+            "values": {
+              "gps.GP": {
+                "value": 2,
+                "timestamp": "2026-06-01T00:00:00Z"
+              },
+              "plotter.GP": {
+                "value": 2.1,
+                "timestamp": "2026-06-01T00:00:00Z"
+              }
+            }
+          },
+          "position": {
+            "value": {
+              "latitude": 52.5,
+              "longitude": -4.25
+            },
+            "$source": "gps.GP"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 3.4,
+              "$source": "sounder.II",
+              "meta": {
+                "units": "m"
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "now": 1000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "gps.GP",
+                "timestamp": "T2",
+                "values": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": 3
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "navigation.speedOverGround": {
+          "value": 3,
+          "timestamp": "T2"
+        }
+      }
+    },
+    {
+      "name": "remembers when each value arrived, whatever its own timestamp says",
+      "tree": {
+        "uuid": "urn:mrn:signalk:uuid:x",
+        "name": "Wren",
+        "navigation": {
+          "speedOverGround": {
+            "meta": {
+              "units": "m/s",
+              "description": "Speed over ground"
+            },
+            "value": 2,
+            "$source": "gps.GP",
+            "timestamp": "2026-06-01T00:00:00Z",
+            "values": {
+              "gps.GP": {
+                "value": 2,
+                "timestamp": "2026-06-01T00:00:00Z"
+              },
+              "plotter.GP": {
+                "value": 2.1,
+                "timestamp": "2026-06-01T00:00:00Z"
+              }
+            }
+          },
+          "position": {
+            "value": {
+              "latitude": 52.5,
+              "longitude": -4.25
+            },
+            "$source": "gps.GP"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 3.4,
+              "$source": "sounder.II",
+              "meta": {
+                "units": "m"
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "now": 1000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "gps.GP",
+                "timestamp": "2001-01-01T00:00:00Z",
+                "values": [
+                  {
+                    "path": "navigation.position",
+                    "value": {}
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "navigation.position": {
+          "heardAt": 1000,
+          "values": {
+            "gps.GP": {
+              "heardAt": 1000
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "uses the newest reading when Signal K ranks no sources, but not another source’s timeout",
+      "tree": {
+        "uuid": "urn:mrn:signalk:uuid:x",
+        "name": "Wren",
+        "navigation": {
+          "speedOverGround": {
+            "meta": {
+              "units": "m/s",
+              "description": "Speed over ground"
+            },
+            "value": 2,
+            "$source": "gps.GP",
+            "timestamp": "2026-06-01T00:00:00Z",
+            "values": {
+              "gps.GP": {
+                "value": 2,
+                "timestamp": "2026-06-01T00:00:00Z"
+              },
+              "plotter.GP": {
+                "value": 2.1,
+                "timestamp": "2026-06-01T00:00:00Z"
+              }
+            }
+          },
+          "position": {
+            "value": {
+              "latitude": 52.5,
+              "longitude": -4.25
+            },
+            "$source": "gps.GP"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 3.4,
+              "$source": "sounder.II",
+              "meta": {
+                "units": "m"
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "now": 1000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "plotter.GP",
+                "values": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": 9
+                  }
+                ]
+              }
+            ]
+          },
+          "newestWins": true
+        },
+        {
+          "now": 2000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "gps.GP",
+                "values": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": null,
+                    "state": {
+                      "timedOut": true
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "newestWins": true
+        }
+      ],
+      "expected": {
+        "navigation.speedOverGround": {
+          "value": 9,
+          "$source": "plotter.GP",
+          "timedOut": false
+        }
+      }
+    },
+    {
+      "name": "reads a name and call sign, which come without a path",
+      "tree": {
+        "uuid": "urn:mrn:signalk:uuid:x",
+        "name": "Wren",
+        "navigation": {
+          "speedOverGround": {
+            "meta": {
+              "units": "m/s",
+              "description": "Speed over ground"
+            },
+            "value": 2,
+            "$source": "gps.GP",
+            "timestamp": "2026-06-01T00:00:00Z",
+            "values": {
+              "gps.GP": {
+                "value": 2,
+                "timestamp": "2026-06-01T00:00:00Z"
+              },
+              "plotter.GP": {
+                "value": 2.1,
+                "timestamp": "2026-06-01T00:00:00Z"
+              }
+            }
+          },
+          "position": {
+            "value": {
+              "latitude": 52.5,
+              "longitude": -4.25
+            },
+            "$source": "gps.GP"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 3.4,
+              "$source": "sounder.II",
+              "meta": {
+                "units": "m"
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "now": 1000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "ais.AI",
+                "values": [
+                  {
+                    "path": "",
+                    "value": {
+                      "name": "Heron",
+                      "communication": {
+                        "callsignVhf": "7JDP"
+                      },
+                      "uuid": "x"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "name": {
+          "value": "Heron",
+          "values": {}
+        },
+        "communication.callsignVhf": {
+          "value": "7JDP"
+        },
+        "uuid": null
+      }
+    },
+    {
+      "name": "gives a new value the metadata that came before it",
+      "tree": {
+        "uuid": "urn:mrn:signalk:uuid:x",
+        "name": "Wren",
+        "navigation": {
+          "speedOverGround": {
+            "meta": {
+              "units": "m/s",
+              "description": "Speed over ground"
+            },
+            "value": 2,
+            "$source": "gps.GP",
+            "timestamp": "2026-06-01T00:00:00Z",
+            "values": {
+              "gps.GP": {
+                "value": 2,
+                "timestamp": "2026-06-01T00:00:00Z"
+              },
+              "plotter.GP": {
+                "value": 2.1,
+                "timestamp": "2026-06-01T00:00:00Z"
+              }
+            }
+          },
+          "position": {
+            "value": {
+              "latitude": 52.5,
+              "longitude": -4.25
+            },
+            "$source": "gps.GP"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 3.4,
+              "$source": "sounder.II",
+              "meta": {
+                "units": "m"
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "now": 1000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "ais.AI",
+                "values": [
+                  {
+                    "path": "design.beam",
+                    "value": 9
+                  }
+                ]
+              }
+            ]
+          },
+          "meta": {
+            "design.beam": {
+              "units": "m"
+            }
+          }
+        }
+      ],
+      "expected": {
+        "design.beam": {
+          "meta": {
+            "units": "m"
+          }
+        }
+      }
+    },
+    {
+      "name": "adds data it hasn’t seen, and names sources the older way",
+      "tree": {
+        "uuid": "urn:mrn:signalk:uuid:x",
+        "name": "Wren",
+        "navigation": {
+          "speedOverGround": {
+            "meta": {
+              "units": "m/s",
+              "description": "Speed over ground"
+            },
+            "value": 2,
+            "$source": "gps.GP",
+            "timestamp": "2026-06-01T00:00:00Z",
+            "values": {
+              "gps.GP": {
+                "value": 2,
+                "timestamp": "2026-06-01T00:00:00Z"
+              },
+              "plotter.GP": {
+                "value": 2.1,
+                "timestamp": "2026-06-01T00:00:00Z"
+              }
+            }
+          },
+          "position": {
+            "value": {
+              "latitude": 52.5,
+              "longitude": -4.25
+            },
+            "$source": "gps.GP"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 3.4,
+              "$source": "sounder.II",
+              "meta": {
+                "units": "m"
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "now": 1000,
+          "delta": {
+            "updates": [
+              {
+                "source": {
+                  "label": "n2k",
+                  "src": "115"
+                },
+                "values": [
+                  {
+                    "path": "tanks.fuel.0.currentLevel",
+                    "value": 0.5
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "tanks.fuel.0.currentLevel": {
+          "value": 0.5,
+          "$source": "n2k.115"
+        }
+      }
+    },
+    {
+      "name": "marks a value the server stopped hearing, without counting it as heard",
+      "tree": {},
+      "steps": [
+        {
+          "now": 1000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "gps",
+                "values": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": 3
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "now": 9000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "gps",
+                "values": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": null,
+                    "state": {
+                      "timedOut": true
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "navigation.speedOverGround": {
+          "value": null,
+          "timedOut": true,
+          "heardAt": 1000,
+          "values": {
+            "gps": {
+              "timedOut": true,
+              "heardAt": 1000
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "hears it again after a timeout",
+      "tree": {},
+      "steps": [
+        {
+          "now": 1000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "gps",
+                "values": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": 3
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "now": 9000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "gps",
+                "values": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": null,
+                    "state": {
+                      "timedOut": true
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "now": 9500,
+          "delta": {
+            "updates": [
+              {
+                "$source": "gps",
+                "values": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": 4
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "navigation.speedOverGround": {
+          "value": 4,
+          "timedOut": false,
+          "heardAt": 9500
+        }
+      }
+    },
+    {
+      "name": "adds to the metadata it has",
+      "tree": {
+        "uuid": "urn:mrn:signalk:uuid:x",
+        "name": "Wren",
+        "navigation": {
+          "speedOverGround": {
+            "meta": {
+              "units": "m/s",
+              "description": "Speed over ground"
+            },
+            "value": 2,
+            "$source": "gps.GP",
+            "timestamp": "2026-06-01T00:00:00Z",
+            "values": {
+              "gps.GP": {
+                "value": 2,
+                "timestamp": "2026-06-01T00:00:00Z"
+              },
+              "plotter.GP": {
+                "value": 2.1,
+                "timestamp": "2026-06-01T00:00:00Z"
+              }
+            }
+          },
+          "position": {
+            "value": {
+              "latitude": 52.5,
+              "longitude": -4.25
+            },
+            "$source": "gps.GP"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 3.4,
+              "$source": "sounder.II",
+              "meta": {
+                "units": "m"
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "now": 1000,
+          "delta": {
+            "updates": [
+              {
+                "meta": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": {
+                      "displayName": "Speed"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "navigation.speedOverGround": {
+          "meta": {
+            "units": "m/s",
+            "displayName": "Speed"
+          }
+        }
+      }
+    },
+    {
+      "name": "uses the last value when a key spells out the same path",
+      "tree": {
+        "a.b": {
+          "value": 1
+        },
+        "a": {
+          "b": {
+            "value": 2
+          }
+        }
+      },
+      "steps": [
+        {
+          "now": 1000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "x",
+                "values": [
+                  {
+                    "path": "c.d",
+                    "value": 3
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "a.b": {
+          "value": 2
+        },
+        "c.d": {
+          "value": 3
+        }
+      }
+    },
+    {
+      "name": "doesn’t count the reading it already has as heard again",
+      "tree": {
+        "navigation": {
+          "speedOverGround": {
+            "value": 2,
+            "$source": "gps",
+            "timestamp": "2026-06-01T12:00:00Z"
+          }
+        }
+      },
+      "steps": [
+        {
+          "now": 9000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "gps",
+                "timestamp": "2026-06-01T12:00:00Z",
+                "values": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": 2
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "navigation.speedOverGround": {
+          "value": 2,
+          "heardAt": null,
+          "values": {
+            "gps": {
+              "heardAt": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "counts another value with the same time, and the same value with another",
+      "tree": {
+        "navigation": {
+          "speedOverGround": {
+            "value": 2,
+            "$source": "gps",
+            "timestamp": "2026-06-01T12:00:00Z"
+          }
+        }
+      },
+      "steps": [
+        {
+          "now": 9000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "gps",
+                "timestamp": "2026-06-01T12:00:00Z",
+                "values": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": 3
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "now": 9500,
+          "delta": {
+            "updates": [
+              {
+                "$source": "gps",
+                "timestamp": "2001-01-01T00:00:00Z",
+                "values": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": 3
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "navigation.speedOverGround": {
+          "value": 3,
+          "heardAt": 9500,
+          "values": {
+            "gps": {
+              "heardAt": 9500
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "keeps when a value that timed out was last read",
+      "tree": {},
+      "steps": [
+        {
+          "now": 9000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "gps",
+                "timestamp": "2026-06-01T12:15:00Z",
+                "values": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": null,
+                    "state": {
+                      "timedOut": true,
+                      "lastValue": {
+                        "timestamp": "2026-06-01T12:00:00Z",
+                        "value": 2
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "navigation.speedOverGround": {
+          "value": null,
+          "timedOut": true,
+          "heardAt": null,
+          "lastTimestamp": "2026-06-01T12:00:00Z",
+          "values": {
+            "gps": {
+              "timedOut": true,
+              "lastTimestamp": "2026-06-01T12:00:00Z"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "reads a timeout for each source in the tree, and forgets it when one is heard again",
+      "tree": {
+        "navigation": {
+          "speedOverGround": {
+            "value": null,
+            "$source": "gps",
+            "timestamp": "2026-06-01T12:00:00Z",
+            "state": {
+              "timedOut": true,
+              "lastValue": {
+                "timestamp": "2026-06-01T11:00:00Z"
+              }
+            },
+            "values": {
+              "gps": {
+                "value": null,
+                "timestamp": "2026-06-01T12:00:00Z",
+                "state": {
+                  "timedOut": true,
+                  "lastValue": {
+                    "timestamp": "2026-06-01T11:00:00Z"
+                  }
+                }
+              },
+              "plotter": {
+                "value": null,
+                "timestamp": "2026-06-01T12:00:00Z",
+                "state": {
+                  "timedOut": true,
+                  "lastValue": {
+                    "timestamp": "2026-06-01T10:00:00Z"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "now": 9000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "gps",
+                "timestamp": "2026-06-01T12:01:00Z",
+                "values": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": 4
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "navigation.speedOverGround": {
+          "value": 4,
+          "timedOut": false,
+          "lastTimestamp": null,
+          "heardAt": 9000,
+          "values": {
+            "gps": {
+              "timedOut": false,
+              "lastTimestamp": null
+            },
+            "plotter": {
+              "timedOut": true,
+              "lastTimestamp": "2026-06-01T10:00:00Z"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "names": [
+    {
+      "path": "environment.depth.belowTransducer",
+      "itemName": "Depth › Below transducer",
+      "leafName": "Below transducer",
+      "levelName": "Below transducer"
+    },
+    {
+      "path": "x.y",
+      "displayName": "Mine",
+      "itemName": "Mine",
+      "leafName": "Mine",
+      "levelName": "Y"
+    },
+    {
+      "path": "environment.wind.speedApparent",
+      "itemName": "Wind › Speed apparent",
+      "leafName": "Speed apparent",
+      "levelName": "Speed apparent"
+    },
+    {
+      "path": "mmsi",
+      "itemName": "Mmsi",
+      "leafName": "Mmsi",
+      "levelName": "Mmsi"
+    },
+    {
+      "path": "propulsion",
+      "itemName": "Propulsion",
+      "leafName": "Propulsion",
+      "levelName": "Engines"
+    },
+    {
+      "path": "electrical.batteries",
+      "itemName": "Batteries",
+      "leafName": "Batteries",
+      "levelName": "Batteries"
+    },
+    {
+      "path": "",
+      "itemName": "",
+      "leafName": "",
+      "levelName": "Data"
+    },
+    {
+      "path": "x.speedApparent",
+      "displayName": "",
+      "itemName": "Speed apparent",
+      "leafName": "Speed apparent",
+      "levelName": "Speed apparent"
+    }
+  ],
+  "values": [
+    {
+      "name": "a position in degrees and minutes",
+      "value": {
+        "latitude": 52.5,
+        "longitude": -4.25
+      },
+      "expected": "52°30.000′ N  4°15.000′ W"
+    },
+    {
+      "name": "nothing",
+      "value": null,
+      "expected": "—"
+    },
+    {
+      "name": "yes",
+      "value": true,
+      "expected": "Yes"
+    },
+    {
+      "name": "no",
+      "value": false,
+      "expected": "No"
+    },
+    {
+      "name": "words",
+      "value": "sailing",
+      "expected": "sailing"
+    },
+    {
+      "name": "a number with its units",
+      "value": 3.4,
+      "meta": {
+        "units": "m"
+      },
+      "expected": "3.4 m"
+    },
+    {
+      "name": "a message",
+      "value": {
+        "state": "warn",
+        "message": "Shallow water"
+      },
+      "expected": "Shallow water"
+    },
+    {
+      "name": "a few named values, in order",
+      "value": {
+        "roll": 0.1,
+        "pitch": -0.2
+      },
+      "expected": "Roll 0.1, Pitch -0.2"
+    },
+    {
+      "name": "a named value that says yes or no",
+      "value": {
+        "isOn": true
+      },
+      "expected": "Is on true"
+    },
+    {
+      "name": "anything else as it came",
+      "value": [1, 2.5, "a", null, true],
+      "expected": "[1,2.5,\"a\",null,true]"
+    },
+    {
+      "name": "too many named values",
+      "value": {
+        "a": 1,
+        "b": 2,
+        "c": 3,
+        "d": 4
+      },
+      "expected": "{\"a\":1,\"b\":2,\"c\":3,\"d\":4}"
+    },
+    {
+      "name": "minutes that round up to a degree",
+      "value": {
+        "latitude": 52.9999999,
+        "longitude": -4.9999999
+      },
+      "expected": "53°00.000′ N  5°00.000′ W"
+    },
+    {
+      "name": "the ends of the earth",
+      "value": {
+        "latitude": -90,
+        "longitude": 180
+      },
+      "expected": "90°00.000′ S  180°00.000′ E"
+    },
+    {
+      "name": "numbers too large for a position",
+      "value": {
+        "latitude": 1e30,
+        "longitude": 0
+      },
+      "expected": "Latitude 1e+30, Longitude 0"
+    },
+    {
+      "name": "a longitude too large for a position",
+      "value": {
+        "latitude": 10,
+        "longitude": 181
+      },
+      "expected": "Latitude 10, Longitude 181"
+    }
+  ],
+  "matches": [
+    {
+      "query": "speed plotter",
+      "path": "navigation.speedOverGround",
+      "tree": {
+        "uuid": "urn:mrn:signalk:uuid:x",
+        "name": "Wren",
+        "navigation": {
+          "speedOverGround": {
+            "meta": {
+              "units": "m/s",
+              "description": "Speed over ground"
+            },
+            "value": 2,
+            "$source": "gps.GP",
+            "timestamp": "2026-06-01T00:00:00Z",
+            "values": {
+              "gps.GP": {
+                "value": 2,
+                "timestamp": "2026-06-01T00:00:00Z"
+              },
+              "plotter.GP": {
+                "value": 2.1,
+                "timestamp": "2026-06-01T00:00:00Z"
+              }
+            }
+          },
+          "position": {
+            "value": {
+              "latitude": 52.5,
+              "longitude": -4.25
+            },
+            "$source": "gps.GP"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 3.4,
+              "$source": "sounder.II",
+              "meta": {
+                "units": "m"
+              }
+            }
+          }
+        }
+      },
+      "expected": true
+    },
+    {
+      "query": "navigation.speed",
+      "path": "navigation.speedOverGround",
+      "tree": {
+        "uuid": "urn:mrn:signalk:uuid:x",
+        "name": "Wren",
+        "navigation": {
+          "speedOverGround": {
+            "meta": {
+              "units": "m/s",
+              "description": "Speed over ground"
+            },
+            "value": 2,
+            "$source": "gps.GP",
+            "timestamp": "2026-06-01T00:00:00Z",
+            "values": {
+              "gps.GP": {
+                "value": 2,
+                "timestamp": "2026-06-01T00:00:00Z"
+              },
+              "plotter.GP": {
+                "value": 2.1,
+                "timestamp": "2026-06-01T00:00:00Z"
+              }
+            }
+          },
+          "position": {
+            "value": {
+              "latitude": 52.5,
+              "longitude": -4.25
+            },
+            "$source": "gps.GP"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 3.4,
+              "$source": "sounder.II",
+              "meta": {
+                "units": "m"
+              }
+            }
+          }
+        }
+      },
+      "expected": true
+    },
+    {
+      "query": "OVER ground",
+      "path": "navigation.speedOverGround",
+      "tree": {
+        "uuid": "urn:mrn:signalk:uuid:x",
+        "name": "Wren",
+        "navigation": {
+          "speedOverGround": {
+            "meta": {
+              "units": "m/s",
+              "description": "Speed over ground"
+            },
+            "value": 2,
+            "$source": "gps.GP",
+            "timestamp": "2026-06-01T00:00:00Z",
+            "values": {
+              "gps.GP": {
+                "value": 2,
+                "timestamp": "2026-06-01T00:00:00Z"
+              },
+              "plotter.GP": {
+                "value": 2.1,
+                "timestamp": "2026-06-01T00:00:00Z"
+              }
+            }
+          },
+          "position": {
+            "value": {
+              "latitude": 52.5,
+              "longitude": -4.25
+            },
+            "$source": "gps.GP"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 3.4,
+              "$source": "sounder.II",
+              "meta": {
+                "units": "m"
+              }
+            }
+          }
+        }
+      },
+      "expected": true
+    },
+    {
+      "query": "depth",
+      "path": "navigation.speedOverGround",
+      "tree": {
+        "uuid": "urn:mrn:signalk:uuid:x",
+        "name": "Wren",
+        "navigation": {
+          "speedOverGround": {
+            "meta": {
+              "units": "m/s",
+              "description": "Speed over ground"
+            },
+            "value": 2,
+            "$source": "gps.GP",
+            "timestamp": "2026-06-01T00:00:00Z",
+            "values": {
+              "gps.GP": {
+                "value": 2,
+                "timestamp": "2026-06-01T00:00:00Z"
+              },
+              "plotter.GP": {
+                "value": 2.1,
+                "timestamp": "2026-06-01T00:00:00Z"
+              }
+            }
+          },
+          "position": {
+            "value": {
+              "latitude": 52.5,
+              "longitude": -4.25
+            },
+            "$source": "gps.GP"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 3.4,
+              "$source": "sounder.II",
+              "meta": {
+                "units": "m"
+              }
+            }
+          }
+        }
+      },
+      "expected": false
+    },
+    {
+      "query": "",
+      "path": "navigation.speedOverGround",
+      "tree": {
+        "uuid": "urn:mrn:signalk:uuid:x",
+        "name": "Wren",
+        "navigation": {
+          "speedOverGround": {
+            "meta": {
+              "units": "m/s",
+              "description": "Speed over ground"
+            },
+            "value": 2,
+            "$source": "gps.GP",
+            "timestamp": "2026-06-01T00:00:00Z",
+            "values": {
+              "gps.GP": {
+                "value": 2,
+                "timestamp": "2026-06-01T00:00:00Z"
+              },
+              "plotter.GP": {
+                "value": 2.1,
+                "timestamp": "2026-06-01T00:00:00Z"
+              }
+            }
+          },
+          "position": {
+            "value": {
+              "latitude": 52.5,
+              "longitude": -4.25
+            },
+            "$source": "gps.GP"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 3.4,
+              "$source": "sounder.II",
+              "meta": {
+                "units": "m"
+              }
+            }
+          }
+        }
+      },
+      "expected": true
+    }
+  ],
+  "ago": [
+    {
+      "seconds": -5,
+      "expected": "just now"
+    },
+    {
+      "seconds": 2,
+      "expected": "just now"
+    },
+    {
+      "seconds": 5,
+      "expected": "5 s ago"
+    },
+    {
+      "seconds": 59,
+      "expected": "59 s ago"
+    },
+    {
+      "seconds": 60,
+      "expected": "1 min ago"
+    },
+    {
+      "seconds": 600,
+      "expected": "10 min ago"
+    },
+    {
+      "seconds": 3600,
+      "expected": "1 h ago"
+    },
+    {
+      "seconds": 86399,
+      "expected": "23 h ago"
+    },
+    {
+      "seconds": 172800,
+      "expected": "2 d ago"
+    }
+  ],
+  "levels": [
+    {
+      "name": "lists the values at a level and the levels below",
+      "paths": [
+        "name",
+        "electrical.batteries.house.voltage",
+        "electrical.batteries.house.current",
+        "electrical.batteries.start.voltage",
+        "navigation.speedOverGround",
+        "navigation.position",
+        "notifications.mob",
+        "notifications.mob.extra"
+      ],
+      "path": "",
+      "expected": {
+        "values": ["name"],
+        "levels": ["navigation", "electrical", "notifications"]
+      }
+    },
+    {
+      "name": "goes down a level",
+      "paths": [
+        "name",
+        "electrical.batteries.house.voltage",
+        "electrical.batteries.house.current",
+        "electrical.batteries.start.voltage",
+        "navigation.speedOverGround",
+        "navigation.position",
+        "notifications.mob",
+        "notifications.mob.extra"
+      ],
+      "path": "electrical.batteries",
+      "expected": {
+        "values": [],
+        "levels": ["electrical.batteries.house", "electrical.batteries.start"]
+      }
+    },
+    {
+      "name": "sorts values by name",
+      "paths": [
+        "name",
+        "electrical.batteries.house.voltage",
+        "electrical.batteries.house.current",
+        "electrical.batteries.start.voltage",
+        "navigation.speedOverGround",
+        "navigation.position",
+        "notifications.mob",
+        "notifications.mob.extra"
+      ],
+      "path": "electrical.batteries.house",
+      "expected": {
+        "values": ["electrical.batteries.house.current", "electrical.batteries.house.voltage"],
+        "levels": []
+      }
+    },
+    {
+      "name": "keeps a value that also has values below it at the top of its own level",
+      "paths": [
+        "name",
+        "electrical.batteries.house.voltage",
+        "electrical.batteries.house.current",
+        "electrical.batteries.start.voltage",
+        "navigation.speedOverGround",
+        "navigation.position",
+        "notifications.mob",
+        "notifications.mob.extra"
+      ],
+      "path": "notifications.mob",
+      "expected": {
+        "own": "notifications.mob",
+        "values": ["notifications.mob.extra"],
+        "levels": []
+      }
+    },
+    {
+      "name": "lists a value that has values below it as a level",
+      "paths": [
+        "name",
+        "electrical.batteries.house.voltage",
+        "electrical.batteries.house.current",
+        "electrical.batteries.start.voltage",
+        "navigation.speedOverGround",
+        "navigation.position",
+        "notifications.mob",
+        "notifications.mob.extra"
+      ],
+      "path": "notifications",
+      "expected": {
+        "values": [],
+        "levels": ["notifications.mob"]
+      }
+    },
+    {
+      "name": "orders the same name by its path",
+      "paths": ["a.insideTemp", "a.InsideTemp", "a.oneLevel.x", "a.OneLevel.x"],
+      "path": "a",
+      "expected": {
+        "values": ["a.InsideTemp", "a.insideTemp"],
+        "levels": ["a.OneLevel", "a.oneLevel"]
+      }
+    }
+  ],
+  "trails": [
+    {
+      "name": "goes down to a value",
+      "paths": [
+        "name",
+        "electrical.batteries.house.voltage",
+        "electrical.batteries.house.current",
+        "electrical.batteries.start.voltage",
+        "navigation.speedOverGround",
+        "navigation.position",
+        "notifications.mob",
+        "notifications.mob.extra"
+      ],
+      "path": "electrical.batteries.house.voltage",
+      "expected": {
+        "levels": ["", "electrical", "electrical.batteries", "electrical.batteries.house"],
+        "value": "electrical.batteries.house.voltage"
+      }
+    },
+    {
+      "name": "goes down to a level",
+      "paths": [
+        "name",
+        "electrical.batteries.house.voltage",
+        "electrical.batteries.house.current",
+        "electrical.batteries.start.voltage",
+        "navigation.speedOverGround",
+        "navigation.position",
+        "notifications.mob",
+        "notifications.mob.extra"
+      ],
+      "path": "electrical.batteries",
+      "expected": {
+        "levels": ["", "electrical", "electrical.batteries"],
+        "value": null
+      }
+    },
+    {
+      "name": "takes a value with more below it as a level",
+      "paths": [
+        "name",
+        "electrical.batteries.house.voltage",
+        "electrical.batteries.house.current",
+        "electrical.batteries.start.voltage",
+        "navigation.speedOverGround",
+        "navigation.position",
+        "notifications.mob",
+        "notifications.mob.extra"
+      ],
+      "path": "notifications.mob",
+      "expected": {
+        "levels": ["", "notifications", "notifications.mob"],
+        "value": null
+      }
+    },
+    {
+      "name": "goes as far as it can",
+      "paths": [
+        "name",
+        "electrical.batteries.house.voltage",
+        "electrical.batteries.house.current",
+        "electrical.batteries.start.voltage",
+        "navigation.speedOverGround",
+        "navigation.position",
+        "notifications.mob",
+        "notifications.mob.extra"
+      ],
+      "path": "navigation.nothingHere",
+      "expected": {
+        "levels": ["", "navigation"],
+        "value": "navigation.nothingHere"
+      }
+    }
+  ]
+}

@@ -1,0 +1,547 @@
+#if canImport(Darwin)
+import Foundation
+import Observation
+import SignalKCore
+
+/// Something read from the server.
+public enum Loading<Value: Sendable>: Sendable {
+    case waiting
+    case loaded(Value)
+    case failed(String)
+
+    public var value: Value? { if case .loaded(let value) = self { value } else { nil } }
+}
+
+/// Everything about one server: the connection, who is signed in, and what the boat says. Screens read it and never
+/// handle a message.
+@MainActor @Observable
+public final class Session: Identifiable {
+    public enum State: Sendable, Equatable {
+        case connecting
+        case open
+        case lost
+        /// The server shows nothing to someone it doesn't know.
+        case needsSignIn
+        case otherBoat
+        case certificate(Certificate, address: String, isChanged: Bool)
+    }
+
+    public nonisolated let id: UUID
+    public private(set) var state = State.connecting
+    /// When the connection was lost, or first tried, so a short gap can pass without a word.
+    public private(set) var lostAt: Date?
+    public private(set) var server: SavedServer { didSet { if server != oldValue { onChange(server) } } }
+    /// What the server said this device may do, or nothing before it has.
+    public private(set) var access: Access?
+    /// The server no longer takes the sign-in this device had.
+    public private(set) var isSignedOut = false
+    /// How the last request for access ended, when it didn't end well.
+    public private(set) var refusal: Refusal?
+    /// What decides the colors when the boat chooses them. Missing until the boat has been asked.
+    public private(set) var conditions: Conditions?
+    public private(set) var notifications: [BoatNotification] = []
+    /// The boat's data. Kept current while something reads it.
+    public private(set) var data: Loading<BoatData> = .waiting
+    /// The apps on Home, in the order someone arranged them.
+    public private(set) var apps: Loading<[WebApp]> = .waiting
+    /// Every app the server has, whether or not Home shows it.
+    public private(set) var installed: [WebApp] = []
+    /// Where the boat is now, for what else has to reach it, such as a web app.
+    public private(set) var link: Connection?
+    /// Whether the boat has been checked since the device last could have changed networks.
+    public private(set) var isConfirmed = false
+
+    public enum Refusal: Sendable { case denied, lost }
+
+    @ObservationIgnored private let secrets: any Secrets
+    @ObservationIgnored private let onChange: (SavedServer) -> Void
+    @ObservationIgnored private let onSignOut: (_ forgetsAll: Bool) -> Void
+    @ObservationIgnored private var running: Task<Void, Never>?
+    @ObservationIgnored private var asking: Task<Void, Never>?
+    @ObservationIgnored private var socket: URLSessionWebSocketTask?
+    @ObservationIgnored private var feed = Feed()
+    @ObservationIgnored private var raised = BoatNotifications()
+    @ObservationIgnored private var isCatchingUp = false
+    @ObservationIgnored private var readers = 0
+    @ObservationIgnored private var isFollowing = false
+    @ObservationIgnored private var redraw: Task<Void, Never>?
+    @ObservationIgnored private var loading: Task<Void, Never>?
+
+    private static let retry = Duration.seconds(2)
+    /// How often to look again at a boat that shows nothing: an admin can open it to everyone at any time.
+    private static let retryLocked = Duration.seconds(30)
+    /// Live data redraws at most this often, however fast it arrives.
+    private static let redrawEvery = Duration.milliseconds(500)
+    private static let selfContext = "vessels.self"
+
+    /// - Parameter onSignOut: What else has to forget the sign-in. Whether it forgets all that was kept too: when someone
+    ///   chose to, or when another server may be there now, but not when the server only refused it.
+    public init(
+        _ server: SavedServer, secrets: any Secrets, onChange: @escaping (SavedServer) -> Void = { _ in },
+        onSignOut: @escaping (_ forgetsAll: Bool) -> Void = { _ in }
+    ) {
+        id = server.id
+        self.server = server
+        self.secrets = secrets
+        self.onChange = onChange
+        self.onSignOut = onSignOut
+    }
+
+    /// The token for where the boat is now, if someone has signed in there. Web apps sign in the same way.
+    public var token: String? { link.flatMap { token(at: $0.address) } }
+
+    private func token(at address: String) -> String? { secrets.token(for: id, at: address) }
+
+    /// Where the boat answered last, which is where someone signs in.
+    public var address: String { server.addresses.first ?? "" }
+
+    /// Whether the boat has been out of reach long enough to say so.
+    public func isLost(at now: Date) -> Bool {
+        (state == .lost || state == .connecting) && lostAt.map { now.timeIntervalSince($0) > 3 } ?? false
+    }
+
+    // MARK: - Connecting
+
+    /// Connects, and keeps connecting until stopped.
+    public func start() {
+        guard running == nil else { return }
+        if state != .open { state = .connecting }
+        lostAt = lostAt ?? .now
+        running = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let pause = await self?.connect() else { break }
+                try? await Task.sleep(for: pause)
+            }
+            if !Task.isCancelled { self?.running = nil }
+        }
+        followRequest()
+    }
+
+    public func stop() {
+        running?.cancel()
+        running = nil
+        asking?.cancel()
+        asking = nil
+        close()
+        isConfirmed = false
+        if state == .open {
+            state = .connecting
+            lostAt = nil
+        }
+    }
+
+    /// Starts again from finding the boat, such as when the device has changed networks.
+    public func restart() {
+        stop()
+        state = .connecting
+        lostAt = .now
+        start()
+    }
+
+    /// Connects once and stays until the connection ends. Says how long to wait before trying again, or nothing when that
+    /// can't help without someone's say.
+    private func connect() async -> Duration? {
+        let found: Arrival
+        do {
+            found = try await reach(server.addresses, vessel: server.vessel, certificates: server.certificates)
+        } catch {
+            if Task.isCancelled { return nil }
+            return fail(error) ? Self.retry : nil
+        }
+        if Task.isCancelled { return nil }
+        isConfirmed = true
+        if server.addresses.first != found.address { server.add(found.address) }
+        let token = token(at: found.address)
+        let link = Connection(address: found.address, token: token, certificate: server.certificates[found.address])
+        self.link = link
+        do {
+            let answer = try await link.json("/skServer/loginStatus", within: Connection.patience)
+            if Task.isCancelled { return nil }
+            guard Access.isAnswer(answer) else { throw ServerError(status: nil, message: "Can’t reach the server.") }
+            let access = Access(answer)
+            self.access = access
+            // The server answers as if to a stranger when it doesn't know the token.
+            if token != nil, !access.isOpen, !access.isSignedIn {
+                secrets.setToken(nil, for: id, at: found.address)
+                forgetBoat()
+                onSignOut(false)
+                isSignedOut = true
+                // A boat anyone may look at still shows that much, without the token.
+                if access.canRead { return Self.retry }
+            }
+            guard access.canRead else {
+                forgetBoat()
+                state = .needsSignIn
+                return Self.retryLocked
+            }
+            try await listen(link)
+        } catch {
+            if Task.isCancelled { return nil }
+        }
+        close()
+        lose()
+        return Self.retry
+    }
+
+    private func fail(_ error: ReachError) -> Bool {
+        switch error {
+        case .unreachable, .notAllowed: lose()
+        case .otherBoat:
+            state = .otherBoat
+        case .unknownCertificate(let certificate, let address):
+            state = .certificate(certificate, address: address, isChanged: false)
+            return false
+        case .changedCertificate(let certificate, let address):
+            state = .certificate(certificate, address: address, isChanged: true)
+            return false
+        }
+        return true
+    }
+
+    private func lose() {
+        if state == .open { lostAt = .now }
+        state = .lost
+    }
+
+    private func close() {
+        socket?.cancel(with: .goingAway, reason: nil)
+        socket = nil
+        // Another boat may be at the address by the time it is used again.
+        link = nil
+        isFollowing = false
+        loading?.cancel()
+        loading = nil
+        feed.stopLoading()
+    }
+
+    /// What the last person could see isn't for the next one.
+    private func forgetBoat() {
+        feed = Feed()
+        data = .waiting
+        apps = .waiting
+        installed = []
+        conditions = nil
+        raised = BoatNotifications()
+        notifications = []
+    }
+
+    private func listen(_ link: Connection) async throws {
+        let socket = try link.stream()
+        self.socket = socket
+        socket.resume()
+        feed.forgetMeta()
+        let timer = Task {
+            try await Task.sleep(for: .seconds(Connection.patience))
+            socket.cancel()
+        }
+        _ = try await socket.next()
+        timer.cancel()
+        guard self.socket === socket, !Task.isCancelled else { return }
+        // The server sends every one it has when asked, so any it dropped while away go too. The ones on screen stay
+        // until those have come, or an alarm that never ended would seem to end and start again.
+        raised = BoatNotifications()
+        isCatchingUp = true
+        let catchingUp = Task {
+            try await Task.sleep(for: .seconds(1))
+            isCatchingUp = false
+            if notifications != raised.ordered { notifications = raised.ordered }
+        }
+        state = .open
+        lostAt = nil
+        send(subscribing: ["notifications.*"])
+        follow()
+        let asking = Task {
+            await askForConditions(link)
+            await readName(link)
+        }
+        let checking = Task { try await keepAlive(socket) }
+        defer {
+            asking.cancel()
+            checking.cancel()
+            catchingUp.cancel()
+        }
+        Task { await loadApps() }
+        while self.socket === socket, !Task.isCancelled {
+            if let message = try await socket.next(), message["updates"] != nil { receive(Delta(message)) }
+        }
+    }
+
+    /// A phone that changes networks can keep a dead connection open for minutes. An unanswered ping ends it.
+    private func keepAlive(_ socket: URLSessionWebSocketTask) async throws {
+        while true {
+            try await Task.sleep(for: .seconds(10))
+            let limit = Task {
+                try await Task.sleep(for: .seconds(Connection.patience))
+                socket.cancel()
+            }
+            let isAlive = await withCheckedContinuation { answered in
+                socket.sendPing { answered.resume(returning: $0 == nil) }
+            }
+            limit.cancel()
+            if !isAlive { socket.cancel() }
+        }
+    }
+
+    private func send(subscribing paths: [String]) {
+        let list = paths.map { JSON.object(["path": .string($0), "policy": "instant"]) }
+        send(.object(["context": .string(Self.selfContext), "subscribe": .array(list)]))
+    }
+
+    private func send(_ message: JSON) {
+        socket?.send(.string(message.text)) { _ in }
+    }
+
+    private func receive(_ delta: Delta) {
+        // Only your own boat is subscribed to, by whichever of its names the server uses.
+        guard delta.context == nil || delta.context == Self.selfContext || delta.context == server.vessel else { return }
+        if var conditions {
+            conditions.apply(delta)
+            if conditions != self.conditions { self.conditions = conditions }
+        }
+        if raised.apply(delta), !isCatchingUp { notifications = raised.ordered }
+        feed.keepMeta(delta)
+        if isFollowing, feed.apply(delta, now: Date.now.timeIntervalSince1970 * 1000) { redrawSoon() }
+    }
+
+    // MARK: - What the boat says
+
+    /// Reads each one, then asks for changes. The server sends nothing for a value it doesn't have, so only reading them
+    /// tells a boat that doesn't say from one that hasn't answered yet.
+    private func askForConditions(_ link: Connection) async {
+        while !Task.isCancelled {
+            var found = conditions ?? Conditions()
+            var isComplete = true
+            for path in Conditions.paths {
+                do {
+                    found.set(path, try await link.json("/signalk/v1/api/vessels/self/\(path.replacing(".", with: "/"))/value"))
+                } catch let error as ServerError where [401, 403, 404].contains(error.status) {
+                    // The boat doesn't say. What it said before the server went away is kept, because a server that has
+                    // just started answers the same way until it hears the value again.
+                } catch { isComplete = false }
+            }
+            if Task.isCancelled { return }
+            if isComplete {
+                conditions = found
+                send(subscribing: Conditions.paths)
+                return
+            }
+            try? await Task.sleep(for: Self.retry)
+        }
+    }
+
+    private func readName(_ link: Connection) async {
+        guard !server.isRenamed, let name = try? await link.json("/signalk/v1/api/vessels/self/name").string, !name.isEmpty
+        else { return }
+        server.name = name
+    }
+
+    /// The apps, and how this person or the boat arranged them.
+    public func loadApps() async {
+        guard let link, let access, access.canRead else { return }
+        do {
+            async let webapps = link.json("/skServer/webapps")
+            // The server keeps an arrangement only with security on, and one for each person who may change things.
+            async let own = access.isSignedIn && access.canWrite ? link.json(Self.saved("user")) : .null
+            async let boat = access.isOpen ? .null : link.json(Self.saved("global"))
+            let found = WebApp.all(try await webapps)
+            let shown = WebApp.shown(found, own: try await own["home"], boat: (try? await boat)?["home"])
+            // Someone may have signed out meanwhile, and what the last person could see isn't for the next one.
+            if Task.isCancelled || self.link !== link { return }
+            installed = found
+            apps = .loaded(shown)
+        } catch is CancellationError {
+        } catch {
+            // What is there still opens, and says more than an error would.
+            if self.link === link, apps.value == nil { apps = .failed((error as? ServerError)?.message ?? "Can’t reach the server.") }
+        }
+    }
+
+    private static func saved(_ whose: String) -> String { "/signalk/v1/applicationData/\(whose)/signalk-ui/1.0.0" }
+
+    /// Keeps the boat's data current until the task is cancelled.
+    public func readData() async {
+        readers += 1
+        follow()
+        // A place in the menu that has gone out of sight, or a page being replaced by the next one.
+        while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            readers -= 1
+            if readers == 0 { unfollow() }
+        }
+    }
+
+    private func follow() {
+        guard readers > 0, !isFollowing, state == .open, link != nil else { return }
+        isFollowing = true
+        send(subscribing: ["*"])
+        reloadData()
+    }
+
+    public func reloadData() {
+        guard let link, isFollowing else { return }
+        loading?.cancel()
+        feed.startLoading()
+        loading = Task {
+            do {
+                let tree = try await link.json("/signalk/v1/api/vessels/self")
+                if Task.isCancelled { return }
+                feed.load(tree: tree)
+                data = .loaded(feed.data)
+            } catch is CancellationError {
+            } catch {
+                feed.stopLoading()
+                if data.value == nil { data = .failed((error as? ServerError)?.message ?? "Can’t reach the server.") }
+            }
+        }
+    }
+
+    private func unfollow() {
+        guard isFollowing else { return }
+        isFollowing = false
+        loading?.cancel()
+        // The only unsubscribe the server accepts for data ends every subscription, so the rest start again.
+        send(.object(["context": "*", "unsubscribe": .array([.object(["path": "*"])])]))
+        send(subscribing: ["notifications.*"] + Conditions.paths)
+    }
+
+    private func redrawSoon() {
+        guard redraw == nil else { return }
+        redraw = Task {
+            try? await Task.sleep(for: Self.redrawEvery)
+            redraw = nil
+            // Before the tree has come there is only part of the boat to show.
+            if data.value != nil { data = .loaded(feed.data) }
+        }
+    }
+
+    // MARK: - Signing in
+
+    /// The boat, checked again just before it is told anything.
+    private func confirmed(at address: String) async throws -> Connection {
+        do {
+            let found = try await reach([address], vessel: server.vessel, certificates: server.certificates)
+            return Connection(address: found.address, certificate: server.certificates[found.address])
+        } catch .otherBoat {
+            throw ServerError(status: nil, message: "Another boat answered at this address, so your sign-in wasn’t sent.")
+        } catch .changedCertificate {
+            throw ServerError(status: nil, message: "The certificate changed, so your sign-in wasn’t sent.")
+        } catch {
+            throw ServerError(status: nil, message: "Can’t reach the server.")
+        }
+    }
+
+    /// Signs in where the boat is now, and nowhere else: another address could be anyone's.
+    public func signIn(name: String, password: String) async throws {
+        let body = JSON.object(["username": .string(name), "password": .string(password), "rememberMe": true])
+        let link = try await confirmed(at: address)
+        let answer = try await link.json("/signalk/v1/auth/login", method: "POST", body: body)
+        guard let token = answer["token"]?.string else { throw ServerError(status: nil, message: "Couldn’t sign in.") }
+        take(token, from: link.address)
+    }
+
+    private func take(_ token: String, from address: String) {
+        secrets.setToken(token, for: id, at: address)
+        server.asked = nil
+        refusal = nil
+        isSignedOut = false
+        forgetBoat()
+        restart()
+    }
+
+    /// Forgets the sign-in at every address.
+    public func signOut() {
+        secrets.forget(id)
+        forgetBoat()
+        onSignOut(true)
+        access = nil
+        isSignedOut = false
+        restart()
+    }
+
+    /// Asks an admin to let this device in, with no password.
+    ///
+    /// - Parameter device: What the admin sees it as.
+    public func ask(as device: String) async throws {
+        refusal = nil
+        // A new ID each time: the server refuses a second request from one it is still thinking about.
+        let body = JSON.object(["clientId": .string(UUID().uuidString.lowercased()), "description": .string(device), "permissions": "readwrite"])
+        let link = try await confirmed(at: address)
+        let answer = try await link.json("/signalk/v1/access/requests", method: "POST", body: body)
+        guard let href = answer["href"]?.string, href.hasPrefix("/") else {
+            throw ServerError(status: nil, message: "The server didn’t take the request.")
+        }
+        server.asked = AskedAccess(address: link.address, href: href, device: device)
+        followRequest()
+    }
+
+    public func stopAsking() {
+        asking?.cancel()
+        asking = nil
+        server.asked = nil
+    }
+
+    private func followRequest() {
+        guard let asked = server.asked else { return }
+        asking?.cancel()
+        asking = Task {
+            while !Task.isCancelled {
+                do {
+                    let link = try await confirmed(at: asked.address)
+                    let answer = try await link.json(asked.href)
+                    if Task.isCancelled { return }
+                    if answer["state"]?.string == "COMPLETED" {
+                        if let token = answer["accessRequest"]?["token"]?.string { return take(token, from: link.address) }
+                        return endRequest(.denied)
+                    }
+                } catch let error as ServerError where error.status == 404 || error.status == 500 && error.message.contains("not found") {
+                    // The server keeps requests in memory, and forgets them after an hour or when it restarts.
+                    return endRequest(.lost)
+                } catch {}
+                try? await Task.sleep(for: .seconds(3))
+            }
+        }
+    }
+
+    private func endRequest(_ refusal: Refusal) {
+        server.asked = nil
+        self.refusal = refusal
+    }
+
+    // MARK: - Changing what is saved
+
+    /// Believes a certificate someone has looked at, and tries again.
+    public func trust(_ certificate: Certificate, at address: String) {
+        let isAnother = server.certificates[address] != certificate.fingerprint
+        server.certificates[address] = certificate.fingerprint
+        if isAnother { distrust(address) }
+        restart()
+    }
+
+    /// Whoever holds another certificate may be another server, so someone has to sign in to it again. It could also read
+    /// what the web apps kept for that address, or answer a request for access.
+    private func distrust(_ address: String) {
+        secrets.setToken(nil, for: id, at: address)
+        if server.asked?.address == address { server.asked = nil }
+        onSignOut(true)
+    }
+
+    public func rename(_ name: String) {
+        server.isRenamed = !name.isEmpty
+        if !name.isEmpty { server.name = name } else if let link { Task { await readName(link) } }
+    }
+
+    /// Another way to reach the same boat. Says no to plain HTTP where the boat uses https.
+    public func add(_ arrival: Arrival, certificate: String? = nil) -> Bool {
+        guard arrival.vessel == server.vessel else { return false }
+        let known = server
+        guard server.add(arrival.address, certificate: certificate) else { return false }
+        if let certificate, known.addresses.contains(arrival.address), known.certificates[arrival.address] != certificate {
+            distrust(arrival.address)
+        }
+        for gone in known.addresses where !server.addresses.contains(gone) { secrets.setToken(nil, for: id, at: gone) }
+        restart()
+        return true
+    }
+}
+#endif

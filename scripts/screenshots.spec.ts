@@ -22,7 +22,7 @@ const SCREENS = {
   settings: '#/settings',
   'source-device': '#/settings/connections/nmea0183-sample-data/devices/II',
   security: '#/settings/security',
-  'server-log': '#/settings/server/log'
+  'server-log': '#/settings/server-log'
 }
 
 /** Waits until the page has what it asked for, and nothing is still moving into place. */
@@ -56,6 +56,32 @@ for (const [name, address] of Object.entries(SCREENS))
     await shoot(page, name)
   })
 
+test('notifications', async ({ page }) => {
+  const waiting = {
+    'notifications.electrical.batteries.house.capacity.stateOfCharge': ['warn', 'House battery is at 20%'],
+    'notifications.environment.depth.belowKeel': ['alarm', 'Shallow water: 1.8 m under the keel'],
+    'notifications.tanks.freshWater.0.currentLevel': ['alert', 'Fresh water is under a quarter']
+  }
+  const raise = (level?: string) =>
+    report(
+      page,
+      Object.fromEntries(
+        Object.entries(waiting).map(([path, [state, message]]) => [
+          path,
+          { state: level ?? state, message, method: ['visual', 'sound'] }
+        ])
+      )
+    )
+  await raise()
+  try {
+    await page.goto('#/notifications')
+    await expect(page.getByText('Fresh water is under a quarter')).toBeVisible()
+    await shoot(page, 'notifications')
+  } finally {
+    await raise('normal')
+  }
+})
+
 test('the colors the boat chooses', async ({ page }) => {
   const looks = {
     light: DAY,
@@ -63,7 +89,8 @@ test('the colors the boat chooses', async ({ page }) => {
     night: { 'environment.mode': 'night', 'navigation.state': 'sailing' }
   }
   await page.setViewportSize({ width: 900, height: 560 })
-  await page.getByRole('button', { name: 'Account and appearance' }).click()
+  await page.goto('#/preferences')
+  await expect(page.getByRole('radio', { name: /^Automatic/ }).first()).toBeVisible()
   for (const [look, values] of Object.entries(looks)) {
     await report(page, values)
     await expect(page.locator('html')).toHaveAttribute('data-theme', look)
