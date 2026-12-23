@@ -143,7 +143,8 @@ export function Section({
   children: ReactNode
 }) {
   return (
-    <section className="mt-6">
+    // The first thing under a page's title starts where any other would.
+    <section className="mt-6 [div:has(h1)+&]:mt-0">
       {(title || action) && (
         <div className="mb-2 flex items-center justify-between gap-4">
           <h2 className="px-1 text-[17px] leading-6 font-semibold">{title}</h2>

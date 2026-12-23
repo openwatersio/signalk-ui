@@ -45,11 +45,11 @@ export const timeoutsSchema: RJSFSchema = {
  * no time set, the server picks one that depends on its version, so this doesn't name it.
  */
 export function describeDefaultTimeout(settings: ServerSettings | undefined) {
-  if (!settings) return 'Signal K’s default'
+  if (!settings) return 'Default'
   const { enforceDataTimeouts, useDefaultTimeouts, defaultTimeout } = settings.staleness ?? {}
   const never = !enforceDataTimeouts || useDefaultTimeouts === false || defaultTimeout === 0
-  if (never) return 'Never times out (default)'
-  return defaultTimeout === undefined ? 'Signal K’s default' : `Times out after ${defaultTimeout} s (default)`
+  if (never) return 'Default (never times out)'
+  return defaultTimeout === undefined ? 'Default' : `Default (times out after ${defaultTimeout} s)`
 }
 
 export const timeoutsToForm = ({ staleness, pruneContextsMinutes }: ServerSettings) => ({

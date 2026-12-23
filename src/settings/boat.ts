@@ -1,6 +1,6 @@
 import type { RJSFSchema } from '@rjsf/utils'
 import type { Vessel } from '@/server/types'
-import { explainPatterns } from './schema'
+import { explain } from './schema'
 
 /** AIS ship types a boat is likely to be, then the rest. From ITU-R M.1371. */
 const SHIP_TYPES: [number, string][] = [
@@ -92,7 +92,7 @@ export function toServer(form: Record<string, unknown>): Vessel {
 }
 
 /** Says what is wrong in words rather than as a rule. */
-export const explainErrors = explainPatterns({ '.mmsi': 'Use nine digits' })
+export const explainErrors = explain({ '.mmsi': 'Use nine digits' })
 
 function numberOrNothing(value: unknown) {
   if (value === undefined || value === null || value === '') return undefined

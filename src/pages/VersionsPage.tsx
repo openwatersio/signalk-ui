@@ -4,6 +4,7 @@ import { useNavigate, useParams } from 'react-router'
 import { Card, Row } from '@/components/Card'
 import { Confirm } from '@/components/Confirm'
 import { Loading, Message } from '@/components/Message'
+import { Lead } from '@/components/Lead'
 import { Page } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { addressOf } from '@/addons/AddonList'
@@ -63,10 +64,10 @@ function Versions({ addon: e }: { addon: Addon }) {
   const isBusy = install.isPending || e.change?.step === 'working' || e.change?.step === 'waiting'
   return (
     <>
-      <p className="max-w-prose px-1 pb-5 text-muted-foreground">
+      <Lead>
         {installed ? `${e.name} ${installed} is installed.` : `${e.name} isn’t installed.`} The newest version is
         usually the one to use.
-      </p>
+      </Lead>
       <Card>
         {shown.map((version) => (
           <Row
