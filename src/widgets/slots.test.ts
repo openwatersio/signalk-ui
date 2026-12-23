@@ -433,6 +433,9 @@ describe('devices', () => {
     const gone = readWidget(on('tank', 'tanks.fuel.9'), tank, context)
     expect(gone.absent.size).toBe(Object.keys(tank.slots).length)
     expect(gone.main).toBeUndefined()
+    // A battery that reports only its voltage is about its voltage, which is what a touch opens.
+    const starter = readWidget(on('battery', 'electrical.batteries.0'), battery, context)
+    expect(starter.main?.choice.path).toBe('electrical.batteries.0.voltage')
   })
 
   it('give a value another number of decimal places where a part asks', () => {

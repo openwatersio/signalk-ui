@@ -253,6 +253,17 @@ test('the plus beside the dots adds a page while editing', async ({ page }) => {
   await expect(dots(page).getByRole('button', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page')
 })
 
+test('going to another page ends naming, and coming back shows the tab', async ({ page }) => {
+  await seed(TWO)
+  await page.goto('./#/?page=sail')
+  await edit(page)
+  await naming(page)
+  await dots(page).getByRole('button', { name: 'Home' }).click()
+  await dots(page).getByRole('button', { name: 'Sailing' }).click()
+  await expect(dots(page).locator('button[aria-current]')).toHaveText('Sailing')
+  await expect(page.getByRole('textbox', { name: 'Page name' })).toHaveCount(0)
+})
+
 test('the arrows beside the tabs move the page that is showing without a drag', async ({ page }) => {
   await seed(TWO)
   await page.goto('./#/?page=sail')

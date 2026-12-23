@@ -254,8 +254,10 @@ export function PageTabs({ pages, current, onGo, onAdd, onMove, onChange }: Page
                 onDone={() => setNaming(undefined)}
                 onTouch={() => {
                   if (dragged.current) return
-                  if (onChange && index === current) setNaming(index)
-                  else onGo(index)
+                  if (onChange && index === current) return setNaming(index)
+                  // Leaving a page ends its naming, so coming back to it shows its tab and not the field.
+                  setNaming(undefined)
+                  onGo(index)
                 }}
               />
             ))}
