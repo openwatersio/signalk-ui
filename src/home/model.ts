@@ -46,6 +46,8 @@ export interface WidgetItem {
   /** The widget type's id. */
   widget: string
   size?: Size
+  /** The device a widget is about, as the path every slot's own path is under: `electrical.batteries.house`. */
+  root?: string
   paths?: Record<string, SlotChoice>
   options?: Record<string, unknown>
 }
@@ -53,8 +55,26 @@ export interface WidgetItem {
 /** One thing on Home. */
 export type LayoutItem = AppItem | WidgetItem
 
+/**
+ * One page of Home. Like an item it is read from storage as it was saved, so `id`, `name` and `icon` can be missing
+ * or hold something else. Read them through `pageIds` and `pageName` in home/layout, and `PageIcon` in home/Pages.
+ */
 export interface LayoutPage {
+  /** Unique among the pages, and what the address holds. A page saved before pages had ids has none. */
+  id?: string
+  name?: string
+  /** One of the names in `PAGE_ICONS`. */
+  icon?: string
   items: LayoutItem[]
+  /**
+   * The ready-made page this is, which shows what it finds on the boat in place of `items`. The three after it are
+   * what someone changed about what it found, each known by the path it was found at. Read them through
+   * `presetOf` and `changesOf` in home/presets.
+   */
+  preset?: string
+  hidden?: unknown
+  order?: unknown
+  sizes?: unknown
 }
 
 /** This UI and the stock admin UI are apps to the server, but opening either from here leads nowhere new. */
@@ -74,8 +94,39 @@ export function buildApps(webapps: Webapp[] = []): App[] {
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
 }
 
-/** The layout nobody has arranged: every app, in one page. */
-export const defaultPages = (apps: App[]): LayoutPage[] => [{ items: apps.map(({ id }) => ({ type: 'app', id })) }]
+// What most boats report and most people look for first. Each line is one widget, from the first of its paths the
+// boat reports.
+const STARTERS = [
+  ['navigation.speedOverGround', 'navigation.speedThroughWater'],
+  ['navigation.courseOverGroundTrue', 'navigation.headingTrue', 'navigation.headingMagnetic'],
+  ['environment.wind.speedApparent', 'environment.wind.speedTrue'],
+  ['environment.depth.belowTransducer', 'environment.depth.belowKeel', 'environment.depth.belowSurface']
+]
+
+/** The paths of the widgets a new Home starts with, from what the boat reports. */
+export const starterPaths = (reported: Iterable<string>): string[] => {
+  const has = new Set(reported)
+  return STARTERS.flatMap((paths) => paths.find((path) => has.has(path)) ?? [])
+}
+
+/**
+ * The layout nobody has arranged: a few widgets for what the boat reports, so Home shows something of the boat and
+ * shows that it can be changed, then every app, in one page.
+ */
+export const defaultPages = (apps: App[], starters: string[] = []): LayoutPage[] => [
+  {
+    items: [
+      // Known by its path, so it is the same widget each time this is worked out.
+      ...starters.map((path): WidgetItem => ({
+        type: 'widget',
+        id: `start:${path}`,
+        widget: 'number',
+        paths: { value: { path } }
+      })),
+      ...apps.map(({ id }): LayoutItem => ({ type: 'app', id }))
+    ]
+  }
+]
 
 /** Where an app shows inside this UI. */
 export const appPath = (id: string) => `/apps/${encodeURIComponent(id)}`

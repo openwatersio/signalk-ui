@@ -58,9 +58,9 @@ function inTurn(save: () => Promise<unknown>, onFail: (error: Error, isLast: boo
 
 /**
  * Home’s layout, and the ways to change it. Each person's layout sits over the boat's, which sits over
- * "every app". See docs/specs/home.md for who can save what, and where.
+ * a few widgets, for the paths in `starters`, and every app. See docs/specs/home.md for who can save what, and where.
  */
-export function useLayout(apps: App[] = []) {
+export function useLayout(apps: App[] = [], starters = '') {
   const { data: login } = useLogin()
   const client = useQueryClient()
   // With security off the server keeps nothing for apps.
@@ -77,7 +77,10 @@ export function useLayout(apps: App[] = []) {
   const onServer = useMemo(() => readSaved(ownQuery.data?.[PART]), [ownQuery.data])
   const boat = useMemo(() => readSaved(boatQuery.data?.[PART]), [boatQuery.data])
   const own = savesOnServer ? onServer : inBrowser
-  const pages = useMemo(() => pagesFor(apps, own, boat), [apps, own, boat])
+  const pages = useMemo(
+    () => pagesFor(apps, own, boat, starters ? starters.split(' ') : []),
+    [apps, own, boat, starters]
+  )
 
   const change = useCallback(
     <Part extends 'pages' | 'lastUsed' | 'background'>(

@@ -1,10 +1,11 @@
 import { LEVELS, type Level } from '@/data/meta'
 import { itemName, type Item, type Zone } from '@/data/model'
+import { pathName } from '@/lib/names'
 import { shortName } from '@/data/abbreviations'
 import { convert, numberParts, withUnit, type DisplayUnits } from '@/data/units'
 import type { Size, SlotChoice, WidgetItem } from '@/home/model'
 import type { UnitDefinition } from '@/server/types'
-import { MAX_DECIMALS, type Kind, type SlotDef, type WidgetType } from './types'
+import { MAX_DECIMALS, type DeviceDef, type Kind, type SlotDef, type WidgetType } from './types'
 
 /** Where a value stands against its zones. Outside every zone it is normal. */
 export type State = 'normal' | Level
@@ -34,6 +35,8 @@ export interface SlotData {
   isStale: boolean
   /** A number in the stored unit, as it reads in the shown one. */
   shown: (value: number) => string
+  /** The value as people read it with another number of decimal places, for a part of a widget that asks for its own. */
+  read: (decimals?: number) => { text: string; unit?: string }
 }
 
 const SIGNS = new Set(['°', 'deg', '%'])
@@ -126,20 +129,24 @@ export function slotData(
   const value = typeof reading?.value === 'number' ? reading.value : undefined
   const display = displayOf(item, choice, definitions)
   const stored = item?.meta?.units
-  const parts = (n: number) => {
-    const { text, unit } = numberParts(n, display, stored, decimals)
+  const parts = (n: number, places = decimals) => {
+    const { text, unit } = numberParts(n, display, stored, places)
     // A degree or percent sign belongs against the number, where a longer unit gets a line of its own.
     return SIGNS.has(unit ?? '') ? { text: withUnit(text, unit), unit: undefined } : { text, unit }
   }
   // A path can be chosen before the boat reports it, and it still has a name.
   const named = item ?? (choice?.path ? { path: choice.path } : undefined)
   const zones = choice?.ignoreZones ? [] : (item?.meta?.zones ?? [])
+  const read = (places = decimals) => {
+    if (value !== undefined) return parts(value, places)
+    return { text: '—', unit: SIGNS.has(display?.symbol ?? '') ? undefined : display?.symbol }
+  }
   return {
     isSet: !!choice?.path,
     isKnown: !!item,
     value,
-    text: value === undefined ? '—' : parts(value).text,
-    unit: value === undefined ? (SIGNS.has(display?.symbol ?? '') ? undefined : display?.symbol) : parts(value).unit,
+    ...read(),
+    read,
     name: label || (named ? itemName(named) : ''),
     // A name someone wrote has no shorter form.
     short: label || !named ? undefined : shortName(named),
@@ -192,6 +199,87 @@ export function changeChoice(item: WidgetItem, slot: string, change: Partial<Slo
   return { ...item, paths: { ...paths, [slot]: next } as WidgetItem['paths'] }
 }
 
+/** The device a widget is about, where it holds what it should. */
+export const rootOf = (item: WidgetItem) => (typeof item.root === 'string' && item.root ? item.root : undefined)
+
+/**
+ * What fills one slot: what someone chose for it, or for a widget about a device, the path the slot has under that
+ * device. Someone picks the battery and its slots follow.
+ */
+export function choiceFor(item: WidgetItem, type: WidgetType | undefined, slot: string): SlotChoice | undefined {
+  const chosen = choiceOf(item, slot)
+  const root = rootOf(item)
+  const under = type?.slots[slot]?.under
+  return chosen ?? (root && under ? { path: `${root}.${under}` } : undefined)
+}
+
+const partsOf = (each: string) => each.split('.')
+
+/** The device a path is part of, when it is under one of the places a kind of device is found. */
+export function deviceAt(each: string, path: string): string | undefined {
+  const wanted = partsOf(each)
+  const given = partsOf(path)
+  if (given.length <= wanted.length) return undefined
+  return wanted.every((part, index) => part === '*' || part === given[index])
+    ? given.slice(0, wanted.length).join('.')
+    : undefined
+}
+
+/** The devices of a kind the boat has: every one that reports something a widget of the type can show. */
+export function devicesOf(
+  type: WidgetType,
+  items: readonly Item[],
+  each: string | string[] = type.device?.each ?? []
+): string[] {
+  const unders = new Set(Object.values(type.slots).flatMap((slot) => (slot.under ? [slot.under] : [])))
+  const found = new Set<string>()
+  for (const pattern of [each].flat())
+    for (const { path } of items) {
+      const root = deviceAt(pattern, path)
+      if (root && !found.has(root) && unders.has(path.slice(root.length + 1))) found.add(root)
+    }
+  return [...found]
+}
+
+const sentence = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
+
+/**
+ * What a device is called: the name it reports, or one made from where it is. A battery at `house` is "House
+ * battery", and a fuel tank at `0` is "Fuel tank", or "Fuel tank 2" where the boat has more than one.
+ */
+export const deviceName = (root: string, device: DeviceDef, byPath: ReadonlyMap<string, Item>): string =>
+  deviceNames(root, device, byPath).name
+
+/**
+ * A device's name, and what to call it where that doesn't fit: the name without what kind of thing it is, which the
+ * widget's own shape and the heading above it already say. "Fresh water tank 2" is "Fresh water 2" in a narrow tile.
+ */
+export function deviceNames(
+  root: string,
+  device: DeviceDef,
+  byPath: ReadonlyMap<string, Item>
+): { name: string; short?: string } {
+  const reported = byPath.get(`${root}.name`)?.value
+  if (typeof reported === 'string' && reported.trim()) return { name: reported.trim() }
+  const wanted = partsOf(device.each)
+  const given = partsOf(root)
+  // The parts of its path that tell it from the others, such as `fuel` and `0` for a tank.
+  const own = given.filter((_, index) => wanted[index] === '*')
+  const id = own.at(-1) ?? ''
+  const kind = own.slice(0, -1).map((part) => pathName(part).toLowerCase())
+  const said = (...words: string[]) => sentence(words.filter(Boolean).join(' '))
+  if (!/^\d+$/.test(id)) {
+    const own = pathName(id).toLowerCase()
+    return { name: said(...kind, own, device.noun), short: said(...kind, own) }
+  }
+  // A number is where it is in a list that starts at 0, and says nothing when the list holds one thing.
+  const beside = `${given.slice(0, -1).join('.')}.`
+  const others = new Set<string>()
+  for (const path of byPath.keys()) if (path.startsWith(beside)) others.add(path.slice(beside.length).split('.')[0]!)
+  const number = others.size > 1 ? String(Number(id) + 1) : ''
+  return { name: said(...kind, device.noun, number), short: kind.length ? said(...kind, number) : undefined }
+}
+
 /** The options every type has, where they hold what they should. */
 export function optionsOf(item: WidgetItem): { label?: string; name?: 'short' | 'full'; decimals?: number } {
   const { label, name, decimals } = isRecord(item.options) ? item.options : {}
@@ -232,7 +320,7 @@ export function sampleOf(type: WidgetType, size?: Size): { item: WidgetItem; con
       widget: type.id,
       size,
       paths: Object.fromEntries(samples.map(([slot]) => [slot, { path: pathOf(slot) }])),
-      options: { label: samples[0]?.[1].name }
+      options: { label: type.device?.sample ?? samples[0]?.[1].name }
     },
     context: {
       byPath: new Map(
@@ -242,6 +330,62 @@ export function sampleOf(type: WidgetType, size?: Size): { item: WidgetItem; con
   }
 }
 
-/** Whether every slot a type needs has a path. */
+/** Whether a widget has what it needs to show something: its device, or a path for every slot its type needs. */
 export const isSetUp = (item: WidgetItem, type: WidgetType) =>
-  Object.entries(type.slots).every(([name, slot]) => !slot.required || !!choiceOf(item, name))
+  Object.keys(type.slots).some((name) => !!choiceFor(item, type, name)) &&
+  Object.entries(type.slots).every(([name, slot]) => !slot.required || !!choiceFor(item, type, name))
+
+/** Everything a widget shows, read once: each slot, what the whole is called, and how it stands. */
+export interface Reading {
+  slots: Record<string, SlotData>
+  /** The slots the widget can do without that the boat doesn't report. */
+  absent: Set<string>
+  /** The slot the widget is mostly about: the first one the boat reports. A tap opens it. */
+  main?: SlotData & { choice: SlotChoice }
+  name: string
+  short?: string
+  isSet: boolean
+  /** The most serious state any slot is in, and what its zone says. */
+  state: State
+  message?: string
+  /** Nothing the widget shows has been heard lately. */
+  isStale: boolean
+}
+
+export function readWidget(item: WidgetItem, type: WidgetType | undefined, context: Context): Reading {
+  const options = optionsOf(item)
+  const slots: Reading['slots'] = {}
+  const absent = new Set<string>()
+  let main: Reading['main']
+  for (const [name, slot] of Object.entries(type?.slots ?? {})) {
+    const choice = choiceFor(item, type, name)
+    // A name someone wrote is the widget's, and each slot of a device keeps its own.
+    const data = slotData(choice, context, {
+      decimals: options.decimals,
+      label: type?.device ? undefined : options.label
+    })
+    slots[name] = data
+    if (!slot.required && !data.isKnown) absent.add(name)
+    else if (choice && !main) main = { ...data, choice }
+  }
+  const shown = Object.entries(slots).flatMap(([name, slot]) => (absent.has(name) ? [] : [slot]))
+  const worst = shown.reduce<SlotData | undefined>(
+    (a, b) => (!a || LEVELS.indexOf(b.state as Level) > LEVELS.indexOf(a.state as Level) ? b : a),
+    undefined
+  )
+  const root = rootOf(item)
+  const device = type?.device
+  const names = device && root ? deviceNames(root, device, context.byPath) : main
+  return {
+    slots,
+    absent,
+    main,
+    name: options.label ?? names?.name ?? '',
+    // A name someone wrote has no shorter form.
+    short: options.label ? undefined : names?.short,
+    isSet: !!type && isSetUp(item, type),
+    state: worst?.state ?? 'normal',
+    message: worst?.message,
+    isStale: shown.length > 0 && shown.every((slot) => slot.isStale)
+  }
+}

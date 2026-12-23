@@ -1,5 +1,6 @@
 import type { Meta } from '@/data/model'
 import type { Size } from '@/home/model'
+import type { Body } from './tree'
 
 /** What a slot measures, which narrows the paths offered for it. */
 export type Kind = 'number' | 'ratio'
@@ -14,6 +15,20 @@ export interface SlotDef {
   suggest?: string | string[]
   /** Whether the widget draws the value against a range, and so needs one. */
   scaled?: boolean
+  /** The slot's path below the widget's device, such as `capacity.stateOfCharge`. Someone picks the device and the slots follow. */
+  under?: string
+}
+
+/** What a widget about one device is about: where such devices are found, and what one is called. */
+export interface DeviceDef {
+  /** What the settings call it. */
+  title: string
+  /** Where they are, with `*` for each part of the path that tells one from another. */
+  each: string
+  /** What one is, said after its own name: "House battery". */
+  noun: string
+  /** A made-up one's name, which the type is drawn with where it is offered. */
+  sample: string
 }
 
 /** The most decimal places a widget shows, in the settings and in what is read from them. */
@@ -28,8 +43,8 @@ export interface OptionDef {
 }
 
 /**
- * What a kind of widget is: what it needs, what can be set, and the sizes it comes in. How it is drawn is in
- * `Widget.tsx` for the types built into this UI. See docs/specs/widgets.md for the whole format.
+ * What a kind of widget is: what it needs, what can be set, the sizes it comes in and how it is drawn. See
+ * docs/specs/widgets.md for the whole format.
  */
 export interface WidgetType {
   /** The version of the widget format it is written for. */
@@ -40,7 +55,11 @@ export interface WidgetType {
   category: string
   sizes: Size[]
   defaultSize: Size
+  /** Set for a widget about one device, whose slots are paths under it. */
+  device?: DeviceDef
   slots: Record<string, SlotDef>
+  /** How it is drawn, as a tree of parts. */
+  body: Body
   options?: { type: 'object'; properties: Record<string, OptionDef> }
   /** A made-up value for each slot, which the type is drawn with where it is offered. */
   preview: Record<string, Sample>

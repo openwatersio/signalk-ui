@@ -181,3 +181,16 @@ it('says the list of vessels is current once the server has had time to answer',
   expect(connection.vessels.data).toHaveLength(1)
   expect(connection.vessels.isCurrent).toBe(true)
 })
+
+it('keeps a vessel nobody is reading current while something else is read', () => {
+  read(connection.feed(SELF).live)
+  const feed = connection.feed(OTHER)
+  const done = read(feed.live)
+  feed.load({ navigation: { speedOverGround: { value: 1, $source: 'ais.AI' } } })
+  done()
+  socket.receive(speed(OTHER, 9))
+  vi.advanceTimersByTime(600)
+  read(feed.live)
+  expect(speedOf(OTHER)).toBe(9)
+  expect(feed.live.isCurrent).toBe(true)
+})

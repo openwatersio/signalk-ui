@@ -85,6 +85,7 @@ Home's layout is a list of pages, each a list of items. An app is `{ "type": "ap
 | `name`, `description`, `icon`, `category` | For the list people add from. `icon` is one of the host's icon names |
 | `sizes`, `defaultSize` | See [Sizes](#sizes) |
 | `slots` | The data it needs. See [Slots](#slots) |
+| `device` | For a widget about one device, such as a battery: where such devices are found, as a path with `*` for the parts that tell one from another, and what one is called. The person picks the device and the slots with `under` follow |
 | `options` | A JSON Schema object, from which the settings form is made. See [Options](#options) |
 | `requires` | Plugins or server APIs that must be present for the type to be offered |
 | `body` | How it is drawn. See [Body](#body) |
@@ -173,6 +174,8 @@ A node is `{ "is": "<primitive>", … }`. The vocabulary is closed, and each ren
 | `svg` | A drawing driven by values. See [A drawing](#a-drawing) | `src`, `bindings` |
 | `each` | Its child once for every path in a `many` slot | `slot`, `child` |
 
+- **Room.** In a stack, a `stack`, `value`, `bar` or `gauge` shares the room there is, and words and marks take what they need. `grow` on any node sets its share. `align` on a `value` or `label` is `start`, `center` or `end`.
+- **What the boat doesn't report is left out.** A node that draws from a slot the widget can do without, and that the boat doesn't report, isn't drawn, and neither is a stack with nothing left in it but words. A battery with no temperature has no gap where it would be.
 - **A field that takes text or a number** takes a literal, or `{ "slot": "level" }` for a slot's formatted text, or `{ "option": "label" }`, or one of the [operations](#operations).
 - **The tile's frame is the host's:** background, corner, padding, the name at the top, the stale and not-set-up states, and what a tap does.
 - **Colors are roles:** `text`, `muted`, `accent`, and the zone colors `nominal`, `alert`, `warn`, `alarm`, `emergency`. A widget never names a color value, so it follows light, dark and night colors, and a monochrome lock-screen widget on a phone.
@@ -313,8 +316,9 @@ A definition says how to draw from settings and a snapshot of data, and each hos
 1. **Instances and built-in types** for a number, a gauge, a bar, a switch and a trend, with the form, sizes and states.
    - Built: instances in Home's layout, the form with its path picker, the sizes `1x1` to `2x2`, the `number`, `bar` and `gauge` types with their `preview` samples, and for each slot its unit, range, source, zones and stale state. The code is in [src/widgets](../src/widgets).
    - Next: `switch` and `trend`, which need [actions](#actions) and history. A slot's `state` follows the path's zones only, and not yet its notifications. The picker knows the kinds `number` and `ratio`.
-   - The three types are drawn by code. They move to the tree in step 2, and [the header's readings](home.md#the-header) become widgets then.
 2. **The tree**, so those built-ins are written in the format they define, and "New widget" composes from the same primitives.
+   - Built: the primitives `stack`, `value`, `label`, `icon`, `bar`, `gauge` and `state`, bodies by size, and every [operation](#operations). Every built-in type is a tree. `root`, `under` and `device` are built, with the types `battery`, `tank`, `engine`, `solar-charger`, `charger` and `alternator`, which [ready-made pages](home.md#ready-made-pages) are made of.
+   - Next: "New widget", `gauge` shapes other than the arc, and `trend`, `switch`, `button` and `each`.
 3. **Drawings**, with the subset check.
 4. **Add-on types**, read from installed packages.
 5. **Import** from KIP and Skip.

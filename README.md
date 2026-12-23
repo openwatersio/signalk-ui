@@ -26,7 +26,7 @@ To try what's on `main` before it's released, install `https://pkg.pr.new/signal
 
 ### Home
 
-Every app on the boat, one tap away, under the boat's name and a glance at how it is doing. Tiles can be rearranged. Behind it is a photo to suit the weather, the light and what the boat is doing, or one you choose.
+Every app on the boat, one tap away, under the boat's name, beside widgets that show what the boat reports. Both can be rearranged, across several pages. Behind it is a photo to suit the weather, the light and what the boat is doing, or one you choose.
 
 <img src="docs/screenshots/home.png" alt="Home, with a tile for each app" width="720">
 
