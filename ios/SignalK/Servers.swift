@@ -42,6 +42,7 @@ final class Servers {
         return Session(server, secrets: secrets) { [weak self] _ in
             self?.save()
         } onSignOut: { isChosen in
+            WebAppPage.close(id)
             Task { await WebAppPage.forgetSignIn(id, andSettings: isChosen) }
         }
     }
@@ -102,6 +103,7 @@ final class Servers {
         if openID == session.id { openID = sessions.first?.id }
         save()
         let id = session.id
+        WebAppPage.close(id)
         Task {
             await WebAppPage.forgetSignIn(id, andSettings: true)
             // The empty store goes the next time the app opens, if a page still holds it now.

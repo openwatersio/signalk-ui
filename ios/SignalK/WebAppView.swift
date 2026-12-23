@@ -79,6 +79,9 @@ final class WebAppPage: NSObject {
     /// The page has been without its sign-in, and may have connected again as nobody.
     @ObservationIgnored private var wasWithheld = false
 
+    @ObservationIgnored private var server: UUID?
+    private static let all = NSHashTable<WebAppPage>.weakObjects()
+
     /// The name the server's own sign-in uses for its cookie.
     private static let cookie = "JAUTHENTICATION"
 
@@ -124,6 +127,8 @@ final class WebAppPage: NSObject {
             view.scrollView.contentInsetAdjustmentBehavior = .never
             self.view = view
         }
+        server = session.id
+        Self.all.add(self)
         start = url
         view?.load(URLRequest(url: url))
     }
@@ -137,6 +142,11 @@ final class WebAppPage: NSObject {
         var types = WKWebsiteDataStore.allWebsiteDataTypes()
         if !andSettings { types.subtract(settings) }
         await WKWebsiteDataStore(forIdentifier: server).removeData(ofTypes: types, modifiedSince: .distantPast)
+    }
+
+    /// Closes a server's open pages. One left open would write back some of what is being cleared.
+    static func close(_ server: UUID) {
+        for page in all.allObjects where page.server == server { page.close() }
     }
 
     /// Removes what is left of servers that are gone.
