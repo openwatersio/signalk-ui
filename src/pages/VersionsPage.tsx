@@ -18,7 +18,7 @@ export function VersionsPage() {
   const id = useParams().id!
   const { addon, isPending, catalog } = useAddon(id)
   return (
-    <Page title="Choose a version" back={addressOf({ id })}>
+    <Page title="Versions" back={addressOf({ id })}>
       {isPending || catalog.isPending ? (
         // The catalog says whether the server holds this one back, and what else it needs.
         <Loading />
@@ -42,18 +42,18 @@ function Versions({ addon: e }: { addon: Addon }) {
   const installed = e.installed?.version
   if (versions.isPending) return <Loading />
   if (versions.isSuccess && !versions.data.all.length)
-    return <Message title="No versions to choose from">npm has none of {e.name} that its author still offers.</Message>
+    return <Message title="No versions to choose from">The author of {e.name} doesn’t offer any.</Message>
   if (versions.isError)
     return (
       <Message
-        title="Can’t load the versions"
+        title="Couldn’t load the versions"
         action={
           <Button variant="raised" onClick={() => void versions.refetch()}>
             Try again
           </Button>
         }
       >
-        The list comes from npm, which needs the internet.
+        This needs the internet.
       </Message>
     )
   const { recent, all, newest, tags } = versions.data
@@ -98,8 +98,8 @@ function Versions({ addon: e }: { addon: Addon }) {
       )}
       <Confirm
         open={!!chosen}
-        title={isOlder ? `Go back to ${e.name} ${chosen}?` : `Install ${e.name} ${chosen}?`}
-        action={isOlder ? 'Go back' : 'Install'}
+        title={`Install ${e.name} ${chosen}?`}
+        action="Install"
         onClose={() => setChosen(undefined)}
         onConfirm={() => {
           install.start(chosen!)
@@ -108,7 +108,7 @@ function Versions({ addon: e }: { addon: Addon }) {
         }}
       >
         {isOlder
-          ? 'Settings saved by the newer version may not suit the older one. Signal K needs a restart afterwards.'
+          ? 'This version is older than the one installed, and may not work with settings the newer one saved. Signal K needs a restart afterwards.'
           : 'Signal K needs a restart afterwards.'}
         {install.comesAlong.length > 0 && <p className="mt-2">{alongWith(install.comesAlong)}</p>}
       </Confirm>

@@ -132,6 +132,12 @@ it('lists the most recently used first, then the rest by name', () => {
 })
 
 describe('pages', () => {
+  it('adds to and carries to a ready-made page as to any other', () => {
+    const ready = { items: [], preset: 'electrical' }
+    expect(add([page('a'), ready], 'b', 1)[1]!.items).toEqual([{ type: 'app', id: 'b' }])
+    expect(moveTo([page('a'), ready], 'a', 1)[1]!.items.map((each) => each.id)).toEqual(['a'])
+  })
+
   const pages: LayoutPage[] = [page('a', 'b'), { ...page('c'), id: 'x1', name: 'Sailing' }, page()]
 
   it('calls a page by its id, and by its place when it has none', () => {

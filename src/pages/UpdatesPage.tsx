@@ -41,7 +41,7 @@ export function UpdatesPage() {
       ) : catalog.isPending ? (
         <Loading />
       ) : catalog.isOffline ? (
-        <Message title="Can’t check for updates" action={<Button onClick={catalog.retry}>Try again</Button>}>
+        <Message title="Couldn’t check for updates" action={<Button onClick={catalog.retry}>Try again</Button>}>
           This needs the internet.
         </Message>
       ) : (

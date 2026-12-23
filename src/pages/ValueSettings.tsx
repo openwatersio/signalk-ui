@@ -13,6 +13,7 @@ import { changesBetween, problemWith, toForm, type MetaForm } from '@/data/meta'
 import { leafName, type Item } from '@/data/model'
 import { useSaveMeta, useUnits } from '@/data/useValueSettings'
 import { queries } from '@/server/queries'
+import { describeDefaultTimeout } from '@/settings/data'
 
 interface ValueSettingsProps {
   item: Item
@@ -28,9 +29,6 @@ export function ValueSettings({ item, onClose }: ValueSettingsProps) {
   return <Editor key={item.path} item={item} units={units} onClose={onClose} />
 }
 
-/** The server's own default when Settings › Data timeouts has none. */
-const DEFAULT_TIMEOUT_SECONDS = 60
-
 function Editor({ item, units, onClose }: ValueSettingsProps & { units: ReturnType<typeof useUnits> }) {
   const { conversion, preference, symbol } = units
   const [initial] = useState(() => toForm(item.meta, conversion, preference))
@@ -42,13 +40,11 @@ function Editor({ item, units, onClose }: ValueSettingsProps & { units: ReturnTy
   const set = (patch: Partial<MetaForm>) => setForm({ ...form, ...patch })
   const choices = Object.entries(units.choices)
   const defaultUnit = units.preferredSymbol ?? preference.targetUnit
-  const staleness = useQuery(queries.serverSettings).data?.staleness
-  const seconds = staleness?.useDefaultTimeouts === false ? 0 : (staleness?.defaultTimeout ?? DEFAULT_TIMEOUT_SECONDS)
-  const defaultTimeout = seconds === 0 ? 'never' : `${seconds} s`
+  const serverSettings = useQuery(queries.serverSettings).data
 
   return (
     <div className="*:first:mt-0">
-      <Section title="Name">
+      <Section title="Names">
         <Card className="divide-y">
           <Field label="Name" hint="Shown in lists and on gauges.">
             {(id) => (
@@ -85,7 +81,7 @@ function Editor({ item, units, onClose }: ValueSettingsProps & { units: ReturnTy
       <Section title="Units">
         <Card className="divide-y">
           {choices.length > 0 && (
-            <Field label="Shown in">
+            <Field label="Display unit">
               {(id) => (
                 <Choice
                   id={id}
@@ -109,13 +105,19 @@ function Editor({ item, units, onClose }: ValueSettingsProps & { units: ReturnTy
                   id={id}
                   value={form.decimals}
                   onChange={(decimals) => set({ decimals })}
-                  options={[['', 'Your preference'], ...['0', '1', '2', '3', '4'].map((n): [string, string] => [n, n])]}
+                  options={[
+                    ['', 'Your preference'],
+                    ...['0', '1', '2', '3', '4'].map((n): [string, string] => [
+                      n,
+                      n === '1' ? '1 decimal place' : `${n} decimal places`
+                    ])
+                  ]}
                 />
               )}
             </Field>
           )}
           <Field
-            label="Stored in"
+            label="Stored unit"
             hint="The unit Signal K keeps it in. Change it only for data that arrives without one."
           >
             {(id) => (
@@ -130,9 +132,9 @@ function Editor({ item, units, onClose }: ValueSettingsProps & { units: ReturnTy
         </Card>
       </Section>
 
-      <Section title="Gauge range" description="The ends of the scale a gauge draws.">
+      <Section title="Gauge">
         <Card className="divide-y">
-          <Field label="Ends" isGroup>
+          <Field label="Range" hint="The ends of the scale a gauge draws." isGroup>
             {() => (
               <div className="flex items-center gap-2">
                 <Input
@@ -161,7 +163,7 @@ function Editor({ item, units, onClose }: ValueSettingsProps & { units: ReturnTy
                 value={form.scaleType}
                 onChange={(scaleType) => set({ scaleType })}
                 options={[
-                  ['', 'Even'],
+                  ['', 'Linear'],
                   ['logarithmic', 'Logarithmic'],
                   ['squareroot', 'Square root'],
                   ['power', 'Power']
@@ -186,14 +188,14 @@ function Editor({ item, units, onClose }: ValueSettingsProps & { units: ReturnTy
 
       <Section title="Updates">
         <Card className="divide-y">
-          <Field label="How it updates">
+          <Field label="Frequency">
             {(id) => (
               <Choice
                 id={id}
                 value={form.updates}
                 onChange={(updates) => set({ updates })}
                 options={[
-                  ['', 'As Signal K defines it'],
+                  ['', 'Signal K’s default'],
                   ['periodic', 'Regularly, so it can time out'],
                   ['event', 'Only when something changes']
                 ]}
@@ -201,24 +203,24 @@ function Editor({ item, units, onClose }: ValueSettingsProps & { units: ReturnTy
             )}
           </Field>
           {form.updates !== 'event' && (
-            <Field label="Time out after" hint="Signal K stops showing a value it hasn’t heard from for this long.">
+            <Field label="Timeout" hint="Signal K stops showing a value it hasn’t heard from for this long.">
               {(id) => (
                 <Choice
                   id={id}
                   value={form.timeout}
                   onChange={(timeout) => set({ timeout: timeout as MetaForm['timeout'] })}
                   options={[
-                    ['', `Default (${defaultTimeout})`],
-                    ['auto', 'Learn from how often it arrives'],
-                    ['seconds', 'A set time'],
-                    ['never', 'Never']
+                    ['', describeDefaultTimeout(serverSettings)],
+                    ['auto', 'Learned from how often it arrives'],
+                    ['seconds', 'Times out after a set time'],
+                    ['never', 'Never times out']
                   ]}
                 />
               )}
             </Field>
           )}
           {form.updates !== 'event' && form.timeout === 'seconds' && (
-            <Field label="Seconds">
+            <Field label="Timeout (seconds)">
               {(id) => (
                 <Input
                   id={id}
@@ -237,7 +239,7 @@ function Editor({ item, units, onClose }: ValueSettingsProps & { units: ReturnTy
           status={save.isPending ? 'Saving…' : (problem ?? 'Not saved yet')}
           isSaving={save.isPending}
           disabled={!!problem}
-          onUndo={() => setForm(initial)}
+          onCancel={() => setForm(initial)}
           onSave={() =>
             save.mutate(changes, {
               onSuccess: () => {

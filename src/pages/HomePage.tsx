@@ -10,11 +10,7 @@ import {
   Check,
   CircleMinus,
   CornerUpRight,
-  Gauge,
-  Layers,
-  LayoutGrid,
   Minus,
-  PanelTop,
   Pencil,
   Plus,
   RotateCcw,
@@ -36,7 +32,7 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { nextPhoto, useShownBackground } from '@/home/backgrounds'
 import { Header, useBoatName } from '@/home/Header'
-import { Launcher } from '@/home/Launcher'
+import { Launcher, type Kind } from '@/home/Launcher'
 import {
   addItem,
   changePage,
@@ -50,32 +46,26 @@ import {
   remove,
   removePage,
   replace,
+  setPage,
   shownOn,
   type Shown
 } from '@/home/layout'
-import { appPath, type App, type LayoutPage as Pages, type Size, type WidgetItem } from '@/home/model'
-import { PageArrows, PageDots, PageIcon, PageSettings, useSwipe } from '@/home/Pages'
+import { appPath, starterPaths, type App, type LayoutPage as Pages, type Size, type WidgetItem } from '@/home/model'
+import { AddPage, PageDots, PageField, PageIcon, PageTabs, useIsWide, useSwipe } from '@/home/Pages'
+import { Found } from '@/home/Found'
+import { GRID, SPANS } from '@/home/grid'
+import { ownPage, presetOf, type Preset } from '@/home/presets'
 import { useApps } from '@/home/useApps'
 import { useLayout } from '@/home/useLayout'
 import { AddonIcon } from '@/addons/AddonIcon'
 import { useBoatData } from '@/data/useBoatData'
 import { queries, useIsAdmin } from '@/server/queries'
-import { AddWidget } from '@/widgets/AddWidget'
 import { typeOf } from '@/widgets/catalog'
-import { choiceOf, newWidget, sizeOf, type Context } from '@/widgets/slots'
+import { newWidget, sizeOf, type Context } from '@/widgets/slots'
 import { describe, SizeIcon, Widget } from '@/widgets/Widget'
 import { dataPath } from './DataPage'
 import { SIZE_NAMES, WidgetSettings } from '@/widgets/WidgetSettings'
 
-// Rows are one height so a widget can span them, and later items fill the gaps a large one leaves.
-const GRID =
-  'grid grid-flow-dense auto-rows-[7.75rem] grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-x-2 gap-y-4 pt-2 @2xl:grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] @2xl:gap-y-6'
-const SPANS: Record<Size, string> = {
-  '1x1': '',
-  '2x1': 'col-span-2',
-  '1x2': 'row-span-2',
-  '2x2': 'col-span-2 row-span-2'
-}
 const TILE =
   'flex h-full w-full flex-col items-center gap-2 rounded-xl px-1 pt-3 pb-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
 
@@ -83,14 +73,21 @@ export function HomePage() {
   const apps = useApps()
   const background = useShownBackground()
   const boat = useBoatName()
-  const layout = useLayout(apps.data)
+  const { items, isRead } = useBoatData()
+  // As one string, so the layout is worked out again only when what the boat reports of these changes.
+  const starters = starterPaths(items.map((item) => item.path)).join(' ')
+  const layout = useLayout(apps.data, starters)
   // What's being arranged. Nothing is saved until Done, so an admin can say who it's for.
   const [draft, setDraft] = useState<Pages[]>()
   const [isFinding, setIsFinding] = useState(false)
-  const [isAddingWidget, setIsAddingWidget] = useState(false)
+  // Which of the two the sheet that finds them is listing.
+  const [kind, setKind] = useState<Kind>('apps')
+  const find = (what: Kind = 'apps') => {
+    setKind(what)
+    setIsFinding(true)
+  }
   // The widget whose settings are open. A new one joins Home when its settings are saved.
   const [setting, setSetting] = useState<{ item: WidgetItem; isNew?: boolean }>()
-  const { items } = useBoatData()
   const definitions = useQuery(queries.unitDefinitions).data
   const context = useMemo<Context>(
     () => ({ byPath: new Map(items.map((item) => [item.path, item])), definitions }),
@@ -121,10 +118,12 @@ export function HomePage() {
     // A page starts at its top, wherever the last one was scrolled to.
     box.current?.closest('main')?.scrollTo({ top: 0 })
   }
-  const [naming, setNaming] = useState(false)
+  const [isAddingPage, setIsAddingPage] = useState(false)
   const [removing, setRemoving] = useState(false)
   const box = useRef<HTMLDivElement>(null)
-  useSwipe(box, (by) => show(current + by), !!draft)
+  useSwipe(box, (by) => show(current + by), !!draft, pages.length < 2)
+  // With room for them, the pages are tabs in the bar. Without, they are dots under the page.
+  const isWide = useIsWide(box)
   // The keys are listened for once, and turn from whichever page is showing when one is pressed.
   const turn = useRef<(by: 1 | -1) => void>(() => {})
   useEffect(() => {
@@ -141,11 +140,13 @@ export function HomePage() {
       }
       // Escape also closes menus and the launcher, so it only leaves editing when there is nothing to lose. With a
       // widget's settings open it is for them, and leaving editing underneath would save the widget without Done.
-      const hasSheet = !!setting || isAddingWidget || naming || removing
-      if (event.key === 'Escape' && !isChanged && !hasSheet) setDraft(undefined)
+      const hasSheet = !!setting || isAddingPage || removing
+      // So it is with a popup open over the page, which Escape closes.
+      const inPopup = event.target instanceof Element && !!event.target.closest('[role="dialog"]')
+      if (event.key === 'Escape' && !isChanged && !hasSheet && !inPopup) setDraft(undefined)
       // The arrow keys turn pages, unless something that uses them itself has the keyboard.
       const isTurn = event.key === 'ArrowLeft' || event.key === 'ArrowRight'
-      const isBusy = isFinding || isAddingWidget || !!setting || naming || removing
+      const isBusy = isFinding || !!setting || removing
       const isTaken =
         event.target instanceof Element &&
         !!event.target.closest(
@@ -158,9 +159,10 @@ export function HomePage() {
     }
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
-  }, [isChanged, setting, isAddingWidget, isFinding, naming, removing])
-  // Editing what hasn't loaded would save an empty layout over the real one.
-  const isReady = !!apps.data && !layout.isPending && !layout.error && !layout.isUnsure
+  }, [isChanged, setting, isAddingPage, isFinding, removing])
+  // Editing what hasn't loaded would save an empty layout over the real one. A Home nobody has arranged starts with
+  // widgets for what the boat reports, so it waits for the boat's data too.
+  const isReady = !!apps.data && !layout.isPending && !layout.error && !layout.isUnsure && isRead
   const edit = () => {
     if (!isReady) return
     // Every page gets an id to be known by, so one keeps its address when the pages are moved around. Giving them
@@ -170,17 +172,21 @@ export function HomePage() {
     setFrom(identified)
     setDraft(identified)
   }
-  const addPage = () => {
+  const addPage = (preset?: Preset) => {
+    setIsAddingPage(false)
     if (!draft) return
-    const next = [...draft, newPage(draft)]
+    // A ready-made page starts with its own name and icon, which can be changed as any page's can.
+    const more = preset && { preset: preset.preset, name: preset.name, icon: preset.icon }
+    const next = [...draft, newPage(draft, more)]
     setDraft(next)
     show(next.length - 1, next)
   }
-  const shiftPage = (by: 1 | -1) => {
+  const carryPage = (from: number, to: number) => {
     if (!draft) return
-    const next = movePage(draft, current, current + by)
+    const next = movePage(draft, from, to)
     setDraft(next)
-    show(current + by, next)
+    // The page that is showing stays, wherever the move left it.
+    show(pageIds(next).indexOf(pageIds(draft)[current]!), next)
   }
   const dropPage = () => {
     if (!draft) return
@@ -206,62 +212,66 @@ export function HomePage() {
   }
   const page = pages[current]
   const name = pageName(page, current)
+  // A ready-made page, which shows what it finds on the boat in place of what someone put there.
+  const preset = presetOf(page?.preset)
+  const changePreset = (next: Pages) => draft && setDraft(setPage(draft, current, next))
   return (
     <div ref={box} className="relative flex min-h-full flex-col">
-      {!draft && (
-        <PageArrows
-          onEarlier={current > 0 ? () => show(current - 1) : undefined}
-          onLater={current < pages.length - 1 ? () => show(current + 1) : undefined}
-        />
-      )}
       <Page
         wide
-        // The first page is the boat's own. The others are known by their names.
-        title={current === 0 ? (boat ?? 'Home') : name}
-        heading={current === 0 ? <Header /> : <PageHeading page={page} name={name} />}
+        // The first page is the boat's own. The others are known by their names, which their tabs already show.
+        title={current === 0 ? (boat ?? 'Home') : isWide ? undefined : name}
+        center={
+          isWide && (
+            <PageTabs
+              pages={pages}
+              current={current}
+              onGo={show}
+              onAdd={draft ? () => setIsAddingPage(true) : undefined}
+              onMove={draft ? carryPage : undefined}
+              onChange={draft ? (change) => setDraft(changePage(draft, current, change)) : undefined}
+            />
+          )
+        }
+        heading={
+          current === 0 ? (
+            <Header />
+          ) : isWide ? (
+            <h1 className="sr-only">{name}</h1>
+          ) : (
+            <PageHeading
+              page={page}
+              name={name}
+              index={current}
+              onChange={draft ? (change) => setDraft(changePage(draft, current, change)) : undefined}
+            />
+          )
+        }
         isBusy={!!draft}
         actions={
           draft ? (
             <>
-              <DropdownMenu>
-                <DropdownMenuTrigger render={<Button variant="raised" size="icon" aria-label="Add" />}>
-                  <Plus />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" aria-label="Add to Home">
-                  <DropdownMenuItem onClick={() => setIsFinding(true)}>
-                    <LayoutGrid /> App
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setIsAddingWidget(true)}>
-                    <Gauge /> Widget
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={addPage}>
-                    <PanelTop /> Page
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <DropdownMenu>
-                <DropdownMenuTrigger render={<Button variant="raised" size="icon" aria-label="This page" />}>
-                  <Layers />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" aria-label={`Page: ${name}`}>
-                  <DropdownMenuItem onClick={() => setNaming(true)}>
-                    <Pencil /> Name and icon
-                  </DropdownMenuItem>
-                  <DropdownMenuItem disabled={current === 0} onClick={() => shiftPage(-1)}>
-                    <ArrowLeft /> Move page earlier
-                  </DropdownMenuItem>
-                  <DropdownMenuItem disabled={current >= pages.length - 1} onClick={() => shiftPage(1)}>
-                    <ArrowRight /> Move page later
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    disabled={pages.length < 2}
-                    // An empty page has nothing to lose, so it goes without a question.
-                    onClick={() => (page?.items.length ? setRemoving(true) : dropPage())}
-                  >
-                    <Trash2 /> Remove page
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <Button
+                variant="raised"
+                size="icon"
+                aria-label="Add"
+                title="Add an app or a widget"
+                onClick={() => find()}
+              >
+                <Plus />
+              </Button>
+              {pages.length > 1 && (
+                <Button
+                  variant="raised"
+                  size="icon"
+                  aria-label="Remove page"
+                  title={`Remove ${name}`}
+                  // An empty page has nothing to lose, and what a ready-made one found is found again.
+                  onClick={() => (page?.items.length ? setRemoving(true) : dropPage())}
+                >
+                  <Trash2 />
+                </Button>
+              )}
               {isChanged && (
                 <Button variant="raised" onClick={() => setDraft(undefined)}>
                   Cancel
@@ -327,22 +337,40 @@ export function HomePage() {
                     turned === -1 && 'animate-page-previous'
                   )}
                 >
-                  {shown.length ? (
-                    <Grid
-                      shown={shown}
-                      pages={pages}
-                      on={current}
+                  {preset && page && (
+                    <Found
+                      preset={preset}
+                      page={page}
+                      items={items}
                       context={context}
-                      onSettings={change && ((item) => setSetting({ item }))}
                       isEditing={!!draft}
-                      onEdit={isReady ? edit : undefined}
-                      onChange={setDraft}
+                      // What was added by hand follows, so the page is never called empty for want of what it finds.
+                      isAlone={!shown.length}
+                      onChange={changePreset}
+                      onOwn={() => changePreset(ownPage(preset, items, page))}
                     />
-                  ) : draft ? (
-                    <Message title={nothing}>Add puts an app or a widget here.</Message>
+                  )}
+                  {shown.length ? (
+                    // Set apart from what a ready-made page found, which comes first.
+                    <div className={cn(preset && 'pt-6')}>
+                      <Grid
+                        shown={shown}
+                        pages={pages}
+                        on={current}
+                        context={context}
+                        onSettings={change && ((item) => setSetting({ item }))}
+                        isEditing={!!draft}
+                        onEdit={isReady ? edit : undefined}
+                        onChange={setDraft}
+                      />
+                    </div>
+                  ) : preset ? null : draft ? (
+                    <Message title={nothing} action={<Button onClick={() => find()}>Add</Button>}>
+                      Apps and widgets go here.
+                    </Message>
                   ) : (
-                    <Message title={nothing} action={<Button onClick={() => setIsFinding(true)}>Add apps</Button>}>
-                      Every app is still a search away.
+                    <Message title={nothing} action={<Button onClick={() => find()}>Add</Button>}>
+                      Apps and widgets go here. Every app is still a search away.
                     </Message>
                   )}
                 </div>
@@ -358,14 +386,15 @@ export function HomePage() {
                   on={current}
                   lastUsed={layout.lastUsed}
                   onChange={change}
-                />
-                <AddWidget
-                  open={isAddingWidget}
-                  onOpenChange={setIsAddingWidget}
-                  onChoose={(type) => {
-                    setIsAddingWidget(false)
-                    setSetting({ item: newWidget(type), isNew: true })
-                  }}
+                  kind={kind}
+                  onKind={setKind}
+                  onWidget={
+                    change &&
+                    ((type) => {
+                      setIsFinding(false)
+                      setSetting({ item: newWidget(type), isNew: true })
+                    })
+                  }
                 />
                 <WidgetSettings
                   item={setting?.item}
@@ -375,7 +404,7 @@ export function HomePage() {
                   onClose={() => setSetting(undefined)}
                   onBack={() => {
                     setSetting(undefined)
-                    setIsAddingWidget(true)
+                    find('widgets')
                   }}
                   onSave={(item) => {
                     // Closing as if it had saved would lose what was just set up.
@@ -388,15 +417,12 @@ export function HomePage() {
                     setSetting(undefined)
                   }}
                 />
-                <PageSettings
-                  page={naming ? page : undefined}
-                  index={current}
-                  onClose={() => setNaming(false)}
-                  onSave={(named) => {
-                    // Saving the sheet as it was opened isn't a change to Home.
-                    if (draft && Object.keys(named).length) setDraft(changePage(draft, current, named))
-                    setNaming(false)
-                  }}
+                <AddPage
+                  open={isAddingPage}
+                  onOpenChange={setIsAddingPage}
+                  pages={pages}
+                  items={items}
+                  onAdd={addPage}
                 />
                 <Confirm
                   open={removing}
@@ -414,20 +440,51 @@ export function HomePage() {
         </Loaded>
       </Page>
       {/* Above whatever the page scrolls under them, and at the bottom of a page too short to scroll. */}
-      <div className="pointer-events-none sticky bottom-3 z-10 mt-auto flex justify-center pt-3">
-        <PageDots pages={pages} current={current} onGo={show} onAdd={draft ? addPage : undefined} />
-      </div>
+      {/* Keeps the photo's credit at the bottom of a page too short to scroll, as the dots do. */}
+      {isWide && <div className="mt-auto" />}
+      {!isWide && (
+        <div className="pointer-events-none sticky bottom-3 z-10 mt-auto flex justify-center pt-3">
+          <PageDots
+            pages={pages}
+            current={current}
+            onGo={show}
+            onAdd={draft ? () => setIsAddingPage(true) : undefined}
+            onEarlier={draft && current > 0 ? () => carryPage(current, current - 1) : undefined}
+            onLater={draft && current < pages.length - 1 ? () => carryPage(current, current + 1) : undefined}
+            isArranging={!!draft && pages.length > 1}
+          />
+        </div>
+      )}
       {background && <Credit photo={background} />}
     </div>
   )
 }
 
+interface PageHeadingProps {
+  page?: Pages
+  name: string
+  index: number
+  /** Given while Home is edited, when the heading is the field that changes the page's name and icon. */
+  onChange?: (change: { name?: string; icon?: string }) => void
+}
+
 /** What a page after the first is headed by: its icon and its name. */
-function PageHeading({ page, name }: { page?: Pages; name: string }) {
+function PageHeading({ page, name, index, onChange }: PageHeadingProps) {
   return (
-    <h1 className="flex min-w-0 flex-1 items-center gap-2.5 px-1 text-[26px] leading-tight font-bold tracking-tight break-words @2xl:text-3xl">
-      <PageIcon page={page} className="size-7 flex-none text-muted-foreground" />
-      {name}
+    // One element whether or not it is being edited, which the bar above watches to know when it has scrolled away.
+    <h1
+      aria-label={name}
+      className="flex min-w-0 flex-1 items-center gap-2.5 px-1 text-[26px] leading-tight font-bold tracking-tight break-words @2xl:text-3xl"
+    >
+      {onChange && page ? (
+        // Made anew for each page, so it starts from that page's name.
+        <PageField key={index} page={page} index={index} onChange={onChange} />
+      ) : (
+        <>
+          <PageIcon page={page} className="size-7 flex-none text-muted-foreground" />
+          {name}
+        </>
+      )}
     </h1>
   )
 }
@@ -643,7 +700,7 @@ function GridTile({
   const said = widget && describe(widget, context)
   const name = app?.name ?? said?.name ?? ''
   // A widget opens the value it shows. One with nothing chosen opens its settings.
-  const choice = widget && choiceOf(widget, 'value')
+  const choice = said?.opens
   const path = choice?.path
   const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.id, disabled: isFixed })
   return (

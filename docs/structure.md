@@ -26,7 +26,7 @@ This document covers the second: what the sections are, what they're called, and
   - **Data**: alerts, priority and whether instruments can set the course, data timeouts and when other boats are forgotten, which add-on answers questions about the past, and units: the default preset and the presets themselves
   - **Users**
   - **Devices**: the tablets, displays and apps that sign in
-  - **Security**: security on or off, public viewing, who can ask for access, and single sign-on under "Advanced"
+  - **Security**: security on or off, public viewing, who can request access, and single sign-on under "Advanced"
   - **Server**: a section on the Settings page itself, with the version and its update, then network, the server log, data logs, backups and server features
   - **Developer tools**: Fiddler, Path Reference, OpenApi, AsyncApi
 
@@ -82,7 +82,7 @@ The goal is one place for everything on the boat that needs the crew's attention
 | | Examples |
 | --- | --- |
 | **Everyone** | Data alerts, such as a low battery or shallow water |
-| **Admins, also** | Server and add-on updates, errors, someone or something asking for access |
+| **Admins, also** | Server and add-on updates, errors, someone or something requesting access |
 
 ## Signing in
 
@@ -92,7 +92,7 @@ The goal is one place for everything on the boat that needs the crew's attention
 | Security on, no public viewing | The sign-in page first |
 | Security off | No sign-in page. A notification says the boat is open to anyone on the network, with a link to turn security on |
 
-Asking for an account is on the sign-in page. An admin approves it from Notifications.
+Requesting an account is on the sign-in page. An admin approves it from Notifications.
 
 ## Where each page goes
 
@@ -112,7 +112,7 @@ Every page in the stock UI.
 | Data > Fiddler | **Settings > Developer tools**. Maybe also in a context menu on the Data page |
 | Data > BLE Manager | **Settings > Connections**, alongside the other connections |
 | Apps & Plugins > Store, Configuration | **Add-ons**, one landing page in the main menu, only visible to admins |
-| Apps & Plugins > Store: versions | **Choose a version** in an add-on's More menu. The list comes from npm, so it needs the internet |
+| Apps & Plugins > Store: versions | **Versions** in an add-on's More menu. The list comes from npm, so it needs the internet |
 | Apps & Plugins > Store: changelog | **What's new** under an add-on's About, when its author has written release notes |
 | Apps & Plugins > Store: indicators | **Checks** under an add-on's About: what the plugin registry found, or what the server can tell from the package when the registry hasn't tried it, the author's test results on each kind of computer, and how much it's used. The composite score is left out |
 | Apps & Plugins > Configuration: default history provider | **Settings > History**. Notifications says when the chosen add-on isn't running. A running add-on that keeps history links there from its own page |
@@ -120,7 +120,7 @@ Every page in the stock UI.
 | Server > Settings: server options | Each on the page about it. Ports, HTTPS and discovery are in **Settings > Server > Network**, with the technical ones under "Advanced". Request logging is with the server log, and API-only courses are with **Source priority** |
 | Server > Settings: interfaces | **Settings > Server > Server features**, explained in plain words. It asks before turning off one this UI needs, and says how to get back |
 | Server > Settings: Bluetooth | **Settings > Connections** |
-| Server > Settings: data logs | **Settings > Server > Data logs**, with the recordings |
+| Server > Settings: data logs | **Settings > Server > Data logs**, with the files |
 | Server > Settings: data timeouts, pruning other boats | **Settings > Data timeouts**, next to Priority |
 | Server > Server Logs | **Settings > Server > Server log**, with search and filters, and the data logs alongside. Add-ons and connections link to the log filtered to their own messages |
 | Server > Update | **Settings > Server**: current version, what's new, and one button that updates, restarts and says when it's back. Offers a backup first. If the install can't update from here, it shows the steps for that setup. Notifications tells admins when an update is available. Add-on updates stay in Add-ons |

@@ -38,7 +38,7 @@ export function AddonPage() {
       <Page wide back="/addons">
         <Message title="Can’t find this add-on">
           {catalog.isOffline
-            ? 'It isn’t installed, and the catalog can’t be loaded without the internet.'
+            ? 'It isn’t installed, and the add-on store can’t be loaded without the internet.'
             : `There’s nothing called ${id}.`}
         </Message>
       </Page>
@@ -52,7 +52,8 @@ function Details({ addon: e }: { addon: Addon }) {
   const menu = useMenuItems(e, () => setIsRemoving(true))
   return (
     <Page
-      wide
+      // What it offers fills a wide screen. Its settings are one column of rows, like any others.
+      wide={!e.installed}
       title={e.name}
       heading={<Heading addon={e} />}
       back={e.installed ? '/addons' : '/addons/add'}
@@ -150,7 +151,11 @@ const CHANGES: Record<Change['kind'], { working: string; done: string; failed: s
     done: 'Updated. Restart Signal K to use the new version.',
     failed: 'Couldn’t update it.'
   },
-  uninstall: { working: 'Removing…', done: 'Removed. Restart Signal K to finish.', failed: 'Couldn’t remove it.' }
+  uninstall: {
+    working: 'Uninstalling…',
+    done: 'Uninstalled. Restart Signal K to finish.',
+    failed: 'Couldn’t uninstall it.'
+  }
 }
 
 function ChangeNotice({ addon, change }: { addon: Addon; change: Change }) {
@@ -228,18 +233,16 @@ const Notice = ({ children }: { children: ReactNode }) => <Card className="mb-5 
 function Installed({ addon: e }: { addon: Addon }) {
   const plugin = e.installed!.plugin
   return (
-    <div className="@4xl:grid @4xl:grid-cols-[minmax(0,1fr)_20rem] @4xl:gap-x-8 @[88rem]:grid-cols-[minmax(0,1fr)_26rem]">
-      <div className="@4xl:order-last">
-        <Overview addon={e} />
-      </div>
-      <div className="min-w-0 @max-4xl:mt-6">
+    <>
+      <Overview addon={e} />
+      <div className="mt-6">
         {plugin ? (
           <PluginSettings key={plugin.id} plugin={plugin} />
         ) : (
           <p className="px-1 text-muted-foreground">This add-on has no settings.</p>
         )}
       </div>
-    </div>
+    </>
   )
 }
 
@@ -317,7 +320,7 @@ function useMenuItems(e: Addon, onUninstall: () => void) {
       )}
       {canChoose && (
         <DropdownMenuItem render={<Link to={addressOf(e, 'versions')} />}>
-          <History /> Choose a version
+          <History /> Versions
         </DropdownMenuItem>
       )}
       {e.website && (

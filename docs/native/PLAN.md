@@ -19,7 +19,7 @@ These have no web equivalent, so the native apps lead on them:
 - [Alerts](#alerts) that sound when the app is closed and the phone is on silent, and later Live Activities
 - Finding servers on the network. Signal K announces itself as `_signalk-http._tcp` or `_signalk-https._tcp`
 - Signing in once for each server, kept in the Keychain or Android Keystore
-- Asking for access as a device, so nobody types a password and an admin can revoke it
+- Requesting access as a device, so nobody types a password and an admin can revoke it
 
 ## Several servers
 
@@ -151,8 +151,8 @@ There is no shared Kotlin or C core. The rules are small, and a shared test suit
 | **Self-signed certificates** | Common on boats that turn SSL on | Show the certificate once, remember it, and refuse if it changes |
 | **Boat Wi-Fi without internet** | Android keeps mobile data as the default network, where no boat can be reached | The Android app ties itself to Wi-Fi or Ethernet when there is one, unless a VPN is the default. Tried on an emulator, not yet on a phone |
 | **Local network permission** | iOS asks for it. Android 17 [blocks the local network](https://developer.android.com/privacy-and-security/local-network-permission) until it is granted, and a blocked connection just times out | Explain before asking. Offer Android's own service picker, which needs no permission for the server it finds. Tell "not allowed" from "not there" |
-| **Web apps signed in** | The server's web apps use a login cookie | Put the token in the login cookie, in a web view store that belongs to that server only. A token from asking for access works the same way. The cookie is taken out whenever the device may have changed networks, until the boat has been checked again. It reaches every port of that host, as in a browser. Signing out clears everything the web apps saved, since some keep a sign-in of their own. So does trusting another certificate, since another server may be there now |
-| **Single sign-on** | It ends with a cookie in the system browser, which the app can't read | Offer "Ask for access" on those boats |
+| **Web apps signed in** | The server's web apps use a login cookie | Put the token in the login cookie, in a web view store that belongs to that server only. A token from requesting access works the same way. The cookie is taken out whenever the device may have changed networks, until the boat has been checked again. It reaches every port of that host, as in a browser. Signing out clears everything the web apps saved, since some keep a sign-in of their own. So does trusting another certificate, since another server may be there now |
+| **Single sign-on** | It ends with a cookie in the system browser, which the app can't read | Offer "Request access" on those boats |
 | **Night colors** | Neither platform has a red mode, and parts of the screen belong to the system | See [Night](design-system.md#night) |
 
 ### What stage 1 has shown
@@ -164,7 +164,7 @@ There is no shared Kotlin or C core. The rules are small, and a shared test suit
 | Does Night reach a web app? | Yes on both. A page that is white turns bright red, so it helps only as much as the page is dark |
 | Can Android sound an alarm while locked? | Yes in an emulator: within about 2 seconds, and in deep Doze too. It keeps the processor awake, and what that costs the battery is unmeasured |
 | Can iOS, without Local Push? | Only for about half a minute after the app leaves the screen. A time-sensitive notification does reach the lock screen |
-| Does asking for access work? | Yes, including when the app is closed meanwhile. The server keeps requests in memory, so one is lost when it restarts, and the app says so |
+| Does requesting access work? | Yes, including when the app is closed meanwhile. The server keeps requests in memory, so one is lost when it restarts, and the app says so |
 
 Only real devices can answer the rest: whether an alarm wakes someone, a whole night in Doze, a maker's own battery manager, Night in the dark, and finding a boat over Bonjour aboard.
 
@@ -228,7 +228,7 @@ The loop is a job on the Mac and not an open Claude session, because a session's
 | Stage | Delivers | Done when |
 | --- | --- | --- |
 | **0. Foundations** | `tokens.json`, the contract cases, the two app folders with CI, and the toolchains | All three run the same contract cases, and the web UI looks the same as before |
-| **1. One slice, both apps** | Adding and switching servers, signing in or asking for access, the menu, Home opening web apps, tapping down through Data to a live value, and all the appearances, on phone and tablet. Beside it, a trial of an alarm reaching a locked phone | You have used both on real devices and agree with the design. **Nothing else is built until then** |
+| **1. One slice, both apps** | Adding and switching servers, signing in or requesting access, the menu, Home opening web apps, tapping down through Data to a live value, and all the appearances, on phone and tablet. Beside it, a trial of an alarm reaching a locked phone | You have used both on real devices and agree with the design. **Nothing else is built until then** |
 | **2. Data on tablets** | One layout for Data on tablets, chosen by trying two or three on real ones with a large boat's data. Then all of browsing in that layout: search, the source filter and other vessels | You have picked the layout on a real iPad and Android tablet, both apps browse everything the web does, and it is settled whether the web changes too |
 | **3. Notifications and alerts aboard** | The Notifications page, the ladder, alerts as loud as each platform allows without special approval, acknowledging from the lock screen, and showing whether alerts work. The requests to Apple | A phone locked for a night on Wi-Fi without internet gets a test alarm. On silent too, once Apple allows it |
 | **4. Catch up** | Values' settings and alarm limits, Preferences and Settings | Every row of the parity list outside Add-ons is done or explained, at one web commit |

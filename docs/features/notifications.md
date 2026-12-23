@@ -9,7 +9,7 @@ This is new to the main UI rather than a page carried over from the stock admin 
 | | What | Who sees it |
 | --- | --- | --- |
 | **Boat** | Anything raised in Signal K's `notifications`: a value past its limit, a man overboard, or whatever an add-on or instrument reports | Everyone |
-| **Access requests** | A person asking for an account, or a device asking for access | Admins |
+| **Access requests** | A person requesting an account, or a device requesting access | Admins |
 | **Signal K** | An add-on that is failing or couldn't be installed, a restart that's needed, Signal K and add-on updates, and a history add-on that isn't running | Admins |
 
 Those nobody has acknowledged come first, then the most urgent, then the newest. Each level has its own shape as well as its own color, so they can be told apart at night.
