@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { chromium } from '@playwright/test'
 
 const WIDTHS = { phone: 200, tablet: 560, wide: 640 }
@@ -7,14 +7,19 @@ const ROWS = 5
 
 /** Puts the pictures from `npm run screens` on sheets, with a row for each screen and a column for each width. */
 export default async function sheet() {
-  const { out } = JSON.parse(process.env.SCREENS!) as { out: string }
-  const files = readdirSync(out).filter((file) => /^\d+-.*\.(phone|tablet|wide)\.png$/.test(file))
+  const { out, started } = JSON.parse(process.env.SCREENS!) as { out: string; started: number }
+  // The folder can also have pictures from an earlier run.
+  const files = readdirSync(out).filter(
+    (file) => /^\d+-.*\.(phone|tablet|wide)\.png$/.test(file) && statSync(`${out}/${file}`).mtimeMs >= started
+  )
   const names = [...new Set(files.map((file) => file.replace(/\.\w+\.png$/, '')))].sort()
   const picture = (name: string, width: keyof typeof WIDTHS) => {
     const file = `${name}.${width}.png`
     if (!files.includes(file)) return `<div style="width:${WIDTHS[width]}px">No picture</div>`
     return `<img width="${WIDTHS[width]}" src="data:image/png;base64,${readFileSync(`${out}/${file}`, 'base64')}">`
   }
+  // An earlier run's sheets would look like part of this one.
+  for (const file of readdirSync(out)) if (/^sheet-\d+\.png$/.test(file)) rmSync(`${out}/${file}`)
   const browser = await chromium.launch()
   try {
     const page = await browser.newPage({ viewport: { width: 1480, height: 100 } })

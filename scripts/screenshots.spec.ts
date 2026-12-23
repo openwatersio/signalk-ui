@@ -2,7 +2,7 @@
 // To add one, add a line to SCREENS, or a test of its own when the screen needs setting up first.
 import { devices, expect, test, type Page } from '../test/server'
 import { report } from '../test/report'
-import { LOOKS, settle } from './shoot'
+import { LOOKS } from './looks'
 
 const DIR = 'docs/screenshots'
 const TABLET = { viewport: { width: 1100, height: 760 }, deviceScaleFactor: 2 }
@@ -21,6 +21,13 @@ const SCREENS = {
   'source-device': '#/settings/connections/nmea0183-sample-data/devices/II',
   security: '#/settings/security',
   'server-log': '#/settings/server-log'
+}
+
+/** Waits until the page has what it asked for, and nothing is still moving into place. */
+async function settle(page: Page) {
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  await page.waitForTimeout(500)
 }
 
 async function shoot(page: Page, name: string) {
