@@ -3,7 +3,7 @@ import { Loading, Message, Spinner } from '@/components/Message'
 import { Page, Section } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { CheckForUpdates } from '@/addons/CheckForUpdates'
-import { ChangeMark, AddonList, versionsOf } from '@/addons/AddonList'
+import { ChangeMark, AddonList, UNMAINTAINED, versionsOf } from '@/addons/AddonList'
 import { hasUpdate, type Addon } from '@/addons/model'
 import { useUpdates } from '@/addons/useUpdates'
 
@@ -30,7 +30,7 @@ export function UpdatesPage() {
         <Section title={available.length ? `${available.length} available` : 'Updated'}>
           <AddonList
             addons={all}
-            line={versionsOf}
+            line={(e) => (e.deprecated ? `${versionsOf(e)}, ${UNMAINTAINED.toLowerCase()}` : versionsOf(e))}
             end={(e) => e.change && <ChangeMark change={e.change} />}
             action={(e) =>
               hasUpdate(e) && <UpdateButton addon={e} isStarting={isStarting(e)} onClick={() => update(e)} />

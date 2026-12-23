@@ -6,7 +6,7 @@ import { Spinner } from '@/components/Message'
 import { queries } from '@/server/queries'
 import type { StoreDetail } from '@/server/types'
 import { AddonIcon } from './AddonIcon'
-import { addressOf } from './AddonList'
+import { addressOf, lineOf } from './AddonList'
 import { hasChecks, isTested } from './checks'
 import { webAddress, type Addon } from './model'
 import { Screenshots } from './Screenshots'
@@ -107,7 +107,7 @@ function Others({ title, description, ids }: { title: string; description?: stri
               to={addressOf(other)}
               media={<AddonIcon addon={other} />}
               title={other.name}
-              line={other.line}
+              line={lineOf(other)}
               end={other.installed && 'Installed'}
             />
           ) : (

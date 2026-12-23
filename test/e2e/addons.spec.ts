@@ -550,3 +550,47 @@ test('shows what automatic tests found', async ({ page }) => {
   await expect(numbers.getByText('Open issues')).toBeHidden()
   await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
+
+test('says which add-ons are no longer maintained, and searches inside a category', async ({ page }) => {
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    const store = await response.json()
+    const abandoned = {
+      name: 'signalk-abandoned',
+      displayName: 'Given Up On',
+      version: '1.0.0',
+      categories: ['AIS'],
+      deprecated: true
+    }
+    const kept = { name: 'signalk-looked-after', displayName: 'Looked After', version: '1.0.0', categories: ['AIS'] }
+    const giveUp = (e: { name: string }) => (e.name === '@signalk/udp-nmea-plugin' ? { ...e, deprecated: true } : e)
+    await route.fulfill({
+      response,
+      json: { ...store, available: [...store.available, abandoned, kept], installed: store.installed.map(giveUp) }
+    })
+  })
+  await page.goto('#/addons/add/category/2')
+  const row = (name: string) => page.getByRole('link', { name })
+  await expect(row('Given Up On')).toContainText('No longer maintained')
+  await expect(row('Looked After')).toBeVisible()
+  await expect(row('Looked After')).not.toContainText('No longer maintained')
+
+  await page.getByLabel('Search AIS and radar').fill('given')
+  await expect(row('Given Up On')).toBeVisible()
+  await expect(row('Looked After')).toBeHidden()
+  // A word from the category's own name doesn't match everything in it.
+  await page.getByLabel('Search AIS and radar').fill('radar')
+  await expect(row('Given Up On')).toBeHidden()
+  // Something that is in the catalog, but in another category.
+  await page.getByLabel('Search AIS and radar').fill('anchor alarm')
+  await expect(page.getByText('Nothing in AIS and radar matches “anchor alarm”')).toBeVisible()
+  await page.getByRole('link', { name: 'Search all add-ons' }).click()
+  await expect(row(ADDON.name).first()).toBeVisible()
+
+  // One that is already installed says both, in the catalog and in the list people manage theirs from.
+  await page.goto('#/addons/add?q=udp+nmea0183+sender')
+  await expect(row('UDP NMEA0183 Sender')).toContainText('No longer maintained')
+  await expect(row('UDP NMEA0183 Sender')).toContainText('Installed')
+  await page.goto('#/addons')
+  await expect(row('UDP NMEA0183 Sender')).toContainText('No longer maintained')
+})

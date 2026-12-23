@@ -20,7 +20,7 @@ const CELL = '@2xl:rounded-card @2xl:bg-card @2xl:shadow-card @2xl:not-last:afte
 interface AddonListProps {
   addons: Addon[]
   short?: boolean
-  /** The line under each name. Defaults to what the add-on does. */
+  /** The line under each name. Defaults to what the add-on does, or that nobody looks after it. */
   line?: (addon: Addon) => ReactNode
   /** Marks at the end of each row. Defaults to "Installed" and anything in progress. */
   end?: (addon: Addon) => ReactNode
@@ -28,7 +28,7 @@ interface AddonListProps {
   action?: (addon: Addon) => ReactNode
 }
 
-export function AddonList({ addons, short, line = (e) => e.line, end = installState, action }: AddonListProps) {
+export function AddonList({ addons, short, line = lineOf, end = installState, action }: AddonListProps) {
   return (
     <Card className={cn(LAYOUT, short && SHORT)}>
       {addons.map((e) => (
@@ -54,7 +54,15 @@ export const addressOf = (e: Pick<Addon, 'id'>, page?: 'about' | 'log' | 'versio
 export const versionsOf = ({ installed }: Addon) =>
   installed && (installed.update ? `${installed.version} to ${installed.update}` : installed.version)
 
-const installState = (e: Addon) => (e.change ? <ChangeMark change={e.change} /> : e.installed && 'Installed')
+export const UNMAINTAINED = 'No longer maintained'
+
+/** Being given up on matters more than what an add-on does, to anyone about to install or keep it. */
+export const lineOf = (e: Addon) => (e.deprecated ? UNMAINTAINED : e.line)
+
+function installState(e: Addon) {
+  if (e.change) return <ChangeMark change={e.change} />
+  return e.installed && 'Installed'
+}
 
 const WORDS: Record<Change['kind'], { working: string; failed: string }> = {
   install: { working: 'Installing', failed: 'Not installed' },
