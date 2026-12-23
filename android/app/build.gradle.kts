@@ -23,6 +23,8 @@ android {
     }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    // Tests can put a page on a made-up screen, with the app's own icons and words.
+    testOptions.unitTests.isIncludeAndroidResources = true
     lint {
         warningsAsErrors = true
         // A new release of a dependency shouldn't fail a build that didn't change.
@@ -47,6 +49,10 @@ dependencies {
     implementation(libs.coil.okhttp)
     implementation(libs.coil.svg)
     testImplementation(libs.junit)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.test)
+    testImplementation(libs.robolectric)
+    debugImplementation(libs.compose.test.manifest)
 }
 
 kotlin { compilerOptions { allWarningsAsErrors = true } }

@@ -1,13 +1,22 @@
 package io.openwaters.signalk
 
+import android.content.Intent
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
@@ -26,14 +35,19 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.adaptive.WindowAdaptiveInfo
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -46,34 +60,41 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.window.core.layout.WindowSizeClass
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 
-/** A page with a large title that shrinks as it scrolls. */
+/** Whether there is too little height for a large title or a menu along the bottom, such as on a phone on its side. */
+val WindowAdaptiveInfo.isShort get() = !windowSizeClass.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
+
+/** Where the system or the camera covers the screen. */
+private val covered @Composable get() = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+
+/** A page with a large title that shrinks as it scrolls, or a small one where there is little height. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Page(
     title: @Composable () -> Unit,
     onBack: (() -> Unit)? = null,
     snackbar: SnackbarHostState? = null,
-    floatingButton: @Composable () -> Unit = {},
+    floatingButton: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val isShort = currentWindowAdaptiveInfoV2().isShort
+    val scroll = if (isShort) TopAppBarDefaults.pinnedScrollBehavior() else TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val back = @Composable { if (onBack != null) BackButton(onBack) }
+    val beside = covered.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = title,
-                navigationIcon = { if (onBack != null) BackButton(onBack) },
-                actions = actions,
-                scrollBehavior = scroll,
-            )
+            if (isShort) TopAppBar(title, navigationIcon = back, actions = actions, windowInsets = beside, scrollBehavior = scroll)
+            else LargeFlexibleTopAppBar(title, navigationIcon = back, actions = actions, windowInsets = beside, scrollBehavior = scroll)
         },
         snackbarHost = { snackbar?.let { SnackbarHost(it) } },
-        floatingActionButton = floatingButton,
+        floatingActionButton = floatingButton ?: {},
+        contentWindowInsets = covered,
         content = content,
     )
 }
@@ -87,18 +108,28 @@ fun ListPage(
     title: String,
     onBack: (() -> Unit)? = null,
     snackbar: SnackbarHostState? = null,
-    floatingButton: @Composable () -> Unit = {},
+    floatingButton: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) = Page({ Text(title) }, onBack, snackbar = snackbar, floatingButton = floatingButton) { inside ->
+    val direction = LocalLayoutDirection.current
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
-            start = 16.dp, end = 16.dp, top = inside.calculateTopPadding() + 8.dp, bottom = inside.calculateBottomPadding() + 24.dp,
+            start = inside.calculateStartPadding(direction) + 16.dp, end = inside.calculateEndPadding(direction) + 16.dp,
+            top = inside.calculateTopPadding() + 8.dp,
+            // The last row can be scrolled clear of the button.
+            bottom = inside.calculateBottomPadding() + if (floatingButton == null) 24.dp else FLOATING_BUTTON,
         ),
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         content = content,
     )
 }
+
+/** The height of a floating button, and the space above and below it. */
+private val FLOATING_BUTTON = 88.dp
+
+/** A form's fields and buttons are no wider than this, or they stretch across a tablet. */
+val FORM_WIDTH = 480.dp
 
 /** Rows that belong together, with a heading above and what explains them below. */
 fun <T> LazyListScope.group(
@@ -139,7 +170,8 @@ fun Footer(text: String) = Text(
 /**
  * One row in a group.
  *
- * @param end what sits at its end, which moves under the title when the text is large.
+ * @param value what it is set to or reads, at its end, or under the title when the text is large.
+ * @param end what someone touches or looks for at its end, which stays there.
  * @param isSelected for one of several to choose from, whether it is the one chosen.
  */
 @Composable
@@ -151,20 +183,32 @@ fun Row(
     icon: Int? = null,
     line: (@Composable () -> Unit)? = null,
     leading: (@Composable () -> Unit)? = icon?.let { { RowIcon(it) } },
+    value: (@Composable () -> Unit)? = null,
     end: (@Composable () -> Unit)? = null,
     stacks: Boolean = false,
     isSelected: Boolean? = null,
 ) {
-    val isStacked = end != null && (stacks || LocalDensity.current.fontScale >= LARGE_TEXT)
-    val under: (@Composable () -> Unit)? = if (!isStacked) line else { { Column { end(); line?.invoke() } } }
+    val isStacked = value != null && (stacks || LocalDensity.current.fontScale >= LARGE_TEXT)
+    val under: (@Composable () -> Unit)? = if (!isStacked) line else { { Column { value(); line?.invoke() } } }
+    val trailing = end ?: value.takeIf { !isStacked }
     val shapes = ListItemDefaults.segmentedShapes(index, count)
     val headline: @Composable () -> Unit = { Text(title) }
     val colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     if (onClick == null) SegmentedListItem(
-        shapes, colors = colors, leadingContent = leading, trailingContent = end.takeIf { !isStacked }, supportingContent = under, content = headline,
+        shapes, colors = colors, leadingContent = leading, trailingContent = trailing, supportingContent = under, content = headline,
     ) else SegmentedListItem(
-        onClick, shapes, if (isSelected == null) Modifier else Modifier.semantics { role = Role.RadioButton; selected = isSelected }, colors = colors, leadingContent = leading, trailingContent = end.takeIf { !isStacked }, supportingContent = under, content = headline,
+        onClick, shapes, if (isSelected == null) Modifier else Modifier.semantics { role = Role.RadioButton; selected = isSelected }, colors = colors, leadingContent = leading, trailingContent = trailing, supportingContent = under, content = headline,
     )
+}
+
+/**
+ * What someone turned down, and the way to Android's setting for it. Android stops asking after the second time, so the
+ * setting can be the only way left.
+ */
+@Composable
+fun NotAllowed(why: String, setting: Intent) {
+    val context = LocalContext.current
+    Row("Open Android’s settings", onClick = { context.startActivity(setting) }, icon = R.drawable.ic_warning, line = { Text(why) })
 }
 
 /** From here on a value under its title is easier to read than one squeezed in beside it. */
