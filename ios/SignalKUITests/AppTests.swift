@@ -8,6 +8,8 @@ final class AppTests: XCTestCase {
     @MainActor private var springboard: XCUIApplication { XCUIApplication(bundleIdentifier: "com.apple.springboard") }
     /// How many times longer to wait than on a fast Mac.
     private let patience = max(1, Double(ProcessInfo.processInfo.environment["SIGNALK_TEST_PATIENCE"] ?? "") ?? 1)
+    /// Whether someone will look at the pictures. Then the tests give each screen time to settle, and go through it in every look.
+    private let isForPictures = ProcessInfo.processInfo.environment["SIGNALK_TEST_PICTURES"] == "1"
 
     override func setUp() async throws {
         continueAfterFailure = false
@@ -21,7 +23,9 @@ final class AppTests: XCTestCase {
         app.launch()
     }
 
-    @MainActor private func picture(_ name: String) {
+    /// Takes a picture, once whatever takes this many seconds to load or move has done so.
+    @MainActor private func picture(_ name: String, after seconds: Double = 0) {
+        if isForPictures { Thread.sleep(forTimeInterval: seconds * patience) }
         let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         picture.name = name
         picture.lifetime = .keepAlways
@@ -104,9 +108,8 @@ final class AppTests: XCTestCase {
         if close.exists { close.tap() } else { app.searchFields.firstMatch.buttons.firstMatch.tap() }
         see(app.staticTexts["Freeboard-SK"]).tap()
         see(app.webViews.firstMatch)
-        sleep(6)
-        picture("4 Web app")
-        XCTAssertFalse(app.tabBars.buttons["Data"].isHittable)
+        picture("4 Web app", after: 6)
+        XCTAssertTrue(app.tabBars.buttons["Data"].wait(for: \.isHittable, toEqual: false, timeout: 15 * patience), "The tabs are still there")
         app.navigationBars.buttons.firstMatch.tap()
 
         go(to: "Data")
@@ -119,8 +122,7 @@ final class AppTests: XCTestCase {
         see(app.staticTexts["Raw data"])
         picture("7 Value")
         go(to: "Notifications")
-        sleep(1)
-        picture("8 Notifications")
+        picture("8 Notifications", after: 1)
         go(to: "Account")
         see(app.staticTexts["Signed in as admin"])
         picture("9 Account")
@@ -152,8 +154,7 @@ final class AppTests: XCTestCase {
         signIn()
         see(app.navigationBars["Wren"])
         go(to: "Home")
-        sleep(1)
-        picture("2 Home with two boats")
+        picture("2 Home with two boats", after: 1)
         see(app.buttons["Switch boats"]).tap()
         see(app.buttons["Edit servers"])
         picture("3 Switching")
@@ -161,15 +162,15 @@ final class AppTests: XCTestCase {
         see(app.navigationBars["Aurora"])
         app.terminate()
 
-        for look in ["light", "dark", "night"] {
+        // Opening the app again shows that it kept its boats. Doing so in every look is for the pictures.
+        for look in isForPictures ? ["light", "dark", "night"] : ["night"] {
             launch(["appearance": look], isFresh: false)
             go(to: "Home")
             see(app.staticTexts["Freeboard-SK"])
-            sleep(2)
-            picture("\(look) Home")
+            picture("\(look) Home", after: 2)
             app.staticTexts["Freeboard-SK"].tap()
-            sleep(5)
-            picture("\(look) Web app")
+            see(app.webViews.firstMatch)
+            picture("\(look) Web app", after: 5)
             app.navigationBars.buttons.firstMatch.tap()
             go(to: "Data")
             see(app.staticTexts["Navigation"]).tap()
@@ -177,14 +178,14 @@ final class AppTests: XCTestCase {
             picture("\(look) Level")
             go(to: "Account")
             see(labeled("Aurora,")).tap()
-            sleep(1)
-            picture("\(look) Servers")
+            see(labeled("Wren,"))
+            picture("\(look) Servers", after: 1)
             app.terminate()
         }
     }
 
     @MainActor func testAlertOnALockedPhone() {
-        launch()
+        launch(["appearance": "dark"])
         connect(to: servers[0])
         see(app.buttons["Sign in"]).tap()
         signIn()

@@ -41,3 +41,5 @@ TEST_RUNNER_SIGNALK_TEST_SERVERS=http://localhost:3710,http://localhost:3720 xco
 ```
 
 `SIGNALK_TEST_SECURE_SERVER` names the first server again behind a self-signed certificate, for the test that needs one. On a slow Mac, put `TEST_RUNNER_SIGNALK_TEST_PATIENCE=4` in front of the `xcodebuild` command to make the app tests wait four times longer.
+
+The app tests keep a picture of each screen in their results. To look at them, put `TEST_RUNNER_SIGNALK_TEST_PICTURES=1` in front too: the tests then give each screen time to settle, and go through the main screens in light, dark and night colors.
