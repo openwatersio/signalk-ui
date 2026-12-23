@@ -24,6 +24,7 @@ What the UI does, with pictures, is in the [README](../README.md#features).
 ## Features
 
 - [Add-ons](features/add-ons.md): how people find one among hundreds
+- [Data](features/data.md): what is live, and what pausing holds still
 - [Notifications](features/notifications.md): one place for everything on the boat that needs the crew's attention
 
 ## Specs

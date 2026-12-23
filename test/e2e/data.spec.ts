@@ -1,4 +1,5 @@
-import { expect, test } from '../fixtures'
+import { expect, test, type WebSocketRoute } from '../fixtures'
+import { report } from '../report'
 
 test('browses the boat’s data side by side, live', async ({ page }) => {
   await page.goto('#/addons')
@@ -200,4 +201,84 @@ test.describe('on a phone', () => {
 test('says when nothing reports a path', async ({ page }) => {
   await page.goto('#/data/navigation/nothingHere')
   await expect(page.getByText('Nothing is reporting this')).toBeVisible()
+})
+
+test('pauses the values everywhere in Data, but not what needs someone', async ({ page }) => {
+  await page.goto('#/data')
+  await report(page, { 'environment.inside.pauseTest': 11, 'notifications.environment.inside.pauseTest': null })
+  await page.goto('#/data/environment/inside')
+  const row = page.getByRole('link', { name: /^Pause test/ })
+  await expect(row).toContainText('11')
+  await page.getByRole('button', { name: 'Pause' }).click()
+  await expect(page.getByText(/^Paused at/)).toBeVisible()
+  await report(page, {
+    'environment.inside.pauseTest': 22,
+    'environment.inside.pauseLater': 33,
+    'notifications.environment.inside.pauseTest': { state: 'alarm', method: ['visual'], message: 'Too warm' }
+  })
+  // The alarm shows at once. The value and what is new wait.
+  await expect(row.getByRole('img')).toBeVisible()
+  await expect(row).toContainText('11')
+  await expect(page.getByRole('link', { name: /^Pause later/ })).toHaveCount(0)
+
+  // Its own page, search and going up a level all show the same moment.
+  await row.click()
+  const value = page.getByRole('region', { name: 'Value', exact: true })
+  await expect(value.getByText('Too warm')).toBeVisible()
+  await expect(value.getByText('11', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText(/^Paused at/)).toBeVisible()
+  await page.getByLabel('Search the boat’s data').fill('pause')
+  await expect(row).toContainText('11')
+  await expect(page.getByRole('link', { name: /^Pause later/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(row).toContainText('11')
+
+  await page.getByRole('button', { name: 'Resume' }).click()
+  await expect(row).toContainText('22')
+  await expect(page.getByRole('link', { name: /^Pause later/ })).toBeVisible()
+  await expect(page.getByText(/^Paused at/)).toHaveCount(0)
+
+  // Leaving Data resumes, so nobody comes back to old values.
+  await page.getByRole('button', { name: 'Pause' }).click()
+  await page.getByRole('link', { name: 'Settings' }).first().click()
+  await report(page, { 'environment.inside.pauseTest': 44, 'notifications.environment.inside.pauseTest': null })
+  await page.goBack()
+  await expect(row).toContainText('44')
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible()
+})
+
+test('stays paused through a lost connection', async ({ page }) => {
+  let isReachable = true
+  let stream: WebSocketRoute | undefined
+  await page.routeWebSocket(/\/signalk\/v1\/stream.*serverevents=all/, (socket) => {
+    if (!isReachable) return void socket.close()
+    stream = socket
+    socket.connectToServer()
+  })
+  await page.goto('#/data')
+  await report(page, { 'environment.inside.lostTest': 11 })
+  await page.goto('#/data/environment/inside')
+  const row = page.getByRole('link', { name: /^Lost test/ })
+  await expect(row).toContainText('11')
+  await page.getByRole('button', { name: 'Pause' }).click()
+  isReachable = false
+  await stream!.close()
+  await expect(page.getByText('Can’t reach Signal K')).toBeVisible()
+  await expect(page.getByText(/^Paused at/)).toBeVisible()
+  await expect(row).toContainText('11')
+  // Nothing new can come, so there is nothing to pause.
+  await page.getByRole('button', { name: 'Resume' }).click()
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeDisabled()
+
+  isReachable = true
+  await page.getByRole('button', { name: 'Pause' }).click()
+  await report(page, { 'environment.inside.lostTest': 22 })
+  isReachable = false
+  await stream!.close()
+  await expect(page.getByText('Can’t reach Signal K')).toBeVisible()
+  isReachable = true
+  await expect(page.getByText('Can’t reach Signal K')).toHaveCount(0)
+  await expect(row).toContainText('11')
+  await page.getByRole('button', { name: 'Resume' }).click()
+  await expect(row).toContainText('22')
 })

@@ -50,7 +50,10 @@ export function Shell() {
       {/* Pages keep clear of a status bar the page runs under. Only the photo goes behind it. */}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col pt-[env(safe-area-inset-top)]">
         <ConnectionNotice />
-        <main ref={main} className="min-h-0 flex-1 scroll-pt-24 overflow-y-auto">
+        <main
+          ref={main}
+          className="min-h-0 flex-1 scroll-pt-24 overflow-y-auto has-data-[slot=page-notice]:scroll-pt-40"
+        >
           <BackgroundProvider value={photo}>
             <Outlet />
           </BackgroundProvider>

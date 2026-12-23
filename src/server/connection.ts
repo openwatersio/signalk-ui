@@ -35,6 +35,8 @@ const LOG_LINES = 1000
 const DATA_REDRAW_MS = 500
 /** A busy harbor has hundreds of vessels, and nothing in their list needs to be quicker. */
 const LIST_REDRAW_MS = 2000
+/** How long the server has to start answering for a vessel. It says nothing when it has nothing. */
+const ANSWER_LIMIT_MS = 2000
 /** How often to drop vessels that have gone silent, for when nothing else is heard to redraw the list. */
 const FORGET_EVERY_MS = 60_000
 
@@ -42,6 +44,10 @@ const FORGET_EVERY_MS = 60_000
 class Live<T> {
   private listeners = new Set<() => void>()
   private timer?: ReturnType<typeof setTimeout>
+  private due = 0
+  private isAsked = false
+  /** Whether `data` is what the server says now. Until it has answered, `data` can be from the last time it was read. */
+  isCurrent = false
   readers = 0
 
   constructor(
@@ -61,11 +67,30 @@ class Live<T> {
     }
   }
 
+  /** The server has been asked for it, and has this long to start answering. */
+  asked(ms: number) {
+    this.isAsked = true
+    this.redrawSoon(ms)
+  }
+
+  /** The server no longer keeps it current. */
+  dropped() {
+    this.isAsked = false
+    if (!this.isCurrent) return
+    this.isCurrent = false
+    this.notify()
+  }
+
   redrawSoon(ms: number) {
-    this.timer ??= setTimeout(() => this.redraw(), ms)
+    const due = Date.now() + ms
+    if (this.timer && this.due <= due) return
+    clearTimeout(this.timer)
+    this.due = due
+    this.timer = setTimeout(() => this.redraw(), ms)
   }
 
   redraw() {
+    this.isCurrent = this.isAsked
     this.reset(this.collect())
   }
 
@@ -73,6 +98,10 @@ class Live<T> {
     clearTimeout(this.timer)
     this.timer = undefined
     this.data = data
+    this.notify()
+  }
+
+  private notify() {
     for (const listener of this.listeners) listener()
   }
 }
@@ -235,7 +264,7 @@ class Connection {
     url.protocol = url.protocol.replace('http', 'ws')
     const socket = new WebSocket(url)
     this.socket = socket
-    this.followed = new Set()
+    this.unfollow()
     for (const feed of this.feeds.values()) feed.forgetMeta()
     const limit = setTimeout(() => socket.close(), ATTEMPT_LIMIT_MS)
     socket.onopen = () => {
@@ -256,6 +285,7 @@ class Connection {
     socket.onclose = () => {
       clearTimeout(limit)
       if (this.socket !== socket) return
+      this.unfollow()
       this.set('lost')
       this.retry = setTimeout(() => this.open(), RETRY_MS)
     }
@@ -434,7 +464,7 @@ class Connection {
     if (!wanted.length && this.followed.size) {
       // The only unsubscribe the server accepts for data. Anything else ends the connection.
       this.socket?.send(JSON.stringify({ context: '*', unsubscribe: [{ path: '*' }] }))
-      this.followed = new Set()
+      this.unfollow()
       // It ends every subscription, so the one the colors rely on starts again.
       if (this.followsConditions === this.socket) this.subscribeToConditions()
       this.subscribeToNotifications()
@@ -454,9 +484,15 @@ class Connection {
       if (name === LIST) {
         this.listed = new Map()
         // Soon even if nothing comes, because the server says nothing when there are no others.
-        this.vessels.redrawSoon(DATA_REDRAW_MS)
-      }
+        this.vessels.asked(DATA_REDRAW_MS)
+      } else this.feeds.get(name)!.live.asked(ANSWER_LIMIT_MS)
     }
+  }
+
+  private unfollow() {
+    this.followed = new Set()
+    this.vessels.dropped()
+    for (const feed of this.feeds.values()) feed.live.dropped()
   }
 
   readonly subscribe = (notify: () => void) => {
@@ -476,10 +512,11 @@ class Connection {
 export const connection = new Connection()
 export const useConnectionState = () => useSyncExternalStore(connection.subscribe, () => connection.state)
 export const useServerLog = () => useSyncExternalStore(connection.readLog, () => connection.log)
-export const useLiveData = (context: string) => {
-  const { live } = connection.feed(context)
-  return useSyncExternalStore(live.read, () => live.data)
-}
-/** Everything Signal K hears besides your own boat, or undefined until it has answered. */
-export const useVessels = () => useSyncExternalStore(connection.vessels.read, () => connection.vessels.data)
+const useLive = <T>(live: Live<T>) => ({
+  data: useSyncExternalStore(live.read, () => live.data),
+  isCurrent: useSyncExternalStore(live.read, () => live.isCurrent)
+})
+export const useLiveData = (context: string) => useLive(connection.feed(context).live)
+/** Everything Signal K hears besides your own boat. The data is undefined until it has answered. */
+export const useVessels = () => useLive(connection.vessels)
 export const useBoatNotifications = () => useSyncExternalStore(connection.subscribe, () => connection.notifications)

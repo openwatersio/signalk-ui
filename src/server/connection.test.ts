@@ -142,3 +142,23 @@ it('keeps what came while the tree was being read, which can be older', async ()
   await feed.loadFrom(() => Promise.resolve({ navigation: { speedOverGround: { value: 4, $source: 'ais.AI' } } }))
   expect(speedOf(OTHER)).toBe(4)
 })
+
+it('says data is current only once the server has answered this time', () => {
+  const { live } = connection.feed(OTHER)
+  const done = read(live)
+  expect(live.isCurrent).toBe(false)
+  socket.receive(speed(OTHER, 9))
+  vi.advanceTimersByTime(600)
+  expect(live.isCurrent).toBe(true)
+  // Read again later, it holds the old value until the server sends the new one.
+  done()
+  expect(live.isCurrent).toBe(false)
+  read(live)
+  expect(speedOf(OTHER)).toBe(9)
+  expect(live.isCurrent).toBe(false)
+  // The server says nothing about one it has let go of.
+  vi.advanceTimersByTime(2100)
+  expect(live.isCurrent).toBe(true)
+  socket.onclose!()
+  expect(live.isCurrent).toBe(false)
+})

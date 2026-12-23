@@ -9,6 +9,8 @@ import {
   Folder,
   Fuel,
   Gauge,
+  Pause,
+  Play,
   Plus,
   Radio,
   Sailboat,
@@ -42,7 +44,8 @@ import {
 } from '@/data/model'
 import { LEVEL_NAMES, type Level } from '@/data/meta'
 import { connectionOf, deviceOf, fromSource } from '@/data/sources'
-import { useBoatData, useNow } from '@/data/useBoatData'
+import { usePausableData } from '@/data/pause'
+import { useNow } from '@/data/useBoatData'
 import { addressOf, asPosition, LIST_ADDRESS, matchesVessel, placeAt, SELF, vesselName } from '@/data/vessels'
 import { devicePath, SourceFilter, useConnectionName, useSourceName } from '@/pages/SourcePage'
 import { about, subjectOf, type BoatNotification } from '@/notifications/model'
@@ -50,7 +53,7 @@ import { LevelIcon as NotificationIcon, NotificationCard } from '@/notifications
 import { LimitEditor } from '@/pages/LimitEditor'
 import { ValueSettings } from '@/pages/ValueSettings'
 import { VesselList } from '@/pages/VesselList'
-import { useBoatNotifications, useVessels } from '@/server/connection'
+import { useBoatNotifications, useConnectionState } from '@/server/connection'
 import { useIsAdmin } from '@/server/queries'
 import { SAVED } from '@/settings/saved'
 import { Disclosure } from '@/settings/Disclosure'
@@ -124,6 +127,8 @@ function within(items: readonly Item[], path: string) {
  * and only the levels with something about depth are left.
  *
  * Everything else Signal K hears is a list at the end of the first level. Each vessel in it opens into its own tree.
+ *
+ * Pausing holds every value on these pages still. What needs someone doesn't wait: notifications go on arriving.
  */
 export function DataPage() {
   const steps = useParams()['*'] ?? ''
@@ -136,9 +141,11 @@ export function DataPage() {
   const find = search.get('q') ?? ''
   const query = useDeferredValue(find)
   const source = search.get('source') ?? undefined
-  const { items: everything, isPending, error, refetch } = useBoatData(context)
-  const { items: own } = useBoatData()
-  const vessels = useVessels()
+  const data = usePausableData(context)
+  const { items: everything, isPending, error, refetch } = data.shown
+  const { items: own } = data.own
+  const { vessels, pausedAt } = data
+  const isConnected = useConnectionState() === 'open'
   const reported = useMemo(() => (source ? fromSource(everything, source) : everything), [everything, source])
   const items = useMemo(
     () => (query && !isList ? reported.filter((item) => matches(item, query)) : reported),
@@ -301,6 +308,7 @@ export function DataPage() {
           source={source}
           query={query}
           isPending={isPending}
+          isNew={data.isNew(value!)}
           named={sideBySide}
           context={context}
           editTo={editPath(at, query, undefined, source)}
@@ -362,7 +370,32 @@ export function DataPage() {
   }
 
   return (
-    <Page wide title={title} back={back} backGoesUp fill={sideBySide}>
+    <Page
+      wide
+      title={title}
+      back={back}
+      backGoesUp
+      fill={sideBySide}
+      actions={
+        pausedAt !== undefined ? (
+          <Button onClick={data.resume}>
+            <Play />
+            Resume
+          </Button>
+        ) : (
+          // With no connection the values are already still, and from before it was lost.
+          <Button variant="raised" disabled={!isConnected} onClick={data.pause}>
+            <Pause />
+            Pause
+          </Button>
+        )
+      }
+      notice={
+        pausedAt !== undefined && (
+          <PausedNotice at={pausedAt} heldAt={isList ? undefined : data.heldAt} name={vessel ?? 'Your boat'} />
+        )
+      }
+    >
       <div ref={frame} className={cn(sideBySide && 'flex h-full flex-col')}>
         {showSearch && (
           <div className="flex items-center gap-2">
@@ -427,6 +460,26 @@ export function DataPage() {
         )}
       </div>
     </Page>
+  )
+}
+
+const clock = (time: number) => new Date(time).toLocaleTimeString([], { timeStyle: 'medium' })
+
+/** Says the values aren't live and how old they are, so nobody takes an old depth for the depth now. */
+function PausedNotice({ at, heldAt = at, name }: { at: number; heldAt?: number; name: string }) {
+  const now = useNow(1000)
+  const isLater = clock(heldAt) !== clock(at)
+  return (
+    // Solid by day to stand out in sunlight, and only an outline in the dark, where that much light spoils night vision.
+    <div className="flex items-center gap-3 rounded-card border border-foreground bg-foreground px-4 py-2.5 text-background dark:bg-card dark:text-foreground">
+      <Pause className="size-5 flex-none" />
+      <p className="flex min-w-0 flex-wrap gap-x-3">
+        <span role="status" className="font-medium">
+          Paused at {clock(at)}
+        </span>
+        <span>{isLater ? `${name} as of ${clock(heldAt)}` : ago(at, now)}</span>
+      </p>
+    </div>
   )
 }
 
@@ -509,6 +562,8 @@ interface ItemDetailProps {
   source?: string
   query: string
   isPending: boolean
+  /** It has arrived since Data was paused, so there is no held value to show. */
+  isNew: boolean
   /** Shows the value's name in its card, for when the page title is something else. */
   named: boolean
   /** Whose value it is. Signal K has settings, alarm limits and source priority for your own boat's only. */
@@ -519,7 +574,18 @@ interface ItemDetailProps {
   limitTo: (limit: number | 'new') => string
 }
 
-function ItemDetail({ item, all, notifications, query, isPending, named, context, editTo, limitTo }: ItemDetailProps) {
+function ItemDetail({
+  item,
+  all,
+  notifications,
+  query,
+  isPending,
+  isNew,
+  named,
+  context,
+  editTo,
+  limitTo
+}: ItemDetailProps) {
   const sourceName = useSourceName()
   const connectionName = useConnectionName()
   const isOwn = context === SELF
@@ -531,6 +597,8 @@ function ItemDetail({ item, all, notifications, query, isPending, named, context
     ) : notifications.length ? (
       // Some are about no value at all, such as a man overboard.
       <NotificationCards notifications={notifications} />
+    ) : isNew ? (
+      <Message title="This arrived after you paused">Resume to see it.</Message>
     ) : (
       <Message title="Nothing is reporting this">It may have stopped, or never started.</Message>
     )
