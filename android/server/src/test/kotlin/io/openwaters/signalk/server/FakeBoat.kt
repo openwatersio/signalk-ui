@@ -11,6 +11,7 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
+import java.net.ServerSocket
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -39,7 +40,8 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest) = answer(request)
         }
-        server.start(port)
+        // MockWebServer lets a later boat take over an address only when this one named its port.
+        server.start(if (port == 0) ServerSocket(0).use { it.localPort } else port)
     }
 
     fun json(body: String, status: Int = 200) = MockResponse(status, headersOf("Content-Type", "application/json"), body)
