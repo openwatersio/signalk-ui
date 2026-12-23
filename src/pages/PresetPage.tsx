@@ -420,8 +420,11 @@ function Fields({
   )
 }
 
-/** The symbol at the end of a unit's label, such as "rpm" in "revolutions per minute (rpm)". */
-const symbolIn = (label: string) => /\(([^()]+)\)$/.exec(label)?.[1] ?? label
+/**
+ * The symbol at the end of a unit's label, such as "rpm" in "revolutions per minute (rpm)". One with a hyphen is the
+ * unit's ID, such as "duration-verbose", which says less than the label.
+ */
+const symbolIn = (label: string) => /\(([^()-]+)\)$/.exec(label)?.[1] ?? label
 
 /** Decimal places shown as an example, which reads more plainly than a count. */
 const EXAMPLES = ['12', '12.3', '12.34', '12.345']
