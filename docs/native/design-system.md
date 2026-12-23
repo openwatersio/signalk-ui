@@ -141,7 +141,7 @@ The apps use the system font and its named styles, so they follow the reader's t
 | --- | --- | --- | --- |
 | Smallest touch target | 44 px | 44 pt | 48 dp |
 | Row height | 56 px or more | The list's own | 56 dp or more |
-| Page margin | 16 px, 32 px on a tablet | The list's own | 16 dp, 24 dp on a tablet |
+| Page margin | 16 px, 32 px on a tablet, and 8% more each side of rows on a wide screen | The list's own | 16 dp, 24 dp on a tablet |
 | Between groups | 24 px | The list's own | 24 dp |
 | Card corner | 18 px | The list's own | `shapes.large` |
 | Button | A pill, 44 px | `.glassProminent`, `.glass` or `.bordered` | `Button`, `FilledTonalButton`, `TextButton` |
@@ -217,6 +217,7 @@ The last row is a real difference. The web lays add-ons out in a grid of cards o
 | --- | --- | --- | --- |
 | A single switch or choice | Saves at once | The same | The same |
 | A form | On the page, with a bar at the bottom while something is unsaved | A sheet with Cancel and Save at the top | A full screen with Close and Save in the bar |
+| Something to answer, with choices, such as an access request | One group in the list, with the choices and then the buttons, and no lines inside it | A `Section` for each: a `Picker` in the `.menu` style for each choice, then two `.bordered` buttons in the last row. `.listRowSeparator(.hidden)` inside | A `Card` for each: an exposed dropdown menu for each choice, then an `OutlinedButton` and a `FilledTonalButton` |
 | Leaving with changes | Asks | Swiping the sheet away asks | Going back asks |
 | Reading, then doing something small | A popover | A sheet on a phone, a popover on a tablet | A bottom sheet, or a menu |
 

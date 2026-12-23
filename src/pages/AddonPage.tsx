@@ -30,12 +30,12 @@ export function AddonPage() {
   if (!e) {
     if (isPending || catalog.isPending)
       return (
-        <Page back="/addons">
+        <Page wide back="/addons">
           <Loading />
         </Page>
       )
     return (
-      <Page back="/addons">
+      <Page wide back="/addons">
         <Message title="Can’t find this add-on">
           {catalog.isOffline
             ? 'It isn’t installed, and the catalog can’t be loaded without the internet.'
@@ -51,7 +51,13 @@ function Details({ addon: e }: { addon: Addon }) {
   const [isRemoving, setIsRemoving] = useState(false)
   const menu = useMenuItems(e, () => setIsRemoving(true))
   return (
-    <Page title={e.name} heading={<Heading addon={e} />} back={e.installed ? '/addons' : '/addons/add'} menu={menu}>
+    <Page
+      wide
+      title={e.name}
+      heading={<Heading addon={e} />}
+      back={e.installed ? '/addons' : '/addons/add'}
+      menu={menu}
+    >
       {e.change && <ChangeNotice addon={e} change={e.change} />}
       {e.installed?.cantRun && (
         <Notice>

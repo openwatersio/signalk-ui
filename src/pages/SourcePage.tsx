@@ -23,7 +23,7 @@ import {
 } from '@/data/sources'
 import { useBoatData, useNow } from '@/data/useBoatData'
 import { addressOf } from '@/addons/AddonList'
-import { Field } from '@/pages/ValueSettings'
+import { Field } from '@/components/Field'
 import { queries, useAdminQuery, useRenameSource } from '@/server/queries'
 
 /**
