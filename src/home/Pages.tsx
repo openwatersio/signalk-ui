@@ -273,9 +273,15 @@ function PageTab({ id, page, index, isCurrent, isNaming, canMove, onChange, onDo
     disabled: !canMove || isNaming
   })
   const tab = useRef<HTMLElement | null>(null)
-  // The tab of the page that is showing is kept in sight in a row too long to show whole.
+  // The tab of the page that is showing is kept in sight in a row too long to show whole. Only the row is scrolled:
+  // scrollIntoView would also move the page under it, and lose the place someone came back to.
   useEffect(() => {
-    if (isCurrent) tab.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    const element = tab.current
+    const row = element?.closest('nav')
+    if (!isCurrent || !element || !row) return
+    const [inner, outer] = [element.getBoundingClientRect(), row.getBoundingClientRect()]
+    if (inner.left < outer.left) row.scrollLeft -= outer.left - inner.left
+    else if (inner.right > outer.right) row.scrollLeft += inner.right - outer.right
   }, [isCurrent])
   const place = (element: HTMLElement | null) => {
     tab.current = element
