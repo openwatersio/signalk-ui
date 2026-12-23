@@ -147,6 +147,38 @@
     {
       "text": "boat..local",
       "expected": "invalid"
+    },
+    {
+      "text": "010.0.0.1",
+      "expected": "invalid"
+    },
+    {
+      "text": "1000.0.0.1",
+      "expected": "invalid"
+    },
+    {
+      "text": "[fd12:::7]",
+      "expected": "invalid"
+    },
+    {
+      "text": "[fd12::7::1]",
+      "expected": "invalid"
+    },
+    {
+      "text": "[::ffff:10.0.0.1]",
+      "expected": "invalid"
+    },
+    {
+      "text": "fe8::1",
+      "expected": ["https://[fe8::1]", "https://[fe8::1]:3443"]
+    },
+    {
+      "text": "http://[fc::1]:3000",
+      "expected": "insecure"
+    },
+    {
+      "text": "bóat.local",
+      "expected": "invalid"
     }
   ],
   "access": [
