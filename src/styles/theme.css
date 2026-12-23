@@ -218,6 +218,10 @@ html {
 body {
   -webkit-font-smoothing: antialiased;
 }
+/* A sentence doesn't end with one word on a line of its own. */
+p {
+  text-wrap: pretty;
+}
 
 /* Text written elsewhere, as Markdown. */
 .readme {

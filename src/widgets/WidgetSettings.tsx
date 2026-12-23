@@ -411,10 +411,7 @@ function SlotFields({ part, heading, slot, choice, context, onChoose, onChange, 
             <Choice
               id={id}
               value={choice.unit ?? SAME}
-              options={[
-                [SAME, 'Default'],
-                ...units.map((unit): [string, string] => [unit.name, unit.label])
-              ]}
+              options={[[SAME, 'Default'], ...units.map((unit): [string, string] => [unit.name, unit.label])]}
               // A range is kept in the unit the value is stored in, so it survives a change of unit.
               onChange={(unit) => set({ unit: unit === SAME ? undefined : unit })}
             />
