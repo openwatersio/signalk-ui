@@ -511,9 +511,10 @@ async function tryOut(config, folder, script, open) {
     log(`Started in ${Math.round((Date.now() - began) / 1000)} seconds.`)
     const source = execFileSync('git', ['-C', folder, 'archive', 'HEAD'], { maxBuffer: 1024 ** 3 })
     // Unpacking straight from the pipe breaks it, because tar reads slower than tart sends.
-    const unpack = 'cat > ~/src.tar && mkdir ~/src && tar xf ~/src.tar -C ~/src'
-    const unpacked = await copy.exec(unpack, { input: source, onLine: (line) => log(line) })
-    if (unpacked) throw new Error('Could not copy the source into the virtual Mac.')
+    const unpack = 'cat > ~/src.tar && mkdir -p ~/src && tar xf ~/src.tar -C ~/src'
+    // Tart 2.43 sometimes drops the connection while it sends this much. The few KB that a job gets arrive every time.
+    for (let tries = 1; await copy.exec(unpack, { input: source, onLine: (line) => log(line) }); tries++)
+      if (tries === 5 || copy.gone) throw new Error('Could not copy the source into the virtual Mac.')
     const code = await copy.exec(`cd ~/src\n${readFileSync(script, 'utf8')}`, { onLine: (line) => console.log(line) })
     log(
       `Ended with ${code} after ${Math.round((Date.now() - began) / 1000)} seconds. Memory peaked at ${copy.peakMB} MB.`
