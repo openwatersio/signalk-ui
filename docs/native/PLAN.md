@@ -31,7 +31,7 @@ One server is open at a time, and alerts come from all of them.
 - **Everything belongs to one server:** the sign-in, what the person may do, its certificate, and what the app has cached. Home and Preferences are already kept on the server, so they follow.
 - **Appearance belongs to the device.** Automatic follows the server that is open.
 - **An alert names its boat,** and tapping it opens that server at that notification. When another server raises an alarm while the app is open, it shows over the current one.
-- **The app checks which boat it reached before it sends a sign-in.** Many boats use `signalk.local` or `192.168.1.10`, and one boat's token must not go to another. The check uses the vessel's own ID, and the certificate where there is one. What a locked server reveals before sign-in has to be tried in stage 1.
+- **The app checks which boat it reached before it sends a sign-in.** Many boats use `signalk.local` or `192.168.1.10`, and one boat's token must not go to another. The check uses the vessel's own ID, and the certificate where there is one. A server names its vessel in the first message of the live connection, even to someone it won't let in, so the app reads that before it sends anything. A server that doesn't say never gets the sign-in. When the device changes networks, the check starts over. A sign-in also goes only to addresses where someone signed in, so a new address that claims to be a known boat has to ask. A host is reached one way: HTTPS takes the place of plain HTTP there and never the reverse, and when a remembered certificate changes the app stops. What remains is a deliberate impostor at a plain HTTP address someone already uses, since a boat announces its ID to everyone nearby. Only a certificate stops that.
 
 In code, everything about a server lives in one object that is passed to the screens, and nothing is global. That also leaves room for two servers side by side in two iPad windows.
 
@@ -136,14 +136,14 @@ The signature App has to be allowed into this repository, and `cla` has to be a 
 | | iOS | Android |
 | --- | --- | --- |
 | UI | SwiftUI | Jetpack Compose, Material 3 1.5 |
-| Oldest version | iOS 26, the first with Liquid Glass | Android 8 (API 26) |
+| Oldest version | iOS 26.1. Liquid Glass came with 26, and showing the slot above the tab bar only when there is something to say with 26.1 | Android 8 (API 26) |
 | Built for | iOS 27 SDK | API 37 |
 | Language | Swift 6 | Kotlin |
 | Project | A committed Xcode project, as the Open Waters standards ask | Gradle with a version catalog |
 | Logic | A Swift package with no UI, so its tests run on Linux too | A plain Kotlin module with no Android in it |
 | Network | `URLSession` | OkHttp |
 
-The versions match Slackwater's. The iOS app has two extra parts that run on their own: one for Local Push, and one for widgets and Live Activities. An iPad that can't run iOS 26 keeps the web UI.
+The iOS app gets two extra parts that run on their own: one for Local Push, and one for widgets and Live Activities. An iPad that can't run iOS 26.1 keeps the web UI.
 
 Each app has the same four parts, named after the web's folders so that a change in one is easy to find in the others:
 
@@ -160,16 +160,28 @@ There is no shared Kotlin or C core. The rules are small, and a shared test suit
 
 | Part | Why | Approach |
 | --- | --- | --- |
-| **Alerts with the app closed** | Both platforms stop background work, and both have to approve the ways around it | The two routes in [Alerts](#alerts), tried on real phones in stage 1 |
+| **Alerts with the app closed** | Both platforms stop background work, and both have to approve the ways around it | The two routes in [Alerts](#alerts) |
 | **Add-on settings forms** | They come from any JSON Schema a plugin author wrote. One plugin has 241 fields. The web uses a library, and neither platform has an equal | A native form for the common shapes, checked against the settings of real add-ons. A schema it can't show in full opens the web form in a web view. Fields it doesn't know survive a save |
 | **Plain HTTP on a boat network** | Both platforms block it by default | iOS: allow local networking. Android: allow plain HTTP in the network security config. A server reached by a public name needs HTTPS |
 | **Self-signed certificates** | Common on boats that turn SSL on | Show the certificate once, remember it, and refuse if it changes |
+| **Boat Wi-Fi without internet** | Android keeps mobile data as the default network, where no boat can be reached | The Android app ties itself to Wi-Fi or Ethernet when there is one, unless a VPN is the default. Tried on an emulator, not yet on a phone |
 | **Local network permission** | iOS asks for it. Android 17 [blocks the local network](https://developer.android.com/privacy-and-security/local-network-permission) until it is granted, and a blocked connection just times out | Explain before asking. Offer Android's own service picker, which needs no permission for the server it finds. Tell "not allowed" from "not there" |
-| **Web apps signed in** | The server's web apps use a login cookie | Put the session's cookie in a web view store that belongs to that server only |
+| **Web apps signed in** | The server's web apps use a login cookie | Put the token in the login cookie, in a web view store that belongs to that server only. A token from asking for access works the same way. The cookie is taken out whenever the boat is out of reach |
 | **Single sign-on** | It ends with a cookie in the system browser, which the app can't read | Offer "Ask for access" on those boats |
 | **Night colors** | Neither platform has a red mode, and parts of the screen belong to the system | See [Night](design-system.md#night) |
 
-The cookie handoff, single sign-on and the reach of Night are assumptions until stage 1 tries them.
+### What stage 1 has shown
+
+| Question | Answer |
+| --- | --- |
+| Is the right boat recognizable before signing in? | Yes, from the live connection, on a locked server too |
+| Can a web app be signed in? | Yes, with the token as its login cookie, for a password and for an approved device |
+| Does Night reach a web app? | Yes on both. A page that is white turns bright red, so it helps only as much as the page is dark |
+| Can Android sound an alarm while locked? | Yes in an emulator: within about 2 seconds, and in deep Doze too. It keeps the processor awake, and what that costs the battery is unmeasured |
+| Can iOS, without Local Push? | Only for about half a minute after the app leaves the screen. A time-sensitive notification does reach the lock screen |
+| Does asking for access work? | Yes, including when the app is closed meanwhile. The server keeps requests in memory, so one is lost when it restarts, and the app says so |
+
+Only real devices can answer the rest: whether an alarm wakes someone, a whole night in Doze, a maker's own battery manager, Night in the dark, and finding a boat over Bonjour aboard.
 
 ### App review
 

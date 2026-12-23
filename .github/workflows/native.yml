@@ -80,7 +80,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6.5.0
 
-      - run: ./gradlew :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
+      - run: ./gradlew :core:test :server:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
         working-directory: android
 
   # The one check to require. The jobs above can be skipped, and a required check

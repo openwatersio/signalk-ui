@@ -36,8 +36,9 @@ What the UI does, with pictures, is in the [README](../README.md#features).
 
 ## Native apps
 
-- [Plan](native/PLAN.md): what gets built, in what order, and how the apps stay in step with the web. The first shells are built
+- [Plan](native/PLAN.md): what gets built, in what order, and how the apps stay in step with the web. The first slice of both is built: servers, signing in, Home, Data and the first alerts
 - [Design system](native/design-system.md): how each part of the web UI's design becomes native on each platform
+- [Web patterns that don't suit native](native/web-patterns.md): what the web could change so that all three fit
 
 ## Research
 

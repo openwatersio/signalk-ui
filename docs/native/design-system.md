@@ -1,6 +1,6 @@
 # The design on web, iOS and Android
 
-How each part of the web UI's design becomes native. [look.md](../look.md) says what good looks like, and [tokens.json](../../design/tokens.json) holds the values all three share. The [plan](PLAN.md) covers building the apps.
+How each part of the web UI's design becomes native. [look.md](../look.md) says what good looks like, and [tokens.json](../../design/tokens.json) holds the values all three share. The [plan](PLAN.md) covers building the apps, and [web-patterns.md](web-patterns.md) lists what the web could change to suit them better.
 
 ## The rule
 
@@ -41,6 +41,7 @@ Surfaces and text are neutral. Color marks what can be acted on, what is on, and
 | `primary-foreground` | Text on that | Chosen by the system | `onPrimary` |
 | `destructive` | Wrong, or can't be undone | `systemRed`, or a button's destructive role | `error` |
 | `destructive-foreground` | Text on `destructive` | Chosen by the system | `onError` |
+| `warning` | Needs a look soon | `systemOrange` | Theme extension |
 | `logo-ink`, `logo-sail` | The logo only | Asset colors | Theme extension |
 
 **iOS uses the system's neutrals in light and dark.** They are close to the web's (the page is `#F2F2F7` beside the web's `#F2F4F7`), and they adapt to increased contrast and raised surfaces on their own. Only the tint is ours.
@@ -80,7 +81,7 @@ On Android:
 | Light, Dark | Token sets | `preferredColorScheme` | A `ColorScheme` with every role set from the tokens |
 | Night | Token set, with pictures reddened | Dark, seen through a red filter | Another `ColorScheme`, set the same way |
 
-The rule for Automatic is in [look.ts](../../src/app/look.ts), and its cases are part of the contract tests. Once an app can connect, it opens in the last colors Automatic chose, as the web does, so it never flashes white at night. Android's window is black until the first screen draws.
+The rule for Automatic is in [look.ts](../../src/app/look.ts), and its cases are part of the contract tests. An app opens in the last colors Automatic chose, as the web does, so it never flashes white at night. Both apps launch black, whatever the look, because nothing can read the last colors that early.
 
 ### Night
 
@@ -94,7 +95,7 @@ Night protects night vision, so the test is whether anything on the screen is wh
 | Web apps and add-on screens | The same treatment over the web view | The same |
 | Not ours to color | Status bar, keyboard, system alerts, share sheet | Status bar icons, keyboard, permission prompts |
 
-- **On iOS, any other color is set for the filter.** `Color(rgb:through:)` gives the color that comes out as the token. Sheets are drawn outside the filter, so each one needs it too.
+- **On iOS, any other color is set for the filter.** `Color(rgb:through:)` gives the color that comes out as the token. Sheets are drawn outside the filter, so each one needs it too. Menus are as well, and can't have it, so at night a sheet takes the place of one.
 - **The filter leaves second lines dimmer than the token,** at about 2.3:1 where the web has 3.3:1. Judge both in the dark, on a device.
 - **Neither app can color the clock and battery.** They stay white, and an app can only hide them.
 - **Confirmations at night use our own sheet on iOS,** because a system alert has white text.
@@ -186,12 +187,16 @@ The web UI belongs to one server. The apps hold several, so this part has no web
 | | iOS | Android |
 | --- | --- | --- |
 | Which boat is open | Its name, as the title of Home | The same |
-| Switching | Touch the title, or the first row of Account. A `Menu` with the servers and "Edit servers" | The same, as a bottom sheet |
+| Switching | A button beside the title, or the first row of Account. A `Menu` with the servers and "Edit servers" | Touch the title, or the first row of Account. A bottom sheet with the same |
 | The list | A `List` with a boat icon, the name, and one line of status. Swipe to remove | `ListItem`s, with remove in a menu |
 | Adding one | A sheet with the servers found nearby first, then a field for an address | A full screen, the same |
-| An alarm on another boat | A bar above the content with the boat's name, which opens it | The same |
+| An alarm on another boat | Its name and the alarm in the slot above the tab bar, which opens it | The same, in a bar above the content |
 
-With one server, the title isn't a menu and nothing mentions switching. First run is the same screen as adding a server.
+With one server, nothing mentions switching. First run is the same screen as adding a server.
+
+iOS has no menu on a large title, and one drawn by hand is missing from VoiceOver. So the button beside it is the system's own.
+
+**A boat that can't be shown says why, in place of its pages.** Signing in, a certificate to decide about, or another boat at the address take the place of Home, Data and Notifications. The menu stays, so another boat is never out of reach.
 
 ### Pages
 
@@ -243,7 +248,7 @@ A Live Activity and a Live Update show the same three things: the state in a wor
 
 | Web | iOS | Android |
 | --- | --- | --- |
-| `Card` with `Row` | `List` in the `.insetGrouped` style | `ListItem` in groups with shared corners |
+| `Card` with `Row` | `List` in the `.insetGrouped` style | `SegmentedListItem` |
 | `Section` | `Section` with a header and footer | A heading and a group |
 | `Row` that leads somewhere | `NavigationLink`, `LabeledContent` | `ListItem` with `onClick`. No chevron, as is usual there |
 | `Row` that leaves the app | `Link` with an arrow | `ListItem` with the open-in-new icon |
@@ -267,13 +272,13 @@ A Live Activity and a Live Update show the same three things: the state in a wor
 | `Loaded` with "Try again" | The same, plus `.refreshable` | The same, plus `PullToRefreshBox` |
 | A toast that says it worked | Show it in place, with a haptic. iOS has no toast | `Snackbar` |
 | A toast that says it failed | `.alert` | `Snackbar` with an action |
-| `ConnectionNotice` | A bar above the content | The same |
+| `ConnectionNotice` | `tabViewBottomAccessory`, the slot above the tab bar | A bar above the content |
 | `RestartNeeded` | A row at the top of Notifications, and a badge | The same |
 | `AddonIcon` | An image clipped to a rounded square | The same |
 | `LogLines` | A monospaced list that follows the end | `LazyColumn`, the same |
 | `Readme` | A web view with scripts off | The same |
 | Home's grid | `LazyVGrid`. Hold to edit, and it wiggles | `LazyVerticalGrid`. Hold to edit, and the tile lifts |
-| The launcher | A search sheet | A full-screen `SearchBar` |
+| The launcher | `.searchable` on Home | A full-screen `SearchBar` |
 
 Everything a drag does also has a menu item and an accessibility action, as on the web.
 
