@@ -420,7 +420,9 @@ export function useDeletePreset() {
       if (config.activePreset !== id) return resendUnits(client)
       // Changing the boat's setting sends everyone their units, as resending would.
       return request(`${BASE}/config`, { method: 'PUT', body: { ...config, activePreset: DEFAULT_PRESET } }).then(
-        () => undefined,
+        () => {
+          mayNameDeleted = undefined
+        },
         () => stillNamed('Couldn’t change the default units.')
       )
     },
