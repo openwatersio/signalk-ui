@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { Card, Row } from '@/components/Card'
 import { Confirm } from '@/components/Confirm'
 import { Loaded, Message } from '@/components/Message'
+import { Lead } from '@/components/Lead'
 import { Page, Section } from '@/components/Page'
 import { SaveBar } from '@/components/SaveBar'
 import { Button } from '@/components/ui/button'
@@ -23,7 +24,7 @@ const timeouts = { schema: () => timeoutsSchema, toForm: timeoutsToForm, toServe
 
 export const TimeoutsPage = () => (
   <Page title="Data timeouts" back="/settings">
-    <p className="mb-4 px-1 text-muted-foreground">Changes take effect when Signal K restarts.</p>
+    <Lead>Changes take effect when Signal K restarts.</Lead>
     <ServerSettingsForm form={timeouts} name="Data timeouts" />
   </Page>
 )
@@ -33,7 +34,7 @@ export function PriorityPage() {
   const groups = useQuery(queries.sourceGroups)
   return (
     <Page title="Source priority" back="/settings">
-      <p className="mb-6 px-1 text-muted-foreground">Which source to prefer when several report the same data.</p>
+      <Lead>Which source to prefer when several report the same data.</Lead>
       <Loaded query={priorities} what="the priorities">
         {(saved) => (
           <Loaded query={groups} what="the sources">

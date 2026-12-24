@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { AppearanceSettings } from '@/app/AppearanceSettings'
 import { Card } from '@/components/Card'
 import { SelectRow } from '@/components/SelectRow'
+import { ActionText } from '@/components/ActionText'
 import { Page, Section } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { symbolOf, unitQueries, useChooseOwnUnits, useSetBoatUnits, useUnitChoice } from '@/data/unitPresets'
@@ -72,28 +73,25 @@ export function PreferencesPage() {
       {canChooseOwn && canSetBoat && own && own !== boat && (
         <Section>
           <Card>
-            {/* Its own layout rather than a Row, so the text wraps instead of being cut short on a phone. */}
-            <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center">
-              <div className="min-w-0 flex-1">
-                <p className="text-base leading-snug font-medium">Make {nameOf(own)} the default</p>
-                <p className="mt-0.5 text-sm leading-snug text-muted-foreground">
-                  Replaces {nameOf(boat)} for anyone who hasn’t chosen their own units.
-                </p>
-              </div>
-              <Button
-                variant="secondary"
-                className="self-start sm:self-auto"
-                disabled={isSaving}
-                onClick={() =>
-                  setBoat.mutate(own, {
-                    onSuccess: () => toast.success(`${nameOf(own)} is the default`),
-                    onError: failed
-                  })
-                }
-              >
-                Make default
-              </Button>
-            </div>
+            <ActionText
+              title={`Make ${nameOf(own)} the default`}
+              action={
+                <Button
+                  variant="secondary"
+                  disabled={isSaving}
+                  onClick={() =>
+                    setBoat.mutate(own, {
+                      onSuccess: () => toast.success(`${nameOf(own)} is the default`),
+                      onError: failed
+                    })
+                  }
+                >
+                  Make default
+                </Button>
+              }
+            >
+              Replaces {nameOf(boat)} for anyone who hasn’t chosen their own units.
+            </ActionText>
           </Card>
         </Section>
       )}

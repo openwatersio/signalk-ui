@@ -1,12 +1,11 @@
+import { Lead } from '@/components/Lead'
 import { Page } from '@/components/Page'
 import { features, lossesFrom } from '@/settings/server'
 import { ServerSettingsForm } from '@/settings/ServerSettingsForm'
 
 export const FeaturesPage = () => (
   <Page title="Server features" back="/settings">
-    <p className="mb-4 px-1 text-muted-foreground">
-      Turning one off can stop apps and add-ons that use it. Changes take effect when Signal K restarts.
-    </p>
+    <Lead>Turning one off can stop apps and add-ons that use it. Changes take effect when Signal K restarts.</Lead>
     <ServerSettingsForm
       form={features}
       name="Server features"

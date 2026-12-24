@@ -1,4 +1,10 @@
-import { getUiOptions, type ErrorTransformer, type RJSFSchema, type UiSchema } from '@rjsf/utils'
+import {
+  getUiOptions,
+  type ErrorTransformer,
+  type RJSFSchema,
+  type RJSFValidationError,
+  type UiSchema
+} from '@rjsf/utils'
 
 const asSchema = (s: unknown) => (s && typeof s === 'object' ? (s as RJSFSchema) : {})
 const typeOf = (schema: RJSFSchema) =>
@@ -60,7 +66,7 @@ const listingsOf = (key: string, schema: RJSFSchema): RJSFSchema[] => [
 /**
  * What to call one item of a list: its own name if it has one, or the first text in it. A default says nothing about which
  * item it is, so it isn't used. Nor is a secret, which would show in a heading what its own field hides,
- * or text the schema doesn't list, which might be one.
+ * or text the schema doesn't list, which might be one. Without a name it is numbered, as what the schema calls each one.
  */
 export function itemName(value: unknown, index: number, schema: RJSFSchema = {}, uiSchema: UiSchema = {}): string {
   if (value && typeof value === 'object') {
@@ -78,7 +84,7 @@ export function itemName(value: unknown, index: number, schema: RJSFSchema = {},
     const named = entries.find(([key]) => /name|title|label/i.test(key)) ?? entries[0]
     if (named) return named[1]
   }
-  return `Item ${index + 1}`
+  return `${schema.title || 'Item'} ${index + 1}`
 }
 
 export function hasErrors(errors: unknown): boolean {
@@ -86,11 +92,63 @@ export function hasErrors(errors: unknown): boolean {
   return !!errors && typeof errors === 'object' && Object.values(errors).some(hasErrors)
 }
 
-/** Says in words what a setting's pattern asks for, by the setting's property, such as ".mmsi". */
-export const explainPatterns =
-  (messages: Record<string, string>): ErrorTransformer =>
+/**
+ * Says in words what is wrong with a setting: what its pattern asks for, by its property, such as ".mmsi", and what to
+ * enter when it is empty, by its name alone.
+ */
+export const explain =
+  (patterns: Record<string, string>, missing: Record<string, string> = {}): ErrorTransformer =>
   (errors) =>
     errors.map((error) => {
-      const message = error.name === 'pattern' && messages[error.property ?? '']
+      const message =
+        error.name === 'pattern'
+          ? patterns[error.property ?? '']
+          : error.name === 'required' && missing[String(error.params?.missingProperty)]
       return message ? { ...error, message } : error
     })
+
+/** Where an error is, as ".antennas.0.source". An empty setting outside any group comes without the first dot. */
+const dotted = (property = '') => (property && !property.startsWith('.') ? `.${property}` : property)
+
+/**
+ * Leaves only the errors someone can see and fix, and rewords what no form has its own words for. An add-on names its
+ * own settings, so an empty one is only "Required": its name might not read well in a sentence.
+ *
+ * Where one choice brings up others, a form is checked against every choice, and all but the one made fail. Their errors
+ * are about settings that aren't on the page, so they are left out wherever a choice is known by a fixed value, and so is
+ * that the group as a whole has failed. Something always remains, since a form without errors is saved. This needs every
+ * error, before any is left out as a duplicate.
+ */
+export const explainRest: ErrorTransformer = (errors) => {
+  const others = errors.flatMap(({ name, property = '', schemaPath = '' }) => {
+    const [, branch, key] =
+      ((name === 'const' || name === 'enum') &&
+        /^(.*\/dependencies\/([^/]+)\/oneOf\/\d+)\/properties\/\2\/(?:const|enum)$/.exec(schemaPath)) ||
+      []
+    return branch && property.endsWith(`.${key}`)
+      ? [{ branch: `${branch}/`, within: property.slice(0, -key!.length) }]
+      : []
+  })
+  const isElsewhere = ({ property = '', schemaPath = '' }: RJSFValidationError) =>
+    others.some(({ branch, within }) => schemaPath.startsWith(branch) && `${dotted(property)}.`.startsWith(within))
+  const here = errors.filter((error) => !isElsewhere(error))
+  const exact = here.filter(({ schemaPath = '' }) => !/\/dependencies\/[^/]+\/oneOf$/.test(schemaPath))
+  // A menu's value has to equal one of its choices, and fails once for each. Where a choice fails any other way, such as
+  // a number that is too low, it isn't a menu.
+  const menuOf = (path = '') => /^(.*\/properties\/[^/]+\/oneOf)\/\d+\/const$/.exec(path)?.[1]
+  const isMenu = (path = '') => {
+    const choices = exact.filter(({ schemaPath }) => schemaPath?.startsWith(`${path}/`))
+    return choices.length > 0 && choices.every(({ schemaPath }) => menuOf(schemaPath) === path)
+  }
+  const seen = new Set<string>()
+  return ([exact, here].find((some) => some.length) ?? errors)
+    .filter(({ schemaPath }) => !isMenu(menuOf(schemaPath)))
+    .map((error) => {
+      if (error.name === 'required') return { ...error, message: 'Required' }
+      return isMenu(error.schemaPath) ? { ...error, message: 'Choose one from the list' } : error
+    })
+    .filter(({ property, message }) => {
+      const said = `${property} ${message}`
+      return !seen.has(said) && seen.add(said)
+    })
+}

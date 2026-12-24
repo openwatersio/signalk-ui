@@ -63,6 +63,7 @@ function TurnOn() {
           isSaving={enable.isPending}
           isFirstTime={false}
           saveLabel="Turn on security"
+          saveStatus="Not turned on yet"
           transformErrors={explainErrors}
           onSave={(form) => {
             const body = form as { userId: string; password: string; allow_readonly: boolean }

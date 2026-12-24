@@ -118,3 +118,17 @@ test('a preset’s units fit their rows, whatever the width', async ({ page }) =
     expect(await right('Frequency decimal places')).toBeCloseTo(await right('Speed decimal places'), 0)
   }
 })
+
+test('the first thing on a page starts at the same height, with or without a heading of its own', async ({ page }) => {
+  const gaps: Record<string, number> = {}
+  for (const name of ['users', 'units', 'backups'] as const) {
+    await page.goto(PAGES[name])
+    const title = page.getByRole('heading', { level: 1 })
+    // What follows the title's row: a card, or a section whose heading or card comes first.
+    const next = title.locator('xpath=../following-sibling::*[1]')
+    await expect(next).toBeVisible()
+    const [above, below] = [await title.locator('xpath=..').boundingBox(), await next.boundingBox()]
+    gaps[name] = Math.round(below!.y - (above!.y + above!.height))
+  }
+  expect(gaps).toEqual({ users: 0, units: 0, backups: 0 })
+})

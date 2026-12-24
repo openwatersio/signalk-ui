@@ -63,7 +63,12 @@ test('adds, changes and removes an alarm limit, one at a time', async ({ page })
   const limits = value.locator('section', { has: page.getByRole('heading', { name: 'Alarm limits' }) })
 
   await limits.getByRole('link', { name: 'Add alarm limit' }).click()
+  // Adding it without a range says what is missing, and goes there.
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(value.getByRole('alert')).toHaveText('Enter a lowest value, a highest one, or both')
+  await expect(value.getByLabel('From')).toBeFocused()
   await value.getByLabel('To').fill('3')
+  await expect(value.getByRole('alert')).toBeHidden()
   await value.getByLabel('Message').fill('Shallow water')
   await value.getByRole('checkbox', { name: 'Sound' }).click()
   await page.getByRole('button', { name: 'Add', exact: true }).click()

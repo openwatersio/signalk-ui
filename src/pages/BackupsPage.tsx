@@ -6,6 +6,7 @@ import { needsRestartFor, RestartButton } from '@/app/Restart'
 import { ButtonLink } from '@/components/ButtonLink'
 import { Card, Row } from '@/components/Card'
 import { Spinner } from '@/components/Message'
+import { ActionText } from '@/components/ActionText'
 import { Page, Section } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -72,7 +73,7 @@ function Restore() {
 
   return (
     <Section title="Restore" description="Replaces what’s there now with what’s in a backup.">
-      <Card className="p-4">
+      <Card className={isDone || contents ? 'p-4' : undefined}>
         <input
           ref={input}
           type="file"
@@ -141,14 +142,15 @@ function Restore() {
             </div>
           </>
         ) : (
-          <div className="flex flex-col gap-3 @xl:flex-row @xl:items-center @xl:gap-4">
-            <p className="flex-1 text-sm text-muted-foreground">
-              A backup’s name starts with “signalk-” and ends with “.backup”.
-            </p>
-            <Button variant="secondary" disabled={check.isPending} onClick={() => input.current?.click()}>
-              {check.isPending ? <Spinner className="text-current" /> : <Upload />} Choose a backup
-            </Button>
-          </div>
+          <ActionText
+            action={
+              <Button variant="secondary" disabled={check.isPending} onClick={() => input.current?.click()}>
+                {check.isPending ? <Spinner className="text-current" /> : <Upload />} Choose a backup
+              </Button>
+            }
+          >
+            A backup’s name starts with “signalk-” and ends with “.backup”.
+          </ActionText>
         )}
       </Card>
     </Section>

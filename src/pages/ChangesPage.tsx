@@ -1,3 +1,4 @@
+import { Lead } from '@/components/Lead'
 import { lazy, Suspense } from 'react'
 import { Loading, Message } from '@/components/Message'
 import { DetailPage } from '@/addons/DetailPage'
@@ -12,9 +13,7 @@ export function ChangesPage() {
         // Without release notes the server makes a list of version numbers, which Versions already shows.
         detail.changelogFormat === 'markdown' && detail.changelog?.trim() ? (
           <>
-            <p className="max-w-prose px-1 pb-3 text-muted-foreground">
-              The release notes of {addon.name}, as its author wrote them.
-            </p>
+            <Lead>The release notes of {addon.name}, as its author wrote them.</Lead>
             <Suspense fallback={<Loading />}>
               <Readme text={detail.changelog} website={detail.githubUrl || addon.website} keepsTitles />
             </Suspense>
