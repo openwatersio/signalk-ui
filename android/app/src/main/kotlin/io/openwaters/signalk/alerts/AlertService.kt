@@ -216,7 +216,8 @@ class AlertService : Service() {
         soundingAgain?.cancel()
         soundingAgain = scope.launch {
             delay(SOUND_GAP)
-            val (tag, notification) = insistent.maxByOrNull { shown[it.key]?.priority ?: UrgentLevel.ALERT } ?: return@launch
+            // The newest of those that are as urgent.
+            val (tag, notification) = insistent.entries.sortedBy { shown[it.key]?.priority ?: UrgentLevel.ALERT }.lastOrNull() ?: return@launch
             manager.notify(tag, ID, notification)
         }
     }

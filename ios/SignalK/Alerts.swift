@@ -77,7 +77,7 @@ final class Alerts: NSObject {
         latest = latest.filter { ids.contains($0.key) }
     }
 
-    /// Puts better words on one that is still up, without another sound or banner.
+    /// Puts better words on one that is still up, without another sound.
     private func reword(_ id: String, title: String) {
         Task {
             // One that was only just posted isn't listed as delivered yet.
