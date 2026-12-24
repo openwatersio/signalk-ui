@@ -626,6 +626,7 @@ class ServersTest {
         val state = session.until { it.heardAgain.isNotEmpty() }
         assertTrue(state.isCatchingUp)
         assertEquals(state.notifications.ordered.map { it.key }.toSet(), state.heardAgain)
+        until { boat.sayDone != null }
         boat.sayDone!!()
         assertTrue(session.until { !it.isCatchingUp }.heardAgain.isEmpty())
     }

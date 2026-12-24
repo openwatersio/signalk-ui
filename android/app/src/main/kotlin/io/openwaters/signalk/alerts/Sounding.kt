@@ -17,7 +17,7 @@ class Sounding {
     var isOwed = false
         private set
 
-    /** One wants to sound. Says whether it may, and if not, it is made up for later. */
+    /** One wants to sound. Says whether it may. If not, it sounds in place of the others if they end before their turn. */
     fun wants(tag: String, priority: UrgentLevel, insists: Boolean): Boolean {
         val most = insisting.filterKeys { it != tag }.values.maxOrNull()
         val may = !isOwed || most == null || priority > most

@@ -209,10 +209,10 @@ class AlertService : Service() {
             .apply { if (insists) setFullScreenIntent(AlarmActivity.over(this@AlertService, tag, now.priority, wentUp, session, title, text, icon), true) }
         val notification = insistently(builder.build(), insists)
         manager.notify(tag, ID, notification)
-        if (insists || !maySound) loud[tag] = if (maySound) notification else insistently(builder.setSilent(false).setOnlyAlertOnce(false).build(), insists)
+        if (insists || !maySound || tag in loud) loud[tag] = if (maySound) notification else insistently(builder.setSilent(false).setOnlyAlertOnce(false).build(), insists)
         if (session == null) sounding.interrupted()
         // Android can have muted this one too, for coming too soon after another.
-        if (maySound && sounding.isOwed) giveSoundBack()
+        if (maySound && (isNews || session == null)) giveSoundBack(isAfterSound = true)
     }
 
     private fun takeDown(tag: String) {
@@ -220,14 +220,16 @@ class AlertService : Service() {
         said.remove(tag)
         loud.remove(tag)
         sounding.ended(tag)
-        if (sounding.isOwed) giveSoundBack()
+        giveSoundBack(isAfterSound = false)
     }
 
     /** Android repeats the sound until someone touches it. */
     private fun insistently(notification: Notification, insists: Boolean) =
         notification.apply { if (insists) flags = flags or Notification.FLAG_INSISTENT }
 
-    private fun giveSoundBack() {
+    /** Only a sound puts it off, or whatever else goes on could do so for good. */
+    private fun giveSoundBack(isAfterSound: Boolean) {
+        if (!sounding.isOwed || !isAfterSound && soundingAgain?.isActive == true) return
         soundingAgain?.cancel()
         soundingAgain = scope.launch {
             delay(SOUND_GAP)
