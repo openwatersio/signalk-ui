@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SELF } from '@/data/vessels'
+import { needsRestartFor, sawUptime, wentAway } from '@/app/waiting'
 import { connection } from './connection'
 import { queries } from './queries'
 
@@ -211,6 +212,187 @@ it('has the notifications the boat already had once the server answers what came
   socket.receive({ requestId: sent[at]!.requestId, statusCode: 404 })
   expect(connection.hasNotifications).toBe(true)
   expect(connection.notifications.map((n) => n.path)).toEqual(['notifications.a'])
+})
+
+describe('with live data turned off', () => {
+  const waiting = () => Object.keys(localStorage).filter((key) => key.startsWith('signalk-ui.waiting.'))
+  /** What answers where live data would be, or 0 when nothing does. */
+  let status = 404
+  /** What the settings say about live data. */
+  let isOn = false
+  let isAdmin = true
+  /** Each attempt to connect fails, as it does without live data. */
+  const attempt = async (times = 1) => {
+    for (let i = 0; i < times; i++) {
+      FakeSocket.last.onclose!()
+      await vi.advanceTimersByTimeAsync(2000)
+    }
+  }
+  const restartUnseen = 8
+
+  beforeEach(() => {
+    status = 404
+    isOn = false
+    isAdmin = true
+    vi.stubGlobal('fetch', (path: string) =>
+      !status
+        ? Promise.reject(new TypeError('Failed to fetch'))
+        : Promise.resolve(
+            path === '/skServer/settings' && status < 500
+              ? isAdmin
+                ? Response.json({ interfaces: { ws: isOn } })
+                : new Response('null', { status: 401 })
+              : new Response('null', { status })
+          )
+    )
+  })
+  afterEach(() => {
+    wentAway()
+    sawUptime(0, Infinity)
+    localStorage.clear()
+  })
+
+  it('knows that Signal K has restarted, however that was done', async () => {
+    needsRestartFor('Server features')
+    const before = connection.returns
+    status = 0
+    await attempt()
+    expect(waiting()).toHaveLength(1)
+    expect(connection.returns).toBe(before)
+    status = 404
+    await attempt()
+    expect(waiting()).toEqual([])
+    expect(connection.returns).toBe(before + 1)
+    await attempt()
+    expect(connection.returns).toBe(before + 1)
+  })
+
+  it('knows it for someone who can’t read the settings', async () => {
+    isAdmin = false
+    const before = connection.returns
+    status = 0
+    await attempt()
+    status = 404
+    await attempt()
+    expect(connection.returns).toBe(before + 1)
+  })
+
+  it('doesn’t take shutting down for being back', async () => {
+    needsRestartFor('Server features')
+    const before = connection.returns
+    // The address for live data goes a while before the rest does.
+    await attempt(3)
+    expect(connection.returns).toBe(before)
+    expect(waiting()).toHaveLength(1)
+    status = 502
+    await attempt()
+    status = 404
+    await attempt()
+    expect(connection.returns).toBe(before + 1)
+    expect(waiting()).toEqual([])
+  })
+
+  it('keeps what waits when only the network was away', async () => {
+    needsRestartFor('Server features')
+    status = 0
+    await attempt()
+    // The address is there, though it only answers a WebSocket.
+    status = 426
+    await attempt(restartUnseen)
+    expect(waiting()).toHaveLength(1)
+  })
+
+  it('keeps what waits when a proxy says there is no such address', async () => {
+    isOn = true
+    needsRestartFor('Security')
+    status = 0
+    await attempt()
+    status = 404
+    await attempt(restartUnseen)
+    expect(waiting()).toHaveLength(1)
+  })
+
+  describe('from before', () => {
+    beforeEach(async () => {
+      status = 0
+      await attempt()
+      status = 404
+      await attempt()
+      needsRestartFor('Security')
+      await attempt(restartUnseen)
+      expect(waiting()).toHaveLength(1)
+    })
+
+    it('knows of the next restart by Signal K agreeing to it and going away', async () => {
+      const before = connection.returns
+      connection.expectRestart(Date.now(), connection.returns)
+      await attempt()
+      expect(waiting()).toHaveLength(1)
+      status = 502
+      await attempt()
+      status = 404
+      await attempt()
+      expect(waiting()).toEqual([])
+      expect(connection.returns).toBe(before + 1)
+    })
+
+    it('keeps what is saved after the restart when Signal K’s answer comes late', async () => {
+      const asked = Date.now()
+      connection.expectRestart(asked, connection.returns)
+      const { returns } = connection
+      status = 0
+      await attempt()
+      status = 404
+      await attempt()
+      expect(connection.returns).toBe(returns + 1)
+      needsRestartFor('Network settings')
+      connection.expectRestart(asked, returns)
+      await attempt(restartUnseen)
+      expect(waiting()).toHaveLength(1)
+      expect(connection.returns).toBe(returns + 1)
+    })
+
+    it('keeps what waits when the page is opened again without a restart', async () => {
+      stop()
+      stop = connection.start(new QueryClient())
+      await attempt(restartUnseen)
+      expect(waiting()).toHaveLength(1)
+    })
+
+    it('knows of a restart too quick to see it away', async () => {
+      connection.expectRestart(Date.now(), connection.returns)
+      await attempt(restartUnseen)
+      expect(waiting()).toEqual([])
+    })
+
+    it('knows of it after a reload in the middle', async () => {
+      connection.expectRestart(Date.now(), connection.returns)
+      stop()
+      stop = connection.start(new QueryClient())
+      status = 0
+      await attempt()
+      status = 404
+      await attempt()
+      expect(waiting()).toEqual([])
+    })
+  })
+
+  it('takes no late answer from before the restart', async () => {
+    await attempt(restartUnseen)
+    needsRestartFor('Security')
+    const answers: ((response: Response) => void)[] = []
+    connection.expectRestart(Date.now(), connection.returns)
+    vi.stubGlobal('fetch', () => new Promise((resolve) => answers.push(resolve)))
+    await attempt()
+    status = 0
+    await attempt()
+    expect(answers).toHaveLength(1)
+    const before = connection.returns
+    answers[0]!(new Response('null', { status: 404 }))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(connection.returns).toBe(before)
+    expect(waiting()).toHaveLength(1)
+  })
 })
 
 it('asks again for a name a notification shows when the metadata it came from changes', () => {
