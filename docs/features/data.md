@@ -20,7 +20,7 @@ People pause to stop things moving, so pausing adds nothing else to the page and
 | Search and the source filter | They narrow the held values |
 | A value or vessel arrives | It shows after resuming |
 | A value times out, or a vessel is no longer heard | It stays as it was until resuming |
-| Another vessel is opened | Its data is only read once it's open, so it is held from then |
+| Another vessel is opened | It is held from the moment it's opened, even if it was also open before the pause. Only your own boat, the vessel in view and the list are held when Pause is pressed |
 | A name, unit or alarm limit changes | It shows at once. Only values are held |
 | A notification is raised or answered | It shows at once, on the bell, on rows and on the value's page. Alarms never wait |
 | The connection is lost | The held values stay, with the usual notice that Signal K can't be reached. A vessel that isn't held yet waits for the connection, because what is left of its data is old. Pause can't be pressed until what's shown is current again |
