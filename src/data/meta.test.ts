@@ -12,8 +12,43 @@ describe('value settings', () => {
       { zones: [{ upper: 3, state: 'alarm', message: 'Shallow' }], displayScale: { lower: 0, upper: 30 } },
       feet
     )
-    expect(form.zones).toEqual([{ lower: '', upper: '9.84252', level: 'alarm', message: 'Shallow', delay: '' }])
+    expect(form.zones).toMatchObject([{ lower: '', upper: '9.84252', level: 'alarm', message: 'Shallow', delay: '' }])
     expect([form.scaleLower, form.scaleUpper]).toEqual(['0', '98.4252'])
+  })
+
+  it('keeps what the form doesn’t show of a gauge’s range, and the end nobody changed', () => {
+    const displayScale = { lower: -0.5, upper: 0.5, type: 'linear', zero: 'top' as const, theirs: 1 }
+    const degrees: Conversion = { toShown: (v) => (v * 180) / Math.PI, toStored: (v) => (v * Math.PI) / 180 }
+    const before = toForm({ displayScale }, degrees)
+    expect(changesBetween(before, { ...before, scaleUpper: '40' }, degrees)).toEqual({
+      displayScale: { ...displayScale, upper: (40 * Math.PI) / 180 }
+    })
+    const cleared = { ...before, scaleLower: '', scaleUpper: '', scaleType: '' }
+    expect(changesBetween(before, cleared, degrees)).toEqual({ displayScale: undefined })
+    const power = toForm({ displayScale: { lower: 0, upper: 1, type: 'power', power: 2 } })
+    expect(changesBetween(power, { ...power, scaleType: 'linear' }).displayScale).toEqual({
+      lower: 0,
+      upper: 1,
+      type: 'linear'
+    })
+  })
+
+  it('keeps a limit nobody changed as it is stored, when another is changed, added or removed', () => {
+    const kept = { lower: 1 / 3, upper: 2 / 3, state: 'normal', message: 'Good', theirs: 1 }
+    const other = { lower: 1, state: 'warn', message: 'High', delay: 5 }
+    const before = toForm({ zones: [other, kept] }, feet)
+    const zonesOf = (zones: typeof before.zones) =>
+      changesBetween(before, { ...before, zones }, feet).zones as Record<string, unknown>[]
+    const [first, second] = before.zones
+    expect(zonesOf([{ ...first!, message: 'Too high' }, second!])).toEqual([{ ...other, message: 'Too high' }, kept])
+    expect(zonesOf([second!])).toEqual([kept])
+    const added = { lower: '', upper: '', level: 'alarm' as const, message: '', delay: '' }
+    expect(zonesOf([first!, second!, added])).toEqual([other, kept, { state: 'alarm', message: '' }])
+    // These two read the same in the form.
+    const [normal, nominal] = ['normal', 'nominal'].map((state) => ({ lower: 1, state }))
+    const alike = toForm({ zones: [normal!, nominal!] })
+    expect(changesBetween(alike, { ...alike, zones: [alike.zones[1]!] }).zones).toEqual([nominal])
+    expect(zonesOf([first!, { ...second!, upper: '3' }])[1]).toEqual({ ...kept, upper: 3 / 3.28084 })
   })
 
   it('saves only what changed', () => {

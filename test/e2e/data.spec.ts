@@ -65,7 +65,28 @@ test.afterEach(async ({ page }) => {
   await page.request.put(`${DEPTH_META}/zones`, { data: { value: [] } })
   await page.request.delete(`${DEPTH_META}/zones`)
   await page.request.delete(`${DEPTH_META}/alarmMethod`)
+  await page.request.delete(`${DEPTH_META}/displayName`)
   await page.request.delete(`${HEADING_META}/displayUnits`)
+})
+
+test('forgets a name that was cleared on another device', async ({ page }) => {
+  await page.goto('#/data/environment/depth/belowTransducer')
+  const value = page.getByRole('region', { name: 'Value', exact: true })
+  await page.request.put(`${DEPTH_META}/displayName`, { data: { value: 'Under the keel' } })
+  await expect(value.getByText('Under the keel', { exact: true })).toBeVisible()
+  await page.request.delete(`${DEPTH_META}/displayName`)
+  await expect(value.getByText('Under the keel', { exact: true })).toBeHidden()
+  await expect(value.getByText('Depth below transducer', { exact: true })).toBeVisible()
+})
+
+test('shows the parts of a value in the units people prefer', async ({ page }) => {
+  await page.goto('#/data')
+  await report(page, { 'environment.current': { drift: 1.5433, setTrue: 1.0472 } })
+  await page.goto('#/data/environment/current')
+  await expect(page.getByRole('region', { name: 'Value', exact: true })).toContainText('Drift 3.0 kn, Set true 60°')
+  // What a part in meters is taken for.
+  const primary = await page.request.get('/signalk/v1/unitpreferences/primary-categories')
+  expect(await primary.json()).toMatchObject({ effectivePrimary: { m: 'distance' } })
 })
 
 test('adds, changes and removes an alarm limit, one at a time', async ({ page }) => {

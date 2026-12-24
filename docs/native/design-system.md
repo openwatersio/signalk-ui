@@ -279,7 +279,7 @@ A Live Activity and a Live Update show the same three things: the state in a wor
 | `Message` | `ContentUnavailableView` | A centered column. Material has none |
 | `Loading`, `Spinner` | `ProgressView` | `CircularProgressIndicator` |
 | `Loaded` with "Try again" | The same, plus `.refreshable` | The same, plus `PullToRefreshBox` |
-| A toast that says it worked | Show it in place, with a haptic. iOS has no toast | `Snackbar` |
+| Something that worked | No message. The page changes, with a haptic | No message. The page changes |
 | A toast that says it failed | In place, beside what failed. `.alert` when it can't wait | `Snackbar` with an action |
 | `ConnectionNotice` | `tabViewBottomAccessory`, the slot above the tab bar | A bar above the content |
 | `RestartBar` | In the same place as `ConnectionNotice`, with its button | The same |
