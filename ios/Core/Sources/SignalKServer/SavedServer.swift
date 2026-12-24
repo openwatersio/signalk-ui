@@ -43,6 +43,11 @@ public struct SavedServer: Codable, Sendable, Equatable, Identifiable {
         return demo
     }
 
+    /// Whether the boat that answered is this one. A boat of someone's own can have the demo's ID, and its alarms matter.
+    public func matches(_ arrival: Arrival) -> Bool {
+        vessel == arrival.vessel && (!isDemo || addresses.contains(arrival.address))
+    }
+
     /// Reads what an older version of the app saved too, which can lack some of this.
     public init(from decoder: any Decoder) throws {
         let saved = try decoder.container(keyedBy: CodingKeys.self)
@@ -88,11 +93,6 @@ public struct SavedServer: Codable, Sendable, Equatable, Identifiable {
             addresses.removeAll { $0 == other }
             certificates[other] = nil
             if asked?.address == other { asked = nil }
-        }
-        if isDemo, !addresses.contains(address) {
-            // A boat of someone's own can have the same ID, and then its alarms matter.
-            isDemo = false
-            isRenamed = false
         }
         addresses.removeAll { $0 == address }
         addresses.insert(address, at: 0)

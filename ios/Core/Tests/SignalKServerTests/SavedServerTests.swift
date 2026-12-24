@@ -30,12 +30,11 @@ import Testing
     }
 
     @Test func aBoatWithTheDemosIDIsSomeonesOwn() {
-        var server = SavedServer.demo
-        server.add("https://demo.signalk.org")
-        #expect(server.isDemo && server.isRenamed)
-        server.add("http://signalk.local:3000")
-        #expect(!server.isDemo && !server.isRenamed)
-        #expect(!SavedServer(name: "Boat", arrival: Arrival(address: "http://b.local", vessel: SavedServer.demo.vessel)).isDemo)
+        let demo = SavedServer.demo
+        let arrival = Arrival(address: "http://b.local", vessel: demo.vessel)
+        #expect(demo.matches(Arrival(address: "https://demo.signalk.org", vessel: demo.vessel)) && !demo.matches(arrival))
+        let own = SavedServer(name: "Boat", arrival: arrival)
+        #expect(!own.isDemo && own.matches(Arrival(address: "http://192.168.1.10", vessel: demo.vessel)))
     }
 
     @Test func survivesWhatItCannotRead() throws {

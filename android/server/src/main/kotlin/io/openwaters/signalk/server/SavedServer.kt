@@ -77,9 +77,6 @@ data class SavedServer(
             certificates = certificates - replaced,
             signIns = signIns - replaced,
             request = request?.takeIf { it.url !in replaced },
-            // A boat of someone's own can have the same ID, and then its alarms matter.
-            isDemo = isDemo && url in addresses,
-            isRenamed = isRenamed && (!isDemo || url in addresses),
         )
         return if (certificate == null) added else added.trusting(url, certificate)
     }

@@ -59,7 +59,11 @@ class Servers(private val store: ServerStore, private val clients: Clients, priv
     }
 
     /** The boat in the list that is the one that answered. */
-    fun known(boat: Reached.Boat) = _all.value.find { it.saved.value.self == boat.self }
+    fun known(boat: Reached.Boat) = _all.value.find {
+        val saved = it.saved.value
+        // A boat of someone's own can have the demo's ID, and its alarms matter.
+        saved.self == boat.self && (!saved.isDemo || boat.url in saved.addresses)
+    }
 
     /**
      * Adds the boat that answered and opens it. A boat already in the list gets the address, and isn't listed twice.

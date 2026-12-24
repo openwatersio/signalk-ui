@@ -114,13 +114,12 @@ class ServersTest {
         demo.until { it.connection == Connection.OPEN }
     }
 
-    @Test fun aBoatWithTheDemosIdIsSomeonesOwn() {
-        val demo = SavedServer.demo()
-        assertTrue(demo.with(demo.addresses.single(), null).isDemo)
-        val own = demo.with("http://signalk.local:3000", null)
-        assertFalse(own.isDemo || own.isRenamed)
-        assertTrue(SavedServer.from(demo.json, emptyMap())!!.isDemo)
-        assertFalse(SavedServer.from(demo.copy(isDemo = false).json, emptyMap())!!.isDemo)
+    @Test fun aBoatWithTheDemosIdIsSomeonesOwn() = runBlocking<Unit> {
+        store.save(listOf(SavedServer.from(SavedServer.demo().json, emptyMap())!!))
+        val own = add(boat("urn:mrn:imo:mmsi:244999000", isLocked = false).url)
+        assertEquals(listOf(true, false), servers.all.value.map { it.saved.value.isDemo })
+        assertEquals(own, servers.open.value)
+        assertEquals(own, add(own.saved.value.addresses.single()))
     }
 
     /** Two boats often share an address on different networks. One boat's sign-in must not go to the other. */

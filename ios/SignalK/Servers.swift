@@ -99,7 +99,7 @@ final class Servers {
 
     /// Adds a server and opens it. One that is already here learns another address, unless that would undo its https.
     func add(_ arrival: Arrival, name: String, certificate: String?) throws(UsesHTTPS) -> Session {
-        if let known = sessions.first(where: { $0.server.vessel == arrival.vessel }) {
+        if let known = sessions.first(where: { $0.server.matches(arrival) }) {
             guard known.add(arrival, certificate: certificate) else { throw UsesHTTPS(name: known.server.name) }
             open(known, at: .home)
             return known
