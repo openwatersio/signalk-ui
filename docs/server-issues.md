@@ -1,6 +1,6 @@
 # Server issues
 
-What we noticed about Signal K server while building a second interface on it. Much of it is behavior that the stock admin UI never runs into, and some of it may be on purpose. Each entry says where it is, what happens, what this UI does about it, and whether it is reported upstream.
+What we noticed about Signal K server while building a second interface on it. Much of it is behavior that the stock admin UI never runs into, and some of it may be on purpose. Each entry says where it is, what happens, and what this UI does about it. **Status** says whether it is reported upstream. An entry without one hasn't been checked.
 
 Each one is meant to become an issue or pull request on [SignalK/signalk-server](https://github.com/SignalK/signalk-server), and most aren't reported yet. **Evidence** says how sure we are: some were reproduced on a running server, and others only read in the source, so they need a second look first. Corrections are welcome. Features we would like are in [the roadmap](plans/roadmap.md#server-changes-to-propose).
 
