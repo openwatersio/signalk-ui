@@ -19,9 +19,9 @@ import { useAddons } from '@/addons/useAddons'
 import { connection } from '@/server/connection'
 import { ServerError } from '@/server/http'
 import { queries, restartServer, useLogin } from '@/server/queries'
-import { sawUptime, useWaiting, wentAway } from './waiting'
+import { sawUptime, useWaiting } from './waiting'
 
-type State = 'idle' | 'asking' | 'restarting' | 'slow' | 'refused'
+type State = 'idle' | 'asking' | 'sending' | 'restarting' | 'slow' | 'refused'
 const SLOW_MS = 90_000
 
 const RestartContext = createContext<{ ask: () => void }>({ ask: () => {} })
@@ -32,11 +32,12 @@ export const useRestart = () => use(RestartContext)
 export function RestartProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>('idle')
   const returns = useSyncExternalStore(connection.subscribe, () => connection.returns)
-  const [returnsBefore, setReturnsBefore] = useState(0)
-  const isWaiting = state === 'restarting' || state === 'slow' || state === 'refused'
+  /** How things were when the restart was asked for. */
+  const [before, setBefore] = useState({ returns: 0, isLost: false })
+  const isWaiting = state === 'sending' || state === 'restarting' || state === 'slow' || state === 'refused'
 
   // Also true when someone restarts it by hand after a refusal.
-  if (isWaiting && returns > returnsBefore) setState('idle')
+  if (isWaiting && returns > before.returns) setState('idle')
   // Counted from when this opened, so signing in long after a restart says nothing.
   const [returnsAtFirst] = useState(returns)
   useEffect(() => {
@@ -48,9 +49,8 @@ export function RestartProvider({ children }: { children: ReactNode }) {
     if (uptime !== undefined) sawUptime(uptime)
   }, [uptime])
   const isLost = useSyncExternalStore(connection.subscribe, () => connection.state === 'lost')
-  useEffect(() => {
-    if (isLost) wentAway()
-  }, [isLost])
+  // Losing the connection is what a restart looks like, whether or not the answer got here first.
+  if (state === 'sending' && isLost && !before.isLost) setState('restarting')
   useEffect(() => {
     if (state !== 'restarting') return
     const timer = setTimeout(() => setState('slow'), SLOW_MS)
@@ -58,16 +58,24 @@ export function RestartProvider({ children }: { children: ReactNode }) {
   }, [state])
 
   const restart = () => {
-    setReturnsBefore(connection.returns)
-    setState('restarting')
-    restartServer().catch((error: unknown) => {
-      if (error instanceof ServerError && error.status === 401) setState('refused')
-      // Losing the connection is what a restart looks like. Anything else is a real failure.
-      else if (!(error instanceof ServerError && error.status === 0)) {
+    const wasLost = connection.state === 'lost'
+    setBefore({ returns: connection.returns, isLost: wasLost })
+    setState('sending')
+    restartServer().then(
+      () => {
+        connection.expectRestart()
+        setState((s) => (s === 'sending' ? 'restarting' : s))
+      },
+      (error: unknown) => {
+        const status = error instanceof ServerError ? error.status : 0
+        if (status === 401) return setState('refused')
+        if (status === 0 && connection.state === 'lost' && !wasLost) return
         setState('idle')
-        toast.error('Couldn’t restart Signal K', { description: error instanceof Error ? error.message : undefined })
+        toast.error('Couldn’t restart Signal K', {
+          description: error instanceof ServerError ? error.message : 'It didn’t answer.'
+        })
       }
-    })
+    )
   }
 
   return (
@@ -88,17 +96,19 @@ export function RestartProvider({ children }: { children: ReactNode }) {
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-3">
               {state !== 'refused' && <Spinner />}
-              {state === 'refused' ? 'Restart Signal K yourself' : 'Restarting Signal K…'}
+              {state === 'refused' && 'Restart Signal K yourself'}
+              {state === 'sending' && 'Asking Signal K to restart…'}
+              {(state === 'restarting' || state === 'slow') && 'Restarting Signal K…'}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {state === 'restarting' && 'You’ll come back to this page when it’s done.'}
+              {(state === 'sending' || state === 'restarting') && 'You’ll come back to this page when it’s done.'}
               {state === 'slow' &&
                 'This is taking longer than usual. If nothing on your boat starts Signal K automatically, start it by hand. This page carries on when it’s back.'}
               {state === 'refused' &&
                 'Signal K only restarts itself when security is turned on. Restart it the way you normally do. This page carries on when it’s back.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          {state !== 'restarting' && (
+          {(state === 'slow' || state === 'refused') && (
             <AlertDialogFooter>
               <Button variant="secondary" onClick={() => setState('idle')}>
                 Close
@@ -114,13 +124,19 @@ export function RestartProvider({ children }: { children: ReactNode }) {
 const isBusy = ({ change }: Addon) => change?.step === 'working' || change?.step === 'waiting'
 
 /** Only admins can restart Signal K, and it refuses everyone when security is off. */
-function useCanRestart() {
+export function useCanRestart() {
   const { data: login } = useLogin()
   return !!login?.authenticationRequired && login.userLevel === 'admin'
 }
 
 const isDone = ({ change }: Addon) => change?.step === 'done'
 const nameOf = ({ id, name }: Addon) => ({ name: id === SERVER_PACKAGE ? 'Signal K' : name })
+/** On a narrow screen a long list ends in how many more there are, which keeps the bar slim. */
+const MOST_NAMES = 4
+const listSome = (things: { name: string }[]) =>
+  things.length > MOST_NAMES
+    ? listNames([...things.slice(0, MOST_NAMES - 1), { name: `${things.length - MOST_NAMES + 1} more` }])
+    : listNames(things)
 
 /**
  * Says on every page that changes wait for a restart, with the button for it, until Signal K has restarted. One restart
@@ -134,6 +150,7 @@ export function RestartBar() {
   // A restart would cut these off.
   const busy = changed.filter(isBusy)
   const waiting = [...changed.filter(isDone).map(nameOf), ...settings]
+  const names = busy.length ? busy.map(nameOf) : waiting
   return (
     // Always there, since a screen reader only says what joins a live region it already knows.
     <div role="status" className="flex-none">
@@ -144,8 +161,10 @@ export function RestartBar() {
             <p className="flex-none font-medium">
               {canRestart ? 'Restart Signal K to finish' : 'Restart Signal K yourself to finish'}
             </p>
-            <p className="truncate text-muted-foreground">
-              {busy.length ? `Still working on ${listNames(busy.map(nameOf))}` : listNames(waiting)}
+            <p className="min-w-0 break-words text-muted-foreground">
+              {busy.length > 0 && 'Still working on '}
+              <span className="lg:hidden">{listSome(names)}</span>
+              <span className="max-lg:hidden">{listNames(names)}</span>
             </p>
           </div>
           {canRestart && (

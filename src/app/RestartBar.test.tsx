@@ -41,7 +41,7 @@ it('names what waits, with a button, until Signal K has restarted', () => {
   expect(screen.getByRole('status').textContent).toBe('')
   act(() => needsRestartFor('Network settings'))
   act(() => needsRestartFor('Security'))
-  expect(screen.getByText('Network settings and Security')).toBeTruthy()
+  expect(screen.getAllByText('Network settings and Security')[0]).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Restart' })).toBeTruthy()
   act(() => {
     wentAway()
@@ -54,6 +54,17 @@ it('says to restart it by hand when Signal K would refuse, with security off', (
   open({ authenticationRequired: false })
   act(() => needsRestartFor('Network settings'))
   expect(screen.getByText('Restart Signal K yourself to finish')).toBeTruthy()
-  expect(screen.getByText('Network settings')).toBeTruthy()
+  expect(screen.getAllByText('Network settings')[0]).toBeTruthy()
   expect(screen.queryByRole('button')).toBeNull()
+})
+
+it('ends a long list in how many more there are, where there isn’t room for all', () => {
+  open({ authenticationRequired: true, status: 'loggedIn', userLevel: 'admin' })
+  act(() => {
+    for (const name of ['A', 'B', 'C', 'D']) needsRestartFor(name)
+  })
+  expect(screen.getAllByText('A, B, C, and D')[0]).toBeTruthy()
+  act(() => needsRestartFor('E'))
+  expect(screen.getByText('A, B, C, and 2 more').className).toBe('lg:hidden')
+  expect(screen.getByText('A, B, C, D, and E').className).toBe('max-lg:hidden')
 })

@@ -257,7 +257,7 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **Where:** `src/deltastats.ts`, `startDeltaStatistics`. It sends `uptime` in the `SERVERSTATISTICS` event, and no HTTP endpoint gives it.
 - **What happens:** with the `ws` interface off there is no live connection, so a client can't tell whether the server has restarted.
 - **Evidence:** reproduced on 2.38.2. With `ws` off, `/signalk/v1/stream` answers 404, and `/skServer/settings`, `loginStatus`, `nodeInfo` and `vessel` have no uptime or start time.
-- **In this UI:** the bar that asks for a restart stays up after "Live data over WebSocket" is turned off and the server has restarted.
+- **In this UI:** the first restart after "Live data over WebSocket" is turned off shows by `/signalk/v1/stream` answering 404 once the server is back, with `ws` off in its settings. With live data still off, a later one is only known when this UI asked for it. After one done by hand, the bar that asks for a restart stays up.
 - **What would need to change:** an HTTP answer, such as `/skServer/loginStatus`, would give the time the server started.
 - **Status:** not reported upstream.
 

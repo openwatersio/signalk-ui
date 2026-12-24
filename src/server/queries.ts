@@ -367,7 +367,10 @@ export function useSaveAntennas() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: ({ correction, sensors }: GnssSettings) =>
-      request('/signalk/v2/api/vessels/self/sensors/gnss', { method: 'PUT', body: { correction, sensors } }),
+      request<{ restartRequired?: boolean }>('/signalk/v2/api/vessels/self/sensors/gnss', {
+        method: 'PUT',
+        body: { correction, sensors }
+      }),
     onSuccess: () => client.invalidateQueries({ queryKey: queries.antennas.queryKey })
   })
 }
@@ -617,4 +620,4 @@ export const useChooseHistoryProvider = () =>
       request(`/signalk/v2/api/history/_providers/_default/${encodeURIComponent(id)}`, { method: 'POST' })
   })
 
-export const restartServer = () => request('/skServer/restart', { method: 'PUT' })
+export const restartServer = () => request('/skServer/restart', { method: 'PUT', signal: AbortSignal.timeout(10_000) })
