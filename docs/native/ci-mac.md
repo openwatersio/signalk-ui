@@ -1,19 +1,19 @@
-# Running the iOS tests on our own Mac
+# Running iOS jobs on our own Mac
 
-GitHub often has no Mac free, so the iOS tests can also run on a Mac of ours. It takes them for commits on `main` and for the nightly builds, when it has room. GitHub's Macs do everything else: pull requests, signing and uploads, and any job ours can't take or doesn't finish. No signing keys go on our Macs.
+GitHub often has no Mac free, so iOS jobs go to a Mac of ours first. It runs the app's tests for commits on `main`, for the nightly builds, and for pull requests that people open from a branch in this repository. It also signs and uploads the builds for TestFlight. GitHub's Macs do everything else: pull requests from forks and bots, and any job ours can't take or doesn't finish.
 
 [ci-mac.mjs](../../scripts/ci-mac/ci-mac.mjs) is the program that does it, and needs nothing but Node.js, [Tart](https://tart.run) and [Softnet](https://github.com/cirruslabs/softnet).
 
 ## What happens to a job
 
-1. **Find a Mac**, in the [Native apps workflow](../../.github/workflows/native.yml), waits up to three minutes for one of ours to answer.
-2. On our Mac, the program looks for such a run every 15 seconds. If there is enough memory and disk, it copies the prepared virtual Mac, starts the copy, and tries to reach the Mac and the home network from inside it. If it reaches anything, it stops there.
-3. It registers a runner that takes one job, for that run only, and marks the commit with a status named after the run. The workflow sees the status and sends the job.
+1. **Find a Mac**, in the [Native apps workflow](../../.github/workflows/native.yml), waits up to three minutes for one of ours to answer. **Find a Mac to upload**, in the [Nightly workflow](../../.github/workflows/nightly.yml), does the same for an upload.
+2. On our Mac, the program looks for such runs every 15 seconds, and takes uploads first, then the oldest. If it is busy, or short of memory or disk, it says every three minutes that the run is in line. Tests then wait up to 45 minutes for it, and uploads up to three hours. Ten minutes without a word sends them to GitHub's. When there is room, it copies the prepared virtual Mac, starts the copy, and tries to reach the Mac and the home network from inside it. If it reaches anything, it stops there.
+3. It registers a runner that takes one job, for that run only, and marks the commit with a status named after the run. The workflow sees the status and sends the job. These statuses also show up among a pull request's checks, always as passed.
 4. When the job ends, the copy is deleted.
 
 If no Mac answers, or ours goes away before the job finishes, the job runs on GitHub's. A test that fails on ours fails the run, and isn't tried again on GitHub's. To try it again, run all jobs again, not only the failed ones.
 
-There is one gap. If our Mac goes away in the seconds between answering and getting the job, GitHub keeps the job waiting for up to a day. The program looks for such a job when it is back, and tries to take it three times. If a run is stuck on "iOS app on our Mac", cancel it and start it again.
+There is one gap. If our Mac goes away in the seconds between answering and getting the job, GitHub keeps the job waiting for up to a day. The program looks for such a job when it is back, and tries to take it three times. If a run is stuck on "iOS app on our Mac" or "Upload on our Mac", cancel it and start it again.
 
 One virtual Mac runs at a time. If the Mac runs low on memory while it's running, the program stops it before anything else has to stop.
 
@@ -22,11 +22,22 @@ One virtual Mac runs at a time. If the Mac runs low on memory while it's running
 This repository is public, and a pull request from a fork can change the workflow and name any runner. These keep it away:
 
 - **The runner group** lets in one workflow, [ios-app.yml](../../.github/workflows/ios-app.yml), as it is on `main`. GitHub enforces this, so a changed copy in a pull request gets no runner. The program checks the group before it registers a runner.
-- **ios-app.yml** sends only `main`'s own commits to our Macs. A fork can call the copy on `main`, but can't change what it checks.
-- **The program** starts a runner only for those same runs, so there is usually none to take a job.
-- **The virtual Mac** is new for each job, holds no keys, and can't reach the Mac it runs on or the home network. This also covers the packages that the tests install.
+- **ios-app.yml** sends only `main`'s own commits to our Macs, and pull requests whose branch is in this repository, when a person opened them and a person's push, or reopening, started the run. A fork can call the copy on `main`, but can't change what it checks.
+- **The program** starts a runner only when a run in this repository, started by a person or by `main`, asks for one. So there is usually none to take a job.
+- **The virtual Mac** is new for each job, and can't reach the Mac it runs on or the home network. This also covers the packages that the tests install.
 
 Don't add other workflows to the group, and don't register a runner outside it.
+
+Everyone who can push a branch here can run code in the virtual Mac. A pull request that changes ios-app.yml tests its own copy on GitHub's Macs, because ours take only the copy on `main`.
+
+## The signing keys
+
+An upload needs five secrets: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY`, `SIGNING_P12` and `SIGNING_P12_PASSWORD`. [Releasing](releasing.md#testflight) says what they hold.
+
+- **How they get here.** GitHub keeps them in the `testflight` environment, and sends them to the runner in the virtual Mac when the upload job starts. They aren't in the prepared virtual Mac, and nobody copies them to ours.
+- **Who gets them.** Only a job that names the environment, in a run on `main`. GitHub refuses it to every other branch, tag and pull request. ios-app.yml also uploads only for a nightly run, on a schedule or started by hand.
+- **What can read them.** The upload job, which runs the code on `main`, the two GitHub actions it uses, and Xcode. It installs no packages. Tests never share its virtual Mac. The Mac that it runs on can read them too: while the job runs, so could anyone who has an account there with the program's rights, and any program running as that account.
+- **Where they go.** They are deleted with the virtual Mac when the job ends. The disk isn't wiped, so parts can stay in its free space until something else is written there. Turn on FileVault, or use an encrypted disk for Tart's folder, if someone could take the Mac or its disk.
 
 ## Setting it up
 
@@ -84,13 +95,13 @@ To stop using our Macs, and skip the wait for them:
 gh variable set CI_MAC --repo openwatersio/signalk-ui --body off
 ```
 
-To keep one Mac from taking new jobs while it finishes the one it has, create `~/.config/ci-mac/paused`. Delete the file to go on.
+To keep one Mac from taking new jobs while it finishes the one it has, create `~/.config/ci-mac/paused`. Delete the file to go on. Runs already in line go to GitHub's Macs after ten minutes.
 
 `~/Library/Logs/ci-mac/service.log` has what the program did, and the same folder has GitHub's runner log for each of the last 20 jobs.
 
 ## Updating
 
-The program runs from its own copy, so a change here reaches a Mac only when someone runs `install` there again. Read what changed first.
+The program runs from its own copy, so a change here reaches a Mac only when someone runs `install` there again. Read what changed first. Do it soon after a change to [find.sh](../../scripts/ci-mac/find.sh) or the workflows is merged, because the program and they have to agree.
 
 Once a month, and when the [version of Xcode](https://github.com/cirruslabs/macos-image-templates) or iOS changes, make a new virtual Mac. GitHub stops giving jobs to a runner 63 days after a newer one comes out.
 
@@ -116,13 +127,3 @@ Once a month, and when the [version of Xcode](https://github.com/cirruslabs/maco
 3. Delete the token on GitHub, and the runner group if no other Mac uses it.
 4. Delete the virtual Macs with `tart delete`, then `~/.config/ci-mac`, `~/.local/share/ci-mac` and `~/Library/Logs/ci-mac`.
 5. Remove Softnet: `sudo rm -r /usr/local/libexec/ci-mac`.
-
-## Pull requests
-
-Pull requests from branches in this repository could use our Macs too. It takes three changes:
-
-- **native.yml** calls `openwatersio/signalk-ui/.github/workflows/ios-app.yml@main` for our Macs, because the group lets in only the copy on `main`. A pull request that changes ios-app.yml then tests its own copy on GitHub's Macs only.
-- **ios-app.yml** and `isOurs` in the program also take a pull request whose branch is in this repository. Leave out Dependabot's, since those bring in code nobody has read.
-- **More room.** Pull requests bring several times more jobs, and only one runs at a time.
-
-Everyone who can push a branch could then run code in the virtual Mac.

@@ -320,6 +320,8 @@ final class AppTests: XCTestCase {
         launch(isFresh: false)
         let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Man overboard'")).firstMatch
         XCTAssertFalse(banner.waitForExistence(timeout: 10 * patience), "Announced again")
+        // It can open where it was left.
+        go(to: "Home")
         see(app.staticTexts["Freeboard-SK"])
 
         XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))

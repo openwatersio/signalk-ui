@@ -46,7 +46,7 @@ What the UI is for is in the [README](../README.md). What each part of it does, 
 - [Plan](native/PLAN.md): what gets built, in what order, and how the apps stay in step with the web. The first slice of both is built: servers, signing in, Home, Data and the first alerts
 - [Design system](native/design-system.md): how each part of the web UI's design becomes native on each platform
 - [Releasing to testers](native/releasing.md): the nightly builds on TestFlight and Google Play, and how to set them up
-- [Running the iOS tests on our own Mac](native/ci-mac.md): how a Mac of ours takes iOS jobs, and how to set it up, stop it and remove it
+- [Running iOS jobs on our own Mac](native/ci-mac.md): how a Mac of ours takes iOS tests and uploads, and how to set it up, stop it and remove it
 - [Web patterns that don't suit native](native/web-patterns.md): what the web could change so that all three fit
 
 ## Research

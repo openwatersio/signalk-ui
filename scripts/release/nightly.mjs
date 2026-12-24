@@ -30,9 +30,9 @@ export async function lastUploads(runs, jobsOf) {
     if (!missing.length) break
     const jobs = await jobsOf(run.id)
     for (const [app, name] of missing) {
-      const job = jobs.find((each) => each.name === name)
-      if (job?.conclusion === 'success') found[app] = run.head_sha
-      else if (job && job.conclusion !== 'skipped') unsure.add(app)
+      const isUpload = (job) => job.name === name || (app === 'ios' && job.name.startsWith('Upload on '))
+      if (jobs.some((job) => job.name === name && job.conclusion === 'success')) found[app] = run.head_sha
+      else if (jobs.some((job) => isUpload(job) && job.conclusion !== 'skipped')) unsure.add(app)
     }
   }
   return { found, unsure }

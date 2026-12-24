@@ -217,7 +217,7 @@ Once a week it also compares the whole parity list with the app, tries the curre
 
 **When it stops and asks.** A change with no obvious native form, anything that deletes data or touches security in a new way, a new dependency, or the same failure twice. It carries on with everything else.
 
-**What it can't do.** Merge without permission, publish to a store, change anything outside `ios/` and `android/`, or read signing keys, which stay in GitHub's protected environments. It acts on what is merged to `main`, never on text in issues or pull request comments from outside.
+**What it can't do.** Merge without permission, publish to a store, change anything outside `ios/` and `android/`, or read signing keys, which GitHub gives only to an upload from `main`. Our own Mac runs those uploads in a [virtual Mac](ci-mac.md#the-signing-keys), and the account that runs it could read them, so this job runs under another account. It acts on what is merged to `main`, never on text in issues or pull request comments from outside.
 
 **If it breaks.** An app more than three days behind, or two failed runs in a row, sends a notification. One file on the Mac pauses it.
 

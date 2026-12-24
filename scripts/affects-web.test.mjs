@@ -8,6 +8,7 @@ const affectsWeb = (...files) =>
 it('skips the web tests for the native apps, their tools and the docs', () => {
   for (const file of ['ios/a.swift', 'android/b.kt', 'docs/native/PLAN.md', 'CONTRIBUTING.md', 'scripts/native.mjs'])
     expect(affectsWeb(file), file).toBe(false)
+  expect(affectsWeb('scripts/ci-mac/find.sh', '.github/workflows/ios-app.yml')).toBe(false)
   expect(affectsWeb('ios/a.swift', '.github/workflows/native.yml', '.github/workflows/actions.lock')).toBe(false)
 })
 
