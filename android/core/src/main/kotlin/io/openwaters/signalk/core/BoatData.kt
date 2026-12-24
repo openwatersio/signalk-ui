@@ -236,15 +236,16 @@ class BoatData private constructor(val items: Map<String, Item>, private val par
         fun partUnitsFrom(preset: JsonElement, categories: JsonElement?, definitions: JsonElement?, primary: JsonElement?): Map<String, DisplayUnits> {
             val kinds = categories?.get("categoryToBaseUnit").fields.entries.groupBy({ it.value.string }, { it.key })
             return kinds.entries.mapNotNull { (stored, sharing) ->
-                val preference = preset["categories"][primary?.get("effectivePrimary")?.get(stored.orEmpty()).string ?: sharing.first()]
+                if (stored == null) return@mapNotNull null
+                val preference = preset["categories"][primary?.get("effectivePrimary")?.get(stored).string ?: sharing.first()]
                 val target = preference["targetUnit"].string ?: return@mapNotNull null
-                val conversion = definitions?.get(stored.orEmpty())?.get("conversions")?.get(target)
+                val conversion = definitions?.get(stored)?.get("conversions")?.get(target)
                 val formula = if (target == stored) "value" else conversion["formula"].string ?: return@mapNotNull null
                 // Nothing can be stored for a part, so the decimals are only ever the preset's.
                 val shown = preference.fields + mapOf(
                     "formula" to JsonPrimitive(formula), "symbol" to JsonPrimitive(conversion["symbol"].string ?: target), "override" to JsonObject(emptyMap()),
                 )
-                stored!! to DisplayUnits.from(JsonObject(shown))
+                stored to DisplayUnits.from(JsonObject(shown))
             }.toMap()
         }
 

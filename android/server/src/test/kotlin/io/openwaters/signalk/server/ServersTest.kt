@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import okhttp3.tls.HeldCertificate
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -21,6 +22,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.milliseconds
@@ -534,6 +536,7 @@ class ServersTest {
 
     @Test fun waitsForNothingOnceTheConnectionIsLost() = runBlocking<Unit> {
         val boat = boat(isLocked = false)
+        boat.saysWhenDone = false
         boat.instead["/signalk/v1/api/vessels/self/tanks/fuel/meta"] = { boat.json("{}").newBuilder().headersDelay(20, TimeUnit.SECONDS).build() }
         val session = add(boat.url)
         session.until { it.isCatchingUp }
@@ -589,6 +592,39 @@ class ServersTest {
         reader.cancel()
     }
 
+    /** A boat with much to say can take a while, and an alarm that seems to end would sound again as it comes back. */
+    @Test fun keepsAnAlarmUpUntilTheBoatHasSaidThemAll() = runBlocking<Unit> {
+        val boat = boat(isLocked = false)
+        val session = add(boat.url)
+        until { boat.socket != null }
+        val alarm = """{"state":"alarm","message":"Anchor dragging","method":["sound"]}"""
+        boat.say("notifications.navigation.anchor", alarm)
+        session.until { it.notifications.ordered.size == 1 }
+        boat.saysWhenDone = false
+        val counts = CopyOnWriteArrayList<Int>()
+        val watching = launch { session.state.collect { counts += it.notifications.ordered.size } }
+        yield()
+        val last = boat.socket!!
+        counts.clear()
+        last.close(1000, null)
+        until { boat.socket !== last }
+        delay(3.seconds)
+        boat.say("notifications.navigation.anchor", alarm)
+        delay(200.milliseconds)
+        watching.cancel()
+        assertFalse("It went away", 0 in counts)
+    }
+
+    @Test fun losesWhatEndedWhileAwayAsSoonAsTheBoatHasSaidThemAll() = runBlocking<Unit> {
+        val boat = boat(isLocked = false)
+        val session = add(boat.url)
+        until { boat.socket != null }
+        boat.say("notifications.navigation.anchor", """{"state":"alarm","message":"Anchor dragging","method":["sound"]}""")
+        session.until { it.notifications.ordered.size == 1 }
+        boat.socket!!.close(1000, null)
+        session.until { it.notifications.ordered.isEmpty() }
+    }
+
     @Test fun keepsOneClosedUntilItIsRaisedAgain() = runBlocking<Unit> {
         val boat = boat(isLocked = false)
         val session = add(boat.url)
@@ -603,12 +639,13 @@ class ServersTest {
         boat.say("notifications.navigation.anchor", alarm)
         session.close(hear(isClosed = false).notifications.ordered.first())
         hear(isClosed = true)
+        boat.raised += boat.message("notifications.navigation.anchor", alarm)
         comeBack()
-        boat.say("notifications.navigation.anchor", alarm)
-        delay(2500.milliseconds)
+        session.until { it.connection == Connection.OPEN && !it.isCatchingUp }
         hear(isClosed = true)
+        boat.raised.clear()
+        boat.raised += boat.message("notifications.navigation.anchor", alarm, at = "2026-06-01T10:05:00Z")
         comeBack()
-        boat.say("notifications.navigation.anchor", alarm, at = "2026-06-01T10:05:00Z")
         hear(isClosed = false)
     }
 

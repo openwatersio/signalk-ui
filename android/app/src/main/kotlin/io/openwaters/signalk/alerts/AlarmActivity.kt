@@ -101,21 +101,22 @@ class AlarmActivity : ComponentActivity() {
 
     /** Only this phone goes quiet. The boat's alarm goes on until someone answers it. */
     private fun quiet() {
-        startService(AlertService.stopping(this, intent.getStringExtra(TAG).orEmpty(), UrgentLevel.entries[intent.getIntExtra(PRIORITY, 0)]))
+        startService(AlertService.stopping(this, intent.getStringExtra(TAG).orEmpty(), UrgentLevel.entries[intent.getIntExtra(PRIORITY, 0)], intent.getLongExtra(SINCE, 0)))
         finish()
     }
 
     companion object {
         private const val TAG = "tag"
         private const val PRIORITY = "priority"
+        private const val SINCE = "since"
         private const val SERVER = "server"
         private const val TITLE = "title"
         private const val TEXT = "text"
         private const val ICON = "icon"
 
-        fun over(context: Context, tag: String, priority: UrgentLevel, session: Session?, title: String, text: String, icon: Int): PendingIntent = PendingIntent.getActivity(
+        fun over(context: Context, tag: String, priority: UrgentLevel, since: Long, session: Session?, title: String, text: String, icon: Int): PendingIntent = PendingIntent.getActivity(
             context, tag.hashCode(),
-            Intent(context, AlarmActivity::class.java).putExtra(TAG, tag).putExtra(PRIORITY, priority.ordinal).putExtra(SERVER, session?.id).putExtra(TITLE, title).putExtra(TEXT, text).putExtra(ICON, icon),
+            Intent(context, AlarmActivity::class.java).putExtra(TAG, tag).putExtra(PRIORITY, priority.ordinal).putExtra(SINCE, since).putExtra(SERVER, session?.id).putExtra(TITLE, title).putExtra(TEXT, text).putExtra(ICON, icon),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
     }

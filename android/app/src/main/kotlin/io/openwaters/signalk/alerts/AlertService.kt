@@ -59,8 +59,11 @@ class AlertService : Service() {
     private val said = mutableMapOf<String, String>()
     /** The last of each, to tell when another was raised in its place. */
     private val last = mutableMapOf<String, BoatNotification>()
-    /** The ones that sound until someone answers. */
-    private val insistent = mutableMapOf<String, Notification>()
+    /** When each went up, which tells it from the next one with its tag. */
+    private val since = mutableMapOf<String, Long>()
+    private val sounding = Sounding()
+    /** What to post for each that may have to sound again. */
+    private val loud = mutableMapOf<String, Notification>()
     private var soundingAgain: Job? = null
     private var listening = "Connecting…"
 
@@ -73,7 +76,10 @@ class AlertService : Service() {
         awake = getSystemService<PowerManager>()!!.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "signalk:alerts").apply { setReferenceCounted(false) }
         // The last run may have left some up. One that ended since goes once its boat has answered.
         for (left in manager.activeNotifications) if (left.tag != null)
-            AlertLevel.entries.find { it.channel == left.notification.channelId }?.let { shown[left.tag] = Shown(it, UrgentLevel.entries[left.notification.extras.getInt(PRIORITY)]) }
+            AlertLevel.entries.find { it.channel == left.notification.channelId }?.let {
+                shown[left.tag] = Shown(it, UrgentLevel.entries[left.notification.extras.getInt(PRIORITY)])
+                since[left.tag] = left.notification.extras.getLong(SINCE)
+            }
         scope.launch {
             // The demo's are nobody's to answer.
             servers.all.map { all -> all.filter { !it.saved.value.isDemo } }.collectLatest { sessions ->
@@ -97,7 +103,7 @@ class AlertService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // Every start has to be answered with a notification within seconds.
         listen(listening)
-        if (intent?.action == STOP) stop(intent.getStringExtra(TAG).orEmpty(), UrgentLevel.entries[intent.getIntExtra(PRIORITY, 0)])
+        if (intent?.action == STOP) stop(intent.getStringExtra(TAG).orEmpty(), UrgentLevel.entries[intent.getIntExtra(PRIORITY, 0)], intent.getLongExtra(SINCE, 0))
         if (intent?.action == TEST) scope.launch {
             delay(TEST_DELAY)
             raise(TEST, null, Shown(AlertLevel.SOUNDING, UrgentLevel.ALARM), "Test alarm", "This is how an alarm from the boat reaches you.", R.drawable.ic_alarm)
@@ -157,8 +163,10 @@ class AlertService : Service() {
         }
 
     /** Someone here has had enough of one. The boat's own alarm goes on. */
-    private fun stop(tag: String, priority: UrgentLevel) {
+    private fun stop(tag: String, priority: UrgentLevel, wentUp: Long) {
         val up = shown[tag]
+        // The one they put away has ended, and another took its place before word of it got here.
+        if (up != null && since[tag] != wentUp) return
         // It got worse while they were putting it away, and they haven't seen that yet.
         if (up != null && up.priority > priority) return
         // One that has ended by now says nothing about the next.
@@ -173,52 +181,58 @@ class AlertService : Service() {
         // Android keeps an alert's first channel, so one that rises or is silenced has to start over.
         if (before != null && before != now) takeDown(tag)
         shown[tag] = now
+        val wentUp = since.getOrPut(tag) { System.currentTimeMillis() }
         if (stopped.staysStopped(tag, now.priority)) return
         // Android stops the sound of one that is only posted again.
         if (session != null && before == now && said[tag] == "$title\n$text") return
         said[tag] = "$title\n$text"
+        val insists = level == AlertLevel.REACHING_OUT
+        // New words alone make no sound, and a test is always heard.
+        val isOld = before == now && !insists && !sounding.isWaiting(tag)
+        val maySound = !now.isSilent && (isOld || session == null || sounding.wants(tag, now.priority, insists))
         val open = PendingIntent.getActivity(
             this, tag.hashCode(), MainActivity.notificationsOf(this, session?.id.orEmpty()),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val notification = NotificationCompat.Builder(this, level.channel).setSmallIcon(icon).setContentTitle(title).setContentText(text)
+        val builder = NotificationCompat.Builder(this, level.channel).setSmallIcon(icon).setContentTitle(title).setContentText(text)
             .setContentIntent(open).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setGroup(session?.id ?: TEST)
             .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
             .setCategory(if (level.isAlarm) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_STATUS)
             .setPriority(if (level.isAlarm) NotificationCompat.PRIORITY_MAX else NotificationCompat.PRIORITY_DEFAULT)
             // The same one again, such as after the connection was lost for a moment, makes no sound.
-            .setOnlyAlertOnce(level != AlertLevel.REACHING_OUT).setSilent(now.isSilent).setAutoCancel(session == null)
-            .addExtras(Bundle().apply { putInt(PRIORITY, now.priority.ordinal) })
+            .setOnlyAlertOnce(!insists).setSilent(!maySound).setAutoCancel(session == null)
+            .addExtras(Bundle().apply { putInt(PRIORITY, now.priority.ordinal); putLong(SINCE, wentUp) })
             .apply {
                 if (session == null) setTimeoutAfter(TEST_LENGTH.inWholeMilliseconds)
-                else setDeleteIntent(PendingIntent.getService(this@AlertService, tag.hashCode(), stopping(this@AlertService, tag, now.priority), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+                else setDeleteIntent(PendingIntent.getService(this@AlertService, tag.hashCode(), stopping(this@AlertService, tag, now.priority, wentUp), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             }
-            .apply { if (level == AlertLevel.REACHING_OUT) setFullScreenIntent(AlarmActivity.over(this@AlertService, tag, now.priority, session, title, text, icon), true) }
-            .build()
+            .apply { if (insists) setFullScreenIntent(AlarmActivity.over(this@AlertService, tag, now.priority, wentUp, session, title, text, icon), true) }
+        val notification = builder.build()
         // Android repeats the sound until someone touches it.
-        if (level == AlertLevel.REACHING_OUT) notification.flags = notification.flags or Notification.FLAG_INSISTENT
+        if (insists) notification.flags = notification.flags or Notification.FLAG_INSISTENT
         manager.notify(tag, ID, notification)
-        if (level == AlertLevel.REACHING_OUT) insistent[tag] = notification
-        if (!now.isSilent) soundAgain()
+        if (insists) loud[tag] = notification else if (!now.isSilent && !maySound) loud[tag] = builder.setSilent(false).setOnlyAlertOnce(false).build()
+        // Android can have muted it, for coming too soon after another. A test takes the sound from one that should go on.
+        if (insists || session == null) soundAgain()
     }
 
     private fun takeDown(tag: String) {
         manager.cancel(tag, ID)
         said.remove(tag)
-        if (insistent.remove(tag) != null) soundAgain()
+        loud.remove(tag)
+        if (sounding.ended(tag)) soundAgain()
     }
 
     /**
-     * Android plays one sound at a time, so any other ends the one that should go on until someone answers. That one can also
-     * have been muted itself, for coming too soon after another.
+     * Gives the sound to the one that should have it: one that goes on until someone answers, or else the most urgent of those
+     * that came up silently meanwhile.
      */
     private fun soundAgain() {
         soundingAgain?.cancel()
         soundingAgain = scope.launch {
             delay(SOUND_GAP)
-            // The newest of those that are as urgent.
-            val (tag, notification) = insistent.entries.sortedBy { shown[it.key]?.priority ?: UrgentLevel.ALERT }.lastOrNull() ?: return@launch
-            manager.notify(tag, ID, notification)
+            val tag = sounding.next() ?: return@launch
+            manager.notify(tag, ID, loud[tag] ?: return@launch)
         }
     }
 
@@ -226,6 +240,7 @@ class AlertService : Service() {
         shown.remove(tag)
         stopped.forget(tag)
         last.remove(tag)
+        since.remove(tag)
         takeDown(tag)
     }
 
@@ -251,6 +266,7 @@ class AlertService : Service() {
         private const val STOP = "stop"
         private const val TAG = "tag"
         private const val PRIORITY = "priority"
+        private const val SINCE = "since"
         private const val ID = 1
         private const val LISTENING_ID = 2
         private val TEST_DELAY = 10.seconds
@@ -260,10 +276,10 @@ class AlertService : Service() {
         private val SOUND_GAP = 1200.milliseconds
 
         fun intent(context: Context) = Intent(context, AlertService::class.java)
-        /** Stops one alert on this phone, by its tag and the priority it had when someone saw it. */
-        fun stopping(context: Context, tag: String, priority: UrgentLevel): Intent =
+        /** Stops one alert on this phone, by its tag, and the priority it had and when it went up as someone saw it. */
+        fun stopping(context: Context, tag: String, priority: UrgentLevel, since: Long): Intent =
             // Android tells intents apart by their data and not by their extras.
-            intent(context).setAction(STOP).setData(Uri.fromParts("alert", tag, priority.name)).putExtra(TAG, tag).putExtra(PRIORITY, priority.ordinal)
+            intent(context).setAction(STOP).setData(Uri.fromParts("alert", tag, "${priority.name} $since")).putExtra(TAG, tag).putExtra(PRIORITY, priority.ordinal).putExtra(SINCE, since)
         fun tagOf(session: Session, notification: BoatNotification) = "${session.id} ${notification.key}"
         private fun lostTag(session: Session) = "${session.id} lost"
     }

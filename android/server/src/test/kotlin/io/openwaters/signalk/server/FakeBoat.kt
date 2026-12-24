@@ -1,5 +1,7 @@
 package io.openwaters.signalk.server
 
+import io.openwaters.signalk.core.get
+import io.openwaters.signalk.core.string
 import kotlinx.serialization.json.Json
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -36,6 +38,10 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
     val asked = CopyOnWriteArrayList<String>()
     val sent = CopyOnWriteArrayList<String>()
     @Volatile var socket: WebSocket? = null
+    /** What it sends to each connection that asks for its notifications. */
+    val raised = CopyOnWriteArrayList<String>()
+    /** It says when it has sent all of them. */
+    @Volatile var saysWhenDone = true
     /** What the boat's clock says when a connection opens. */
     @Volatile var time: String? = null
     /** What asked for the display units someone stored for a value, apart from the preferences. */
@@ -69,6 +75,9 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
                     }
                     override fun onMessage(webSocket: WebSocket, text: String) {
                         sent += text
+                        val id = Json.parseToJsonElement(text)["requestId"].string ?: return
+                        for (message in raised) webSocket.send(message)
+                        if (saysWhenDone) webSocket.send("""{"requestId":"$id","state":"COMPLETED","statusCode":200}""")
                     }
                 }).build()
             "/skServer/loginStatus" -> json(
@@ -98,9 +107,10 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
         }
     }
 
-    fun say(path: String, value: String, source: String = "gps", at: String = "2026-06-01T10:00:00Z") = socket!!.send(
-        Json.parseToJsonElement("""{"context":"$self","updates":[{"${'$'}source":"$source","timestamp":"$at","values":[{"path":"$path","value":$value}]}]}""").toString(),
-    )
+    fun say(path: String, value: String, source: String = "gps", at: String = "2026-06-01T10:00:00Z") = socket!!.send(message(path, value, source, at))
+
+    fun message(path: String, value: String, source: String = "gps", at: String = "2026-06-01T10:00:00Z") =
+        Json.parseToJsonElement("""{"context":"$self","updates":[{"${'$'}source":"$source","timestamp":"$at","values":[{"path":"$path","value":$value}]}]}""").toString()
 
     fun sayMeta(path: String, fields: String) =
         socket!!.send("""{"context":"$self","updates":[{"timestamp":"2026-06-01T10:00:00Z","meta":[{"path":"$path","value":$fields}]}]}""")

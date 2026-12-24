@@ -277,10 +277,12 @@ class Session(
             try {
                 _state.update { it.copy(connection = Connection.OPEN, climbs = climbed(it, cameBack = true), isCatchingUp = true) }
                 subscribe(stream, NOTIFICATIONS)
+                // The server answers in order, so its answer to this comes after the last one it had. It changes nothing there.
+                stream.send(JsonObject(mapOf("requestId" to JsonPrimitive(ALL_HEARD), "query" to JsonPrimitive(true))))
                 launch {
+                    // For a server that never says they have all come.
                     delay(SETTLE_MS.milliseconds)
-                    hasHeardAll = true
-                    _state.update { it.copy(notifications = heard, isCatchingUp = false) }
+                    hearAll()
                 }
                 launch { askForConditions(http, stream) }
                 launch { loadHome(http, login) }
@@ -299,7 +301,14 @@ class Session(
     private fun climbed(state: SessionState, cameBack: Boolean = false) =
         state.climbs.follow(heard.ordered, System.currentTimeMillis(), boatAhead, cameBack)
 
+    private fun hearAll() {
+        if (hasHeardAll) return
+        hasHeardAll = true
+        _state.update { it.copy(notifications = heard, isCatchingUp = false) }
+    }
+
     private fun receive(message: JsonElement) {
+        if (message["requestId"].string == ALL_HEARD) return hearAll()
         if (message["updates"] !is JsonArray) {
             // Only the server's first message says who it is, and its time is the one to go by.
             if (message["self"] != null) timeOf(message["timestamp"].string)?.let { boatAhead = it - System.currentTimeMillis() }
@@ -718,7 +727,8 @@ class Session(
         private const val DATA_REDRAW_MS = 500L
         private const val LINGER_MS = 2000L
         /** By when a new connection has sent every notification the server has. */
-        private const val SETTLE_MS = 2000L
+        private const val SETTLE_MS = 10_000L
+        private const val ALL_HEARD = "all-notifications"
 
         private fun wordsFor(error: IOException) = if (error is ServerError) error.message!! else UNREACHABLE
     }
