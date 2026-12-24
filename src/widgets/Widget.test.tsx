@@ -27,6 +27,17 @@ describe('a battery that reports only its charge', () => {
     screen.getByText('0.82')
     expect(screen.queryByRole('presentation')).toBeNull()
   })
+
+  it('has no bar without a range when the charge is unknown either', () => {
+    draw({ path: CHARGE, value: null })
+    screen.getByText('—')
+    expect(screen.queryByRole('presentation')).toBeNull()
+  })
+
+  it('keeps an empty bar beside a charge the boat stopped sending', () => {
+    draw({ path: CHARGE, value: null, meta: { units: 'ratio' }, timedOut: true })
+    expect(screen.getByRole('presentation').childElementCount).toBe(0)
+  })
 })
 
 it('says so when the boat reports nothing about the battery', () => {
