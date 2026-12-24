@@ -40,6 +40,10 @@ import type {
   Webapp
 } from './types'
 
+/** Where one of your own boat's values keeps its metadata. */
+export const metaUrl = (path: string) =>
+  `/signalk/v1/api/vessels/self/${path.split('.').map(encodeURIComponent).join('/')}/meta`
+
 export function createQueryClient() {
   return new QueryClient({
     defaultOptions: {
@@ -167,6 +171,21 @@ export const queries = {
         throw error
       })
   }),
+  /** What someone has named a value, or nothing. */
+  valueName: (path: string) =>
+    queryOptions({
+      queryKey: ['valueName', path],
+      queryFn: () =>
+        request<{ displayName?: unknown } | null>(metaUrl(path)).then(
+          // Signal K stores whatever it is given.
+          (meta) => (typeof meta?.displayName === 'string' ? meta.displayName.trim() : ''),
+          (error: unknown) => {
+            // A notification can be about something with no value, such as an anchor alarm.
+            if (error instanceof ServerError && error.status === 404) return ''
+            throw error
+          }
+        )
+    }),
   /** For each unit Signal K stores in, the units it can be shown in, with how to convert both ways. */
   unitDefinitions: queryOptions({
     queryKey: ['unitDefinitions'],
@@ -182,6 +201,12 @@ export const queries = {
     queryKey: ['unitCategories'],
     staleTime: Infinity,
     queryFn: () => request<{ categoryToBaseUnit?: Record<string, string> }>('/signalk/v1/unitpreferences/categories')
+  }),
+  /** Which kind of value a stored unit is taken for where several share it. Servers without it use the first. */
+  primaryCategories: queryOptions({
+    queryKey: ['primaryCategories'],
+    queryFn: () =>
+      request<{ effectivePrimary?: Record<string, string> }>('/signalk/v1/unitpreferences/primary-categories')
   }),
   defaultCategory: (path: string) =>
     queryOptions({

@@ -25,7 +25,7 @@ interface Step {
   newestWins?: boolean
   meta?: Record<string, Meta>
 }
-/** JSON has no undefined, so the cases give a missing time as null. */
+/** JSON has no undefined, so the cases give a missing time or a missing piece of metadata as null. */
 const withTimes = <T extends Reading>(reading: T) => ({
   ...reading,
   heardAt: reading.heardAt ?? null,
@@ -34,9 +34,12 @@ const withTimes = <T extends Reading>(reading: T) => ({
 /** Matches the fields given, and the sources exactly: toMatchObject passes over any extra ones. */
 function expectItem(item: Item | undefined, expected: object) {
   expect(item).toBeDefined()
+  const keys = 'meta' in expected ? Object.keys(expected.meta as object) : []
+  const meta = Object.fromEntries(keys.map((key) => [key, item!.meta?.[key] ?? null]))
   const values = Object.fromEntries(Object.entries(item!.values).map(([source, r]) => [source, withTimes(r)]))
-  expect({ ...withTimes(item!), values }).toMatchObject(expected)
-  if ('values' in expected) expect(Object.keys(item!.values).sort()).toEqual(Object.keys(expected.values!).sort())
+  expect({ ...withTimes(item!), meta, values }).toMatchObject(expected)
+  if ('values' in expected)
+    expect(Object.keys(item!.values).sort()).toEqual(Object.keys(expected.values as object).sort())
 }
 const itemsAt = (paths: string[]): Item[] => paths.map((path) => ({ path, value: 1, values: {} }))
 
@@ -81,7 +84,7 @@ describe('names and values', () => {
   })
 
   it.each(contract.values)('shows $name', ({ value, meta, expected }) => {
-    expect(formatValue(value, meta, '')).toBe(expected)
+    expect(formatValue(value, meta as Meta, '')).toBe(expected)
   })
 
   it.each(contract.sides)('shows $name', ({ path, value, meta, expected }) => {
