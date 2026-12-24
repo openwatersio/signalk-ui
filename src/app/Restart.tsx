@@ -102,13 +102,17 @@ export function RestartProvider({ children }: { children: ReactNode }) {
               {state === 'sending' && 'Asking Signal K to restart…'}
               {(state === 'restarting' || state === 'slow') && 'Restarting Signal K…'}
             </AlertDialogTitle>
-            <AlertDialogDescription>
-              {(state === 'sending' || state === 'restarting') && 'You’ll come back to this page when it’s done.'}
-              {state === 'slow' &&
-                'This is taking longer than usual. If nothing on your boat starts Signal K automatically, start it by hand. This page carries on when it’s back.'}
-              {state === 'refused' &&
-                'Signal K only restarts itself when security is turned on. Restart it the way you normally do. This page carries on when it’s back.'}
-            </AlertDialogDescription>
+            {state === 'slow' && (
+              <AlertDialogDescription>
+                This is taking longer than usual. If nothing on your boat starts Signal K automatically, start it by
+                hand.
+              </AlertDialogDescription>
+            )}
+            {state === 'refused' && (
+              <AlertDialogDescription>
+                Signal K only restarts itself when security is turned on. Restart it the way you normally do.
+              </AlertDialogDescription>
+            )}
           </AlertDialogHeader>
           {(state === 'slow' || state === 'refused') && (
             <AlertDialogFooter>
