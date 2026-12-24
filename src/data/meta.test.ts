@@ -53,6 +53,13 @@ describe('value settings', () => {
     })
   })
 
+  it('shows decimals stored for the value that are the same as the preference', () => {
+    const read = (override: object) =>
+      toForm({ displayUnits: { targetUnit: 'm', displayFormat: '0.0', override } }, undefined, preference).decimals
+    expect(read({ displayFormat: '0.0' })).toBe('1')
+    expect(read({})).toBe('')
+  })
+
   it('sets how each level alerts', () => {
     const before = toForm({ alarmMethod: ['sound'] })
     expect(before.methods.alarm).toEqual({ sound: true, visual: false })

@@ -150,6 +150,29 @@ test('changes a value’s name, and goes back to the default', async ({ page }) 
   await expect(page.getByRole('link', { name: /^Below transducer/ })).toBeVisible()
 })
 
+test('shows a heading in whole degrees until someone stores decimals for it', async ({ page }) => {
+  await page.goto('#/data')
+  await report(page, { 'navigation.headingTrue': 3.7856 })
+  await page.goto('#/data/navigation/headingTrue')
+  const value = page.getByRole('region', { name: 'Value', exact: true })
+  await expect(value.getByText('217°', { exact: true }).first()).toBeVisible()
+  const choose = async (decimals: string) => {
+    await value.getByRole('link', { name: 'Settings', exact: true }).click()
+    await page.getByLabel('Decimal places').click()
+    await page.getByRole('option', { name: decimals, exact: true }).click()
+    await page.getByRole('button', { name: 'Save' }).click()
+  }
+  // The same number of decimals as Signal K's own presets, and still someone's choice.
+  await choose('1 decimal place')
+  await expect(value.getByText('216.9°', { exact: true }).first()).toBeVisible()
+  await page.reload()
+  await expect(value.getByText('216.9°', { exact: true }).first()).toBeVisible()
+  await choose('Default')
+  await expect(value.getByText('217°', { exact: true }).first()).toBeVisible()
+  await page.reload()
+  await expect(value.getByText('217°', { exact: true }).first()).toBeVisible()
+})
+
 test('shows what one source sends, and names it in Settings', async ({ page }) => {
   await page.goto('#/data/navigation')
   await page.getByRole('button', { name: 'Filter by source' }).click()

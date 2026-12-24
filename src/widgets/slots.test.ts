@@ -79,11 +79,30 @@ describe('slotData', () => {
     expect(slotData({ path: course.path }, contextOf(course))).toMatchObject({ text: '180°', unit: undefined })
   })
 
+  it('gives a heading whole degrees unless something was chosen for it', () => {
+    const degree = { formula: 'value * 57.2958', symbol: '°' }
+    const definitions = { rad: { conversions: { degree, turn: { formula: 'value / 6.283185', symbol: 'turn' } } } }
+    const read = (override: object, choice = {}, more = {}) => {
+      const heading = item('navigation.headingTrue', 3.7856, {
+        units: 'rad',
+        displayUnits: { ...degree, targetUnit: 'degree', displayFormat: '0.0', override }
+      })
+      const context = { ...contextOf(heading), definitions } as unknown as Parameters<typeof slotData>[1]
+      return slotData({ path: heading.path, ...choice }, context, more).text
+    }
+    expect(read({})).toBe('217°')
+    expect(read({}, { unit: 'degree' })).toBe('217°')
+    expect(read({}, { unit: 'turn' })).toBe('0.60')
+    expect(read({}, {}, { decimals: 1 })).toBe('216.9°')
+    expect(read({ displayFormat: '0.0' })).toBe('216.9°')
+    expect(read({ displayFormat: '0.0' }, { unit: 'degree' })).toBe('216.9°')
+  })
+
   describe('an angle from the bow', () => {
     const read = (value: number, more?: { decimals: number }) => {
       const wind = item('environment.wind.angleApparent', value, {
         units: 'rad',
-        displayUnits: { formula: 'value * 57.2958', symbol: '°', displayFormat: '0.0' }
+        displayUnits: { formula: 'value * 57.2958', symbol: '°', displayFormat: '0.0', override: {} }
       })
       return slotData({ path: wind.path }, contextOf(wind), more)
     }

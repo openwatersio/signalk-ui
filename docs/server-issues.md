@@ -188,6 +188,15 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
   - a `displayScale` for the parts of a value, such as the roll in `navigation.attitude`, whose `properties` have only a unit and a description
 - **Status:** not reported upstream.
 
+## Standard angles have no decimals of their own
+
+- **Where:** the `angle` category of every preset in `unitpreferences/presets`, which has a `displayFormat` of `0.0`. Metadata has no default `displayFormat` for one path.
+- **What happens:** a heading reads 216.9°, where people steer by whole degrees. A preset can only set the decimals of every angle at once.
+- **Evidence:** read in the presets of signalk-server 2.38.2.
+- **In this UI:** [src/data/metadata.json](../src/data/metadata.json) has whole degrees as the default for standard courses, headings and bearings. The UI asks the server for `displayUnits.override`, so decimals stored for a value win over the default. A custom preset that sets angles to one decimal can't be told from Signal K's own, so whole degrees win over it.
+- **What would need to change:** a default `displayFormat` for these paths in Signal K's own metadata.
+- **Status:** not reported upstream.
+
 ## A refused npm search looks like an empty or short catalog
 
 - **Where:** `src/modules.ts`, `searchByKeyword` and `findModulesWithKeyword`.

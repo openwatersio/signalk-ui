@@ -21,6 +21,18 @@ describe('status', () => {
     ]
     expect(status(sailing)).toBe('Sailing · 6.2 kn · 142°')
   })
+  it('shows the course with the decimals stored for it, and in three digits', () => {
+    const course = (value: number, override: object) => {
+      const displayUnits = { targetUnit: 'degree', formula: 'value * 57.29578', symbol: '°', displayFormat: '0.0' }
+      const meta = { units: 'rad', displayUnits: { ...displayUnits, override } }
+      return status([
+        item('navigation.speedOverGround', 3.2),
+        { ...item('navigation.courseOverGroundTrue', value), meta } as Item
+      ])
+    }
+    expect(course(0.0873, {})).toMatch(/· 005°$/)
+    expect(course(2.478, { displayFormat: '0.0' })).toMatch(/· 142.0°$/)
+  })
   it('goes by speed when the boat doesn’t say what it is doing', () => {
     expect(status([item('navigation.speedOverGround', 3.2)])).toBe('Under way · 6.2 kn')
     expect(status([item('navigation.speedOverGround', 0.1)])).toBeUndefined()

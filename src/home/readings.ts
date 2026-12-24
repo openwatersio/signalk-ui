@@ -1,3 +1,4 @@
+import { withDefaults } from '@/data/metadata'
 import type { Item } from '@/data/model'
 import { formatNumber } from '@/data/units'
 
@@ -20,7 +21,8 @@ function show(data: Data, path: string, usual: (value: number) => string) {
   const item = data.get(path)
   const value = number(data, path)
   if (value === undefined) return undefined
-  return item?.meta?.displayUnits?.formula ? formatNumber(value, item.meta.displayUnits, item.meta.units) : usual(value)
+  const meta = withDefaults(path, item?.meta)
+  return meta?.displayUnits?.formula ? formatNumber(value, meta.displayUnits, meta.units) : usual(value)
 }
 
 const knots = (value: number) => `${(value * 1.943844).toFixed(1)} kn`
@@ -49,8 +51,11 @@ export function statusOf(data: Data) {
   const state = STATES[text(data, 'navigation.state')?.toLowerCase() ?? '']
   if (!isUnderway(data)) return state
   const speed = show(data, 'navigation.speedOverGround', knots)
-  const course = number(data, 'navigation.courseOverGroundTrue')
-  return [state ?? 'Under way', speed, course === undefined ? undefined : bearing(course)].filter(Boolean).join(' · ')
+  // A course is said with three digits.
+  const course = show(data, 'navigation.courseOverGroundTrue', bearing)?.replace(/^\d{1,2}(?=°$)/, (n) =>
+    n.padStart(3, '0')
+  )
+  return [state ?? 'Under way', speed, course].filter(Boolean).join(' · ')
 }
 
 /** The status line for Home. */

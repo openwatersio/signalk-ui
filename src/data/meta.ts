@@ -104,7 +104,9 @@ export function toForm(meta: Meta = {}, conversion = NO_CONVERSION, preference: 
   const scale = meta.displayScale
   const timeout = meta.timeout
   const shownIn = meta.displayUnits?.targetUnit
-  const decimals = decimalsOf(meta.displayUnits?.displayFormat)
+  const { displayFormat, override } = meta.displayUnits ?? {}
+  const decimals = decimalsOf(override ? override.displayFormat : displayFormat)
+  const isStored = override ? !!decimals : decimals !== decimalsOf(preference.displayFormat)
   return {
     displayName: meta.displayName ?? '',
     shortName: meta.shortName ?? '',
@@ -112,7 +114,7 @@ export function toForm(meta: Meta = {}, conversion = NO_CONVERSION, preference: 
     description: meta.description ?? '',
     units: meta.units ?? '',
     shownIn: shownIn && shownIn !== preference.targetUnit ? shownIn : '',
-    decimals: decimals !== decimalsOf(preference.displayFormat) ? decimals : '',
+    decimals: isStored ? decimals : '',
     zones: (meta.zones ?? []).map((zone) => ({
       lower: shown(zone.lower, conversion),
       upper: shown(zone.upper, conversion),

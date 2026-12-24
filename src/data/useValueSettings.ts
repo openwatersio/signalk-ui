@@ -54,14 +54,14 @@ export function useSaveMeta(path: string) {
           throw error
         }
       }
-      return request<Meta>(metaUrl(path))
+      return request<Meta>(`${metaUrl(path)}?displayUnitsOverride=true`)
     },
     onSuccess: (meta) => connection.feed(SELF).setMeta(path, meta),
     // Some of it may have been saved, and the next try has to start from there.
     onError: async () => {
       // The failure isn't said until this is done, so it can't take long.
       const signal = AbortSignal.timeout(5000)
-      const meta = await request<Meta>(metaUrl(path), { signal }).catch(() => undefined)
+      const meta = await request<Meta>(`${metaUrl(path)}?displayUnitsOverride=true`, { signal }).catch(() => undefined)
       if (meta) connection.feed(SELF).setMeta(path, meta)
     }
   })

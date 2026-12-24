@@ -37,7 +37,7 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 - **A description says what the reader is choosing or what will happen, and says it first.** "Which source to prefer when several report the same data", not how Signal K goes through a list. How it works inside is left out, unless someone needs it to act.
 - **A direction is shown by pointing.** A wind or rudder angle has a chevron on the side it is on, where the data has a minus sign for port. A screen reader says the side. A sign people do say stays, as in a temperature below zero, and what someone types keeps the form it is stored in.
 - **An angle is drawn at its own size.** A rudder that turns 35° either way is an arc of 70°, not a full dial, and its zero is where it is on the boat.
-- **Courses, headings and bearings are whole degrees,** whatever the unit preference says.
+- **Courses, headings and bearings are whole degrees by default.** Someone who wants decimals sets them for the value, in the unit preferences or on one widget.
 - **Text never repeats what is next to it.** A line under a title, label or button adds something, or isn't there.
 - **Places are named from where the reader is.** "This" and "here" mean the phone or tablet they hold. The server's machine is "the computer Signal K runs on".
 - **Text does not break at random.** A label stays on one line, or breaks where a reader would pause. Where it can't fit, it gets a shorter form before it is cut off.
@@ -63,6 +63,7 @@ Check every button, menu item, field and page name against these.
 - **Something that can't change can still be edited, into a new one.** Rather than a button to make a copy first, the page opens ready to edit, and saving makes the new thing. Saving asks for the new name, empty, rather than suggest one such as "X copy" that says nothing.
 - **A menu doesn't end with a divider.** A divider goes between groups of items, never after the last one.
 - **The data's own settings are the defaults.** What a value's metadata already says, such as its unit, range and name, is not asked again. A form asks only for what can't be known.
+- **Never ignore what Signal K has stored for a value.** Its unit, decimals, range, name and limits are someone's choice, so every screen follows them. Our own defaults fill only what nobody has set. The one thing that wins over stored metadata is a setting someone made on one widget, for that widget.
 - **Say only what someone can act on.** A field is marked required only while it can be left empty. A menu with something already chosen can't be, so it isn't.
 - **Rarely changed options are out of the way.** They sit in a section that is closed until someone wants it, and that opens by itself when one of them is already set.
 - **What was asked for is a starting point.** When someone answers a request, what it asks for is already chosen, and every other answer they are allowed to give is in view beside it.
