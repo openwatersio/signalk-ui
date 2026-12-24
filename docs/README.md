@@ -20,14 +20,16 @@ The rest have a folder for each kind, so it's clear what is built, what is propo
 | [native](native) | The iOS and Android apps | The plan, and how the design becomes native |
 | [research](research) | What we found out before deciding | A snapshot from its date. It isn't a decision, and isn't kept up to date |
 
-What the UI is for, with pictures, is in the [README](../README.md).
+What the UI is for is in the [README](../README.md). What each part of it does, with pictures, is under [Features](#features).
 
 ## Features
 
-- [Add-ons](features/add-ons.md): how people find one among hundreds
+- [Home](features/home.md): the boat's apps and widgets, on pages people arrange
+- [Add-ons](features/add-ons.md): one page for each, and how people find one among hundreds
 - [Colors](features/colors.md): how the UI chooses between light, dark and night
-- [Data](features/data.md): what is live, and what pausing holds still
+- [Data](features/data.md): browsing what the boat reports, alarm limits, and pausing
 - [Notifications](features/notifications.md): one place for everything on the boat that needs the crew's attention
+- [Settings](features/settings.md): what is where, and finding a single setting
 
 ## Specs
 

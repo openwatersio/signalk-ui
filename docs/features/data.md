@@ -2,6 +2,22 @@
 
 Everything the boat reports, by path, and the data of other vessels. Where it is and how someone moves around it is in [structure.md](../structure.md#data).
 
+The stock Data Browser is a table of Signal K paths. Here people browse data the way they browse settings on a phone, one level at a time, with names in plain words and values in the units they chose.
+
+## Browsing
+
+A phone shows one level at a time, and a wider screen shows several side by side. A value's page has its reading, its alarm limits, where it comes from and its settings.
+
+<img src="../screenshots/data.png" alt="Data in dark colors, in three columns: groups, the wind values, and apparent wind speed with its alarm limits and source" width="800">
+
+Search and the source filter narrow what is shown without leaving the page. Other vessels on AIS are at the end of the first level, nearest first, and each opens into its own data.
+
+## Alarm limits
+
+An alarm limit is added on the page of the value it watches. In the stock admin UI it is a zone, on the Metadata page. The limit says when to raise an alarm, how serious it is and what to tell the crew. When a value passes one, it shows in [Notifications](notifications.md). Limits are kept in Signal K, so other apps follow them too.
+
+<img src="../screenshots/data-alarm-limit.png" alt="A new alarm limit for depth below transducer" width="800">
+
 ## Live values
 
 Values change as they arrive, redrawn up to twice a second. The list of other vessels redraws every 2 seconds, because a busy harbor has hundreds. Signal K sends them only while a page is reading them: the boat's data, the list of vessels, and each vessel that has been opened, until someone leaves Data.

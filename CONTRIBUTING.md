@@ -57,17 +57,17 @@ To work against another Signal K server, skip `npm run server`, copy [.env.examp
 
 ## Commands
 
-| Command                                 | What it does                                                                                                                                                                             |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npx vitest run src/data/model.test.ts` | Runs one file of unit tests                                                                                                                                                              |
-| `npm run test:e2e -- addons.spec.ts`    | Runs one file of browser tests. Add `-g 'part of a name'` for one test                                                                                                                   |
-| `npm run check`                         | Checks types, lint and formatting                                                                                                                                                        |
-| `npm run format`                        | Formats everything                                                                                                                                                                       |
-| `npm test`                              | Runs the unit tests                                                                                                                                                                      |
-| `npm run test:e2e`                      | Runs the browser tests on their own servers, including a real install, restart and uninstall. Needs `npx playwright install chromium` once, and the internet                             |
-| `npm run screenshots`                   | Takes the README's screenshots again, into [docs/screenshots](docs/screenshots), using the browser tests' servers. [scripts/screenshots.spec.ts](scripts/screenshots.spec.ts) lists them |
-| `npm run build`                         | Builds the UI into `dist/`, which is what the plugin serves                                                                                                                              |
-| `npm run server -- --no-security`       | Runs the local server with security off                                                                                                                                                  |
+| Command                                 | What it does                                                                                                                                                                                                     |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npx vitest run src/data/model.test.ts` | Runs one file of unit tests                                                                                                                                                                                      |
+| `npm run test:e2e -- addons.spec.ts`    | Runs one file of browser tests. Add `-g 'part of a name'` for one test                                                                                                                                           |
+| `npm run check`                         | Checks types, lint and formatting                                                                                                                                                                                |
+| `npm run format`                        | Formats everything                                                                                                                                                                                               |
+| `npm test`                              | Runs the unit tests                                                                                                                                                                                              |
+| `npm run test:e2e`                      | Runs the browser tests on their own servers, including a real install, restart and uninstall. Needs `npx playwright install chromium` once, and the internet                                                     |
+| `npm run screenshots`                   | Takes the pictures in the README and the feature pages again, into [docs/screenshots](docs/screenshots), using the browser tests' servers. [scripts/screenshots.spec.ts](scripts/screenshots.spec.ts) lists them |
+| `npm run build`                         | Builds the UI into `dist/`, which is what the plugin serves                                                                                                                                                      |
+| `npm run server -- --no-security`       | Runs the local server with security off                                                                                                                                                                          |
 
 Name a browser test file in full, with `.spec.ts`. The name is matched against the whole path, so in a folder called `addons-page` the word `addons` runs every test. When a test fails now and then, run it alone with `--repeat-each=12` before calling it random: a real bug often shows up that way.
 
@@ -114,12 +114,13 @@ A pull request that notably changes what people see or touch includes screenshot
 
 Changes nobody would notice by looking, such as a refactor, a test or a one-pixel fix, don't need one. When unsure, include one.
 
-### README
+### Feature pages and the README
 
-The [README](README.md) says what this UI is for and how it differs from the stock admin UI. It stays general enough that adding a feature doesn't change it.
+Each feature has a page in [docs/features](docs/features) that says what it does, with pictures. The [README](README.md) says what this UI is for and how it differs from the stock admin UI, and links to those pages. Its own pictures show only what is true of every feature: the screen sizes, the colors and the photo background.
 
-- A pull request that adds or changes a feature leaves the README's text alone, and describes the feature in [docs/features](docs/features). It changes the README only where the README would otherwise be wrong.
-- A pull request that changes what a README picture shows takes that picture again, in the same pull request. [scripts/screenshots.spec.ts](scripts/screenshots.spec.ts) takes them all, and has a test named for each. `npm run screenshots -- -g Settings` takes one.
+- A pull request that adds or changes a feature updates that feature's page, and takes the page's pictures again if they changed.
+- It leaves the README alone, unless something the README says or shows would otherwise be wrong.
+- [scripts/screenshots.spec.ts](scripts/screenshots.spec.ts) takes every picture, and names each after the page it's on. `npm run screenshots -- -g "Settings:"` takes one page's.
 - No picture is taken by hand. To add one, add a test to the script. To stop using one, delete its test and its file.
 
 ## Releases
@@ -140,6 +141,6 @@ Before each release:
 - [ ] Review the specs and plans from this release cycle, and any carried forward.
 - [ ] Move lasting guidance into the core docs or [docs/features](docs/features), and put what people will notice in the release notes.
 - [ ] Delete the specs and plans that are built and merged, and trim the roadmap to what remains.
-- [ ] Take the README's pictures again with `npm run screenshots`, look at each one, and reread the README's text against what the UI does now.
+- [ ] Take the pictures in the README and the feature pages again with `npm run screenshots`, look at each one, and reread the README and those pages against what the UI does now.
 - [ ] Have a person review those changes in the release pull request.
 - [ ] Install the preview on a real boat's server, and try installing an add-on, restarting and uninstalling.

@@ -1,5 +1,5 @@
-// Takes every picture the README shows, into docs/screenshots/. Run it with `npm run screenshots`.
-// Each test here is one place in the README. A picture the README stops using is deleted along with its test.
+// Takes every picture in the README and docs/features, into docs/screenshots/. Run it with `npm run screenshots`.
+// Each test names the page its pictures are on. A picture no page shows is deleted along with its test.
 import { devices, expect, SIGNED_IN, test, type APIRequestContext, type Page } from '../test/server'
 import { DEVICES, report as withDevices } from '../test/e2e/boat'
 import { report } from '../test/report'
@@ -110,7 +110,8 @@ async function open(page: Page, look: Look, address: string) {
 
 /** Takes the picture once the page has what it asked for, and nothing is still moving into place. */
 async function shoot(page: Page, name: string, type: 'png' | 'jpeg' = 'png') {
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  // An open dialog hides the page behind it from everything but the eye.
+  await expect(page.getByRole('heading', { level: 1, includeHidden: true })).toBeVisible()
   await expect(page.getByRole('status', { name: /^Loading/ })).toHaveCount(0)
   await page.waitForLoadState('networkidle')
   await page.waitForTimeout(500)
@@ -120,15 +121,8 @@ async function shoot(page: Page, name: string, type: 'png' | 'jpeg' = 'png') {
 
 const fuel = (page: Page) => page.getByText(/62\s*%/).first()
 
-test('the first picture', async ({ page }) => {
-  await page.setViewportSize({ width: 1100, height: 640 })
-  await open(page, 'dark', './')
-  await expect(fuel(page)).toBeVisible()
-  await shoot(page, 'home')
-})
-
 for (const look of ['light', 'dark', 'night'] as const)
-  test(`the ${look} colors`, async ({ page }) => {
+  test(`README: ${look} colors`, async ({ page }) => {
     await page.setViewportSize({ width: 820, height: 580 })
     await open(page, look, './')
     await expect(fuel(page)).toBeVisible()
@@ -142,7 +136,7 @@ for (const [name, viewport] of Object.entries({
   tablet: { width: 820, height: 1000 },
   desktop: { width: 1440, height: 1000 }
 }))
-  test(`a page on a ${name}`, async ({ page }) => {
+  test(`README: a page on a ${name}`, async ({ page }) => {
     await page.setViewportSize(viewport)
     await open(page, 'light', CATALOG)
     await inCatalog(page)
@@ -151,32 +145,14 @@ for (const [name, viewport] of Object.entries({
 
 test.describe('on a phone', () => {
   test.use({ ...phone, viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
-  test('a page on a phone', async ({ page }) => {
+  test('README: a page on a phone', async ({ page }) => {
     await open(page, 'light', CATALOG)
     await inCatalog(page)
     await shoot(page, 'width-phone')
   })
 })
 
-test('Data', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 800 })
-  await open(page, 'dark', './#/data/environment/wind/speedApparent')
-  await expect(page.getByRole('heading', { name: 'Alarm limits' })).toBeInViewport()
-  await shoot(page, 'data')
-})
-
-test('Add-ons', async ({ page }) => {
-  await open(page, 'dark', './#/addons/signalk-to-nmea2000')
-  await expect(page.getByRole('button', { name: 'Save and turn on' })).toBeVisible()
-  await shoot(page, 'addon')
-})
-
-test('Settings', async ({ page }) => {
-  await open(page, 'light', './#/settings')
-  await shoot(page, 'settings')
-})
-
-test('Home over a photo', async ({ page }) => {
+test('README: Home over a photo', async ({ page }) => {
   await save({ pages: OVER_A_PHOTO, background: { kind: 'photo', id: PHOTO } })
   await open(page, 'light', './')
   await expect(page.locator('html')).toHaveAttribute('data-photo', '')
@@ -184,7 +160,68 @@ test('Home over a photo', async ({ page }) => {
   await shoot(page, 'home-photo', 'jpeg')
 })
 
-test('Notifications', async ({ page }) => {
+test('Home: apps and widgets', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 640 })
+  await open(page, 'dark', './')
+  await expect(fuel(page)).toBeVisible()
+  await shoot(page, 'home')
+})
+
+test('Home: a ready-made page', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 700 })
+  await open(page, 'dark', './#/?page=electrical')
+  await expect(page.getByText('House bank')).toBeVisible()
+  await shoot(page, 'home-electrical')
+})
+
+test('Home: choosing a widget', async ({ page }) => {
+  await open(page, 'light', './')
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: 'Edit Home' }).click()
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  const gallery = page.getByRole('dialog', { name: 'Apps and widgets' })
+  await gallery.getByRole('button', { name: 'Widgets', exact: true }).click()
+  await expect(gallery.getByRole('list', { name: 'Widgets' })).toBeVisible()
+  await shoot(page, 'home-widgets')
+})
+
+test('Data: a value', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 800 })
+  await open(page, 'dark', './#/data/environment/wind/speedApparent')
+  await expect(page.getByRole('heading', { name: 'Alarm limits' })).toBeInViewport()
+  await shoot(page, 'data')
+})
+
+test('Data: an alarm limit', async ({ page }) => {
+  await open(page, 'light', './#/data/environment/depth/belowTransducer?limit=new')
+  await expect(page.getByRole('heading', { name: 'New alarm limit' })).toBeVisible()
+  await shoot(page, 'data-alarm-limit')
+})
+
+test('Add-ons: one add-on', async ({ page }) => {
+  await open(page, 'dark', './#/addons/signalk-to-nmea2000')
+  await expect(page.getByRole('button', { name: 'Save and turn on' })).toBeVisible()
+  await shoot(page, 'addon')
+})
+
+test('Add-ons: finding one', async ({ page }) => {
+  await open(page, 'dark', CATALOG)
+  await inCatalog(page)
+  await shoot(page, 'addons-catalog')
+})
+
+test('Settings: the first page', async ({ page }) => {
+  await open(page, 'dark', './#/settings')
+  await shoot(page, 'settings')
+})
+
+test('Settings: finding one', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 560 })
+  await open(page, 'light', './#/settings?q=https')
+  await shoot(page, 'settings-search')
+})
+
+test('Notifications: the list', async ({ page }) => {
   const waiting = {
     'notifications.electrical.batteries.house.capacity.stateOfCharge': ['warn', 'House battery is at 20%'],
     'notifications.environment.depth.belowKeel': ['alarm', 'Shallow water: 1.8 m under the keel'],
@@ -209,5 +246,24 @@ test('Notifications', async ({ page }) => {
     await shoot(page, 'notifications')
   } finally {
     await raise('normal')
+  }
+})
+
+test('Notifications: a toast', async ({ page }) => {
+  const anchor = (state: string) =>
+    report(page, {
+      'notifications.navigation.anchor': { state, message: 'The anchor is dragging', method: ['visual', 'sound'] }
+    })
+  await page.setViewportSize({ width: 1100, height: 640 })
+  await open(page, 'dark', './')
+  await expect(fuel(page)).toBeVisible()
+  // What is already there when a page opens gets no toast, and that list loads behind the page.
+  await page.waitForTimeout(1500)
+  try {
+    await anchor('alarm')
+    await expect(page.getByRole('region', { name: 'New notifications' })).toContainText('The anchor is dragging')
+    await shoot(page, 'notifications-toast')
+  } finally {
+    await anchor('normal')
   }
 })
