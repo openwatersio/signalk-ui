@@ -242,3 +242,30 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **Evidence:** read in 2.38.0, not yet reproduced.
 - **In this UI:** the bar that asks for a restart goes, and Settings says that Signal K is up to date, though it hasn't restarted.
 - **Status:** not reported upstream.
+
+## Nothing says that saved settings wait for a restart
+
+- **Where:** `src/serverroutes.ts`, `PUT /skServer/settings` and `PUT /skServer/security/config`. The first saves the server's features, network, log and timeout settings, and answers "Settings changed". The second saves its security settings, and answers "security config saved".
+- **What happens:** most of the first and some of the second, such as the allowed websites, take effect only when the server restarts. The server doesn't say which ones, sends no event when they are saved, and doesn't list what waits. `GET /skServer/settings` gives the saved settings at once, with nothing about what the server started with. Saving GPS antennas is the exception: `src/api/sensors/atomicApply.ts` answers with `restartRequired`, though only to whoever saved.
+- **Evidence:** reproduced on 2.38.2. After `wsCompression` was saved, `GET /skServer/settings` gave the new value and a connection listening for every server event got none about it.
+- **In this UI:** the bar that asks for a restart is kept in the browser that saved. Another admin sees the new settings and no bar, and so does everyone when the settings were saved in the standard admin UI. A setting that is changed back leaves the bar up, though nothing waits. The UI also has its own list of which settings need a restart.
+- **What would need to change:** the server would compare what is saved with what it started with, and send admins the names of the settings that differ, on connecting and after each save. The list would be empty again after a restart, or once a setting is changed back.
+- **Status:** [#1615](https://github.com/SignalK/signalk-server/issues/1615) and [#545](https://github.com/SignalK/signalk-server/issues/545) ask for a sign in the admin UI that changes need a restart. Both are open. [#2721](https://github.com/SignalK/signalk-server/pull/2721) added one for the server settings, kept in the browser that saved. That the server doesn't say so isn't reported.
+
+## Only the live connection says how long the server has run
+
+- **Where:** `src/deltastats.ts`, `startDeltaStatistics`. It sends `uptime` in the `SERVERSTATISTICS` event, and no HTTP endpoint gives it.
+- **What happens:** with the `ws` interface off there is no live connection, so a client can't tell whether the server has restarted.
+- **Evidence:** reproduced on 2.38.2. With `ws` off, `/signalk/v1/stream` answers 404, and `/skServer/settings`, `loginStatus`, `nodeInfo` and `vessel` have no uptime or start time.
+- **In this UI:** the bar that asks for a restart stays up after "Live data over WebSocket" is turned off and the server has restarted.
+- **What would need to change:** an HTTP answer, such as `/skServer/loginStatus`, would give the time the server started.
+- **Status:** not reported upstream.
+
+## The server won't restart itself with security off
+
+- **Where:** `src/dummysecurity.ts`, `allowRestart`, which always returns false.
+- **What happens:** with security off, `PUT /skServer/restart` answers 401 "Restart not allowed" to everyone. The same people can save the server's settings, such as its features and network, and many of those take effect only after a restart. Turning security on needs one too.
+- **Evidence:** reproduced on 2.38.2. Saving settings answered 200, and the restart after it 401.
+- **In this UI:** the bar has no button when security is off, and asks people to restart Signal K themselves.
+- **What would need to change:** `allowRestart` would allow it with security off, as saving settings is allowed. Anyone on the network could then restart the server, so it may be on purpose. If so, allowing it only while a saved change waits would be enough here.
+- **Status:** not reported upstream.
