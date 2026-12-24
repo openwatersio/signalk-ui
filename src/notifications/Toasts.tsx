@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { MonitorSmartphone, UserPlus, X, type LucideIcon } from 'lucide-react'
 import { Link, useLocation, type Location } from 'react-router'
@@ -13,6 +13,7 @@ import { useIsAdmin } from '@/server/queries'
 import { isPerson, requestTitle, useAccessRequests } from './AccessRequest'
 import { close, idOf, NONE, track, type Lists, type Waiting } from './arrivals'
 import { useAnnouncements, type Announcement } from './housekeeping'
+import { useOnPage } from './inView'
 import { inOrder, subjectOf, titleOf, URGENT_LEVELS, type BoatNotification } from './model'
 import { Answers, LevelIcon, standing } from './parts'
 
@@ -21,16 +22,16 @@ interface Item extends Waiting {
   title: string
   line?: string
   to: string
-  /** Until someone deals with it. The rest leave by themselves. */
-  stays: boolean
+  /** Goes along to the page, out of its address. */
+  state?: object
   icon?: LucideIcon
   notification?: BoatNotification
 }
 type ItemLists = Record<string, Item[] | undefined>
 
 /**
- * Says what has just joined Notifications, over whatever page is open. Alarms and emergencies stay until someone
- * answers or they end, and the rest leave by themselves. Closing one changes nothing in Notifications.
+ * Says what in Notifications needs an answer, over whatever page is open, until someone answers or it ends. What else
+ * has just joined shows for a while and leaves by itself. Closing one changes nothing in Notifications.
  */
 export function Toasts() {
   return useIsAdmin() ? <ForAdmins /> : <Arrivals />
@@ -40,10 +41,12 @@ function ForAdmins() {
   const { requests, isKnown } = useAccessRequests()
   const access = requests.map((r) => ({
     key: r.requestId,
+    stays: true,
     icon: isPerson(r) ? UserPlus : MonitorSmartphone,
     title: requestTitle(r),
     // It is answered in place there.
-    to: '/notifications'
+    to: '/notifications',
+    state: { request: r.accessIdentifier }
   }))
   return <Arrivals forAdmins={{ access: isKnown ? access : undefined, ...useAnnouncements() }} />
 }
@@ -53,21 +56,23 @@ const announced = (all: Announcement[] | undefined, { pathname, search }: Locati
   all?.map((a): Item => ({
     ...a,
     urgency: -1,
-    stays: false,
     // The page it leads to says the same, unless it is showing what a search found instead.
     isInView:
       !(pathname === '/settings' && isSearch(new URLSearchParams(search).get('q') ?? '')) &&
       [a.to, ...(a.alsoOn ?? [])].some((page) => page.split('?')[0] === pathname)
   }))
 
-function fromBoat(n: BoatNotification): Item {
+function fromBoat(n: BoatNotification, onPage: readonly string[]): Item {
   const stays = n.level === 'alarm' || n.level === 'emergency'
   return {
     key: n.key,
     urgency: URGENT_LEVELS.indexOf(n.level),
     stays,
     isNewsAgain: stays,
-    isQuiet: n.isAcknowledged || n.isSilenced,
+    // Silence isn't an answer.
+    isQuiet: n.isAcknowledged || (n.isSilenced && !stays),
+    incident: n.id,
+    isInView: onPage.includes(n.key),
     title: titleOf(n),
     to: dataPath(subjectOf(n)),
     notification: n
@@ -79,9 +84,10 @@ function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[
   const hasBoat = useHasBoatNotifications()
   const opens = useConnectionOpens()
   const location = useLocation()
+  const onPage = useOnPage()
   const isInView = location.pathname === '/notifications'
   const lists: ItemLists = {
-    boat: hasBoat ? inOrder(boat).map(fromBoat) : undefined,
+    boat: hasBoat ? inOrder(boat).map((n) => fromBoat(n, onPage)) : undefined,
     ...Object.fromEntries(Object.entries(forAdmins).map(([list, all]) => [list, announced(all, location)]))
   }
 
@@ -105,6 +111,10 @@ function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[
     )
   const staying = showing.filter((item) => item.stays)
   const leaving = showing.filter((item) => !item.stays)
+  // An app that fills the screen covers the toast.
+  useEffect(() => {
+    if (arrivals.alarms && document.fullscreenElement) document.exitFullscreen().catch(() => {})
+  }, [arrivals.alarms])
   return createPortal(
     <Stack>
       {/* Always there, since a dialog hides all but the live regions it finds when it opens. */}
@@ -118,7 +128,7 @@ function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[
             names={leaving.map(({ id, urgency }) => `${id} ${urgency}`).join('\n')}
             onLeave={() => closeAll(leaving)}
           >
-            <Toast items={leaving} onClose={() => closeAll(leaving)} />
+            <Toast items={leaving} onClose={() => closeAll(leaving)} onOpen={() => closeAll(leaving)} />
           </Leaving>
         )}
       </div>
@@ -143,9 +153,16 @@ function Stack({ children }: { children: ReactNode }) {
   )
 }
 
+interface ToastProps {
+  items: Item[]
+  onClose: () => void
+  /** Something it leads to was opened. */
+  onOpen?: () => void
+}
+
 /** The most urgent of them, and how many more there are. */
-function Toast({ items: [first, ...others], onClose }: { items: Item[]; onClose: () => void }) {
-  const { icon: Icon, notification, stays, title, line, to } = first!
+function Toast({ items: [first, ...others], onClose, onOpen }: ToastProps) {
+  const { icon: Icon, notification, stays, title, line, to, state } = first!
   return (
     <div
       role="group"
@@ -162,7 +179,8 @@ function Toast({ items: [first, ...others], onClose }: { items: Item[]; onClose:
         <div className="min-w-0 flex-1">
           <Link
             to={to}
-            onClick={onClose}
+            state={state}
+            onClick={onOpen}
             className="outline-none after:absolute after:inset-0 focus-visible:after:rounded-card focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
           >
             <span className="line-clamp-2 leading-snug font-medium">{title}</span>
@@ -173,7 +191,7 @@ function Toast({ items: [first, ...others], onClose }: { items: Item[]; onClose:
               // Taller than its words, to be easy to touch.
               <Link
                 to="/notifications"
-                onClick={onClose}
+                onClick={onOpen}
                 className="relative -my-3 flex-none rounded-full px-2 py-3 font-medium text-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 and {others.length} more

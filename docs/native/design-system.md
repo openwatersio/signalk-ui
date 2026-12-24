@@ -237,8 +237,8 @@ The five levels are the web's. Each platform already has its own idea of urgency
 
 | Level | iOS | Android |
 | --- | --- | --- |
-| **Listed** | `.passive`: in the list, no sound | A channel with low importance |
-| **Shown** | `.active`: a banner and a soft sound | Default importance |
+| **Listed** | Only in the app | Only in the app |
+| **Shown** | `.active`: a banner and a soft sound, or none when the sound is off or silenced | Default importance, silent when the sound is off or silenced |
 | **Asking** | `.timeSensitive`: gets through Focus | High importance: pops up |
 | **Sounding** | `.critical`: sounds through silent and Focus | An alarm channel that uses the alarm volume |
 | **Reaching out** | Critical, repeated | The same, repeated, over the lock screen where allowed |

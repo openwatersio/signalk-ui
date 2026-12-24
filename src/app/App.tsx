@@ -34,6 +34,8 @@ import { ConnectionPage, ConnectionsPage } from '@/pages/ConnectionsPage'
 import { DataPage } from '@/pages/DataPage'
 import { NewUserPage, UserPage, UsersPage } from '@/pages/UsersPage'
 import { UpdatesPage } from '@/pages/UpdatesPage'
+import { FailingAddons } from '@/addons/FailingAddons'
+import { Toasts } from '@/notifications/Toasts'
 import { connection } from '@/server/connection'
 import { ServerError } from '@/server/http'
 import { createQueryClient, queries, useIsAdmin, useLogin, useSignOut } from '@/server/queries'
@@ -53,69 +55,75 @@ client.getQueryCache().config.onError = ((error) => {
 // Addresses use # so they work from the server's static files, with no help from a plugin.
 const router = createHashRouter([
   {
-    element: <Shell />,
+    element: <Everywhere />,
     errorElement: <ErrorPage />,
     children: [
-      // An error on a page leaves the menu working.
-      { index: true, element: <HomePage />, errorElement: <ErrorPage /> },
-      { path: 'apps/:id', element: <AppPage />, errorElement: <ErrorPage /> },
-      { path: 'preferences', element: <PreferencesPage />, errorElement: <ErrorPage /> },
-      { path: 'notifications', element: <NotificationsPage />, errorElement: <ErrorPage /> },
       {
-        path: 'addons',
-        element: <AdminsOnly />,
+        element: <Shell />,
         errorElement: <ErrorPage />,
         children: [
-          { index: true, element: <AddonsPage /> },
-          { path: 'add', element: <AddPage /> },
-          { path: 'add/all', element: <AllPage /> },
-          { path: 'add/category/:index', element: <CategoryPage /> },
-          { path: 'updates', element: <UpdatesPage /> },
-          { path: ':id', element: <AddonPage /> },
-          { path: ':id/about', element: <AboutPage /> },
-          { path: ':id/versions', element: <VersionsPage /> },
-          { path: ':id/changes', element: <ChangesPage /> },
-          { path: ':id/checks', element: <ChecksPage /> },
-          { path: ':id/log', element: <LogPage /> }
+          // An error on a page leaves the menu working.
+          { index: true, element: <HomePage />, errorElement: <ErrorPage /> },
+          { path: 'apps/:id', element: <AppPage />, errorElement: <ErrorPage /> },
+          { path: 'preferences', element: <PreferencesPage />, errorElement: <ErrorPage /> },
+          { path: 'notifications', element: <NotificationsPage />, errorElement: <ErrorPage /> },
+          {
+            path: 'addons',
+            element: <AdminsOnly />,
+            errorElement: <ErrorPage />,
+            children: [
+              { index: true, element: <AddonsPage /> },
+              { path: 'add', element: <AddPage /> },
+              { path: 'add/all', element: <AllPage /> },
+              { path: 'add/category/:index', element: <CategoryPage /> },
+              { path: 'updates', element: <UpdatesPage /> },
+              { path: ':id', element: <AddonPage /> },
+              { path: ':id/about', element: <AboutPage /> },
+              { path: ':id/versions', element: <VersionsPage /> },
+              { path: ':id/changes', element: <ChangesPage /> },
+              { path: ':id/checks', element: <ChecksPage /> },
+              { path: ':id/log', element: <LogPage /> }
+            ]
+          },
+          // One route, so everything in Data is the same page and stays paused while someone moves around it.
+          { path: 'data/*', element: <DataPage />, errorElement: <ErrorPage /> },
+          {
+            path: 'settings',
+            element: <AdminsOnly />,
+            errorElement: <ErrorPage />,
+            children: [
+              { index: true, element: <SettingsPage /> },
+              { path: 'boat', element: <BoatPage /> },
+              { path: 'antennas', element: <AntennasPage /> },
+              { path: 'users', element: <UsersPage /> },
+              { path: 'users/new', element: <NewUserPage /> },
+              { path: 'users/:id', element: <UserPage /> },
+              { path: 'devices', element: <DevicesPage /> },
+              { path: 'devices/:id', element: <DevicePage /> },
+              { path: 'security', element: <SecurityPage /> },
+              { path: 'network', element: <NetworkPage /> },
+              { path: 'features', element: <FeaturesPage /> },
+              { path: 'server-log', element: <ServerLogPage /> },
+              { path: 'server-log/detail', element: <DebugPage /> },
+              { path: 'data-logs', element: <DataLogsPage /> },
+              { path: 'backups', element: <BackupsPage /> },
+              { path: 'priority', element: <PriorityPage /> },
+              { path: 'timeouts', element: <TimeoutsPage /> },
+              { path: 'connections', element: <ConnectionsPage /> },
+              { path: 'connections/new', element: <ConnectionPage /> },
+              { path: 'connections/:id', element: <ConnectionPage /> },
+              { path: 'connections/:id/devices/:device', element: <SourcePage /> },
+              { path: 'history', element: <HistoryPage /> },
+              { path: 'units', element: <UnitsSettingsPage /> },
+              { path: 'units/:id', element: <PresetPage /> }
+            ]
+          },
+          { path: '*', element: <Navigate to="/" replace /> }
         ]
       },
-      // One route, so everything in Data is the same page and stays paused while someone moves around it.
-      { path: 'data/*', element: <DataPage />, errorElement: <ErrorPage /> },
-      {
-        path: 'settings',
-        element: <AdminsOnly />,
-        errorElement: <ErrorPage />,
-        children: [
-          { index: true, element: <SettingsPage /> },
-          { path: 'boat', element: <BoatPage /> },
-          { path: 'antennas', element: <AntennasPage /> },
-          { path: 'users', element: <UsersPage /> },
-          { path: 'users/new', element: <NewUserPage /> },
-          { path: 'users/:id', element: <UserPage /> },
-          { path: 'devices', element: <DevicesPage /> },
-          { path: 'devices/:id', element: <DevicePage /> },
-          { path: 'security', element: <SecurityPage /> },
-          { path: 'network', element: <NetworkPage /> },
-          { path: 'features', element: <FeaturesPage /> },
-          { path: 'server-log', element: <ServerLogPage /> },
-          { path: 'server-log/detail', element: <DebugPage /> },
-          { path: 'data-logs', element: <DataLogsPage /> },
-          { path: 'backups', element: <BackupsPage /> },
-          { path: 'priority', element: <PriorityPage /> },
-          { path: 'timeouts', element: <TimeoutsPage /> },
-          { path: 'connections', element: <ConnectionsPage /> },
-          { path: 'connections/new', element: <ConnectionPage /> },
-          { path: 'connections/:id', element: <ConnectionPage /> },
-          { path: 'connections/:id/devices/:device', element: <SourcePage /> },
-          { path: 'history', element: <HistoryPage /> },
-          { path: 'units', element: <UnitsSettingsPage /> },
-          { path: 'units/:id', element: <PresetPage /> }
-        ]
-      },
-      { path: '*', element: <Navigate to="/" replace /> }
+      { path: 'sign-in', element: <SignInPage /> }
     ]
-  },
-  { path: 'sign-in', element: <SignInPage /> }
+  }
 ])
 
 export function App() {
@@ -159,6 +167,16 @@ function Session() {
         <RouterProvider router={router} />
       </RestartProvider>
     </>
+  )
+}
+
+/** What stands over every page. Signing in is one too, for someone who can already see the boat's alarms. */
+function Everywhere() {
+  return (
+    <FailingAddons>
+      <Outlet />
+      <Toasts />
+    </FailingAddons>
   )
 }
 

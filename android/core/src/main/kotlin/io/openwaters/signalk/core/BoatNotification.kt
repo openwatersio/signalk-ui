@@ -2,8 +2,6 @@ package io.openwaters.signalk.core
 
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
-import java.time.OffsetDateTime
-import java.time.format.DateTimeParseException
 
 /** The levels that need someone, from least to most urgent, as Signal K names them. */
 enum class UrgentLevel { ALERT, WARN, ALARM, EMERGENCY }
@@ -41,30 +39,54 @@ data class BoatNotification(
             return (if (parts.size > 1 && parts.last() == id) parts.dropLast(1) else parts).joinToString(".")
         }
 
-    /** What it's about, in words: "Depth › Below transducer", or "Man overboard". */
-    val subjectName: String
-        get() = KNOWN[subject] ?: subject.split('.').let { if (it.size > 1) it.drop(1) else it }
-            .joinToString(" › ", transform = ::pathName)
+    /** What it's about, in words: "Depth below transducer", or "Man overboard". */
+    val subjectName get() = KNOWN[subject] ?: spokenName(subject)
 
-    /** The headline: its message, or what it's about when it came without one. */
-    val title: String
-        get() = when {
-            // The server's own message for a limit starts with the value's path when the value has no name.
-            message.startsWith("$subject ") -> subjectName + message.drop(subject.length)
-            else -> message.ifEmpty { subjectName }
-        }
+    /** Whether it's about something with a name of its own, which no metadata adds to. */
+    val isKnown get() = subject in KNOWN
 
-    internal val raised: Long
-        get() = try {
-            OffsetDateTime.parse(createdAt ?: timestamp.orEmpty()).toInstant().toEpochMilli()
-        } catch (_: DateTimeParseException) {
-            0
-        } catch (_: ArithmeticException) { // A year too far away for milliseconds.
-            0
+    /** Whether the server raised it because a value passed a limit. */
+    val isFromLimit get() = source == "self.notificationhandler"
+
+    /** Whether an alert can wait a moment for what is known about the value, since it says more then. An emergency never does. */
+    val waitsForWords get() = level != UrgentLevel.EMERGENCY && !isKnown && (isFromLimit || message.isEmpty())
+
+    /** What it's about, by the name stored for the value when there is one. */
+    fun subjectName(about: Meta?) = about?.displayName?.takeUnless { isKnown } ?: subjectName
+
+    /** The headline for someone who sees the value as its metadata says: the limit it passed, its message, or what it's about. */
+    fun title(about: Meta?) = about?.let(::limitSentence) ?: message.ifEmpty { subjectName(about) }
+
+    /** Our own sentence for a limit, in the units the person sees. Nothing when the message isn't certainly the server's. */
+    private fun limitSentence(about: Meta): String? {
+        if (!isFromLimit) return null
+        val limits = about.fields["zones"].array.filter { it["state"].string == level.name.lowercase() }
+        if (limits.any { it["message"].string?.trim() == message }) return null
+        for (limit in limits.filter { it["message"].string.isNullOrEmpty() }) {
+            // The server takes an end stored as null for zero, so only one left out is open, and its sentence is kept.
+            if (listOf(limit["lower"], limit["upper"]).any { it != null && it.number == null }) continue
+            val lower = limit["lower"].number
+            val upper = limit["upper"].number
+            fun sentence(name: String, words: (Double) -> String) = when {
+                lower == null -> if (upper == null) name else "$name at or below ${words(upper)}"
+                upper == null -> "$name at or above ${words(lower)}"
+                lower == upper -> "$name at ${words(lower)}"
+                else -> "$name between ${words(lower)} and ${words(upper)}"
+            }
+            if (sentence(about.displayName ?: subject, ::plain).trim() == message) {
+                return sentence(about.displayName.orEmpty().trim().ifEmpty { spokenName(subject) }) { BoatData.limitText(it, about, subject) }
+            }
         }
+        return null
+    }
+
+    /** The headline without anything known about the value: its message, or what it's about when it came without one. */
+    val title get() = title(null)
+
+    internal val raised get() = timeOf(createdAt ?: timestamp) ?: 0
 
     /** Whether it was raised apart from another at the same place. Most keep one id for good and carry no time, and don't show it. */
-    internal fun isAnother(last: BoatNotification) = areDifferent(id, last.id) || areDifferent(createdAt, last.createdAt)
+    fun isAnother(last: BoatNotification) = areDifferent(id, last.id) || areDifferent(createdAt, last.createdAt)
 
     private fun areDifferent(a: String?, b: String?) = a != null && b != null && a != b
 

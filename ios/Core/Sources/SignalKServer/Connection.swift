@@ -90,7 +90,7 @@ public final class Connection: Sendable {
 
     /// The live connection. The caller resumes and closes it.
     func stream() throws -> URLSessionWebSocketTask {
-        var request = try request("/signalk/v1/stream?subscribe=none&sendMeta=all")
+        var request = try request("/signalk/v1/stream?subscribe=none&sendMeta=all&displayUnitsOverride=true")
         request.url = request.url.flatMap { URL(string: "ws" + $0.absoluteString.dropFirst(4)) }
         let socket = session.webSocketTask(with: request)
         // A boat with many sources sends its first update in one message.

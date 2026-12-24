@@ -53,13 +53,13 @@ fun ValuePage(session: Session, path: String, item: Item?, onBack: (() -> Unit)?
     val state by session.state.collectAsStateWithLifecycle()
     val now by rememberNow()
     val notifications = state.notifications.ordered.filter { it.subject == path }
-    val title = item?.name ?: notifications.firstOrNull()?.subjectName ?: BoatData.levelName(path)
+    val title = item?.name ?: notifications.firstOrNull()?.let(state::subjectNameOf) ?: BoatData.levelName(path)
     if (item == null && notifications.isEmpty()) return Page({ Text(title) }, onBack) {
         Message("Nothing is reporting this", "It may have stopped, or never started.", Modifier.padding(it))
     }
     ListPage(title, onBack) {
         if (item != null) item { Reading(item, now) }
-        about(notifications) { now }
+        about(notifications, state::titleOf) { now }
         if (item == null) return@ListPage
         val sources = item.values.entries.sortedWith(compareBy({ it.key != item.source }, { it.key }))
         group(
@@ -87,10 +87,10 @@ private fun Reading(item: Item, now: Long) = Column(Modifier.fillMaxWidth().padd
 }
 
 /** What is wrong with the thing a page is about. */
-fun LazyListScope.about(notifications: List<BoatNotification>, now: () -> Long) =
+fun LazyListScope.about(notifications: List<BoatNotification>, titleOf: (BoatNotification) -> String, now: () -> Long) =
     group(notifications, key = { it.key }) { notification, index ->
         Row(
-            notification.title, index, notifications.size, leading = { LevelIcon(notification.level, notification.isAcknowledged) },
+            titleOf(notification), index, notifications.size, leading = { LevelIcon(notification.level, notification.isAcknowledged) },
             line = { Text(notification.standing(now())) },
         )
     }

@@ -42,7 +42,7 @@ import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.seconds
 
 /** An alarm that nobody has acknowledged, and the boat it's on. */
-private class Standing(val session: Session, val boat: String, val notification: BoatNotification)
+private class Standing(val session: Session, val boat: String, val title: String, val notification: BoatNotification)
 
 /**
  * What stands above every page: an alarm the main menu can't show, and a connection that is gone.
@@ -59,7 +59,7 @@ fun Notices(servers: Servers, open: Session, isFullScreen: Boolean, onAlarm: (Se
         // The open boat's count is on the main menu, which a web app covers.
         if (session == open && !isFullScreen || session != open && saved.isDemo) return@flatMap emptyList()
         state.notifications.ordered.filter { !it.isAcknowledged && it.level >= UrgentLevel.ALARM && !state.notifications.isClosed(it) }
-            .map { Standing(session, saved.name, it) }
+            .map { Standing(session, saved.name, state.titleOf(it), it) }
     }.sortedByDescending { it.notification.level }
     // A web app keeps its own connection, and says so itself.
     val isLost = isLost(open) && !isFullScreen
@@ -71,7 +71,7 @@ fun Notices(servers: Servers, open: Session, isFullScreen: Boolean, onAlarm: (Se
             alarms.firstOrNull()?.let { alarm ->
                 val level = alarm.notification.level
                 Notice(
-                    "${alarm.boat}: ${alarm.notification.title}", scheme.error, scheme.onError, more = alarms.size - 1,
+                    "${alarm.boat}: ${alarm.title}", scheme.error, scheme.onError, more = alarms.size - 1,
                     onClick = { onAlarm(alarm.session) },
                     // One at a time, so an alarm that hasn't been read isn't closed with the one that has.
                     onClose = { alarm.session.close(alarm.notification) },

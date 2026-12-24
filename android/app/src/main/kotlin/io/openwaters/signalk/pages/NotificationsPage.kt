@@ -32,7 +32,7 @@ fun NotificationsPage(session: Session, onOpen: (String) -> Unit) {
     ListPage("Notifications") {
         group(notifications, key = { it.key }) { notification, index ->
             Row(
-                notification.title, index, notifications.size, { onOpen(notification.subject) },
+                state.titleOf(notification), index, notifications.size, { onOpen(notification.subject) },
                 leading = { LevelIcon(notification.level, notification.isAcknowledged) }, line = { Text(notification.standing(now)) },
             )
         }

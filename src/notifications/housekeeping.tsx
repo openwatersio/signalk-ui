@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, CircleArrowUp, History, Puzzle, X, type LucideIcon } from 'lucide-react'
 import { useFailingAddons } from '@/addons/FailingAddons'
 import { SERVER_PACKAGE, type Addon, type Problem } from '@/addons/model'
 import { addressOf, listNames } from '@/addons/AddonList'
 import { useAddons } from '@/addons/useAddons'
-import { useHistoryProviders } from '@/addons/useHistoryProviders'
+import { useCanChooseHistory, useHistoryProviders } from '@/addons/useHistoryProviders'
 import { useUpdates } from '@/addons/useUpdates'
 import { Row } from '@/components/Card'
 import { Button } from '@/components/ui/button'
@@ -19,10 +19,14 @@ export interface Announcement {
   title: string
   line?: string
   to: string
+  /** Goes along to that page, out of its address. */
+  state?: object
   /** Other pages that say the same. */
   alsoOn?: string[]
   /** It isn't news here, such as something that was there before this page opened. */
   isQuiet?: boolean
+  /** Someone is waiting on an answer, so it doesn't leave by itself. */
+  stays?: boolean
   /** Happening again is news, however soon. */
   isNewsAgain?: boolean
 }
@@ -132,6 +136,41 @@ export function useHousekeeping(): Housekeeping[] {
     })
   }
   return items
+}
+
+interface Checks {
+  /** Signal K hasn't said yet what there is. */
+  isPending: boolean
+  failed?: { why: string; retry: () => void }
+  /** Add-ons that report an error, which is listed once it has lasted. */
+  waiting: Addon[]
+}
+
+/** What is still in the way of saying that `useHousekeeping` has everything. Being without the internet isn't. */
+export function useHousekeepingChecks(): Checks {
+  const client = useQueryClient()
+  const { catalog, isPending, error } = useAddons()
+  const { addons, waiting } = useFailingAddons()
+  const version = useQuery(queries.version)
+  const saysHistory = useCanChooseHistory() && !!version.data
+  const history = useHistoryProviders()
+  const retry = () =>
+    [queries.plugins, queries.webapps, queries.store].forEach(
+      ({ queryKey }) => void client.refetchQueries({ queryKey, exact: true })
+    )
+  const problem = error ?? catalog.error
+  return {
+    isPending:
+      isPending ||
+      catalog.isPending ||
+      !addons ||
+      !waiting ||
+      version.isPending ||
+      // Servers that don't say which add-ons keep history are never heard from.
+      (saysHistory && !history.isKnown),
+    failed: problem ? { why: problem.message, retry } : undefined,
+    waiting: waiting ?? []
+  }
 }
 
 /** What toasts say about all of it, by kind. A kind is undefined until Signal K has said what there is of it. */

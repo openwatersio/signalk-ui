@@ -6,7 +6,7 @@ extension Session {
     var status: String {
         // It connects only while it's open, and its alarms are nobody's to answer.
         if server.isDemo, state == .open || state == .connecting { return server.addresses.first.flatMap { URL(string: $0)?.host() } ?? "" }
-        if let urgent, state == .open { return urgent.title }
+        if let urgent, state == .open { return title(of: urgent) }
         return switch state {
         case .open: "Connected"
         case .connecting: "Connecting…"

@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query'
+import { QueryClient, QueryObserver } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SELF } from '@/data/vessels'
 import { needsRestartFor, sawUptime, wentAway } from '@/app/waiting'
@@ -212,6 +212,14 @@ it('has the notifications the boat already had once the server answers what came
   socket.receive({ requestId: sent[at]!.requestId, statusCode: 404 })
   expect(connection.hasNotifications).toBe(true)
   expect(connection.notifications.map((n) => n.path)).toEqual(['notifications.a'])
+
+  // A new connection starts the list over, and is up to date once it has answered too.
+  expect(connection.isUpToDate).toBe(true)
+  socket.onopen!()
+  expect(connection.notifications).toEqual([])
+  expect(connection.isUpToDate).toBe(false)
+  socket.receive({ requestId: sent[at]!.requestId, statusCode: 404 })
+  expect(connection.isUpToDate).toBe(true)
 })
 
 describe('with live data turned off', () => {
@@ -395,10 +403,25 @@ describe('with live data turned off', () => {
   })
 })
 
-it('asks again for a name a notification shows when the metadata it came from changes', () => {
+it('doesn’t keep metadata that was on its way when it changed', async () => {
   const path = 'environment.depth.belowTransducer'
-  const { queryKey } = queries.valueName(path)
-  client.setQueryData(queryKey, 'Keel depth')
+  const answers: ((meta: object) => void)[] = []
+  const query = { ...queries.valueMeta(path), queryFn: () => new Promise<object>((resolve) => answers.push(resolve)) }
+  const stop = new QueryObserver(client, query as never).subscribe(() => {})
+  socket.receive({ context: OWN, updates: [{ meta: [{ path, value: { units: 'm' } }] }] })
+  await vi.advanceTimersByTimeAsync(1)
+  expect(answers).toHaveLength(2)
+  answers[1]!({ units: 'm' })
+  answers[0]!({ units: 'ft' })
+  await vi.advanceTimersByTimeAsync(1)
+  expect(client.getQueryData(queries.valueMeta(path).queryKey)).toEqual({ units: 'm' })
+  stop()
+})
+
+it('asks again for the metadata a notification’s headline came from when it changes', () => {
+  const path = 'environment.depth.belowTransducer'
+  const { queryKey } = queries.valueMeta(path)
+  client.setQueryData(queryKey, { displayName: 'Keel depth' })
   const change = (context: string) =>
     socket.receive({ context, updates: [{ $source: 'defaults', meta: [{ path, value: { units: 'm' } }] }] })
   change(OTHER)

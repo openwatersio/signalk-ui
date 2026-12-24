@@ -81,7 +81,7 @@ struct AlarmLine: View {
     @Environment(Servers.self) private var servers
 
     var body: some View {
-        let text = "\(alarm.session.server.name): \(alarm.notification.title)"
+        let text = "\(alarm.session.server.name): \(alarm.session.title(of: alarm.notification))"
         HStack(spacing: 0) {
             Button { servers.open(alarm.session, at: .notifications) } label: {
                 StatusLine(text: text, more: more, systemImage: alarm.notification.level.systemImage, color: .red)

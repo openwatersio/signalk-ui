@@ -2,6 +2,7 @@ package io.openwaters.signalk.server
 
 import io.openwaters.signalk.core.BoatData
 import io.openwaters.signalk.core.Delta
+import io.openwaters.signalk.core.DisplayUnits
 import io.openwaters.signalk.core.Meta
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -21,15 +22,34 @@ internal class Feed {
     private val waiting = mutableListOf<Delta.Update>()
     val hasWaiting get() = waiting.isNotEmpty()
 
+    /** How often each path's metadata has changed, so an answer that was overtaken can be told. */
+    private val changes = mutableMapOf<String, Int>()
+    private var partUnits = emptyMap<String, DisplayUnits>()
+
     /** What has come while the tree is being read, which can be older than it. */
     private var since: MutableList<Delta.Update>? = null
 
     /** A new connection is sent each path's metadata again. */
     fun forgetMeta() = meta.clear()
 
+    fun metaChanges(path: String) = changes[path] ?: 0
+
     fun keepMeta(delta: Delta) {
-        for (update in delta.updates) for ((path, fields) in update.meta)
-            meta[path] = Meta(JsonObject(meta[path]?.fields.orEmpty() + fields))
+        for (update in delta.updates) for ((path, fields) in update.meta) {
+            val all = (meta[path] ?: Meta(JsonObject(emptyMap()))).updated(fields, update.source)
+            if (meta.put(path, all) != all) changes.merge(path, 1, Int::plus)
+        }
+    }
+
+    /** Takes all the server has for a path, in place of what was here. */
+    fun setMeta(path: String, all: Meta) {
+        if (meta.put(path, all) != all) changes.merge(path, 1, Int::plus)
+        data = data.withMeta(path, all)
+    }
+
+    fun prefer(units: Map<String, DisplayUnits>) {
+        partUnits = units
+        data = data.prefer(units)
     }
 
     fun add(delta: Delta) {
@@ -57,12 +77,12 @@ internal class Feed {
 
     /** Starts over from the server's whole tree, then makes the changes that came meanwhile again. */
     fun load(tree: JsonElement, now: Long) {
-        // The tree's own display units can be those of whoever asked the server first.
+        // The tree's own display units can be those of whoever asked the server first. An update with no source would replace the rest.
         val units = meta.mapNotNull { (path, meta) -> meta.fields["displayUnits"]?.let { units ->
             path to JsonObject(mapOf("displayUnits" to units))
         } }
-        val updates = listOf(Delta.Update("", null, emptyList(), units)) + since.orEmpty()
-        data = BoatData.from(tree).apply(Delta(null, updates), now, meta = meta)
+        val updates = listOf(Delta.Update("stream", null, emptyList(), units)) + since.orEmpty()
+        data = BoatData.from(tree).prefer(partUnits).apply(Delta(null, updates), now, meta = meta)
         waiting.clear()
         since = null
     }

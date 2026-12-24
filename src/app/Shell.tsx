@@ -6,8 +6,6 @@ import { useIsAdmin } from '@/server/queries'
 import { Spinner } from '@/components/Message'
 import { usePublishedHeight } from '@/components/usePublishedHeight'
 import { BackgroundProvider, photoFailed, useBackground } from '@/home/backgrounds'
-import { FailingAddons } from '@/addons/FailingAddons'
-import { Toasts } from '@/notifications/Toasts'
 import { AccountMenu } from './AccountMenu'
 import { Logo } from './Logo'
 import { menuIcon, menuItem, NAVIGATION, SETTINGS } from './navigation'
@@ -22,15 +20,6 @@ import { mix, parse, scrimFor, shade, toHex, topOf, type Rgb, type Top } from '.
  * at its foot, so they are there whatever the page is.
  */
 export function Shell() {
-  return (
-    <FailingAddons>
-      <Frame />
-      <Toasts />
-    </FailingAddons>
-  )
-}
-
-function Frame() {
   const main = useScrollMemory()
   const { pathname } = useLocation()
   const isAdmin = useIsAdmin()
