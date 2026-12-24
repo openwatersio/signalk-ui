@@ -2,14 +2,12 @@
 // To add one, add a line to SCREENS, or a test of its own when the screen needs setting up first.
 import { devices, expect, test, type Page } from '../test/server'
 import { report } from '../test/report'
+import { LOOKS } from './looks'
 
 const DIR = 'docs/screenshots'
 const TABLET = { viewport: { width: 1100, height: 760 }, deviceScaleFactor: 2 }
 const { defaultBrowserType: _, ...pixel } = devices['Pixel 7']
 const PHONE = { ...pixel, viewport: { width: 390, height: 760 } }
-
-/** A boat sailing by day, so every run starts from the same colors. */
-const DAY = { 'environment.displayMode': null, 'environment.mode': 'day', 'navigation.state': 'sailing' }
 
 /** The heading a screen shows once its data is in. The page has another one before then. */
 const READY: Record<string, string> = { data: 'Alarm limits', 'alarm-limit': 'New alarm limit' }
@@ -53,13 +51,13 @@ test.use({ ...TABLET, colorScheme: 'light' })
 
 test.beforeEach(async ({ page }) => {
   await page.goto('./')
-  await report(page, DAY)
+  await report(page, LOOKS.light)
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
 })
 
 // Leaves the server as it was found, saying nothing about the light or whether the boat is moving.
 test.afterEach(async ({ page }) => {
-  await report(page, { ...DAY, 'environment.mode': null, 'navigation.state': null })
+  await report(page, { ...LOOKS.light, 'environment.mode': null, 'navigation.state': null })
 })
 
 for (const [name, address] of Object.entries(SCREENS))
@@ -96,15 +94,10 @@ test('notifications', async ({ page }) => {
 })
 
 test('the colors the boat chooses', async ({ page }) => {
-  const looks = {
-    light: DAY,
-    dark: { 'environment.mode': 'night', 'navigation.state': 'anchored' },
-    night: { 'environment.mode': 'night', 'navigation.state': 'sailing' }
-  }
   await page.setViewportSize({ width: 900, height: 560 })
   await page.goto('#/preferences')
   await expect(page.getByRole('radio', { name: /^Automatic/ }).first()).toBeVisible()
-  for (const [look, values] of Object.entries(looks)) {
+  for (const [look, values] of Object.entries(LOOKS)) {
     await report(page, values)
     await expect(page.locator('html')).toHaveAttribute('data-theme', look)
     await shoot(page, `appearance-${look}`)

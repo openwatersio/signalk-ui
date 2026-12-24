@@ -98,6 +98,7 @@ A pull request that notably changes what people see or touch includes screenshot
 - Show dark or night mode when the change touches color.
 - Put a before and an after side by side when the change alters something that already exists.
 - Use a short recording in place of a screenshot for motion, dragging or a sequence of steps.
+- `npm run screens -- '#/data' '#/settings'` takes pictures of the screens you name at phone, tablet and wide widths, and puts them side by side on a sheet in `screens/`. [scripts/screens.mjs](scripts/screens.mjs) says how to choose the colors, and how to take a state that needs some steps first. Give the sets from before and after a change a folder each, with `--out`.
 - Take them from the branch as it stands, and replace them when later commits change what they show.
 
 Changes nobody would notice by looking, such as a refactor, a test or a one-pixel fix, don't need one. When unsure, include one.

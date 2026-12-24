@@ -15,5 +15,6 @@
     "types": ["vite/client", "node"],
     "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["src", "test", "vite.config.ts", "playwright.config.ts"]
+  "include": ["src", "test", "scripts", "vite.config.ts", "playwright*.ts"],
+  "exclude": ["node_modules", "**/*.screens.ts"]
 }
