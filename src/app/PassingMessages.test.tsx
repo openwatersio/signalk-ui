@@ -60,3 +60,15 @@ it('can be closed', async () => {
   await wait(100)
   expect(says()).toBe('')
 })
+
+it('can be closed while something is going on, and still says how it turned out', async () => {
+  let finish = () => {}
+  await say(() =>
+    toast.promise(new Promise<void>((resolve) => (finish = resolve)), { loading: 'Checking…', success: 'Checked' })
+  )
+  await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(screen.getByRole('button', { name: 'Close' }))
+  await wait(100)
+  expect(says()).toBe('')
+  await say(() => finish())
+  expect(says()).toBe('Checked')
+})

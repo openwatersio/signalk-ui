@@ -38,7 +38,7 @@ export function PassingMessages() {
     >
       {first &&
         (first.type === 'loading' ? (
-          <Passing message={first} more={more} />
+          <Passing message={first} more={more} onClose={leave} />
         ) : (
           <Leaving key={first.id} names={wordsOf(first)} ms={LEAVES_MS} onLeave={leave}>
             <Passing message={first} more={more} onClose={leave} />
@@ -49,7 +49,7 @@ export function PassingMessages() {
   )
 }
 
-function Passing({ message, more, onClose }: { message: Message; more: number; onClose?: () => void }) {
+function Passing({ message, more, onClose }: { message: Message; more: number; onClose: () => void }) {
   const { type, title, description } = message
   return (
     <div
@@ -67,11 +67,9 @@ function Passing({ message, more, onClose }: { message: Message; more: number; o
           )}
           {more > 0 && <p className="text-sm leading-snug font-medium text-muted-foreground">and {more} more</p>}
         </div>
-        {onClose && (
-          <Button variant="ghost" size="icon" aria-label="Close" className="relative -m-2.5" onClick={onClose}>
-            <X className="size-5" />
-          </Button>
-        )}
+        <Button variant="ghost" size="icon" aria-label="Close" className="relative -m-2.5" onClick={onClose}>
+          <X className="size-5" />
+        </Button>
       </div>
     </div>
   )
