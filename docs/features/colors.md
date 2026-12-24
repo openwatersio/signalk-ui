@@ -11,7 +11,7 @@ The UI has light, dark and night colors, and chooses between them by itself. The
 | Night, and not underway, or it doesn't say | Dark |
 | Neither day nor night | The device's own light or dark preference |
 
-Day or night comes from `environment.displayMode`, which a chartplotter's own display mode sets, and then from `environment.mode`. Whether the boat is underway comes from `navigation.state`: anything but anchored, moored, aground or not under way counts.
+Day or night comes from `environment.displayMode`, which a chartplotter's own display mode sets, and then from `environment.mode`. Whether the boat is underway comes from `navigation.state`: anything but anchored, moored, aground or not under way counts. Values that the AIS standard reserves or leaves undefined say nothing about the boat.
 
 ## Choosing for yourself
 
