@@ -1,6 +1,5 @@
-import { withUnit } from '@/data/units'
 import type { Size } from '@/home/model'
-import type { SlotData, State } from './slots'
+import { saidOf, type SlotData, type State } from './slots'
 
 /**
  * A widget's body, as data: a tree of parts from a closed list, which each renderer draws its own way. See "A tree
@@ -81,7 +80,7 @@ export function resolve(field: unknown, scope: Scope): string | number | boolean
     return to[0] + share * (to[1] - to[0])
   }
   if (field.raw === true) return value
-  return value === undefined ? slot.text : withUnit(slot.text, slot.unit)
+  return value === undefined ? slot.text : saidOf(slot)
 }
 
 /** A field as words, for the parts that show them. */

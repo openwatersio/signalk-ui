@@ -87,9 +87,9 @@ describe('slotData', () => {
     }
 
     it('has its side apart from its number', () => {
-      expect(read(-0.0873)).toMatchObject({ value: -0.0873, text: '5°', unit: 'port' })
-      expect(read(0.0873)).toMatchObject({ text: '5°', unit: 'starboard' })
-      expect(read(0)).toMatchObject({ text: '0°', unit: undefined })
+      expect(read(-0.0873)).toMatchObject({ value: -0.0873, text: '5°', side: 'port', unit: undefined })
+      expect(read(0.0873)).toMatchObject({ text: '5°', side: 'starboard' })
+      expect(read(0)).toMatchObject({ text: '0°', side: null })
     })
 
     it('is sized for the longest it reads, whatever it reads now', () => {
@@ -98,21 +98,30 @@ describe('slotData', () => {
         expect(read(value, { decimals: 1 }).widest).toBe('180.0°')
       }
     })
+  })
 
-    it('points a dial to the side its text says', () => {
-      const wind = item('environment.wind.angleApparent', 6.1087, { units: 'rad' })
-      const dial = (lower: number, upper: number) =>
-        slotData({ path: wind.path, scale: { lower, upper } }, contextOf(wind))
-      expect(dial(-Math.PI, Math.PI)).toMatchObject({ text: '10°', unit: 'port' })
-      expect(dial(-Math.PI, Math.PI).value).toBeCloseTo(-0.1745, 3)
-      // All the way around, the needle is where the device put it, and the ends don't both read 0°.
-      const around = dial(0, 6.2832)
-      expect(around).toMatchObject({ value: 6.1087, text: '10°', unit: 'port' })
-      expect([0, 6.2832].map(around.shown)).toEqual(['0', '6.28'])
+  describe('an angle’s dial', () => {
+    const dial = (path: string, value: number, choice = {}) => {
+      const angle = item(path, value, { units: 'rad' })
+      return slotData({ path, ...choice }, contextOf(angle))
+    }
+
+    it('is a full turn, with the value in it however the device counts', () => {
+      const wind = dial('environment.wind.angleApparent', 6.1087)
+      expect(wind).toMatchObject({ scale: { lower: -Math.PI, upper: Math.PI }, zero: 'top', side: 'port' })
+      expect(wind.value).toBeCloseTo(-0.1745, 3)
+      const heading = dial('navigation.headingTrue', 4)
+      expect(heading).toMatchObject({ value: 4, zero: 'top' })
+      expect(heading.side).toBeUndefined()
     })
 
-    it('has the side on the ends of a scale too', () => {
-      expect([-1.0472, 0, 1.0472].map(read(0).shown)).toEqual(['60° P', '0°', '60° S'])
+    it('has a rudder’s zero at the bottom, until someone moves it', () => {
+      expect(dial('steering.rudderAngle', 0.1)).toMatchObject({ zero: 'bottom' })
+      expect(dial('steering.rudderAngle', 0.1, { zero: 'top' })).toMatchObject({ zero: 'top' })
+    })
+
+    it('isn’t what any other value has', () => {
+      expect(slotData({ path: speed.path }, contextOf(speed)).zero).toBeUndefined()
     })
   })
 

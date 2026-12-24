@@ -29,7 +29,6 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import {
   ago,
-  formatValue,
   groupName,
   groupOf,
   heardAt,
@@ -43,6 +42,7 @@ import {
   type Item
 } from '@/data/model'
 import { formatNumber } from '@/data/units'
+import { Reading } from '@/components/Reading'
 import { LEVEL_NAMES, type Level } from '@/data/meta'
 import { connectionOf, deviceOf, fromSource } from '@/data/sources'
 import { usePausableData } from '@/data/pause'
@@ -558,7 +558,7 @@ function Values({ items, name, open, to, line, notifications }: ValuesProps) {
             <>
               <Notified notification={about(notifications, item.path)} />
               <span className="max-w-[45cqw] truncate text-base text-foreground tabular-nums">
-                {formatValue(item.value, item.meta, item.path)}
+                <Reading value={item.value} meta={item.meta} path={item.path} />
               </span>
             </>
           }
@@ -637,7 +637,7 @@ function ItemDetail({
           {named ? itemName(item) : groupName(groupOf(item.path))}
         </p>
         <p className="mt-1 text-4xl font-semibold tracking-tight break-words tabular-nums">
-          {formatValue(item.value, item.meta, item.path)}
+          <Reading value={item.value} meta={item.meta} path={item.path} />
         </p>
         {item.timedOut && <p className="mt-1 text-destructive">{timeoutText(item, now)}</p>}
         {item.meta?.description && <p className="mt-3 text-muted-foreground">{item.meta.description}</p>}
@@ -698,7 +698,7 @@ function ItemDetail({
                 }
                 end={
                   <span className="text-base text-foreground tabular-nums">
-                    {formatValue(reading.value, item.meta, item.path)}
+                    <Reading value={reading.value} meta={item.meta} path={item.path} />
                   </span>
                 }
               />

@@ -1,10 +1,9 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { cn } from 'cn'
-import { withUnit } from '@/data/units'
 import type { Size, WidgetItem } from '@/home/model'
 import { hasUnknownPart, isOff, PartView } from './Body'
 import { typeOf } from './catalog'
-import { optionsOf, readWidget, sizeOf, type Context } from './slots'
+import { optionsOf, readWidget, saidOf, sizeOf, type Context } from './slots'
 import { partFor } from './tree'
 
 /** What a widget says in words, for a screen reader and for the menus that name it, and the value a touch opens. */
@@ -15,7 +14,7 @@ export function describe(item: WidgetItem, context: Context) {
   if (!type) return { name, text: 'Unknown widget' }
   if (!reading.isSet) return { name, text: 'Not set up' }
   const values = Object.entries(reading.slots).flatMap(([slot, data]) =>
-    reading.absent.has(slot) || data.value === undefined ? [] : [withUnit(data.text, data.unit)]
+    reading.absent.has(slot) || data.value === undefined ? [] : [saidOf(data)]
   )
   const said = values.length ? values.join(', ') : reading.isStale ? 'Not heard lately' : 'No value'
   return {

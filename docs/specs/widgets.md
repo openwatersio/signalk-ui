@@ -42,13 +42,13 @@ Home's layout is a list of pages, each a list of items. An app is `{ "type": "ap
 | `widget` | The type's id. See [Type ids](#type-ids) |
 | `size` | One of the type's sizes. Left out, the type's default |
 | `root` | A path every slot's path is under, for a widget about one device: `electrical.batteries.house` |
-| `paths` | The slots the person filled, by slot name. Each is `{ path, source?, unit?, scale?, ignoreZones? }` |
+| `paths` | The slots the person filled, by slot name. Each is `{ path, source?, unit?, scale?, zero?, ignoreZones? }` |
 | `options` | Only the options the person changed |
 
 - **Only choices are saved.** Defaults stay with the type, so a better default reaches every widget that never changed it.
 - **Paths are relative to the boat itself.** `navigation.speedOverGround`, with no `self.` or `vessels.self.` in front. A field inside an object value is named with a JSON Pointer after a `#`: `navigation.attitude#/roll`.
 - **`source`** is left out to follow the server's priorities, or names one `$source`.
-- **`unit`, `scale` and `ignoreZones`** are the person's changes to one slot, each left out to follow the path's metadata. `unit` is one of the server's unit names for the slot's category. `scale` is `{ lower, upper }` in SI. `ignoreZones` is `true` to draw the slot without its alarm bands.
+- **`unit`, `scale`, `zero` and `ignoreZones`** are the person's changes to one slot, each left out to follow the path's metadata. `unit` is one of the server's unit names for the slot's category. `scale` is `{ lower, upper }` in SI. `zero` is where an angle's gauge has its zero. See [Angles](#angles). `ignoreZones` is `true` to draw the slot without its alarm bands.
 - **An instance whose type is missing** keeps everything it has and shows a placeholder naming the type. Nothing is dropped on save.
 
 ## A type
@@ -128,13 +128,13 @@ For each slot the host hands the body:
 
 - `value`, in SI, and `text`, formatted in the person's display unit with its symbol
 - `name`, from the options, else the path's `displayName`, else a name made from the path
-- `scale`, from the options, else the path's `displayScale`, else 0 to 1 for a ratio. Zones don't give one
+- `scale`, from the options, else the path's `displayScale`, else 0 to 1 for a ratio, 35° either way for a rudder and a full turn for any other angle. Zones don't give one
 - `zones` and the `state` the value is in now, from the path's `zones` and its notifications
 - `at`, when it was last heard, and `stale`, which the server decides from the path's `timeout`
 
 Units follow the server's display units, which each person chooses in Preferences. A widget can override the unit for one slot.
 
-An angle measured from the bow or the centerline has the side it is on in place of its unit, such as `port` for `5°`. The `value` and `gauge` parts always show the side, even with `unit` of `none`, and shorten it to P or S where the word doesn't fit. `value` keeps its sign, for a body that draws from it, and is within half a turn either way unless the slot's scale goes further.
+An angle to one side of the boat, such as a wind or rudder angle, also has its `side`. Its `text` has no sign, and the `value` and `gauge` parts point to the side with a chevron beside the number. Negative is to port, as in Signal K. An angle has a side when Signal K defines it from the bow or the centerline, or when its range runs either side of zero and it isn't a compass direction, pitch, yaw, trim or leeway. `value` keeps its sign, for a body that draws from it, and is turned to fall within the slot's scale.
 
 ### Options
 
@@ -168,7 +168,7 @@ A node is `{ "is": "<primitive>", … }`. The vocabulary is closed, and each ren
 | `label` | Small text | `text` |
 | `icon` | One of the host's icons | `name`, `color` |
 | `bar` | A level, with zones marked | `value`, `direction` |
-| `gauge` | An arc or a full dial with a needle and zones | `value`, `shape` of `arc`, `dial` or `compass` |
+| `gauge` | An arc that fills to the value, with zones. An angle is a dot on an arc of its own size. See [Angles](#angles) | `value`, `shape` of `arc`, `dial` or `compass` |
 | `trend` | A sparkline of the slot's recent values | `value`, `span` |
 | `state` | The slot's zone as a colored mark and its message | `value` |
 | `switch` | A toggle that writes a boolean | `value` |
@@ -182,6 +182,10 @@ A node is `{ "is": "<primitive>", … }`. The vocabulary is closed, and each ren
 - **The tile's frame is the host's:** background, corner, padding, the name at the top, the stale and not-set-up states, and what a tap does.
 - **Colors are roles:** `text`, `muted`, `accent`, and the zone colors `nominal`, `alert`, `warn`, `alarm`, `emergency`. A widget never names a color value, so it follows light, dark and night colors, and a monochrome lock-screen widget on a phone.
 - **A primitive a renderer doesn't know** is drawn as an empty box, and the widget is marked as needing a newer app.
+
+#### Angles
+
+A gauge draws an angle at its own size: a rudder that turns 35° either way is an arc of 70°, and a wind angle is a full circle. The slot's saved choice can have a `zero` of `top` or `bottom`. Without one it is at the bottom for a rudder, which is at the stern, and at the top for anything else. Starboard is on the right either way.
 
 #### By size
 

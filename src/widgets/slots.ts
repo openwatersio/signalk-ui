@@ -2,7 +2,7 @@ import { LEVELS, type Level } from '@/data/meta'
 import { itemName, type Item, type Zone } from '@/data/model'
 import { pathName } from '@/lib/names'
 import { shortName } from '@/data/abbreviations'
-import { angleParts, positiveSide, turned, type Side } from '@/data/sides'
+import { angleParts, angleRange, isRelative, turnedInto, zeroOf, type Side, type Zero } from '@/data/angles'
 import { convert, numberParts, withUnit, type DisplayUnits } from '@/data/units'
 import type { Size, SlotChoice, WidgetItem } from '@/home/model'
 import type { UnitDefinition } from '@/server/types'
@@ -21,15 +21,18 @@ export interface SlotData {
   value?: number
   /** The value as people read it, without its unit. */
   text: string
-  /** Its unit, or for an angle from the bow the side it is on. */
   unit?: string
-  /** The longest an angle from the bow reads. It has a side, except dead ahead and astern, and turns without changing size. */
+  /** The side an angle from the bow is on, or null dead ahead and astern. */
+  side?: Side | null
+  /** The longest an angle from the bow reads, so it turns without changing size. */
   widest?: string
   name: string
   /** What to call it where the name doesn't fit. */
   short?: string
   /** The range a bar or gauge shows, in the unit the value is stored in. */
   scale?: { lower: number; upper: number }
+  /** Where zero is on its dial, for an angle. */
+  zero?: Zero
   /** Empty when the widget ignores them. */
   zones: Zone[]
   state: State
@@ -40,14 +43,8 @@ export interface SlotData {
   /** A number in the stored unit, as it reads in the shown one. */
   shown: (value: number) => string
   /** The value as people read it with another number of decimal places, for a part of a widget that asks for its own. */
-  read: (decimals?: number) => Pick<SlotData, 'text' | 'unit' | 'widest'>
+  read: (decimals?: number) => Pick<SlotData, 'text' | 'unit' | 'side' | 'widest'>
 }
-
-/** For where the word doesn't fit. */
-export const SIDE_LETTERS: Record<Side, string> = { port: 'P', starboard: 'S' }
-
-/** With room for a range typed in degrees, which is stored rounded. */
-const HALF_TURN = Math.PI + 0.001
 
 const SIGNS = new Set(['°', 'deg', '%'])
 
@@ -98,13 +95,13 @@ export function zoneOf(value: number | undefined, zones: readonly Zone[]): { sta
 const isRange = (scale?: { lower?: number; upper?: number }): scale is { lower: number; upper: number } =>
   typeof scale?.lower === 'number' && typeof scale.upper === 'number' && scale.upper > scale.lower
 
-/** The range to draw: what someone set, then the path's own, then 0 to 1 for a ratio. */
+/** The range to draw: what someone set, then the path's own, then 0 to 1 for a ratio or a turn for an angle. */
 function scaleOf(item: Item | undefined, choice: SlotChoice | undefined) {
   if (isRange(choice?.scale)) return choice.scale
   const meta = item?.meta
   if (isRange(meta?.displayScale)) return { lower: meta.displayScale.lower, upper: meta.displayScale.upper }
   // Zones aren't a range: they mark the bad ends, and a healthy value sits outside all of them.
-  return meta?.units === 'ratio' ? { lower: 0, upper: 1 } : undefined
+  return meta?.units === 'ratio' ? { lower: 0, upper: 1 } : item && angleRange(item.path, meta)
 }
 
 /** How a slot's value is shown: in the unit someone picked for it, or the one the server's preferences give. */
@@ -139,16 +136,15 @@ export function slotData(
   const value = typeof reading?.value === 'number' ? reading.value : undefined
   const display = displayOf(item, choice, definitions)
   const stored = item?.meta?.units
-  const positive = choice && positiveSide(choice.path, item?.meta)
-  const angle = (n: number, side: Side, places = decimals) => {
-    const { text, unit, side: on } = angleParts(n, side, display, places)
-    return { text: withUnit(text, unit), side: on }
+  const scale = scaleOf(item, choice)
+  const isAngle = stored === 'rad'
+  const isSided = !!item && isRelative(item.path, item.meta, choice?.scale)
+  const angle = (n: number, places = decimals) => {
+    const { text, unit, side } = angleParts(n, display, places)
+    return { text: withUnit(text, unit), side: side ?? null }
   }
   const parts = (n: number, places = decimals) => {
-    if (positive) {
-      const { text, side } = angle(n, positive, places)
-      return { text, unit: side, widest: angle(Math.PI, positive, places).text }
-    }
+    if (isSided) return { ...angle(n, places), unit: undefined, widest: angle(Math.PI, places).text }
     const { text, unit } = numberParts(n, display, stored, places)
     // A degree or percent sign belongs against the number, where a longer unit gets a line of its own.
     return SIGNS.has(unit ?? '') ? { text: withUnit(text, unit), unit: undefined } : { text, unit }
@@ -160,27 +156,21 @@ export function slotData(
     if (value !== undefined) return parts(value, places)
     return { text: '—', unit: SIGNS.has(display?.symbol ?? '') ? undefined : display?.symbol }
   }
-  const scale = scaleOf(item, choice)
-  // A dial points to the side its text says. One that covers more than half a turn either way has its own zero.
-  const isTurned = positive && !(scale && Math.max(-scale.lower, scale.upper) > HALF_TURN)
   return {
     isSet: !!choice?.path,
     isKnown: !!item,
-    value: value !== undefined && isTurned ? turned(value) : value,
+    value: value !== undefined && isAngle && scale ? turnedInto(value, scale) : value,
     ...read(),
     read,
     name: label || (named ? itemName(named) : ''),
     // A name someone wrote has no shorter form.
     short: label || !named ? undefined : shortName(named),
     scale,
+    zero: item && isAngle ? (choice?.zero ?? zeroOf(item.path)) : undefined,
     zones,
     ...zoneOf(value, zones),
     isStale: !!reading?.timedOut,
     shown: (n) => {
-      if (isTurned) {
-        const { text, side } = angle(n, positive)
-        return side ? `${text} ${SIDE_LETTERS[side]}` : text
-      }
       const converted = display?.formula ? convert(n, display.formula) : undefined
       return String(Number((converted ?? n).toPrecision(3)))
     }
@@ -200,13 +190,14 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 export function choiceOf(item: WidgetItem, slot: string): SlotChoice | undefined {
   const value: unknown = isRecord(item.paths) ? item.paths[slot] : undefined
   if (!isRecord(value) || typeof value.path !== 'string' || !value.path) return undefined
-  const { path, source, unit, scale, ignoreZones } = value
+  const { path, source, unit, scale, zero, ignoreZones } = value
   const { lower, upper } = isRecord(scale) ? scale : {}
   return {
     path,
     ...(typeof source === 'string' && { source }),
     ...(typeof unit === 'string' && { unit }),
     ...(typeof lower === 'number' && typeof upper === 'number' && upper > lower && { scale: { lower, upper } }),
+    ...((zero === 'top' || zero === 'bottom') && { zero }),
     ...(ignoreZones === true && { ignoreZones })
   }
 }
@@ -360,6 +351,10 @@ export function sampleOf(type: WidgetType, size?: Size): { item: WidgetItem; con
 export const isSetUp = (item: WidgetItem, type: WidgetType) =>
   Object.keys(type.slots).some((name) => !!choiceFor(item, type, name)) &&
   Object.entries(type.slots).every(([name, slot]) => !slot.required || !!choiceFor(item, type, name))
+
+/** A slot's value in words. */
+export const saidOf = ({ text, unit, side }: Pick<SlotData, 'text' | 'unit' | 'side'>) =>
+  [withUnit(text, unit), side].filter(Boolean).join(' ')
 
 /** Everything a widget shows, read once: each slot, what the whole is called, and how it stands. */
 export interface Reading {

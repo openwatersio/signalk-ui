@@ -1,5 +1,5 @@
 {
-  "about": "The boat’s data: reading the server’s tree, following changes, finding a way through it, and putting it in words. An angle from the bow or the centerline is read as its size and side, and one whose sign isn’t known stays as it is. An expected item lists only the fields that matter to the case, except that its `values` name every source. Null means there is no such item.",
+  "about": "The boat’s data: reading the server’s tree, following changes, finding a way through it, and putting it in words. An angle from the bow or the centerline is read as its size and side, with negative to port. Any other angle stays as it is. An expected item lists only the fields that matter to the case, except that its `values` name every source. Null means there is no such item.",
   "flatten": [
     {
       "name": "finds every piece of data, with its sources",
@@ -2001,21 +2001,6 @@
       "expected": "5° port"
     },
     {
-      "name": "a wind angle whose description someone rewrote",
-      "path": "environment.wind.angleTrueWater",
-      "meta": {
-        "units": "rad",
-        "description": "From the masthead",
-        "displayUnits": {
-          "formula": "value * 57.2958",
-          "symbol": "°",
-          "displayFormat": "0.0"
-        }
-      },
-      "value": -0.7854,
-      "expected": "45° port"
-    },
-    {
       "name": "a rudder",
       "path": "steering.rudderAngle",
       "meta": {
@@ -2046,70 +2031,10 @@
       "expected": "30° port"
     },
     {
-      "name": "an unknown angle by its description",
-      "path": "sensors.boom.angle",
-      "meta": {
-        "units": "rad",
-        "description": "Boom angle, positive to port",
-        "displayUnits": {
-          "formula": "value * 57.2958",
-          "symbol": "°",
-          "displayFormat": "0.0"
-        }
-      },
-      "value": 0.5236,
-      "expected": "30° port"
-    },
-    {
-      "name": "an unknown angle whose description puts the side first",
-      "path": "sensors.boom.angle",
-      "meta": {
-        "units": "rad",
-        "description": "Boom angle, port is negative",
-        "displayUnits": {
-          "formula": "value * 57.2958",
-          "symbol": "°",
-          "displayFormat": "0.0"
-        }
-      },
-      "value": 0.5236,
-      "expected": "30° starboard"
-    },
-    {
-      "name": "an autopilot’s wind angle as it is when its description has the sides the other way around",
+      "name": "an autopilot’s wind angle",
       "path": "steering.autopilot.target.windAngleApparent",
       "meta": {
         "units": "rad",
-        "description": "Target angle to steer, relative to Apparent wind +port -starboard",
-        "displayUnits": {
-          "formula": "value * 57.2958",
-          "symbol": "°",
-          "displayFormat": "0.0"
-        }
-      },
-      "value": -0.5236,
-      "expected": "-30.0°"
-    },
-    {
-      "name": "an autopilot’s wind angle as it is without a description",
-      "path": "steering.autopilot.target.windAngleApparent",
-      "meta": {
-        "units": "rad",
-        "displayUnits": {
-          "formula": "value * 57.2958",
-          "symbol": "°",
-          "displayFormat": "0.0"
-        }
-      },
-      "value": -0.5236,
-      "expected": "-30.0°"
-    },
-    {
-      "name": "an autopilot’s wind angle when its description matches what they report",
-      "path": "steering.autopilot.target.windAngleApparent",
-      "meta": {
-        "units": "rad",
-        "description": "Apparent wind angle the autopilot is set to hold, negative to port.",
         "displayUnits": {
           "formula": "value * 57.2958",
           "symbol": "°",
@@ -2118,21 +2043,6 @@
       },
       "value": -0.5236,
       "expected": "30° port"
-    },
-    {
-      "name": "a number as it is when its path and description disagree",
-      "path": "environment.wind.angleApparent",
-      "meta": {
-        "units": "rad",
-        "description": "Apparent wind angle, positive to port",
-        "displayUnits": {
-          "formula": "value * 57.2958",
-          "symbol": "°",
-          "displayFormat": "0.0"
-        }
-      },
-      "value": -0.5236,
-      "expected": "-30.0°"
     },
     {
       "name": "a number as it is when nothing says what its sign means",
@@ -2248,6 +2158,60 @@
       },
       "value": -0.2,
       "expected": "-11.5°"
+    },
+    {
+      "name": "an unknown angle with a range either side of zero",
+      "path": "sensors.boom.angle",
+      "meta": {
+        "units": "rad",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0"
+        },
+        "displayScale": {
+          "lower": -1.5708,
+          "upper": 1.5708
+        }
+      },
+      "value": -0.5236,
+      "expected": "30° port"
+    },
+    {
+      "name": "an unknown angle with a range from zero as it is",
+      "path": "sensors.crane.angle",
+      "meta": {
+        "units": "rad",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0"
+        },
+        "displayScale": {
+          "lower": 0,
+          "upper": 1.5708
+        }
+      },
+      "value": 0.5236,
+      "expected": "30.0°"
+    },
+    {
+      "name": "pitch as it is, whatever its range",
+      "path": "navigation.attitude.pitch",
+      "meta": {
+        "units": "rad",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0"
+        },
+        "displayScale": {
+          "lower": -0.5236,
+          "upper": 0.5236
+        }
+      },
+      "value": -0.0873,
+      "expected": "-5.0°"
     }
   ]
 }

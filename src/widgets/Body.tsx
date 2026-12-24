@@ -2,9 +2,9 @@ import type { CSSProperties, ReactNode } from 'react'
 import { cn } from 'cn'
 import type { Zone } from '@/data/model'
 import type { Size } from '@/home/model'
+import { Sided } from '@/components/Sided'
 import { WIDGET_ICONS } from './icons'
-import type { Side } from '@/data/sides'
-import { fraction, levelOf, SIDE_LETTERS, type SlotData, type State } from './slots'
+import { fraction, levelOf, type SlotData, type State } from './slots'
 import { isPart, roleFor, slotsIn, textOf, type Part, type Role, type Scope } from './tree'
 
 /** The color each role is drawn in. A widget names a role and never a color, so it follows light, dark and night. */
@@ -101,26 +101,21 @@ function stack(part: Part, drawing: Drawing) {
   )
 }
 
+/** The room of the chevrons beside a number, in digits. */
+const CHEVRONS = 2
+
 /**
  * As large as fits the width for its length, and no taller than a share of its box. Anything up to three digits and
  * a point is sized alike, so a speed passing 10 doesn't change size.
  */
 const fit = (
-  { text, widest = text }: Pick<SlotData, 'text' | 'widest'>,
+  { text, side, widest = text }: Pick<SlotData, 'text' | 'side' | 'widest'>,
   widthShare: number,
   heightShare: number
 ): CSSProperties => ({
   // A digit is about 0.6 of its size wide.
-  fontSize: `min(${(widthShare / (0.6 * Math.max(widest.length, 4))).toFixed(1)}cqw, ${heightShare}cqh)`
+  fontSize: `min(${(widthShare / (0.6 * Math.max(widest.length + (side === undefined ? 0 : CHEVRONS), 4))).toFixed(1)}cqw, ${heightShare}cqh)`
 })
-
-/** A side beside its number, as a letter where the box is too narrow for the word. */
-const InlineSide = ({ side }: { side: Side }) => (
-  <>
-    <span className="@max-[12rem]:hidden">{side}</span>
-    <span className="@min-[12rem]:hidden">{SIDE_LETTERS[side]}</span>
-  </>
-)
 
 function Figure({ slot, style }: { slot: SlotData; style?: CSSProperties }) {
   return (
@@ -128,7 +123,7 @@ function Figure({ slot, style }: { slot: SlotData; style?: CSSProperties }) {
       style={{ ...style, color: isOff(slot.state) ? COLORS[slot.state] : undefined }}
       className="leading-none font-semibold tracking-tight whitespace-nowrap tabular-nums"
     >
-      {slot.text}
+      {slot.side === undefined ? slot.text : <Sided side={slot.side ?? undefined}>{slot.text}</Sided>}
     </span>
   )
 }
@@ -145,9 +140,7 @@ function value(part: Part, drawing: Drawing) {
   if (!slot) return null
   const read = typeof part.decimals === 'number' ? slot.read(part.decimals) : slot
   const shown: SlotData = { ...slot, ...read }
-  const asked = part.unit === 'inline' || part.unit === 'none' ? part.unit : 'below'
-  // Without its side an angle says something else.
-  const unit = asked === 'none' && slot.widest ? 'inline' : asked
+  const unit = part.unit === 'inline' || part.unit === 'none' ? part.unit : 'below'
   const align = part.align === 'start' || part.align === 'end' ? part.align : 'center'
   // The box is measured, so the number is sized to the room this part has and not to the whole tile.
   const box = { ...room(part), containerType: 'size' } as CSSProperties
@@ -162,12 +155,8 @@ function value(part: Part, drawing: Drawing) {
   return (
     <span style={box} className={cn(MEASURED, 'flex items-center', JUSTIFY[align])}>
       <span className="flex items-baseline gap-1">
-        <Figure slot={shown} style={fit(shown, (shown.unit || shown.widest) && unit === 'inline' ? 72 : 88, 72)} />
-        {unit === 'inline' && (
-          <span className="text-xs text-muted-foreground">
-            {shown.widest && shown.unit ? <InlineSide side={shown.unit as Side} /> : shown.unit}
-          </span>
-        )}
+        <Figure slot={shown} style={fit(shown, shown.unit && unit === 'inline' ? 72 : 88, 72)} />
+        {unit === 'inline' && <span className="text-xs text-muted-foreground">{shown.unit}</span>}
       </span>
     </span>
   )
@@ -261,16 +250,39 @@ function bar(part: Part, drawing: Drawing) {
   )
 }
 
-/* The dial is three quarters of a circle, open at the bottom. */
-const START = 135
-const SWEEP = 270
-const point = (radius: number, degrees: number) => {
-  const radians = (degrees * Math.PI) / 180
-  return `${(50 + radius * Math.cos(radians)).toFixed(2)} ${(50 + radius * Math.sin(radians)).toFixed(2)}`
+/** How much of a circle a dial covers, in degrees clockwise from the top. An angle can run the other way. */
+interface Dial {
+  start: number
+  sweep: number
 }
-/** Part of the dial, between two shares of it from 0 to 1. */
-const arc = (radius: number, from: number, to: number) =>
-  `M ${point(radius, START + SWEEP * from)} A ${radius} ${radius} 0 ${(to - from) * SWEEP > 180 ? 1 : 0} 1 ${point(radius, START + SWEEP * to)}`
+
+/** Three quarters of a circle, open at the bottom. */
+const OPEN: Dial = { start: -135, sweep: 270 }
+
+const toDegrees = (radians: number) => (radians * 180) / Math.PI
+
+/** An angle's own size, so a degree is as wide on every dial. Starboard is to the right of zero wherever zero is. */
+function dialOf({ scale, zero }: SlotData): Dial {
+  if (!zero || !scale) return OPEN
+  const sweep = Math.min(360, toDegrees(scale.upper - scale.lower))
+  const from = toDegrees(scale.lower)
+  return zero === 'top' ? { start: from, sweep } : { start: 180 - from, sweep: -sweep }
+}
+
+const RADIUS = 40
+const pointAt = (radius: number, { start, sweep }: Dial, share: number) => {
+  const radians = ((start + sweep * share - 90) * Math.PI) / 180
+  return [50 + radius * Math.cos(radians), 50 + radius * Math.sin(radians)] as const
+}
+const point = (radius: number, dial: Dial, share: number) =>
+  pointAt(radius, dial, share)
+    .map((n) => n.toFixed(2))
+    .join(' ')
+/** Part of the dial, between two shares of it from 0 to 1. In two halves, since one arc can't go all the way around. */
+const arc = (radius: number, dial: Dial, from: number, to: number) => {
+  const half = `A ${radius} ${radius} 0 0 ${dial.sweep > 0 ? 1 : 0}`
+  return `M ${point(radius, dial, from)} ${half} ${point(radius, dial, (from + to) / 2)} ${half} ${point(radius, dial, to)}`
+}
 
 function gauge(part: Part, drawing: Drawing) {
   const slot = slotOf(part, drawing)
@@ -278,23 +290,36 @@ function gauge(part: Part, drawing: Drawing) {
   const isSmall = drawing.size === '1x1'
   const share = slot.scale && slot.value !== undefined ? fraction(slot.value, slot.scale) : undefined
   const marks = slot.scale ? bands(slot.zones, slot.scale) : []
+  const isAngle = !!slot.zero
+  const dial = dialOf(slot)
+  const [x, y] = pointAt(RADIUS, dial, share ?? 0)
   return (
     <span style={{ ...room(part), containerType: 'size' }} className={cn(MEASURED, 'relative')}>
-      <svg viewBox="0 0 100 92" className="absolute inset-0 size-full" aria-hidden>
-        <path d={arc(40, 0, 1)} fill="none" stroke="var(--muted)" strokeWidth="7" strokeLinecap="round" />
+      <svg viewBox={isAngle ? '0 0 100 100' : '0 0 100 92'} className="absolute inset-0 size-full" aria-hidden>
+        <path d={arc(RADIUS, dial, 0, 1)} fill="none" stroke="var(--muted)" strokeWidth="7" strokeLinecap="round" />
         {marks.map((mark) => (
           <path
             key={`${mark.from}-${mark.to}`}
-            d={arc(47, mark.from, mark.to)}
+            d={arc(47, dial, mark.from, mark.to)}
             fill="none"
             stroke={mark.color}
             strokeWidth="2"
           />
         ))}
-        {!!share && (
-          <path d={arc(40, 0, share)} fill="none" stroke={COLORS[slot.state]} strokeWidth="7" strokeLinecap="round" />
+        {/* An angle is a direction to point in, where anything else is an amount to fill up to. */}
+        {share !== undefined && isAngle && (
+          <circle cx={x} cy={y} r="6" fill={COLORS[slot.state]} stroke="var(--card)" strokeWidth="2.5" />
         )}
-        {slot.scale && !isSmall && (
+        {!!share && !isAngle && (
+          <path
+            d={arc(RADIUS, dial, 0, share)}
+            fill="none"
+            stroke={COLORS[slot.state]}
+            strokeWidth="7"
+            strokeLinecap="round"
+          />
+        )}
+        {slot.scale && !isAngle && !isSmall && (
           <g fill="var(--muted-foreground)" fontSize="7" textAnchor="middle">
             <text x="22" y="90">
               {slot.shown(slot.scale.lower)}
@@ -305,12 +330,11 @@ function gauge(part: Part, drawing: Drawing) {
           </g>
         )}
       </svg>
-      <span className="absolute inset-0 flex flex-col items-center justify-center gap-[3cqh] pt-[7cqh]">
-        <Figure slot={slot} style={fit(slot, 46, isSmall ? 30 : 26)} />
-        <span className={cn('text-xs leading-none text-muted-foreground', slot.widest && 'h-3 flex-none')}>
-          {/* “starboard” would run into the smallest ring. */}
-          {isSmall && slot.widest && slot.unit ? SIDE_LETTERS[slot.unit as Side] : slot.unit}
-        </span>
+      <span
+        className={cn('absolute inset-0 flex flex-col items-center justify-center gap-[3cqh]', !isAngle && 'pt-[7cqh]')}
+      >
+        <Figure slot={slot} style={fit(slot, isAngle ? 60 : 46, isSmall ? 30 : 26)} />
+        {(slot.unit || !isAngle) && <span className="text-xs leading-none text-muted-foreground">{slot.unit}</span>}
       </span>
     </span>
   )

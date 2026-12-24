@@ -350,13 +350,16 @@ test('shows the side of an angle from the bow, on Home and in Data', async ({ pa
   await page.goto('./')
   const keel = tileOf(page, 'number')
   await expect(keel.getByText('5°', { exact: true })).toBeVisible()
-  await expect(keel.getByText('port', { exact: true })).toBeVisible()
+  await expect(keel.locator('[data-side]')).toHaveAttribute('data-side', 'port')
   await expect(keel.getByRole('link')).toHaveAccessibleName(/: 5° port$/)
   const gauge = tileOf(page, 'gauge')
-  // The word doesn't fit inside the smallest ring.
-  await expect(gauge.getByText('S', { exact: true })).toBeVisible()
+  await expect(gauge.locator('[data-side]')).toHaveAttribute('data-side', 'starboard')
   await expect(gauge.getByRole('link')).toHaveAccessibleName(/: 10° starboard$/)
-  await expect(tileOf(page, 'bar').getByText('starboard', { exact: true })).toBeVisible()
+  // Starboard is on the right, and the rudder's zero is at the bottom.
+  const dot = gauge.locator('circle')
+  expect(Number(await dot.getAttribute('cx'))).toBeGreaterThan(50)
+  expect(Number(await dot.getAttribute('cy'))).toBeGreaterThan(80)
+  await expect(tileOf(page, 'bar').locator('[data-side]')).toHaveAttribute('data-side', 'starboard')
 
   // Dead astern is the longest it reads, and has no side.
   const size = () =>
@@ -365,11 +368,12 @@ test('shows the side of an angle from the bow, on Home and in Data', async ({ pa
   await report(page, boat(Math.PI))
   await page.reload()
   await expect(keel.getByRole('link')).toHaveAccessibleName(/: 180°$/)
+  await expect(keel.locator('[data-side]')).toHaveCount(0)
   expect(await size()).toEqual(before)
 
   await page.goto(`./#/data/${RUDDER}`)
   const main = page.getByRole('main')
-  await expect(main.getByText('10° starboard').first()).toBeVisible()
+  await expect(main.locator('[data-side=starboard]').first()).toBeVisible()
   // A limit reads as it is typed.
   await expect(main.getByText('– -30.0°')).toBeVisible()
 })

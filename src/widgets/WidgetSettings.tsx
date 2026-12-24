@@ -9,7 +9,8 @@ import { Sheet } from '@/components/Sheet'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
-import { formatValue, groupName, groupOf, itemName, matches, type Item } from '@/data/model'
+import { Reading } from '@/components/Reading'
+import { groupName, groupOf, itemName, matches, type Item } from '@/data/model'
 import { convert } from '@/data/units'
 import type { Size, SlotChoice, WidgetItem } from '@/home/model'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -431,6 +432,22 @@ function SlotFields({ part, heading, slot, choice, context, onChoose, onChange, 
           onProblem={onProblem}
         />
       )}
+      {choice && item?.meta?.units === 'rad' && slot.dial && (
+        <Line label="Zero">
+          {(id) => (
+            <Choice
+              id={id}
+              value={choice.zero ?? SAME}
+              options={[
+                [SAME, 'Automatic'],
+                ['top', 'At the top'],
+                ['bottom', 'At the bottom']
+              ]}
+              onChange={(zero) => set({ zero: zero === 'top' || zero === 'bottom' ? zero : undefined })}
+            />
+          )}
+        </Line>
+      )}
       {choice && !!item?.meta?.zones?.length && (
         <label className="flex min-h-14 items-center justify-between gap-4 px-4 py-2">
           <span className="font-medium">Show its alarm zones</span>
@@ -657,7 +674,7 @@ function PathPicker({ slot, items, chosen, onBack, onChoose }: PathPickerProps) 
                 <Row
                   title={`${groupName(groupOf(item.path))} › ${itemName(item)}`}
                   line={item.path}
-                  end={formatValue(item.value, item.meta, item.path)}
+                  end={<Reading value={item.value} meta={item.meta} path={item.path} />}
                 />
               </button>
             </li>
