@@ -4,6 +4,8 @@ The goal is **one place for everything on the boat that needs the crew's attenti
 
 This is new to the main UI rather than a page carried over from the stock admin UI. What comes next, such as sound and getting louder when nobody answers, is in the [spec](../specs/notifications.md).
 
+<img src="../screenshots/notifications.png" alt="Notifications in dark colors, with an alarm, a warning and an alert waiting" width="800">
+
 ## What shows up
 
 | | What | Who sees it |
@@ -22,6 +24,8 @@ An add-on doesn't need to know about this UI. It raises a notification in Signal
 - **The bell** in the main menu, on every page, leads to the list. It counts what is waiting and takes the color of the most urgent.
 - **In Data,** a value with a notification is marked, and so are the levels that lead to it. The notification is also a card on that value's page.
 - **Each row** leads to where it's dealt with: the value it's about, or the page for that update. An access request is answered in place.
+
+<img src="../screenshots/notifications-toast.png" alt="A toast over Home saying the anchor is dragging" width="800">
 
 ## Answering
 

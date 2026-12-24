@@ -1,6 +1,18 @@
 # Add-ons
 
-How people find something to add, out of about 760 add-ons. The reasons behind it are in [app stores and the Signal K catalog](../research/08-app-stores.md).
+Plugins and webapps are both add-ons here. In the stock admin UI, installing one, setting it up and reading its log happen in the store, the plugin configuration page and the server log. Here each add-on has one page for all of it.
+
+## One page for each add-on
+
+An installed add-on's page has its switch, its data, its log and its settings. The settings are a form made from what the plugin declares, with a search box when it's long. An add-on that needs setting up can be saved and turned on in one step.
+
+<img src="../screenshots/addon.png" alt="An add-on's page in dark colors, with its switch, data, log and settings" width="800">
+
+## Finding one
+
+There are about 760 add-ons. The rest of this page is how people find one among them, and the reasons are in [app stores and the Signal K catalog](../research/08-app-stores.md).
+
+<img src="../screenshots/addons-catalog.png" alt="Popular add-ons and the categories to browse" width="800">
 
 ## Where the good content comes from
 
