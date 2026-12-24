@@ -29,6 +29,10 @@ Each build comes with a text for people who have never seen the app. TestFlight 
 
 When a change to ios.txt is merged, the [Tester notes workflow](../../.github/workflows/tester-notes.yml) also puts it on the newest TestFlight build, and keeps the list of changes under it. Android testers see it with the next upload, and a changed text alone doesn't start one.
 
+## Privacy
+
+Both stores link to [the privacy policy](../../PRIVACY.md) and ask what the apps collect. When an app starts to send, keep or ask for something new, change the policy in the same pull request, then check the answers in both stores and in [PrivacyInfo.xcprivacy](../../ios/SignalK/PrivacyInfo.xcprivacy).
+
 ## Switching it on
 
 Each app can be set up and switched on by itself. The app ID on both stores is `io.openwaters.signalk`, and it can't change after the first upload.
