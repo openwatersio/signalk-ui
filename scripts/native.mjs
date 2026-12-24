@@ -15,7 +15,7 @@ const lockOf = (app) => path.join(root, app, 'upstream.lock.json')
 
 /** The shared files as a commit has them, by the name each app keeps them under. */
 function sharedAt(commit) {
-  const listed = git('ls-tree', '-r', '--name-only', commit, 'test/contract', 'src/data/metadata.json').split('\n')
+  const listed = git('ls-tree', '-r', '--name-only', commit, 'test/contract').split('\n')
   const cases = listed.filter((file) => file.endsWith('.json'))
   if (!cases.length) throw new Error(`${commit} has no contract cases.`)
   const files = ['design/tokens.json', 'src/addons/starter-set.md', ...cases]
