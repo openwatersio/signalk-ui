@@ -209,7 +209,7 @@ class AlertService : Service() {
             .apply { if (insists) setFullScreenIntent(AlarmActivity.over(this@AlertService, tag, now.priority, wentUp, session, title, text, icon), true) }
         val notification = insistently(builder.build(), insists)
         manager.notify(tag, ID, notification)
-        if (insists || !maySound || tag in loud) loud[tag] = if (maySound) notification else insistently(builder.setSilent(false).setOnlyAlertOnce(false).build(), insists)
+        if (insists || !maySound || tag in loud) loud[tag] = insistently(builder.setSilent(false).setOnlyAlertOnce(false).build(), insists)
         if (session == null) sounding.interrupted()
         // Android can have muted this one too, for coming too soon after another.
         if (maySound && (isNews || session == null)) giveSoundBack(isAfterSound = true)
