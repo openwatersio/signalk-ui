@@ -242,6 +242,7 @@ The loop is a job on the Mac and not an open Claude session, because a session's
 - **The first layout to try has a fixed number of columns:** groups such as Electrical, then everything in the chosen group under headings such as "House battery", then the value. A group with hundreds of values is the risk, so it is compared with one closer to the web's columns.
 - **Data's layout is chosen for the web as well,** so the apps don't copy a page that is about to change. The web follows the result instead of leading it.
 - **Data comes before Notifications** because a notification opens the value it's about.
+- **Widgets have no stage yet.** Home's [widgets and pages](../specs/widgets.md), and the same widgets on the phone's own home screen, wait for the format to settle on the web. They are placed among these stages then.
 - **Testers get a build each night** from stage 2 on, as [releasing.md](releasing.md) says, so each layout and alert is tried on real phones as it is built.
 - **Stage 3 follows the web's ladder.** Its rule and its clock are in [ladder.json](../../test/contract/ladder.json), which each app gets when its pin moves. The sound and the screens aren't built on the web yet.
 - **In stages 2 to 4 the pin moves by hand,** once per area. Starting the loop sooner would have it chase the web and the backlog at the same time.
