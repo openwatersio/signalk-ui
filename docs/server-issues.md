@@ -264,7 +264,7 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 ## The server won't restart itself with security off
 
 - **Where:** `src/dummysecurity.ts`, `allowRestart`, which always returns false.
-- **What happens:** with security off, `PUT /skServer/restart` answers 401 "Restart not allowed" to everyone. The same people can change every setting, and many of those take effect only after a restart. Turning security on needs one too.
+- **What happens:** with security off, `PUT /skServer/restart` answers 401 "Restart not allowed" to everyone. The same people can save the server's settings, such as its features and network, and many of those take effect only after a restart. Turning security on needs one too.
 - **Evidence:** reproduced on 2.38.2. Saving settings answered 200, and the restart after it 401.
 - **In this UI:** the bar has no button when security is off, and asks people to restart Signal K themselves.
 - **What would need to change:** `allowRestart` would allow it with security off, as saving settings is allowed. Anyone on the network could then restart the server, so it may be on purpose. If so, allowing it only while a saved change waits would be enough here.
