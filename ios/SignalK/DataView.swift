@@ -160,7 +160,7 @@ private struct ValueView: View {
             cards(now: now)
             Section {
                 VStack(alignment: .leading, spacing: 4) {
-                    ReadingText(parts: item.valueParts(of: item.reading), chevronFont: .title2).font(.largeTitle.weight(.semibold))
+                    ReadingText(parts: item.valueParts(of: item.reading), isSubject: true)
                         .contextMenu { CopyButton(item: item) }
                     if item.reading.isTimedOut {
                         Text(timedOut(item.reading, now)).foregroundStyle(.wrong)
