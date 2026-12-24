@@ -13,25 +13,21 @@ public struct ValuePart: Sendable, Equatable {
 }
 
 enum Angles {
-    private static let sided = sidedPaths.map(parts(of:))
-
     /// For an angle that Signal K has no preferred unit for.
     static let degrees = DisplayUnits(formula: "value * 180 / 3.141592653589793", symbol: "°", displayFormat: "0")
 
     /// Whether an angle is to one side of the boat or the other, which its range says by running either side of zero.
     static func hasSides(_ meta: Meta?, path: String) -> Bool {
         guard meta?.units == "rad" else { return false }
-        let path = parts(of: path)
-        let isUsual = sided.contains { $0.count == path.count && zip($0, path).allSatisfy { $0 == "*" || $0 == $1 } }
+        let known = Defaults.at(path)
         let range = meta?.fields["displayScale"]
-        return (range?["lower"]?.number ?? (isUsual ? -1 : 0)) < 0 && (range?["upper"]?.number ?? (isUsual ? 1 : 0)) > 0
+        return (range?["lower"]?.number ?? known?.lower ?? 0) < 0 && (range?["upper"]?.number ?? known?.upper ?? 0) > 0
     }
 
-    /// An angle as its size and its side. One decimal is what Signal K uses for all angles, bearings too, and reads as whole
-    /// degrees here. Any other number of decimals is one somebody chose.
+    /// An angle as its size and its side. It is in whole degrees unless somebody chose another number of decimals.
     static func part(_ value: Double, _ display: DisplayUnits?) -> ValuePart {
         var units = display?.formula.flatMap { Units.convert(value, $0) } != nil ? display! : degrees
-        if ["°", "deg"].contains(units.symbol), ["0.0", ".0"].contains(units.displayFormat ?? "0.0") { units.displayFormat = "0" }
+        if ["°", "deg"].contains(units.symbol), !units.isFormatChosen { units.displayFormat = "0" }
         func read(_ angle: Double) -> String { Units.format(angle, units, units: "rad") }
         // Some devices report 350° for 10° to port.
         let angle = abs(value) > .pi ? atan2(sin(value), cos(value)) : value

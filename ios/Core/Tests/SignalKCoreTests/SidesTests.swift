@@ -1,52 +1,82 @@
+import Foundation
 import Testing
 @testable import SignalKCore
 
 /// Angles from the bow or the centerline, which people read as a size and a side.
 @Suite struct SidesTests {
-    @Test func readsEachWithItsSide() throws {
-        let all = try #require(try JSON.parse(cases).array)
-        #expect(!all.isEmpty)
-        for one in all {
-            let text = BoatData.text(one["value"]!, one["meta"]?.object.map(Meta.init), path: one["path"]!.string!)
-            #expect(text == one["expected"]?.string, "\(one["name"]?.string ?? "")")
-        }
-    }
-
     @Test func pointsWithoutASign() throws {
         let meta = Meta(["units": "rad"])
         #expect(BoatData.valueParts(.number(-0.75), meta, path: "environment.wind.angleApparent") == [ValuePart(text: "43°", side: .port, isSided: true)])
         #expect(BoatData.valueParts(.number(0), meta, path: "environment.wind.angleApparent") == [ValuePart(text: "0°", isSided: true)])
         #expect(BoatData.valueParts(.number(-0.75), meta, path: "navigation.leewayAngle") == [ValuePart(text: "-0.75 rad")])
     }
+
+    private func read(_ path: String, _ units: JSON.Object, _ value: Double = 3.7856) -> String {
+        let all = (["targetUnit": "degree", "formula": "value * 57.29578", "symbol": "°"] as JSON.Object).merging(units)
+        return BoatData.text(.number(value), Meta(["units": "rad", "displayUnits": .object(all)]), path: path)
+    }
+
+    /// The web's cases are in src/data/metadata.test.ts.
+    @Test func hasTheDecimalsSomeoneChose() {
+        let (heading, wind) = ("navigation.headingTrue", "environment.wind.angleApparent")
+        let none = JSON.object(JSON.Object())
+        #expect(read(heading, ["displayFormat": "0.0", "override": none]) == "217°")
+        #expect(read("navigation.magneticVariation", ["displayFormat": "0.0", "override": none]) == "216.9°")
+        #expect(read(heading, ["displayFormat": "0.0", "override": .object(["displayFormat": "0.0"])]) == "216.9°")
+        #expect(read(heading, ["displayFormat": "0.00", "override": none]) == "216.90°")
+        #expect(read(heading, ["displayFormat": "0.0"]) == "216.9°")
+        #expect(read(wind, ["displayFormat": "0.0", "override": none], 0.5) == "29° starboard")
+        #expect(read(wind, ["displayFormat": "0.0", "override": .object(["displayFormat": "0.0"])], 0.5) == "28.6° starboard")
+        let radians: JSON.Object = ["targetUnit": "rad", "formula": "value", "symbol": "rad", "displayFormat": "0.0", "override": .object(["targetUnit": "rad"])]
+        #expect(read(heading, radians) == "3.8 rad")
+        #expect(read(heading, ["displayFormat": .string("0." + String(repeating: "0", count: 400)), "override": none]).count == 105)
+    }
 }
 
-private let cases = #"""
-[
-  {"name": "an angle to port", "path": "environment.wind.angleApparent", "meta": {"units": "rad", "displayUnits": {"formula": "value * 57.2958", "symbol": "°", "displayFormat": "0.0"}}, "value": -0.0873, "expected": "5° port"},
-  {"name": "an angle to starboard", "path": "environment.wind.angleApparent", "meta": {"units": "rad", "displayUnits": {"formula": "value * 57.2958", "symbol": "°", "displayFormat": "0.0"}}, "value": 0.0873, "expected": "5° starboard"},
-  {"name": "dead ahead without a side", "path": "environment.wind.angleApparent", "meta": {"units": "rad", "displayUnits": {"formula": "value * 57.2958", "symbol": "°", "displayFormat": "0.0"}}, "value": 0, "expected": "0°"},
-  {"name": "less than half a degree without a side", "path": "environment.wind.angleApparent", "meta": {"units": "rad", "displayUnits": {"formula": "value * 57.2958", "symbol": "°", "displayFormat": "0.0"}}, "value": -0.005, "expected": "0°"},
-  {"name": "dead astern without a side", "path": "environment.wind.angleApparent", "meta": {"units": "rad", "displayUnits": {"formula": "value * 57.2958", "symbol": "°", "displayFormat": "0.0"}}, "value": -3.1416, "expected": "180°"},
-  {"name": "almost dead astern with its side", "path": "environment.wind.angleApparent", "meta": {"units": "rad", "displayUnits": {"formula": "value * 57.2958", "symbol": "°", "displayFormat": "0.0"}}, "value": -3.124, "expected": "179° port"},
-  {"name": "an angle all the way around as the side it is on", "path": "environment.wind.angleApparent", "meta": {"units": "rad", "displayUnits": {"formula": "value * 57.2958", "symbol": "°", "displayFormat": "0.0"}}, "value": 6.1087, "expected": "10° port"},
-  {"name": "an angle in degrees when no unit is preferred", "path": "environment.wind.angleApparent", "meta": {"units": "rad"}, "value": -0.5236, "expected": "30° port"},
-  {"name": "an angle in the unit someone prefers", "path": "environment.wind.angleApparent", "meta": {"units": "rad", "displayUnits": {"formula": "value * 1", "symbol": "rad", "displayFormat": "0.00"}}, "value": -0.5236, "expected": "0.52 rad port"},
-  {"name": "an angle with the decimals someone chose", "path": "environment.wind.angleApparent", "meta": {"units": "rad", "displayUnits": {"formula": "value * 57.2958", "symbol": "°", "displayFormat": "0.00"}}, "value": -0.0873, "expected": "5.00° port"},
-  {"name": "an angle in degrees when its formula can’t be read", "path": "environment.wind.angleApparent", "meta": {"units": "rad", "displayUnits": {"formula": "nope()", "symbol": "°", "displayFormat": "0.0"}}, "value": -0.0873, "expected": "5° port"},
-  {"name": "a rudder", "path": "steering.rudderAngle", "meta": {"units": "rad", "displayUnits": {"formula": "value * 57.2958", "symbol": "°", "displayFormat": "0.0"}}, "value": 0.1745, "expected": "10° starboard"},
-  {"name": "a canting keel", "path": "design.keel.angle", "meta": {"units": "rad", "displayUnits": {"formula": "value * 57.2958", "symbol": "°", "displayFormat": "0.0"}}, "value": -0.5236, "expected": "30° port"},
-  {"name": "an autopilot’s wind angle", "path": "steering.autopilot.target.windAngleApparent", "meta": {"units": "rad", "displayUnits": {"formula": "value * 57.2958", "symbol": "°", "displayFormat": "0.0"}}, "value": -0.5236, "expected": "30° port"},
-  {"name": "a number as it is when nothing says what its sign means", "path": "navigation.leewayAngle", "meta": {"units": "rad", "displayUnits": {"formula": "value * 57.2958", "symbol": "°", "displayFormat": "0.0"}}, "value": -0.0873, "expected": "-5.0°"},
-  {"name": "an angle from a polar as it is", "path": "performance.targetAngle", "meta": {"units": "rad", "displayUnits": {"formula": "value * 57.2958", "symbol": "°", "displayFormat": "0.0"}}, "value": 0.7854, "expected": "45.0°"},
-  {"name": "a compass direction as it is", "path": "environment.wind.directionTrue", "meta": {"units": "rad", "displayUnits": {"formula": "value * 57.2958", "symbol": "°", "displayFormat": "0.0"}}, "value": 0.7854, "expected": "45.0°"},
-  {"name": "a rate of turn as it is", "path": "navigation.rateOfTurn", "meta": {"units": "rad/s", "displayUnits": {"formula": "value * 57.2958", "symbol": "°/s", "displayFormat": "0.0"}}, "value": -0.0175, "expected": "-1.0 °/s"},
-  {"name": "a temperature below zero as it is", "path": "environment.outside.temperature", "meta": {"units": "K", "displayUnits": {"formula": "value - 273.15", "symbol": "°C", "displayFormat": "0"}}, "value": 268.15, "expected": "-5 °C"},
-  {"name": "heel inside an attitude", "path": "navigation.attitude", "meta": {"properties": {"roll": {"units": "rad", "description": "Vessel roll, +ve is list to starboard"}, "pitch": {"units": "rad", "description": "Pitch, +ve is bow up"}, "yaw": {"units": "rad", "description": "Yaw, +ve is heading change to starboard"}}}, "value": {"roll": -0.2094, "pitch": -0.0349, "yaw": 0.0524}, "expected": "Roll 12° port, Pitch -2°, Yaw 3°"},
-  {"name": "a custom angle as it is when nothing says what its sign means", "path": "sensors.wind.angleOffset", "meta": {"units": "rad", "displayUnits": {"formula": "value * 57.2958", "symbol": "°", "displayFormat": "0.0"}}, "value": -0.2, "expected": "-11.5°"},
-  {"name": "an unknown angle with a range either side of zero", "path": "sensors.boom.angle", "meta": {"units": "rad", "displayUnits": {"formula": "value * 57.2958", "symbol": "°", "displayFormat": "0.0"}, "displayScale": {"lower": -1.5708, "upper": 1.5708}}, "value": -0.5236, "expected": "30° port"},
-  {"name": "an unknown angle with a range from zero as it is", "path": "sensors.crane.angle", "meta": {"units": "rad", "displayUnits": {"formula": "value * 57.2958", "symbol": "°", "displayFormat": "0.0"}, "displayScale": {"lower": 0, "upper": 1.5708}}, "value": 0.5236, "expected": "30.0°"},
-  {"name": "a drive’s angle, whichever engine it is", "path": "propulsion.port.drive.thrustAngle", "meta": {"units": "rad", "displayUnits": {"formula": "value * 57.2958", "symbol": "°", "displayFormat": "0.0"}}, "value": -0.0873, "expected": "5° port"},
-  {"name": "an angle whose range someone set to one side", "path": "steering.rudderAngle", "meta": {"units": "rad", "displayUnits": {"formula": "value * 57.2958", "symbol": "°", "displayFormat": "0.0"}, "displayScale": {"lower": 0}}, "value": 0.1745, "expected": "10.0°"},
-  {"name": "pitch a hair under level", "path": "navigation.attitude", "meta": {"properties": {"roll": {"units": "rad"}, "pitch": {"units": "rad"}, "yaw": {"units": "rad"}}}, "value": {"roll": -0.001, "pitch": -0.001, "yaw": 0.001}, "expected": "Roll 0°, Pitch 0°, Yaw 0°"}
-]
-"""#
+@Suite struct PartsTests {
+    /// Meters are for depth, distance and length, and nothing says which a part is.
+    @Test func partsAreInUnitsThatHaveOneKind() throws {
+        let preferences = try JSON.parse(Data("""
+            {"categories": {"speed": {"baseUnit": "m/s", "formula": "value * 1.94384", "symbol": "kn", "displayFormat": "0.0"},
+            "depth": {"baseUnit": "m", "formula": "value * 3.28084", "symbol": "ft"}, "distance": {"baseUnit": "m", "symbol": "nmi"}}}
+            """.utf8))
+        let tree = try JSON.parse(Data("""
+            {"environment": {"current": {"value": {"drift": 1.5, "depth": 4, "note": 7},
+            "meta": {"properties": {"drift": {"units": "m/s"}, "depth": {"units": "m"}}}}}}
+            """.utf8))
+        var feed = Feed()
+        feed.load(tree: tree)
+        #expect(feed.data.items["environment.current"]?.text == "Drift 1.5 m/s, Depth 4 m, Note 7")
+        feed.prefer(BoatData.partUnits(from: preferences))
+        #expect(feed.data.items["environment.current"]?.text == "Drift 2.9 kn, Depth 4 m, Note 7")
+    }
+
+    @Test func asksAgainOnceWhenAnUpdateLeavesSomethingOut() throws {
+        var feed = Feed()
+        func hear(_ fields: String) throws -> [String] {
+            feed.keepMeta(Delta(try JSON.parse(Data(#"{"updates": [{"meta": [{"path": "a.b", "value": \#(fields)}]}]}"#.utf8))))
+        }
+        #expect(try hear(#"{"units": "m", "displayName": "Keel"}"#) == [])
+        #expect(try hear(#"{"units": "m"}"#) == ["a.b"])
+        // A source that sends part of it with every value would otherwise be asked about each time.
+        #expect(try hear(#"{"units": "m"}"#) == [])
+        feed.setMeta(Meta(["units": "m"]), at: "a.b")
+        #expect(try hear(#"{"units": "m", "displayName": "Dock"}"#) == [])
+        #expect(try hear(#"{"units": "m"}"#) == ["a.b"])
+    }
+
+    @Test func aPartKeepsTheUnitsStoredForIt() throws {
+        let tree = try JSON.parse(Data("""
+            {"navigation": {"attitude": {"value": {"roll": 0.5}, "meta": {"properties": {"roll": {"units": "rad",
+            "displayUnits": {"formula": "value", "symbol": "rad", "displayFormat": "0.00"}}}}}}}
+            """.utf8))
+        #expect(BoatData(tree: tree).items["navigation.attitude"]?.text == "Roll 0.50 rad starboard")
+    }
+
+    @Test func someonesOwnUnitsComeFromTheDefinitions() throws {
+        let own = try JSON.parse(Data(#"{"categories": {"speed": {"baseUnit": "m/s", "targetUnit": "mph", "displayFormat": "0.0"}}}"#.utf8))
+        let definitions = try JSON.parse(Data(#"{"m/s": {"conversions": {"mph": {"formula": "value * 2.236936", "symbol": "mph"}}}}"#.utf8))
+        let units = BoatData.partUnits(from: own, definitions: definitions)
+        #expect(Units.format(1.5, units["m/s"], units: "m/s") == "3.4 mph")
+    }
+}

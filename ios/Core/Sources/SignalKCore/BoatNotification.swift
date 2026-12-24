@@ -87,11 +87,48 @@ public struct BoatNotification: Sendable, Equatable, Identifiable {
     /// What it's about, in words: "Depth › Below transducer", or "Man overboard".
     public var subjectName: String {
         if let name = Self.known[subject] { return name }
+        return pathInWords
+    }
+
+    private var pathInWords: String {
         let names = parts(of: subject)
         return (names.count > 1 ? Array(names.dropFirst()) : names).map(pathName).joined(separator: " › ")
     }
 
-    /// The headline: its message, or what it's about when it came without one.
+    /// Whether it's about something with a name of its own, which no metadata adds to.
+    public var isKnown: Bool { Self.known[subject] != nil }
+
+    /// What it's about, by the name stored for the value when there is one.
+    public func subjectName(about meta: Meta?) -> String { (isKnown ? nil : meta?.displayName) ?? subjectName }
+
+    /// The headline for someone who sees the value as its metadata says: its message, the limit it passed, or what it's about.
+    public func title(about meta: Meta?) -> String {
+        guard let meta else { return title }
+        let name = subjectName(about: meta)
+        if message.isEmpty || message == subject { return name }
+        if isFromLimit, let words = limitInWords(meta) { return "\(name) \(words)" }
+        return message.hasPrefix("\(subject) ") ? name + message.dropFirst(subject.count) : message
+    }
+
+    /// Whether the server raised it because a value passed a limit.
+    public var isFromLimit: Bool { source == "self.notificationhandler" }
+
+    /// The server's own sentence for a limit, in the units the person sees. Nothing when the message is another one.
+    private func limitInWords(_ meta: Meta) -> String? {
+        // The server writes out an end saved as null, and compares values with it as with 0.
+        func number(_ text: Substring) -> Double { Double(text) ?? 0 }
+        func words(_ number: Double) -> String { BoatData.limit(number, meta, path: subject) }
+        if let (_, from, to) = message.firstMatch(of: /\ between (-?\d+(?:\.\d+)?(?:e[+-]?\d+)?|null) and (-?\d+(?:\.\d+)?(?:e[+-]?\d+)?|null)$/)?.output {
+            let lower = number(from), upper = number(to)
+            return meta.hasUnwordedLimit(lower: lower, upper: upper) ? "between \(words(lower)) and \(words(upper))" : nil
+        }
+        guard let (_, start, end) = message.firstMatch(of: /\ (at or below|at or above|at) (-?\d+(?:\.\d+)?(?:e[+-]?\d+)?|null)$/)?.output else { return nil }
+        let number = number(end)
+        let isLimit = meta.hasUnwordedLimit(lower: start == "at or below" ? nil : number, upper: start == "at or above" ? nil : number)
+        return isLimit ? "\(start) \(words(number))" : nil
+    }
+
+    /// The headline without anything known about the value: its message, or what it's about when it came without one.
     public var title: String {
         // The server's own message for a limit starts with the value's path when the value has no name.
         if message.hasPrefix("\(subject) ") { return subjectName + message.dropFirst(subject.count) }

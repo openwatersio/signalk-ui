@@ -10,6 +10,15 @@ public struct Meta: Sendable, Equatable {
     public var units: String? { fields["units"]?.string }
     public var displayName: String? { fields["displayName"]?.string.flatMap { $0.isEmpty ? nil : $0 } }
     public var displayUnits: DisplayUnits? { fields["displayUnits"].map(DisplayUnits.init) }
+
+    /// Whether it has a limit with these ends and no message of its own.
+    func hasUnwordedLimit(lower: Double?, upper: Double?) -> Bool {
+        // The server compares a value with an end saved as null as it would with 0.
+        func end(_ end: JSON?) -> Double? { end == .null ? 0 : end?.number }
+        return (fields["zones"]?.array ?? []).contains {
+            ($0["message"]?.string ?? "").isEmpty && end($0["lower"]) == lower && end($0["upper"]) == upper
+        }
+    }
 }
 
 /// One reading from one source.
@@ -39,6 +48,8 @@ public struct Item: Sendable, Equatable, Identifiable {
     public var meta: Meta?
     /// Every source that reports it, including the one in use.
     public var values: [String: Reading] = [:]
+    /// How to show the parts of its value, which have no display units of their own, by the unit they're stored in.
+    var partUnits: [String: DisplayUnits] = [:]
 
     public var id: String { path }
     public var value: JSON { reading.value }
@@ -49,22 +60,18 @@ public struct Item: Sendable, Equatable, Identifiable {
         self.meta = meta
     }
 
-    /// The path below its group, in words: environment.depth.belowTransducer is "Depth › Below transducer".
-    public var name: String {
-        if let name = meta?.displayName { return name }
-        let below = parts(of: path).dropFirst()
-        return below.isEmpty ? pathName(path) : below.map(pathName).joined(separator: " › ")
-    }
+    /// Its name as someone would say it: environment.wind.speedApparent is "Apparent wind speed".
+    public var name: String { meta?.displayName ?? spokenName(path) }
 
     /// Its name within its level: environment.wind.speedApparent is "Speed apparent".
     public var leafName: String { meta?.displayName ?? pathName(path) }
 
     /// The value as people read it: in the units they prefer, a position in degrees and minutes, an angle from the bow with
     /// its side.
-    public var text: String { BoatData.text(value, meta, path: path) }
+    public var text: String { BoatData.text(valueParts(of: reading)) }
 
     /// One of its readings for showing, in as many parts as it has.
-    public func valueParts(of reading: Reading) -> [ValuePart] { BoatData.valueParts(reading.value, meta, path: path) }
+    public func valueParts(of reading: Reading) -> [ValuePart] { BoatData.valueParts(reading.value, meta, path: path, partUnits: partUnits) }
 
     /// Searches names, paths, descriptions and sources. Every word has to match somewhere.
     public func matches(_ query: String) -> Bool {
@@ -77,8 +84,27 @@ public struct Item: Sendable, Equatable, Identifiable {
 /// One vessel's data, by path.
 public struct BoatData: Sendable {
     public private(set) var items: [String: Item] = [:]
+    private var partUnits: [String: DisplayUnits] = [:]
 
     public init() {}
+
+    /// Shows the parts of values in the units a person's preferences pick.
+    mutating func prefer(_ units: [String: DisplayUnits]) {
+        partUnits = units
+        for path in items.keys { items[path]?.partUnits = units }
+    }
+
+    /// The unit preferences by the unit a value is stored in. One stored unit can be for several kinds, such as depth and
+    /// distance in meters, and nothing says which a part is. Those stay in the unit they're stored in. Someone's own
+    /// preferences leave the conversions to the server's definitions.
+    public static func partUnits(from preferences: JSON, definitions: JSON? = nil) -> [String: DisplayUnits] {
+        let kinds = (preferences["categories"]?.object?.entries ?? []).compactMap { _, kind in kind["baseUnit"]?.string.map { ($0, kind) } }
+        return Dictionary(grouping: kinds, by: \.0).filter { $0.value.count == 1 }.mapValues { kinds in
+            let (stored, kind) = kinds[0]
+            let conversion = definitions?[stored]?["conversions"]?[kind["targetUnit"]?.string ?? ""]?.object ?? JSON.Object()
+            return DisplayUnits(.object(conversion.merging(kind.object ?? JSON.Object())))
+        }
+    }
 
     /// Starts from the server's whole tree.
     public init(tree: JSON) {
@@ -155,6 +181,7 @@ public struct BoatData: Sendable {
                     if !update.source.isEmpty { item.source = update.source }
                 }
                 if !update.source.isEmpty { item.values[update.source] = read(after: item.values[update.source]) }
+                item.partUnits = partUnits
                 items[value.path] = item
                 changed = true
             }
@@ -172,6 +199,8 @@ public struct BoatData: Sendable {
         fields["displayUnits"] = units
         items[path]?.meta = Meta(fields)
     }
+
+    mutating func setMeta(_ meta: Meta, at path: String) { items[path]?.meta = meta }
 
     /// What a vessel is, which Signal K keeps as plain values: no source, time or units.
     private static func isIdentity(_ path: String) -> Bool {
@@ -265,13 +294,21 @@ extension BoatData {
         parts.map { [$0.name, $0.text, $0.side?.rawValue].compactMap(\.self).joined(separator: " ") }.joined(separator: ", ")
     }
 
-    public static func valueParts(_ value: JSON, _ meta: Meta?, path: String) -> [ValuePart] {
-        if let number = value.number, number.isFinite, Angles.hasSides(meta, path: path) { return [Angles.part(number, meta?.displayUnits)] }
-        return named(value, meta, path: path) ?? [ValuePart(text: plain(value, meta))]
+    /// A limit, with the decimals the server sends: a default that rounds would misstate when the alarm sounds.
+    static func limit(_ number: Double, _ meta: Meta, path: String) -> String {
+        guard meta.units == "rad" else { return Units.format(number, meta.displayUnits, units: meta.units) }
+        var units = meta.displayUnits ?? DisplayUnits(formula: Angles.degrees.formula, symbol: "°", displayFormat: "0.0")
+        units.isFormatChosen = true
+        return Angles.hasSides(meta, path: path) ? text([Angles.part(number, units)]) : Units.format(number, units, units: "rad")
+    }
+
+    public static func valueParts(_ value: JSON, _ meta: Meta?, path: String, partUnits: [String: DisplayUnits] = [:]) -> [ValuePart] {
+        if let number = value.number, number.isFinite, Angles.hasSides(meta, path: path) { return [Angles.part(number, meta?.displayUnits(at: path))] }
+        return named(value, meta, path: path, partUnits) ?? [ValuePart(text: plain(value, meta, path: path))]
     }
 
     /// The parts of a value that has a few with names, such as an attitude.
-    private static func named(_ value: JSON, _ meta: Meta?, path: String) -> [ValuePart]? {
+    private static func named(_ value: JSON, _ meta: Meta?, path: String, _ partUnits: [String: DisplayUnits]) -> [ValuePart]? {
         guard let object = value.object, position(object) == nil, object["message"]?.string == nil else { return nil }
         let entries = object.entries.filter { _, part in
             switch part {
@@ -282,16 +319,20 @@ extension BoatData {
         guard (1...3).contains(entries.count) else { return nil }
         return entries.map { key, part in
             let about = meta?.fields["properties"]?[key]?.object.map(Meta.init)
-            // The server has no unit preference for a part, and nobody reads radians.
-            guard let number = part.number, about?.units == "rad" else {
+            guard let number = part.number, let unit = about?.units else {
                 return ValuePart(name: pathName(key), text: part.string ?? part.text)
             }
+            guard unit == "rad" else {
+                return ValuePart(name: pathName(key), text: Units.format(number, about?.displayUnits ?? partUnits[unit], units: unit))
+            }
+            // The server has no unit preference for a part, and nobody reads radians.
+            let units = about?.displayUnits.flatMap { _ in about?.displayUnits(at: "\(path).\(key)") } ?? Angles.degrees
             if number.isFinite, Angles.hasSides(about, path: "\(path).\(key)") {
-                var read = Angles.part(number, Angles.degrees)
+                var read = Angles.part(number, units)
                 read.name = pathName(key)
                 return read
             }
-            let text = Units.format(number, Angles.degrees)
+            let text = Units.format(number, units)
             return ValuePart(name: pathName(key), text: text == "-0°" ? "0°" : text)
         }
     }
@@ -303,10 +344,10 @@ extension BoatData {
         return "\(degrees(latitude, "N", "S"))  \(degrees(longitude, "E", "W"))"
     }
 
-    private static func plain(_ value: JSON, _ meta: Meta?) -> String {
+    private static func plain(_ value: JSON, _ meta: Meta?, path: String) -> String {
         switch value {
         case .null: return "—"
-        case .number(let number): return Units.format(number, meta?.displayUnits, units: meta?.units)
+        case .number(let number): return Units.format(number, meta?.displayUnits(at: path), units: meta?.units)
         case .bool(let bool): return bool ? "Yes" : "No"
         case .string(let string): return string
         case .array: return value.text

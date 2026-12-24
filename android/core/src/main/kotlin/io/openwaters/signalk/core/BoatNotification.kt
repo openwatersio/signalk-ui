@@ -2,8 +2,6 @@ package io.openwaters.signalk.core
 
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
-import java.time.OffsetDateTime
-import java.time.format.DateTimeParseException
 
 /** The levels that need someone, from least to most urgent, as Signal K names them. */
 enum class UrgentLevel { ALERT, WARN, ALARM, EMERGENCY }
@@ -46,7 +44,41 @@ data class BoatNotification(
         get() = KNOWN[subject] ?: subject.split('.').let { if (it.size > 1) it.drop(1) else it }
             .joinToString(" › ", transform = ::pathName)
 
-    /** The headline: its message, or what it's about when it came without one. */
+    /** Whether it's about something with a name of its own, which no metadata adds to. */
+    val isKnown get() = subject in KNOWN
+
+    /** Whether the server raised it because a value passed a limit. */
+    val isFromLimit get() = source == "self.notificationhandler"
+
+    /** What it's about, by the name stored for the value when there is one. */
+    fun subjectName(about: Meta?) = about?.displayName?.takeUnless { isKnown } ?: subjectName
+
+    /** The headline for someone who sees the value as its metadata says: its message, the limit it passed, or what it's about. */
+    fun title(about: Meta?): String {
+        if (about == null) return title
+        val name = subjectName(about)
+        if (message.isEmpty() || message == subject) return name
+        if (isFromLimit) limitInWords(about)?.let { return "$name $it" }
+        return if (message.startsWith("$subject ")) name + message.drop(subject.length) else message
+    }
+
+    /** The server's own sentence for a limit, in the units the person sees. Nothing when the message is another one. */
+    private fun limitInWords(about: Meta): String? {
+        // The server writes out an end saved as null, and compares values with it as with 0.
+        fun number(text: String) = if (text == "null") 0.0 else text.toDouble()
+        fun words(number: Double) = BoatData.limit(number, about, subject)
+        RANGE.find(message)?.destructured?.let { (from, to) ->
+            val lower = number(from)
+            val upper = number(to)
+            return if (about.hasUnwordedLimit(lower, upper)) "between ${words(lower)} and ${words(upper)}" else null
+        }
+        val (start, end) = ONE_END.find(message)?.destructured ?: return null
+        val number = number(end)
+        val isLimit = about.hasUnwordedLimit(number.takeIf { start != "at or below" }, number.takeIf { start != "at or above" })
+        return if (isLimit) "$start ${words(number)}" else null
+    }
+
+    /** The headline without anything known about the value: its message, or what it's about when it came without one. */
     val title: String
         get() = when {
             // The server's own message for a limit starts with the value's path when the value has no name.
@@ -54,14 +86,7 @@ data class BoatNotification(
             else -> message.ifEmpty { subjectName }
         }
 
-    internal val raised: Long
-        get() = try {
-            OffsetDateTime.parse(createdAt ?: timestamp.orEmpty()).toInstant().toEpochMilli()
-        } catch (_: DateTimeParseException) {
-            0
-        } catch (_: ArithmeticException) { // A year too far away for milliseconds.
-            0
-        }
+    internal val raised get() = timeOf(createdAt ?: timestamp) ?: 0
 
     /** Whether it was raised apart from another at the same place. Most keep one id for good and carry no time, and don't show it. */
     internal fun isAnother(last: BoatNotification) = areDifferent(id, last.id) || areDifferent(createdAt, last.createdAt)
@@ -80,6 +105,10 @@ data class BoatNotification(
             "collision" to "Collision", "grounding" to "Grounding", "listing" to "Listing", "adrift" to "Adrift",
             "piracy" to "Piracy", "abandon" to "Abandon ship",
         )
+
+        private const val NUMBER = """(-?\d+(?:\.\d+)?(?:e[+-]?\d+)?|null)"""
+        private val RANGE = Regex(" between $NUMBER and $NUMBER$")
+        private val ONE_END = Regex(" (at or below|at or above|at) $NUMBER$")
 
         internal fun keyOf(path: String, source: String?) = "$path ${source.orEmpty()}"
 

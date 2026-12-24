@@ -13,11 +13,13 @@ final class Alerts: NSObject {
     /// The device's owner has turned them off in Settings.
     private(set) var isRefused = false
     @ObservationIgnored weak var servers: Servers?
-    @ObservationIgnored private var told = UserDefaults.standard.data(forKey: "told").flatMap { try? JSONDecoder().decode(Told.self, from: $0) } ?? Told() {
-        didSet { if told != oldValue { UserDefaults.standard.set(try? JSONEncoder().encode(told), forKey: "told") } }
+    @ObservationIgnored private var told = UserDefaults.standard.data(forKey: Alerts.toldKey).flatMap { try? JSONDecoder().decode(Told.self, from: $0) } ?? Told() {
+        didSet { if told != oldValue { UserDefaults.standard.set(try? JSONEncoder().encode(told), forKey: Alerts.toldKey) } }
     }
 
     private static let boat = "boat"
+    /// Early test builds kept another scale of loudness under "told".
+    private static let toldKey = "announced"
     private var center: UNUserNotificationCenter { .current() }
 
     func attach(_ servers: Servers) {
@@ -59,22 +61,24 @@ final class Alerts: NSObject {
             center.removeDeliveredNotifications(withIdentifiers: over)
             center.removePendingNotificationRequests(withIdentifiers: over)
         }
-        for one in all.raised where told.tell(one.id, loudness: one.loudness.rawValue, serverID: one.serverID, createdAt: one.createdAt) {
-            post(id: one.id, title: one.title, boat: one.boat, server: one.server, level: one.level, loudness: one.loudness)
+        // One from before the boat was last out of reach may have been answered since, so it gets no louder until it is heard again.
+        for one in all.raised where !all.behind.contains(one.server) && !one.isUnworded
+            && told.tell(one.id, loudness: one.loudness, serverID: one.serverID, createdAt: one.createdAt) {
+            post(id: one.id, title: one.title, boat: one.boat, server: one.server, level: one.level, attempt: one.attempt)
         }
     }
 
-    private func post(id: String, title: String, boat: String?, server: UUID?, level: UrgentLevel, loudness: Loudness, after delay: Double? = nil) {
+    private func post(id: String, title: String, boat: String?, server: UUID?, level: UrgentLevel, attempt: Attempt, after delay: Double? = nil) {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = [level.name, boat].compactMap(\.self).joined(separator: " · ")
         content.interruptionLevel =
-            switch loudness {
+            switch attempt.attention {
             case .listed: .passive
             case .shown: .active
-            case .sounding, .reachingOut: .timeSensitive
+            case .asking, .sounding, .reachingOut: .timeSensitive
             }
-        content.sound = loudness == .listed ? nil : .default
+        content.sound = attempt.makesSound ? .default : nil
         if let server {
             content.threadIdentifier = server.uuidString
             content.userInfo = [Self.boat: server.uuidString]
@@ -88,43 +92,30 @@ final class Alerts: NSObject {
     }
 
     /// One that arrives by itself in a while, so there is time to lock the device.
-    func test() { post(id: "test", title: "Test alarm", boat: nil, server: servers?.openID, level: .alarm, loudness: .sounding, after: 10) }
-
-    /// The rungs of the ladder in docs/specs/notifications.md.
-    enum Loudness: Int, Comparable {
-        case listed, shown, sounding, reachingOut
-
-        static func < (a: Loudness, b: Loudness) -> Bool { a.rawValue < b.rawValue }
-    }
+    func test() { post(id: "test", title: "Test alarm", boat: nil, server: servers?.openID, level: .alarm, attempt: Attempt(.sounding, makesSound: true), after: 10) }
 
     struct Raised: Equatable {
         let id: String
         let title: String
+        /// What it says is still being read.
+        let isUnworded: Bool
         let boat: String?
         let server: UUID
         let level: UrgentLevel
-        let loudness: Loudness
+        let attempt: Attempt
         let serverID: String?
         let createdAt: String?
+
+        /// One that becomes more urgent is news, even when it was already as loud as it gets.
+        var loudness: Int { UrgentLevel.allCases.firstIndex(of: level)! * 10 + attempt.attention.rawValue }
     }
 
     struct Everything: Equatable {
         let raised: [Raised]
         /// The boats that haven't said what they raise since they were last connected.
         let unheard: [UUID]
-    }
-}
-
-extension BoatNotification {
-    /// One that someone silenced, or that an admin gave no sound, is only listed.
-    fileprivate var loudness: Alerts.Loudness {
-        if isSilenced || !hasSound { return .listed }
-        return switch level {
-        case .alert: .listed
-        case .warn: .shown
-        case .alarm: .sounding
-        case .emergency: .reachingOut
-        }
+        /// The boats that are about to say everything again.
+        let behind: [UUID]
     }
 }
 
@@ -144,28 +135,49 @@ extension Alerts: UNUserNotificationCenterDelegate {
     }
 }
 
-/// Passes on every boat's notifications as they change.
+/// Passes on every boat's notifications as they change, and as they go unanswered.
 struct Alerting: ViewModifier {
     @Environment(Servers.self) private var servers
     @Environment(Alerts.self) private var alerts
+    @State private var wakes = 0
+
+    private struct Wake: Equatable {
+        let at: Date?
+        let count: Int
+    }
 
     func body(content: Content) -> some View {
+        let now = Date.now
+        let all = all(at: now)
         content
             .onAppear { alerts.attach(servers) }
             .onChange(of: all, initial: true) { alerts.update(all) }
             .onChange(of: alerts.isOn) { alerts.update(all) }
+            .task(id: Wake(at: nextStep(after: now), count: wakes)) {
+                guard let next = nextStep(after: now) else { return }
+                try? await Task.sleep(for: .seconds(max(0, next.timeIntervalSinceNow)))
+                if !Task.isCancelled { wakes += 1 }
+            }
     }
 
-    private var all: Alerts.Everything {
-        Alerts.Everything(raised: raised, unheard: servers.sessions.filter { !$0.hasSaidNotifications }.map(\.id))
+    /// When the next one that nobody answers gets louder.
+    private func nextStep(after now: Date) -> Date? {
+        servers.sessions.flatMap { session in session.notifications.compactMap { session.climbs.nextStep($0, after: now) } }.min()
     }
 
-    private var raised: [Alerts.Raised] {
+    private func all(at now: Date) -> Alerts.Everything {
+        Alerts.Everything(
+            raised: raised(at: now), unheard: servers.sessions.filter { !$0.hasSaidNotifications }.map(\.id),
+            behind: servers.sessions.filter(\.isCatchingUp).map(\.id))
+    }
+
+    private func raised(at now: Date) -> [Alerts.Raised] {
         servers.sessions.flatMap { session in
             session.notifications.filter { !$0.isAcknowledged }.map {
                 Alerts.Raised(
-                    id: "\(session.id) \($0.id)", title: $0.title, boat: servers.sessions.count > 1 ? session.server.name : nil,
-                    server: session.id, level: $0.level, loudness: $0.loudness,
+                    id: "\(session.id) \($0.id)", title: session.title(of: $0), isUnworded: session.learning.contains($0.subject),
+                    boat: servers.sessions.count > 1 ? session.server.name : nil,
+                    server: session.id, level: $0.level, attempt: session.climbs.attempt($0, at: now),
                     serverID: $0.serverID, createdAt: $0.createdAt)
             }
         }

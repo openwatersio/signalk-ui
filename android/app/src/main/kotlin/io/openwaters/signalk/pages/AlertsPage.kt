@@ -108,7 +108,7 @@ private fun obstacles(context: Context, alerts: Alerts) = buildList {
         add(Obstacle("Do Not Disturb silences alarms", "It’s set to total silence.", Intent(Settings.ACTION_SOUND_SETTINGS)))
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && !manager.canUseFullScreenIntent()) add(
         Obstacle(
-            "Emergencies can’t take over the screen", "They still sound, and show as a notification.",
+            "Alarms can’t take over the screen", "They still sound, and show as a notification.",
             Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, "package:${context.packageName}".toUri()),
         ),
     )

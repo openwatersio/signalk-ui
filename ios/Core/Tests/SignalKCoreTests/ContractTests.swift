@@ -8,7 +8,9 @@ import Testing
     private let checked: [String: Set<String>] = [
         "units": ["convert", "format", "duration"],
         "look": ["lookFor", "readConditions"],
-        "data": ["flatten", "applyDelta", "names", "values", "matches", "ago", "levels", "trails"],
+        "data": ["flatten", "applyDelta", "names", "values", "matches", "ago", "levels", "trails", "sides"],
+        "ladder": ["levels", "clock"],
+        "limits": ["titles"],
         "notifications": ["read", "apply", "order", "names"],
         "home": ["apps", "shown"],
         "servers": ["addresses", "access"]
@@ -131,6 +133,10 @@ import Testing
         #expect(BoatData.text(c["value"]!, c["meta"]?.object.map(Meta.init)) == c.expected.string)
     }
 
+    @Test(arguments: Case.all("data", "sides")) func sides(_ c: Case) {
+        #expect(BoatData.text(c["value"]!, c["meta"]?.object.map(Meta.init), path: c.string("path")) == c.expected.string)
+    }
+
     @Test(arguments: Case.all("data", "matches")) func matches(_ c: Case) throws {
         let item = try #require(BoatData(tree: c["tree"]!).items[c.string("path")])
         #expect(item.matches(c.string("query")) == c.expected.bool)
@@ -194,6 +200,63 @@ import Testing
         #expect(notification.subject == c.string("subject"))
         #expect(notification.subjectName == c.string("subjectName"))
         #expect(notification.title == c.string("title"))
+    }
+}
+
+@Suite struct LimitsContract {
+    @Test(arguments: Case.all("limits", "titles")) func titles(_ c: Case) throws {
+        let value = object(["state": "alarm", "message": c["message"]])
+        let notification = try #require(BoatNotification(path: c.string("path"), value: value, source: c.string("source")))
+        #expect(notification.title(about: c["meta"]?.object.map(Meta.init)) == c.expected.string)
+    }
+}
+
+@Suite struct LadderContract {
+    private func notification(_ json: JSON) -> BoatNotification {
+        let status = object(["silenced": json["isSilenced"], "acknowledged": json["isAcknowledged"]])
+        let method: JSON = json["hasSound"]?.bool == false ? .array([]) : .array(["sound"])
+        return BoatNotification(
+            path: "notifications.\(json["key"]?.string ?? "a")",
+            value: object(["state": json["level"], "method": method, "status": status, "createdAt": json["createdAt"]]),
+            timestamp: json["timestamp"]?.string, source: json["source"]?.string)!
+    }
+
+    @Test(arguments: Case.all("ladder", "levels")) func levels(_ c: Case) {
+        let attempt = notification(c.json).attempt(after: c.number("seconds"))
+        #expect("\(attempt.attention)" == c.expected["attention"]?.string)
+        #expect(attempt.makesSound == c.expected["makesSound"]?.bool)
+    }
+
+    @Test(arguments: Case.all("ladder", "clock")) func clock(_ c: Case) throws {
+        var climbs = Climbs()
+        var opens = 0.0
+        for step in c["steps"]!.array! {
+            let now = try #require(date(step["now"]!.string!))
+            let boatTime = try #require(date((step["boatTime"] ?? step["now"])!.string!))
+            let next = step["opens"]?.number ?? 1
+            climbs.follow(
+                step["notifications"]!.array!.map(notification), now: now, boatAhead: boatTime.timeIntervalSince(now), cameBack: next != opens)
+            opens = next
+        }
+        for one in c["steps"]!.array!.last!["notifications"]!.array! {
+            let since = try #require(climbs.since(notification(one)))
+            let expected = try #require(date(c.expected[one["key"]!.string!]!.string!))
+            #expect(abs(since.timeIntervalSince(expected)) < 0.001)
+        }
+    }
+
+    @Test func saysWhenToTryHarder() {
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        func steps(_ json: JSON) -> [Double] {
+            let one = notification(json)
+            var climbs = Climbs()
+            climbs.follow([one], now: start)
+            return [0, 60, 300].map { climbs.nextStep(one, after: start + $0)?.timeIntervalSince(start) ?? 0 }
+        }
+        #expect(steps(.object(["level": "warn"])) == [60, 300, 0])
+        #expect(steps(.object(["level": "alarm"])) == [60, 0, 0])
+        #expect(steps(.object(["level": "alarm", "isSilenced": true])) == [0, 0, 0])
+        #expect(steps(.object(["level": "emergency"])) == [0, 0, 0])
     }
 }
 

@@ -26,6 +26,8 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
     var requestStatus = 200
     var level = "admin"
     var own = "{}"
+    /** All the boat's data, for a test that needs more than its speed. */
+    @Volatile var tree: String? = null
     /** What stands in for the server on some of its paths, such as a page from something on the way. */
     val instead = ConcurrentHashMap<String, () -> MockResponse>()
 
@@ -34,6 +36,10 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
     val asked = CopyOnWriteArrayList<String>()
     val sent = CopyOnWriteArrayList<String>()
     @Volatile var socket: WebSocket? = null
+    /** What the boat's clock says when a connection opens. */
+    @Volatile var time: String? = null
+    /** What asked for the display units someone stored for a value, apart from the preferences. */
+    val askedForStored = CopyOnWriteArrayList<String>()
 
     init {
         if (certificate != null) server.useHttps(HandshakeCertificates.Builder().heldCertificate(certificate).build().sslSocketFactory())
@@ -48,6 +54,7 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
 
     private fun answer(request: RecordedRequest): MockResponse {
         asked += request.url.encodedPath
+        if (request.url.queryParameter("displayUnitsOverride") == "true") askedForStored += request.url.encodedPath
         val bearer = request.headers["Authorization"]?.removePrefix("Bearer ")
         if (bearer != null) secrets += "token ${request.url.encodedPath}"
         val isIn = !isLocked || bearer == token
@@ -57,7 +64,7 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
             "/signalk/v1/stream" ->
                 if (bearer != null && !isIn) json("", 401) else MockResponse.Builder().webSocketUpgrade(object : WebSocketListener() {
                     override fun onOpen(webSocket: WebSocket, response: Response) {
-                        webSocket.send("""{"name":"signalk-server","self":"$self"}""")
+                        webSocket.send("""{"name":"signalk-server","self":"$self"${time?.let { ""","timestamp":"$it"""" }.orEmpty()}}""")
                         if (request.url.queryParameter("sendMeta") != null) socket = webSocket
                     }
                     override fun onMessage(webSocket: WebSocket, text: String) {
@@ -85,7 +92,7 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
                 path.startsWith("/signalk/v1/applicationData") -> json(own)
                 path.endsWith("/self/name") -> json("\"Aurora\"")
                 path.endsWith("/environment/mode/value") -> json("\"night\"")
-                path.endsWith("/vessels/self") -> json("""{"navigation":{"speedOverGround":{"value":2,"${'$'}source":"gps","meta":{"units":"m/s"}}}}""")
+                path.endsWith("/vessels/self") -> json(tree ?: """{"navigation":{"speedOverGround":{"value":2,"${'$'}source":"gps","meta":{"units":"m/s"}}}}""")
                 else -> json("""{"message":"Not found"}""", 404)
             }
         }
@@ -94,6 +101,9 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
     fun say(path: String, value: String, source: String = "gps", at: String = "2026-06-01T10:00:00Z") = socket!!.send(
         Json.parseToJsonElement("""{"context":"$self","updates":[{"${'$'}source":"$source","timestamp":"$at","values":[{"path":"$path","value":$value}]}]}""").toString(),
     )
+
+    fun sayMeta(path: String, fields: String) =
+        socket!!.send("""{"context":"$self","updates":[{"timestamp":"2026-06-01T10:00:00Z","meta":[{"path":"$path","value":$fields}]}]}""")
 
     override fun close() = server.close()
 }

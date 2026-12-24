@@ -1,5 +1,5 @@
 // Writes the colors and corners in design/tokens.json as CSS, Swift and Kotlin. From src/addons/starter-set.md it writes
-// the names we gave apps, and from src/data/metadata.json the paths that have sides, both as Swift and Kotlin. With
+// the names we gave apps, and from src/data/metadata.json the defaults for metadata, both as Swift and Kotlin. With
 // --check it only says what is stale.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -118,37 +118,43 @@ ${names.map(([id, name]) => `    ${quoted(id)} to ${quoted(name)},`).join('\n')}
 )
 `
 
-/** The paths of angles from the bow or the centerline, whose usual range runs either side of zero. */
-function sidedIn(file) {
-  const sided = Object.entries(JSON.parse(text(file)))
-    .filter(([, { displayScale }]) => displayScale?.lower < 0 && displayScale.upper > 0)
-    .map(([path]) => path)
-  if (!sided.length) throw new Error(`${file} has no range either side of zero`)
-  return sided
+/** What the web says about common values where Signal K says nothing, as the parts of it that the apps use. */
+function defaultsIn(file) {
+  return Object.entries(JSON.parse(text(file))).map(([path, { displayScale = {}, displayUnits = {} }]) => [
+    path,
+    Object.entries({
+      lower: displayScale.lower,
+      upper: displayScale.upper,
+      targetUnit: displayUnits.targetUnit,
+      displayFormat: displayUnits.displayFormat
+    }).filter(([, value]) => value !== undefined)
+  ])
 }
 
-const generatedPaths = 'Generated from src/data/metadata.json by scripts/tokens.mjs. Change it there.'
-const aboutPaths = 'The angles whose usual range runs either side of zero. A `*` stands for one part of a path.'
+const generatedDefaults = 'Generated from src/data/metadata.json by scripts/tokens.mjs. Change it there.'
+const aboutDefaults = 'By path. A `*` stands for one part of a path.'
+// Kotlin takes 0 for a whole number, and not for one with decimals.
+const literal = (value) => (Number.isInteger(value) ? `${value}.0` : quoted(value))
 
-const swiftPaths = (paths) => `// ${generatedPaths}
+const swiftDefaults = (all) => `// ${generatedDefaults}
 
-/// ${aboutPaths}
-let sidedPaths = [
-${paths.map((path) => `    ${JSON.stringify(path)}`).join(',\n')}
+/// ${aboutDefaults}
+let metaDefaults: [String: Defaults] = [
+${all.map(([path, known]) => `    ${JSON.stringify(path)}: Defaults(${known.map(([name, value]) => `${name}: ${JSON.stringify(value)}`).join(', ')})`).join(',\n')}
 ]
 `
 
-const kotlinPaths = (paths) => `// ${generatedPaths}
+const kotlinDefaults = (all) => `// ${generatedDefaults}
 package io.openwaters.signalk.core
 
-/** ${aboutPaths} */
-internal val sidedPaths = listOf(
-${paths.map((path) => `    ${quoted(path)},`).join('\n')}
+/** ${aboutDefaults} */
+internal val metaDefaults = mapOf(
+${all.map(([path, known]) => `    ${quoted(path)} to Defaults(${known.map(([name, value]) => `${name} = ${literal(value)}`).join(', ')}),`).join('\n')}
 )
 `
 
 // Each app reads the copy from the web commit it matches, so a new color here doesn't change it until it catches up.
-// The paths with sides come straight from the web's file, so that an angle reads the same everywhere.
+// The defaults for metadata come straight from the web's file, so that a value reads the same everywhere.
 const outputs = [
   { from: 'design/tokens.json', to: 'src/styles/tokens.css', read: tokensIn, write: css },
   { from: 'ios/contract/tokens.json', to: 'ios/Core/Sources/SignalKCore/Tokens.swift', read: tokensIn, write: swift },
@@ -172,15 +178,15 @@ const outputs = [
   },
   {
     from: 'src/data/metadata.json',
-    to: 'ios/Core/Sources/SignalKCore/SidedPaths.swift',
-    read: sidedIn,
-    write: swiftPaths
+    to: 'ios/Core/Sources/SignalKCore/MetaDefaults.swift',
+    read: defaultsIn,
+    write: swiftDefaults
   },
   {
     from: 'src/data/metadata.json',
-    to: 'android/core/src/main/kotlin/io/openwaters/signalk/core/SidedPaths.kt',
-    read: sidedIn,
-    write: kotlinPaths
+    to: 'android/core/src/main/kotlin/io/openwaters/signalk/core/MetaDefaults.kt',
+    read: defaultsIn,
+    write: kotlinDefaults
   }
 ]
 

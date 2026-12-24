@@ -4,18 +4,48 @@ import Foundation
 func parts(of path: String) -> [String] { path.split(separator: ".", omittingEmptySubsequences: false).map(String.init) }
 
 /// The last part of a path, as words: navigation.speedOverGround is "Speed over ground".
-public func pathName(_ path: String) -> String {
+public func pathName(_ path: String) -> String { capitalized(words(of: parts(of: path).last!)) }
+
+private func capitalized(_ words: String) -> String { words.prefix(1).uppercased() + words.dropFirst() }
+
+private func words(of part: String) -> String {
     var words = ""
     var previous: Character?
-    for letter in parts(of: path).last! {
+    for letter in part {
         if let previous, letter.isASCII, letter.isUppercase, previous.isASCII, previous.isLowercase || previous.isNumber {
             words += " "
         }
         words.append(letter)
         previous = letter
     }
-    words = words.lowercased()
-    return words.prefix(1).uppercased() + words.dropFirst()
+    return words.lowercased()
+}
+
+/// Words a path puts after its noun and people say before it: speedApparent is "apparent speed".
+private let qualifiers: Set = ["apparent", "true", "magnetic", "compass"]
+/// Parts of a path that only hold other values, and say nothing a name needs.
+private let holders: Set = ["calcValues"]
+/// What a battery's capacity holds that is named well enough alone: "House state of charge".
+private let ofCapacity: Set = ["stateOfCharge", "stateOfHealth", "timeRemaining"]
+
+/// A value's name as someone would say it, made from its path: electrical.batteries.house.voltage is "House voltage". The
+/// path's order is kept but for a qualifier, which goes first, so a path this has never seen still reads well.
+func spokenName(_ path: String) -> String {
+    let parts = parts(of: path)
+    guard parts.count > 1, let last = parts.last else { return pathName(path) }
+    // The group is a heading elsewhere. A battery with a name of its own is known by it, where a numbered one, or any
+    // other kind of device, needs its kind said: "Batteries 0 voltage", "Chargers house voltage".
+    let isNamedBattery = parts.count > 3 && parts[0] == "electrical" && parts[1] == "batteries"
+        && !(parts[2].first.map { ("0"..."9").contains($0) } ?? false)
+    let between = parts.dropLast().dropFirst(isNamedBattery ? 2 : 1).filter {
+        !holders.contains($0) && !($0 == "capacity" && ofCapacity.contains(last))
+    }
+    func split(_ part: String) -> [String] { words(of: part).components(separatedBy: " ") }
+    let leaf = split(last)
+    let all = leaf.filter(qualifiers.contains) + between.flatMap(split) + leaf.filter { !qualifiers.contains($0) }
+    // A leaf often starts with the word above it, as in depth.depthBelowKeel.
+    let said = all.enumerated().filter { $0.offset == 0 || $0.element != all[$0.offset - 1] }.map(\.element)
+    return capitalized(said.joined(separator: " "))
 }
 
 /// Without capitals and accents.
