@@ -1,5 +1,8 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   checkNetwork,
@@ -9,9 +12,11 @@ import {
   isAsking,
   isPromised,
   labelFor,
+  Line,
   noRoom,
   softnetArguments,
-  totalMB
+  totalMB,
+  WORK
 } from './ci-mac.mjs'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -32,6 +37,15 @@ describe('isOurs', () => {
     expect(isOurs({ ...push, event: 'schedule', path: '.github/workflows/nightly.yml' }, repo)).toBe(true)
   })
 
+  it('takes a pull request that a person has here', () => {
+    const own = { ...push, event: 'pull_request', head_branch: 'units', actor: { type: 'User' } }
+    expect(isOurs(own, repo)).toBe(true)
+    expect(isOurs({ ...own, actor: { type: 'Bot' } }, repo)).toBe(false)
+    expect(isOurs({ ...own, head_repository: { full_name: 'someone/signalk-ui' } }, repo)).toBe(false)
+    expect(isOurs({ ...own, head_repository: null }, repo)).toBe(false)
+    expect(isOurs({ ...own, path: '.github/workflows/nightly.yml' }, repo)).toBe(false)
+  })
+
   it('leaves everything else alone', () => {
     expect(isOurs({ ...push, event: 'pull_request' }, repo)).toBe(false)
     expect(isOurs({ ...push, head_branch: 'units' }, repo)).toBe(false)
@@ -47,6 +61,14 @@ describe('what a run needs', () => {
     expect(isAsking([{ name: 'Test iOS / Find a Mac', status: 'queued' }])).toBe(true)
     expect(isAsking([{ name: 'Find a Mac', status: 'completed' }])).toBe(false)
     expect(isAsking([{ name: 'Check pins', status: 'in_progress' }])).toBe(false)
+  })
+
+  it('tells an upload from a test', () => {
+    const asks = [{ name: 'Find a Mac to upload', status: 'in_progress' }]
+    const waits = [{ name: 'Upload on our Mac / Upload', status: 'queued' }]
+    expect([isAsking(asks, 'upload'), isAsking(asks)]).toEqual([true, false])
+    expect([isPromised(waits, 'upload'), isPromised(waits)]).toEqual([true, false])
+    expect(isAsking([{ name: 'Test iOS / Find a Mac', status: 'queued' }], 'upload')).toBe(false)
   })
 
   it('still needs the Mac it was promised', () => {
@@ -153,28 +175,97 @@ describe('checkNetwork', () => {
 })
 
 describe('waiting', () => {
-  const waiting = (job, tried) => {
+  const waiting = async (job, tried, more = []) => {
     const older = { ...push, id: 40 }
     const strangers = { ...push, id: 30, event: 'pull_request' }
     vi.stubGlobal('fetch', async (url) => {
-      if (url.includes('/jobs?')) return Response.json({ jobs: [job] })
+      if (url.includes('/jobs?')) return Response.json({ jobs: [job, ...(url.includes('/51/') ? more : [])] })
       return Response.json({ workflow_runs: url.endsWith('=queued') ? [older] : [push, strangers] })
     })
-    return new GitHub(DEFAULTS, 'token').waiting(new Map(tried))
+    return (await new GitHub(DEFAULTS, 'token').waiting(new Map(tried))).map((one) => one.label)
   }
   const asking = { name: 'Find a Mac', status: 'in_progress' }
   const promised = { name: 'iOS app on our Mac / Test', status: 'queued' }
 
   it('takes the oldest first, and one that only asks once', async () => {
-    expect((await waiting(asking)).id).toBe(40)
-    expect((await waiting(asking, [['ci-mac-40-2', 1]])).id).toBe(51)
-    expect(await waiting({ ...asking, status: 'completed' })).toBeUndefined()
+    expect(await waiting(asking)).toEqual(['ci-mac-40-2', 'ci-mac-51-2'])
+    expect(await waiting(asking, [['ci-mac-40-2', 1]])).toEqual(['ci-mac-51-2'])
+    expect(await waiting({ ...asking, status: 'completed' })).toEqual([])
+  })
+
+  it('takes an upload before older tests', async () => {
+    const upload = { name: 'Find a Mac to upload', status: 'in_progress' }
+    expect((await waiting(asking, [], [upload]))[0]).toBe('ci-mac-51-2-upload')
   })
 
   it('tries one that was promised a Mac three times', async () => {
-    expect((await waiting(promised, [['ci-mac-40-2', 2]])).id).toBe(40)
-    expect((await waiting(promised, [['ci-mac-40-2', 3]])).id).toBe(51)
+    expect((await waiting(promised, [['ci-mac-40-2', 2]]))[0]).toBe('ci-mac-40-2')
+    expect((await waiting(promised, [['ci-mac-40-2', 3]]))[0]).toBe('ci-mac-51-2')
   })
+})
+
+it('tells each run in line every three minutes', async () => {
+  const said = []
+  const line = new Line({ inLine: async (one) => said.push(one.label) })
+  const waiting = ['a', 'b'].map((label) => ({ label }))
+  await line.update(waiting, 'a', 1e9)
+  await line.update(waiting, 'a', 1e9 + 60_000)
+  expect(said).toEqual(['b'])
+  await line.update(waiting, undefined, 1e9 + 3 * 60_000)
+  expect(said).toEqual(['b', 'a', 'b'])
+})
+
+describe('find.sh', () => {
+  /** Each answer is the list of statuses that GitHub gives next, newest first. The last one repeats. */
+  const find = (answers, env = {}) => {
+    const folder = mkdtempSync(join(tmpdir(), 'find-'))
+    try {
+      answers.forEach((answer, index) => writeFileSync(join(folder, `${index}`), answer.join('\n')))
+      const gh = `#!/bin/bash
+cd '${folder}'; n=$(cat n 2>/dev/null || echo 0); echo $((n + 1)) > n
+[ -f "$n" ] || n=${answers.length - 1}
+cat "$n"`
+      writeFileSync(join(folder, 'gh'), gh)
+      chmodSync(join(folder, 'gh'), 0o755)
+      return execFileSync('scripts/ci-mac/find.sh', {
+        encoding: 'utf8',
+        env: {
+          PATH: `${folder}:${process.env.PATH}`,
+          GITHUB_REPOSITORY: repo,
+          GITHUB_OUTPUT: join(folder, 'output'),
+          COMMIT: 'abc',
+          LABEL: 'ci-mac-5-1',
+          PAUSE: '0.1',
+          ANSWER: '10',
+          LINE: '60',
+          SILENCE: '10',
+          ...env
+        }
+      })
+    } finally {
+      rmSync(folder, { recursive: true })
+    }
+  }
+
+  const line = (id) => [`ci-mac-5-1-line ${id}`]
+
+  it('gives the label of a Mac that is ready, before or after waiting in line', () => {
+    expect(find([[], ['ci-mac-5-1 9']])).toContain('label=ci-mac-5-1\n')
+    expect(find([line(1), line(1), ['ci-mac-5-1 9', ...line(1)]])).toContain('label=ci-mac-5-1\n')
+  }, 20_000)
+
+  it('goes on waiting while the Mac says so', () => {
+    // A new word every second for five seconds, where three without one would be too long.
+    const again = [1, 2, 3, 4, 5].flatMap((id) => [line(id), line(id)])
+    expect(find([...again, ['ci-mac-5-1 9']], { PAUSE: '0.5', SILENCE: '3' })).toContain('label=')
+  }, 20_000)
+
+  it('goes to GitHub when no Mac answers, one goes quiet, or it takes too long', () => {
+    expect(find([['ci-mac-5-1-upload 8', 'ci-mac-51-1 7']], { ANSWER: '1' })).not.toContain('label=')
+    expect(find([line(1)], { SILENCE: '1' })).not.toContain('label=')
+    const endless = Array.from({ length: 200 }, (_, id) => line(id))
+    expect(find(endless, { LINE: '2' })).not.toContain('label=')
+  }, 20_000)
 })
 
 describe('register', () => {
@@ -216,13 +307,24 @@ it('blocks this Mac and every private network', () => {
     expect(blocked).toContain(place)
 })
 
-it('agrees with the workflow on names', () => {
-  const workflow = readFileSync('.github/workflows/native.yml', 'utf8')
-  expect(workflow).toContain('name: Find a Mac\n')
-  expect(workflow).toContain('name: iOS app on our Mac\n')
-  expect(workflow).toContain("format('ci-mac-{0}-{1}', github.run_id, github.run_attempt)")
-  const label = workflow.match(/LABEL: (.+)/)[1]
-  expect(label.replace('${{ github.run_id }}', push.id).replace('${{ github.run_attempt }}', push.run_attempt)).toBe(
-    labelFor(push)
-  )
+/** GitHub refuses the whole run when a job calls a workflow that wants more than the job has. */
+it('lets each job that calls the iOS workflow read the repository', () => {
+  const workflow = readFileSync('.github/workflows/nightly.yml', 'utf8')
+  expect(workflow).toContain('permissions: {}\n')
+  const calls = workflow.split(/\n(?= {2}\S)/).filter((job) => job.includes('uses: ./'))
+  expect(calls).toHaveLength(4)
+  for (const job of calls) expect(job).toContain('permissions:\n      contents: read\n')
+})
+
+it('agrees with the workflows on names', () => {
+  const files = { test: 'native.yml', upload: 'nightly.yml' }
+  for (const [work, { asks, runs }] of Object.entries(WORK)) {
+    const workflow = readFileSync(`.github/workflows/${files[work]}`, 'utf8')
+    expect(workflow).toContain(`name: ${asks}\n`)
+    expect(workflow).toContain(`name: ${runs}\n`)
+    const label = workflow.match(/LABEL: (.+)/)[1]
+    expect(label.replace('${{ github.run_id }}', push.id).replace('${{ github.run_attempt }}', push.run_attempt)).toBe(
+      labelFor(push, work)
+    )
+  }
 })

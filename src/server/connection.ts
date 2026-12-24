@@ -283,7 +283,10 @@ class Connection {
   }
 
   private open() {
-    const url = new URL(`${STREAM}?subscribe=none&serverevents=all&sendMeta=all`, location.href)
+    const url = new URL(
+      `${STREAM}?subscribe=none&serverevents=all&sendMeta=all&displayUnitsOverride=true`,
+      location.href
+    )
     url.protocol = url.protocol.replace('http', 'ws')
     const socket = new WebSocket(url)
     this.socket = socket

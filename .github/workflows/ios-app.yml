@@ -1,4 +1,4 @@
-# The iOS app's tests, on GitHub's Macs or on one of ours. See docs/native/ci-mac.md.
+# Tests the iOS app, or uploads it to TestFlight, on GitHub's Macs or on one of ours. See docs/native/ci-mac.md.
 name: iOS app
 
 on:
@@ -12,10 +12,21 @@ on:
         description: Whether it is one of our Macs
         type: boolean
         default: false
+      upload:
+        description: The number of the build to upload. Without one, this tests.
+        type: string
+        default: ''
+    # The testflight environment holds these, and gives them only to main.
+    secrets:
+      ASC_KEY_ID:
+      ASC_ISSUER_ID:
+      ASC_KEY:
+      SIGNING_P12:
+      SIGNING_P12_PASSWORD:
     outputs:
       result:
-        description: success or failure, or nothing if the Mac went away before the tests finished
-        value: ${{ jobs.test.outputs.result }}
+        description: success or failure, or nothing if the Mac went away first
+        value: ${{ jobs.test.outputs.result || jobs.upload.outputs.result }}
 
 permissions:
   contents: read
@@ -24,11 +35,16 @@ jobs:
   test:
     name: Test
     # Our Macs take jobs from this file on main only. A pull request from a fork can call that copy of it too, so what
-    # may run on them is decided here, where a fork can't change it.
+    # may run on them is decided here, where a fork can't change it: main's own commits, and pull requests that people
+    # open and push to from a branch in this repository. Dependabot's bring in code that nobody has read.
     if: >-
-      !inputs.ours && inputs.runner == 'xcode-27'
-      || inputs.ours && github.repository == 'openwatersio/signalk-ui' && github.ref == 'refs/heads/main'
+      !inputs.upload && (!inputs.ours && inputs.runner == 'xcode-27'
+      || inputs.ours && github.repository == 'openwatersio/signalk-ui'
+      && (github.ref == 'refs/heads/main'
       && contains(fromJSON('["push", "schedule", "workflow_dispatch"]'), github.event_name)
+      || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.user.type == 'User'
+      && github.event.sender.type == 'User'))
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 60
     # When one of ours goes away, GitHub's take over. The caller fails on a result of failure.
@@ -89,6 +105,49 @@ jobs:
       - run: >-
           xcodebuild archive -project ios/SignalK.xcodeproj -scheme SignalK -destination 'generic/platform=iOS'
           -archivePath "$RUNNER_TEMP/SignalK.xcarchive" CODE_SIGNING_ALLOWED=NO -quiet
+
+      - id: result
+        if: ${{ !cancelled() }}
+        run: echo "result=$RESULT" >> "$GITHUB_OUTPUT"
+        env:
+          RESULT: ${{ job.status }}
+
+  # The only job that gets the signing keys. It runs none of the tests' packages, and on our Mac it has a virtual Mac to
+  # itself.
+  upload:
+    name: Upload
+    if: >-
+      inputs.upload && (inputs.ours || inputs.runner == 'xcode-27')
+      && github.repository == 'openwatersio/signalk-ui' && github.ref == 'refs/heads/main'
+      && contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name)
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 45
+    continue-on-error: ${{ inputs.ours }}
+    environment: testflight
+    outputs:
+      result: ${{ steps.result.outputs.result }}
+    steps:
+      # An old run started again would upload its old commit.
+      - if: github.run_attempt != 1
+        run: echo "::error::Start a new run instead of running this one again." && exit 1
+
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: mise.toml
+          package-manager-cache: false
+
+      - run: scripts/release/testflight.sh
+        env:
+          NUMBER: ${{ inputs.upload }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.ASC_KEY }}
+          SIGNING_P12: ${{ secrets.SIGNING_P12 }}
+          SIGNING_P12_PASSWORD: ${{ secrets.SIGNING_P12_PASSWORD }}
 
       - id: result
         if: ${{ !cancelled() }}
