@@ -3,7 +3,8 @@
  * here. After changing a token, run npm run tokens.
  * Components use the names (bg-card, text-muted-foreground, rounded-card…), never a raw color.
  */
-@import 'tailwindcss';
+/* Only the UI's own files name classes. Without this, words in the docs and the native apps add rules to it. */
+@import 'tailwindcss' source('..');
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 @import '@fontsource-variable/geist';
