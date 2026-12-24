@@ -288,10 +288,21 @@ describe('slotData', () => {
 })
 
 describe('zoneOf', () => {
-  it('counts a zone from its lower bound up to its upper', () => {
+  it('counts a zone from its lower bound through its upper', () => {
     const zones = [{ lower: 10, upper: 20, state: 'warn' }]
     expect(zoneOf(9.99, zones).state).toBe('normal')
     expect(zoneOf(10, zones).state).toBe('warn')
+    expect(zoneOf(20, zones).state).toBe('warn')
+    expect(zoneOf(20.01, zones).state).toBe('normal')
+    expect(zoneOf(5, [{ lower: 5, upper: 5, state: 'alarm' }]).state).toBe('alarm')
+  })
+
+  it('gives a value two zones share to the one that starts there', () => {
+    const zones = [
+      { lower: 0, upper: 20, state: 'alarm' },
+      { lower: 20, upper: 80, state: 'normal' }
+    ]
+    expect(zoneOf(19.9, zones).state).toBe('alarm')
     expect(zoneOf(20, zones).state).toBe('normal')
   })
 

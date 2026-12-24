@@ -21,6 +21,8 @@ export interface BoatNotification {
   id?: string
   level: UrgentLevel
   message: string
+  /** What the value it's about is called, when someone has named it and the message doesn't say. */
+  name?: string
   /** When the server last changed it: when it reached this level, or when someone silenced it. */
   timestamp?: string
   /** When it was raised. Only some carry one. */
@@ -151,9 +153,16 @@ export function subjectOf({ path, id }: Pick<BoatNotification, 'path' | 'id'>) {
   return parts.join('.')
 }
 
-/** What it's about, in words: "Depth › Below transducer", or "Man overboard". */
-export function subjectName(notification: Pick<BoatNotification, 'path' | 'id'>) {
+/** Whether its headline has to name the value it's about, since its message has only the path or nothing. */
+export function needsName(notification: BoatNotification) {
   const subject = subjectOf(notification)
+  return !KNOWN[subject] && (!notification.message || notification.message.startsWith(`${subject} `))
+}
+
+/** What it's about, in words: the value's own name, "Depth › Below transducer", or "Man overboard". */
+export function subjectName(notification: Pick<BoatNotification, 'path' | 'id' | 'name'>) {
+  const subject = subjectOf(notification)
+  if (notification.name) return notification.name
   if (KNOWN[subject]) return KNOWN[subject]
   const parts = subject.split('.')
   return (parts.length > 1 ? parts.slice(1) : parts).map(pathName).join(' › ')

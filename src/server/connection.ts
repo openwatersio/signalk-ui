@@ -1,10 +1,10 @@
-import { useSyncExternalStore } from 'react'
-import type { QueryClient } from '@tanstack/react-query'
+import { useMemo, useSyncExternalStore } from 'react'
+import { useQueries, type QueryClient } from '@tanstack/react-query'
 import { CONDITION_PATHS, readConditions, type Conditions } from '@/app/look'
 import { cameBackWithoutLive, cameLive, needsRestartFor, wentAway, willRestart } from '@/app/waiting'
-import { applyDelta, flatten, type Delta, type Item, type Meta } from '@/data/model'
+import { applyDelta, flatten, updateMeta, type Delta, type Item, type Meta } from '@/data/model'
 import { forgetSilent, LISTED_PATHS, SELF, updateVessels, type Vessel } from '@/data/vessels'
-import { applyNotifications, inOrder, type BoatNotification } from '@/notifications/model'
+import { applyNotifications, inOrder, needsName, subjectOf, type BoatNotification } from '@/notifications/model'
 import { request, ServerError } from './http'
 import { queries } from './queries'
 import type {
@@ -151,7 +151,8 @@ class Feed {
 
   keepMeta(delta: Delta) {
     for (const update of delta.updates ?? [])
-      for (const { path, value } of update.meta ?? []) this.meta.set(path, { ...this.meta.get(path), ...value })
+      for (const { path, value } of update.meta ?? [])
+        this.meta.set(path, updateMeta(this.meta.get(path), value, update))
   }
 
   apply(delta: Delta) {
@@ -195,7 +196,7 @@ class Feed {
     else this.live.redraw()
   }
 
-  /** Replaces one value's metadata, such as after saving its settings. A meta update from the server only adds fields. */
+  /** Replaces one value's metadata, such as after saving its settings. */
   setMeta(path: string, meta: Meta) {
     this.meta.set(path, meta)
     const item = this.items.get(path)
@@ -439,6 +440,10 @@ class Connection {
         this.conditions = conditions
         this.notify()
       }
+      // A notification may be showing a name that someone just changed.
+      for (const { path } of delta.updates?.flatMap(({ meta }) => meta ?? []) ?? [])
+        if (this.client?.getQueryState(queries.valueName(path).queryKey))
+          void this.client.invalidateQueries({ queryKey: queries.valueName(path).queryKey })
       // Only your own boat's. Others' arrive too while their data is being read.
       this.setNotified(applyNotifications(this.notified, delta))
     } else if (this.followed.has(LIST) && updateVessels(this.listed, delta)) this.vessels.redrawSoon(LIST_REDRAW_MS)
@@ -606,4 +611,19 @@ export const useConnectionOpens = () => useSyncExternalStore(connection.subscrib
 /** False until the notifications the boat already had have come. */
 export const useHasBoatNotifications = () =>
   useSyncExternalStore(connection.subscribe, () => connection.hasNotifications)
-export const useBoatNotifications = () => useSyncExternalStore(connection.subscribe, () => connection.notifications)
+/** What on the boat needs someone. One whose message doesn't name its value has the name someone gave the value. */
+export function useBoatNotifications() {
+  const notifications = useSyncExternalStore(connection.subscribe, () => connection.notifications)
+  const subjects = useMemo(() => [...new Set(notifications.filter(needsName).map(subjectOf))], [notifications])
+  const names = useQueries({ queries: subjects.map(queries.valueName), combine: dataOf })
+  // The same list until something in it changes.
+  return useMemo(() => {
+    if (!names.some(Boolean)) return notifications
+    const nameOf = new Map(subjects.map((subject, index) => [subject, names[index]]))
+    return notifications.map((n) => {
+      const name = needsName(n) && nameOf.get(subjectOf(n))
+      return name ? { ...n, name } : n
+    })
+  }, [notifications, subjects, names])
+}
+const dataOf = <T>(results: { data: T }[]) => results.map(({ data }) => data)

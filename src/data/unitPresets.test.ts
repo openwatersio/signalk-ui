@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { valueParts } from './model'
 import {
   byFamiliarity,
   categoryName,
   importTarget,
   isNameTaken,
+  preferredUnits,
   presetId,
   readPresetFile,
   uniqueName,
@@ -208,5 +210,56 @@ describe('readPresetFile', () => {
       '{"name":" ","categories":{"depth":{"baseUnit":"m","targetUnit":"foot"}}}'
     ])
       await expect(readPresetFile(file(text)), text).rejects.toThrow('isn’t a unit preset')
+  })
+})
+
+describe('a part of a value', () => {
+  const baseUnits = { speed: 'm/s', distance: 'm', depth: 'm', angle: 'rad' }
+  const preset = {
+    speed: { targetUnit: 'kn', displayFormat: '0.0' },
+    distance: { targetUnit: 'nmi', displayFormat: '0.00' },
+    depth: { targetUnit: 'ft', displayFormat: '0' },
+    angle: { targetUnit: 'degree', displayFormat: '0.0' }
+  }
+  const conversion = (formula: string, symbol: string) => ({ formula, inverseFormula: 'value', symbol })
+  const definitions = {
+    'm/s': { conversions: { kn: conversion('value * 1.943844', 'kn') } },
+    m: { conversions: { nmi: conversion('value / 1852', 'nmi'), ft: conversion('value * 3.28084', 'ft') } },
+    rad: { conversions: { degree: conversion('value * 57.29578', '°') } }
+  }
+  const read = (value: object, units: Record<string, string>, path: string) =>
+    valueParts(
+      value,
+      { properties: Object.fromEntries(Object.entries(units).map(([key, unit]) => [key, { units: unit }])) },
+      path,
+      (unit) => preferredUnits(unit, preset, baseUnits, definitions)
+    ).map(({ name, text, side }) => [name, text, side].filter(Boolean).join(' '))
+
+  it('is shown in the unit someone prefers for its kind', () => {
+    expect(read({ drift: 1.5433, setTrue: 1.0472 }, { drift: 'm/s', setTrue: 'rad' }, 'environment.current')).toEqual([
+      'Drift 3.0 kn',
+      'Set true 60°'
+    ])
+    expect(read({ drift: -0.001 }, { drift: 'm/s' }, 'environment.current')).toEqual(['Drift 0.0 kn'])
+    expect(read({ range: 3704 }, { range: 'm' }, 'a.b')).toEqual(['Range 2.00 nmi'])
+    expect(read({ roll: -0.2094, pitch: -0.035 }, { roll: 'rad', pitch: 'rad' }, 'navigation.attitude')).toEqual([
+      'Roll 12° port',
+      'Pitch -2°'
+    ])
+  })
+
+  it('keeps the sign of a duration under a day', () => {
+    const displayUnits = { formula: 'formatDurationDHMS(value)' }
+    const text = (seconds: number) =>
+      valueParts({ left: seconds }, { properties: { left: { units: 's', displayUnits } } }, 'a.b')[0]!.text
+    expect(text(-3600)).toBe('-0d 01:00:00')
+    expect(text(-0.4)).toBe('0d 00:00:00')
+  })
+
+  it('keeps the stored unit where nothing says another', () => {
+    expect(read({ level: 1.5 }, { level: 'lx' }, 'a.b')).toEqual(['Level 1.5 lx'])
+    expect(preferredUnits('m', preset, baseUnits, definitions, { m: 'depth' })).toMatchObject({ symbol: 'ft' })
+    expect(preferredUnits('m/s', { speed: { targetUnit: 'm/s' } }, baseUnits)).toMatchObject({ symbol: 'm/s' })
+    expect(preferredUnits('m/s', { speed: { targetUnit: 'gone' } }, baseUnits, definitions)).toBeUndefined()
   })
 })

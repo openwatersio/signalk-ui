@@ -5,6 +5,7 @@ import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -35,6 +36,8 @@ import androidx.core.app.ActivityOptionsCompat
 import androidx.test.core.app.ApplicationProvider
 import io.openwaters.signalk.alerts.Alerts
 import io.openwaters.signalk.core.Look
+import io.openwaters.signalk.core.Side
+import io.openwaters.signalk.core.ValuePart
 import io.openwaters.signalk.pages.AddServerPage
 import io.openwaters.signalk.pages.AlertsPage
 import io.openwaters.signalk.pages.ServersPage
@@ -119,6 +122,14 @@ class PagesTest {
     fun everyMenuLabelIsWholeOnAnUprightTablet() {
         showApp(textSize = 2f)
         for (place in Place.entries) assertWhole(place.label)
+    }
+
+    @Test fun anAngleSaysItsSideAndStaysPutWhenTheSideChanges() {
+        var side by mutableStateOf(Side.PORT)
+        show { ReadingText(listOf(ValuePart(text = "10°", side = side, isSided = true)), MaterialTheme.typography.bodyLarge) }
+        val before = text("10° port").box
+        side = Side.STARBOARD
+        assertEquals(before, text("10° starboard").box)
     }
 
     @Test fun aButtonStaysAtTheEndOfItsRowAtTheLargestText() {

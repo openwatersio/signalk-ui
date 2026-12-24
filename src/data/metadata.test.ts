@@ -19,6 +19,16 @@ it('lets Signal K win over a default, field by field', () => {
   expect(read({ lower: null, upper: null })?.displayScale?.upper).toBeCloseTo(0.6109)
 })
 
+it('gives a gauge the range of the instruments sold for it', () => {
+  const degrees = (path: string) => (defaultMeta(path)!.displayScale!.upper! * 180) / Math.PI
+  expect(degrees('design.keel.angle')).toBeCloseTo(55)
+  expect(degrees('navigation.attitude.roll')).toBeCloseTo(45)
+  expect(degrees('propulsion.main.drive.thrustAngle')).toBeCloseTo(50)
+  expect(defaultMeta('environment.outside.pressure')?.displayScale).toEqual({ lower: 94_000, upper: 106_000 })
+  // How many volts are usual depends on the boat.
+  expect(defaultMeta('electrical.batteries.house.voltage')).toBeUndefined()
+})
+
 it('leaves metadata alone where there is no default', () => {
   const meta = { units: 'm/s' }
   expect(withDefaults('navigation.speedOverGround', meta)).toBe(meta)

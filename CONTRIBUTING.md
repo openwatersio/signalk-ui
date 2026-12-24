@@ -98,7 +98,7 @@ A web change doesn't need the native tests, and a native change doesn't need the
 
 ### Signal K paths
 
-Never ignore metadata stored in Signal K. The unit, decimals, range, name and limits stored for a value are someone's choice, so every place that shows the value follows them. A default, a rule in the design guidelines or a tidier look never wins over them. Only a setting made on one widget does, for that widget.
+Never ignore metadata stored in Signal K. The unit, decimals, range, name and limits stored for a value are someone's choice, so every place that shows the value follows them. A default, a rule in the design guidelines or a tidier look never wins over them. Only a setting made on one widget does, for that widget. An [emergency](docs/specs/notifications.md#where-each-priority-starts) is the one exception: it sounds even where its sound is turned off.
 
 Never hard-code a Signal K path, or a name, unit, range or behavior for one. What a value is and how to show it come from its metadata, so a value from a plugin works as well as a standard one, and people can correct it in one place for every app.
 
@@ -108,7 +108,8 @@ Where Signal K's metadata has a gap, fill it in [src/data/metadata.json](src/dat
 - Read a value's metadata through `withDefaults`, so every screen has the same defaults.
 - A `displayFormat` applies to its `targetUnit` only. It replaces the one decimal Signal K's own presets give every angle, and the server marks what is stored for the value in `displayUnits.override`.
 - A default is something true of most boats that makes a widget work before anyone sets it up.
-- Take a range from the instruments sold for that value or from a manufacturer's figures, and name the source in the pull request. Don't estimate one.
+- Take a range from the instruments sold for that value or from a manufacturer's figures, and add the source to [docs/research/11-gauge-ranges.md](docs/research/11-gauge-ranges.md). Don't estimate one.
+- Run `npm run tokens` after changing it. The native apps learn from it which angles have a side.
 - Add what is missing to [docs/server-issues.md](docs/server-issues.md), so the default can move to Signal K and leave the file.
 
 When someone may need it another way for one widget, add a setting to the widget too.
