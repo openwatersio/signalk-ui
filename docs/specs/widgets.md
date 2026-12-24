@@ -120,6 +120,8 @@ For each field with a path the host works out:
 
 A gauge draws an angle at its own size: a rudder that turns 35° either way is an arc of 70°, and a wind angle is a full circle. Its zero is at the bottom for a rudder, since that is at the stern, and at the top for anything else, unless the person or the `displayScale` says otherwise. Starboard is on the right either way. An angle past the end of its range stays at the end on its own side.
 
+A course, heading or bearing is shown in whole degrees by default. The default is in [metadata.json](../../src/data/metadata.json), by path. Decimals set on the widget come first, then those stored for the value, then a unit preference other than the one decimal Signal K's own presets give every angle. An angle with sides follows the same order.
+
 An angle to one side of the boat shows no sign, and points to the side with a chevron beside the number. Negative is to port, as in Signal K. An angle has a side when its `displayScale` runs either side of zero, unless the person says otherwise.
 
 ### Graphs

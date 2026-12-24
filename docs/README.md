@@ -61,3 +61,4 @@ What the UI is for is in the [README](../README.md). What each part of it does, 
 - [App stores](research/08-app-stores.md): how they present what they have, and what our catalog holds
 - [Design systems](research/09-design-systems.md): the comparison behind how it looks
 - [Plugin settings screens](research/10-plugin-settings-screens.md): why plugins write their own, and what a declared form would need
+- [Gauge ranges](research/11-gauge-ranges.md): where each default range comes from, and which values have no honest one

@@ -26,6 +26,7 @@ import io.openwaters.signalk.ListPage
 import io.openwaters.signalk.Message
 import io.openwaters.signalk.Page
 import io.openwaters.signalk.R
+import io.openwaters.signalk.ReadingText
 import io.openwaters.signalk.Row
 import io.openwaters.signalk.ago
 import io.openwaters.signalk.core.BoatData
@@ -35,9 +36,9 @@ import io.openwaters.signalk.core.Reading
 import io.openwaters.signalk.group
 import io.openwaters.signalk.rememberNow
 import io.openwaters.signalk.server.Session
+import io.openwaters.signalk.shownLength
 import io.openwaters.signalk.single
 import io.openwaters.signalk.standing
-import io.openwaters.signalk.steady
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -65,11 +66,11 @@ fun ValuePage(session: Session, path: String, item: Item?, onBack: (() -> Unit)?
             sources, title = if (sources.size == 1) "Source" else "Sources",
             footer = "Signal K uses one at a time.".takeIf { sources.size > 1 }, key = { it.key },
         ) { (source, reading), index ->
-            val text = BoatData.text(reading.value, item.meta)
+            val parts = item.partsOf(reading)
             Row(
-                source, index, sources.size, stacks = text.length > 12 || source.length > 18,
+                source, index, sources.size, stacks = parts.shownLength > 12 || source.length > 18,
                 line = { Standing(reading, now, isInUse = source == item.source && sources.size > 1) },
-                value = { Text(text, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyLarge.steady) },
+                value = { ReadingText(parts, MaterialTheme.typography.bodyLarge, MaterialTheme.colorScheme.onSurface) },
             )
         }
         single { RawData(item) }
@@ -78,7 +79,7 @@ fun ValuePage(session: Session, path: String, item: Item?, onBack: (() -> Unit)?
 
 @Composable
 private fun Reading(item: Item, now: Long) = Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-    Text(item.text, style = MaterialTheme.typography.displaySmall.steady)
+    ReadingText(item.partsOf(item.reading), MaterialTheme.typography.displaySmall)
     if (item.reading.isTimedOut) TimedOut(item.reading, now)
     item.meta?.description?.let {
         Text(it, Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)

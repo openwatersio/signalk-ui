@@ -77,7 +77,7 @@ The times are starting points, to be tuned on a boat. On the web they are set in
 
 The five minutes come from IMO's rule for ship bridges, where a warning nobody acknowledges repeats or becomes an alarm within five minutes. The proposed Alerts API uses 300 seconds too.
 
-A notification whose level has sound turned off in the value's settings stops at Shown. That is how an admin says "never make a sound for this one" today, and it's a setting Signal K already holds. An emergency takes no notice of it: it reaches out, with sound, until someone acknowledges it or it ends.
+A notification whose level has sound turned off in the value's settings stops at Shown. That is how an admin says "never make a sound for this one" today, and it's a setting Signal K already holds. So does one whose level has no sound setting, since Signal K treats that as on screen only, and the limit's page says that it makes no sound. A limit added in this UI starts with sound on. An emergency takes no notice of any of this: it reaches out, with sound, until someone acknowledges it or it ends.
 
 ### What stops the climb
 
@@ -135,7 +135,7 @@ Two answers, and both mean what Signal K means by them.
 - **Shared.** Signal K sends an answer to every client, so one device answers for all.
 - **One at a time.** Acknowledge is per notification, since one that covers everything hides the notification that arrived a moment before the tap. Silence can cover everything.
 - **An emergency can't be silenced**, only acknowledged. That is Signal K's rule.
-- **Quiet this device** is separate and local: it stops sound on the device in your hand for a few minutes and tells nobody else. It's what someone who is signed out, or can't write to the server, gets in place of Silence, and the notification says it's only quiet there.
+- **Quiet this device** is separate and local: it stops sound on the device in your hand for a few minutes, or for 1 minute in an emergency, and tells nobody else. It is the only way to quiet an emergency without acknowledging it. It's what someone who is signed out, or can't write to the server, gets in place of Silence, and the notification says it's only quiet there.
 
 ## Fewer notifications
 
@@ -155,9 +155,17 @@ Softer sound doesn't fix a notification that shouldn't have fired.
 - **No sudden starts.** Every sound fades in. An alarm starts at a moderate level and reaches full over several seconds. An emergency fades in over a fraction of a second, enough to take the edge off without costing time.
 - **Able to wake someone.** The alarm and emergency sounds are low and rich in harmonics. In the one study found, a tone like that woke far more sleepers than a high beep.
 - **One notification sounds at a time**, the most urgent unanswered one.
-- **Each device has a volume**, a switch for whether it makes sound at all, and a test button. These are the device's own settings and stay on it.
+- **Each device has a volume**, a switch for whether it makes sound at all, and a test button. These are the device's own settings and stay on it. Sound is on to begin with, on every device, at a moderate volume.
+- **A warning nobody answers chimes from 1 minute** and sounds like an alarm from 5. Both times are to be tuned on a boat.
+- **An iPhone switched to silent still sounds an alarm.** A chime follows the switch and stays quiet.
 - **Made in the browser**, not played from a file, so a phone doesn't show a media player for it.
 - **A device that can't play sound says so**, with one touch to fix it. A browser won't play sound until someone has touched the page.
+
+**Not built yet:**
+
+- The web UI makes no sound, so it has no volume, switch, test or Quiet this device.
+- A limit's page shows whether Sound is on, and doesn't say that a level nobody has set makes none.
+- The iPhone and Android apps don't follow the ladder, so a warning doesn't get louder there.
 
 ## On screen
 
@@ -168,16 +176,34 @@ Softer sound doesn't fix a notification that shouldn't have fired.
 - **A notification links to where it's dealt with:** the value in Data, the chart for an anchor or a nearby vessel, the add-on that raised it.
 - **At night**, nothing flashes the whole screen. A notification is told apart by shape, position and motion as well as color, because a red notification disappears in a red theme.
 
+### The message
+
+A notification's message is shown word for word. The one exception is a limit saved without a message, for which Signal K makes up a sentence such as "environment.wind.angleApparent between -0.2 and 0.3", in the stored unit and without naming it. Each app writes its own sentence there, from the limit: the value's name, and the limit in the reader's units, with the side for an angle that has one. It has the decimals someone chose for the value, but isn't rounded to whole degrees by default, which would misstate when the alarm sounds.
+
+An app does so only when the sentence is certainly the server's, which takes all three:
+
+- It comes from the server's own handler for limits, whose source is `self.notificationhandler`.
+- The stored limit has no message, and no other limit at its level has that text as its own.
+- The text is exactly what the server writes for that limit.
+
+Anything a person or an add-on wrote stays as it is.
+
 ### Toasts
 
-Whatever joins Notifications while the UI is open is also a toast over the page, for whoever would see it in the list. It makes no sound.
+Whatever needs an answer, or joins Notifications while the UI is open, is also a toast over the page, for whoever would see it in the list. It makes no sound.
 
-- **Alarms and emergencies stay** until someone answers on any device, or they end. The rest leave after 8 seconds. Someone who can't answer can close either kind, which changes nothing in Notifications.
-- **Touching one opens what its row opens.**
-- **Two at most:** one for those that stay and one for those that leave. Each shows the most urgent, and "and 2 more" leads to Notifications.
-- **Only what is new.** What was there when the page connected isn't, and neither is what the server sends again within 5 minutes of the connection coming back. One raised while the connection was away is. One that becomes more urgent is new again.
+- **Alarms, emergencies and access requests stay** until someone answers on any device, or they end. The rest leave after 8 seconds, including alerts, warnings, updates and failing add-ons.
+- **One that stays comes back** when the app opens, or when someone leaves Notifications without having closed it, until it's answered.
+- **Anyone can close either kind,** which changes nothing in Notifications. One that stays is then hidden on that screen until the app is opened again, it becomes more urgent, or it is raised again, as it is when Signal K restarts.
+- **Silence isn't enough.** A silenced alarm is [still unanswered](#answering), so its toast stays, with Acknowledge.
+- **An alarm or emergency is answered on its toast.** An access request isn't, because it needs a permission, and a device's needs an expiration too. Its toast has no Approve or Deny.
+- **Touching one opens what its row opens.** The toast for an access request opens the request in Notifications, where its choices are in view.
+- **An app leaves full screen** when an alarm or emergency arrives, because an app that fills the screen covers the toast.
+- **Two at most:** one for those that stay and one for those that leave. Each shows the most urgent, and "and 2 more" leads to Notifications. An access request comes after any alarm.
+- **Of those that leave, only what is new.** What was there when the page connected isn't, and neither is what the server sends again within 5 minutes of the connection coming back. One raised while the connection was away is. One that becomes more urgent is new again.
 - **A value that hovers at its limit** doesn't toast again within a minute, unless it's an alarm or an emergency.
-- **None while Notifications is the open page,** since everything is in view there. Opening it closes them. Signal K's own items get none on the page they lead to either, or on another that shows the same, such as Updates for an update that failed.
+- **None while Notifications is the open page,** since everything is in view there. Opening it takes them away, and those that stay come back on leaving it, unless someone closed them first. Nothing gets one on the page it leads to either, such as an alarm on the page of its value while it can be seen there, or on another that shows the same, such as Updates for an update that failed. One that stays comes back once it can't be seen.
+- **On the sign-in page too,** for someone who can see the boat without signing in.
 
 ### Failing add-ons
 
@@ -200,7 +226,7 @@ Notifications is a page of its own, which the bell in the main menu opens. It ha
 | **Access requests** | People and devices requesting access, answered in place | Admins |
 | **Signal K** | Updates, failing add-ons | Admins |
 
-Access requests and everything under Signal K are Shown once when they arrive, and never climb. An update never chimes. This is a proposed answer to the open question in [structure.md](../structure.md#open-questions) about how a dragging anchor and an available update share one place.
+An access request is Shown until someone answers it, and everything under Signal K is Shown once when it arrives. None of them climbs. An update never chimes. This is a proposed answer to the open question in [structure.md](../structure.md#open-questions) about how a dragging anchor and an available update share one place.
 
 A device also lists the notifications that ended since it opened the page, so one that came and went isn't missed. A lasting history needs the server.
 
@@ -269,7 +295,7 @@ For an add-on to rely on this, it has to do what theirs does today.
 - **Notifications come from the Notifications API** (server 2.28 and later), and silence and acknowledge go back through it. Apps that already use it stay in step.
 - **The ladder is a function**: priority, status, whether it has sound and how long it has been climbing go in, and a level comes out. It holds nothing, so it can run in a browser, a native app or the plugin and give the same answer. Each device keeps the clock beside it, which says when each climb started.
 - **The plugin remembers nothing about notifications.** Its one job here is the wired sounder.
-- **Nothing rewrites a notification.** Plugins that edit `method` or `state` leave the server's own status out of step.
+- **Nothing rewrites a notification in Signal K.** Plugins that edit `method` or `state` leave the server's own status out of step. An app that shows [its own sentence for a limit](#the-message) changes only what it shows.
 - **Preferences live where Signal K keeps them.** A device's volume stays on the device. Anything a person sets for themselves goes in their application data on the server, beside their Home layout.
 - **One module reads notifications**, so the proposed Alerts API ([PR 3439](https://github.com/SignalK/signalk-server/pull/3439)) can feed the same list when it lands. Both sources will exist for a long time, because limits, NMEA 2000 and existing plugins keep raising notifications.
 
@@ -278,7 +304,7 @@ For an add-on to rely on this, it has to do what theirs does today.
 | Stage | Delivers | State |
 | --- | --- | --- |
 | **1. See them** | The Notifications page with the boat's notifications for everyone, the bell showing the most urgent, a mark on values in Data and on the levels that lead to them, the notification on its value's page, acknowledge and silence. No sound | Built |
-| **2. The ladder** | Toasts, the banner's first version, are built. The ladder and its clock are written, and nothing uses them or reads the server's time yet. Then sound with a volume for each device, the climb, and what ended since the page opened | Started |
+| **2. The ladder** | [Toasts](#toasts), the banner's first version, are built. The ladder and its clock are written, and nothing uses them or reads the server's time yet. Next are sound with a volume for each device, the climb, and what ended since the page opened | Started |
 | **3. Asleep and away** | The wired sounder, then notifications from the installed web app and the native app | Not started |
 | **Later** | Raising man overboard from the shell, and the library, web component, actions and links for add-ons | Not started |
 

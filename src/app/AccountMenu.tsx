@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useIsAdmin, useLogin, useSignOut } from '@/server/queries'
 import { menuIcon, menuItem, SETTINGS, useIsBeside } from './navigation'
-import { useRestart } from './Restart'
+import { useCanRestart, useRestart } from './Restart'
 
 /** Who is signed in, in the main menu. Its menu opens beside the main menu, or above it on a phone. */
 export function AccountMenu({ isWide }: { isWide: boolean }) {
@@ -23,6 +23,7 @@ export function AccountMenu({ isWide }: { isWide: boolean }) {
   const signOut = useSignOut()
   const isAdmin = useIsAdmin()
   const { ask } = useRestart()
+  const canRestart = useCanRestart()
   const isBeside = useIsBeside()
   const [isAsking, setIsAsking] = useState(false)
   // A phone has no room for Settings in the bar, so it is in this menu there and this is where it shows as current.
@@ -62,7 +63,7 @@ export function AccountMenu({ isWide }: { isWide: boolean }) {
               <MonitorCog /> Standard admin UI
             </DropdownMenuItem>
           )}
-          {isAdmin && (
+          {canRestart && (
             <DropdownMenuItem onClick={ask}>
               <RotateCw /> Restart Signal K
             </DropdownMenuItem>

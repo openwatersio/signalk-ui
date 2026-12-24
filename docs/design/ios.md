@@ -68,7 +68,8 @@ A rule marked **ours** is our own choice where Apple gives none.
 - An alert is for something important that the person didn't expect and has to deal with now. It never just informs. [HIG](https://developer.apple.com/design/human-interface-guidelines/alerts#Best-practices)
 - Buttons say what they do. "OK" and "Yes" don't. [HIG](https://developer.apple.com/design/human-interface-guidelines/alerts#Buttons)
 - One sheet at a time. Another only opens once the first has closed. [HIG](https://developer.apple.com/design/human-interface-guidelines/sheets#Best-practices)
-- iOS has no toast. Say that something worked where it happened, and only when it matters. [HIG](https://developer.apple.com/design/human-interface-guidelines/feedback#Best-practices)
+- iOS has no toast. When something worked, the page changing is the sign. When it didn't, say so where it happened. [HIG](https://developer.apple.com/design/human-interface-guidelines/feedback#Best-practices)
+- An alarm or emergency on the open boat shows in a banner of our own while the app is open, as [design-system.md](../native/design-system.md#alerts) says. **Ours.**
 - An empty page says what goes there and offers the next step. [HIG](https://developer.apple.com/design/human-interface-guidelines/writing#Best-practices)
 - When the connection drops, what was there stays, with a quiet line saying so. [HIG](https://developer.apple.com/design/human-interface-guidelines/alerts#Best-practices)
 - Something always shows at once, even if it's a spinner, and the page can be left while it loads. [HIG](https://developer.apple.com/design/human-interface-guidelines/loading#Best-practices)

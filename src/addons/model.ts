@@ -2,9 +2,12 @@ import type { Plugin, Status, Store, StoreEntry, Webapp } from '@/server/types'
 import { STARTER_ENTRIES } from './starterSet'
 
 /** What is happening to an add-on's package. Everything after `done` needs a restart to take effect. */
-export type Change =
-  | { step: 'waiting' | 'working' | 'done'; kind: 'install' | 'update' | 'uninstall' }
-  | { step: 'failed'; kind: 'install' | 'update' | 'uninstall' }
+export interface Change {
+  step: 'waiting' | 'working' | 'done' | 'failed'
+  kind: 'install' | 'update' | 'uninstall'
+  /** What is being installed or was, from servers that say. */
+  version?: string
+}
 
 /** One installable thing, put together from everything the server knows about it. */
 export interface Addon {
@@ -205,9 +208,10 @@ function stateOf(plugin: Plugin) {
 function changeOf(entry: StoreEntry | undefined, installed: boolean): Change | undefined {
   if (!entry) return undefined
   const kind = entry.isRemove || entry.isRemoving ? 'uninstall' : installed ? 'update' : 'install'
-  if (entry.isWaiting) return { step: 'waiting', kind }
-  if (entry.isInstalling || entry.isRemoving) return { step: 'working', kind }
-  return { step: entry.installFailed ? 'failed' : 'done', kind }
+  const version = entry.pendingVersion
+  if (entry.isWaiting) return { step: 'waiting', kind, version }
+  if (entry.isInstalling || entry.isRemoving) return { step: 'working', kind, version }
+  return { step: entry.installFailed ? 'failed' : 'done', kind, version }
 }
 
 export const iconOf = (webapp?: Webapp) =>

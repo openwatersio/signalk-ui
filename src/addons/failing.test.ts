@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Status } from '@/server/types'
 import type { Addon } from './model'
-import { failing, isOver, recovered, resume, watch, type Watch } from './failing'
+import { failing, isOver, notYetFailing, recovered, resume, watch, type Watch } from './failing'
 
 const S = 1000
 const MIN = 60 * S
@@ -29,6 +29,15 @@ describe('failing', () => {
   it('counts through the moments when it tries again', () => {
     expect(after([ERROR, 30 * S], [FINE, 10 * S], [ERROR, 30 * S]).ids).toEqual(['tides'])
     expect(after([ERROR, 2 * MIN], [FINE, 30 * S]).ids).toEqual(['tides'])
+  })
+
+  it('is undecided until the minute is over, or it has worked for one', () => {
+    const undecided = (...spans: [Status[], number][]) => notYetFailing(after(...spans).watched)
+    expect(undecided([ERROR, 5 * S])).toEqual(['tides'])
+    expect(undecided([ERROR, 5 * S], [FINE, 30 * S])).toEqual(['tides'])
+    expect(undecided([ERROR, MIN + 5 * S])).toEqual([])
+    expect(undecided([ERROR, 5 * S], [FINE, MIN + 5 * S])).toEqual([])
+    expect(undecided([FINE, 5 * S])).toEqual([])
   })
 
   it('doesn’t start counting while it works', () => {

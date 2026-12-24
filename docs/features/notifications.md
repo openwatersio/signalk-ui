@@ -16,11 +16,19 @@ This is new to the main UI rather than a page carried over from the stock admin 
 
 Those nobody has acknowledged come first, then the most urgent, then the newest. Each level has its own shape as well as its own color, so they can be told apart at night.
 
+The message is what the limit, add-on or instrument gave it, word for word. A limit saved without a message gets one made from its value's name and its range, in the units the value is shown in.
+
+The page says that nothing needs attention only once Signal K has said what there is. While an add-on reports an error that hasn't lasted long enough to list, it says which one it is checking.
+
 An add-on doesn't need to know about this UI. It raises a notification in Signal K as it does for any other app.
 
 ## Where it shows
 
-- **A toast** over the page says what has just arrived. An alarm or emergency stays until someone answers it on any device or it ends, and can be answered there, even with a dialog open. Anything else leaves after a few seconds. Several at once share a toast. What was already there when the page opened, or is only sent again after the connection dropped, gets none.
+- **A toast** over the page says what needs an answer or has just arrived.
+  - An alarm, an emergency or an access request stays until someone answers it on any device or it ends. It is there when the page opens, and comes back when someone leaves Notifications. An alarm can be answered on its toast, even with a dialog open. Touching an access request opens it in Notifications.
+  - Anything else shows only when it's new, and leaves after a few seconds.
+  - Several at once share a toast. A page that already says the same shows none.
+  - An app that fills the screen leaves full screen when an alarm or emergency arrives.
 - **The bell** in the main menu, on every page, leads to the list. It counts what is waiting and takes the color of the most urgent.
 - **In Data,** a value with a notification is marked, and so are the levels that lead to it. The notification is also a card on that value's page.
 - **Each row** leads to where it's dealt with: the value it's about, or the page for that update. An access request is answered in place.
@@ -35,7 +43,7 @@ An add-on doesn't need to know about this UI. It raises a notification in Signal
 
 **Dismiss** hides a failing add-on from Notifications for every admin on every device, while it stays marked in Add-ons. It comes back if the add-on fails again after working for 10 minutes, or if another try at installing it fails. An add-on that reports an error is listed once the error has lasted a minute.
 
-Closing a toast answers nothing. It stays in the list.
+Closing a toast answers nothing. It stays in the list. The toast is then gone from that screen until the page is opened again, it becomes more urgent, or it is raised again, as it is when Signal K restarts. A silenced alarm keeps its toast, since nobody has acknowledged it.
 
 Answers go to Signal K and come back to every device. Someone who can only read sees notifications without the buttons.
 

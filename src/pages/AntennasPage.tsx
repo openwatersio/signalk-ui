@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { needsRestartFor } from '@/app/waiting'
 import { Loading, Message } from '@/components/Message'
 import { Page } from '@/components/Page'
 import { Button } from '@/components/ui/button'
@@ -26,10 +27,14 @@ export function AntennasPage() {
             isFirstTime={false}
             transformErrors={explainErrors}
             onSave={(form) =>
-              save.mutate(toServer(form), {
-                onSuccess: () => toast.success('Saved'),
-                onError: (problem) => toast.error('Couldn’t save', { description: problem.message })
-              })
+              // Awaited, because the callbacks of mutate are dropped when someone leaves the page before it has answered.
+              void save.mutateAsync(toServer(form)).then(
+                ({ restartRequired }) => {
+                  if (restartRequired) needsRestartFor('GPS antennas')
+                  toast.success('Saved')
+                },
+                (problem: Error) => toast.error('Couldn’t save', { description: problem.message })
+              )
             }
           />
         </Suspense>

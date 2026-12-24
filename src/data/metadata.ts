@@ -1,5 +1,6 @@
 import defaults from './metadata.json'
 import type { Meta } from './model'
+import { isFormatChosen, type DisplayUnits } from './units'
 
 const isWild = (path: string) => path.includes('*')
 const entries = Object.entries(defaults as Record<string, Meta>)
@@ -18,7 +19,15 @@ export function defaultMeta(path: string): Meta | undefined {
 }
 
 /** The server sends an open end as null, which says no more than leaving it out. */
-const said = (fields: object = {}) => Object.fromEntries(Object.entries(fields).filter(([, value]) => value != null))
+const said = (fields?: object | null) =>
+  Object.fromEntries(Object.entries(fields ?? {}).filter(([, value]) => value != null))
+
+/** A default number of decimals is for one unit, and only for a value whose decimals nobody chose. */
+export function withDefaultFormat(path: string, display: DisplayUnits | undefined): DisplayUnits | undefined {
+  const base = defaultMeta(path)?.displayUnits
+  if (!display || !base || display.targetUnit !== base.targetUnit || isFormatChosen(display)) return display
+  return { ...display, displayFormat: base.displayFormat }
+}
 
 /** A value's metadata with the gaps filled from the defaults. Whatever Signal K says wins. */
 export function withDefaults<T extends Partial<Meta>>(path: string, meta: T | undefined): T | undefined {
@@ -27,6 +36,7 @@ export function withDefaults<T extends Partial<Meta>>(path: string, meta: T | un
   return {
     ...base,
     ...said(meta),
+    displayUnits: withDefaultFormat(path, meta?.displayUnits),
     displayScale: { ...base.displayScale, ...said(meta?.displayScale) }
   } as unknown as T
 }

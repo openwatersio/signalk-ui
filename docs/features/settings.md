@@ -28,10 +28,10 @@ A short message, such as "Saved" or why something couldn't be saved, shows over 
 Some changes take effect only when Signal K restarts, such as network settings, security, a restored backup, or an add-on that was installed or updated. Admins then see a bar at the top of every page that names what is waiting, with a Restart button that asks first. One restart finishes them all. The bar can't be closed, and goes once Signal K has restarted.
 
 - While an add-on is still installing, the bar says so and the button waits.
-- With security off, Signal K refuses to restart itself. The bar has no button then, and asks for a restart by hand.
+- With security off, Signal K refuses to restart itself. The bar has no button then, and asks for a restart by hand. The account menu doesn't offer one either.
 - Settings that wait are remembered in the browser that saved them, so an admin on another device doesn't see those in the bar.
 
-Restart is also in the account menu for admins, for any other time.
+Restart is also in the account menu for admins, for any other time. If Signal K can't be reached or doesn't answer, a message says that it couldn't be restarted.
 
 ## What isn't in Settings
 

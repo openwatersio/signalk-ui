@@ -134,8 +134,17 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **Where:** `src/zones.ts`, `defaultZoneMessage`. It puts a limit's `lower` and `upper` into the sentence as they are stored. The wording came in with [#3329](https://github.com/SignalK/signalk-server/pull/3329).
 - **What happens:** an alarm limit saved without a message raises a notification that gives its range in the SI unit, unrounded and without naming the unit: radians for an angle, kelvin for a temperature, pascals for a pressure. Every client that shows a notification's message shows that. An angle to port also has a minus sign where people say the side.
 - **Evidence:** seen on 2.38.2. A limit from -179° to 179° on the apparent wind angle raised "environment.wind.angleApparent between -3.1241393610698505 and 3.1241393610698505".
-- **In this UI:** the message is optional when adding a limit. Notifications, toasts and the native apps' alerts put the value's name in place of its path and show the rest as it is.
+- **In this UI:** the message is optional when adding a limit. The web UI [writes its own sentence](specs/notifications.md#the-message) from the stored limit, only when the sentence is certainly the server's. The native apps put the value's name in place of its path and show the rest as it is.
 - **What would need to change:** the sentence would give the limits rounded, with a unit, in the boat's preferred units. One message goes to everyone, so it can't follow each person's units. For that, the notification would also have to carry the limits as numbers, so each client can write its own sentence.
+- **Status:** not reported upstream.
+
+## A limit with an end stored as null never raises its alarm as meant
+
+- **Where:** `src/zones.ts`, `zoneIndexOf`. It takes an end that is missing for an open one, but compares a value with `null`, which JavaScript counts as zero.
+- **What happens:** `{ "lower": 2, "upper": null }` never raises anything, and `{ "lower": null, "upper": 2 }` leaves out every value below zero. The server stores both without complaint, and the message says "between 2 and null".
+- **Evidence:** read in 2.38.2, and its `zoneIndexOf` gives no zone for 3 and for -1 with those limits.
+- **In this UI:** the editor leaves an open end out. A limit that another app stored with a null still shows as open on its value's page and on gauges, while its message is shown as the server wrote it.
+- **What would need to change:** `null` would count as missing, or be refused when a limit is saved.
 - **Status:** not reported upstream.
 
 ## The standard admin UI crashes when web apps are off
@@ -188,6 +197,33 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
   - a `displayScale` for the parts of a value, such as the roll in `navigation.attitude`, whose `properties` have only a unit and a description
 - **Status:** not reported upstream.
 
+## Parts of a value have no display units
+
+- **Where:** `resolvePathDisplayUnits` in `src/unitpreferences/resolver.ts` and its callers, which work on a path's `displayUnits` and not on the `properties` that describe the parts of a value.
+- **What happens:** `environment.current` holds a drift in m/s, and each part has only the unit it is stored in. Nothing says that someone sees speeds in knots.
+- **Evidence:** read in the source of 2.38.2.
+- **In this UI:** a part is shown in the unit that the person's preset has for that kind of value, worked out from the preset, the categories and the conversions the server serves. A distance and a depth are both stored in meters, and the server's `primary-categories` says which a part in meters is taken for.
+- **What would need to change:** `displayUnits` for each of the `properties`, resolved as they are for a path.
+- **Status:** not reported upstream.
+
+## A change to metadata doesn't say whether it is all of it
+
+- **Where:** meta deltas on `/signalk/v1/stream`. `src/put.ts` sends all of a path's metadata after a change or a removal, and an add-on's delta passes through with only what it sets.
+- **What happens:** when a field is removed, such as a name or the alarm limits, nothing in the delta says so. A client that adds each one to what it had keeps the old name until it reads the data again.
+- **Evidence:** read in the source of 2.38.2, where the `DELETE` handler sends what is left and nothing about the field it removed.
+- **In this UI:** an update from `defaults`, which is how the server names its own, or from no source replaces what was there. Any other adds to it. Servers before 2.36 leave the preset's display units out of a change, so those are kept unless the value had units of its own.
+- **What would need to change:** `null` for a field that was removed.
+- **Status:** not reported upstream.
+
+## Standard angles have no decimals of their own
+
+- **Where:** the `angle` category of every preset in `unitpreferences/presets`, which has a `displayFormat` of `0.0`. Metadata has no default `displayFormat` for one path.
+- **What happens:** a heading reads 216.9°, where people steer by whole degrees. A preset can only set the decimals of every angle at once.
+- **Evidence:** read in the presets of signalk-server 2.38.2.
+- **In this UI:** [src/data/metadata.json](../src/data/metadata.json) has whole degrees as the default for standard courses, headings and bearings. The UI asks the server for `displayUnits.override`, so decimals stored for a value win over the default. Servers before 2.32 can't say what is stored for a value, so the UI follows the decimals they send, and every angle has one decimal there. A custom preset that sets angles to one decimal can't be told from Signal K's own, so whole degrees win over it.
+- **What would need to change:** a default `displayFormat` for these paths in Signal K's own metadata.
+- **Status:** not reported upstream.
+
 ## A refused npm search looks like an empty or short catalog
 
 - **Where:** `src/modules.ts`, `searchByKeyword` and `findModulesWithKeyword`.
@@ -218,6 +254,14 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **What happens:** saving to `…/my.plugin` stores `{ "my": { "plugin": … } }`, so a name with a dot in it can't be a key. Nothing tells other clients that the data changed, either.
 - **Evidence:** 2.38.2's own code, saved to and read back. A JSON patch sent to the file's own address keeps the name whole.
 - **In this UI:** dismissed add-ons are saved as patches, and read again every minute while one is failing.
+- **Status:** not reported upstream.
+
+## An access request expires without telling anyone
+
+- **Where:** `src/requestResponse.ts`, `pruneRequests`. It deletes requests older than an hour, every 15 minutes, without sending `ACCESS_REQUEST`.
+- **What happens:** a page that is open goes on listing a request that is gone, and approving it fails.
+- **Evidence:** read in 2.38.2.
+- **In this UI:** the page asks for the list again every 5 minutes, which can go once the server says so.
 - **Status:** not reported upstream.
 
 ## The first notifications have no end marker
@@ -266,7 +310,7 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **Where:** `src/deltastats.ts`, `startDeltaStatistics`. It sends `uptime` in the `SERVERSTATISTICS` event, and no HTTP endpoint gives it.
 - **What happens:** with the `ws` interface off there is no live connection, so a client can't tell whether the server has restarted.
 - **Evidence:** reproduced on 2.38.2. With `ws` off, `/signalk/v1/stream` answers 404, and `/skServer/settings`, `loginStatus`, `nodeInfo` and `vessel` have no uptime or start time.
-- **In this UI:** the bar that asks for a restart stays up after "Live data over WebSocket" is turned off and the server has restarted.
+- **In this UI:** the first restart after "Live data over WebSocket" is turned off shows by `/signalk/v1/stream` answering 404 once the server is back, with `ws` off in its settings. With live data still off, a later one is only known when this UI asked for it. After one done by hand, the bar that asks for a restart stays up.
 - **What would need to change:** an HTTP answer, such as `/skServer/loginStatus`, would give the time the server started.
 - **Status:** not reported upstream.
 

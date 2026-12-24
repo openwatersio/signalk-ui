@@ -1,10 +1,17 @@
-import { useSyncExternalStore } from 'react'
-import type { QueryClient } from '@tanstack/react-query'
+import { useMemo, useSyncExternalStore } from 'react'
+import { useQueries, type QueryClient, type QueryKey } from '@tanstack/react-query'
 import { CONDITION_PATHS, readConditions, type Conditions } from '@/app/look'
-import { needsRestartFor } from '@/app/waiting'
-import { applyDelta, flatten, type Delta, type Item, type Meta } from '@/data/model'
+import { cameBackWithoutLive, cameLive, needsRestartFor, wentAway, willRestart } from '@/app/waiting'
+import { applyDelta, flatten, updateMeta, type Delta, type Item, type Meta } from '@/data/model'
 import { forgetSilent, LISTED_PATHS, SELF, updateVessels, type Vessel } from '@/data/vessels'
-import { applyNotifications, inOrder, type BoatNotification } from '@/notifications/model'
+import {
+  applyNotifications,
+  inOrder,
+  limitSentence,
+  needsMeta,
+  subjectOf,
+  type BoatNotification
+} from '@/notifications/model'
 import { request, ServerError } from './http'
 import { queries } from './queries'
 import type {
@@ -13,6 +20,7 @@ import type {
   HistoryProviders,
   LogLine,
   RestoreStatus,
+  ServerSettings,
   Statistics,
   Status,
   Store
@@ -33,6 +41,9 @@ const RETRY_MS = 2000
 const REFRESH_LIMIT_MS = 5000
 /** A computer that is starting up can leave an attempt hanging for over a minute. */
 const ATTEMPT_LIMIT_MS = 5000
+/** Signal K exits 2 seconds after agreeing to restart, or 8 more if something won't stop. */
+const EXIT_LIMIT_MS = 12_000
+const STREAM = '/signalk/v1/stream'
 const LOG_LINES = 1000
 /** Live data redraws at most this often, however fast it arrives. */
 const DATA_REDRAW_MS = 500
@@ -147,7 +158,8 @@ class Feed {
 
   keepMeta(delta: Delta) {
     for (const update of delta.updates ?? [])
-      for (const { path, value } of update.meta ?? []) this.meta.set(path, { ...this.meta.get(path), ...value })
+      for (const { path, value } of update.meta ?? [])
+        this.meta.set(path, updateMeta(this.meta.get(path), value, update))
   }
 
   apply(delta: Delta) {
@@ -191,7 +203,7 @@ class Feed {
     else this.live.redraw()
   }
 
-  /** Replaces one value's metadata, such as after saving its settings. A meta update from the server only adds fields. */
+  /** Replaces one value's metadata, such as after saving its settings. */
   setMeta(path: string, meta: Meta) {
     this.meta.set(path, meta)
     const item = this.items.get(path)
@@ -220,6 +232,12 @@ class Connection {
   /** Goes up each time a connection opens, in the same moment that the notifications start over. */
   opens = 0
   log: readonly LogLine[] = []
+  /**
+   * Set while live data is missing, until it is known whether Signal K runs without any: since when, whether it has been
+   * out of reach, and whether it was there before.
+   */
+  private missing?: { since: number; wentDown: boolean; wasHere: boolean }
+  private isLooking = false
   private self?: string
   private feeds = new Map<string, Feed>()
   /** What this connection has asked to follow: contexts, and the list. */
@@ -248,11 +266,14 @@ class Connection {
   notifications: readonly BoatNotification[] = []
   /** Whether everything the boat already had when this page first connected is among them. */
   hasNotifications = false
+  /** The same for the connection that is open now, which starts the list over. */
+  isUpToDate = false
 
   /** Open it after signing in: the server decides what a connection may see when it opens. */
   start(client: QueryClient) {
     this.client = client
     this.state = 'connecting'
+    this.missing = { since: Date.now(), wentDown: false, wasHere: false }
     this.unfollow()
     // What the last person could see isn't for the next one.
     for (const feed of this.feeds.values()) feed.reset()
@@ -272,7 +293,10 @@ class Connection {
   }
 
   private open() {
-    const url = new URL('/signalk/v1/stream?subscribe=none&serverevents=all&sendMeta=all', location.href)
+    const url = new URL(
+      `${STREAM}?subscribe=none&serverevents=all&sendMeta=all&displayUnitsOverride=true`,
+      location.href
+    )
     url.protocol = url.protocol.replace('http', 'ws')
     const socket = new WebSocket(url)
     this.socket = socket
@@ -282,11 +306,14 @@ class Connection {
     socket.onopen = () => {
       clearTimeout(limit)
       const wasLost = this.state === 'lost'
+      this.missing = undefined
+      cameLive()
       this.set('open')
-      if (wasLost) void this.refresh(socket)
+      if (wasLost) void this.refresh(() => this.socket === socket && this.state === 'open')
       void this.askForConditions(socket)
       // The server sends every one it has when asked, so any it dropped while away go too.
       this.opens++
+      this.isUpToDate = false
       this.setNotified(new Map())
       this.subscribeToNotifications()
       // The server answers in order, so its answer to this comes after the last one it had. It changes nothing there.
@@ -301,20 +328,60 @@ class Connection {
       clearTimeout(limit)
       if (this.socket !== socket) return
       this.unfollow()
+      wentAway()
+      if (this.state === 'open') this.missing = { since: Date.now(), wentDown: false, wasHere: true }
       this.set('lost')
       this.retry = setTimeout(() => this.open(), RETRY_MS)
+      void this.lookWithoutLive()
     }
   }
 
   /** The server only counts as back once the pages are current, so nothing moves just as someone goes to use it. */
-  private async refresh(socket: WebSocket) {
+  private async refresh(isCurrent: () => boolean) {
     await Promise.race([
       this.client?.invalidateQueries(),
       new Promise((resolve) => setTimeout(resolve, REFRESH_LIMIT_MS))
     ])
-    if (this.socket !== socket || this.state !== 'open') return
+    if (!isCurrent()) return
     this.returns++
     this.notify()
+  }
+
+  /** Call when Signal K has agreed to a restart, with when it was asked and how many returns there were by then. */
+  expectRestart(asked: number, returns: number) {
+    // An answer held up on the way can come after the restart it is about.
+    if (this.returns !== returns) return
+    willRestart(asked)
+    if (this.state !== 'open') this.missing = { since: Date.now(), wentDown: false, wasHere: true }
+  }
+
+  /** Finds out whether Signal K is back without live data, which someone can turn off. Nothing then says its uptime. */
+  private async lookWithoutLive() {
+    const { missing } = this
+    if (!missing || this.isLooking) return
+    this.isLooking = true
+    const isBack = await this.isBackWithoutLive(missing).finally(() => (this.isLooking = false))
+    const isCurrent = () => !!this.socket && this.state === 'lost'
+    if (!isBack || this.missing !== missing || !isCurrent()) return
+    this.missing = undefined
+    cameBackWithoutLive()
+    if (missing.wasHere) await this.refresh(isCurrent)
+  }
+
+  private async isBackWithoutLive(missing: { since: number; wentDown: boolean }) {
+    const statusOf = (error: unknown) => (error instanceof ServerError ? error.status : 0)
+    const signal = AbortSignal.timeout(ATTEMPT_LIMIT_MS)
+    // The address exists while live data is on, though it only answers a WebSocket.
+    const status = await request(STREAM, { signal }).then(() => 200, statusOf)
+    // A proxy in front of it answers with a 5xx while it is down.
+    if (status === 0 || status >= 500) missing.wentDown = true
+    // While it shuts down the address goes first, so that alone doesn't mean that it has restarted.
+    if (status !== 404 || !(missing.wentDown || Date.now() - missing.since > EXIT_LIMIT_MS)) return false
+    // A proxy can answer 404 too, so Signal K has to say so itself. Refusing someone who isn't an admin will do.
+    return request<ServerSettings | null>('/skServer/settings', { signal }).then(
+      (settings) => settings?.interfaces?.ws === false,
+      (error: unknown) => [401, 403].includes(statusOf(error))
+    )
   }
 
   private receive(message: ServerMessage) {
@@ -327,6 +394,7 @@ class Connection {
     }
     if (message.requestId === ALL_NOTIFIED) {
       this.hasNotifications = true
+      this.isUpToDate = true
       this.notify()
       return
     }
@@ -383,12 +451,25 @@ class Connection {
         this.conditions = conditions
         this.notify()
       }
+      // A notification may be showing a name or a limit that someone just changed.
+      for (const { path } of delta.updates?.flatMap(({ meta }) => meta ?? []) ?? [])
+        this.refreshMeta(queries.valueMeta(path).queryKey)
       // Only your own boat's. Others' arrive too while their data is being read.
       this.setNotified(applyNotifications(this.notified, delta))
     } else if (this.followed.has(LIST) && updateVessels(this.listed, delta)) this.vessels.redrawSoon(LIST_REDRAW_MS)
     const feed = this.feeds.get(context)
     feed?.keepMeta(delta)
     if (this.followed.has(context)) feed?.apply(delta)
+  }
+
+  private refreshMeta(queryKey: QueryKey) {
+    const state = this.client?.getQueryState(queryKey)
+    if (!state) return
+    const refresh = () => this.client!.invalidateQueries({ queryKey })
+    // A first answer still on its way may be from before the change, and asking again would only wait for it.
+    if (state.data === undefined && state.fetchStatus === 'fetching')
+      void this.client!.cancelQueries({ queryKey }).then(refresh)
+    else void refresh()
   }
 
   /** The server sends its recent log, then each new line. It only does so while a page is showing it. */
@@ -550,4 +631,24 @@ export const useConnectionOpens = () => useSyncExternalStore(connection.subscrib
 /** False until the notifications the boat already had have come. */
 export const useHasBoatNotifications = () =>
   useSyncExternalStore(connection.subscribe, () => connection.hasNotifications)
-export const useBoatNotifications = () => useSyncExternalStore(connection.subscribe, () => connection.notifications)
+/** Whether the list has everything the boat has now. False again after the connection was lost, until it comes. */
+export const useIsBoatUpToDate = () => useSyncExternalStore(connection.subscribe, () => connection.isUpToDate)
+/** What on the boat needs someone, each with what its headline takes from the metadata of the value it's about. */
+export function useBoatNotifications() {
+  const notifications = useSyncExternalStore(connection.subscribe, () => connection.notifications)
+  const subjects = useMemo(() => [...new Set(notifications.filter(needsMeta).map(subjectOf))], [notifications])
+  const metas = useQueries({ queries: subjects.map(queries.valueMeta), combine: dataOf })
+  // The same list until something in it changes.
+  return useMemo(() => {
+    if (!metas.some(Boolean)) return notifications
+    const metaOf = new Map(subjects.map((subject, index) => [subject, metas[index]]))
+    return notifications.map((n) => {
+      const meta = needsMeta(n) && metaOf.get(subjectOf(n))
+      if (!meta) return n
+      // Signal K stores whatever it is given.
+      const name = typeof meta.displayName === 'string' ? meta.displayName.trim() : ''
+      return { ...n, name: name || undefined, sentence: limitSentence(n, meta) }
+    })
+  }, [notifications, subjects, metas])
+}
+const dataOf = <T>(results: { data: T }[]) => results.map(({ data }) => data)

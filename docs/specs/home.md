@@ -51,6 +51,8 @@ Apps made to live inside the stock admin UI open the same way, showing their pag
 
 An app can't take over the whole tab on its own by accident, because that would leave no way back. This isn't a security boundary: an app is served from the same address as this UI and signed in as the same person, so it's trusted as much as this UI is, as it is in the stock admin UI. A link you touch inside the app still can. App Dock refuses to be shown inside another page, and offers a link that opens it on its own.
 
+An app's own full-screen button hides everything of ours, so an app leaves full screen when an alarm or emergency arrives.
+
 Open questions:
 
 - What to do with apps made for the stock admin UI. Its own menu and header show inside the frame, beside ours.

@@ -48,8 +48,11 @@ data class Item(
     /** Its name within its level: environment.wind.speedApparent is "Speed apparent". */
     val leafName get() = meta?.displayName ?: pathName(path)
 
-    /** The value as people read it: in the units they prefer, a position in degrees and minutes. */
-    val text get() = BoatData.text(value, meta)
+    /** The value as people read it: in the units they prefer, a position in degrees and minutes, an angle from the bow with its side. */
+    val text get() = BoatData.text(value, meta, path)
+
+    /** One of its readings for showing, in as many parts as it has. */
+    fun partsOf(reading: Reading) = BoatData.partsOf(reading.value, meta, path)
 
     /** Searches names, paths, descriptions and sources. Every word has to match somewhere. */
     fun matches(query: String): Boolean {
@@ -206,25 +209,50 @@ class BoatData private constructor(val items: Map<String, Item>) {
             }
 
         /** A value in words. */
-        fun text(value: JsonElement, meta: Meta? = null): String = when (value) {
+        fun text(value: JsonElement, meta: Meta? = null, path: String = "") = text(partsOf(value, meta, path))
+
+        fun text(parts: List<ValuePart>) =
+            parts.joinToString { listOfNotNull(it.name, it.text, it.side?.name?.lowercase()).joinToString(" ") }
+
+        /** A value for showing, in as many parts as it has. */
+        fun partsOf(value: JsonElement, meta: Meta?, path: String): List<ValuePart> {
+            val number = value.number
+            if (number != null && number.isFinite() && Angles.hasSides(meta, path)) return listOf(Angles.part(number, meta?.displayUnits))
+            return named(value, meta, path) ?: listOf(ValuePart(text = plainText(value, meta)))
+        }
+
+        /** The parts of a value that has a few with names, such as an attitude. */
+        private fun named(value: JsonElement, meta: Meta?, path: String): List<ValuePart>? {
+            if (value !is JsonObject || positionIn(value) != null || value["message"].string != null) return null
+            val named = value.filterValues { it is JsonPrimitive && it !is JsonNull }
+            if (named.size !in 1..3) return null
+            return named.map { (key, part) ->
+                val about = (meta?.fields?.get("properties")[key] as? JsonObject)?.let(::Meta)
+                val number = part.number
+                when {
+                    // The server has no unit preference for a part, and nobody reads radians.
+                    number == null || about?.units != "rad" -> ValuePart(pathName(key), part.string ?: part.text)
+                    number.isFinite() && Angles.hasSides(about, "$path.$key") -> Angles.part(number, Angles.DEGREES).copy(name = pathName(key))
+                    else -> ValuePart(pathName(key), Units.format(number, Angles.DEGREES).let { if (it == "-0°") "0°" else it })
+                }
+            }
+        }
+
+        private fun positionIn(value: JsonObject): String? {
+            val latitude = value["latitude"].number ?: return null
+            val longitude = value["longitude"].number ?: return null
+            if (abs(latitude) > 90 || abs(longitude) > 180) return null
+            return "${degrees(latitude, "N", "S")}  ${degrees(longitude, "E", "W")}"
+        }
+
+        private fun plainText(value: JsonElement, meta: Meta?): String = when (value) {
             is JsonNull -> "—"
             is JsonArray -> value.text
             is JsonPrimitive ->
                 value.number?.let { Units.format(it, meta?.displayUnits, meta?.units) }
                     ?: value.bool?.let { if (it) "Yes" else "No" }
                     ?: value.content
-            is JsonObject -> {
-                val latitude = value["latitude"].number
-                val longitude = value["longitude"].number
-                val named = value.filterValues { it is JsonPrimitive && it !is JsonNull }
-                when {
-                    latitude != null && longitude != null && abs(latitude) <= 90 && abs(longitude) <= 180 ->
-                        "${degrees(latitude, "N", "S")}  ${degrees(longitude, "E", "W")}"
-                    value["message"].string != null -> value["message"].string!!
-                    named.size in 1..3 -> named.entries.joinToString { (key, part) -> "${pathName(key)} ${part.string ?: part.text}" }
-                    else -> value.text
-                }
-            }
+            is JsonObject -> positionIn(value) ?: value["message"].string ?: value.text
         }
 
         private fun degrees(value: Double, positive: String, negative: String): String {

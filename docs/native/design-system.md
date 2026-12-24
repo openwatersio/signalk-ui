@@ -134,6 +134,7 @@ The apps use the system font and its named styles, so they follow the reader's t
 | Logs and raw data | Monospaced | `.monospaced()` | `FontFamily.Monospace` |
 
 - **Live numbers use digits of equal width,** so they don't jitter: `monospacedDigit()` on iOS, the `tnum` font feature on Android.
+- **An angle to one side has a chevron on that side,** in the number's color and smaller than it, inside the line of text so that it wraps with it. A number that stands alone keeps the room on both sides, so it stays put when the side changes. VoiceOver and TalkBack say "10° port", and so does a value copied on iOS.
 - **At large text sizes a row stacks,** with its value under its title. Its buttons and icons stay at the end. Nothing important is cut short with "…". On Android the main menu's labels grow only as far as they fit whole.
 
 ## Space, shape and depth
@@ -278,7 +279,7 @@ A Live Activity and a Live Update show the same three things: the state in a wor
 | `Message` | `ContentUnavailableView` | A centered column. Material has none |
 | `Loading`, `Spinner` | `ProgressView` | `CircularProgressIndicator` |
 | `Loaded` with "Try again" | The same, plus `.refreshable` | The same, plus `PullToRefreshBox` |
-| A toast that says it worked | Show it in place, with a haptic. iOS has no toast | `Snackbar` |
+| Something that worked | No message. The page changes, with a haptic | No message. The page changes |
 | A toast that says it failed | In place, beside what failed. `.alert` when it can't wait | `Snackbar` with an action |
 | `ConnectionNotice` | `tabViewBottomAccessory`, the slot above the tab bar | A bar above the content |
 | `RestartBar` | In the same place as `ConnectionNotice`, with its button | The same |
@@ -316,6 +317,7 @@ Icons match by meaning, not by shape. iOS uses SF Symbols, which scale with text
 | Restart | `RotateCw` | `arrow.clockwise` | `refresh` |
 | Update | `CircleArrowUp` | `arrow.up.circle` | `upgrade` |
 | Help | `CircleHelp` | `questionmark.circle` | `help` |
+| To port, to starboard | `ChevronLeft`, `ChevronRight` | `chevron.left`, `chevron.right` | `chevron_left`, `chevron_right`, bold |
 | Navigation data | `Compass` | `location.north.line` | `explore` |
 | Environment | `CloudSun` | `cloud.sun` | `partly_cloudy_day` |
 | Electrical | `Zap` | `bolt` | `bolt` |

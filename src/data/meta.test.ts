@@ -12,8 +12,43 @@ describe('value settings', () => {
       { zones: [{ upper: 3, state: 'alarm', message: 'Shallow' }], displayScale: { lower: 0, upper: 30 } },
       feet
     )
-    expect(form.zones).toEqual([{ lower: '', upper: '9.84252', level: 'alarm', message: 'Shallow', delay: '' }])
+    expect(form.zones).toMatchObject([{ lower: '', upper: '9.84252', level: 'alarm', message: 'Shallow', delay: '' }])
     expect([form.scaleLower, form.scaleUpper]).toEqual(['0', '98.4252'])
+  })
+
+  it('keeps what the form doesn’t show of a gauge’s range, and the end nobody changed', () => {
+    const displayScale = { lower: -0.5, upper: 0.5, type: 'linear', zero: 'top' as const, theirs: 1 }
+    const degrees: Conversion = { toShown: (v) => (v * 180) / Math.PI, toStored: (v) => (v * Math.PI) / 180 }
+    const before = toForm({ displayScale }, degrees)
+    expect(changesBetween(before, { ...before, scaleUpper: '40' }, degrees)).toEqual({
+      displayScale: { ...displayScale, upper: (40 * Math.PI) / 180 }
+    })
+    const cleared = { ...before, scaleLower: '', scaleUpper: '', scaleType: '' }
+    expect(changesBetween(before, cleared, degrees)).toEqual({ displayScale: undefined })
+    const power = toForm({ displayScale: { lower: 0, upper: 1, type: 'power', power: 2 } })
+    expect(changesBetween(power, { ...power, scaleType: 'linear' }).displayScale).toEqual({
+      lower: 0,
+      upper: 1,
+      type: 'linear'
+    })
+  })
+
+  it('keeps a limit nobody changed as it is stored, when another is changed, added or removed', () => {
+    const kept = { lower: 1 / 3, upper: 2 / 3, state: 'normal', message: 'Good', theirs: 1 }
+    const other = { lower: 1, state: 'warn', message: 'High', delay: 5 }
+    const before = toForm({ zones: [other, kept] }, feet)
+    const zonesOf = (zones: typeof before.zones) =>
+      changesBetween(before, { ...before, zones }, feet).zones as Record<string, unknown>[]
+    const [first, second] = before.zones
+    expect(zonesOf([{ ...first!, message: 'Too high' }, second!])).toEqual([{ ...other, message: 'Too high' }, kept])
+    expect(zonesOf([second!])).toEqual([kept])
+    const added = { lower: '', upper: '', level: 'alarm' as const, message: '', delay: '' }
+    expect(zonesOf([first!, second!, added])).toEqual([other, kept, { state: 'alarm', message: '' }])
+    // These two read the same in the form.
+    const [normal, nominal] = ['normal', 'nominal'].map((state) => ({ lower: 1, state }))
+    const alike = toForm({ zones: [normal!, nominal!] })
+    expect(changesBetween(alike, { ...alike, zones: [alike.zones[1]!] }).zones).toEqual([nominal])
+    expect(zonesOf([first!, { ...second!, upper: '3' }])[1]).toEqual({ ...kept, upper: 3 / 3.28084 })
   })
 
   it('saves only what changed', () => {
@@ -51,6 +86,41 @@ describe('value settings', () => {
     expect(changesBetween(before, { ...before, shownIn: '', decimals: '' }, undefined, preference)).toEqual({
       displayUnits: undefined
     })
+  })
+
+  it('keeps the unit and the decimals stored for a value apart, even when they match the preference', () => {
+    const read = (override: object) =>
+      toForm({ displayUnits: { targetUnit: 'm', displayFormat: '0.0', override } }, undefined, preference)
+    const save = (before: ReturnType<typeof read>, more: object) =>
+      changesBetween(before, { ...before, ...more }, undefined, preference).displayUnits
+    expect(read({})).toMatchObject({ shownIn: '', decimals: '' })
+    expect(read({ displayFormat: '0.0' })).toMatchObject({ shownIn: '', decimals: '1' })
+    expect(save(read({}), { decimals: '1' })).toEqual({ category: 'depth', displayFormat: '0.0' })
+    const both = read({ targetUnit: 'm', displayFormat: '0.0' })
+    expect(both).toMatchObject({ shownIn: 'm', decimals: '1' })
+    expect(save(both, { decimals: '' })).toEqual({ category: 'depth', targetUnit: 'm' })
+  })
+
+  it('keeps a conversion stored for the value when only its decimals change', () => {
+    const custom = {
+      category: 'custom',
+      targetUnit: 'fm-x',
+      formula: 'value / 1.8288',
+      inverseFormula: 'value * 1.8288',
+      symbol: 'fm'
+    }
+    const displayUnits = { ...custom, displayFormat: '0.0', override: { targetUnit: 'fm-x', displayFormat: '0.0' } }
+    const own = { category: 'custom', custom: displayUnits }
+    const before = toForm({ displayUnits }, undefined, own)
+    expect(changesBetween(before, { ...before, decimals: '2' }, undefined, own).displayUnits).toEqual({
+      ...custom,
+      displayFormat: '0.00'
+    })
+  })
+
+  it('opens for a value whose format makes no sense', () => {
+    const displayUnits = { targetUnit: 'm', displayFormat: 1 } as unknown as Meta['displayUnits']
+    expect(toForm({ displayUnits }).decimals).toBe('')
   })
 
   it('sets how each level alerts', () => {

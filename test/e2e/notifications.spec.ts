@@ -65,6 +65,18 @@ test('lists what the boat needs, and an answer on one screen reaches the others'
   await expect(card).toHaveCount(0)
 })
 
+test('a limit without a message is told in the units its value is shown in', async ({ page }) => {
+  const set = await admin.put(`${META}/zones`, { data: { value: [{ lower: 0, upper: 1000, state: 'alarm' }] } })
+  expect(set.ok()).toBe(true)
+  await page.goto('#/notifications')
+  const list = page.getByRole('main')
+  await expect(list.getByText('Speed over ground between 0.0 kn and 1943.8 kn')).toBeVisible()
+  await list.getByRole('link', { name: /Speed over ground between/ }).click()
+  await expect(page.getByRole('group', { name: 'Notification' })).toContainText(
+    'Speed over ground between 0.0 kn and 1943.8 kn'
+  )
+})
+
 test('someone who can only look sees it, with nothing to answer', async ({ browser }) => {
   const made = await admin.post('/skServer/security/users/watch', {
     data: { type: 'readonly', password: 'watch-password' }

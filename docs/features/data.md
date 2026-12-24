@@ -12,7 +12,11 @@ A phone shows one level at a time, and a wider screen shows several side by side
 
 An angle to one side of the boat, such as a wind or rudder angle, has a chevron on that side in place of a minus sign. That goes by its gauge range, in the value's settings: one that runs either side of zero is to port or starboard.
 
-Search and the source filter narrow what is shown without leaving the page. Other vessels on AIS are at the end of the first level, nearest first, and each opens into its own data.
+Courses, headings and bearings are in whole degrees. For decimals, choose Decimal places in the value's settings, and the value has them on every screen. Servers before 2.32 can't say which decimals someone chose, so angles there show the one decimal the server sends. Alarm limits don't use the whole-degree default, so they aren't rounded.
+
+A value in parts, such as the current's drift and set, shows each part in the units you prefer for that kind of value.
+
+Search and the source filter narrow what is shown without leaving the page. Search finds a value by its name, its short or long name, its path or its description. Other vessels on AIS are at the end of the first level, nearest first, and each opens into its own data.
 
 ## Alarm limits
 

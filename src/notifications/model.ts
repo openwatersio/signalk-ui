@@ -1,11 +1,16 @@
-import { sourceOf } from '@/data/model'
-import { inCodeOrder, pathName } from '@/lib/names'
+import { angleParts, hasSides } from '@/data/angles'
+import { withDefaults } from '@/data/metadata'
+import { itemName, sourceOf, type Meta } from '@/data/model'
+import { decimalsOf, formatNumber, withUnit } from '@/data/units'
+import { inCodeOrder } from '@/lib/names'
 
 /** The levels that need someone, from least to most urgent, as Signal K names them. */
 export const URGENT_LEVELS = ['alert', 'warn', 'alarm', 'emergency'] as const
 export type UrgentLevel = (typeof URGENT_LEVELS)[number]
 
 const PREFIX = 'notifications.'
+/** What the server calls itself when a value crosses one of its limits. */
+export const LIMITS = 'self.notificationhandler'
 /** Signal K's own business, such as someone asking for access. Admins see it from what the server tells them directly. */
 const HOUSEKEEPING = ['notifications.security.', 'notifications.server.']
 
@@ -21,6 +26,10 @@ export interface BoatNotification {
   id?: string
   level: UrgentLevel
   message: string
+  /** What the value it's about is called, when someone has named it and the message doesn't say. */
+  name?: string
+  /** What to say in place of a message the server made up for a limit. */
+  sentence?: string
   /** When the server last changed it: when it reached this level, or when someone silenced it. */
   timestamp?: string
   /** When it was raised. Only some carry one. */
@@ -151,19 +160,62 @@ export function subjectOf({ path, id }: Pick<BoatNotification, 'path' | 'id'>) {
   return parts.join('.')
 }
 
-/** What it's about, in words: "Depth › Below transducer", or "Man overboard". */
-export function subjectName(notification: Pick<BoatNotification, 'path' | 'id'>) {
+/** Whether its headline can depend on the metadata of the value it's about. */
+export const needsMeta = (notification: BoatNotification) =>
+  notification.message ? notification.source === LIMITS : !KNOWN[subjectOf(notification)]
+
+/** The message the server makes up for a limit without one, letter for letter, so that nobody's own words match it. */
+function serverSentence(name: string, { lower, upper }: { lower?: unknown; upper?: unknown }) {
+  if (lower === undefined && upper === undefined) return name
+  if (lower === undefined) return `${name} at or below ${upper}`
+  if (upper === undefined) return `${name} at or above ${lower}`
+  return lower === upper ? `${name} at ${lower}` : `${name} between ${lower} and ${upper}`
+}
+
+/**
+ * One end of a limit, as the value's page shows it but for an angle's side. It leaves out our default of whole degrees,
+ * which would misstate when the alarm sounds.
+ */
+function endText(end: number, meta: Meta, path: string) {
+  const { displayUnits, units } = meta
+  if (!hasSides(withDefaults(path, meta))) return formatNumber(end, displayUnits, units)
+  const { text, unit, side } = angleParts(end, displayUnits, decimalsOf(displayUnits?.displayFormat) ?? 1)
+  return [withUnit(text, unit), side].filter(Boolean).join(' ')
+}
+
+/**
+ * Our own sentence for a limit, in the units its value is shown in, or nothing when the message isn't certainly the
+ * server's.
+ */
+export function limitSentence(notification: BoatNotification, meta: Meta | null | undefined): string | undefined {
+  // Signal K stores whatever it is given.
+  if (notification.source !== LIMITS || !Array.isArray(meta?.zones)) return undefined
+  const path = subjectOf(notification)
+  const given = typeof meta.displayName === 'string' ? meta.displayName : ''
+  const zones = meta.zones.filter((z) => z?.state === notification.level)
+  if (zones.some((z) => typeof z.message === 'string' && z.message.trim() === notification.message)) return undefined
+  // The server takes an end stored as null for zero, so only one left out is open.
+  const zone = zones.find(
+    (z) =>
+      !z.message &&
+      serverSentence(given || path, z).trim() === notification.message &&
+      [z.lower, z.upper].every((end) => end === undefined || typeof end === 'number')
+  )
+  if (!zone) return undefined
+  const name = given.trim() || itemName({ path })
+  const { lower, upper } = zone
+  const shown = (end: number) => endText(end, meta, path)
+  if (lower === undefined) return upper === undefined ? name : `${name} at or below ${shown(upper)}`
+  if (upper === undefined) return `${name} at or above ${shown(lower)}`
+  return lower === upper ? `${name} at ${shown(lower)}` : `${name} between ${shown(lower)} and ${shown(upper)}`
+}
+
+/** What it's about, in words: the value's own name, "Depth below transducer", or "Man overboard". */
+export function subjectName(notification: Pick<BoatNotification, 'path' | 'id' | 'name'>) {
   const subject = subjectOf(notification)
-  if (KNOWN[subject]) return KNOWN[subject]
-  const parts = subject.split('.')
-  return (parts.length > 1 ? parts.slice(1) : parts).map(pathName).join(' › ')
+  return notification.name || KNOWN[subject] || itemName({ path: subject })
 }
 
 /** The headline: its message, or what it's about when it came without one. */
-export function titleOf(notification: BoatNotification) {
-  const { message } = notification
-  const subject = subjectOf(notification)
-  // The server's own message for a limit starts with the value's path when the value has no name.
-  if (message.startsWith(`${subject} `)) return subjectName(notification) + message.slice(subject.length)
-  return message || subjectName(notification)
-}
+export const titleOf = (notification: BoatNotification) =>
+  notification.sentence || notification.message || subjectName(notification)

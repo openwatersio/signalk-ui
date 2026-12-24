@@ -35,9 +35,11 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 - **Names come from rules, not lists.** A name or abbreviation for every value is made by a rule that also covers values nobody has seen yet. A list is kept only for what a rule can't produce, such as the abbreviations sailors already know.
 - **Short forms are used where the full one doesn't fit, and nowhere else.** An abbreviation saves room. Where there is room, the whole word is clearer.
 - **A description says what the reader is choosing or what will happen, and says it first.** "Which source to prefer when several report the same data", not how Signal K goes through a list. How it works inside is left out, unless someone needs it to act.
-- **A direction is shown by pointing.** A wind or rudder angle has a chevron on the side it is on, where the data has a minus sign for port. A screen reader says the side. A sign people do say stays, as in a temperature below zero, and what someone types keeps the form it is stored in.
+- **A direction is shown by pointing.** A wind or rudder angle has a chevron on the side it is on, where the data has a minus sign for port. So do heel, leeway, rate of turn and cross track error. Magnetic variation has E or W after it, as on a chart. Pitch and yaw keep their signs, and a heading or course is only a number. Wind and rudder angles, and the roll of a value in parts, are built. The rest still have a sign or a number alone. The chevron has the number's color: blue is for what can be tapped, and red is for what is wrong. A screen reader says the side. A sign people do say stays, as in a temperature below zero, and what someone types keeps the form it is stored in.
+- **A mark beside a number is centered on the number.** A chevron or icon in a line of text lines up with the middle of the digits, not with the line they stand on, at every text size.
 - **An angle is drawn at its own size.** A rudder that turns 35° either way is an arc of 70°, not a full dial, and its zero is where it is on the boat.
-- **Text never repeats what is next to it.** A line under a title, label or button adds something, or isn't there.
+- **Courses, headings and bearings are whole degrees by default.** Someone who wants decimals sets them for the value or on one widget.
+- **Text never repeats what is next to it.** A line under a title, label or button adds something, or isn't there. Under "Restarting Signal K…" that is what to do if it takes too long, and until then nothing. What the page will do by itself, such as carry on afterwards, goes without saying.
 - **Places are named from where the reader is.** "This" and "here" mean the phone or tablet they hold. The server's machine is "the computer Signal K runs on".
 - **Text does not break at random.** A label stays on one line, or breaks where a reader would pause. Where it can't fit, it gets a shorter form before it is cut off.
 
@@ -49,10 +51,12 @@ Check every button, menu item, field and page name against these.
 - **The verb says what happens, on its own.** Someone who reads only the button knows the result. A verb that could mean something else, as "turn down" could mean volume, is the wrong one. Where the verb alone isn't clear, it gets its object: "Remove device".
 - **Opposite actions are a pair.** The two answers to one question are the same kind of word and about the same length, so each explains the other.
 - **No line holds one word.** A sentence that wraps is broken so its last line has company. Every paragraph is set that way, so no screen has to ask for it.
-- **One word for one thing, everywhere.** The button, the message after it, the help text, the docs and the native apps use the same word. "Approve" leads to "Approved", and a device that was denied is told it was denied.
+- **One word for one thing, everywhere.** The button, what the page says after it, the help text, the docs and the native apps use the same word. "Approve" leads to "Approved", and a device that was denied is told it was denied.
 - **The choice that follows a setting made elsewhere is called Default.** A menu that can override something set in one place for everything names the choice that leaves it alone "Default", first in the list. A phrase such as "Same as everywhere" makes someone work out what it is the same as.
 - **A page or field has the usual label for what it holds.** One or two words, such as "Permission" or "Expiration", not a sentence or a question. The text under it does the explaining.
 - **A choice makes sense without its label.** The eye lands on the control first, so what is chosen says the whole thing: "Never expires", not "Never".
+- **A status that something failed names what failed.** "Update failed", not "Couldn't update it" or "Not updated". The page or row it is on already says what "it" is.
+- **What opens to more detail is named for what is in it.** A fold or link is one or two words, such as "Details", "Raw data" or "What's new". It is not an instruction to show something, since the arrow or the row already says that it opens. "Details" is the name when the line above says what the detail is about, as after "Update failed." The same fold keeps its name however things turned out.
 - **Read it out of context.** A name has to make sense in search results, to a screen reader and in translation. Idioms, jokes and phrasal verbs with several meanings fail all three.
 - **Icons alone are for answers that repeat down a list of short rows.** They take the same place and look on every row, and carry their name for a screen reader. Where there is room, the icon has its word beside it.
 
@@ -62,6 +66,8 @@ Check every button, menu item, field and page name against these.
 - **Something that can't change can still be edited, into a new one.** Rather than a button to make a copy first, the page opens ready to edit, and saving makes the new thing. Saving asks for the new name, empty, rather than suggest one such as "X copy" that says nothing.
 - **A menu doesn't end with a divider.** A divider goes between groups of items, never after the last one.
 - **The data's own settings are the defaults.** What a value's metadata already says, such as its unit, range and name, is not asked again. A form asks only for what can't be known.
+- **Never ignore what Signal K has stored for a value.** Its unit, decimals, range, name and limits are someone's choice, so every screen follows them. Our own defaults fill only what nobody has set. The one thing that wins over stored metadata is a setting someone made on one widget, for that widget. The one exception is an emergency, which sounds even where its sound is turned off, as the [notifications spec](../specs/notifications.md#where-each-priority-starts) says.
+- **A part of a value has the unit people prefer for its kind.** The drift of a current is a speed, so it is in knots for someone who sees speeds in knots. Signal K gives a part only the unit it is stored in, and that is shown where nothing says another.
 - **Say only what someone can act on.** A field is marked required only while it can be left empty. A menu with something already chosen can't be, so it isn't.
 - **Rarely changed options are out of the way.** They sit in a section that is closed until someone wants it, and that opens by itself when one of them is already set.
 - **What was asked for is a starting point.** When someone answers a request, what it asks for is already chosen, and every other answer they are allowed to give is in view beside it.
@@ -88,16 +94,20 @@ Check every button, menu item, field and page name against these.
 
 ## Toasts
 
-- **A toast says what someone would want to know now and might not be looking at.** That is something that has just arrived, or how what they just did turned out. What was already there, or is in view on the page, gets none.
-- **What needs an answer stays, and the rest leaves by itself.** One that stays holds its answers, goes when the thing is dealt with anywhere, and can always be closed.
+- **A toast says what someone would want to know now and might not be looking at.** That is something that has just arrived, or a result they wouldn't expect. What is in view on the page gets none. What was already there gets one only if it still needs an answer.
+- **When something worked, nothing pops up.** People assume that what they did worked, and the page changing is the sign: the row is gone, the switch has moved, the Save button has left. A message is for a result they wouldn't expect: it failed, only part of it worked, it needs something more such as a restart, or it did more than they asked. So a form that saved says nothing. **Not built yet:** saving, adding and removing still show a message in the web UI.
+- **What needs an answer stays, and the rest leaves by itself.** Alarms, emergencies and access requests stay, since someone or something is waiting on the answer. An update, a failed add-on or an add-on to set up leaves. One that stays goes when the thing is dealt with anywhere. Until then it comes back when the app opens, or when someone leaves Notifications without having closed it.
+- **A toast can always be closed.** One that stays is then hidden on that screen until the app is opened again, it becomes more urgent, or it is raised again, as it is when Signal K restarts.
+- **A toast holds its answers only when one press is the whole answer.** Acknowledging an alarm is. An access request needs a permission, and a device's needs an expiration too, so its toast has no Approve or Deny. Touching it opens the request with its choices in view.
 - **A toast is never the only place.** Whatever it says about something that waits is also on a page, and touching the toast leads there. Closing it changes nothing.
 - **Several at once share a toast.** It shows the most urgent and how many more there are. There are two at most, one that stays and one that leaves, so toasts never cover the page.
-- **What is urgent is never covered.** An alarm sits over dialogs and over passing messages such as "Saved", and can be answered from there.
+- **What is urgent is never covered.** An alarm sits over dialogs and over passing messages such as "Couldn't save", and can be answered from there. An app that fills the screen leaves full screen when an alarm or emergency arrives.
 
 ## What the whole server waits for
 
-- **It has a bar on every page, with its button.** A restart isn't tied to one page or one thing, and the same press deals with it from anywhere. The bar names what is waiting, stays until it's done, and is only for those who can do it. It can't be closed, so it is slim enough to leave until there's a good time.
+- **It has a bar on every page, with its button.** A restart isn't tied to one page or one thing, and the same press deals with it from anywhere. The bar names what is waiting, and how many more where there isn't room for all. It stays until it's done, and is only for those who can do it. It can't be closed, so it is slim enough to leave until there's a good time.
 - **It's offered once.** What has the bar gets no toast, no row in Notifications and no button of its own on a page, though a page may still say that what it shows waits for it. A toast has a button only when it answers the one thing the toast is about.
+- **It stays where there is no button to give.** With security off, Signal K refuses to restart itself. The bar is still there, without its button, and says to restart it by hand.
 
 ## Surfaces
 

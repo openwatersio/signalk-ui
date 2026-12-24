@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { cn } from 'cn'
 import { BellOff, Check, Info, OctagonAlert, Siren, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { toast } from 'sonner'
@@ -7,6 +8,7 @@ import { LEVEL_NAMES } from '@/data/meta'
 import { ago } from '@/data/model'
 import { ServerError } from '@/server/http'
 import { useAnswerNotification, useCanWrite } from '@/server/queries'
+import { useSaysOnPage } from './inView'
 import { titleOf, type BoatNotification, type UrgentLevel } from './model'
 
 /** Each level has its own shape as well as a color, so they can be told apart at night and without color. */
@@ -104,8 +106,10 @@ export function Answers({
 
 /** A notification on the page of the value it's about. */
 export function NotificationCard({ notification, now }: { notification: BoatNotification; now: number }) {
+  const box = useRef<HTMLDivElement>(null)
+  useSaysOnPage(notification.key, box)
   return (
-    <Card aria-label="Notification" role="group" className="flex flex-wrap items-center gap-x-3 gap-y-2 p-4">
+    <Card ref={box} aria-label="Notification" role="group" className="flex flex-wrap items-center gap-x-3 gap-y-2 p-4">
       <LevelIcon level={notification.level} />
       {/* Wide enough to read, so the answers go underneath when there isn't room beside. */}
       <p className="min-w-44 flex-1">

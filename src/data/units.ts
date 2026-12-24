@@ -8,7 +8,17 @@ export interface DisplayUnits {
   symbol?: string
   /** Such as "0.0" for one decimal place. */
   displayFormat?: string
+  /** What is stored for this one value, where the rest comes from the unit preferences. Older servers leave it out. */
+  override?: { targetUnit?: string; displayFormat?: string }
 }
+
+/**
+ * Whether someone chose this number of decimals, for the value or in the unit preferences. The server's own presets
+ * show every angle with one, so that counts only when it is stored for the value, or the server can't say.
+ */
+export const isFormatChosen = ({ displayFormat, override }: DisplayUnits) =>
+  typeof displayFormat === 'string' &&
+  (!/^0?\.0$/.test(displayFormat) || !override || override.displayFormat !== undefined)
 
 type Node =
   | { kind: 'number'; value: number }
@@ -109,6 +119,8 @@ const parsed = new Map<string, Node | null>()
 
 /** Converts an SI value for display, or gives nothing when the formula can't be used. */
 export function convert(value: number, formula: string): number | undefined {
+  // Signal K stores whatever it is given.
+  if (typeof formula !== 'string') return undefined
   if (!parsed.has(formula)) parsed.set(formula, parseFormula(formula))
   const node = parsed.get(formula)
   if (!node) return undefined
@@ -155,9 +167,14 @@ export function formatDuration(seconds: number, style: string): string | undefin
   }
 }
 
-const decimalsOf = (format?: string) => {
-  const match = format?.match(/\.(0+)/)
-  return match ? match[1]!.length : format ? 0 : undefined
+/** The most toFixed allows. */
+const MOST_DECIMALS = 100
+
+/** An imported preset can hold anything as its format. */
+export const decimalsOf = (format?: unknown) => {
+  if (typeof format !== 'string') return undefined
+  const match = format.match(/\.(0+)/)
+  return match ? Math.min(match[1]!.length, MOST_DECIMALS) : format ? 0 : undefined
 }
 
 /**
@@ -170,7 +187,7 @@ export function numberParts(
   siUnits?: string,
   decimals?: number
 ): { text: string; unit?: string } {
-  const style = display?.formula?.match(DURATION)?.[1]
+  const style = typeof display?.formula === 'string' ? display.formula.match(DURATION)?.[1] : undefined
   // A duration too long to tell is shown as the number it is.
   const duration = style && formatDuration(value, style)
   if (duration) return { text: duration }

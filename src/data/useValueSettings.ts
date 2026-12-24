@@ -1,15 +1,12 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { request, ServerError } from '@/server/http'
 import { connection } from '@/server/connection'
 import { useActiveUnits } from '@/data/unitPresets'
-import { queries } from '@/server/queries'
+import { metaUrl, queries } from '@/server/queries'
 import type { Conversion, Preference } from './meta'
 import type { Item, Meta } from './model'
 import { convert } from './units'
 import { SELF } from './vessels'
-
-const metaUrl = (path: string) =>
-  `/signalk/v1/api/vessels/self/${path.split('.').map(encodeURIComponent).join('/')}/meta`
 
 interface Reply {
   state?: string
@@ -38,6 +35,7 @@ async function settled(reply: Reply) {
  * Signal K's default. The value then takes the server's copy of its metadata.
  */
 export function useSaveMeta(path: string) {
+  const client = useQueryClient()
   return useMutation({
     mutationFn: async (changes: Record<string, unknown>) => {
       for (const [field, value] of Object.entries(changes)) {
@@ -54,14 +52,17 @@ export function useSaveMeta(path: string) {
           throw error
         }
       }
-      return request<Meta>(metaUrl(path))
+      return request<Meta>(`${metaUrl(path)}?displayUnitsOverride=true`)
     },
-    onSuccess: (meta) => connection.feed(SELF).setMeta(path, meta),
+    onSuccess: (meta) => {
+      connection.feed(SELF).setMeta(path, meta)
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: queries.valueMeta(path).queryKey }),
     // Some of it may have been saved, and the next try has to start from there.
     onError: async () => {
       // The failure isn't said until this is done, so it can't take long.
       const signal = AbortSignal.timeout(5000)
-      const meta = await request<Meta>(metaUrl(path), { signal }).catch(() => undefined)
+      const meta = await request<Meta>(`${metaUrl(path)}?displayUnitsOverride=true`, { signal }).catch(() => undefined)
       if (meta) connection.feed(SELF).setMeta(path, meta)
     }
   })
@@ -89,7 +90,12 @@ export function useUnits(item: Item) {
     fallback?.category ??
     Object.entries(categories?.categoryToBaseUnit ?? {}).find(([, base]) => base === units)?.[0]
   const chosen = category ? active.categories[category] : undefined
-  const preference: Preference = { category, targetUnit: chosen?.targetUnit, displayFormat: chosen?.displayFormat }
+  const preference: Preference = {
+    category,
+    targetUnit: chosen?.targetUnit,
+    displayFormat: chosen?.displayFormat,
+    custom: shown?.category === 'custom' ? shown : undefined
+  }
   const { formula, inverseFormula } = shown ?? {}
   const conversion: Conversion =
     formula && inverseFormula

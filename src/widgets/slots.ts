@@ -3,7 +3,7 @@ import { itemName, type Item, type Meta, type Zone } from '@/data/model'
 import { pathName } from '@/lib/names'
 import { shortName } from '@/data/abbreviations'
 import { angleParts, hasSides, isAngle, placeIn, turnOf, withinTurn, type Side, type Zero } from '@/data/angles'
-import { withDefaults } from '@/data/metadata'
+import { withDefaultFormat, withDefaults } from '@/data/metadata'
 import { convert, numberParts, withUnit, type DisplayUnits } from '@/data/units'
 import type { Size, SlotChoice, WidgetItem } from '@/home/model'
 import type { UnitDefinition } from '@/server/types'
@@ -76,8 +76,14 @@ export function candidates(items: readonly Item[], slot: SlotDef): Item[] {
 }
 
 // The server sends an open end as null as well as leaving it out.
-const within = (value: number, zone: Zone) =>
-  (zone.lower == null || value >= zone.lower) && (zone.upper == null || value < zone.upper)
+const within = (value: number, { lower, upper }: Zone) =>
+  (lower == null || value >= lower) && (upper == null || value < upper || (value === upper && lower === upper))
+
+/** The zones a value is in. As in the server's own `zoneIndexOf`, the top of one is in it unless another holds it. */
+function zonesAt(value: number, zones: readonly Zone[]) {
+  const inside = zones.filter((zone) => within(value, zone))
+  return inside.length ? inside : zones.filter(({ upper }) => upper === value)
+}
 
 /** What a zone says about a value in it. Signal K also has `normal`, and a state this UI doesn't know still means something is off. */
 export const levelOf = (zone: Zone): State =>
@@ -86,7 +92,7 @@ export const levelOf = (zone: Zone): State =>
 /** The most serious zone the value is in. */
 export function zoneOf(value: number | undefined, zones: readonly Zone[]): { state: State; message?: string } {
   if (value === undefined) return { state: 'normal' }
-  const inside = zones.filter((zone) => within(value, zone))
+  const inside = zonesAt(value, zones)
   if (!inside.length) return { state: 'normal' }
   const rank = (zone: Zone) => LEVELS.indexOf(levelOf(zone) as Level)
   const worst = inside.reduce((a, b) => (rank(b) > rank(a) ? b : a))
@@ -112,8 +118,12 @@ export function displayOf(
 ): DisplayUnits | undefined {
   const stored = item?.meta?.units
   const picked = choice?.unit && stored ? definitions?.[stored]?.conversions[choice.unit] : undefined
-  if (!picked) return item?.meta?.displayUnits
-  return { formula: picked.formula, inverseFormula: picked.inverseFormula, symbol: picked.symbol ?? choice?.unit }
+  const preferred = item?.meta?.displayUnits
+  const { formula, inverseFormula, symbol = choice?.unit } = picked ?? {}
+  // The unit a value has anyway keeps the decimals stored with it.
+  const isPicked = picked && choice?.unit !== preferred?.targetUnit
+  const display = isPicked ? { targetUnit: choice?.unit, formula, inverseFormula, symbol } : preferred
+  return item && withDefaultFormat(item.path, display)
 }
 
 /** Where a value sits in a range, from 0 to 1. */

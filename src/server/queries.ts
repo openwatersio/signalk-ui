@@ -1,6 +1,7 @@
 import { toast } from 'sonner'
 import { listVersions, type Packument } from '@/addons/versions'
 import { SELF } from '@/data/vessels'
+import type { Meta } from '@/data/model'
 import type { SourcesTree } from '@/data/sources'
 import {
   QueryClient,
@@ -39,6 +40,10 @@ import type {
   UnitPreference,
   Webapp
 } from './types'
+
+/** Where one of your own boat's values keeps its metadata. */
+export const metaUrl = (path: string) =>
+  `/signalk/v1/api/vessels/self/${path.split('.').map(encodeURIComponent).join('/')}/meta`
 
 export function createQueryClient() {
   return new QueryClient({
@@ -160,13 +165,24 @@ export const queries = {
     structuralSharing: false,
     // The server compares the ID as it arrives, so its colons can't be escaped.
     read: () =>
-      request<Record<string, unknown>>(`/signalk/v1/api/${encodeURI(context.replaceAll('.', '/'))}`).catch(
-        (error: unknown): Record<string, unknown> => {
-          if (context !== SELF && error instanceof ServerError && error.status === 404) return {}
-          throw error
-        }
-      )
+      request<Record<string, unknown>>(
+        `/signalk/v1/api/${encodeURI(context.replaceAll('.', '/'))}?displayUnitsOverride=true`
+      ).catch((error: unknown): Record<string, unknown> => {
+        if (context !== SELF && error instanceof ServerError && error.status === 404) return {}
+        throw error
+      })
   }),
+  /** What Signal K has stored for a value, with the units to show it in. Null for a path without a value. */
+  valueMeta: (path: string) =>
+    queryOptions({
+      queryKey: ['valueMeta', path],
+      queryFn: () =>
+        request<Meta | null>(`${metaUrl(path)}?displayUnitsOverride=true`).catch((error: unknown) => {
+          // A notification can be about something with no value, such as an anchor alarm.
+          if (error instanceof ServerError && error.status === 404) return null
+          throw error
+        })
+    }),
   /** For each unit Signal K stores in, the units it can be shown in, with how to convert both ways. */
   unitDefinitions: queryOptions({
     queryKey: ['unitDefinitions'],
@@ -182,6 +198,12 @@ export const queries = {
     queryKey: ['unitCategories'],
     staleTime: Infinity,
     queryFn: () => request<{ categoryToBaseUnit?: Record<string, string> }>('/signalk/v1/unitpreferences/categories')
+  }),
+  /** Which kind of value a stored unit is taken for where several share it. Servers without it use the first. */
+  primaryCategories: queryOptions({
+    queryKey: ['primaryCategories'],
+    queryFn: () =>
+      request<{ effectivePrimary?: Record<string, string> }>('/signalk/v1/unitpreferences/primary-categories')
   }),
   defaultCategory: (path: string) =>
     queryOptions({
@@ -367,7 +389,10 @@ export function useSaveAntennas() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: ({ correction, sensors }: GnssSettings) =>
-      request('/signalk/v2/api/vessels/self/sensors/gnss', { method: 'PUT', body: { correction, sensors } }),
+      request<{ restartRequired?: boolean }>('/signalk/v2/api/vessels/self/sensors/gnss', {
+        method: 'PUT',
+        body: { correction, sensors }
+      }),
     onSuccess: () => client.invalidateQueries({ queryKey: queries.antennas.queryKey })
   })
 }
@@ -617,4 +642,4 @@ export const useChooseHistoryProvider = () =>
       request(`/signalk/v2/api/history/_providers/_default/${encodeURIComponent(id)}`, { method: 'POST' })
   })
 
-export const restartServer = () => request('/skServer/restart', { method: 'PUT' })
+export const restartServer = () => request('/skServer/restart', { method: 'PUT', signal: AbortSignal.timeout(10_000) })

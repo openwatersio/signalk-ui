@@ -48,6 +48,8 @@ test('browses the boat’s data side by side, live', async ({ page }) => {
 
 test('Back steps up the path, however you got there', async ({ page }) => {
   await page.goto('#/data/environment/wind/speedApparent')
+  // The list and the value's own page call it the same.
+  await expect(page.getByRole('link', { name: /^Apparent wind speed/ })).toHaveAttribute('aria-current', 'page')
   // Jump sideways to another level first, as you might by scrolling back and picking something else.
   await page.getByRole('link', { name: /^Depth/ }).click()
   await page.getByRole('link', { name: /^Below transducer/ }).click()
@@ -57,13 +59,36 @@ test('Back steps up the path, however you got there', async ({ page }) => {
   await expect(page).toHaveURL(/#\/data\/environment$/)
 })
 
+const HEADING_META = '/signalk/v1/api/vessels/self/navigation/headingTrue/meta'
 const DEPTH_META = '/signalk/v1/api/vessels/self/environment/depth/belowTransducer/meta'
 
-/** Leaves the depth without limits, and without the sound setting that stays when its last limit is removed. */
+/** Leaves the heading without decimals of its own, and the depth without limits or the sound setting they leave behind. */
 test.afterEach(async ({ page }) => {
   await page.request.put(`${DEPTH_META}/zones`, { data: { value: [] } })
   await page.request.delete(`${DEPTH_META}/zones`)
   await page.request.delete(`${DEPTH_META}/alarmMethod`)
+  await page.request.delete(`${DEPTH_META}/displayName`)
+  await page.request.delete(`${HEADING_META}/displayUnits`)
+})
+
+test('forgets a name that was cleared on another device', async ({ page }) => {
+  await page.goto('#/data/environment/depth/belowTransducer')
+  const value = page.getByRole('region', { name: 'Value', exact: true })
+  await page.request.put(`${DEPTH_META}/displayName`, { data: { value: 'Under the keel' } })
+  await expect(value.getByText('Under the keel', { exact: true })).toBeVisible()
+  await page.request.delete(`${DEPTH_META}/displayName`)
+  await expect(value.getByText('Under the keel', { exact: true })).toBeHidden()
+  await expect(value.getByText('Depth below transducer', { exact: true })).toBeVisible()
+})
+
+test('shows the parts of a value in the units people prefer', async ({ page }) => {
+  await page.goto('#/data')
+  await report(page, { 'environment.current': { drift: 1.5433, setTrue: 1.0472 } })
+  await page.goto('#/data/environment/current')
+  await expect(page.getByRole('region', { name: 'Value', exact: true })).toContainText('Drift 3.0 kn, Set true 60°')
+  // What a part in meters is taken for.
+  const primary = await page.request.get('/signalk/v1/unitpreferences/primary-categories')
+  expect(await primary.json()).toMatchObject({ effectivePrimary: { m: 'distance' } })
 })
 
 test('adds, changes and removes an alarm limit, one at a time', async ({ page }) => {
@@ -88,7 +113,7 @@ test('adds, changes and removes an alarm limit, one at a time', async ({ page })
   // Adding is always the last row.
   await expect(limits.getByRole('link').last()).toHaveText(/Add alarm limit/)
   const shallow = limits.getByRole('link', { name: /Shallow water/ })
-  await expect(shallow).toContainText(/– 3\.0 m/)
+  await expect(shallow).toContainText('At or below 3.0 m')
   const saved = await page.request.get(DEPTH_META)
   expect(await saved.json()).toMatchObject({ alarmMethod: ['sound', 'visual'] })
 
@@ -148,6 +173,29 @@ test('changes a value’s name, and goes back to the default', async ({ page }) 
   await value.getByLabel('Name', { exact: true }).fill('')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('link', { name: /^Below transducer/ })).toBeVisible()
+})
+
+test('shows a heading in whole degrees until someone stores decimals for it', async ({ page }) => {
+  await page.goto('#/data')
+  await report(page, { 'navigation.headingTrue': 3.7856 })
+  await page.goto('#/data/navigation/headingTrue')
+  const value = page.getByRole('region', { name: 'Value', exact: true })
+  await expect(value.getByText('217°', { exact: true }).first()).toBeVisible()
+  const choose = async (decimals: string) => {
+    await value.getByRole('link', { name: 'Settings', exact: true }).click()
+    await page.getByLabel('Decimal places').click()
+    await page.getByRole('option', { name: decimals, exact: true }).click()
+    await page.getByRole('button', { name: 'Save' }).click()
+  }
+  // The same number of decimals as Signal K's own presets, and still someone's choice.
+  await choose('1 decimal place')
+  await expect(value.getByText('216.9°', { exact: true }).first()).toBeVisible()
+  await page.reload()
+  await expect(value.getByText('216.9°', { exact: true }).first()).toBeVisible()
+  await choose('Default')
+  await expect(value.getByText('217°', { exact: true }).first()).toBeVisible()
+  await page.reload()
+  await expect(value.getByText('217°', { exact: true }).first()).toBeVisible()
 })
 
 test('shows what one source sends, and names it in Settings', async ({ page }) => {

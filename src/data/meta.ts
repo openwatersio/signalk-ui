@@ -1,4 +1,5 @@
 import type { Meta, Zone } from './model'
+import { decimalsOf, type DisplayUnits } from './units'
 
 /** Alarm levels from least to most urgent, as Signal K names them. */
 export const LEVELS = ['nominal', 'alert', 'warn', 'alarm', 'emergency'] as const
@@ -22,6 +23,8 @@ export interface ZoneForm {
   message: string
   /** Seconds to wait before alerting. */
   delay: string
+  /** What it was filled in from, or nothing for a new one. */
+  from?: Zone
 }
 
 /** Everything in a value's settings, as the form holds it: text as typed, numbers in the units the value is shown in. */
@@ -47,6 +50,8 @@ export interface MetaForm {
   updates: string
   timeout: '' | 'auto' | 'never' | 'seconds'
   timeoutSeconds: string
+  /** What it was filled in from, so saving keeps what the form doesn't show and the exact numbers nobody changed. */
+  from: Meta
 }
 
 /** Turns numbers between how Signal K stores them and how the form shows them. */
@@ -62,13 +67,11 @@ export interface Preference {
   category?: string
   targetUnit?: string
   displayFormat?: string
+  /** A conversion stored for this value alone, which is lost unless it is saved again with the rest. */
+  custom?: DisplayUnits
 }
 
-const decimalsOf = (format?: string) => {
-  if (!format) return ''
-  const dot = format.indexOf('.')
-  return String(dot === -1 ? 0 : format.length - dot - 1)
-}
+const placesOf = (format?: string) => String(decimalsOf(format) ?? '')
 
 const formatOf = (decimals: string) => (decimals === '0' ? '0' : `0.${'0'.repeat(Number(decimals))}`)
 
@@ -103,22 +106,27 @@ export function startingMethods(level: Level, meta: Meta = {}): MetaForm['method
 export function toForm(meta: Meta = {}, conversion = NO_CONVERSION, preference: Preference = {}): MetaForm {
   const scale = meta.displayScale
   const timeout = meta.timeout
-  const shownIn = meta.displayUnits?.targetUnit
-  const decimals = decimalsOf(meta.displayUnits?.displayFormat)
+  const { override, targetUnit, displayFormat } = meta.displayUnits ?? {}
+  // A server that can't say what is stored for the value leaves only a difference from the preference to go by.
+  const isUnitStored = override ? !!override.targetUnit : targetUnit !== preference.targetUnit
+  const isFormatStored = override
+    ? !!override.displayFormat
+    : placesOf(displayFormat) !== placesOf(preference.displayFormat)
   return {
     displayName: meta.displayName ?? '',
     shortName: meta.shortName ?? '',
     longName: meta.longName ?? '',
     description: meta.description ?? '',
     units: meta.units ?? '',
-    shownIn: shownIn && shownIn !== preference.targetUnit ? shownIn : '',
-    decimals: decimals !== decimalsOf(preference.displayFormat) ? decimals : '',
+    shownIn: (isUnitStored && targetUnit) || '',
+    decimals: isFormatStored ? placesOf(displayFormat) : '',
     zones: (meta.zones ?? []).map((zone) => ({
       lower: shown(zone.lower, conversion),
       upper: shown(zone.upper, conversion),
       level: levelOf(zone),
       message: zone.message ?? '',
-      delay: zone.delay === undefined ? '' : String(zone.delay)
+      delay: zone.delay === undefined ? '' : String(zone.delay),
+      from: zone
     })),
     methods: methodsOf(meta),
     scaleLower: shown(scale?.lower, conversion),
@@ -127,7 +135,8 @@ export function toForm(meta: Meta = {}, conversion = NO_CONVERSION, preference: 
     scalePower: scale?.power === undefined ? '' : String(scale.power),
     updates: meta.updateContract === 'periodic' || meta.updateContract === 'event' ? meta.updateContract : '',
     timeout: timeout === undefined ? '' : timeout === 'auto' ? 'auto' : timeout === 0 ? 'never' : 'seconds',
-    timeoutSeconds: typeof timeout === 'number' && timeout > 0 ? String(timeout) : ''
+    timeoutSeconds: typeof timeout === 'number' && timeout > 0 ? String(timeout) : '',
+    from: meta
   }
 }
 
@@ -150,6 +159,13 @@ export function problemWith(form: MetaForm): string | undefined {
   return undefined
 }
 
+const conversionOf = ({ targetUnit, formula, inverseFormula, symbol }: DisplayUnits) => ({
+  targetUnit,
+  formula,
+  inverseFormula,
+  symbol
+})
+
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const text = (value: string) => value.trim() || undefined
 
@@ -168,6 +184,9 @@ export function changesBetween(
     const n = number(value)
     return n === undefined ? undefined : conversion.toStored(n)
   }
+  /** An end of a range. One nobody changed keeps its exact number, which converting there and back can move. */
+  const end = (was: string | undefined, now: string, from: number | undefined) =>
+    was === now ? (from ?? undefined) : stored(now)
   for (const key of ['displayName', 'shortName', 'longName', 'description', 'units'] as const) {
     if (before[key] !== after[key]) changes[key] = text(after[key])
   }
@@ -176,8 +195,9 @@ export function changesBetween(
       !after.shownIn && !after.decimals
         ? undefined
         : {
+            ...(preference.custom && before.shownIn === after.shownIn && conversionOf(preference.custom)),
             category: preference.category,
-            targetUnit: after.shownIn || preference.targetUnit,
+            ...(after.shownIn && { targetUnit: after.shownIn }),
             ...(after.decimals && { displayFormat: formatOf(after.decimals) })
           }
   }
@@ -193,28 +213,38 @@ export function changesBetween(
   setMethods(true)
   if (!same(before.zones, after.zones)) {
     changes.zones = after.zones.length
-      ? after.zones.map((zone) => ({
-          lower: stored(zone.lower),
-          upper: stored(zone.upper),
-          state: zone.level,
-          message: zone.message.trim(),
-          ...(zone.delay.trim() && { delay: Number(zone.delay) })
-        }))
+      ? after.zones.map((zone) => {
+          // By what it came from, since two different limits can read the same in the form.
+          const was = zone.from && before.zones.find(({ from }) => from === zone.from)
+          const { delay, ...from }: Zone = zone.from ?? {}
+          return {
+            ...from,
+            lower: end(was?.lower, zone.lower, from.lower),
+            upper: end(was?.upper, zone.upper, from.upper),
+            state: was?.level === zone.level ? from.state : zone.level,
+            message: was?.message === zone.message ? from.message : zone.message.trim(),
+            ...(zone.delay.trim() && { delay: was?.delay === zone.delay ? delay : Number(zone.delay) })
+          }
+        })
       : undefined
   }
   setMethods(false)
   const scale = ['scaleLower', 'scaleUpper', 'scaleType', 'scalePower'] as const
   if (scale.some((key) => before[key] !== after[key])) {
-    const lower = stored(after.scaleLower)
-    const upper = stored(after.scaleUpper)
+    const { power, ...from } = before.from.displayScale ?? {}
+    const lower = end(before.scaleLower, after.scaleLower, from.lower)
+    const upper = end(before.scaleUpper, after.scaleUpper, from.upper)
     changes.displayScale =
       lower === undefined && upper === undefined && !after.scaleType
         ? undefined
         : {
+            ...from,
             lower,
             upper,
             type: after.scaleType || 'linear',
-            ...(after.scaleType === 'power' && { power: Number(after.scalePower) })
+            ...(after.scaleType === 'power' && {
+              power: before.scalePower === after.scalePower ? power : Number(after.scalePower)
+            })
           }
   }
   if (before.updates !== after.updates) changes.updateContract = after.updates || undefined
