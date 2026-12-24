@@ -208,7 +208,7 @@ export function useSetBoatUnits() {
     },
     onSuccess: () => {
       // Changing it sends everyone their units, and there is a default again.
-      gone = undefined
+      mayNameDeleted = undefined
       setUnfinished(undefined)
       return refresh()
     }
@@ -337,8 +337,8 @@ export function exportPreset(id: string, preset: Preset) {
 const NOT_RESENT = 'Pages already open may show the old units until they reload.'
 
 const STILL_NAMED = 'If it was the default, choose another in Settings › Units.'
-/** A deleted preset that the boat's setting may still name, and what to say about it. The next change puts it right. */
-let gone: { id: string; warning: string } | undefined
+/** Said while the boat's setting may still name a deleted preset. Only finding that it doesn't ends it. */
+let mayNameDeleted: string | undefined
 
 /**
  * Saving or deleting a preset doesn't tell open pages, which keep the units they were sent (see
@@ -348,12 +348,15 @@ let gone: { id: string; warning: string } | undefined
 async function resendUnits(client: QueryClient) {
   try {
     const current = await client.fetchQuery({ ...unitQueries.config, staleTime: 0 })
-    const activePreset = current.activePreset === gone?.id ? DEFAULT_PRESET : current.activePreset
-    await request(`${BASE}/config`, { method: 'PUT', body: { ...current, activePreset } })
-    gone = undefined
+    await request(`${BASE}/config`, { method: 'PUT', body: current })
+    if (mayNameDeleted && current.activePreset) {
+      const { builtIn = [], custom = [] } = await client.fetchQuery({ ...unitQueries.presets, staleTime: 0 })
+      if (![...builtIn, ...custom].some(({ name }) => name === current.activePreset)) return mayNameDeleted
+    }
+    mayNameDeleted = undefined
     return undefined
   } catch {
-    return gone?.warning ?? NOT_RESENT
+    return mayNameDeleted ?? NOT_RESENT
   }
 }
 
@@ -377,7 +380,6 @@ export function useSavePreset() {
   return useMutation({
     mutationFn: async ({ id, preset }: { id: string; preset: Preset }) => {
       await request(`${BASE}/presets/custom/${encodeURIComponent(id)}`, { method: 'PUT', body: preset })
-      if (gone?.id === id) gone = undefined
       return resendUnits(client)
     },
     onSuccess: setUnfinished,
@@ -406,8 +408,8 @@ export function useDeletePreset() {
         if (!(error instanceof ServerError && error.status === 404)) throw error
       })
       const stillNamed = (problem: string) => {
-        gone = { id, warning: `${problem} ${STILL_NAMED}` }
-        return gone.warning
+        mayNameDeleted = `${problem} ${STILL_NAMED}`
+        return mayNameDeleted
       }
       let config
       try {

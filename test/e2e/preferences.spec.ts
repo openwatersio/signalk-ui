@@ -150,8 +150,12 @@ test('keeps saying on the page that others may still see the old units', async (
   await expect(said).toHaveCount(0)
   await expect(page.getByRole('main').getByText(warning)).toBeVisible()
 
-  // The default's own preset goes, and the setting that names it can't be changed.
+  // Another change that reaches them ends it.
   await page.unroute('**/unitpreferences/config')
+  await add('Again')
+  await expect(page.getByRole('main').getByText(warning)).toHaveCount(0)
+
+  // The default's own preset goes, and the setting that names it can't be changed.
   await page.request.put('/signalk/v1/unitpreferences/config', { data: { activePreset: 'First' } })
   await page.route('**/unitpreferences/config', (route) =>
     route.request().method() === 'PUT' ? route.fulfill({ status: 500, json: 'Broken' }) : route.fallback()
@@ -162,11 +166,12 @@ test('keeps saying on the page that others may still see the old units', async (
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
   await expect(page.getByRole('main').getByText(/^Couldn’t change the default units/)).toBeVisible()
 
-  // The next change puts both right.
+  // Another preset doesn't put the default right, and choosing one does.
   await page.unroute('**/unitpreferences/config')
   await add('Second')
   await expect(page.getByRole('link', { name: /^Second/ })).toBeVisible()
-  await expect(page.getByRole('main').getByText(/old units|default units/)).toHaveCount(0)
-  const config = await (await page.request.get('/signalk/v1/unitpreferences/config')).json()
-  expect(config.activePreset).toBe('nautical-metric')
+  await expect(page.getByRole('main').getByText(/^Couldn’t change the default units/)).toBeVisible()
+  await page.getByRole('combobox', { name: 'Default' }).click()
+  await page.getByRole('option', { name: /^Second/ }).click()
+  await expect(page.getByRole('main').getByText(/default units|old units/)).toHaveCount(0)
 })

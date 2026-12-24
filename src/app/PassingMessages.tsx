@@ -17,7 +17,7 @@ const wordsOf = ({ id, type, title, description }: Message) =>
 
 /**
  * How what someone just did turned out, such as "Saved". Several share one toast, which shows the most urgent and how
- * many more there are. Any page says one with `toast` from sonner, and this draws them in its place, since sonner
+ * many more there are, and then the rest in turn. Any page says one with `toast` from sonner, and this draws them in its place, since sonner
  * stacks them and lets a newer one hide an error.
  */
 export function PassingMessages() {
@@ -25,9 +25,9 @@ export function PassingMessages() {
   const messages = useSonner().toasts.toSorted((a, b) => urgencyOf(b) - urgencyOf(a))
   const [first] = messages
   const more = new Set(messages.map(wordsOf)).size - 1
-  // One that is still going on stays until it is over.
+  // Only what was shown leaves, and the next takes its place, so none goes unread.
   const leave = () => {
-    for (const { id, type } of messages) if (type !== 'loading') toast.dismiss(id)
+    for (const message of messages) if (wordsOf(message) === wordsOf(first!)) toast.dismiss(message.id)
   }
   return createPortal(
     <section
@@ -40,7 +40,7 @@ export function PassingMessages() {
         (first.type === 'loading' ? (
           <Passing message={first} more={more} />
         ) : (
-          <Leaving names={messages.map(({ id, type }) => `${id} ${type}`).join('\n')} ms={LEAVES_MS} onLeave={leave}>
+          <Leaving key={first.id} names={wordsOf(first)} ms={LEAVES_MS} onLeave={leave}>
             <Passing message={first} more={more} onClose={leave} />
           </Leaving>
         ))}

@@ -144,6 +144,11 @@ test('says in one message that several updates were refused', async ({ page }) =
   await page.getByRole('button', { name: 'Update all' }).click()
   const said = page.locator('[data-message]')
   await expect(said).toContainText(/Couldn’t update .+npm is busyand 1 more/)
+  // Closing it shows the other.
+  const first = await said.locator('p').first().innerText()
+  await said.getByRole('button', { name: 'Close' }).click()
+  await expect(said).toContainText(/Couldn’t update/)
+  await expect(said).not.toContainText(first)
   await said.getByRole('button', { name: 'Close' }).click()
   await expect(said).toHaveCount(0)
   await page.unrouteAll({ behavior: 'ignoreErrors' })

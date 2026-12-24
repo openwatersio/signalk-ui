@@ -26,6 +26,9 @@ it('keeps an error in view when something else turns out well', async () => {
   await say(() => toast.error('Couldn’t save', { description: 'npm is busy' }))
   await say(() => toast.success('Saved'))
   expect(says()).toBe('Couldn’t savenpm is busyand 1 more')
+  // Then the rest, one at a time.
+  await wait(4100)
+  expect(says()).toBe('Saved')
   await wait(4100)
   expect(says()).toBe('')
 })
@@ -34,6 +37,8 @@ it('says the same thing once', async () => {
   await say(() => toast.success('Saved'))
   await say(() => toast.success('Saved'))
   expect(says()).toBe('Saved')
+  await wait(4100)
+  expect(says()).toBe('')
 })
 
 it('stays while something is going on, and says how it turned out', async () => {
