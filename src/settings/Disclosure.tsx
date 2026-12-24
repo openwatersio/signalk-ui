@@ -1,13 +1,16 @@
-import { useId, useState, type ReactNode } from 'react'
+import { use, useId, useState, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
+import { AttemptContext } from './find'
 
 interface DisclosureProps {
   title: ReactNode
   description?: ReactNode
   summary?: ReactNode
   defaultOpen?: boolean
-  /** Opens it, such as when something inside needs fixing. */
+  /** Opens it, such as when it holds what the address asks for. */
   forceOpen?: boolean
+  /** Whether something inside needs fixing. Opens it, and opens it again each time saving finds it still does. */
+  isWrong?: boolean
   children: ReactNode
 }
 
@@ -18,14 +21,22 @@ export function Disclosure({
   summary,
   defaultOpen = false,
   forceOpen = false,
+  isWrong = false,
   children
 }: DisclosureProps) {
   const id = useId()
-  const [isOpen, setIsOpen] = useState(defaultOpen || forceOpen)
-  const [wasForced, setWasForced] = useState(forceOpen)
-  if (forceOpen !== wasForced) {
-    setWasForced(forceOpen)
-    if (forceOpen) setIsOpen(true)
+  const [isOpen, setIsOpen] = useState(defaultOpen || forceOpen || isWrong)
+  const isForced = forceOpen || isWrong
+  const [wasForced, setWasForced] = useState(isForced)
+  if (isForced !== wasForced) {
+    setWasForced(isForced)
+    if (isForced) setIsOpen(true)
+  }
+  const attempt = use(AttemptContext)
+  const [lastAttempt, setLastAttempt] = useState(attempt)
+  if (attempt !== lastAttempt) {
+    setLastAttempt(attempt)
+    if (isWrong) setIsOpen(true)
   }
   return (
     <div className="border-b last:border-b-0">

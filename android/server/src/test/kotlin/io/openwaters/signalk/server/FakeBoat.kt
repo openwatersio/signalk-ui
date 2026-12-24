@@ -91,8 +91,8 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
         }
     }
 
-    fun say(path: String, value: String, source: String = "gps") = socket!!.send(
-        Json.parseToJsonElement("""{"context":"$self","updates":[{"${'$'}source":"$source","values":[{"path":"$path","value":$value}]}]}""").toString(),
+    fun say(path: String, value: String, source: String = "gps", at: String = "2026-06-01T10:00:00Z") = socket!!.send(
+        Json.parseToJsonElement("""{"context":"$self","updates":[{"${'$'}source":"$source","timestamp":"$at","values":[{"path":"$path","value":$value}]}]}""").toString(),
     )
 
     override fun close() = server.close()

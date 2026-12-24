@@ -320,7 +320,7 @@ A definition says how to draw from settings and a snapshot of data, and each hos
 ## Build order
 
 1. **Instances and built-in types** for a number, a gauge, a bar, a switch and a trend, with the form, sizes and states.
-   - Built: instances in Home's layout, the form with its path picker, the sizes `1x1` to `2x2`, the `number`, `bar` and `gauge` types with their `preview` samples, and for each slot its unit, range, source, zones and stale state. The code is in [src/widgets](../src/widgets).
+   - Built: instances in Home's layout, the form with its path picker, the sizes `1x1` to `2x2`, the `number`, `bar` and `gauge` types with their `preview` samples, and for each slot its unit, range, source, zones and stale state, with the side and the zero of an [angle](#angles). The code is in [src/widgets](../../src/widgets).
    - Next: `switch` and `trend`, which need [actions](#actions) and history. A slot's `state` follows the path's zones only, and not yet its notifications. The picker knows the kinds `number` and `ratio`.
 2. **The tree**, so those built-ins are written in the format they define, and "New widget" composes from the same primitives.
    - Built: the primitives `stack`, `value`, `label`, `icon`, `bar`, `gauge` and `state`, bodies by size, and every [operation](#operations). Every built-in type is a tree. `root`, `under` and `device` are built, with the types `battery`, `tank`, `engine`, `solar-charger`, `charger` and `alternator`, which [ready-made pages](home.md#ready-made-pages) are made of.

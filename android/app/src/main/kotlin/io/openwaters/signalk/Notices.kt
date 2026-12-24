@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,12 +33,16 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.openwaters.signalk.core.BoatNotification
 import io.openwaters.signalk.core.UrgentLevel
 import io.openwaters.signalk.server.Connection
 import io.openwaters.signalk.server.Servers
 import io.openwaters.signalk.server.Session
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.seconds
+
+/** An alarm that nobody has acknowledged, and the boat it's on. */
+private class Standing(val session: Session, val boat: String, val notification: BoatNotification)
 
 /**
  * What stands above every page: an alarm the main menu can't show, and a connection that is gone.
@@ -48,23 +53,29 @@ import kotlin.time.Duration.Companion.seconds
 @Suppress("ComposableNaming") // It draws, and says whether it did.
 fun Notices(servers: Servers, open: Session, isFullScreen: Boolean, onAlarm: (Session) -> Unit): Boolean {
     val sessions by servers.all.collectAsStateWithLifecycle()
-    // The open boat's count is on the main menu, which a web app covers.
-    val alarms = sessions.filter { it != open || isFullScreen }.mapNotNull { session ->
+    val alarms = sessions.flatMap { session ->
         val state by session.state.collectAsStateWithLifecycle()
         val saved by session.saved.collectAsStateWithLifecycle()
-        state.notifications.mostUrgent?.takeIf { it.level >= UrgentLevel.ALARM }?.let { Triple(session, saved.name, it) }
-    }.maxByOrNull { it.third.level }
+        // The open boat's count is on the main menu, which a web app covers.
+        if (session == open && !isFullScreen) return@flatMap emptyList()
+        state.notifications.ordered.filter { !it.isAcknowledged && it.level >= UrgentLevel.ALARM && !state.notifications.isClosed(it) }
+            .map { Standing(session, saved.name, it) }
+    }.sortedByDescending { it.notification.level }
     // A web app keeps its own connection, and says so itself.
     val isLost = isLost(open) && !isFullScreen
-    if (alarms == null && !isLost) return false
+    if (alarms.isEmpty() && !isLost) return false
     val scheme = MaterialTheme.colorScheme
     // The clock and battery keep the page's color behind them, since they can't be read on every bar's.
     Surface(color = scheme.background) {
         Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
-            alarms?.let { (session, name, notification) ->
-                Notice("$name: ${notification.title}", scheme.error, scheme.onError, onClick = { onAlarm(session) }) {
-                    Icon(painterResource(notification.level.icon), notification.level.label)
-                }
+            alarms.firstOrNull()?.let { alarm ->
+                val level = alarm.notification.level
+                Notice(
+                    "${alarm.boat}: ${alarm.notification.title}", scheme.error, scheme.onError, more = alarms.size - 1,
+                    onClick = { onAlarm(alarm.session) },
+                    // One at a time, so an alarm that hasn't been read isn't closed with the one that has.
+                    onClose = { alarm.session.close(alarm.notification) },
+                ) { Icon(painterResource(level.icon), level.label) }
             }
             if (isLost) Notice("Can’t reach Signal K. Trying again…", scheme.surfaceContainerHighest, scheme.onSurface) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -88,16 +99,23 @@ private fun isLost(session: Session): Boolean {
 }
 
 @Composable
-private fun Notice(text: String, color: Color, onColor: Color, onClick: (() -> Unit)? = null, icon: @Composable () -> Unit) {
+private fun Notice(
+    text: String, color: Color, onColor: Color, more: Int = 0, onClick: (() -> Unit)? = null, onClose: (() -> Unit)? = null,
+    icon: @Composable () -> Unit,
+) {
     val content: @Composable () -> Unit = {
         Row(
             Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                .heightIn(min = 48.dp).padding(start = 16.dp, end = if (onClose == null) 16.dp else 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             icon()
-            Text(text, style = MaterialTheme.typography.bodyMedium)
+            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                Text(text, style = MaterialTheme.typography.bodyMedium)
+                if (more > 0) Text("and $more more", style = MaterialTheme.typography.bodySmall)
+            }
+            if (onClose != null) IconButton(onClose) { Icon(painterResource(R.drawable.ic_close), contentDescription = "Close") }
         }
     }
     if (onClick == null) Surface(color = color, contentColor = onColor, content = content)

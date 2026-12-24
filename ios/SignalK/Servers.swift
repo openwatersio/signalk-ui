@@ -121,16 +121,22 @@ final class Servers {
         sessions.contains { $0.server.certificates[address] == certificate.fingerprint }
     }
 
-    /// The most urgent alarm on a boat that isn't open.
-    var alarmElsewhere: (session: Session, notification: BoatNotification)? { alarm(on: sessions.filter { $0.id != openID }) }
+    /// An alarm that nobody has acknowledged, on one of the boats.
+    struct Alarm {
+        let session: Session
+        let notification: BoatNotification
+    }
 
-    /// The most urgent alarm on any boat.
-    var alarm: (session: Session, notification: BoatNotification)? { alarm(on: sessions) }
+    /// The most urgent alarm on a boat that isn't open, and how many more there are. A web app covers the open one's too.
+    func alarm(isMenuCovered: Bool) -> (first: Alarm, more: Int)? {
+        let shown = sessions.filter { isMenuCovered || $0.id != openID }.flatMap(alarms)
+            .filter { !$0.session.closedIDs.contains($0.notification.id) }
+        guard let first = shown.max(by: { $0.notification.level < $1.notification.level }) else { return nil }
+        return (first, shown.count - 1)
+    }
 
-    private func alarm(on sessions: [Session]) -> (session: Session, notification: BoatNotification)? {
-        sessions.compactMap { session in session.urgent.map { (session, $0) } }
-            .filter { $0.1.level >= .alarm }
-            .max { $0.1.level < $1.1.level }
+    private func alarms(on session: Session) -> [Alarm] {
+        session.notifications.filter { !$0.isAcknowledged && $0.level >= .alarm }.map { Alarm(session: session, notification: $0) }
     }
 }
 

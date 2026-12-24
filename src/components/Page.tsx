@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { cn } from 'cn'
 import { ChevronLeft } from 'lucide-react'
-import { useLocation, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import { MoreMenu } from '@/app/MoreMenu'
 import { Button } from '@/components/ui/button'
 
@@ -116,14 +116,15 @@ function useIsUnder(bar: RefObject<HTMLElement | null>, large: RefObject<HTMLEle
 
 function BackButton({ to, up }: { to: string; up?: boolean }) {
   const navigate = useNavigate()
-  // The first page of a visit has the key "default".
-  const isFirstPage = useLocation().key === 'default'
+  // The router numbers the pages of a visit from 0 in the browser's history. The first page keeps its number when a search
+  // or signing in replaces its address, unlike its key.
+  const isFirstPage = () => !(history.state as { idx?: number } | null)?.idx
   return (
     <Button
       variant="raised"
       size="icon"
       aria-label="Back"
-      onClick={() => void (up ? navigate(to) : isFirstPage ? navigate(to, { replace: true }) : navigate(-1))}
+      onClick={() => void (up ? navigate(to) : isFirstPage() ? navigate(to, { replace: true }) : navigate(-1))}
     >
       <ChevronLeft className="size-6" />
     </Button>

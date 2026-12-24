@@ -3,6 +3,7 @@ package io.openwaters.signalk.server
 import io.openwaters.signalk.core.Access
 import io.openwaters.signalk.core.BoatApp
 import io.openwaters.signalk.core.BoatData
+import io.openwaters.signalk.core.BoatNotification
 import io.openwaters.signalk.core.BoatNotifications
 import io.openwaters.signalk.core.Conditions
 import io.openwaters.signalk.core.Delta
@@ -248,7 +249,7 @@ class Session(
             feed.forgetMeta()
             followsConditions = false
             followsData = false
-            heard = BoatNotifications()
+            heard = heard.startOver()
             hasHeardAll = false
             try {
                 _state.update { it.copy(connection = Connection.OPEN) }
@@ -289,6 +290,14 @@ class Session(
         if (redraw?.isActive != true) redraw = scope.launch(line) {
             delay(DATA_REDRAW_MS.milliseconds)
             if (feed.apply(System.currentTimeMillis())) _data.update { it.copy(data = feed.data) }
+        }
+    }
+
+    /** Takes one out of sight on this device. Nothing changes on the boat. */
+    fun close(notification: BoatNotification) {
+        scope.launch(line) {
+            heard = heard.close(notification)
+            _state.update { it.copy(notifications = it.notifications.close(notification)) }
         }
     }
 
@@ -472,6 +481,7 @@ class Session(
     private fun forget() {
         listening?.cancel()
         feed = Feed()
+        heard = BoatNotifications()
         _data.value = DataState()
         _home.value = HomeState()
         _state.update { it.copy(access = null, conditions = null, notifications = BoatNotifications()) }

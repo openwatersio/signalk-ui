@@ -28,8 +28,8 @@ struct WebAppView: View {
         }
         // The menu is hidden here, and with it every other sign of an alarm.
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let alarm = servers.alarm {
-                AlarmLine(session: alarm.session, notification: alarm.notification).padding(.vertical, 12).background(.bar)
+            if let alarm = servers.alarm(isMenuCovered: true) {
+                AlarmLine(alarm: alarm.first, more: alarm.more).padding(.vertical, 4).background(.bar)
             }
         }
         .navigationTitle(app.name)

@@ -232,14 +232,52 @@ final class AppTests: XCTestCase {
         picture("2 Lock screen")
     }
 
+    @MainActor func testAlarmsOnAnotherBoat() async throws {
+        for path in ["mob", "navigation.anchor"] { try await raise(path, "normal", "") }
+        launch()
+        connect(to: servers[0])
+        see(app.buttons["Sign in"]).tap()
+        signIn()
+        see(app.staticTexts["Freeboard-SK"])
+        go(to: "Account")
+        see(labeled("Aurora,")).tap()
+        see(app.buttons["More for Aurora"]).tap()
+        picture("1 What a server's row can do", after: 1)
+        see(app.buttons["Rename"]).tap()
+        see(app.buttons["Cancel"]).tap()
+        see(app.buttons["Add a server"]).tap()
+        connect(to: servers[1])
+        signIn()
+        see(app.navigationBars["Wren"])
+        go(to: "Home")
+
+        try await raise("mob", "emergency", "")
+        try await raise("navigation.anchor", "alarm", "Anchor dragging")
+        see(labeled("Aurora: Man overboard, and 1 more"))
+        picture("2 Two alarms", after: 1)
+        app.buttons["Close"].tap()
+        let anchor = see(app.buttons["Aurora: Anchor dragging"])
+        picture("3 The next one", after: 1)
+        app.buttons["Close"].tap()
+        XCTAssertTrue(anchor.waitForNonExistence(timeout: 5 * patience), "Closing did nothing")
+        // One that starts again is new.
+        try await raise("navigation.anchor", "normal", "")
+        try await raise("navigation.anchor", "alarm", "Anchor dragging")
+        see(app.buttons["Aurora: Anchor dragging"]).tap()
+        // Closing changed nothing on the boat.
+        see(app.navigationBars["Notifications"])
+        see(app.staticTexts["Man overboard"].firstMatch)
+        for path in ["mob", "navigation.anchor"] { try await raise(path, "normal", "") }
+    }
+
     /// Has the boat raise something, or end it, as an add-on would.
-    @MainActor private func raise(_ path: String, _ state: String, _ message: String) async throws {
-        var login = URLRequest(url: URL(string: servers[0] + "/signalk/v1/auth/login")!)
+    @MainActor private func raise(_ path: String, _ state: String, _ message: String, on boat: Int = 0) async throws {
+        var login = URLRequest(url: URL(string: servers[boat] + "/signalk/v1/auth/login")!)
         login.httpMethod = "POST"
         login.setValue("application/json", forHTTPHeaderField: "Content-Type")
         login.httpBody = try JSONSerialization.data(withJSONObject: ["username": "admin", "password": "admin"])
         let answer = try JSONSerialization.jsonObject(with: await URLSession.shared.data(for: login).0) as? [String: Any]
-        var stream = URLRequest(url: URL(string: servers[0].replacingOccurrences(of: "http", with: "ws") + "/signalk/v1/stream?subscribe=none")!)
+        var stream = URLRequest(url: URL(string: servers[boat].replacingOccurrences(of: "http", with: "ws") + "/signalk/v1/stream?subscribe=none")!)
         stream.setValue("Bearer \(answer?["token"] as? String ?? "")", forHTTPHeaderField: "Authorization")
         let socket = URLSession.shared.webSocketTask(with: stream)
         socket.resume()
@@ -276,6 +314,13 @@ final class AppTests: XCTestCase {
         see(app.navigationBars["Man overboard"])
         XCTAssertFalse(app.staticTexts["Nothing is reporting this"].exists)
         picture("2 About no value")
+
+        // Someone has seen it, so opening the app again doesn't announce it.
+        app.terminate()
+        launch(isFresh: false)
+        let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Man overboard'")).firstMatch
+        XCTAssertFalse(banner.waitForExistence(timeout: 10 * patience), "Announced again")
+        see(app.staticTexts["Freeboard-SK"])
 
         XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
         try await Task.sleep(for: .seconds(8))

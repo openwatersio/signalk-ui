@@ -1,13 +1,19 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import Form from '@rjsf/core'
-import { deepEquals, type ErrorTransformer, type RJSFSchema, type UiSchema } from '@rjsf/utils'
+import {
+  deepEquals,
+  type ErrorTransformer,
+  type RJSFSchema,
+  type RJSFValidationError,
+  type UiSchema
+} from '@rjsf/utils'
 import { customizeValidator } from '@rjsf/validator-ajv8'
 import { LeaveGuard } from '@/components/LeaveGuard'
 import { SaveBar } from '@/components/SaveBar'
 import { SearchField } from '@/components/SearchField'
 import { asObject, withDefaults } from './defaults'
-import { FindContext, SoughtContext } from './find'
+import { AttemptContext, FindContext, SoughtContext } from './find'
 import { templates } from './templates'
 import { widgets } from './widgets'
 import { countFields, explainRest } from './schema'
@@ -55,6 +61,17 @@ export default function SettingsForm({
   const [find, setFind] = useState('')
   /** What was last sent. The server's copy can differ a little from it, such as with an id it gave. */
   const [sent, setSent] = useState<unknown>()
+  const [failed, setFailed] = useState<{ attempt: number; first?: RJSFValidationError }>({ attempt: 0 })
+  const form = useRef<Form>(null)
+  // RJSF's own `focusOnFirstError` looks for the setting before what it is in has opened.
+  useEffect(() => {
+    if (!failed.first) return
+    try {
+      form.current?.focusOnError(failed.first)
+    } catch {
+      // It throws when a setting's name has a quote in it. The error still shows.
+    }
+  }, [failed])
   const isChanged = !isSame(data, basis)
   const setting = useSearchParams()[0].get('setting')
 
@@ -74,30 +91,35 @@ export default function SettingsForm({
       )}
       <SoughtContext value={setting ? `root_${setting}` : undefined}>
         <FindContext value={find}>
-          <Form
-            id={FORM_ID}
-            schema={schema}
-            uiSchema={uiSchema}
-            formData={data}
-            validator={validator}
-            templates={templates}
-            widgets={widgets}
-            noHtml5Validate
-            showErrorList={false}
-            transformErrors={(errors, ui) => {
-              const rest = explainRest(errors, ui)
-              return transformErrors?.(rest, ui) ?? rest
-            }}
-            focusOnFirstError
-            onChange={(event) => setData(event.formData as Record<string, unknown>)}
-            onError={() => setFind('')}
-            onSubmit={(event) => {
-              if (onSave(event.formData as Record<string, unknown>) !== false) setSent(event.formData)
-            }}
-          >
-            {/* An empty child stops the form adding its own button. */}
-            <></>
-          </Form>
+          <AttemptContext value={failed.attempt}>
+            <Form
+              ref={form}
+              id={FORM_ID}
+              schema={schema}
+              uiSchema={uiSchema}
+              formData={data}
+              validator={validator}
+              templates={templates}
+              widgets={widgets}
+              noHtml5Validate
+              showErrorList={false}
+              transformErrors={(errors, ui) => {
+                const rest = explainRest(errors, ui)
+                return transformErrors?.(rest, ui) ?? rest
+              }}
+              onChange={(event) => setData(event.formData as Record<string, unknown>)}
+              onError={([first]) => {
+                setFind('')
+                setFailed(({ attempt }) => ({ attempt: attempt + 1, first }))
+              }}
+              onSubmit={(event) => {
+                if (onSave(event.formData as Record<string, unknown>) !== false) setSent(event.formData)
+              }}
+            >
+              {/* An empty child stops the form adding its own button. */}
+              <></>
+            </Form>
+          </AttemptContext>
         </FindContext>
       </SoughtContext>
       {(isChanged || isFirstTime || isSaving || saveLabel) && (

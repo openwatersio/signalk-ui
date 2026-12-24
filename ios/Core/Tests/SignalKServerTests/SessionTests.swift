@@ -54,6 +54,8 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         reading.cancel()
 
         session.signOut()
+        // Nothing raised, and known to be so, takes this boat's alarms off the lock screen.
+        #expect(session.notifications.isEmpty && session.hasSaidNotifications)
         await until("forgets the boat") { session.state == .needsSignIn && session.data.value == nil }
         session.stop()
     }
@@ -171,6 +173,20 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         }
         try await raise("alarm")
         await until("hears it") { session.notifications.contains { $0.path == path && $0.level == .alarm } }
+        await until("hears that all have come", within: 3) { session.hasSaidNotifications }
+        func isClosed() -> Bool { session.notifications.contains { $0.path == path && session.closedIDs.contains($0.id) } }
+        session.close(try #require(session.notifications.first { $0.path == path }))
+        #expect(isClosed())
+        session.stop()
+        session.start()
+        await until("connects again") { session.link != nil && session.state == .open }
+        try await Task.sleep(for: .seconds(2))
+        #expect(isClosed())
+        session.stop()
+        try await raise("normal")
+        try await raise("alarm")
+        session.start()
+        await until("shows one raised while away") { session.notifications.contains { $0.path == path } && !isClosed() }
         try await raise("normal")
         await until("hears it end") { !session.notifications.contains { $0.path == path } }
         socket.cancel()
