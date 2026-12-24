@@ -73,16 +73,24 @@ describe('value settings', () => {
     // Another limit at this level is without sound today, and would get it too.
     expect(startingMethods('warn', { zones: [{ upper: 1, state: 'warn' }] })).toEqual(onScreen)
     expect(startingMethods('warn', { warnMethod: ['visual'] })).toEqual(onScreen)
-    // Shown as an alert, so opening it changes nothing.
-    expect(startingMethods('alert', { zones: [{ upper: 1, state: 'normal' }] })).toEqual(onScreen)
+    // Its level isn't known, so it is shown as an alert, and opening it changes nothing.
+    expect(startingMethods('alert', { zones: [{ upper: 1, state: 'odd' }] })).toEqual(onScreen)
+    expect(startingMethods('alert', { zones: [{ upper: 1, state: 'normal' }] })).toEqual(both)
     expect(startingMethods('nominal')).toEqual(onScreen)
   })
 
-  it('saves how a level alerts before the limit that uses it', () => {
+  it('keeps a healthy range healthy, whichever name Signal K has for it', () => {
+    expect(toForm({ zones: [{ lower: 2, state: 'normal' }] }).zones[0]).toMatchObject({ level: 'nominal' })
+  })
+
+  it('turns sound on before the limits change, and off after', () => {
     const before = toForm({})
     const zones = [{ lower: '', upper: '3', level: 'alarm' as const, message: '', delay: '' }]
     const methods = { ...before.methods, alarm: { sound: true, visual: true } }
-    expect(Object.keys(changesBetween(before, { ...before, zones, methods }))).toEqual(['alarmMethod', 'zones'])
+    const loud = { ...before, zones, methods }
+    expect(Object.keys(changesBetween(before, loud))).toEqual(['alarmMethod', 'zones'])
+    const quiet = { ...before, zones: [{ ...zones[0]!, upper: '2' }] }
+    expect(Object.keys(changesBetween(loud, quiet))).toEqual(['zones', 'alarmMethod'])
   })
 
   it('sets how it updates and when it times out', () => {

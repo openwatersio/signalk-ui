@@ -347,6 +347,44 @@
       }
     },
     {
+      "name": "reads a time with milliseconds, as the server writes it",
+      "steps": [
+        {
+          "now": "2026-12-22T04:10:00.000Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T04:00:00.250Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:00:00.250Z"
+      }
+    },
+    {
+      "name": "reads a time in another zone",
+      "steps": [
+        {
+          "now": "2026-12-22T04:10:00.000Z",
+          "notifications": [
+            {
+              "key": "a",
+              "level": "warn",
+              "source": "self.notificationhandler",
+              "timestamp": "2026-12-22T05:00:00.250+01:00"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "a": "2026-12-22T04:00:00.250Z"
+      }
+    },
+    {
       "name": "starts at the created time",
       "steps": [
         {

@@ -76,10 +76,11 @@ const formatOf = (decimals: string) => (decimals === '0' ? '0' : `0.${'0'.repeat
 const shown = (value: number | undefined, { toShown }: Conversion) =>
   value === undefined || value === null ? '' : String(Number(toShown(value).toPrecision(10)))
 
-/** A limit from elsewhere can have a level this doesn't know. */
-const levelOf = ({ state }: Zone) => LEVELS.find((level) => level === state) ?? 'alert'
+/** Signal K has two names for a healthy range, and a limit from elsewhere can have a level this doesn't know. */
+const levelOf = ({ state }: Zone): Level =>
+  state === 'normal' ? 'nominal' : (LEVELS.find((level) => level === state) ?? 'alert')
 
-const methodsOf = (meta: Meta) =>
+export const methodsOf = (meta: Meta = {}) =>
   Object.fromEntries(
     LEVELS.map((level) => {
       const methods = meta[`${level}Method`]
@@ -180,12 +181,16 @@ export function changesBetween(
             ...(after.decimals && { displayFormat: formatOf(after.decimals) })
           }
   }
-  // Saved in this order, so a limit never starts without its sound.
-  for (const level of LEVELS) {
-    if (same(before.methods[level], after.methods[level])) continue
-    const { sound, visual } = after.methods[level]
-    changes[`${level}Method`] = [sound && 'sound', visual && 'visual'].filter(Boolean)
+  // Each field is saved on its own. Sound goes on before the limits change and off after, so a save that fails halfway
+  // never leaves a limit quieter than it was or was meant to be.
+  const setMethods = (withSound: boolean) => {
+    for (const level of LEVELS) {
+      const { sound, visual } = after.methods[level]
+      if (sound !== withSound || same(before.methods[level], after.methods[level])) continue
+      changes[`${level}Method`] = [sound && 'sound', visual && 'visual'].filter(Boolean)
+    }
   }
+  setMethods(true)
   if (!same(before.zones, after.zones)) {
     changes.zones = after.zones.length
       ? after.zones.map((zone) => ({
@@ -197,6 +202,7 @@ export function changesBetween(
         }))
       : undefined
   }
+  setMethods(false)
   const scale = ['scaleLower', 'scaleUpper', 'scaleType', 'scalePower'] as const
   if (scale.some((key) => before[key] !== after[key])) {
     const lower = stored(after.scaleLower)

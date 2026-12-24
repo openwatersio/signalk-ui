@@ -56,7 +56,12 @@ export function useSaveMeta(path: string) {
       }
       return request<Meta>(metaUrl(path))
     },
-    onSuccess: (meta) => connection.feed(SELF).setMeta(path, meta)
+    onSuccess: (meta) => connection.feed(SELF).setMeta(path, meta),
+    // Some of it may have been saved, and the next try has to start from there.
+    onError: async () => {
+      const meta = await request<Meta>(metaUrl(path)).catch(() => undefined)
+      if (meta) connection.feed(SELF).setMeta(path, meta)
+    }
   })
 }
 

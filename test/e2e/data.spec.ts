@@ -57,7 +57,11 @@ test('Back steps up the path, however you got there', async ({ page }) => {
   await expect(page).toHaveURL(/#\/data\/environment$/)
 })
 
+const DEPTH_META = '/signalk/v1/api/vessels/self/environment/depth/belowTransducer/meta'
+
 test('adds, changes and removes an alarm limit, one at a time', async ({ page }) => {
+  // Kept when its last limit is removed, so a run before this one may have left it.
+  await page.request.delete(`${DEPTH_META}/alarmMethod`)
   await page.goto('#/data/environment/depth/belowTransducer')
   const value = page.getByRole('region', { name: 'Value', exact: true })
   const limits = value.locator('section', { has: page.getByRole('heading', { name: 'Alarm limits' }) })
@@ -80,7 +84,7 @@ test('adds, changes and removes an alarm limit, one at a time', async ({ page })
   await expect(limits.getByRole('link').last()).toHaveText(/Add alarm limit/)
   const shallow = limits.getByRole('link', { name: /Shallow water/ })
   await expect(shallow).toContainText(/– 3\.0 m/)
-  const saved = await page.request.get('/signalk/v1/api/vessels/self/environment/depth/belowTransducer/meta')
+  const saved = await page.request.get(DEPTH_META)
   expect(await saved.json()).toMatchObject({ alarmMethod: ['sound', 'visual'] })
 
   // Each limit opens on its own.
@@ -95,6 +99,38 @@ test('adds, changes and removes an alarm limit, one at a time', async ({ page })
   await page.getByRole('button', { name: 'Remove alarm limit' }).click()
   await expect(page.getByText('Removed', { exact: true })).toBeVisible()
   await expect(limits.getByRole('link')).toHaveCount(1)
+  await page.request.delete(`${DEPTH_META}/alarmMethod`)
+})
+
+test('a limit whose save failed halfway is saved in full the next time', async ({ page }) => {
+  await page.request.delete(`${DEPTH_META}/alarmMethod`)
+  await page.request.put(`${DEPTH_META}/zones`, {
+    data: { value: [{ upper: 0.1, state: 'alarm', message: 'Aground' }] }
+  })
+  await page.goto('#/data/environment/depth/belowTransducer')
+  const value = page.getByRole('region', { name: 'Value', exact: true })
+  await value.getByRole('link', { name: /Aground/ }).click()
+  const sound = value.getByRole('checkbox', { name: 'Sound' })
+  // It has none until someone turns it on.
+  await expect(sound).not.toBeChecked()
+  await sound.click()
+  await value.getByLabel('To').fill('0.2')
+  await page.route('**/meta/zones', (route) => route.abort())
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Couldn’t save')).toBeVisible()
+
+  // The sound was saved and the range wasn't. Turning it off again has to reach the server.
+  await page.unroute('**/meta/zones')
+  await sound.click()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
+  expect(await (await page.request.get(DEPTH_META)).json()).toMatchObject({
+    alarmMethod: ['visual'],
+    zones: [{ upper: 0.2 }]
+  })
+  await page.request.put(`${DEPTH_META}/zones`, { data: { value: [] } })
+  await page.request.delete(`${DEPTH_META}/zones`)
+  await page.request.delete(`${DEPTH_META}/alarmMethod`)
 })
 
 test('changes a value’s name, and goes back to the default', async ({ page }) => {

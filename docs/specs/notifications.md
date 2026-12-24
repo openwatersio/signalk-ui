@@ -307,6 +307,8 @@ Most of the list is in the Alerts API, for notifications raised through it. The 
 
 - **A late device climbs late** for notifications from sources that repeat, as in [The clock](#the-clock). So does one that opens after a value has moved between two limits of the same priority, because the server gives the second one a new time.
 - **A dropped connection can make a climb start late.** When a value moves between two limits, or hovers at one, while the connection is down, its notification looks the same as one raised again.
+- **Changing a value's settings raises its notification again** with a new time, on the server's side. A device that opens later, or was away for the change, starts the climb from then.
+- **A boat's clock that is set while a device is connected** throws off the start of whatever is raised after, since the device only hears the server's time when it connects. If the clock was fast, it can start at its loudest.
 - **A boat's clock that is set after a notification was raised** can make its climb start early, at its loudest, or late. The notification carries the old time, and the server says its own only when the connection opens.
 - **A created time can make a climb start early** on a device that opens after the priority rose, since it says only when the notification was first raised.
 - **An alarm can arrive without sound after a silenced warning,** from an add-on that copies the method of the notification it replaces, as an anchor alarm is known to. It looks the same as one an admin turned the sound off for, so it stops at Shown.

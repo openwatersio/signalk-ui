@@ -15,6 +15,7 @@ import {
   changesBetween,
   LEVEL_NAMES,
   LEVELS,
+  methodsOf,
   problemWith,
   startingMethods,
   toForm,
@@ -57,6 +58,8 @@ function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: Ret
   const existing = isNew ? undefined : initial.zones[limit]
   const [zone, setZone] = useState<ZoneForm>(existing ?? NEW_ZONE)
   const [chosen, setChosen] = useState<Partial<MetaForm['methods']>>({})
+  // What the server has now, which another device or a save that failed halfway may have changed.
+  const saved: MetaForm = { ...initial, methods: methodsOf(item.meta) }
   const save = useSaveMeta(item.path)
   const lowest = useRef<HTMLInputElement>(null)
   const [wasRefused, setWasRefused] = useState(false)
@@ -67,8 +70,8 @@ function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: Ret
 
   const zones = isNew ? [...initial.zones, zone] : initial.zones.map((z, i) => (i === limit ? zone : z))
   const methods = chosen[zone.level] ?? startingMethods(zone.level, item.meta)
-  const form: MetaForm = { ...initial, zones, methods: { ...initial.methods, ...chosen, [zone.level]: methods } }
-  const changes = changesBetween(initial, form, conversion, preference)
+  const form: MetaForm = { ...initial, zones, methods: { ...saved.methods, [zone.level]: methods } }
+  const changes = changesBetween(saved, form, conversion, preference)
   const isChanged = isNew || Object.keys(changes).length > 0
   const problem = problemWith(form)
   const hasRange = zone.lower.trim() !== '' || zone.upper.trim() !== ''
@@ -78,7 +81,7 @@ function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: Ret
   const sharesLevel = zones.filter((z) => z.level === zone.level).length > 1
 
   const saveForm = (next: MetaForm, done: string) =>
-    save.mutate(changesBetween(initial, next, conversion, preference), {
+    save.mutate(changesBetween(saved, next, conversion, preference), {
       onSuccess: () => {
         toast.success(done)
         onClose(true)
@@ -178,7 +181,7 @@ function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: Ret
           variant="destructive"
           className="mt-6"
           disabled={save.isPending}
-          onClick={() => saveForm({ ...initial, zones: initial.zones.filter((_, i) => i !== limit) }, 'Removed')}
+          onClick={() => saveForm({ ...saved, zones: initial.zones.filter((_, i) => i !== limit) }, 'Removed')}
         >
           Remove alarm limit
         </Button>
