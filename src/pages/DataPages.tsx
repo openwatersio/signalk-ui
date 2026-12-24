@@ -146,10 +146,7 @@ function Priority({ saved, found }: { saved: Priorities; found: SourceGroup[] })
           onCancel={reset}
           onSave={() =>
             save.mutate(prioritiesToServer(saved, groups, new Set(Object.keys(edits)), fallback), {
-              onSuccess: () => {
-                reset()
-                toast.success('Saved')
-              },
+              onSuccess: reset,
               onError: (problem) => toast.error('Couldn’t save', { description: problem.message })
             })
           }

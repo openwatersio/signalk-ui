@@ -32,7 +32,7 @@ import {
   type PresetList,
   type Preset
 } from '@/data/unitPresets'
-import { UnitsWarning, useSayPresetChanged } from '@/data/UnitsWarning'
+import { UnitsWarning, useSayPresetUnfinished } from '@/data/UnitsWarning'
 import { queries } from '@/server/queries'
 import { ServerError } from '@/server/http'
 import type { UnitDefinition, UnitPreference } from '@/server/types'
@@ -53,7 +53,7 @@ export function PresetPage() {
   const { boat, canSetBoat: isAdmin } = useUnitChoice()
   const definitionsQuery = useQuery(queries.unitDefinitions)
   const remove = useDeletePreset()
-  const sayChanged = useSayPresetChanged()
+  const sayUnfinished = useSayPresetUnfinished()
   const navigate = useNavigate()
   const client = useQueryClient()
   const [isDeleting, setIsDeleting] = useState(false)
@@ -124,7 +124,7 @@ export function PresetPage() {
         onConfirm={() =>
           remove.mutate(id, {
             onSuccess: (warning) => {
-              sayChanged(`Deleted ${title}`, warning)
+              sayUnfinished(`Deleted ${title}`, warning)
               void navigate(home, { replace: true, state: SAVED })
             },
             onError: failed('delete it')
@@ -213,7 +213,7 @@ export function Editor({
     if (!isChanged) reset(preset)
   }
   const save = useSavePreset()
-  const sayChanged = useSayPresetChanged()
+  const sayUnfinished = useSayPresetUnfinished()
   const problem = !name.trim()
     ? 'Give it a name'
     : isNameTaken(name, id, list)
@@ -243,7 +243,7 @@ export function Editor({
                 // Anything typed while saving stays.
                 setName((current) => (current === name ? submitted.name : current))
               }
-              sayChanged('Saved', warning)
+              sayUnfinished('Saved', warning)
             },
             onError: failed('save')
           }
@@ -296,7 +296,7 @@ function CopyEditor({
   const [isNaming, setIsNaming] = useState(false)
   const isChanged = JSON.stringify(categories) !== JSON.stringify(start)
   const save = useSavePreset()
-  const sayChanged = useSayPresetChanged()
+  const sayUnfinished = useSayPresetUnfinished()
   const navigate = useNavigate()
   const submit = (name: string) => {
     const newName = name.trim()
@@ -317,7 +317,7 @@ function CopyEditor({
       },
       {
         onSuccess: (warning) => {
-          sayChanged(`Saved ${newName}`, warning)
+          sayUnfinished(`Saved ${newName}`, warning)
           // The new preset takes the built-in one's place, so Back goes to the list.
           void navigate(`/settings/units/${id}`, { replace: true, state: SAVED })
         },

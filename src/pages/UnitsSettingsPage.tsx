@@ -17,7 +17,7 @@ import {
   useUnitChoice,
   type Preset
 } from '@/data/unitPresets'
-import { UnitsWarning, useSayPresetChanged } from '@/data/UnitsWarning'
+import { UnitsWarning, useSayPresetUnfinished } from '@/data/UnitsWarning'
 import { Sample } from '@/pages/PreferencesPage'
 
 /**
@@ -71,14 +71,14 @@ function Import() {
   const input = useRef<HTMLInputElement>(null)
   const listQuery = useQuery(unitQueries.presets)
   const save = useSavePreset()
-  const sayChanged = useSayPresetChanged()
+  const sayUnfinished = useSayPresetUnfinished()
   const [replacing, setReplacing] = useState<{ id: string; preset: Preset }>()
   const store = (id: string, preset: Preset) =>
     save.mutate(
       { id, preset },
       {
         onSuccess: (warning) => {
-          sayChanged(`Imported ${preset.name ?? id}`, warning)
+          sayUnfinished(`Imported ${preset.name ?? id}`, warning)
         },
         onError: (error) => toast.error('Couldn’t import it', { description: error.message })
       }

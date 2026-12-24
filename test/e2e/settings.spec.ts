@@ -3,6 +3,8 @@ import { SERVER_URL } from '../ports'
 
 /** Says on every page that something waits for a restart. */
 const restartBar = (page: Page) => page.getByRole('status').filter({ hasText: /^Restart Signal K to finish/ })
+/** Leaves once what was changed is saved, which is the sign that it worked. */
+const saveButton = (page: Page) => page.getByRole('button', { name: 'Save' })
 
 test('saves the boat, and keeps what was left empty empty', async ({ page }) => {
   await page.goto('#/settings')
@@ -16,8 +18,11 @@ test('saves the boat, and keeps what was left empty empty', async ({ page }) => 
 
   await page.getByLabel('MMSI').fill('366123456')
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
-  await expect(page.getByText('Not saved yet')).toHaveCount(0)
+  await expect(saveButton(page)).toHaveCount(0)
+  // Nothing pops up to say so.
+  // Counted once, since a message leaves by itself before a retry would give up.
+  await page.waitForTimeout(500)
+  expect(await page.locator('[data-message]').count()).toBe(0)
   await page.reload()
   await expect(page.getByLabel('Name')).toHaveValue('Wren')
   await expect(page.getByLabel('Length overall (m)')).toHaveValue('11.6')
@@ -42,8 +47,7 @@ test('places a GPS antenna', async ({ page }) => {
   await page.getByRole('option', { name: 'Port' }).click()
   await page.getByLabel('From the centerline (m)').fill('0.4')
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
-  await expect(page.getByText('Not saved yet')).toHaveCount(0)
+  await expect(saveButton(page)).toHaveCount(0)
   const saved = await (await page.request.get('/signalk/v2/api/vessels/self/sensors/gnss')).json()
   expect(saved.sensors).toEqual([expect.objectContaining({ sensorId: 'gnss1', fromBow: 3.5, fromCenter: -0.4 })])
   expect(saved.sensors[0].$source).not.toBe('')
@@ -63,8 +67,7 @@ test('adds a user, changes them and removes them, but never the only admin', asy
   await page.getByRole('combobox', { name: 'Permission' }).click()
   await page.getByRole('option', { name: 'Read only' }).click()
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
-  await expect(page.getByText('Not saved yet')).toHaveCount(0)
+  await expect(saveButton(page)).toHaveCount(0)
   const users = await (await page.request.get('/skServer/security/users')).json()
   expect(users).toContainEqual(expect.objectContaining({ userId: 'deckhand', type: 'readonly' }))
 
@@ -118,7 +121,6 @@ test.describe('access requests', () => {
     await card.getByRole('combobox', { name: 'Permission' }).click()
     await page.getByRole('option', { name: 'Read and write' }).click()
     await card.getByRole('button', { name: 'Approve' }).click()
-    await expect(page.getByText('Approved Helm display')).toBeVisible()
     await expect(card).toHaveCount(0)
 
     await page.goto('#/settings')
@@ -148,9 +150,10 @@ test.describe('access requests', () => {
     await card.getByRole('combobox', { name: 'Expiration' }).click()
     await page.getByRole('option', { name: 'Expires after a week' }).click()
     await card.getByRole('button', { name: 'Approve' }).click()
-    await expect(page.getByText('Approved Bridge tablet')).toBeVisible()
-    await page.getByRole('group', { name: 'Unknown phone wants access' }).getByRole('button', { name: 'Deny' }).click()
-    await expect(page.getByText('Denied Unknown phone')).toBeVisible()
+    await expect(card).toHaveCount(0)
+    const phone = page.getByRole('group', { name: 'Unknown phone wants access' })
+    await phone.getByRole('button', { name: 'Deny' }).click()
+    await expect(phone).toHaveCount(0)
 
     await page.goto('#/settings/devices')
     await expect(page.getByRole('link', { name: /^Bridge tablet\s*Admin Â· Expires / })).toBeVisible()
@@ -169,7 +172,7 @@ test.describe('access requests', () => {
     // An account doesn't expire, so there is nothing to choose.
     await expect(card.getByRole('combobox')).toHaveCount(1)
     await card.getByRole('button', { name: 'Approve' }).click()
-    await expect(page.getByText(`Approved ${userId}`)).toBeVisible()
+    await expect(card).toHaveCount(0)
     await page.goto('#/settings/users')
     await expect(page.getByRole('link', { name: new RegExp(`^${userId}\\s*Read only`) })).toBeVisible()
     await visitor.dispose()
@@ -325,7 +328,7 @@ test('says that other sites wait for a restart, and other security settings donâ
   await page.goto('#/settings/security')
   await page.getByRole('switch', { name: 'Allow people to request accounts' }).click()
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
+  await expect(saveButton(page)).toHaveCount(0)
   await expect(restartBar(page)).toHaveCount(0)
 
   await page.getByLabel('Allowed websites').fill('https://example.com')
@@ -474,8 +477,7 @@ test('puts sources in order', async ({ page }) => {
   await group.getByRole('button', { name: 'Move gps2.GP up' }).click()
   await page.getByLabel('Delay (seconds)').fill('30')
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
-  await expect(page.getByText('Not saved yet')).toHaveCount(0)
+  await expect(saveButton(page)).toHaveCount(0)
   expect(sent).toEqual({
     groups: [{ id: 'gps1+gps2', sources: ['gps2.GP', 'gps1.GP'] }],
     overrides: {},
@@ -521,8 +523,7 @@ test('adds a connection, changes it, turns it off and removes it', async ({ page
 
   await page.getByLabel('Network port').fill('10199')
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
-  await expect(page.getByText('Not saved yet')).toHaveCount(0)
+  await expect(saveButton(page)).toHaveCount(0)
   expect(await read()).toMatchObject({ options: { port: 10199 } })
 
   await page.getByRole('button', { name: 'Back' }).click()
