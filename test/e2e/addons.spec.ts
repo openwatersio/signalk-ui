@@ -635,3 +635,19 @@ test('says which add-ons are no longer maintained, and searches inside a categor
   await row('UDP NMEA0183 Sender').click()
   await expect(page.getByText('This add-on is no longer maintained.')).toBeVisible()
 })
+
+test('goes up from a page a link opened, also after searching it', async ({ page }) => {
+  await page.goto('#/addons/add/all')
+  const search = page.getByLabel('Search all add-ons')
+  await search.fill('anchor')
+  await expect(page).toHaveURL(/q=anchor/)
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page.getByRole('heading', { name: 'Add an add-on', level: 1 })).toBeVisible()
+
+  // Opened from another page, it goes back there with its search.
+  await search.fill('tides')
+  await page.getByRole('link', { name: /tides/i }).first().click()
+  await expect(page).not.toHaveURL(/q=/)
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(search).toHaveValue('tides')
+})

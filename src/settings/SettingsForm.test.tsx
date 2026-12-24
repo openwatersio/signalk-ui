@@ -257,6 +257,102 @@ it('opens a closed group when something inside needs fixing', async () => {
   expect(await screen.findByLabelText(/G host/)).toBeTruthy()
 })
 
+it('opens the item of a list that needs fixing, however deep, each time it is saved', async () => {
+  const hosts: RJSFSchema = {
+    type: 'array',
+    title: 'Hosts',
+    items: {
+      type: 'object',
+      required: ['host'],
+      properties: { label: { type: 'string', title: 'Label' }, host: { type: 'string', title: 'Host' } }
+    }
+  }
+  const routes: RJSFSchema = {
+    properties: { routes: { type: 'array', title: 'Routes', items: { type: 'object', properties: { hosts } } } }
+  }
+  const values = { routes: [{ hosts: [{ label: 'Bow', host: 'x' }, { label: 'Stern' }] }] }
+  const { onSave, user } = show(routes, values, { isFirstTime: true })
+  const save = () => user.click(screen.getByRole('button', { name: 'Save and turn on' }))
+  expect(screen.queryByRole('button', { name: 'Stern' })).toBeNull()
+  await save()
+  expect(document.activeElement).toBe(screen.getByLabelText(/^Host/))
+  expect(screen.getByRole('button', { name: 'Stern', expanded: true })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Bow', expanded: false })).toBeTruthy()
+
+  // Closed again without fixing it.
+  await user.click(screen.getByRole('button', { name: 'Stern' }))
+  expect(screen.queryByLabelText(/^Host/)).toBeNull()
+  await save()
+  expect(document.activeElement).toBe(screen.getByLabelText(/^Host/))
+  await user.keyboard('y')
+  await save()
+  expect(onSave).toHaveBeenCalledOnce()
+})
+
+const nested = (label: string, host?: string) => ({ label, inner: host ? { host } : {} })
+const nestedSchema = {
+  properties: {
+    note: { type: 'string', title: 'Note' },
+    hosts: {
+      type: 'array',
+      title: 'Hosts',
+      items: {
+        type: 'object',
+        properties: {
+          label: { type: 'string', title: 'Label' },
+          inner: {
+            type: 'object',
+            title: 'Inner',
+            required: ['host'],
+            properties: { host: { type: 'string', title: 'Host' } }
+          }
+        }
+      }
+    }
+  }
+} as RJSFSchema
+
+it('opens nothing else when an item is removed after a mistake', async () => {
+  const hosts = [nested('Bow'), nested('Stern', 'x'), nested('Mast', 'y')]
+  const { user } = show(nestedSchema, { hosts }, { isFirstTime: true })
+  await user.click(screen.getByRole('button', { name: 'Stern' }))
+  await user.click(screen.getByRole('button', { name: 'Save and turn on' }))
+  await user.click(screen.getByRole('button', { name: 'Remove Bow' }))
+  expect(screen.getByRole('button', { name: 'Inner', expanded: false })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Mast', expanded: false })).toBeTruthy()
+})
+
+it('keeps showing where a mistake is while something else is edited', async () => {
+  const { user } = show(nestedSchema, { hosts: [nested('Bow')] }, { isFirstTime: true })
+  await user.click(screen.getByRole('button', { name: 'Save and turn on' }))
+  await user.type(screen.getByLabelText('Note'), 'x')
+  await user.click(screen.getByRole('button', { name: 'Bow' }))
+  await user.click(screen.getByRole('button', { name: 'Bow' }))
+  expect(screen.getByLabelText(/^Host/)).toBeTruthy()
+})
+
+it('opens nothing that is right again after canceling', async () => {
+  const { user } = show(nestedSchema, { hosts: [nested('Bow', 'x'), nested('Stern', 'y')] })
+  await user.click(screen.getByRole('button', { name: 'Bow' }))
+  await user.click(screen.getByRole('button', { name: 'Remove Bow' }))
+  await user.click(screen.getByRole('button', { name: 'Stern' }))
+  await user.click(screen.getByRole('button', { name: 'Inner' }))
+  await user.clear(screen.getByLabelText(/^Host/))
+  await user.click(save())
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.getByRole('button', { name: 'Bow', expanded: false })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Stern', expanded: false })).toBeTruthy()
+})
+
+it('says what is wrong with a list whose name has a quote in it', async () => {
+  const list = { type: 'array', title: 'Odd', minItems: 1, items: { type: 'string' } }
+  const { onSave, user } = show({ properties: { 'a"b': list } } as RJSFSchema, {}, { isFirstTime: true })
+  await user.click(screen.getByRole('button', { name: /^Remove/ }))
+  await user.click(screen.getByRole('button', { name: 'Save and turn on' }))
+  expect(screen.getByRole('alert').textContent).toMatch(/fewer than 1/)
+  expect(onSave).not.toHaveBeenCalled()
+})
+
 it('opens the closed group that holds the setting in the address', () => {
   Element.prototype.scrollIntoView = vi.fn()
   const group: RJSFSchema = { type: 'object', properties: { host: { type: 'string', title: 'Host' } } }

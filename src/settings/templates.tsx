@@ -1,4 +1,4 @@
-import { createContext, use, useState, type ReactNode } from 'react'
+import { createContext, use, useState, type ReactElement, type ReactNode } from 'react'
 import {
   getInputProps,
   getUiOptions,
@@ -92,11 +92,8 @@ function ObjectFieldTemplate(props: ObjectFieldTemplateProps) {
       title={titleOf(p.name, p.schema, p.uiSchema)}
       description={description(p)}
       summary={summaryOf(value[p.name])}
-      forceOpen={
-        hasErrors(errorSchema?.[p.name]) ||
-        (isTop && !!find && shown.length <= 3) ||
-        !!sought?.startsWith(`${fieldPathId.$id}_${p.name}_`)
-      }
+      isWrong={hasErrors(errorSchema?.[p.name])}
+      forceOpen={(isTop && !!find && shown.length <= 3) || !!sought?.startsWith(`${fieldPathId.$id}_${p.name}_`)}
     >
       {p.content}
     </Disclosure>
@@ -245,9 +242,8 @@ function WrapIfAdditional({
   )
 }
 
-const ListContext = createContext<{ values: unknown[]; errors: unknown; justAdded: boolean }>({
+const ListContext = createContext<{ values: unknown[]; justAdded: boolean }>({
   values: [],
-  errors: undefined,
   justAdded: false
 })
 
@@ -261,12 +257,11 @@ function ArrayFieldTemplate({
   disabled,
   readonly,
   formData,
-  errorSchema,
   fieldPathId
 }: ArrayFieldTemplateProps) {
   const [justAdded, setJustAdded] = useState(false)
   const content = (
-    <ListContext value={{ values: (formData as unknown[] | undefined) ?? [], errors: errorSchema, justAdded }}>
+    <ListContext value={{ values: (formData as unknown[] | undefined) ?? [], justAdded }}>
       {items}
       {canAdd && (
         <AddButton
@@ -291,7 +286,9 @@ function ArrayFieldItemTemplate({
   buttonsProps: b,
   hasToolbar
 }: ArrayFieldItemTemplateProps) {
-  const { values, errors, justAdded } = use(ListContext)
+  const { values, justAdded } = use(ListContext)
+  // RJSF gives an item's errors only to the field inside it, not to this or to the list.
+  const errors = (children as ReactElement<{ errorSchema?: unknown }>).props.errorSchema
   const isOff = b.disabled || b.readonly
   const name = itemName(values[index], index, schema, uiSchema)
   const buttons = hasToolbar && (
@@ -346,7 +343,7 @@ function ArrayFieldItemTemplate({
       title={name}
       summary={summaryOf(values[index])}
       defaultOpen={justAdded && index === values.length - 1}
-      forceOpen={hasErrors((errors as Record<number, unknown> | undefined)?.[index])}
+      isWrong={hasErrors(errors)}
     >
       {children}
       <div className="flex justify-end border-t px-2 py-1">{buttons}</div>
