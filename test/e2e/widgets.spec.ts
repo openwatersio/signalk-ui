@@ -89,7 +89,8 @@ const pick = async (page: Page, tile: Locator, action: string) => {
     .getByRole('menuitem', { name: action })
     .click()
   // A person can't touch the next thing before the menu has gone.
-  await expect(page.getByRole('menu')).toHaveCount(0)
+  // A sheet hides the closing menu from `getByRole`, so this looks for the element.
+  await expect(page.locator('[role=menu]')).toHaveCount(0)
 }
 
 /** What is on Home, in the order it shows: the known apps by name, and widgets. */
@@ -183,6 +184,8 @@ test('changes a widget’s settings and size', async ({ page }) => {
   await expect(tile.locator('svg text')).toHaveText(['0', '12'])
 
   await pick(page, tile, 'Settings')
+  // The menu that opened it doesn't take the focus back to the tile behind.
+  await expect(settings(page).getByRole('button', { name: 'Cancel' })).toBeFocused()
   await expect(settings(page).getByRole('textbox', { name: 'Custom name' })).toHaveValue('Boat speed')
   await expect(settings(page).getByRole('textbox', { name: 'Range from' })).toHaveValue('0')
   await expect(settings(page).getByRole('textbox', { name: 'Range to' })).toHaveValue('12')
@@ -207,6 +210,8 @@ test('changes a widget’s settings and size', async ({ page }) => {
 
   const large = (await tile.boundingBox())!
   await pick(page, tile, 'Small')
+  // One that opens nothing does.
+  await expect(tile.getByRole('button', { name: /^Arrange / })).toBeFocused()
   await expect.poll(async () => (await tile.boundingBox())!.width).toBeLessThan(large.width * 0.75)
   expect((await tile.boundingBox())!.height).toBeLessThan(large.height * 0.75)
   await doneAndReload(page)
@@ -394,10 +399,8 @@ test('shows an angle with its sign when someone turns port and starboard off', a
   await page.goto('./')
   const gauge = tileOf(page, 'gauge')
   await expect(gauge.getByRole('link')).toHaveAccessibleName(/: 10° port$/)
-  await page.getByRole('button', { name: /^More/ }).click()
-  await page.getByRole('menuitem', { name: 'Edit Home' }).click()
-  await page.locator('[data-widget=gauge]').click()
-  await page.getByRole('menuitem', { name: 'Settings' }).click()
+  await edit(page)
+  await pick(page, gauge, 'Settings')
   await page.getByRole('button', { name: 'Advanced' }).click()
   await page.getByLabel('Port and starboard').click()
   await page.getByRole('option', { name: 'Off' }).click()

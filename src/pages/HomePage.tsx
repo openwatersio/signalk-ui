@@ -774,7 +774,15 @@ function GridTile({
         )}
       </div>
       <DropdownMenu open={isEditing && isOpen} onOpenChange={setIsOpen}>
-        <DropdownMenuContent align="center" anchor={link} finalFocus={link} aria-label={`Arrange ${name}`}>
+        <DropdownMenuContent
+          align="center"
+          anchor={link}
+          // Settings opens a sheet, which has the focus before the menu has finished closing. Whatever took it keeps it.
+          finalFocus={() =>
+            document.activeElement?.matches('body, [role=menu], [role=menu] *') === false ? false : link.current
+          }
+          aria-label={`Arrange ${name}`}
+        >
           {widget && (
             <DropdownMenuItem disabled={!onSettings} onClick={() => onSettings?.(widget)}>
               <Settings2 /> Settings

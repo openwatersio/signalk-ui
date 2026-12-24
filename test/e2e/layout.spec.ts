@@ -121,14 +121,17 @@ test('a preset’s units fit their rows, whatever the width', async ({ page }) =
 
 test('the first thing on a page starts at the same height, with or without a heading of its own', async ({ page }) => {
   const gaps: Record<string, number> = {}
-  for (const name of ['users', 'units', 'backups'] as const) {
-    await page.goto(PAGES[name])
-    const title = page.getByRole('heading', { level: 1 })
+  for (const name of ['Users', 'Units', 'Backups']) {
+    await page.goto(`#/settings/${name.toLowerCase()}`)
+    const title = page.getByRole('heading', { level: 1, name, exact: true })
+    await expect(title).toBeVisible()
     // What follows the title's row: a card, or a section whose heading or card comes first.
     const next = title.locator('xpath=../following-sibling::*[1]')
     await expect(next).toBeVisible()
-    const [above, below] = [await title.locator('xpath=..').boundingBox(), await next.boundingBox()]
-    gaps[name] = Math.round(below!.y - (above!.y + above!.height))
+    await expect(page.getByRole('main').getByRole('status', { name: 'Loading' })).toHaveCount(0)
+    gaps[name] = await next.evaluate((below) =>
+      Math.round(below.getBoundingClientRect().y - below.previousElementSibling!.getBoundingClientRect().bottom)
+    )
   }
-  expect(gaps).toEqual({ users: 0, units: 0, backups: 0 })
+  expect(gaps).toEqual({ Users: 0, Units: 0, Backups: 0 })
 })
