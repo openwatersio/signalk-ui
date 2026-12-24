@@ -118,6 +118,38 @@ test('turns pages by tab, key and swipe, and the address follows', async ({ page
   await expect(tile(page, 'Freeboard-SK')).toBeVisible()
 })
 
+test('a key or swipe right as a page appears turns from that page', async ({ page }) => {
+  await seed(TWO)
+  await page.goto('./')
+  for (const by of ['key', 'swipe']) {
+    await expect(tile(page, 'Freeboard-SK')).toBeVisible()
+    await page.evaluate(
+      (by) =>
+        new Promise<void>((resolve) => {
+          const main = document.querySelector('main')!
+          const send = (event: Event) => main.firstElementChild!.dispatchEvent(event)
+          const press = (key: string) => send(new KeyboardEvent('keydown', { key, bubbles: true }))
+          const touch = (clientX: number) =>
+            new Touch({ identifier: 1, target: main.firstElementChild!, clientX, clientY: 300 })
+          // Runs as soon as the page is in the document, before it is painted.
+          new MutationObserver((_, observer) => {
+            if (main.querySelector('h1')?.textContent !== 'Sailing') return
+            observer.disconnect()
+            if (by === 'key') press('ArrowLeft')
+            else {
+              send(new TouchEvent('touchstart', { bubbles: true, touches: [touch(400)] }))
+              send(new TouchEvent('touchend', { bubbles: true, changedTouches: [touch(700)] }))
+            }
+            resolve()
+          }).observe(main, { childList: true, subtree: true, characterData: true })
+          press('ArrowRight')
+        }),
+      by
+    )
+    await expect(tile(page, 'Freeboard-SK')).toBeVisible()
+  }
+})
+
 test('a swipe turns nothing while editing', async ({ page }) => {
   await seed(TWO)
   await page.goto('./')
