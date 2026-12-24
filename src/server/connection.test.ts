@@ -143,6 +143,58 @@ it('keeps what came while the tree was being read, which can be older', async ()
   expect(speedOf(OTHER)).toBe(4)
 })
 
+it('says data is current only once all of it has been read since it was last followed', () => {
+  const feed = connection.feed(OTHER)
+  const { live } = feed
+  const tree = () => ({ navigation: { speedOverGround: { value: 9, $source: 'ais.AI' } } })
+  const first = tree()
+  const done = read(live)
+  socket.receive(speed(OTHER, 9))
+  vi.advanceTimersByTime(600)
+  expect(live.isCurrent).toBe(false)
+  feed.load(first)
+  expect(live.isCurrent).toBe(true)
+  // Read again later, it holds what the server may have let go of, and no answer says so.
+  done()
+  expect(live.isCurrent).toBe(false)
+  read(live)
+  feed.load(first)
+  vi.advanceTimersByTime(60_000)
+  expect(speedOf(OTHER)).toBe(9)
+  expect(live.isCurrent).toBe(false)
+  feed.load({})
+  expect(speedOf(OTHER)).toBeUndefined()
+  expect(live.isCurrent).toBe(true)
+  socket.onclose!()
+  expect(live.isCurrent).toBe(false)
+  // One that arrives with no changes behind it.
+  feed.load(tree())
+  expect(live.isCurrent).toBe(false)
+})
+
+it('says the list of vessels is current once the server has had time to answer', () => {
+  read(connection.vessels)
+  socket.receive({ context: OTHER, updates: [{ values: [{ path: 'name', value: 'x' }] }] })
+  vi.advanceTimersByTime(400)
+  expect(connection.vessels.isCurrent).toBe(false)
+  vi.advanceTimersByTime(200)
+  expect(connection.vessels.data).toHaveLength(1)
+  expect(connection.vessels.isCurrent).toBe(true)
+})
+
+it('keeps a vessel nobody is reading current while something else is read', () => {
+  read(connection.feed(SELF).live)
+  const feed = connection.feed(OTHER)
+  const done = read(feed.live)
+  feed.load({ navigation: { speedOverGround: { value: 1, $source: 'ais.AI' } } })
+  done()
+  socket.receive(speed(OTHER, 9))
+  vi.advanceTimersByTime(600)
+  read(feed.live)
+  expect(speedOf(OTHER)).toBe(9)
+  expect(feed.live.isCurrent).toBe(true)
+})
+
 it('has the notifications the boat already had once the server answers what came after them', () => {
   const raise = (path: string) =>
     socket.receive({ context: OWN, updates: [{ values: [{ path, value: { state: 'alarm', message: path } }] }] })

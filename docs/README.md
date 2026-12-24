@@ -26,6 +26,7 @@ What the UI is for, with pictures, is in the [README](../README.md).
 
 - [Add-ons](features/add-ons.md): how people find one among hundreds
 - [Colors](features/colors.md): how the UI chooses between light, dark and night
+- [Data](features/data.md): what is live, and what pausing holds still
 - [Notifications](features/notifications.md): one place for everything on the boat that needs the crew's attention
 
 ## Specs
