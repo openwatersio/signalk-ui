@@ -440,6 +440,12 @@ test('backs up and restores', async ({ page }) => {
   await page.getByRole('button', { name: 'Restore' }).click()
   await expect(page.getByText('Restored. Restart Signal K to use it.')).toBeVisible()
   await expect(restartBar(page)).toContainText('Restored backup')
+  // The server tells every page about the restore until it restarts, and later tests use the same one.
+  await restartBar(page).getByRole('button', { name: 'Restart' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Restart' }).click()
+  await expect(page.getByText('Restarting Signal K…')).toBeVisible()
+  await expect(page.getByText('Restarting Signal K…')).toBeHidden({ timeout: 60_000 })
+  await expect(restartBar(page)).toHaveCount(0)
 })
 
 test('puts sources in order', async ({ page }) => {
