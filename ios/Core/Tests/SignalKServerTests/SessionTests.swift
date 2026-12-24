@@ -1,5 +1,6 @@
 #if canImport(Darwin)
 import Foundation
+import Network
 import SignalKCore
 import Synchronization
 import Testing
@@ -174,6 +175,79 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         await until("hears it end") { !session.notifications.contains { $0.path == path } }
         socket.cancel()
         session.stop()
+    }
+
+    @Test(.timeLimit(.minutes(1))) func hearsTheBoatAnswer() async throws {
+        let link = try await admin()
+        let socket = try link.stream()
+        socket.resume()
+        // The answer comes behind whatever the server sent before it.
+        let reading = Task { while true { _ = try await socket.next() } }
+        defer { reading.cancel() }
+        #expect(await socket.answers())
+        #expect(await socket.answers())
+        socket.cancel()
+    }
+
+    /// A connection can stay open long after nothing comes through it.
+    @Test func comesBackAfterTheBoatStopsAnswering() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        let session = Session(SavedServer(name: "Boat", arrival: try await reach([way.address])), secrets: Pocket())
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        try await session.signIn(name: "admin", password: "admin")
+        await until("connects") { session.state == .open }
+        way.isOpen = false
+        await until("notices", within: 20) { session.state == .lost }
+        way.isOpen = true
+        await until("connects again", within: 20) { session.state == .open }
+        session.stop()
+    }
+}
+
+/// A way to a server. When it closes, its connections stay open and nothing comes through them again. New ones work once it
+/// opens.
+private final class Way: @unchecked Sendable {
+    private let listener: NWListener
+    private let server: NWEndpoint
+    private let queue = DispatchQueue(label: "way")
+    private var lets = true
+    var address: String { "http://localhost:\(listener.port!.rawValue)" }
+    var isOpen: Bool {
+        get { queue.sync { lets } }
+        set { queue.sync { lets = newValue } }
+    }
+
+    init(to server: String) async throws {
+        let url = try #require(URL(string: server))
+        self.server = .hostPort(host: .init(try #require(url.host())), port: .init(rawValue: UInt16(try #require(url.port)))!)
+        let listener = try NWListener(using: .tcp)
+        self.listener = listener
+        listener.newConnectionHandler = { [unowned self] near in
+            let far = NWConnection(to: self.server, using: .tcp)
+            for connection in [near, far] { connection.start(queue: queue) }
+            pass(from: near, to: far)
+            pass(from: far, to: near)
+        }
+        let states = AsyncStream<NWListener.State> { states in listener.stateUpdateHandler = { states.yield($0) } }
+        listener.start(queue: queue)
+        for await state in states {
+            switch state {
+            case .ready: return
+            case .failed(let error), .waiting(let error): throw error
+            default: continue
+            }
+        }
+    }
+
+    deinit { listener.cancel() }
+
+    private func pass(from: NWConnection, to: NWConnection) {
+        from.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, isDone, error in
+            guard let self, lets else { return }
+            if let data { to.send(content: data, completion: .idempotent) }
+            if isDone || error != nil { to.cancel() } else { pass(from: from, to: to) }
+        }
     }
 }
 #endif
