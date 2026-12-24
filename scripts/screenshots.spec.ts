@@ -257,7 +257,7 @@ test('Notifications: a toast', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 640 })
   await open(page, 'dark', './')
   await expect(fuel(page)).toBeVisible()
-  // What is already there when a page opens gets no toast, and that list loads behind the page.
+  // The list of what is already there loads behind the page.
   await page.waitForTimeout(1500)
   try {
     await anchor('alarm')
