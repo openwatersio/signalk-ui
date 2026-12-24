@@ -42,6 +42,8 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
     val raised = CopyOnWriteArrayList<String>()
     /** It says when it has sent all of them. */
     @Volatile var saysWhenDone = true
+    /** Says so now, once a connection has asked. */
+    @Volatile var sayDone: (() -> Unit)? = null
     /** What the boat's clock says when a connection opens. */
     @Volatile var time: String? = null
     /** What asked for the display units someone stored for a value, apart from the preferences. */
@@ -77,7 +79,8 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
                         sent += text
                         val id = Json.parseToJsonElement(text)["requestId"].string ?: return
                         for (message in raised) webSocket.send(message)
-                        if (saysWhenDone) webSocket.send("""{"requestId":"$id","state":"COMPLETED","statusCode":200}""")
+                        sayDone = { webSocket.send("""{"requestId":"$id","state":"COMPLETED","statusCode":404}""") }
+                        if (saysWhenDone) sayDone!!()
                     }
                 }).build()
             "/skServer/loginStatus" -> json(

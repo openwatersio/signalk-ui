@@ -3,34 +3,46 @@ package io.openwaters.signalk.alerts
 import io.openwaters.signalk.core.UrgentLevel
 
 /**
- * Which alert has the sound. Android plays one at a time, so while one sounds until someone answers, the others come up
- * silently. Otherwise each would cut it off, and a steady run of them could keep it quiet.
+ * Whose turn it is to sound. Android plays one alert at a time, so any other ends the one that should go on until someone
+ * answers, which then has to be posted again. Until it has been, others come up silently, or a steady run of them could keep
+ * it quiet for good.
  */
 class Sounding {
-    private data class One(val priority: UrgentLevel, val insists: Boolean)
+    /** Those that go on until someone answers, oldest first. */
+    private val insisting = linkedMapOf<String, UrgentLevel>()
+    /** Those that came up silently since the sound was last given back. */
+    private val quiet = linkedMapOf<String, UrgentLevel>()
 
-    /** Those that still have a sound to make, oldest first. */
-    private val waiting = linkedMapOf<String, One>()
+    /** The sound has to be given back soon, by posting what [giveBack] says. */
+    var isOwed = false
+        private set
 
-    /** Notes one that wants to make a sound, and says whether it may now. */
+    /** One wants to sound. Says whether it may, and if not, it is made up for later. */
     fun wants(tag: String, priority: UrgentLevel, insists: Boolean): Boolean {
-        waiting.remove(tag)
-        val mayNow = insists || waiting.values.none { it.insists }
-        if (insists || !mayNow) waiting[tag] = One(priority, insists)
-        return mayNow
+        val most = insisting.filterKeys { it != tag }.values.maxOrNull()
+        val may = !isOwed || most == null || priority > most
+        if (insists) insisting[tag] = priority
+        if (may) quiet.remove(tag) else if (!insists) quiet[tag] = priority
+        if (insisting.isNotEmpty()) isOwed = true
+        return may
     }
 
-    fun isWaiting(tag: String) = tag in waiting
+    /** It ended, or someone stopped it. */
+    fun ended(tag: String) {
+        quiet.remove(tag)
+        if (insisting.remove(tag) != null) isOwed = true
+    }
 
-    /** One that ended, or that someone stopped. Says whether it had the sound, which is then free for another. */
-    fun ended(tag: String) = waiting.remove(tag)?.insists == true
+    /** Something else made a sound. */
+    fun interrupted() {
+        if (insisting.isNotEmpty()) isOwed = true
+    }
 
-    /** The one to sound next: the newest of the most urgent. One that doesn't insist gets its sound once. */
-    fun next(): String? {
-        val insists = waiting.values.any { it.insists }
-        val tag = waiting.entries.filter { it.value.insists == insists }.sortedBy { it.value.priority }.lastOrNull()?.key ?: return null
-        // The sound of the most urgent speaks for the rest.
-        if (!insists) waiting.clear()
-        return tag
+    /** The one to post now: the newest of the most urgent that insist, or else of those that came up silently. */
+    fun giveBack(): String? {
+        isOwed = false
+        val next = insisting.ifEmpty { quiet }.entries.sortedBy { it.value }.lastOrNull()?.key
+        quiet.clear()
+        return next
     }
 }

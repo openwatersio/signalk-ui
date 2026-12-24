@@ -491,12 +491,14 @@ class ServersTest {
         until { boat.socket != null }
         boat.say("notifications.navigation.anchor", """{"state":"alarm","message":"Anchor dragging","method":["sound"]}""")
         assertEquals("Anchor dragging", session.until { it.notifications.ordered.isNotEmpty() }.notifications.mostUrgent?.title)
+        boat.saysWhenDone = false
+        boat.sayDone = null
         boat.socket!!.close(1000, null)
-        session.until { it.connection == Connection.LOST }
-        session.until { it.connection == Connection.OPEN }
-        // It may still be coming, so it stays until the server has had time to send it.
+        until { boat.sayDone != null }
+        // It may still be coming, so it stays until the server says it has sent them all.
         assertEquals(1, session.state.value.notifications.ordered.size)
-        session.until { it.notifications.ordered.isEmpty() }
+        boat.sayDone!!()
+        withTimeout(5.seconds) { session.state.first { it.notifications.ordered.isEmpty() } }
     }
 
     @Test fun climbsByTheBoatsClock() = runBlocking<Unit> {
@@ -615,14 +617,17 @@ class ServersTest {
         assertFalse("It went away", 0 in counts)
     }
 
-    @Test fun losesWhatEndedWhileAwayAsSoonAsTheBoatHasSaidThemAll() = runBlocking<Unit> {
+    @Test fun knowsWhichItHasHeardAgain() = runBlocking<Unit> {
         val boat = boat(isLocked = false)
+        boat.saysWhenDone = false
         val session = add(boat.url)
         until { boat.socket != null }
-        boat.say("notifications.navigation.anchor", """{"state":"alarm","message":"Anchor dragging","method":["sound"]}""")
-        session.until { it.notifications.ordered.size == 1 }
-        boat.socket!!.close(1000, null)
-        session.until { it.notifications.ordered.isEmpty() }
+        boat.say("notifications.tanks.fuel", """{"state":"emergency","message":"","method":["sound"]}""")
+        val state = session.until { it.heardAgain.isNotEmpty() }
+        assertTrue(state.isCatchingUp)
+        assertEquals(state.notifications.ordered.map { it.key }.toSet(), state.heardAgain)
+        boat.sayDone!!()
+        assertTrue(session.until { !it.isCatchingUp }.heardAgain.isEmpty())
     }
 
     @Test fun keepsOneClosedUntilItIsRaisedAgain() = runBlocking<Unit> {

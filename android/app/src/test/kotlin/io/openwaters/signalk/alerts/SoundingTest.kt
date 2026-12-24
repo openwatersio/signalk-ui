@@ -12,43 +12,63 @@ class SoundingTest {
     private fun emergency(tag: String) = sounding.wants(tag, UrgentLevel.EMERGENCY, insists = true)
     private fun warning(tag: String) = sounding.wants(tag, UrgentLevel.WARN, insists = false)
 
-    @Test fun nothingLesserTakesTheSoundFromAnEmergency() {
+    @Test fun aRunOfOthersCannotKeepAnEmergencyQuiet() {
         assertTrue(emergency("fire"))
-        repeat(5) { assertFalse(warning("bilge $it")) }
-        assertEquals("fire", sounding.next())
-        assertEquals("fire", sounding.next())
-    }
-
-    @Test fun eachSoundsWhenNothingInsists() {
+        assertEquals("fire", sounding.giveBack())
         assertTrue(warning("bilge"))
-        assertTrue(warning("depth"))
-        assertNull(sounding.next())
+        repeat(5) { assertFalse(warning("depth $it")) }
+        assertEquals("fire", sounding.giveBack())
     }
 
-    @Test fun theMostUrgentThatWasKeptQuietSoundsOnceAfterward() {
+    /** Opening the shade ends an emergency's sound without a word to the app, so it can't hold back others for long. */
+    @Test fun othersSoundOnceTheEmergencyHadItsTurn() {
         emergency("fire")
-        sounding.wants("anchor", UrgentLevel.ALARM, insists = false)
-        warning("bilge")
-        assertTrue(sounding.ended("fire"))
-        assertEquals("anchor", sounding.next())
-        assertNull(sounding.next())
+        sounding.giveBack()
+        assertTrue(warning("bilge"))
+        assertTrue(sounding.isOwed)
+    }
+
+    @Test fun anAlarmNobodyAnsweredWaitsForAnEmergency() {
+        emergency("fire")
+        assertFalse(sounding.wants("anchor", UrgentLevel.ALARM, insists = true))
+        assertEquals("fire", sounding.giveBack())
+        sounding.ended("fire")
+        assertEquals("anchor", sounding.giveBack())
+    }
+
+    @Test fun anEmergencyWaitsForNothingLesser() {
+        sounding.wants("anchor", UrgentLevel.ALARM, insists = true)
+        assertTrue(emergency("fire"))
+        assertEquals("fire", sounding.giveBack())
+    }
+
+    @Test fun oneThatCameUpSilentlySoundsWhenNothingInsistsAnymore() {
+        emergency("fire")
+        assertFalse(sounding.wants("anchor", UrgentLevel.ALARM, insists = false))
+        assertFalse(warning("bilge"))
+        sounding.ended("fire")
+        assertEquals("anchor", sounding.giveBack())
+        assertNull(sounding.giveBack())
     }
 
     @Test fun oneThatEndedMakesNoSound() {
         emergency("fire")
         warning("bilge")
-        assertFalse(sounding.ended("bilge"))
+        sounding.ended("bilge")
         sounding.ended("fire")
-        assertNull(sounding.next())
+        assertNull(sounding.giveBack())
     }
 
-    @Test fun theNewestOfTheMostUrgentHasTheSound() {
-        sounding.wants("anchor", UrgentLevel.ALARM, insists = true)
+    @Test fun newWordsDoNotMakeAnOlderOneTheNewest() {
         emergency("fire")
         emergency("flood")
-        sounding.wants("engine", UrgentLevel.ALARM, insists = true)
-        assertEquals("flood", sounding.next())
-        sounding.ended("flood")
-        assertEquals("fire", sounding.next())
+        emergency("fire")
+        assertEquals("flood", sounding.giveBack())
+    }
+
+    @Test fun eachSoundsWhenNothingInsists() {
+        assertTrue(warning("bilge"))
+        assertTrue(warning("depth"))
+        assertFalse(sounding.isOwed)
     }
 }

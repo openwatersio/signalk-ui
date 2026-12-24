@@ -93,6 +93,8 @@ data class SessionState(
     val learning: Set<String> = emptySet(),
     /** It is about to say again what it raises, and some of what it raised before may have been answered since. */
     val isCatchingUp: Boolean = false,
+    /** The keys of those it has said again so far, while it is. */
+    val heardAgain: Set<String> = emptySet(),
 ) {
     fun titleOf(notification: BoatNotification) = notification.title(about[notification.subject])
     fun subjectNameOf(notification: BoatNotification) = notification.subjectName(about[notification.subject])
@@ -275,9 +277,9 @@ class Session(
             heard = heard.startOver()
             hasHeardAll = false
             try {
-                _state.update { it.copy(connection = Connection.OPEN, climbs = climbed(it, cameBack = true), isCatchingUp = true) }
+                _state.update { it.copy(connection = Connection.OPEN, climbs = climbed(it, cameBack = true), isCatchingUp = true, heardAgain = emptySet()) }
                 subscribe(stream, NOTIFICATIONS)
-                // The server answers in order, so its answer to this comes after the last one it had. It changes nothing there.
+                // The answer to this comes after the last one it had, unless there are very many. It changes nothing there.
                 stream.send(JsonObject(mapOf("requestId" to JsonPrimitive(ALL_HEARD), "query" to JsonPrimitive(true))))
                 launch {
                     // For a server that never says they have all come.
@@ -304,7 +306,7 @@ class Session(
     private fun hearAll() {
         if (hasHeardAll) return
         hasHeardAll = true
-        _state.update { it.copy(notifications = heard, isCatchingUp = false) }
+        _state.update { it.copy(notifications = heard, isCatchingUp = false, heardAgain = emptySet()) }
     }
 
     private fun receive(message: JsonElement) {
@@ -326,6 +328,7 @@ class Session(
                 // Until they have all come, one from before the connection was lost may only be late.
                 notifications = if (hasHeardAll) heard else state.notifications.apply(delta),
                 climbs = if (heard === before) state.climbs else climbed(state),
+                heardAgain = if (hasHeardAll) emptySet() else heard.ordered.mapTo(mutableSetOf()) { it.key },
                 about = delta.updates.flatMap { update -> update.meta.map { (path, fields) -> Triple(path, fields, update.source) } }
                     .fold(state.about) { about, (path, fields, source) -> about[path]?.let { about + (path to it.updated(fields, source)) } ?: about },
                 // Along with the notifications, so nobody shows one before its words are known.

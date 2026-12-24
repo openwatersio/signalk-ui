@@ -284,7 +284,7 @@ public final class Session: Identifiable {
         state = .open
         lostAt = nil
         send(subscribing: ["notifications.*"])
-        // The server answers in order, so its answer to this comes after the last one it had. It changes nothing there.
+        // The answer to this comes after the last one it had, unless there are very many. It changes nothing there.
         send(.object(["requestId": .string(Self.allNotified), "query": .bool(true)]))
         follow()
         let asking = Task {

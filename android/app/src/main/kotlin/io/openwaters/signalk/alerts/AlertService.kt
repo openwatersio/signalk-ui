@@ -135,7 +135,7 @@ class AlertService : Service() {
         for ((tag, notification) in wanted) {
             if (notification.waitsForWords && notification.subject in state.learning) continue
             // It may have been answered while the boat was out of reach, so it gets no louder until it's heard again.
-            if (state.isCatchingUp && tag in shown) continue
+            if (state.isCatchingUp && notification.key !in state.heardAgain && tag in shown) continue
             if (last[tag]?.let(notification::isAnother) == true) end(tag)
             last[tag] = notification
             val name = session.saved.value.name.takeIf { servers.all.value.count { !it.saved.value.isDemo } > 1 }
@@ -188,8 +188,8 @@ class AlertService : Service() {
         said[tag] = "$title\n$text"
         val insists = level == AlertLevel.REACHING_OUT
         // New words alone make no sound, and a test is always heard.
-        val isOld = before == now && !insists && !sounding.isWaiting(tag)
-        val maySound = !now.isSilent && (isOld || session == null || sounding.wants(tag, now.priority, insists))
+        val isNews = session != null && (insists || before != now) && !now.isSilent
+        val maySound = !now.isSilent && (!isNews || sounding.wants(tag, now.priority, insists))
         val open = PendingIntent.getActivity(
             this, tag.hashCode(), MainActivity.notificationsOf(this, session?.id.orEmpty()),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -207,31 +207,31 @@ class AlertService : Service() {
                 else setDeleteIntent(PendingIntent.getService(this@AlertService, tag.hashCode(), stopping(this@AlertService, tag, now.priority, wentUp), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             }
             .apply { if (insists) setFullScreenIntent(AlarmActivity.over(this@AlertService, tag, now.priority, wentUp, session, title, text, icon), true) }
-        val notification = builder.build()
-        // Android repeats the sound until someone touches it.
-        if (insists) notification.flags = notification.flags or Notification.FLAG_INSISTENT
+        val notification = insistently(builder.build(), insists)
         manager.notify(tag, ID, notification)
-        if (insists) loud[tag] = notification else if (!now.isSilent && !maySound) loud[tag] = builder.setSilent(false).setOnlyAlertOnce(false).build()
-        // Android can have muted it, for coming too soon after another. A test takes the sound from one that should go on.
-        if (insists || session == null) soundAgain()
+        if (insists || !maySound) loud[tag] = if (maySound) notification else insistently(builder.setSilent(false).setOnlyAlertOnce(false).build(), insists)
+        if (session == null) sounding.interrupted()
+        // Android can have muted this one too, for coming too soon after another.
+        if (maySound && sounding.isOwed) giveSoundBack()
     }
 
     private fun takeDown(tag: String) {
         manager.cancel(tag, ID)
         said.remove(tag)
         loud.remove(tag)
-        if (sounding.ended(tag)) soundAgain()
+        sounding.ended(tag)
+        if (sounding.isOwed) giveSoundBack()
     }
 
-    /**
-     * Gives the sound to the one that should have it: one that goes on until someone answers, or else the most urgent of those
-     * that came up silently meanwhile.
-     */
-    private fun soundAgain() {
+    /** Android repeats the sound until someone touches it. */
+    private fun insistently(notification: Notification, insists: Boolean) =
+        notification.apply { if (insists) flags = flags or Notification.FLAG_INSISTENT }
+
+    private fun giveSoundBack() {
         soundingAgain?.cancel()
         soundingAgain = scope.launch {
             delay(SOUND_GAP)
-            val tag = sounding.next() ?: return@launch
+            val tag = sounding.giveBack() ?: return@launch
             manager.notify(tag, ID, loud[tag] ?: return@launch)
         }
     }
