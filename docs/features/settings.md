@@ -17,6 +17,22 @@ Search looks through every setting, including ones several pages down, and a res
 
 <img src="../screenshots/settings-search.png" alt="Searching Settings for "https"" width="800">
 
+## Saving
+
+A switch or a choice saves at once. A form has a Save button once something in it has changed, and asks before someone leaves without saving. Source priority has the button and doesn't ask. Saving with a mistake goes to the first setting that needs fixing, and opens the list item it's in if that was closed.
+
+A short message, such as "Saved" or why something couldn't be saved, shows over the page for a few seconds and can be closed. Several share one toast, which shows the most urgent first and says how many more there are.
+
+## Restarting
+
+Some changes take effect only when Signal K restarts, such as network settings, security, a restored backup, or an add-on that was installed or updated. Admins then see a bar at the top of every page that names what is waiting, with a Restart button that asks first. One restart finishes them all. The bar can't be closed, and goes once Signal K has restarted.
+
+- While an add-on is still installing, the bar says so and the button waits.
+- With security off, Signal K refuses to restart itself. The bar has no button then, and asks for a restart by hand.
+- Settings that wait are remembered in the browser that saved them, so an admin on another device doesn't see those in the bar.
+
+Restart is also in the account menu for admins, for any other time.
+
 ## What isn't in Settings
 
 - **What belongs to one person**, such as colors and units, is in Preferences, in the account menu. Everyone has it, not only admins.
