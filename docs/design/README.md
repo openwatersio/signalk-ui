@@ -39,7 +39,7 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 - **A mark beside a number is centered on the number.** A chevron or icon in a line of text lines up with the middle of the digits, not with the line they stand on, at every text size.
 - **An angle is drawn at its own size.** A rudder that turns 35° either way is an arc of 70°, not a full dial, and its zero is where it is on the boat.
 - **Courses, headings and bearings are whole degrees by default.** Someone who wants decimals sets them for the value or on one widget.
-- **Text never repeats what is next to it.** A line under a title, label or button adds something, or isn't there.
+- **Text never repeats what is next to it.** A line under a title, label or button adds something, or isn't there. Under "Restarting Signal K…" that is what to do if it takes too long, and until then nothing. What the page will do by itself, such as carry on afterwards, goes without saying.
 - **Places are named from where the reader is.** "This" and "here" mean the phone or tablet they hold. The server's machine is "the computer Signal K runs on".
 - **Text does not break at random.** A label stays on one line, or breaks where a reader would pause. Where it can't fit, it gets a shorter form before it is cut off.
 
@@ -55,6 +55,8 @@ Check every button, menu item, field and page name against these.
 - **The choice that follows a setting made elsewhere is called Default.** A menu that can override something set in one place for everything names the choice that leaves it alone "Default", first in the list. A phrase such as "Same as everywhere" makes someone work out what it is the same as.
 - **A page or field has the usual label for what it holds.** One or two words, such as "Permission" or "Expiration", not a sentence or a question. The text under it does the explaining.
 - **A choice makes sense without its label.** The eye lands on the control first, so what is chosen says the whole thing: "Never expires", not "Never".
+- **A status that something failed names what failed.** "Update failed", not "Couldn't update it" or "Not updated". The page or row it is on already says what "it" is.
+- **What opens to more detail is named for what is in it.** A fold or link is one or two words, such as "Details", "Raw data" or "What's new". It is not an instruction to show something, since the arrow or the row already says that it opens. "Details" is the name when the line above says what the detail is about, as after "Update failed." The same fold keeps its name however things turned out.
 - **Read it out of context.** A name has to make sense in search results, to a screen reader and in translation. Idioms, jokes and phrasal verbs with several meanings fail all three.
 - **Icons alone are for answers that repeat down a list of short rows.** They take the same place and look on every row, and carry their name for a screen reader. Where there is room, the icon has its word beside it.
 
@@ -103,7 +105,7 @@ Check every button, menu item, field and page name against these.
 
 ## What the whole server waits for
 
-- **It has a bar on every page, with its button.** A restart isn't tied to one page or one thing, and the same press deals with it from anywhere. The bar names what is waiting, stays until it's done, and is only for those who can do it. It can't be closed, so it is slim enough to leave until there's a good time.
+- **It has a bar on every page, with its button.** A restart isn't tied to one page or one thing, and the same press deals with it from anywhere. The bar names what is waiting, and how many more where there isn't room for all. It stays until it's done, and is only for those who can do it. It can't be closed, so it is slim enough to leave until there's a good time.
 - **It's offered once.** What has the bar gets no toast, no row in Notifications and no button of its own on a page, though a page may still say that what it shows waits for it. A toast has a button only when it answers the one thing the toast is about.
 - **It stays where there is no button to give.** With security off, Signal K refuses to restart itself. The bar is still there, without its button, and says to restart it by hand.
 

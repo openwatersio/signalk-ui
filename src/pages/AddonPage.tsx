@@ -142,17 +142,17 @@ const CHANGES: Record<Change['kind'], { working: string; done: string; failed: s
   install: {
     working: 'Installing…',
     done: 'Installed. Restart Signal K to start using it.',
-    failed: 'Couldn’t install it.'
+    failed: 'Install failed.'
   },
   update: {
     working: 'Updating…',
     done: 'Updated. Restart Signal K to use the new version.',
-    failed: 'Couldn’t update it.'
+    failed: 'Update failed.'
   },
   uninstall: {
     working: 'Uninstalling…',
     done: 'Uninstalled. Restart Signal K to finish.',
-    failed: 'Couldn’t uninstall it.'
+    failed: 'Uninstall failed.'
   }
 }
 
@@ -161,14 +161,7 @@ function ChangeNotice({ addon, change }: { addon: Addon; change: Change }) {
   const isOver = change.step === 'failed' || change.step === 'done'
   const log = useQuery({ ...queries.installLog(addon.id), enabled: isOver }).data
   if (!isOver) return null
-  const details = log?.log && (
-    <InstallLog
-      name={addon.id}
-      log={log.log}
-      code={log.code}
-      label={change.step === 'failed' ? 'Show what went wrong' : 'Show the log'}
-    />
-  )
+  const details = log?.log && <InstallLog name={addon.id} log={log.log} code={log.code} />
   if (change.step === 'failed')
     return (
       <Notice>
@@ -182,7 +175,7 @@ function ChangeNotice({ addon, change }: { addon: Addon; change: Change }) {
   )
 }
 
-function InstallLog({ name, log, code, label }: { name: string; log: string; code?: number; label: string }) {
+function InstallLog({ name, log, code }: { name: string; log: string; code?: number }) {
   const text = useRef<HTMLPreElement>(null)
   const copy = async () => {
     try {
@@ -199,7 +192,7 @@ function InstallLog({ name, log, code, label }: { name: string; log: string; cod
   }
   return (
     <details className="not-first:mt-2">
-      <summary className="min-h-8 cursor-pointer text-sm text-muted-foreground">{label}</summary>
+      <summary className="min-h-8 cursor-pointer text-sm text-muted-foreground">Details</summary>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {code !== undefined && code !== null && (
           <span className="basis-full text-sm text-muted-foreground">npm finished with code {code}</span>
