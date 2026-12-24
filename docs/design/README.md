@@ -68,6 +68,7 @@ Check every button, menu item, field and page name against these.
 
 ## Moving around
 
+- **Seldom used actions are in the More menu.** The page bar has room only for what people do on most visits. An action earns a button there by how often it's used, not by how much it does. It goes in the menu even when nothing else is there. The way out of an unusual state is the exception: while something is paused, unsaved or filtered, the control that ends it is in plain view.
 - **A page has something to do on it.** A screen that only repeats what the choice that led to it already shows isn't worth opening. What helps someone choose, such as a sample of each option, goes in the choice itself.
 - **What changes things for everyone is in Settings.** A personal page, such as Preferences, holds each person's own choices, with enough of each option shown to choose. Changing what everyone shares, such as the presets and the default, happens under Settings, and the personal page links admins there.
 - **A thing has one home.** Something that waits for an answer is in Notifications and answered there, and what it leaves behind is in Settings. A second page for the same thing is one more place to look.
@@ -78,8 +79,8 @@ Check every button, menu item, field and page name against these.
 - **A default is whole.** Something that has a name before anyone names it has its picture too. Things of a kind look alike whether or not someone has set them up, so the one nobody touched doesn't look unfinished beside the rest.
 - **A new screen starts with an example of what it can hold.** Where someone can add and arrange things, the screen nobody has touched already holds a few useful ones, made the same way as any they would add. They show what the screen is for and that it can be changed, and they are removed like anything else. Nothing fixed sits beside them doing the same job.
 - **What applies everywhere applies here.** A screen that is special in how it is filled still takes the ordinary actions. If Add works on one page it works on every page, and a control is not disabled to protect a rule the person never sees.
-- **One way in for one kind of job.** Everything of a kind is added from one place, with a choice inside it, not from a menu that leads to a different sheet for each. A button that would open a menu of one or two items does the thing itself.
-- **A control sits beside what it acts on.** What names and moves a page is the tab or dots that stand for it, what removes it is in the page's bar, and what changes found widgets is under them. A menu that gathers a page's actions in one corner is the last resort.
+- **One way in for one kind of job.** Everything of a kind is added from one place, with a choice inside it, not from a menu that leads to a different sheet for each. An Add button that would open a menu of one or two items does the thing itself.
+- **A control sits beside what it acts on.** What names and moves a page is the tab or dots that stand for it, what removes it is in the page's bar, and what changes found widgets is under them. A menu that gathers them in one corner is the last resort, except for what is seldom used.
 - **Every step has a way back.** A flow of several steps lets someone return to the step before without losing the rest, and close from any step.
 - **What a decision depends on is in view before the buttons.** The choices come first and the buttons that act on them come last, with nothing hidden behind a press.
 

@@ -32,7 +32,7 @@ Every app on the boat, one tap away, under the boat's name, beside widgets that 
 
 ### Data
 
-Browse everything the boat reports, level by level, with values that update live. Search by name, or filter to one source. Each value shows where it comes from, and can have its own units, name and alarm limits. Other vessels on AIS are there too, nearest first.
+Browse everything the boat reports, level by level, with values that update live. Search by name, or filter to one source. Each value shows where it comes from, and can have its own units, name and alarm limits. Other vessels on AIS are there too, nearest first. Pause holds every value still while you read or compare them.
 
 | Browsing                                                                                            | A value                                                                                                          | Adding an alarm limit                                                                         |
 | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |

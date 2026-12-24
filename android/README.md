@@ -24,4 +24,6 @@ The checks to run before a pull request:
 ./gradlew :core:test :server:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:bundleRelease
 ```
 
+To run one test class, name it: `./gradlew :core:test --tests '*ContractTest'`.
+
 `app/src/main/assets/third-party-notices.txt` credits the software the app includes. Add to it with a new dependency.

@@ -3,6 +3,9 @@ node_modules/
 dist/
 .DS_Store
 .env.local
+# Pictures and states for `npm run screens`.
+/screens/
+*.screens.ts
 # Local Signal K server made by `npm run server`.
 .signalk/
 test-results/
