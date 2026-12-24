@@ -54,6 +54,8 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         reading.cancel()
 
         session.signOut()
+        // Nothing raised, and known to be so, takes this boat's alarms off the lock screen.
+        #expect(session.notifications.isEmpty && session.hasSaidNotifications)
         await until("forgets the boat") { session.state == .needsSignIn && session.data.value == nil }
         session.stop()
     }

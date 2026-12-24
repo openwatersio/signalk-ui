@@ -82,7 +82,7 @@ final class Alerts: NSObject {
         let trigger = delay.map { UNTimeIntervalNotificationTrigger(timeInterval: $0, repeats: false) }
         let request = UNNotificationRequest(identifier: id, content: content, trigger: trigger)
         Task {
-            // One the device refused was never announced.
+            // A request that the device refused announced nothing.
             do { try await center.add(request) } catch { _ = told.forget { $0 == id } }
         }
     }

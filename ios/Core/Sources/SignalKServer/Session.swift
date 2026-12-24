@@ -229,7 +229,8 @@ public final class Session: Identifiable {
         raised = BoatNotifications()
         notifications = []
         closedIDs = []
-        hasSaidNotifications = false
+        // What this device announced for the last person goes too, where a boat that is only away keeps it.
+        hasSaidNotifications = true
     }
 
     private func listen(_ link: Connection) async throws {

@@ -71,6 +71,10 @@ import Testing
         hear("emergency")
         boat.close(seen)
         #expect(!isClosed)
+        boat.startOver()
+        hear("alarm", at: "10:05")
+        boat.close(seen)
+        #expect(!isClosed)
     }
 }
 

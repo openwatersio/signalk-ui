@@ -130,10 +130,10 @@ public struct BoatNotifications: Sendable {
     /// Each stays closed until it ends, gets more urgent, or is raised again.
     public var closedIDs: Set<String> { Set(closed.keys) }
 
-    /// Closes one as someone saw it, which says nothing about a more urgent one heard since.
+    /// Closes one as someone saw it, which says nothing about one heard since. The screen is behind while a boat comes back.
     public mutating func close(_ seen: BoatNotification) {
         let now = byID[seen.id] ?? seen
-        if staysClosed(seen, as: now) { closed[seen.id] = now }
+        if now.timestamp == seen.timestamp, staysClosed(seen, as: now) { closed[seen.id] = now }
     }
 
     /// Starts over for a server that is about to send every one it has.
