@@ -1,6 +1,6 @@
 # Notifications
 
-**Status: the page and the first version of the banner are built, and the rest is a proposal.** What works today is in [features/notifications.md](../features/notifications.md).
+**Status: the page, the first version of the banner and the sound are built, and the rest is a proposal.** What works today is in [features/notifications.md](../features/notifications.md).
 
 The goal is **one place for everything on the boat that needs the crew's attention**, from a low tank to a dragging anchor. This is the design for reaching it: how something gets noticed, how loud it is, and how it's answered. The evidence is in [research/07-notifications.md](../research/07-notifications.md), where the Notifications list sits is in [structure.md](../structure.md), and how it looks is in [look.md](../look.md).
 
@@ -66,7 +66,7 @@ Five levels of attention. Each notification starts on one, and climbs while nobo
 
 ### Where each priority starts
 
-The times are starting points, to be tuned on a boat. On the web they are set in one place, [ladder.ts](../../src/notifications/ladder.ts), and checked by the [cases](../../test/contract/ladder.json) the native apps share.
+The times are starting points, to be tuned on a boat. On the web they are set in one place, [ladder.ts](../../src/notifications/ladder.ts), with how often a chime repeats, how long an alarm takes to build and how long a device stays quiet. The times of the sounds are the web's own. The climb is checked by the [cases](../../test/contract/ladder.json) the native apps share.
 
 | Priority | Starts at | Climbs while unanswered | Stops at |
 | --- | --- | --- | --- |
@@ -106,6 +106,7 @@ For the last kind, a device counts from when it first saw the notification. One 
 - **A climb never starts later than the device first saw the notification,** whatever time it carries.
 - **The boat's clock can be wrong,** such as a Raspberry Pi's before it has GPS. Ages are measured by the clock in the server's first message, not the device's own.
 - **It starts again when the priority changes,** up or down. A created time says when the notification was first raised, so a device that saw the change counts from then.
+- **It waits while the boat is out of reach,** since the notification may have ended or been answered. What was sounding goes on, and nothing gets louder until the boat is heard again.
 - **It carries on through a dropped connection,** for a notification that is back within 5 minutes, unless it carries a later time than before, which usually means it was raised again in between. That is the same time the [toasts](#toasts) allow.
 - **It starts again after a restart that forgot the answer.** Somebody had already seen it, so it doesn't come back at its loudest. The time it carries counts only if it is later than the last one, since a boat's clock can go back when it restarts.
 
@@ -135,7 +136,7 @@ Two answers, and both mean what Signal K means by them.
 - **Shared.** Signal K sends an answer to every client, so one device answers for all.
 - **One at a time.** Acknowledge is per notification, since one that covers everything hides the notification that arrived a moment before the tap. Silence can cover everything.
 - **An emergency can't be silenced**, only acknowledged. That is Signal K's rule.
-- **Quiet this device** is separate and local: it stops sound on the device in your hand for a few minutes, or for 1 minute in an emergency, and tells nobody else. It is the only way to quiet an emergency without acknowledging it. It's what someone who is signed out, or can't write to the server, gets in place of Silence, and the notification says it's only quiet there.
+- **Quiet this device** is separate and local: it stops sound on the device in your hand for 5 minutes, or for 1 minute in an emergency, and tells nobody else. Something more urgent than what was quieted sounds at once. It is the only way to quiet an emergency without acknowledging it. It's what someone who is signed out, or can't write to the server, gets in place of Silence, and the bar that says so names only this device.
 
 ## Fewer notifications
 
@@ -144,7 +145,7 @@ Softer sound doesn't fix a notification that shouldn't have fired.
 | Tool | What it does | Today |
 | --- | --- | --- |
 | **One situation, one notification** | Two sources reporting the same low battery show as one notification, with both sources inside it | Each client is to group them. This one lists one for each source |
-| **Settling in** | After a device reconnects, notifications it has already sounded don't sound again | Built for toasts, for 5 minutes. Each client remembers on its own |
+| **Settling in** | After a device reconnects, notifications it has already sounded don't sound again | Built for toasts and sound, for 5 minutes. Each client remembers on its own |
 | **Wait** | The value has to stay past the limit for a set time. A tank that sloshes raises nothing | Merged in the server, not released. The limit editor offers it only when the server has it |
 | **Margin** | The value has to come back past the limit by some amount before the notification ends | Needs the server |
 | **Lost data** | A value with a limit that stops arriving is a warning of its own, so a dead sensor doesn't look like safe water | Needs the server |
@@ -161,11 +162,7 @@ Softer sound doesn't fix a notification that shouldn't have fired.
 - **Made in the browser**, not played from a file, so a phone doesn't show a media player for it.
 - **A device that can't play sound says so**, with one touch to fix it. A browser won't play sound until someone has touched the page.
 
-**Not built yet:**
-
-- The web UI makes no sound, so it has no volume, switch, test or Quiet this device.
-- A limit's page shows whether Sound is on, and doesn't say that a level nobody has set makes none.
-- An iPhone switched to silent stays silent, until Apple allows critical alerts.
+**On an iPhone,** the web UI asks Safari to play alarms whatever the switch says. The native app stays silent until Apple allows critical alerts.
 
 ## On screen
 
@@ -192,7 +189,7 @@ The cases every app follows are the limits in [notifications.json](../../test/co
 
 ### Toasts
 
-Whatever needs an answer, or joins Notifications while the UI is open, is also a toast over the page, for whoever would see it in the list. It makes no sound.
+Whatever needs an answer, or joins Notifications while the UI is open, is also a toast over the page, for whoever would see it in the list.
 
 - **Alarms, emergencies and access requests stay** until someone answers on any device, or they end. The rest leave after 8 seconds, including alerts, warnings, updates and failing add-ons.
 - **One that stays comes back** when the app opens, or when someone leaves Notifications without having closed it, until it's answered.
@@ -306,7 +303,7 @@ For an add-on to rely on this, it has to do what theirs does today.
 | Stage | Delivers | State |
 | --- | --- | --- |
 | **1. See them** | The Notifications page with the boat's notifications for everyone, the bell showing the most urgent, a mark on values in Data and on the levels that lead to them, the notification on its value's page, acknowledge and silence. No sound | Built |
-| **2. The ladder** | [Toasts](#toasts), the banner's first version, are built. The ladder and its clock are written. The native apps follow them, and the web doesn't use them or read the server's time yet. Next are sound with a volume for each device, the climb, and what ended since the page opened | Started |
+| **2. The ladder** | [Toasts](#toasts), the banner's first version, are built. The ladder and its clock are written. The web and the native apps sound by them. Next are the toast that grows at Sounding, taking over the screen at Reaching out, and what ended since the page opened | Started |
 | **3. Asleep and away** | The wired sounder, then notifications from the installed web app and the native app | Not started |
 | **Later** | Raising man overboard from the shell, and the library, web component, actions and links for add-ons | Not started |
 
@@ -336,6 +333,7 @@ Most of the list is in the Alerts API, for notifications raised through it. The 
 - **A late device climbs late** for notifications from sources that repeat, as in [The clock](#the-clock). So does one that opens after a value has moved between two limits of the same priority, because the server gives the second one a new time.
 - **A dropped connection can make a climb start late.** When a value moves between two limits, or hovers at one, while the connection is down, its notification looks the same as one raised again.
 - **Changing a value's settings raises its notification again** with a new time, on the server's side. A device that opens later, or was away for the change, starts the climb from then.
+- **A device whose own clock is set back while the page is open** gets no louder until the time has caught up. What sounds at once still does.
 - **A boat's clock that is set while a device is connected** throws off the start of whatever is raised after, since the device only hears the server's time when it connects. If the clock was fast, it can start at its loudest.
 - **A boat's clock that is set after a notification was raised** can make its climb start early, at its loudest, or late. The notification carries the old time, and the server says its own only when the connection opens.
 - **A created time can make a climb start early** on a device that opens after the priority rose, since it says only when the notification was first raised.
@@ -343,7 +341,7 @@ Most of the list is in the Alerts API, for notifications raised through it. The 
 - **Silence doesn't come back.** Until the server times it, a silenced warning stays quiet until someone looks or it becomes an alarm.
 - **A restart forgets every answer.** Notifications that were acknowledged sound again on every device.
 - **A browser can't be relied on to wake anyone.** A sleeping tablet or a phone on silent plays nothing. The wired sounder is the dependable route until push exists.
-- **A sound that grows over seconds is untested.** The evidence for fading in covers fractions of a second. Whether a slow rise wakes a sleeping crew as fast as a sudden one has to be tried on a boat before it's the default for alarms.
+- **A sound that grows over seconds is untested.** The evidence for fading in covers fractions of a second. An alarm builds over 10 seconds as a first value. Whether that wakes a sleeping crew as fast as a sudden start still has to be tried on a boat.
 - **An acknowledge doesn't reach NMEA 2000 devices.** The chart plotter that raised a notification keeps sounding. The Alarm Silencer plugin sends it back today.
 - **A recovered add-on is only noticed while an admin has the UI open.** A dismissed failure can stay hidden through a recovery, or another failed install, that nobody saw. The 10 minutes start again when the connection drops.
 - **With security off, a dismissed add-on is hidden in one browser only.**
@@ -355,7 +353,7 @@ Most of the list is in the Alerts API, for notifications raised through it. The 
 | --- | --- |
 | Where the ladder's times are set | Fixed to begin with. Later, one set for the boat in application data, the way unit preferences are kept |
 | What a late device does when it can't tell how old a notification is | Count from when it first saw it. The other choice, assuming it's old, makes a tablet sound the moment it wakes |
-| Whether an alarm starts at full volume or builds | Build over about 10 seconds, and test it against a sudden start |
+| Whether an alarm starts at full volume or builds | Decided: it builds over 10 seconds, to be tested against a sudden start on a boat |
 | Phones off the boat | Hand over to an add-on that already delivers, before asking the server for a place to keep phones |
 | The oldest server supported | 2.28, the first with silence and acknowledge |
 | When to raise the server changes | With the design for stage 2, on the Alerts API pull request, while its shape is still open |

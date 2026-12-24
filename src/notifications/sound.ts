@@ -1,0 +1,95 @@
+/* Works out what to play for the notifications nobody has answered. See docs/specs/notifications.md#sound. */
+import { ATTENTION, attentionFor, chimesEvery, QUIET_MS, type Clock } from './ladder'
+import { URGENT_LEVELS, type BoatNotification, type UrgentLevel } from './model'
+
+/** An alarm sound, from least to most urgent. The second is for an alarm nobody has answered. */
+export type Alarm = 'alarm' | 'urgent' | 'emergency'
+export type Chime = 'alert' | 'warning'
+
+/** Someone quieted this device, for anything no more urgent than what was sounding. */
+export interface Quiet {
+  at: number
+  level: UrgentLevel
+}
+
+const urgency = (level: UrgentLevel) => URGENT_LEVELS.indexOf(level)
+
+/** When a quieted device sounds for this priority again, or nothing when it already does. */
+export function quietUntil(quiet: Quiet | undefined, level: UrgentLevel, now: number) {
+  if (!quiet || urgency(level) > urgency(quiet.level)) return undefined
+  const until = quiet.at + QUIET_MS[level]
+  // One from the future is from before the device's clock was set back.
+  return quiet.at <= now && now < until ? until : undefined
+}
+
+/** What each notification last chimed for, or would have, by its key. */
+export type Heard = ReadonlyMap<string, { since: number; level: UrgentLevel; at: number }>
+
+type Listed = Pick<BoatNotification, 'key' | 'level' | 'hasSound' | 'isSilenced' | 'isAcknowledged'>
+
+export interface Hearing {
+  heard: Heard
+  /** The most urgent one that sounds an alarm. */
+  loudest?: { level: UrgentLevel; alarm: Alarm }
+  /** A chime that is due now. None is while an alarm sounds. */
+  chime?: { key: string; level: UrgentLevel; chime: Chime }
+  /** When the first alarm held back by quieting the device sounds again. */
+  quietUntil?: number
+}
+
+/**
+ * Works out what is due. Without `before`, everything was already there when the page opened, and what is only shown
+ * isn't news. The climbs are as they were at `asOf`, which is earlier than now while the boat is out of reach.
+ */
+export function hear(
+  before: Heard | undefined,
+  listed: readonly Listed[],
+  { climbs }: Clock,
+  quiet: Quiet | undefined,
+  now: number,
+  asOf = now
+): Hearing {
+  const heard = new Map<string, { since: number; level: UrgentLevel; at: number }>()
+  // What went away can come back within its climb, and then it isn't new.
+  for (const [key, last] of before ?? []) if (climbs.has(key)) heard.set(key, last)
+
+  let loudest: { level: UrgentLevel; alarm: Alarm; rank: number } | undefined
+  let chiming: Listed | undefined
+  let resumes: number | undefined
+  for (const n of listed) {
+    const since = climbs.get(n.key)?.since ?? now
+    const seconds = (asOf - since) / 1000
+    const { attention, makesSound } = attentionFor(n, seconds)
+    const until = quietUntil(quiet, n.level, now)
+    if (makesSound && ATTENTION.indexOf(attention) >= ATTENTION.indexOf('sounding')) {
+      // So that it says nothing new if it gets less urgent.
+      heard.set(n.key, { since, level: n.level, at: now })
+      if (until) {
+        resumes = Math.min(until, resumes ?? until)
+        continue
+      }
+      const rank = ATTENTION.indexOf(attention) * URGENT_LEVELS.length + urgency(n.level)
+      if (loudest && loudest.rank >= rank) continue
+      const alarm = n.level === 'emergency' ? 'emergency' : attention === 'reachingOut' ? 'urgent' : 'alarm'
+      loudest = { level: n.level, alarm, rank }
+      continue
+    }
+    const last = heard.get(n.key)
+    // One that got less urgent, or lost its answer without starting over, says nothing new.
+    const isNew = last ? last.since !== since && urgency(n.level) >= urgency(last.level) : !!before
+    const isAgain = attention === 'asking' && !!last && now - last.at >= chimesEvery(seconds) * 1000
+    const isDue = makesSound && (isNew || isAgain)
+    if (isDue && !until && (!chiming || urgency(n.level) > urgency(chiming.level))) chiming = n
+    if (!last || isDue || last.since !== since || last.level !== n.level)
+      heard.set(n.key, { since, level: n.level, at: isDue || !last ? now : last.at })
+  }
+  return {
+    heard,
+    loudest: loudest && { level: loudest.level, alarm: loudest.alarm },
+    chime:
+      loudest || !chiming
+        ? undefined
+        : { key: chiming.key, level: chiming.level, chime: chiming.level === 'alert' ? 'alert' : 'warning' },
+    quietUntil: resumes
+  }
+}

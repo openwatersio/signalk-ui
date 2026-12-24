@@ -21,6 +21,25 @@ const LADDER: Record<UrgentLevel, readonly (readonly [seconds: number, Attention
   emergency: [[0, 'reachingOut']]
 }
 
+/** An alarm reaches full volume this many seconds after it starts, from this share of it. */
+export const BUILD = { seconds: 10, from: 0.3 }
+
+/** How often one that is asking chimes, in seconds, by the seconds nobody has answered for. */
+const CHIMES: readonly (readonly [seconds: number, every: number])[] = [
+  [0, 30],
+  [180, 15]
+]
+export const chimesEvery = (seconds: number) => CHIMES.findLast(([after]) => seconds >= after)?.[1] ?? CHIMES[0]![1]
+
+const MINUTE = 60_000
+/** How long quieting a device holds back a notification of each priority. */
+export const QUIET_MS: Record<UrgentLevel, number> = {
+  alert: 5 * MINUTE,
+  warn: 5 * MINUTE,
+  alarm: 5 * MINUTE,
+  emergency: MINUTE
+}
+
 type Status = Pick<BoatNotification, 'level' | 'isSilenced' | 'isAcknowledged'>
 
 /** Signal K never lets an emergency be silenced, whatever an instrument's own status says. */
@@ -70,7 +89,7 @@ interface Now {
 /** A date and time with its zone, since `Date.parse` makes a year of "1" and takes a missing zone for this device's. */
 const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d.*(Z|[+-]\d\d:?\d\d)$/
 
-const timeOf = (text = '') => (TIME.test(text) ? Date.parse(text) : NaN)
+export const timeOf = (text = '') => (TIME.test(text) ? Date.parse(text) : NaN)
 
 type Timed = Status & Pick<BoatNotification, 'key' | 'source' | 'timestamp' | 'createdAt'>
 

@@ -2,7 +2,7 @@
 
 The goal is **one place for everything on the boat that needs the crew's attention**. Whatever raises it, from a low tank or a dragging anchor to an add-on or Signal K itself, it shows up here, and answering it once answers it on every device.
 
-This is new to the main UI rather than a page carried over from the stock admin UI. What comes next, such as sound and getting louder when nobody answers, is in the [spec](../specs/notifications.md).
+This is new to the main UI rather than a page carried over from the stock admin UI. What comes next, such as taking over the screen when nobody answers, is in the [spec](../specs/notifications.md).
 
 <img src="../screenshots/notifications.png" alt="Notifications in dark colors, with an alarm, a warning and an alert waiting" width="800">
 
@@ -35,6 +35,26 @@ An add-on doesn't need to know about this UI. It raises a notification in Signal
 
 <img src="../screenshots/notifications-toast.png" alt="A toast over Home saying the anchor is dragging" width="800">
 
+## Sound
+
+Every device with the UI open sounds for the boat's notifications, and tries harder the longer nobody answers.
+
+| | Starts with | While nobody answers |
+| --- | --- | --- |
+| **Alert** | One soft chime | |
+| **Warning** | Two soft notes | The chime repeats from 1 minute, closer together from 3, and it sounds like an alarm from 5 |
+| **Alarm** | An alarm of three notes, which reaches full volume over 10 seconds | The notes come faster from 1 minute |
+| **Emergency** | A continuous two-tone alarm, at full volume almost at once | |
+
+One notification sounds at a time, the most urgent, and in a browser with several tabs open one tab does. An alert or warning that was already there when the page opened doesn't chime for having been there.
+
+- **Answering it on any device** stops the sound on all of them. Silence does too, except for an emergency.
+- **Quiet this device** is in a bar above every page while an alarm sounds. It stops the sound on the device in your hand and tells nobody else, so it works for someone who can't answer. An emergency sounds again after 1 minute and anything else after 5, or as soon as something more urgent arrives. **Sound again** ends it early.
+- **A limit with its sound turned off** makes none, and neither does one nobody has set a sound for. Its row on the value's page says "No sound". An emergency sounds either way.
+- **Preferences** has a switch for sound, its volume, and a test. They belong to the device. Sound is on to begin with.
+- **"Sound is off until you touch the screen"** shows when the browser is holding sound back, which most do until someone touches the page.
+- **An iPhone switched to silent** still sounds an alarm, where the browser allows it, and stays quiet for a chime.
+
 ## Answering
 
 **Acknowledge** says someone has seen it. It stays in the list, below the ones still waiting, until the condition ends. **Silence** says it shouldn't sound, for this UI and every other app that follows Signal K. An emergency can't be silenced, which is Signal K's rule.
@@ -49,8 +69,11 @@ Answers go to Signal K and come back to every device. Someone who can only read 
 
 ## What it doesn't do yet
 
-- It makes no sound.
-- It works while the UI is open. It can't reach a phone that is asleep or ashore.
+- It works while the UI is open. It can't reach a phone that is asleep or ashore, and an iPhone or iPad makes no sound while another app is in front.
+- After Signal K stops answering, an alarm that was sounding goes on until this device is quieted or its sound is turned off, since nothing says that it ended. Nothing gets louder meanwhile.
+- A new alarm makes no sound on a device that was quieted for another alarm, until the 5 minutes are over. Its toast still shows, and so does the bar that says the device is quiet.
+- A dialog covers the bar with **Quiet this device**. An alarm can still be answered on its toast.
+- An app that makes its own alarm sound, such as KIP, sounds as well.
 - It keeps no history. A notification leaves the list when it ends.
 - With security off, dismissing a failing add-on hides it in that browser only, because Signal K keeps nothing for apps then.
 - A failing add-on's recovery, or another failed try at installing it, is only noticed while an admin has the UI open. The 10 minutes start again when the connection drops.

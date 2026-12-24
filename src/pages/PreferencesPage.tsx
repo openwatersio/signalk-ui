@@ -9,6 +9,7 @@ import { Page, Section } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { symbolOf, unitQueries, useChooseOwnUnits, useSetBoatUnits, useUnitChoice } from '@/data/unitPresets'
 import { BackgroundSettings } from '@/home/BackgroundSettings'
+import { SoundSettings } from '@/notifications/SoundSettings'
 import { queries } from '@/server/queries'
 
 /** Stands for following the default in the list. Not a preset ID, which can't have a colon. */
@@ -18,7 +19,7 @@ const DEFAULT = ':default'
 const SAMPLE = ['speed', 'depth', 'temperature', 'pressure']
 
 /**
- * How the UI looks to you: its colors, units and what is behind Home. Signed in, you pick your own units or keep the
+ * How the UI looks to you: its colors, units, sound and what is behind Home. Signed in, you pick your own units or keep the
  * default, and an admin can make theirs the default. With security off there's only the default. Admins manage the
  * presets themselves in Settings.
  */
@@ -90,6 +91,7 @@ export function PreferencesPage() {
           </Card>
         </Section>
       )}
+      <SoundSettings />
       <BackgroundSettings />
     </Page>
   )

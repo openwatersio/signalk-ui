@@ -35,7 +35,7 @@ What the UI is for is in the [README](../README.md). What each part of it does, 
 
 - [Home](specs/home.md): apps, the header, the background and three kinds of widget are built. Pages are not
 - [Widgets](specs/widgets.md): the format for widgets. A draft, with its first step built
-- [Notifications](specs/notifications.md): the page is [built](features/notifications.md). This is the design for what comes next, such as sound and escalation
+- [Notifications](specs/notifications.md): the page is [built](features/notifications.md). This is the design, with what comes next, such as taking over the screen
 
 ## Plans
 

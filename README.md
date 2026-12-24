@@ -40,7 +40,7 @@ The widgets are the ones that come with the UI. Plugins can't add their own yet.
 
 ### Notifications
 
-[Notifications](docs/features/notifications.md) has every alarm and warning on the boat in one list, most urgent first. When one person acknowledges an alarm, every device shows it. The web UI makes no sound yet, and only shows notifications while it's open.
+[Notifications](docs/features/notifications.md) has every alarm and warning on the boat in one list, most urgent first. When one person acknowledges an alarm, every device shows it. An alarm nobody answers sounds more and more urgent. The web UI shows and sounds them only while it's open.
 
 ## How it's designed
 

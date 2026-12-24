@@ -6,6 +6,7 @@ import { useIsAdmin } from '@/server/queries'
 import { Spinner } from '@/components/Message'
 import { usePublishedHeight } from '@/components/usePublishedHeight'
 import { BackgroundProvider, photoFailed, useBackground } from '@/home/backgrounds'
+import { SoundBar } from '@/notifications/SoundBar'
 import { AccountMenu } from './AccountMenu'
 import { Logo } from './Logo'
 import { menuIcon, menuItem, NAVIGATION, SETTINGS } from './navigation'
@@ -232,6 +233,7 @@ function Bars() {
   return (
     <div ref={box} className="flex-none">
       <ConnectionNotice />
+      <SoundBar />
       {isAdmin && <RestartBar />}
     </div>
   )

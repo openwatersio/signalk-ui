@@ -18,7 +18,7 @@ These are the ideas behind it. They guide what gets built here, and what is bett
 | What a plugin provides | Where it shows | State |
 | --- | --- | --- |
 | Data | Data | Built |
-| Notifications | Notifications | Built. Sound and escalation are not. See the [spec](specs/notifications.md) |
+| Notifications | Notifications | Built, with sound that grows more urgent when nobody answers. Taking over the screen is not. See the [spec](specs/notifications.md) |
 | Settings | Its page in Add-ons, as a form made from its schema | Built |
 | Widgets | Home | A [draft format](specs/widgets.md). Not built |
 | Things on a map | A chart app | Not designed here |
