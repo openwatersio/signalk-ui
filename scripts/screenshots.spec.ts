@@ -1,73 +1,190 @@
-// Takes the screenshots the README shows, into docs/screenshots/. Run it with `npm run screenshots`.
-// To add one, add a line to SCREENS, or a test of its own when the screen needs setting up first.
-import { devices, expect, test, type Page } from '../test/server'
+// Takes every picture the README shows, into docs/screenshots/. Run it with `npm run screenshots`.
+// Each test here is one place in the README. A picture the README stops using is deleted along with its test.
+import { devices, expect, SIGNED_IN, test, type APIRequestContext, type Page } from '../test/server'
+import { DEVICES, report as withDevices } from '../test/e2e/boat'
 import { report } from '../test/report'
 import { LOOKS } from './looks'
 
+/** Each look with the engine running. Dark comes from the device, since the boat only asks for it at rest. */
+const UNDERWAY = {
+  light: { ...LOOKS.light, 'navigation.state': 'motoring' },
+  dark: { ...LOOKS.dark, 'environment.mode': null, 'navigation.state': 'motoring' },
+  night: { ...LOOKS.night, 'navigation.state': 'motoring' }
+}
+type Look = keyof typeof UNDERWAY
+
 const DIR = 'docs/screenshots'
-const TABLET = { viewport: { width: 1100, height: 760 }, deviceScaleFactor: 2 }
-const { defaultBrowserType: _, ...pixel } = devices['Pixel 7']
-const PHONE = { ...pixel, viewport: { width: 390, height: 760 } }
+const HOME = '/signalk/v1/applicationData/user/signalk-ui/1.0.0/home'
+/** A photo listed in plugin/backgrounds.json. */
+const PHOTO = 15305189
 
-/** The heading a screen shows once its data is in. The page has another one before then. */
-const READY: Record<string, string> = { data: 'Alarm limits', 'alarm-limit': 'New alarm limit' }
+const TABLET = { width: 1100, height: 760 }
+const { defaultBrowserType: _, ...phone } = devices['Pixel 7']
 
-const SCREENS = {
-  home: '#/',
-  data: '#/data/environment/depth/belowTransducer',
-  'data-group': '#/data/environment/wind',
-  'alarm-limit': '#/data/environment/depth/belowTransducer?limit=new',
-  addons: '#/addons',
-  'add-addons': '#/addons/add',
-  'addon-settings': '#/addons/signalk-to-nmea2000',
-  settings: '#/settings',
-  'source-device': '#/settings/connections/nmea0183-sample-data/devices/II',
-  security: '#/settings/security',
-  'server-log': '#/settings/server-log'
+/** A time zone where it is mid-morning now, so the clock on Home suits a picture taken by day. */
+const zone = () => {
+  const ahead = ((10 - new Date().getUTCHours() + 36) % 24) - 12
+  // These names have the sign the other way around from how zones are usually written.
+  return `Etc/GMT${ahead > 0 ? '-' : '+'}${Math.abs(ahead)}`
 }
 
-/** Waits until the page has what it asked for, and nothing is still moving into place. */
-async function settle(page: Page) {
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-  await page.waitForLoadState('networkidle')
-  await page.waitForTimeout(500)
-}
+const app = (id: string) => ({ type: 'app', id })
+const number = (path: string) => ({
+  type: 'widget',
+  id: path,
+  widget: 'number',
+  size: '1x1',
+  paths: { value: { path } }
+})
+const device = (widget: string, root: string, size: string) => ({ type: 'widget', id: root, widget, root, size })
 
-/** Waits for a value a new server may not have yet, then opens the page again with the value there from the start. */
-async function arrived(page: Page, name: string) {
-  if (!READY[name]) return
-  const heading = page.getByRole('heading', { name: READY[name] })
-  await expect(heading).toBeVisible({ timeout: 25_000 })
-  await page.reload()
-  await expect(heading).toBeInViewport()
-}
+/** Home as someone might arrange it, with the ready-made pages after it. */
+const PAGES = [
+  {
+    items: [
+      device('engine', 'propulsion.port', '2x2'),
+      device('battery', 'electrical.batteries.house', '2x1'),
+      device('tank', 'tanks.fuel.0', '1x2'),
+      device('tank', 'tanks.freshWater.0', '1x2'),
+      device('solar-charger', 'electrical.solar.1', '2x1'),
+      number('navigation.speedOverGround'),
+      number('environment.wind.speedApparent'),
+      number('environment.depth.belowTransducer'),
+      number('navigation.courseOverGroundTrue'),
+      app('@signalk/freeboard-sk'),
+      app('@mxtommy/kip')
+    ]
+  },
+  { id: 'sailing', name: 'Sailing', icon: 'wind', preset: 'sailing', items: [] },
+  { id: 'electrical', name: 'Electrical', icon: 'battery', preset: 'electrical', items: [] },
+  { id: 'tanks', name: 'Tanks', icon: 'droplet', preset: 'tanks', items: [] }
+]
 
-async function shoot(page: Page, name: string) {
-  await settle(page)
-  await page.screenshot({ path: `${DIR}/${name}.png` })
-}
+/** A page with few enough widgets to show the photo behind them. */
+const OVER_A_PHOTO = [
+  {
+    items: [
+      number('navigation.speedOverGround'),
+      number('environment.wind.speedApparent'),
+      number('environment.depth.belowTransducer'),
+      number('navigation.courseOverGroundTrue'),
+      device('battery', 'electrical.batteries.house', '2x1'),
+      app('@signalk/freeboard-sk'),
+      app('@mxtommy/kip'),
+      app('@signalk/instrumentpanel')
+    ]
+  },
+  ...PAGES.slice(1)
+]
 
-test.use({ ...TABLET, colorScheme: 'light' })
+let admin: APIRequestContext
+const save = async (home: object) => expect((await admin.post(HOME, { data: home })).ok()).toBe(true)
 
-test.beforeEach(async ({ page }) => {
-  await page.goto('./')
-  await report(page, LOOKS.light)
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+test.use({ viewport: TABLET, deviceScaleFactor: 2, colorScheme: 'light', timezoneId: zone() })
+
+test.beforeEach(async ({ page, playwright, baseURL }) => {
+  admin = await playwright.request.newContext({ baseURL, storageState: SIGNED_IN })
+  await save({ pages: PAGES, background: { kind: 'none' } })
+  await withDevices(page, { ...DEVICES, name: 'Cerulean' })
 })
 
 // Leaves the server as it was found, saying nothing about the light or whether the boat is moving.
 test.afterEach(async ({ page }) => {
   await report(page, { ...LOOKS.light, 'environment.mode': null, 'navigation.state': null })
+  await save({})
+  await admin.dispose()
 })
 
-for (const [name, address] of Object.entries(SCREENS))
-  test(name, async ({ page }) => {
-    await page.goto(address)
-    await arrived(page, name)
-    await shoot(page, name)
+/** Opens a screen in one of the looks, once the server has heard from the boat's instruments. */
+async function open(page: Page, look: Look, address: string) {
+  await page.emulateMedia({ colorScheme: look === 'light' ? 'light' : 'dark' })
+  await page.goto('./')
+  await report(page, UNDERWAY[look])
+  await expect(page.locator('html')).toHaveAttribute('data-theme', look)
+  const depth = '/signalk/v1/api/vessels/self/environment/depth/belowTransducer'
+  await expect.poll(async () => (await page.request.get(depth)).ok(), { timeout: 25_000 }).toBe(true)
+  // The screen then loads as a page of its own, so waiting for the network means waiting for that screen.
+  await page.goto('about:blank')
+  await page.goto(address)
+}
+
+/** Takes the picture once the page has what it asked for, and nothing is still moving into place. */
+async function shoot(page: Page, name: string, type: 'png' | 'jpeg' = 'png') {
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(page.getByRole('status', { name: /^Loading/ })).toHaveCount(0)
+  await page.waitForLoadState('networkidle')
+  await page.waitForTimeout(500)
+  const path = `${DIR}/${name}.${type === 'jpeg' ? 'jpg' : 'png'}`
+  await page.screenshot({ path, type, animations: 'disabled', ...(type === 'jpeg' && { quality: 85 }) })
+}
+
+const fuel = (page: Page) => page.getByText(/62\s*%/).first()
+
+test('the first picture', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 640 })
+  await open(page, 'dark', './')
+  await expect(fuel(page)).toBeVisible()
+  await shoot(page, 'home')
+})
+
+for (const look of ['light', 'dark', 'night'] as const)
+  test(`the ${look} colors`, async ({ page }) => {
+    await page.setViewportSize({ width: 820, height: 580 })
+    await open(page, look, './')
+    await expect(fuel(page)).toBeVisible()
+    await shoot(page, `colors-${look}`)
   })
 
-test('notifications', async ({ page }) => {
+const CATALOG = './#/addons/add'
+const inCatalog = (page: Page) => expect(page.getByRole('heading', { name: 'Categories' })).toBeVisible()
+
+for (const [name, viewport] of Object.entries({
+  tablet: { width: 820, height: 1000 },
+  desktop: { width: 1440, height: 1000 }
+}))
+  test(`a page on a ${name}`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await open(page, 'light', CATALOG)
+    await inCatalog(page)
+    await shoot(page, `width-${name}`)
+  })
+
+test.describe('on a phone', () => {
+  test.use({ ...phone, viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
+  test('a page on a phone', async ({ page }) => {
+    await open(page, 'light', CATALOG)
+    await inCatalog(page)
+    await shoot(page, 'width-phone')
+  })
+})
+
+test('Data', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 800 })
+  await open(page, 'dark', './#/data/environment/wind/speedApparent')
+  await expect(page.getByRole('heading', { name: 'Alarm limits' })).toBeInViewport()
+  await shoot(page, 'data')
+})
+
+test('Add-ons', async ({ page }) => {
+  await open(page, 'dark', './#/addons/signalk-to-nmea2000')
+  await expect(page.getByRole('button', { name: 'Save and turn on' })).toBeVisible()
+  await shoot(page, 'addon')
+})
+
+test('Settings', async ({ page }) => {
+  await open(page, 'light', './#/settings')
+  await shoot(page, 'settings')
+})
+
+test('Home over a photo', async ({ page }) => {
+  await save({ pages: OVER_A_PHOTO, background: { kind: 'photo', id: PHOTO } })
+  await open(page, 'light', './')
+  await expect(page.locator('html')).toHaveAttribute('data-photo', '')
+  await expect(page.getByText('82%')).toBeVisible()
+  await shoot(page, 'home-photo', 'jpeg')
+})
+
+test('Notifications', async ({ page }) => {
   const waiting = {
     'notifications.electrical.batteries.house.capacity.stateOfCharge': ['warn', 'House battery is at 20%'],
     'notifications.environment.depth.belowKeel': ['alarm', 'Shallow water: 1.8 m under the keel'],
@@ -83,33 +200,14 @@ test('notifications', async ({ page }) => {
         ])
       )
     )
+  await page.setViewportSize({ width: 1100, height: 560 })
+  await page.goto('./')
   await raise()
   try {
-    await page.goto('#/notifications')
+    await open(page, 'dark', './#/notifications')
     await expect(page.getByText('Fresh water is under a quarter')).toBeVisible()
     await shoot(page, 'notifications')
   } finally {
     await raise('normal')
   }
-})
-
-test('the colors the boat chooses', async ({ page }) => {
-  await page.setViewportSize({ width: 900, height: 560 })
-  await page.goto('#/preferences')
-  await expect(page.getByRole('radio', { name: /^Automatic/ }).first()).toBeVisible()
-  for (const [look, values] of Object.entries(LOOKS)) {
-    await report(page, values)
-    await expect(page.locator('html')).toHaveAttribute('data-theme', look)
-    await shoot(page, `appearance-${look}`)
-  }
-})
-
-test.describe('on a phone', () => {
-  test.use(PHONE)
-  for (const name of ['home', 'data', 'addons'] as const)
-    test(`${name} on a phone`, async ({ page }) => {
-      await page.goto(SCREENS[name])
-      await arrived(page, name)
-      await shoot(page, `phone-${name}`)
-    })
 })

@@ -114,6 +114,14 @@ A pull request that notably changes what people see or touch includes screenshot
 
 Changes nobody would notice by looking, such as a refactor, a test or a one-pixel fix, don't need one. When unsure, include one.
 
+### README
+
+The [README](README.md) says what this UI is for and how it differs from the stock admin UI. It stays general enough that adding a feature doesn't change it.
+
+- A pull request that adds or changes a feature leaves the README's text alone, and describes the feature in [docs/features](docs/features). It changes the README only where the README would otherwise be wrong.
+- A pull request that changes what a README picture shows takes that picture again, in the same pull request. [scripts/screenshots.spec.ts](scripts/screenshots.spec.ts) takes them all, and has a test named for each. `npm run screenshots -- -g Settings` takes one.
+- No picture is taken by hand. To add one, add a test to the script. To stop using one, delete its test and its file.
+
 ## Releases
 
 This is how the web UI is released. The native apps have [their own nightly builds](docs/native/releasing.md).
@@ -132,5 +140,6 @@ Before each release:
 - [ ] Review the specs and plans from this release cycle, and any carried forward.
 - [ ] Move lasting guidance into the core docs or [docs/features](docs/features), and put what people will notice in the release notes.
 - [ ] Delete the specs and plans that are built and merged, and trim the roadmap to what remains.
+- [ ] Take the README's pictures again with `npm run screenshots`, look at each one, and reread the README's text against what the UI does now.
 - [ ] Have a person review those changes in the release pull request.
 - [ ] Install the preview on a real boat's server, and try installing an add-on, restarting and uninstalling.

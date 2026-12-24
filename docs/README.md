@@ -20,11 +20,12 @@ The rest have a folder for each kind, so it's clear what is built, what is propo
 | [native](native) | The iOS and Android apps | The plan, and how the design becomes native |
 | [research](research) | What we found out before deciding | A snapshot from its date. It isn't a decision, and isn't kept up to date |
 
-What the UI does, with pictures, is in the [README](../README.md#features).
+What the UI is for, with pictures, is in the [README](../README.md).
 
 ## Features
 
 - [Add-ons](features/add-ons.md): how people find one among hundreds
+- [Colors](features/colors.md): how the UI chooses between light, dark and night
 - [Notifications](features/notifications.md): one place for everything on the boat that needs the crew's attention
 
 ## Specs
