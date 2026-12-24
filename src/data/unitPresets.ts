@@ -208,6 +208,7 @@ export function useSetBoatUnits() {
     },
     onSuccess: () => {
       // Changing it sends everyone their units, and there is a default again.
+      gone = undefined
       setUnfinished(undefined)
       return refresh()
     }
@@ -335,6 +336,10 @@ export function exportPreset(id: string, preset: Preset) {
 /** Shown when a preset was saved or deleted, but open pages weren't told. */
 const NOT_RESENT = 'Pages already open may show the old units until they reload.'
 
+const STILL_NAMED = 'If it was the default, choose another in Settings › Units.'
+/** A deleted preset that the boat's setting may still name, and what to say about it. The next change puts it right. */
+let gone: { id: string; warning: string } | undefined
+
 /**
  * Saving or deleting a preset doesn't tell open pages, which keep the units they were sent (see
  * docs/server-issues.md). Saving the boat's setting again makes the server send every page its units afresh. The
@@ -343,10 +348,12 @@ const NOT_RESENT = 'Pages already open may show the old units until they reload.
 async function resendUnits(client: QueryClient) {
   try {
     const current = await client.fetchQuery({ ...unitQueries.config, staleTime: 0 })
-    await request(`${BASE}/config`, { method: 'PUT', body: current })
+    const activePreset = current.activePreset === gone?.id ? DEFAULT_PRESET : current.activePreset
+    await request(`${BASE}/config`, { method: 'PUT', body: { ...current, activePreset } })
+    gone = undefined
     return undefined
   } catch {
-    return NOT_RESENT
+    return gone?.warning ?? NOT_RESENT
   }
 }
 
@@ -370,6 +377,7 @@ export function useSavePreset() {
   return useMutation({
     mutationFn: async ({ id, preset }: { id: string; preset: Preset }) => {
       await request(`${BASE}/presets/custom/${encodeURIComponent(id)}`, { method: 'PUT', body: preset })
+      if (gone?.id === id) gone = undefined
       return resendUnits(client)
     },
     onSuccess: setUnfinished,
@@ -397,18 +405,21 @@ export function useDeletePreset() {
         // Already gone, as asked.
         if (!(error instanceof ServerError && error.status === 404)) throw error
       })
-      const stillNamed = 'If it was the default, choose another in Settings › Units.'
+      const stillNamed = (problem: string) => {
+        gone = { id, warning: `${problem} ${STILL_NAMED}` }
+        return gone.warning
+      }
       let config
       try {
         config = await client.fetchQuery({ ...unitQueries.config, staleTime: 0 })
       } catch {
-        return `Couldn’t check the default units. ${stillNamed}`
+        return stillNamed('Couldn’t check the default units.')
       }
       if (config.activePreset !== id) return resendUnits(client)
       // Changing the boat's setting sends everyone their units, as resending would.
       return request(`${BASE}/config`, { method: 'PUT', body: { ...config, activePreset: DEFAULT_PRESET } }).then(
         () => undefined,
-        () => `Couldn’t change the default units. ${stillNamed}`
+        () => stillNamed('Couldn’t change the default units.')
       )
     },
     onSuccess: setUnfinished,

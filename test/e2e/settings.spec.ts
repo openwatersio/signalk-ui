@@ -517,9 +517,12 @@ test('chooses which add-on answers for history, and says when the chosen one is 
     await route.fulfill({ json: { state: 'COMPLETED' } })
   })
   let configuredId = 'udp-nmea-sender'
+  let choose = () => {}
   await page.routeWebSocket('**/signalk/v1/stream**', (socket) => {
-    const data = { ids: ['one', 'two'], defaultId: 'two', configuredId, configuredAvailable: false }
-    socket.send(JSON.stringify({ type: 'HISTORYPROVIDERS', data }))
+    const says = (data: object) => socket.send(JSON.stringify({ type: 'HISTORYPROVIDERS', data }))
+    const ids = ['one', 'two']
+    says({ ids, defaultId: 'two', configuredId, configuredAvailable: false })
+    choose = () => says({ ids, defaultId: 'one', configuredId: 'one', configuredAvailable: true })
   })
   await page.goto('#/settings')
   await page.getByRole('link', { name: /^History/ }).click()
@@ -536,9 +539,11 @@ test('chooses which add-on answers for history, and says when the chosen one is 
   await page.getByRole('combobox', { name: 'History provider' }).click()
   await page.getByRole('option').first().click()
   await expect.poll(() => chosen).toEqual(['one'])
+  choose()
+  await expect(page.getByRole('combobox', { name: 'History provider' })).toContainText('one')
   // The menu shows the choice, so nothing else says so.
   await page.waitForTimeout(500)
-  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
+  await expect(page.locator('[data-message]')).toHaveCount(0)
 })
 
 test('leaves History out on a Signal K too old to say what keeps it', async ({ page }) => {

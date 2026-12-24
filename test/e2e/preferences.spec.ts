@@ -143,15 +143,30 @@ test('keeps saying on the page that others may still see the old units', async (
   await page.goto('#/settings/units')
   await expect(page.getByRole('button', { name: 'Choose file' })).toBeEnabled()
   await add('First')
-  const said = page.locator('[data-sonner-toast]')
+  const said = page.locator('[data-message]')
   await expect(said).toHaveCount(1)
   await expect(said).toContainText('Imported First')
   await expect(said).toContainText(warning)
   await expect(said).toHaveCount(0)
   await expect(page.getByRole('main').getByText(warning)).toBeVisible()
 
+  // The default's own preset goes, and the setting that names it can't be changed.
+  await page.unroute('**/unitpreferences/config')
+  await page.request.put('/signalk/v1/unitpreferences/config', { data: { activePreset: 'First' } })
+  await page.route('**/unitpreferences/config', (route) =>
+    route.request().method() === 'PUT' ? route.fulfill({ status: 500, json: 'Broken' }) : route.fallback()
+  )
+  await page.getByRole('link', { name: /^First/ }).click()
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: 'Delete preset' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
+  await expect(page.getByRole('main').getByText(/^Couldn’t change the default units/)).toBeVisible()
+
+  // The next change puts both right.
   await page.unroute('**/unitpreferences/config')
   await add('Second')
   await expect(page.getByRole('link', { name: /^Second/ })).toBeVisible()
-  await expect(page.getByRole('main').getByText(warning)).toHaveCount(0)
+  await expect(page.getByRole('main').getByText(/old units|default units/)).toHaveCount(0)
+  const config = await (await page.request.get('/signalk/v1/unitpreferences/config')).json()
+  expect(config.activePreset).toBe('nautical-metric')
 })

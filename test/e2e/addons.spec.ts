@@ -131,7 +131,7 @@ test('updates everything at once', async ({ page }) => {
   await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
-test('says once which updates were refused', async ({ page }) => {
+test('says in one message that several updates were refused', async ({ page }) => {
   await page.route('**/skServer/appstore/available/', async (route) => {
     const response = await route.fetch()
     const updates = ['@mxtommy/kip', '@signalk/freeboard-sk'].map((name) => ({ name, version: '99.0.0' }))
@@ -142,8 +142,10 @@ test('says once which updates were refused', async ({ page }) => {
   )
   await page.goto('#/addons/updates')
   await page.getByRole('button', { name: 'Update all' }).click()
-  await expect(page.getByText(/^Couldn’t update .+ and 1 more$/)).toBeVisible()
-  await expect(page.locator('[data-sonner-toast]')).toHaveCount(1)
+  const said = page.locator('[data-message]')
+  await expect(said).toContainText(/Couldn’t update .+npm is busyand 1 more/)
+  await said.getByRole('button', { name: 'Close' }).click()
+  await expect(said).toHaveCount(0)
   await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
