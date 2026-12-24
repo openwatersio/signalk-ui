@@ -205,7 +205,6 @@ export function HomePage() {
         // An arrangement of my own would hide the one I just gave everyone.
         if (layout.isArranged) layout.reset()
         setDraft(undefined)
-        toast.success('Everyone starts from this layout now')
       },
       (error: Error) => toast.error('Couldn’t save it for everyone', { description: error.message })
     )

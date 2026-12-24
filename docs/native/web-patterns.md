@@ -43,6 +43,7 @@ These rules look different on each platform and mean the same, so nothing has to
 | One choice from a list is a dropdown in a row | A menu in the row | The row opens a dialog of radio buttons |
 | The label on the left and the control on the right | The same | A text field has its label inside, on a line of its own |
 | Buttons come after what they decide | Cancel and Save are at the top of a sheet | Close and Save are in the bar |
+| When something worked, no message says so | The page changes | The same |
 | The save button appears once something has changed | It is always there, and can't be touched until then | It is always there |
 | Values end the row | The same | A live reading does. A setting's value goes under its title |
 | What opens over other content is opaque | Glass, which the system keeps readable | The same as the web |
