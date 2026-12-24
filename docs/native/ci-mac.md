@@ -95,13 +95,13 @@ To stop using our Macs, and skip the wait for them:
 gh variable set CI_MAC --repo openwatersio/signalk-ui --body off
 ```
 
-To keep one Mac from taking new jobs while it finishes the one it has, create `~/.config/ci-mac/paused`. Delete the file to go on.
+To keep one Mac from taking new jobs while it finishes the one it has, create `~/.config/ci-mac/paused`. Delete the file to go on. Runs already in line go to GitHub's Macs after ten minutes.
 
 `~/Library/Logs/ci-mac/service.log` has what the program did, and the same folder has GitHub's runner log for each of the last 20 jobs.
 
 ## Updating
 
-The program runs from its own copy, so a change here reaches a Mac only when someone runs `install` there again. Read what changed first.
+The program runs from its own copy, so a change here reaches a Mac only when someone runs `install` there again. Read what changed first. Do it soon after a change to [find.sh](../../scripts/ci-mac/find.sh) or the workflows is merged, because the program and they have to agree.
 
 Once a month, and when the [version of Xcode](https://github.com/cirruslabs/macos-image-templates) or iOS changes, make a new virtual Mac. GitHub stops giving jobs to a runner 63 days after a newer one comes out.
 

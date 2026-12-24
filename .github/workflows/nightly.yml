@@ -77,6 +77,7 @@ jobs:
     with:
       app: android
 
+  # The next run also looks for the jobs whose names start with "Upload on", which may have sent Apple a build.
   # A release waits longer for our Mac than a test does, because GitHub often has none free.
   find-mac:
     name: Find a Mac to upload

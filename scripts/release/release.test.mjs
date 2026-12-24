@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { generateKeyPairSync, verify } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { buildNumber, isWanted, lastUploads, notesFrom } from './nightly.mjs'
 import { signIn, upload } from './play.mjs'
@@ -47,6 +48,7 @@ describe('lastUploads', () => {
     expect(await unsureAfter({ name: 'Upload on our Mac / Upload', conclusion: 'cancelled' }, last)).toEqual(['ios'])
     expect(await unsureAfter({ name: "Upload on GitHub's Mac / Upload", conclusion: 'success' })).toEqual(['ios'])
     expect(await unsureAfter({ name: 'Upload on our Mac', conclusion: 'skipped' }, last)).toEqual([])
+    expect(readFileSync('.github/workflows/nightly.yml', 'utf8').match(/^ {4}name: Upload on /gm)).toHaveLength(2)
   })
 
   it('finds nothing before the first one', async () =>

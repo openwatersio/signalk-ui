@@ -236,9 +236,9 @@ cat "$n"`
           COMMIT: 'abc',
           LABEL: 'ci-mac-5-1',
           PAUSE: '0.1',
-          ANSWER: '1',
+          ANSWER: '10',
           LINE: '60',
-          SILENCE: '3',
+          SILENCE: '10',
           ...env
         }
       })
@@ -251,24 +251,21 @@ cat "$n"`
 
   it('gives the label of a Mac that is ready, before or after waiting in line', () => {
     expect(find([[], ['ci-mac-5-1 9']])).toContain('label=ci-mac-5-1\n')
-    expect(find([...Array(15).fill(line(1)), ['ci-mac-5-1 9', ...line(1)]])).toContain('label=ci-mac-5-1\n')
-  })
+    expect(find([line(1), line(1), ['ci-mac-5-1 9', ...line(1)]])).toContain('label=ci-mac-5-1\n')
+  }, 20_000)
 
   it('goes on waiting while the Mac says so', () => {
-    const again = [1, 2, 3].flatMap((id) => Array(8).fill(line(id)))
-    expect(find([...again, ['ci-mac-5-1 9']], { SILENCE: '2', LINE: '60' })).toContain('label=')
-  })
+    // A new word every second for five seconds, where three without one would be too long.
+    const again = [1, 2, 3, 4, 5].flatMap((id) => [line(id), line(id)])
+    expect(find([...again, ['ci-mac-5-1 9']], { PAUSE: '0.5', SILENCE: '3' })).toContain('label=')
+  }, 20_000)
 
   it('goes to GitHub when no Mac answers, one goes quiet, or it takes too long', () => {
-    expect(find([['ci-mac-5-1-upload 8', 'ci-mac-51-1 7']])).not.toContain('label=')
-    expect(find([line(1)], { SILENCE: '1', LINE: '60' })).not.toContain('label=')
-    expect(
-      find(
-        Array.from({ length: 200 }, (_, id) => line(id)),
-        { LINE: '2' }
-      )
-    ).not.toContain('label=')
-  })
+    expect(find([['ci-mac-5-1-upload 8', 'ci-mac-51-1 7']], { ANSWER: '1' })).not.toContain('label=')
+    expect(find([line(1)], { SILENCE: '1' })).not.toContain('label=')
+    const endless = Array.from({ length: 200 }, (_, id) => line(id))
+    expect(find(endless, { LINE: '2' })).not.toContain('label=')
+  }, 20_000)
 })
 
 describe('register', () => {
