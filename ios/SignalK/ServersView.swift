@@ -4,7 +4,8 @@ import SwiftUI
 extension Session {
     /// How it stands, in one line.
     var status: String {
-        if server.isDemo { return server.addresses.first.flatMap { URL(string: $0)?.host() } ?? "" }
+        // It connects only while it's open, and its alarms are nobody's to answer.
+        if server.isDemo, state == .open || state == .connecting { return server.addresses.first.flatMap { URL(string: $0)?.host() } ?? "" }
         if let urgent, state == .open { return urgent.title }
         return switch state {
         case .open: "Connected"

@@ -55,15 +55,14 @@ class AlertService : Service() {
         super.onCreate()
         manager = getSystemService()!!
         AlertLevel.createChannels(this)
-        awake = getSystemService<PowerManager>()!!.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "signalk:alerts")
-        @Suppress("WakelockTimeout") // Listening has no end, and stopping the service lets go.
-        awake.acquire()
+        awake = getSystemService<PowerManager>()!!.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "signalk:alerts").apply { setReferenceCounted(false) }
         // The last run may have left some up. One that ended since goes once its boat has answered.
         for (left in manager.activeNotifications) if (left.tag != null)
             AlertLevel.entries.find { it.channel == left.notification.channelId }?.let { shown[left.tag] = it }
         scope.launch {
             // The demo's are nobody's to answer.
             servers.all.map { all -> all.filter { !it.saved.value.isDemo } }.collectLatest { sessions ->
+                if (sessions.isEmpty()) awake.release() else @Suppress("WakelockTimeout") awake.acquire()
                 val known = sessions.map { it.id }.toSet()
                 shown.keys.filter { it.substringBefore(' ') !in known && it != TEST }.forEach(::end)
                 coroutineScope {
@@ -167,7 +166,7 @@ class AlertService : Service() {
     }
 
     private suspend fun sayWhoIsListening(sessions: List<Session>) =
-        combine(sessions.map { session -> combine(session.saved, session.state) { saved, state -> saved.name to (state.connection == Connection.OPEN) } }) { it.toList() }
+        if (sessions.isEmpty()) listen("Add a boat to hear its alarms") else combine(sessions.map { session -> combine(session.saved, session.state) { saved, state -> saved.name to (state.connection == Connection.OPEN) } }) { it.toList() }
             .distinctUntilChanged().collect { boats ->
                 listen(boats.joinToString("\n") { (name, isOpen) -> if (isOpen) "$name is connected" else "$name can’t be reached" })
             }

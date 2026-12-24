@@ -91,19 +91,36 @@ class ServersTest {
     }
 
     @Test fun theDemoIsConnectedOnlyWhileOpen() = runBlocking<Unit> {
-        val demo = add(boat("urn:mrn:imo:mmsi:244999000", isLocked = false).url)
+        val example = boat("urn:mrn:imo:mmsi:244999000", isLocked = false)
+        store.save(listOf(SavedServer.demo().copy(addresses = listOf(example.url))))
+        val demo = servers.all.value.single()
+        assertNull(servers.open.value)
+        servers.open(demo)
         demo.until { it.connection == Connection.OPEN }
         val own = add(boat(isLocked = false).url)
         demo.until { it.connection == Connection.CONNECTING }
         own.until { it.connection == Connection.OPEN }
+        until { example.socket != null }
+        example.socket = null
         servers.isRunning = false
         servers.isRunning = true
         own.until { it.connection == Connection.OPEN }
-        assertEquals(Connection.CONNECTING, demo.state.value.connection)
+        servers.reconnect()
+        delay(1.seconds)
+        assertNull(example.socket)
         servers.remove(own)
         assertNull(servers.open.value)
         servers.open(demo)
         demo.until { it.connection == Connection.OPEN }
+    }
+
+    @Test fun aBoatWithTheDemosIdIsSomeonesOwn() {
+        val demo = SavedServer.demo()
+        assertTrue(demo.with(demo.addresses.single(), null).isDemo)
+        val own = demo.with("http://signalk.local:3000", null)
+        assertFalse(own.isDemo || own.isRenamed)
+        assertTrue(SavedServer.from(demo.json, emptyMap())!!.isDemo)
+        assertFalse(SavedServer.from(demo.copy(isDemo = false).json, emptyMap())!!.isDemo)
     }
 
     /** Two boats often share an address on different networks. One boat's sign-in must not go to the other. */

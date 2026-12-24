@@ -29,6 +29,15 @@ import Testing
         #expect(saved.map(\.isDemo) == [true, false] && saved.first?.isRenamed == true)
     }
 
+    @Test func aBoatWithTheDemosIDIsSomeonesOwn() {
+        var server = SavedServer.demo
+        server.add("https://demo.signalk.org")
+        #expect(server.isDemo && server.isRenamed)
+        server.add("http://signalk.local:3000")
+        #expect(!server.isDemo && !server.isRenamed)
+        #expect(!SavedServer(name: "Boat", arrival: Arrival(address: "http://b.local", vessel: SavedServer.demo.vessel)).isDemo)
+    }
+
     @Test func survivesWhatItCannotRead() throws {
         let whole = String(decoding: try JSONEncoder().encode(server()), as: UTF8.self)
         let bare = #"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","vessel":"vessels.b","addresses":["http://b.local"],"asked":{"href":"/"}}"#

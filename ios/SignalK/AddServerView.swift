@@ -45,6 +45,7 @@ struct AddServerView: View {
                 ForEach(servers.sessions) { session in
                     Section {
                         Button { servers.open(session, at: .home) } label: { ServerLabel(session: session, line: session.status) }
+                            .disabled(isTrying)
                     } header: { Text("No boat at hand?") } footer: { Text("A boat on the internet that anyone can look at.") }
                 }
             }

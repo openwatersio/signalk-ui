@@ -23,6 +23,9 @@ public struct SavedServer: Codable, Sendable, Equatable, Identifiable {
     /// Access this device has asked for and not heard about.
     public var asked: AskedAccess?
 
+    /// A new install came with it, so it isn't anyone's own boat.
+    public private(set) var isDemo = false
+
     public init(name: String, arrival: Arrival, certificate: String? = nil) {
         id = UUID()
         self.name = name
@@ -36,10 +39,9 @@ public struct SavedServer: Codable, Sendable, Equatable, Identifiable {
     public static var demo: SavedServer {
         var demo = SavedServer(name: "Demo boat", arrival: Arrival(address: "https://demo.signalk.org", vessel: "vessels.urn:mrn:imo:mmsi:244999000"))
         demo.isRenamed = true
+        demo.isDemo = true
         return demo
     }
-
-    public var isDemo: Bool { vessel == Self.demo.vessel }
 
     /// Reads what an older version of the app saved too, which can lack some of this.
     public init(from decoder: any Decoder) throws {
@@ -49,6 +51,7 @@ public struct SavedServer: Codable, Sendable, Equatable, Identifiable {
         addresses = try saved.decode([String].self, forKey: .addresses)
         name = try saved.decodeIfPresent(String.self, forKey: .name) ?? "Boat"
         isRenamed = try saved.decodeIfPresent(Bool.self, forKey: .isRenamed) ?? false
+        isDemo = try saved.decodeIfPresent(Bool.self, forKey: .isDemo) ?? false
         certificates = try saved.decodeIfPresent([String: String].self, forKey: .certificates) ?? [:]
         asked = try? saved.decodeIfPresent(AskedAccess.self, forKey: .asked)
     }
@@ -85,6 +88,11 @@ public struct SavedServer: Codable, Sendable, Equatable, Identifiable {
             addresses.removeAll { $0 == other }
             certificates[other] = nil
             if asked?.address == other { asked = nil }
+        }
+        if isDemo, !addresses.contains(address) {
+            // A boat of someone's own can have the same ID, and then its alarms matter.
+            isDemo = false
+            isRenamed = false
         }
         addresses.removeAll { $0 == address }
         addresses.insert(address, at: 0)

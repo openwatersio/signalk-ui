@@ -117,7 +117,7 @@ fun AddServerPage(servers: Servers, onBack: (() -> Unit)?, onAdded: () -> Unit) 
         if (network.isRefused) single { NotAllowed(NOT_ALLOWED, appSettings(LocalContext.current)) }
         if (onBack == null) for (session in saved) single("No boat at hand?", footer = "A boat on the internet that anyone can look at.") {
             val demo by session.saved.collectAsStateWithLifecycle()
-            Row(demo.name, onClick = { servers.open(session) }, line = { ServerStatus(session) })
+            Row(demo.name, onClick = { if (!isBusy) servers.open(session) }, line = { ServerStatus(session) })
         }
         item {
             Column(Modifier.padding(top = 24.dp).widthIn(max = FORM_WIDTH)) {

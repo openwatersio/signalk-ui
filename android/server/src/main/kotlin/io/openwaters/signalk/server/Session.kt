@@ -189,7 +189,7 @@ class Session(
     private suspend fun restart() {
         _state.update { it.away }
         running?.cancelAndJoin()
-        if (isWanted) start()
+        synchronized(this) { if (isWanted) start() }
     }
 
     private fun save(change: (SavedServer) -> SavedServer) {

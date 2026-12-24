@@ -197,7 +197,7 @@ The web UI belongs to one server. The apps hold several, so this part has no web
 | Adding one | A sheet with the servers found nearby first, then a field for an address | A full screen, the same |
 | An alarm on another boat | Its name and the most urgent alarm in the slot above the tab bar, which opens it, with how many more there are and a button that closes it | The same, in a bar above the content |
 
-With one server, nothing mentions switching. First run is the same screen as adding a server, with the demo boat between the nearby ones and the address. The demo is a saved server like the others, except that it connects only while it is open and never alerts the phone.
+With one server saved, nothing mentions switching. First run is the same screen as adding a server, with the demo boat between the nearby ones and the address. The demo is a saved server like the others, except that it connects only while it is open and never alerts the phone.
 
 iOS has no menu on a large title, and one drawn by hand is missing from VoiceOver. So the button beside it is the system's own.
 
