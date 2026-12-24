@@ -2,6 +2,7 @@ package io.openwaters.signalk.core
 
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 
 /** The levels that need someone, from least to most urgent, as Signal K names them. */
 enum class UrgentLevel { ALERT, WARN, ALARM, EMERGENCY }

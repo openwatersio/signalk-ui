@@ -445,7 +445,7 @@ class ServersTest {
         val session = add(boat.url)
         session.until { it.connection == Connection.OPEN }
         until { boat.socket != null }
-        val alarm = """{"state":"alarm","method":["sound"],"message":"environment.depth.belowKeel at or below 2"}"""
+        val alarm = """{"state":"alarm","method":["sound"],"message":"Keel depth at or below 2"}"""
         boat.say("notifications.environment.depth.belowKeel", alarm, source = "self.notificationhandler")
         val state = session.until { it.notifications.ordered.isNotEmpty() && it.learning.isEmpty() && it.about.isNotEmpty() }
         assertEquals("Keel depth at or below 6.6 ft", state.titleOf(state.notifications.ordered.first()))
