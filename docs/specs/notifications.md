@@ -170,7 +170,7 @@ Whatever joins Notifications while the UI is open is also a toast over the page,
 - **Anyone can close either kind,** which changes nothing in Notifications. One that stays is then hidden on that screen until the app is opened again, or until it becomes more urgent.
 - **Silence isn't enough.** A silenced alarm is [still unanswered](#answering), so its toast stays, with Acknowledge.
 - **An alarm or emergency is answered on its toast.** An access request isn't, because it needs a permission and an expiration. Its toast has no Approve or Deny.
-- **Touching one opens what its row opens.** An access request's opens the request in Notifications, where both choices are in view.
+- **Touching one opens what its row opens.** The toast for an access request opens the request in Notifications, where both choices are in view.
 - **An app leaves full screen** when an alarm or emergency arrives, because an app that fills the screen covers the toast.
 - **Two at most:** one for those that stay and one for those that leave. Each shows the most urgent, and "and 2 more" leads to Notifications. An access request comes after any alarm.
 - **Of those that leave, only what is new.** What was there when the page connected isn't, and neither is what the server sends again within 5 minutes of the connection coming back. One raised while the connection was away is. One that becomes more urgent is new again.

@@ -42,6 +42,7 @@ Answers go to Signal K and come back to every device. Someone who can only read 
 ## What it doesn't do yet
 
 - An alarm nobody has answered gets no toast after the page is opened again, or after someone has looked at Notifications. It stays in the list, and on the bell.
+- The toast for an access request leaves after a few seconds, though someone is waiting on the answer. The request stays in the list, and on the bell.
 - An app that fills the screen with its own full-screen button covers an alarm's toast.
 - It makes no sound.
 - It works while the UI is open. It can't reach a phone that is asleep or ashore.
