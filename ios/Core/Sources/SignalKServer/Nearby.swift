@@ -13,6 +13,8 @@ public final class Nearby {
         /// The boat's own ID, when it is announced.
         public let vessel: String?
         let service: Service
+        /// Where it is, once it has been looked up.
+        public internal(set) var address: String?
     }
 
     struct Service: Sendable, Equatable {
@@ -27,6 +29,7 @@ public final class Nearby {
 
     @ObservationIgnored private var browsers: [NWBrowser] = []
     @ObservationIgnored private var found: [String: [Boat]] = [:]
+    @ObservationIgnored private var lookups: [String: Task<Void, Never>] = [:]
 
     public init() {}
 
@@ -55,6 +58,8 @@ public final class Nearby {
         browsers.forEach { $0.cancel() }
         browsers = []
         found = [:]
+        lookups.values.forEach { $0.cancel() }
+        lookups = [:]
         boats = []
     }
 
@@ -62,10 +67,26 @@ public final class Nearby {
     private func take(_ boats: [Boat], from type: String) {
         guard !browsers.isEmpty else { return }
         found[type] = boats
+        let known = Dictionary(self.boats.map { ($0.id, $0) }) { first, _ in first }
         var seen: Set<String> = []
         self.boats = ["_signalk-https._tcp", "_signalk-http._tcp"].flatMap { found[$0] ?? [] }
             .filter { seen.insert($0.id).inserted }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            .map { boat in
+                var boat = boat
+                if let last = known[boat.id], last.service == boat.service { boat.address = last.address }
+                return boat
+            }
+        for boat in self.boats where boat.address == nil { lookUp(boat) }
+    }
+
+    private func lookUp(_ boat: Boat) {
+        lookups[boat.id]?.cancel()
+        lookups[boat.id] = Task {
+            let address = await Self.address(of: boat)
+            guard !Task.isCancelled, let index = boats.firstIndex(where: { $0.id == boat.id && $0.service == boat.service }) else { return }
+            boats[index].address = address
+        }
     }
 
     private nonisolated static func boat(_ result: NWBrowser.Result) -> Boat? {

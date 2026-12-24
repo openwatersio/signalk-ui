@@ -5,7 +5,7 @@ import SwiftUI
 struct AccountView: View {
     @Environment(Session.self) private var session
     @Environment(Servers.self) private var servers
-    @Environment(\.isSigningIn) @Binding private var isSigningIn
+    @Environment(\.joining) @Binding private var joining
     @AppStorage("appearance") private var appearance = Appearance.automatic
     /// The boat to sign out of, which stays the one asked about if another opens meanwhile.
     @State private var signingOut: Session?
@@ -17,8 +17,11 @@ struct AccountView: View {
                     NavigationLink { ServersView() } label: { ServerLabel(session: session, line: who) }
                     if session.access?.isSignedIn == true {
                         Button("Sign out", role: .destructive) { signingOut = session }
+                    } else if session.server.asked != nil {
+                        Button("See the request") { joining = .status }
                     } else if session.access?.canSignIn == true {
-                        Button("Sign in") { isSigningIn = true }
+                        if session.access?.canAsk == true { Button("Request access") { joining = .request } }
+                        Button("Sign in with a password") { joining = .password }
                     }
                 }
                 Section("This \(UIDevice.current.model)") {

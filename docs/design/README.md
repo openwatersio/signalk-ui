@@ -25,6 +25,8 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 
 - **Items in a grid or list are the same size.** Every cell holds the same shape, whatever it stands for. Where the things themselves differ in size, each is drawn at a size they all share.
 - **Text in the same place is the same length.** Descriptions, labels and names that repeat down a list or across a grid take the same number of lines. One that runs longer than its neighbors is rewritten, not wrapped.
+- **What is the same on every row is left out.** An icon earns its place in a list by telling the rows apart. One that every row would have, such as a boat beside each boat, takes room from what does.
+- **Things a person could confuse show what tells them apart.** Something found on the network has its address under its name, since a name is whatever its owner chose. Things already saved show it when two have the same name.
 - **The same value keeps its size as it changes.** A number does not grow or shrink as its digits come and go. Sizes are set for the longest value expected, and digits are tabular.
 - **One rule decides what every instance shows.** Where the same kind of thing appears several times on a screen, what each shows follows from one rule a person could guess, such as "the longest name that fits". Two neighbors never differ for a reason that can't be seen.
 - **Space is as even as the things it separates.** Nothing touches the edge of the screen, the menu, or the thing beside it. The gap on one side of a control matches the gap on the other, and controls of a kind keep the same gap wherever they appear. Gaps come from the spacing scale, not from a number chosen for one spot.
@@ -89,6 +91,9 @@ Check every button, menu item, field and page name against these.
 - **What applies everywhere applies here.** A screen that is special in how it is filled still takes the ordinary actions. If Add works on one page it works on every page, and a control is not disabled to protect a rule the person never sees.
 - **One way in for one kind of job.** Everything of a kind is added from one place, with a choice inside it, not from a menu that leads to a different sheet for each. An Add button that would open a menu of one or two items does the thing itself.
 - **A control sits beside what it acts on.** What names and moves a page is the tab or dots that stand for it, what removes it is in the page's bar, and what changes found widgets is under them. A menu that gathers them in one corner is the last resort, except for what is seldom used.
+- **Every way in is offered at once.** Someone who reaches a boat that isn't open to everyone chooses how to continue on one page: Request access first, since it needs no password, then Sign in with a password, then Continue without signing in where the boat allows it. A choice the server doesn't offer is left out, and a page with nothing to choose is skipped. It is asked once, and Account keeps the other ways in.
+- **Waiting can be seen and ended.** Something sent for an answer has a row in Notifications until the answer comes, which opens it and can cancel it. It isn't counted, since nobody here has to act. A yes takes effect where the person is. A no says so and offers to ask again.
+- **There is something to try with nothing of your own.** A first page that needs a boat also offers one to look at, named as a demo, below the real ones.
 - **Every step has a way back.** A flow of several steps lets someone return to the step before without losing the rest, and close from any step.
 - **What a decision depends on is in view before the buttons.** The choices come first and the buttons that act on them come last, with nothing hidden behind a press.
 

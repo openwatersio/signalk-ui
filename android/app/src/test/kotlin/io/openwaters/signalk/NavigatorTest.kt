@@ -1,6 +1,7 @@
 package io.openwaters.signalk
 
 import androidx.compose.runtime.saveable.SaverScope
+import io.openwaters.signalk.pages.Joining
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -49,6 +50,16 @@ class NavigatorTest {
         assertEquals(Screen.Account, restored.current)
         restored.go(Place.DATA)
         assertEquals(Screen.Data(""), restored.current)
+    }
+
+    @Test fun aBoatThatWasAddedAsksHowToGoOn() {
+        val navigator = Navigator().apply { show("aurora"); go(Place.ACCOUNT); open(Screen.Servers); open(Screen.AddServer) }
+        navigator.arrive("wren", asks = true)
+        assertEquals(listOf(Screen.Home, Screen.Join(Joining.ADDED)), navigator.behind)
+        val kept = with(Navigator.Saver) { SaverScope { true }.save(navigator) }
+        assertEquals(navigator.behind, Navigator.Saver.restore(kept!!)!!.behind)
+        navigator.arrive("demo", asks = false)
+        assertEquals(listOf<Screen>(Screen.Home), navigator.behind)
     }
 
     @Test fun comesBackAsItWas() {

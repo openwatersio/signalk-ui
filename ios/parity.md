@@ -13,8 +13,8 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `data` | Data | Behind. One level at a time, with no search and no other vessels |
 | `data/*` | A level, value or other vessel | Behind. Shows levels and values, and can't change anything. Sources go by their raw names |
 | `preferences` | Preferences | Behind |
-| `notifications` | Notifications | Behind. Lists what is active, and can't silence, acknowledge or filter it |
-| `sign-in` | Signing in | Different on purpose. A sheet over the boat's page, and a device can ask for access too. Single sign-on ends in a browser the app can't read, so the app says to ask for access instead |
+| `notifications` | Notifications | Behind. Lists what is active and this device's own request for access, and can't silence, acknowledge or filter it |
+| `sign-in` | Signing in | Different on purpose. One page offers Request access, a password, or only looking where the boat allows it. Single sign-on ends in a browser the app can't read, so the app says it can't use it |
 
 ## Settings
 

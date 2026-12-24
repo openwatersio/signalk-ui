@@ -19,14 +19,14 @@ extension Session {
 struct ServerLabel: View {
     let session: Session
     let line: String
+    @Environment(Servers.self) private var servers
 
     var body: some View {
-        Label {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(session.server.name)
-                Text(line).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
-            }
-        } icon: { Image(systemName: "sailboat") }
+        VStack(alignment: .leading, spacing: 2) {
+            Text(session.server.name)
+            if let address = servers.tellingAddress(of: session) { Text(address).font(.subheadline).foregroundStyle(.secondary) }
+            Text(line).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+        }
     }
 }
 

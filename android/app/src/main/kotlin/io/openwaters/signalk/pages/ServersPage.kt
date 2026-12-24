@@ -42,7 +42,7 @@ fun ServersPage(servers: Servers, onBack: () -> Unit, onAdd: () -> Unit, onOpen:
         group(all, key = { it.id }) { session, index ->
             val saved by session.saved.collectAsStateWithLifecycle()
             Row(
-                saved.name, index, all.size, { onOpen(session) }, R.drawable.ic_design, line = { ServerStatus(session) },
+                saved.name, index, all.size, { onOpen(session) }, line = { ServerStatus(session, all) },
                 end = { More(saved.name, onRename = { renaming = session }, onRemove = { removing = session }) },
             )
         }

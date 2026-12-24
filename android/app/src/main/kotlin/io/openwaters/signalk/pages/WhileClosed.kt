@@ -18,7 +18,7 @@ import io.openwaters.signalk.server.Trouble
 fun WhileClosed(session: Session, title: @Composable () -> Unit, content: @Composable () -> Unit) {
     val state by session.state.collectAsStateWithLifecycle()
     when (val trouble = state.trouble) {
-        null -> if (state.connection == Connection.LOCKED) SignInPage(session, onBack = null) else content()
+        null -> if (state.connection == Connection.LOCKED) JoinPage(session, Joining.CLOSED, onDone = null) else content()
         else -> Page(title) { TroubleMessage(session, trouble, Modifier.padding(it)) }
     }
 }

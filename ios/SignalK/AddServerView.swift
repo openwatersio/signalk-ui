@@ -15,6 +15,9 @@ struct AddServerView: View {
     @State private var question: Question?
     @State private var added: Session?
 
+    /// The Signal K project's own.
+    private static let demo = "https://demo.signalk.org"
+
     /// A certificate to decide about before going on.
     private struct Question: Identifiable {
         let id = UUID()
@@ -28,7 +31,7 @@ struct AddServerView: View {
         Form {
             Section("Nearby") {
                 ForEach(nearby.boats) { boat in
-                    Button { connect(to: boat) } label: { Label(boat.name, systemImage: "sailboat") }
+                    Button { connect(to: boat) } label: { PlaceLabel(name: boat.name, address: boat.address?.withoutScheme) }
                 }
                 if nearby.isNotAllowed {
                     Text("Signal K isn’t allowed to look for boats on your network.")
@@ -40,6 +43,13 @@ struct AddServerView: View {
                         ProgressView()
                     }
                 }
+            }
+            if !servers.sessions.contains(where: { $0.server.addresses.contains(Self.demo) }) {
+                Section {
+                    Button { attempt([Self.demo], name: "Demo boat", isDemo: true) } label: {
+                        PlaceLabel(name: "Demo boat", address: Self.demo.withoutScheme)
+                    }
+                } header: { Text("No boat at hand?") } footer: { Text("A boat on the internet that anyone can look at.") }
             }
             Section {
                 TextField("signalk.local", text: $text)
@@ -71,7 +81,7 @@ struct AddServerView: View {
         .toolbar {
             if !isFirst { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
-        .navigationDestination(item: $added) { SignInView(session: $0, isLast: true, close: { dismiss() }) }
+        .navigationDestination(item: $added) { JoinView(session: $0, isNew: true) { dismiss() } }
         .sheet(item: $question) { question in
             NavigationStack {
                 CertificateView(certificate: question.certificate, isChanged: false) {
@@ -110,21 +120,25 @@ struct AddServerView: View {
         }
     }
 
-    private func attempt(_ addresses: [String], name: String?, certificates: [String: String] = [:]) {
+    private func attempt(_ addresses: [String], name: String?, certificates: [String: String] = [:], isDemo: Bool = false) {
         problem = nil
         isTrying = true
         Task {
-            await look(addresses, name: name, certificates: certificates)
+            await look(addresses, name: name, certificates: certificates, isDemo: isDemo)
             isTrying = false
         }
     }
 
-    private func look(_ addresses: [String], name: String?, certificates: [String: String]) async {
+    private func look(_ addresses: [String], name: String?, certificates: [String: String], isDemo: Bool = false) async {
         do throws(ReachError) {
             let arrival = try await reach(addresses, certificates: certificates)
             let host = URL(string: arrival.address)?.host() ?? arrival.address
             do throws(UsesHTTPS) {
-                await arrived(at: try servers.add(arrival, name: name ?? host, certificate: certificates[arrival.address]))
+                let isKnown = servers.sessions.contains { $0.server.vessel == arrival.vessel }
+                // Nobody signs in to the demo, so there is nothing to ask.
+                let session = try servers.add(arrival, name: name ?? host, certificate: certificates[arrival.address], joins: !isDemo)
+                if isFirst { return }
+                if isDemo { dismiss() } else { await arrived(at: session, isKnown: isKnown) }
             } catch {
                 problem = "\(error.name) uses https at this address. To use plain http instead, remove the boat and add it again."
             }
@@ -141,12 +155,12 @@ struct AddServerView: View {
         }
     }
 
-    /// Goes on to signing in when the boat needs it. The first boat takes over the whole screen, and asks there.
-    private func arrived(at session: Session) async {
-        if isFirst { return }
+    /// Goes on to asking how to continue. One that was here already has been asked about, unless it shows nothing.
+    private func arrived(at session: Session, isKnown: Bool) async {
         for _ in 0..<50 {
             switch session.state {
             case .needsSignIn: added = session
+            case .open where !isKnown && session.access?.isOpen == false && session.access?.isSignedIn == false: added = session
             case .connecting:
                 try? await Task.sleep(for: .milliseconds(100))
                 continue
@@ -155,6 +169,19 @@ struct AddServerView: View {
             return
         }
         dismiss()
+    }
+}
+
+/// A boat to add, by its name and where it is.
+private struct PlaceLabel: View {
+    let name: String
+    let address: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(name)
+            if let address { Text(address).font(.subheadline).foregroundStyle(.secondary) }
+        }
     }
 }
 

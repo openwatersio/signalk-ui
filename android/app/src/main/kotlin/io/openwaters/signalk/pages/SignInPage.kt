@@ -45,38 +45,30 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.openwaters.signalk.FORM_WIDTH
-import io.openwaters.signalk.Message
 import io.openwaters.signalk.Page
 import io.openwaters.signalk.R
-import io.openwaters.signalk.server.Refusal
 import io.openwaters.signalk.server.Session
 import kotlinx.coroutines.launch
 import java.io.IOException
 
 /**
- * Signing in to a boat, or asking for access.
+ * Signing in to a boat with a password.
  *
- * @param onBack leaves without signing in. Null while the boat shows nothing until then.
+ * @param onBack leaves without signing in, and once someone has.
  */
 @Composable
-fun SignInPage(session: Session, onBack: (() -> Unit)?) {
+fun SignInPage(session: Session, onBack: () -> Unit) {
     val saved by session.saved.collectAsStateWithLifecycle()
-    val request = saved.request
     val state by session.state.collectAsStateWithLifecycle()
     val isIn = saved.tokenFor(state.url) != null
-    LaunchedEffect(isIn) { if (isIn) onBack?.invoke() }
+    LaunchedEffect(isIn) { if (isIn) onBack() }
     Page({ Text("Sign in to ${saved.name}") }, onBack) { inside ->
-        if (request != null) Message(
-            "Waiting for an admin", "Approve “${request.description}” in Signal K’s notifications.", Modifier.padding(inside),
-        ) {
-            CircularProgressIndicator(Modifier.padding(8.dp))
-            TextButton(session::stopWaiting) { Text("Stop waiting") }
-        } else SignInForm(session, onBack, Modifier.padding(inside))
+        SignInForm(session, Modifier.padding(inside))
     }
 }
 
 @Composable
-private fun SignInForm(session: Session, onBack: (() -> Unit)?, modifier: Modifier) {
+private fun SignInForm(session: Session, modifier: Modifier) {
     val state by session.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var user by rememberSaveable { mutableStateOf("") }
@@ -125,23 +117,5 @@ private fun SignInForm(session: Session, onBack: (() -> Unit)?, modifier: Modifi
             onKeyboardAction = { signIn() },
         )
         Button(signIn, Modifier.fillMaxWidth(), enabled = canSend) { Text("Sign in") }
-        val refusal = when (state.refusal) {
-            Refusal.DENIED -> "The request was denied."
-            Refusal.LOST -> "Signal K restarted and lost the request. Ask again."
-            null -> null
-        }
-        state.singleSignOn?.let { Explanation("This app can’t use $it yet. Ask for access instead.") }
-        if (state.access?.canAsk == true) {
-            refusal?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            FilledTonalButton({ run { session.askForAccess("Signal K on ${Build.MODEL}") } }, Modifier.fillMaxWidth(), enabled = !isBusy) {
-                Text("Ask for access")
-            }
-            Explanation("An admin approves this device on the boat, so you don’t need a password.")
-        }
-        if (onBack != null) TextButton(onBack, Modifier.fillMaxWidth()) { Text("Not now") }
     }
 }
-
-@Composable
-private fun Explanation(text: String) =
-    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)

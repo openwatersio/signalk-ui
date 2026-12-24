@@ -18,6 +18,8 @@ The ones at the top matter most.
 | **Answers as small icons in a list row** | Neither platform forbids a button in a row, but Silence beside Acknowledge is easy to miss on a moving boat, and a name that shows on hover never shows on a touch screen | The row opens what it's about. Answering comes in stage 3 | Put the answers, in words, on the notification's own page. Swiping a row can be the quick way |
 | **Back goes up a level** | Android's Back returns to where you were, which can be somewhere else, and the arrow in its bar does the same | Each place in the menu keeps its own history | Tell "up" from "back" on the web: the page's button goes up, and the browser's Back goes back |
 | **A preview pinned above the form** that configures it | With the keyboard open, large text, or a phone on its side, the preview leaves no room for the form | Nothing yet. An iPhone would show the form in a half-height sheet over the real thing | Let the preview shrink, then scroll away, when the window is short |
+| **A sign-in page with only a password** | A phone is used by one person, and typing a password on it is the slow way in | One page after a boat is added: Request access, Sign in with a password, or Continue without signing in | Offer the same three on the sign-in page, with the same words, so a tablet at the helm needs no password either |
+| **No sign of a request that is waiting** | The app can be closed for hours before an admin answers | A row in Notifications that opens the request and can cancel it | Show the browser's own request there too, once the web can send one |
 
 ## Worth settling once for all three
 

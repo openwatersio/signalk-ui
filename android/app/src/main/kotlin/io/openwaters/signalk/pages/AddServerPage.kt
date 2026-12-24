@@ -61,9 +61,10 @@ import kotlinx.coroutines.launch
  * Adding a boat: the ones on this network, or an address.
  *
  * @param onBack null on the first run, when there is nothing to go back to.
+ * @param onAdded told which boat, and whether to ask how to go on with it.
  */
 @Composable
-fun AddServerPage(servers: Servers, onBack: (() -> Unit)?, onAdded: () -> Unit) {
+fun AddServerPage(servers: Servers, onBack: (() -> Unit)?, onAdded: (boat: String, asks: Boolean) -> Unit) {
     val scope = rememberCoroutineScope()
     val network = rememberNetworkPermission()
     var text by rememberSaveable { mutableStateOf("") }
@@ -72,14 +73,17 @@ fun AddServerPage(servers: Servers, onBack: (() -> Unit)?, onAdded: () -> Unit) 
     var asking by remember { mutableStateOf<Asking?>(null) }
 
     /** @param trusted the certificate someone just agreed to, and where. */
-    fun connect(urls: List<String>, name: String?, tried: String, trusted: Pair<String, String>? = null) {
+    fun connect(urls: List<String>, name: String?, tried: String, trusted: Pair<String, String>? = null, isDemo: Boolean = false) {
         if (isBusy) return
         isBusy = true
         error = null
         scope.launch {
             when (val reached = servers.reach(urls, listOfNotNull(trusted).toMap())) {
                 is Reached.Boat -> {
-                    if (servers.add(reached, name ?: reached.url.toUri().host.orEmpty()) != null) onAdded()
+                    val isKnown = servers.known(reached) != null
+                    val added = servers.add(reached, name ?: reached.url.toUri().host.orEmpty())
+                    // One that was here already has been asked about, and nobody signs in to the demo.
+                    if (added != null) onAdded(added.id, !isKnown && !isDemo)
                     else error = "${servers.known(reached)?.saved?.value?.name} uses https at this address. " +
                         "To use plain http instead, remove the boat and add it again."
                 }
@@ -113,6 +117,12 @@ fun AddServerPage(servers: Servers, onBack: (() -> Unit)?, onAdded: () -> Unit) 
             Row("Look for boats on this network", onClick = { network.ask({}) {} }, icon = R.drawable.ic_sensors)
         }
         if (network.isRefused) single { NotAllowed(NOT_ALLOWED, appSettings(LocalContext.current)) }
+        if (servers.all.value.none { DEMO in it.saved.value.addresses }) single("No boat at hand?", footer = "A boat on the internet that anyone can look at.") {
+            Row(
+                "Demo boat", onClick = { connect(listOf(DEMO), "Demo boat", tried = "the demo boat", isDemo = true) },
+                line = { Text(DEMO.substringAfter("://")) },
+            )
+        }
         item {
             Column(Modifier.padding(top = 24.dp).widthIn(max = FORM_WIDTH)) {
                 OutlinedTextField(
@@ -158,12 +168,15 @@ private fun LazyListScope.nearby(onBoat: (NearbyBoat) -> Unit) = item {
         if (boats.isEmpty()) Row("Looking for boats…", leading = { CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) })
         boats.forEachIndexed { index, boat ->
             Row(
-                boat.name, index, boats.size, { onBoat(boat) }, R.drawable.ic_design,
+                boat.name, index, boats.size, { onBoat(boat) },
                 line = { Text(boat.urls.first().substringAfter("://")) },
             )
         }
     }
 }
+
+/** The Signal K project's own. */
+private const val DEMO = "https://demo.signalk.org"
 
 private const val NOT_ALLOWED = "Signal K isn’t allowed to look for boats on your network."
 

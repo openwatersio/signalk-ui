@@ -135,4 +135,5 @@ A rule marked **ours** is our own choice where Google gives none.
 ## Starting
 
 - The system's splash screen, and none of our own. [Android](https://developer.android.com/develop/ui/views/launch/splash-screen)
+- **Ours:** How to continue with a new boat is a full-screen page of full-width buttons with what each means under it. The recommended one is filled and the others are tonal. Back means not now.
 - The icon has a one-color version for people who tint their icons. [Android](https://developer.android.com/develop/ui/views/launch/icon_design_adaptive)

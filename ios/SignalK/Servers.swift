@@ -10,6 +10,8 @@ import WebKit
 final class Servers {
     private(set) var sessions: [Session] = []
     private(set) var openID: UUID?
+    /// A new install's first boat, while it asks how to go on.
+    var joining: Session?
     /// Where in the menu to go next, such as after touching an alert.
     var destination: Place?
 
@@ -80,6 +82,12 @@ final class Servers {
         sessions.forEach { $0.restart() }
     }
 
+    /// The address, when another boat in the list goes by the same name.
+    func tellingAddress(of session: Session) -> String? {
+        let isShared = sessions.contains { $0 !== session && $0.server.name.localizedCaseInsensitiveCompare(session.server.name) == .orderedSame }
+        return isShared ? session.address.withoutScheme : nil
+    }
+
     func open(_ session: Session, at place: Place? = nil) {
         openID = session.id
         if let place { destination = place }
@@ -87,13 +95,14 @@ final class Servers {
     }
 
     /// Adds a server and opens it. One that is already here learns another address, unless that would undo its https.
-    func add(_ arrival: Arrival, name: String, certificate: String?) throws(UsesHTTPS) -> Session {
+    func add(_ arrival: Arrival, name: String, certificate: String?, joins: Bool = true) throws(UsesHTTPS) -> Session {
         if let known = sessions.first(where: { $0.server.vessel == arrival.vessel }) {
             guard known.add(arrival, certificate: certificate) else { throw UsesHTTPS(name: known.server.name) }
             open(known, at: .home)
             return known
         }
         let added = session(SavedServer(name: name, arrival: arrival, certificate: certificate))
+        if joins, sessions.isEmpty { joining = added }
         sessions.append(added)
         open(added, at: .home)
         added.start()
@@ -138,6 +147,11 @@ final class Servers {
     private func alarms(on session: Session) -> [Alarm] {
         session.notifications.filter { !$0.isAcknowledged && $0.level >= .alarm }.map { Alarm(session: session, notification: $0) }
     }
+}
+
+extension String {
+    /// An address as people write it.
+    var withoutScheme: String { replacing(/^https?:\/\//, with: "") }
 }
 
 struct UsesHTTPS: Error {

@@ -507,6 +507,9 @@ public final class Session: Identifiable {
         followRequest()
     }
 
+    /// Someone has seen how the last request ended.
+    public func forgetRefusal() { refusal = nil }
+
     public func stopAsking() {
         asking?.cancel()
         asking = nil

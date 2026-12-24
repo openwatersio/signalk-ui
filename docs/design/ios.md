@@ -119,4 +119,5 @@ A rule marked **ours** is our own choice where Apple gives none.
 
 - The launch screen has no words and no logo, and looks like the first page. [HIG](https://developer.apple.com/design/human-interface-guidelines/launching#Launch-screens)
 - The app opens where someone left it. [HIG](https://developer.apple.com/design/human-interface-guidelines/launching#Best-practices)
+- **Ours:** How to continue with a new boat is a page of full-width buttons with what each means under it. The recommended one alone is `.borderedProminent`. It takes the whole screen for the first boat and is pushed in the Add sheet for another. From Account and Notifications it is a sheet.
 - The icon comes in default, dark, clear and tinted. [HIG](https://developer.apple.com/design/human-interface-guidelines/app-icons#Appearances)

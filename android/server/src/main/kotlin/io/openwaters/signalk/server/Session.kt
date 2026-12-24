@@ -511,6 +511,9 @@ class Session(
         save { it.copy(request = PendingRequest(http.url, href, clientId, description)) }
     }
 
+    /** Someone has seen how the last request ended. */
+    fun forgetRefusal() = _state.update { it.copy(refusal = null) }
+
     fun stopWaiting() = save { it.copy(request = null) }
 
     private suspend fun waitForAdmin() = _saved.map { it.request }.distinctUntilChanged().collectLatest { request ->

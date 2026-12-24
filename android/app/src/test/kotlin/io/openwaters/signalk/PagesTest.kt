@@ -41,7 +41,8 @@ import io.openwaters.signalk.core.ValuePart
 import io.openwaters.signalk.pages.AddServerPage
 import io.openwaters.signalk.pages.AlertsPage
 import io.openwaters.signalk.pages.ServersPage
-import io.openwaters.signalk.pages.SignInPage
+import io.openwaters.signalk.pages.JoinPage
+import io.openwaters.signalk.pages.Joining
 import io.openwaters.signalk.server.Clients
 import io.openwaters.signalk.server.SavedServer
 import io.openwaters.signalk.server.ServerStore
@@ -163,15 +164,15 @@ class PagesTest {
 
     @Test @Config(qualifiers = TABLET)
     fun aFormStaysNarrowOnATablet() {
-        show { AddServerPage(remember { boats(0) }, onBack = null, onAdded = {}) }
+        show { AddServerPage(remember { boats(0) }, onBack = null, onAdded = { _, _ -> }) }
         assertForm("Connect", title = "Add a server")
     }
 
     @Test @Config(qualifiers = TABLET)
-    fun signingInStaysNarrowOnATablet() {
+    fun theWaysInStayNarrowOnATablet() {
         val session = boats(1).all.value.single()
-        show { SignInPage(session, onBack = null) }
-        assertForm("Sign in", title = "Sign in to Boat 0")
+        show { JoinPage(session, Joining.CLOSED, onDone = null) }
+        assertForm("Sign in with a password", title = "Boat 0")
     }
 
     private fun assertForm(button: String, title: String) {

@@ -11,16 +11,26 @@ enum Place: String {
 struct MainView: View {
     @Environment(Servers.self) private var servers
     @SceneStorage("place") private var place = Place.home
-    @State private var isSigningIn = false
+    @State private var joining: Joining?
 
     var body: some View {
-        if let session = servers.open {
+        if let session = servers.joining {
+            NavigationStack { JoinView(session: session, isNew: true) { servers.joining = nil } }
+        } else if let session = servers.open {
             menu(session)
                 .environment(session)
-                .sheet(isPresented: $isSigningIn) {
-                    NavigationStack { SignInView(session: session).id(session.id) }.themed()
+                .sheet(item: $joining, onDismiss: session.forgetRefusal) { joining in
+                    NavigationStack {
+                        if joining == .password {
+                            SignInView(session: session)
+                        } else {
+                            JoinView(session: session, asksAtOnce: joining == .request) { self.joining = nil }
+                        }
+                    }
+                    .id(session.id)
+                    .themed()
                 }
-                .environment(\.isSigningIn, $isSigningIn)
+                .environment(\.joining, $joining)
         } else {
             NavigationStack { AddServerView(isFirst: true) }
         }
@@ -45,8 +55,8 @@ struct MainView: View {
 }
 
 extension EnvironmentValues {
-    /// Whether the sign-in for the boat that is open shows.
-    @Entry var isSigningIn: Binding<Bool> = .constant(false)
+    /// The way into the boat that is open, while someone is taking it.
+    @Entry var joining: Binding<Joining?> = .constant(nil)
 }
 
 /// The one line that matters wherever you are, in the system's own place for it: an alarm on another boat, or that this
@@ -123,7 +133,7 @@ private struct StatusLine: View {
 /// What a page shows in place of the boat's own content, until there is some.
 struct BoatContent<Content: View>: View {
     @Environment(Session.self) private var session
-    @Environment(\.isSigningIn) @Binding private var isSigningIn
+    @Environment(\.joining) @Binding private var joining
     let hasContent: Bool
     @ViewBuilder let content: Content
 
@@ -131,11 +141,22 @@ struct BoatContent<Content: View>: View {
         switch session.state {
         case .needsSignIn:
             ContentUnavailableView {
-                Label(session.isSignedOut ? "Sign in again" : "Sign in to \(session.server.name)", systemImage: "person.badge.key")
+                Label(session.isSignedOut ? "Your access ended" : session.server.name, systemImage: "person.badge.key")
             } description: {
-                Text(session.server.asked == nil ? "This boat shows nothing until someone signs in." : "Waiting for an admin")
+                if session.server.asked != nil {
+                    Text("Waiting for an admin")
+                } else {
+                    Text(session.refusal?.text ?? "This boat shows nothing until an admin lets you in or you sign in.")
+                }
             } actions: {
-                Button(session.server.asked == nil ? "Sign in" : "See the request") { isSigningIn = true }.buttonStyle(.borderedProminent)
+                if session.server.asked != nil {
+                    Button("See the request") { joining = .status }.buttonStyle(.borderedProminent)
+                } else if session.access?.canAsk == true {
+                    Button("Request access") { joining = .request }.buttonStyle(.borderedProminent)
+                    Button("Sign in with a password") { joining = .password }
+                } else {
+                    Button("Sign in with a password") { joining = .password }.buttonStyle(.borderedProminent)
+                }
             }
         case .otherBoat:
             ContentUnavailableView(

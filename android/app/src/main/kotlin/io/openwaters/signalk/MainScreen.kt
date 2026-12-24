@@ -46,6 +46,8 @@ import io.openwaters.signalk.pages.DataPage
 import io.openwaters.signalk.pages.HomePage
 import io.openwaters.signalk.pages.NotificationsPage
 import io.openwaters.signalk.pages.ServersPage
+import io.openwaters.signalk.pages.JoinPage
+import io.openwaters.signalk.pages.Joining
 import io.openwaters.signalk.pages.SignInPage
 import io.openwaters.signalk.pages.WhileClosed
 import io.openwaters.signalk.pages.picturesOf
@@ -56,7 +58,7 @@ import io.openwaters.signalk.server.Session
 @Composable
 fun MainScreen(servers: Servers, alerts: Alerts, navigator: Navigator, appearance: Appearance, onAppearance: (Appearance) -> Unit) {
     val session by servers.open.collectAsStateWithLifecycle()
-    val open = session ?: return AddServerPage(servers, onBack = null, onAdded = navigator::startOver)
+    val open = session ?: return AddServerPage(servers, onBack = null, onAdded = navigator::arrive)
     // Before anything is drawn, or the last boat's page would show this one's data for a moment.
     remember(open.id) { open.id.also(navigator::show) }
     val state by open.state.collectAsStateWithLifecycle()
@@ -152,17 +154,15 @@ private fun Destination(
         is Screen.Data -> WhileClosed(session, title = { Text("Data") }) {
             DataPage(session, screen.path, onBack = back.takeIf { screen.path.isNotEmpty() }, openData)
         }
-        Screen.Notifications -> WhileClosed(session, title = { Text("Notifications") }) { NotificationsPage(session, openData) }
+        Screen.Notifications -> WhileClosed(session, title = { Text("Notifications") }) { NotificationsPage(session, onRequest = { navigator.open(Screen.Join(Joining.CLOSED)) }, openData) }
         Screen.Account -> AccountPage(servers, session, alerts, onServer, navigator::open, appearance, onAppearance)
         Screen.Servers -> ServersPage(servers, back, onAdd = { navigator.open(Screen.AddServer) }) {
             onServer(it)
             navigator.go(Place.HOME)
         }
-        Screen.AddServer -> AddServerPage(servers, back) {
-            navigator.startOver()
-            if (navigator.place != Place.HOME) navigator.go(Place.HOME)
-        }
+        Screen.AddServer -> AddServerPage(servers, back, navigator::arrive)
         Screen.SignIn -> SignInPage(session, back)
+        is Screen.Join -> JoinPage(session, screen.how, back)
         Screen.Alerts -> AlertsPage(alerts, back)
     }
 }
