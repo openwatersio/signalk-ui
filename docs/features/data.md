@@ -10,6 +10,8 @@ A phone shows one level at a time, and a wider screen shows several side by side
 
 <img src="../screenshots/data.png" alt="Data in dark colors, in three columns: groups, the wind values, and apparent wind speed with its alarm limits and source" width="800">
 
+An angle to one side of the boat, such as a wind or rudder angle, has a chevron on that side in place of a minus sign. That goes by its gauge range, in the value's settings: one that runs either side of zero is to port or starboard.
+
 Search and the source filter narrow what is shown without leaving the page. Other vessels on AIS are at the end of the first level, nearest first, and each opens into its own data.
 
 ## Alarm limits

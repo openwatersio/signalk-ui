@@ -81,7 +81,11 @@ describe('names and values', () => {
   })
 
   it.each(contract.values)('shows $name', ({ value, meta, expected }) => {
-    expect(formatValue(value, meta)).toBe(expected)
+    expect(formatValue(value, meta, '')).toBe(expected)
+  })
+
+  it.each(contract.sides)('shows $name', ({ path, value, meta, expected }) => {
+    expect(formatValue(value, meta, path)).toBe(expected)
   })
 
   it.each(contract.matches)('searches for "$query"', ({ query, path, tree, expected }) => {

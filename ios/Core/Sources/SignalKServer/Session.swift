@@ -274,9 +274,7 @@ public final class Session: Identifiable {
                 try await Task.sleep(for: .seconds(Connection.patience))
                 socket.cancel()
             }
-            let isAlive = await withCheckedContinuation { answered in
-                socket.sendPing { answered.resume(returning: $0 == nil) }
-            }
+            let isAlive = await socket.answers()
             limit.cancel()
             if !isAlive { socket.cancel() }
         }

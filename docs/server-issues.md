@@ -159,6 +159,17 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **In this UI:** [src/data/abbreviations.ts](../src/data/abbreviations.ts) lists the abbreviations sailors know on sight, and reads one from the description for a path it doesn't list. A `shortName` set on the value wins over both.
 - **Status:** not reported upstream.
 
+## Standard paths have no gauge range
+
+- **Where:** the metadata of any standard path, such as `/signalk/v1/api/vessels/self/steering/rudderAngle/meta`. The defaults come from the `@signalk/path-metadata` package.
+- **What happens:** metadata has a `displayScale` for the range a gauge shows, and the defaults fill it in for nothing. A gauge has nothing to draw against until someone types a range for each value. An angle suffers most: a rudder, a wind angle and a compass heading all have the unit `rad`, and only the wording of a description tells an angle to one side of the boat from a heading.
+- **Evidence:** read in `@signalk/path-metadata` 1.2.0, from signalk-server 2.38.2.
+- **In this UI:** [src/data/metadata.json](../src/data/metadata.json) has a default `displayScale` for common values, used where Signal K has none. An angle whose range runs either side of zero is shown as port and starboard. An angle from a plugin works the same way once its metadata has a range.
+- **What would need to change:** the same ranges in Signal K's own defaults, after which each can be deleted here. Two things have no place in the metadata yet:
+  - where zero is on a dial, which the file has as `zero` in `displayScale`, for a rudder at the stern
+  - a `displayScale` for the parts of a value, such as the roll in `navigation.attitude`, whose `properties` have only a unit and a description
+- **Status:** not reported upstream.
+
 ## A refused npm search looks like an empty or short catalog
 
 - **Where:** `src/modules.ts`, `searchByKeyword` and `findModulesWithKeyword`.
