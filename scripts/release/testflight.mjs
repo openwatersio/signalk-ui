@@ -1,4 +1,4 @@
-// The App Store Connect calls that testflight.sh needs around an upload.
+// The App Store Connect calls around an upload. testflight.sh gets the profile, and nightly.yml finishes.
 //   node scripts/release/testflight.mjs profile "Signal K App Store" <folder>
 //   node scripts/release/testflight.mjs finish <build number>
 import { createPrivateKey, sign } from 'node:crypto'

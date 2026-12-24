@@ -77,21 +77,79 @@ jobs:
     with:
       app: android
 
-  # The next run looks for this job by its name.
+  # A release waits longer for our Mac than a test does, because GitHub often has none free.
+  find-mac:
+    name: Find a Mac to upload
+    needs: [select, test-ios]
+    if: needs.select.outputs.ios == 'true' && vars.CI_MAC == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 190
+    permissions:
+      contents: read
+      statuses: read
+    outputs:
+      label: ${{ steps.find.outputs.label }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: find
+        run: scripts/ci-mac/find.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LABEL: ci-mac-${{ github.run_id }}-${{ github.run_attempt }}-upload
+          COMMIT: ${{ github.sha }}
+          LINE: 10800
+
+  upload-ours:
+    name: Upload on our Mac
+    needs: [select, find-mac]
+    # Not the last attempt's label, which no Mac answers to any more.
+    if: needs.find-mac.outputs.label == format('ci-mac-{0}-{1}-upload', github.run_id, github.run_attempt)
+    uses: ./.github/workflows/ios-app.yml
+    with:
+      runner: ${{ needs.find-mac.outputs.label }}
+      ours: true
+      upload: ${{ needs.select.outputs.number }}
+    secrets:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY: ${{ secrets.ASC_KEY }}
+      SIGNING_P12: ${{ secrets.SIGNING_P12 }}
+      SIGNING_P12_PASSWORD: ${{ secrets.SIGNING_P12_PASSWORD }}
+
+  upload-github:
+    name: Upload on GitHub's Mac
+    needs: [select, test-ios, find-mac, upload-ours]
+    if: >-
+      !cancelled() && needs.select.outputs.ios == 'true' && needs.test-ios.result == 'success'
+      && !needs.upload-ours.outputs.result
+    uses: ./.github/workflows/ios-app.yml
+    with:
+      runner: xcode-27
+      upload: ${{ needs.select.outputs.number }}
+    secrets:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY: ${{ secrets.ASC_KEY }}
+      SIGNING_P12: ${{ secrets.SIGNING_P12 }}
+      SIGNING_P12_PASSWORD: ${{ secrets.SIGNING_P12_PASSWORD }}
+
+  # Apple can take most of an hour to process a build, and that needs no Mac.
+  # The next run looks for this job by its name. It fails when an upload did, because Apple may have the build anyway.
   ios:
     name: Upload iOS
-    needs: [select, test-ios]
-    if: needs.select.outputs.ios == 'true'
-    runs-on: xcode-27
-    # Apple can take most of an hour to process a build.
-    timeout-minutes: 90
+    needs: [select, test-ios, upload-ours, upload-github]
+    if: ${{ !cancelled() && needs.select.outputs.ios == 'true' && needs.test-ios.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
     environment: testflight
     permissions:
       contents: read
     steps:
-      # An old run started again would upload its old commit.
-      - if: github.run_attempt != 1
-        run: echo "::error::Start a new run instead of running this one again." && exit 1
+      - if: (needs.upload-ours.outputs.result || needs.upload-github.outputs.result) != 'success'
+        run: echo "::error::The build was not uploaded." && exit 1
 
       - uses: actions/checkout@v7.0.1
         with:
@@ -101,15 +159,13 @@ jobs:
         with:
           node-version-file: mise.toml
 
-      - run: scripts/release/testflight.sh
+      - run: node scripts/release/testflight.mjs finish "$NUMBER"
         env:
           NUMBER: ${{ needs.select.outputs.number }}
           NOTES: ${{ needs.select.outputs.ios_notes }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY: ${{ secrets.ASC_KEY }}
-          SIGNING_P12: ${{ secrets.SIGNING_P12 }}
-          SIGNING_P12_PASSWORD: ${{ secrets.SIGNING_P12_PASSWORD }}
 
   # Gradle runs every plugin and dependency, so it runs here, where there is no key to read.
   android-build:

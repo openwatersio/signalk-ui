@@ -48,28 +48,38 @@ export const DEFAULTS = {
 const log = (...words) => console.log(new Date().toISOString(), ...words)
 
 /**
- * Whether a run is one we test here: main's own commit, tested because it was pushed, on a schedule, or by hand. A
- * fork can call its branch main too, so the branch alone says nothing.
+ * Whether a run is one we do here: main's own commit, or a pull request that a person opened from a branch in this
+ * repository. A fork can call its branch main too, so the branch alone says nothing. ios-app.yml checks this again.
  */
 export function isOurs(each, repo) {
+  if (each.head_repository?.full_name !== repo) return false
+  if (each.event === 'pull_request') return each.path === '.github/workflows/native.yml' && each.actor?.type === 'User'
   return (
     each.head_branch === 'main' &&
-    each.head_repository?.full_name === repo &&
     ['push', 'schedule', 'workflow_dispatch'].includes(each.event) &&
     ['.github/workflows/native.yml', '.github/workflows/nightly.yml'].includes(each.path)
   )
 }
 
-/** The name a run waits for, and the label its job asks for. Must match native.yml. */
-export const labelFor = (each) => `ci-mac-${each.id}-${each.run_attempt}`
+/**
+ * What a run can want a Mac for. `asks` is the job that waits to hear from one, and `runs` the job that then goes to
+ * it. Must match native.yml and nightly.yml.
+ */
+export const WORK = {
+  upload: { asks: 'Find a Mac to upload', runs: 'Upload on our Mac', suffix: '-upload' },
+  test: { asks: 'Find a Mac', runs: 'iOS app on our Mac', suffix: '' }
+}
 
-/** Whether a run is still waiting to hear from a Mac, and which can be told that this one has no room. */
-export const isAsking = (jobs) =>
-  jobs.some((job) => job.name.endsWith('Find a Mac') && ['queued', 'in_progress'].includes(job.status))
+/** The name a run waits for, and the label its job asks for. */
+export const labelFor = (each, work = 'test') => `ci-mac-${each.id}-${each.run_attempt}${WORK[work].suffix}`
+
+/** Whether a run is still waiting to hear from a Mac. */
+export const isAsking = (jobs, work = 'test') =>
+  jobs.some((job) => job.name.endsWith(WORK[work].asks) && ['queued', 'in_progress'].includes(job.status))
 
 /** Whether a run was promised a Mac, and its job has none. It waits a day for one, so it can't be left. */
-export const isPromised = (jobs) =>
-  jobs.some((job) => job.name.includes('iOS app on our Mac') && job.status === 'queued')
+export const isPromised = (jobs, work = 'test') =>
+  jobs.some((job) => job.name.includes(WORK[work].runs) && job.status === 'queued')
 
 /** Adds up `top -stats pid,mem`, whose sizes look like 812K, 1024M+ or 2G. */
 export function totalMB(top) {
@@ -116,6 +126,8 @@ async function measure(config) {
 
 /** The copy that is running, so that stopping this program stops it too. */
 let current
+/** Sends everything in line to GitHub's Macs. */
+let leaveLine
 
 /** One virtual Mac, from its copy being made to its being deleted. */
 class Copy {
@@ -321,17 +333,22 @@ export class GitHub {
     return (await this.call('GET', path)).jobs
   }
 
-  /** The oldest run on main that needs a Mac. `tries` counts how often this one has tried each. */
+  /** What needs a Mac: uploads first, then the oldest. `tries` counts how often this one has tried each. */
   async waiting(tries) {
-    const path = `repos/${this.config.repo}/actions/runs?branch=main&per_page=50&status=`
+    const path = `repos/${this.config.repo}/actions/runs?per_page=100&status=`
     const pages = [await this.call('GET', `${path}in_progress`), await this.call('GET', `${path}queued`)]
     const runs = pages.flatMap((page) => page.workflow_runs).filter((each) => isOurs(each, this.config.repo))
-    for (const each of runs.sort((a, b) => a.id - b.id)) {
-      const tried = tries.get(labelFor(each)) ?? 0
-      if (tried === 3) continue
+    const found = []
+    // One can change from queued to in progress between the two requests.
+    for (const each of new Map(runs.map((one) => [one.id, one])).values()) {
       const jobs = await this.jobs(each)
-      if (isPromised(jobs) || (isAsking(jobs) && !tried)) return each
+      for (const work of Object.keys(WORK)) {
+        const label = labelFor(each, work)
+        const tried = tries.get(label) ?? 0
+        if (tried < 3 && (isPromised(jobs, work) || (isAsking(jobs, work) && !tried))) found.push({ each, work, label })
+      }
     }
+    return found.sort((a, b) => (b.work === 'upload') - (a.work === 'upload') || a.each.id - b.each.id)
   }
 
   /** Registers a runner that takes one job with this label, and gives what it needs to start. */
@@ -344,7 +361,8 @@ export class GitHub {
     if (!group.restricted_to_workflows || group.selected_workflows.join() !== allowed)
       throw new Error(`The runner group ${this.config.group} has to be limited to ${allowed}.`)
     return this.call('POST', `orgs/${this.org}/actions/runners/generate-jitconfig`, {
-      name: `${this.config.name}-${label}`,
+      // GitHub refuses a name it still knows, which a second try would have.
+      name: `${this.config.name}-${label}-${Date.now().toString(36)}`,
       runner_group_id: group.id,
       labels: [label]
     })
@@ -356,18 +374,60 @@ export class GitHub {
     })
   }
 
-  /** Tells the waiting run that its Mac is ready. */
-  ready(each) {
-    return this.call('POST', `repos/${this.config.repo}/statuses/${each.head_sha}`, {
-      state: 'success',
-      context: labelFor(each),
-      description: 'A Mac is ready for the iOS tests'
-    })
+  /** Always a success, because one left pending would hold up a pull request if this program went away. */
+  say({ each }, context, description) {
+    const status = { state: 'success', context, description }
+    return this.call('POST', `repos/${this.config.repo}/statuses/${each.head_sha}`, status)
+  }
+
+  /** Tells the waiting run that its Mac is ready. find.sh waits for this. */
+  ready(one) {
+    return this.say(one, one.label, 'A Mac is ready for this')
+  }
+
+  /** Tells it that this Mac has to finish something first. */
+  inLine(one) {
+    return this.say(one, `${one.label}-line`, 'In line for our Mac')
+  }
+
+  /** Ends that. A run that has no Mac by now goes to GitHub's. */
+  outOfLine(one) {
+    return this.say(one, `${one.label}-left`, 'No longer in line for our Mac')
   }
 }
 
-async function takeJob(config, github, each) {
-  const label = labelFor(each)
+/** Tells runs that they are in line, once each, and when they no longer are. */
+export class Line {
+  constructor(github) {
+    this.github = github
+    this.told = new Map()
+  }
+
+  /** `waiting` is what still needs a Mac, and `taken` the label of what this Mac is doing. */
+  async update(waiting, taken) {
+    for (const one of waiting) {
+      if (one.label === taken || this.told.has(one.label)) continue
+      await this.github.inLine(one)
+      this.told.set(one.label, one)
+    }
+    for (const [label, one] of this.told)
+      if (label !== taken && !waiting.some((each) => each.label === label)) await this.leave(one)
+  }
+
+  async leave(one) {
+    if (!this.told.has(one.label)) return
+    await this.github.outOfLine(one)
+    this.told.delete(one.label)
+  }
+
+  /** Before this program ends. */
+  async close() {
+    await Promise.allSettled([...this.told.values()].map((one) => this.leave(one)))
+  }
+}
+
+async function takeJob(config, github, line, one) {
+  const { each, work, label } = one
   const copy = new Copy(config, label)
   let runner
   try {
@@ -392,7 +452,7 @@ async function takeJob(config, github, each) {
         const jobs = await github.jobs(each).catch((error) => log(error.message))
         if (!jobs) continue
         const here = jobs.some((job) => job.runner_name === runner.name && job.status === 'in_progress')
-        without = here || isAsking(jobs) || isPromised(jobs) ? 0 : without + 1
+        without = here || isAsking(jobs, work) || isPromised(jobs, work) ? 0 : without + 1
       }
       return started ? sleep(65 * 60_000, 'took too long', { ref: false }) : 'got no job'
     }
@@ -402,7 +462,13 @@ async function takeJob(config, github, each) {
         input: `${registered.encoded_jit_config}\n`,
         onLine(line) {
           log(`[${label}]`, line)
-          if (line.includes('Listening for Jobs')) said = github.ready(each).catch((error) => log(error.message))
+          if (line.includes('Listening for Jobs')) {
+            // In this order, so that a run never finds that it left the line without finding its Mac.
+            said = github
+              .ready(one)
+              .then(() => line.leave(one))
+              .catch((error) => log(error.message))
+          }
           if (line.includes('Running job')) started = true
         }
       }
@@ -468,30 +534,46 @@ async function serve(config) {
   await lock()
   const github = new GitHub(config, readFileSync(join(HOME, 'token'), 'utf8').trim())
   log(`Waiting for iOS jobs from ${config.repo}.`)
+  const line = new Line(github)
+  leaveLine = () => line.close()
   const tries = new Map()
+  /** The label of what this Mac is doing, and whether it is still busy with it. */
+  let taken
+  let busy = false
   let clean = false
   let last
   for (;;) {
     try {
       // Also after each job, in case its copy could not be deleted. After a restart, the disk may still be on its way.
-      if (!clean) await cleanUp(config)
-      clean = true
-      const each = existsSync(join(HOME, 'paused')) ? undefined : await github.waiting(tries)
-      if (each) {
+      if (!clean && !busy) await cleanUp(config)
+      if (!busy) clean = true
+      const waiting = existsSync(join(HOME, 'paused')) ? [] : await github.waiting(tries)
+      const next = busy ? undefined : waiting[0]
+      if (next) {
         const reason = noRoom(await measure(config), config)
-        if (reason && last !== labelFor(each) + 'busy') log(`Leaving ${labelFor(each)} for now: ${reason}.`)
-        if (reason) last = labelFor(each) + 'busy'
+        if (reason && last !== next.label + 'busy') log(`Leaving ${next.label} for now: ${reason}.`)
+        if (reason) last = next.label + 'busy'
         else {
-          tries.set(labelFor(each), (tries.get(labelFor(each)) ?? 0) + 1)
-          log(`Taking ${labelFor(each)}.`)
+          tries.set(next.label, (tries.get(next.label) ?? 0) + 1)
+          log(`Taking ${next.label}.`)
           clean = false
-          await takeJob(config, github, each).catch(async (error) => {
-            log(error.message)
-            // The run may be one that has to be tried again, and starting a virtual Mac over and over helps nobody.
-            await sleep(5 * 60_000)
-          })
+          busy = true
+          taken = next.label
+          // Not waited for, so that what comes in meanwhile hears that it is in line.
+          takeJob(config, github, line, next)
+            .catch(async (error) => {
+              log(error.message)
+              taken = undefined
+              // The run may be one that has to be tried again, and starting a virtual Mac over and over helps nobody.
+              await sleep(5 * 60_000)
+            })
+            .finally(() => {
+              busy = false
+              taken = undefined
+            })
         }
       }
+      await line.update(waiting, taken)
     } catch (error) {
       if (error.message !== last) log(error.message)
       last = error.message
@@ -601,7 +683,7 @@ async function main([command, ...rest]) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   for (const signal of ['SIGINT', 'SIGTERM'])
     process.once(signal, async () => {
-      await current?.delete().catch(() => {})
+      await Promise.allSettled([current?.delete(), leaveLine?.()])
       process.exit(1)
     })
   main(process.argv.slice(2)).then(

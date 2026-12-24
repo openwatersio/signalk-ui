@@ -31,6 +31,7 @@ jobs:
     outputs:
       ios: ${{ steps.changed.outputs.ios }}
       android: ${{ steps.changed.outputs.android }}
+      ios-job: ${{ steps.changed.outputs.ios-job }}
     steps:
       # The whole history, because an app can match any earlier commit.
       - uses: actions/checkout@v7.0.1
@@ -60,6 +61,7 @@ jobs:
             # The iOS app is tested against the servers that script starts.
             echo "ios=$(changed '^(ios/|\.github/workflows/(native|ios-app)\.yml$|scripts/server\.mjs$|mise\.toml$)')"
             echo "android=$(changed '^(android/|\.github/workflows/native\.yml$)')"
+            echo "ios-job=$(changed '^\.github/workflows/ios-app\.yml$')"
           } | tee -a "$GITHUB_OUTPUT"
 
   ios-core:
@@ -77,40 +79,45 @@ jobs:
       - run: swift test
         working-directory: ios/Core
 
-  # Gives one of our Macs three minutes to say it has room. If none does, GitHub's do the work.
+  # Waits for one of our Macs, for as long as one says that this is in line. If none answers, GitHub's do the work.
+  # A pull request that changes ios-app.yml has to test its own copy, which only GitHub's Macs take.
   find-mac:
     name: Find a Mac
     needs: changes
     if: >-
-      needs.changes.outputs.ios == 'true' && vars.CI_MAC == 'on' && github.event_name != 'pull_request'
-      && github.repository == 'openwatersio/signalk-ui' && github.ref == 'refs/heads/main'
+      needs.changes.outputs.ios == 'true' && vars.CI_MAC == 'on' && github.repository == 'openwatersio/signalk-ui'
+      && (github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      || github.event_name == 'pull_request' && needs.changes.outputs.ios-job != 'true'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.user.type == 'User'
+      && github.event.sender.type == 'User')
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 55
     permissions:
+      contents: read
       statuses: read
     outputs:
       label: ${{ steps.find.outputs.label }}
     steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
       - id: find
+        run: scripts/ci-mac/find.sh
         env:
           GH_TOKEN: ${{ github.token }}
           LABEL: ci-mac-${{ github.run_id }}-${{ github.run_attempt }}
-        run: |
-          for _ in $(seq 1 18); do
-            if gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/statuses?per_page=100" --jq '.[].context' | grep -qxF "$LABEL"; then
-              echo "label=$LABEL" | tee -a "$GITHUB_OUTPUT"
-              exit
-            fi
-            sleep 10
-          done
-          echo "None of our Macs has room, so GitHub's will do it."
+          # A pull request runs on a merge commit, which the Mac doesn't know about.
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
 
   ios-app-ours:
     name: iOS app on our Mac
     needs: find-mac
     # Running only the failed jobs again brings back the last attempt's label, which no Mac answers to any more.
     if: needs.find-mac.outputs.label == format('ci-mac-{0}-{1}', github.run_id, github.run_attempt)
-    uses: ./.github/workflows/ios-app.yml
+    # The copy on main, in a pull request too, because our Macs take no other.
+    uses: openwatersio/signalk-ui/.github/workflows/ios-app.yml@main
     with:
       runner: ${{ needs.find-mac.outputs.label }}
       ours: true

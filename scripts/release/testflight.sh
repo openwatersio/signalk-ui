@@ -1,12 +1,12 @@
 #!/bin/bash
-# Builds, signs and uploads the iOS app to TestFlight, then waits for Apple to process it. See docs/native/releasing.md.
-#   NUMBER, NOTES                         the build number, and what changed
+# Builds, signs and uploads the iOS app to TestFlight. See docs/native/releasing.md.
+#   NUMBER                                the build number
 #   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY    the App Store Connect key
 #   SIGNING_P12, SIGNING_P12_PASSWORD     the Apple Distribution certificate and its key, in base64
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-for name in NUMBER NOTES ASC_KEY_ID ASC_ISSUER_ID ASC_KEY SIGNING_P12 SIGNING_P12_PASSWORD; do
+for name in NUMBER ASC_KEY_ID ASC_ISSUER_ID ASC_KEY SIGNING_P12 SIGNING_P12_PASSWORD; do
   [ -n "${!name:-}" ] || { echo "::error::$name is not set. See docs/native/releasing.md."; exit 1; }
 done
 
@@ -61,5 +61,3 @@ printf '%s\n' "$ASC_KEY" > "$work/AuthKey.p8"
 xcodebuild -exportArchive -archivePath "$work/SignalK.xcarchive" -exportOptionsPlist "$work/export.plist" \
   -exportPath "$work/export" -authenticationKeyPath "$work/AuthKey.p8" -authenticationKeyID "$ASC_KEY_ID" \
   -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-
-node scripts/release/testflight.mjs finish "$NUMBER"
