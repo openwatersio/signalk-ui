@@ -194,15 +194,15 @@
       }
     },
     {
-      "name": "only shows an emergency that has no sound",
+      "name": "reaches out about an emergency that has its sound turned off",
       "level": "emergency",
       "hasSound": false,
       "isSilenced": false,
       "isAcknowledged": false,
       "seconds": 600,
       "expected": {
-        "attention": "shown",
-        "makesSound": false
+        "attention": "reachingOut",
+        "makesSound": true
       }
     },
     {

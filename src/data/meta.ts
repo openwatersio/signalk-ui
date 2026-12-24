@@ -1,4 +1,4 @@
-import type { Meta } from './model'
+import type { Meta, Zone } from './model'
 
 /** Alarm levels from least to most urgent, as Signal K names them. */
 export const LEVELS = ['nominal', 'alert', 'warn', 'alarm', 'emergency'] as const
@@ -76,14 +76,28 @@ const formatOf = (decimals: string) => (decimals === '0' ? '0' : `0.${'0'.repeat
 const shown = (value: number | undefined, { toShown }: Conversion) =>
   value === undefined || value === null ? '' : String(Number(toShown(value).toPrecision(10)))
 
+/** A limit from elsewhere can have a level this doesn't know. */
+const levelOf = ({ state }: Zone) => LEVELS.find((level) => level === state) ?? 'alert'
+
 const methodsOf = (meta: Meta) =>
   Object.fromEntries(
     LEVELS.map((level) => {
       const methods = meta[`${level}Method`]
-      const list = Array.isArray(methods) ? methods : []
+      // The server puts a level nobody has set on screen only, and one set to null nowhere.
+      const list = Array.isArray(methods) ? methods : methods === undefined ? ['visual'] : []
       return [level, { sound: list.includes('sound'), visual: list.includes('visual') }]
     })
   ) as MetaForm['methods']
+
+/**
+ * How a level alerts when a limit first uses it. A level that has been set, or that a limit already uses, stays as it
+ * is, since it is shared by every limit at that level. Being back to normal needs no sound.
+ */
+export function startingMethods(level: Level, meta: Meta = {}): MetaForm['methods'][Level] {
+  const isUsed = meta.zones?.some((zone) => levelOf(zone) === level)
+  if (isUsed || meta[`${level}Method`] !== undefined || level === 'nominal') return methodsOf(meta)[level]
+  return { sound: true, visual: true }
+}
 
 export function toForm(meta: Meta = {}, conversion = NO_CONVERSION, preference: Preference = {}): MetaForm {
   const scale = meta.displayScale
@@ -101,7 +115,7 @@ export function toForm(meta: Meta = {}, conversion = NO_CONVERSION, preference: 
     zones: (meta.zones ?? []).map((zone) => ({
       lower: shown(zone.lower, conversion),
       upper: shown(zone.upper, conversion),
-      level: LEVELS.includes(zone.state as Level) ? (zone.state as Level) : 'alert',
+      level: levelOf(zone),
       message: zone.message ?? '',
       delay: zone.delay === undefined ? '' : String(zone.delay)
     })),
@@ -166,6 +180,12 @@ export function changesBetween(
             ...(after.decimals && { displayFormat: formatOf(after.decimals) })
           }
   }
+  // Saved in this order, so a limit never starts without its sound.
+  for (const level of LEVELS) {
+    if (same(before.methods[level], after.methods[level])) continue
+    const { sound, visual } = after.methods[level]
+    changes[`${level}Method`] = [sound && 'sound', visual && 'visual'].filter(Boolean)
+  }
   if (!same(before.zones, after.zones)) {
     changes.zones = after.zones.length
       ? after.zones.map((zone) => ({
@@ -176,11 +196,6 @@ export function changesBetween(
           ...(zone.delay.trim() && { delay: Number(zone.delay) })
         }))
       : undefined
-  }
-  for (const level of LEVELS) {
-    if (same(before.methods[level], after.methods[level])) continue
-    const { sound, visual } = after.methods[level]
-    changes[`${level}Method`] = [sound && 'sound', visual && 'visual'].filter(Boolean)
   }
   const scale = ['scaleLower', 'scaleUpper', 'scaleType', 'scalePower'] as const
   if (scale.some((key) => before[key] !== after[key])) {

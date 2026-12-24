@@ -77,7 +77,7 @@ The times are starting points, to be tuned on a boat. On the web they are set in
 
 The five minutes come from IMO's rule for ship bridges, where a warning nobody acknowledges repeats or becomes an alarm within five minutes. The proposed Alerts API uses 300 seconds too.
 
-A notification whose level has sound turned off in the value's settings stops at Shown. That is how an admin says "never make a sound for this one" today, and it's a setting Signal K already holds.
+A notification whose level has sound turned off in the value's settings stops at Shown. That is how an admin says "never make a sound for this one" today, and it's a setting Signal K already holds. An emergency takes no notice of it: it reaches out, with sound, until someone acknowledges it or it ends.
 
 ### What stops the climb
 

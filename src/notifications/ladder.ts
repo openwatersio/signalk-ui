@@ -32,8 +32,8 @@ export function attentionFor(
   seconds: number
 ): { attention: Attention; makesSound: boolean } {
   if (n.isAcknowledged) return { attention: 'listed', makesSound: false }
-  // An instrument that says it was silenced takes the sound off too, and an emergency gets it back.
-  const makesSound = n.isSilenced ? n.level === 'emergency' : n.hasSound
+  // Nothing takes the sound off an emergency but an answer.
+  const makesSound = n.level === 'emergency' || (n.hasSound && !n.isSilenced)
   if (!makesSound) return { attention: 'shown', makesSound }
   const steps = LADDER[n.level]
   return { attention: (steps.findLast(([after]) => seconds >= after) ?? steps[0]!)[1], makesSound }

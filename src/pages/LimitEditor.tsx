@@ -11,7 +11,16 @@ import { SaveBar } from '@/components/SaveBar'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
-import { changesBetween, LEVEL_NAMES, LEVELS, problemWith, toForm, type MetaForm, type ZoneForm } from '@/data/meta'
+import {
+  changesBetween,
+  LEVEL_NAMES,
+  LEVELS,
+  problemWith,
+  startingMethods,
+  toForm,
+  type MetaForm,
+  type ZoneForm
+} from '@/data/meta'
 import type { Item } from '@/data/model'
 import { useSaveMeta, useUnits } from '@/data/useValueSettings'
 import { queries } from '@/server/queries'
@@ -47,7 +56,7 @@ function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: Ret
   const isNew = limit === 'new'
   const existing = isNew ? undefined : initial.zones[limit]
   const [zone, setZone] = useState<ZoneForm>(existing ?? NEW_ZONE)
-  const [methods, setMethods] = useState(initial.methods)
+  const [chosen, setChosen] = useState<Partial<MetaForm['methods']>>({})
   const save = useSaveMeta(item.path)
   const lowest = useRef<HTMLInputElement>(null)
   const [wasRefused, setWasRefused] = useState(false)
@@ -57,7 +66,8 @@ function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: Ret
   if (!isNew && !existing) return <Message title="This limit is gone">It may have been removed somewhere else.</Message>
 
   const zones = isNew ? [...initial.zones, zone] : initial.zones.map((z, i) => (i === limit ? zone : z))
-  const form: MetaForm = { ...initial, zones, methods }
+  const methods = chosen[zone.level] ?? startingMethods(zone.level, item.meta)
+  const form: MetaForm = { ...initial, zones, methods: { ...initial.methods, ...chosen, [zone.level]: methods } }
   const changes = changesBetween(initial, form, conversion, preference)
   const isChanged = isNew || Object.keys(changes).length > 0
   const problem = problemWith(form)
@@ -150,9 +160,9 @@ function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: Ret
                 {(['sound', 'visual'] as const).map((method) => (
                   <label key={method} className="flex items-center gap-2">
                     <Checkbox
-                      checked={methods[zone.level][method]}
+                      checked={methods[method]}
                       onCheckedChange={(checked) =>
-                        setMethods({ ...methods, [zone.level]: { ...methods[zone.level], [method]: checked } })
+                        setChosen({ ...chosen, [zone.level]: { ...methods, [method]: checked } })
                       }
                     />
                     {method === 'sound' ? 'Sound' : 'On screen'}
@@ -179,7 +189,7 @@ function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: Ret
           label={isNew ? 'Add' : 'Save'}
           isSaving={save.isPending}
           disabled={!!problem}
-          onCancel={isNew ? undefined : () => (setZone(existing!), setMethods(initial.methods))}
+          onCancel={isNew ? undefined : () => (setZone(existing!), setChosen({}))}
           onSave={() => {
             if (hasRange) return saveForm(form, isNew ? 'Added' : 'Saved')
             setWasRefused(true)

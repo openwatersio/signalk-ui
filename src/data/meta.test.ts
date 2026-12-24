@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { changesBetween, problemWith, toForm, type Conversion } from './meta'
+import { changesBetween, problemWith, startingMethods, toForm, type Conversion } from './meta'
+import type { Meta } from './model'
 
 /** Metres stored, feet shown. */
 const feet: Conversion = { toShown: (m) => m * 3.28084, toStored: (ft) => ft / 3.28084 }
@@ -57,6 +58,31 @@ describe('value settings', () => {
     expect(before.methods.alarm).toEqual({ sound: true, visual: false })
     const after = { ...before, methods: { ...before.methods, alarm: { sound: true, visual: true } } }
     expect(changesBetween(before, after)).toEqual({ alarmMethod: ['sound', 'visual'] })
+  })
+
+  it('shows a level nobody has set as the server treats it, on screen only', () => {
+    expect(toForm({}).methods.warn).toEqual({ sound: false, visual: true })
+    expect(toForm({ warnMethod: null } as unknown as Meta).methods.warn).toEqual({ sound: false, visual: false })
+  })
+
+  it('starts a level with sound and on screen, unless something already says how it alerts', () => {
+    const both = { sound: true, visual: true }
+    const onScreen = { sound: false, visual: true }
+    expect(startingMethods('emergency')).toEqual(both)
+    expect(startingMethods('emergency', { zones: [{ upper: 1, state: 'warn' }] })).toEqual(both)
+    // Another limit at this level is without sound today, and would get it too.
+    expect(startingMethods('warn', { zones: [{ upper: 1, state: 'warn' }] })).toEqual(onScreen)
+    expect(startingMethods('warn', { warnMethod: ['visual'] })).toEqual(onScreen)
+    // Shown as an alert, so opening it changes nothing.
+    expect(startingMethods('alert', { zones: [{ upper: 1, state: 'normal' }] })).toEqual(onScreen)
+    expect(startingMethods('nominal')).toEqual(onScreen)
+  })
+
+  it('saves how a level alerts before the limit that uses it', () => {
+    const before = toForm({})
+    const zones = [{ lower: '', upper: '3', level: 'alarm' as const, message: '', delay: '' }]
+    const methods = { ...before.methods, alarm: { sound: true, visual: true } }
+    expect(Object.keys(changesBetween(before, { ...before, zones, methods }))).toEqual(['alarmMethod', 'zones'])
   })
 
   it('sets how it updates and when it times out', () => {
