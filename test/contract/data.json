@@ -2203,7 +2203,8 @@
         "displayUnits": {
           "formula": "value * 57.2958",
           "symbol": "°",
-          "displayFormat": "0.0"
+          "displayFormat": "0.0",
+          "override": {}
         }
       },
       "value": -0.0873,
