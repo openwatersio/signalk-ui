@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { useSavedForRestart } from '@/app/Restart'
+import { needsRestartFor } from '@/app/waiting'
 import { Confirm } from '@/components/Confirm'
 import { Loaded, Loading } from '@/components/Message'
 import { queries, useSaveServerSettings } from '@/server/queries'
@@ -18,7 +18,7 @@ interface Question {
 
 interface ServerSettingsFormProps {
   form: ServerForm
-  /** Names the settings in the restart notice, such as "Network settings". */
+  /** Names the settings in the restart bar, such as "Network settings". */
   name: string
   /** Something to confirm before saving. */
   ask?: (settings: ServerSettings, form: Record<string, unknown>) => Question | undefined
@@ -28,11 +28,13 @@ interface ServerSettingsFormProps {
 export function ServerSettingsForm({ form, name, ask }: ServerSettingsFormProps) {
   const settings = useQuery(queries.serverSettings)
   const save = useSaveServerSettings()
-  const savedForRestart = useSavedForRestart()
   const [asking, setAsking] = useState<Question & { form: Record<string, unknown> }>()
   const send = (values: Record<string, unknown>) =>
     save.mutate(form.toServer(values), {
-      onSuccess: () => savedForRestart(name),
+      onSuccess: () => {
+        needsRestartFor(name)
+        toast.success('Saved')
+      },
       onError: (problem) => toast.error('Couldn’t save', { description: problem.message })
     })
   return (

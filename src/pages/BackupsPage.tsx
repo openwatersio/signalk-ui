@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Download, Upload } from 'lucide-react'
 import { toast } from 'sonner'
-import { needsRestartFor, RestartButton } from '@/app/Restart'
+import { needsRestartFor } from '@/app/waiting'
 import { ButtonLink } from '@/components/ButtonLink'
 import { Card, Row } from '@/components/Card'
 import { Spinner } from '@/components/Message'
@@ -92,10 +92,7 @@ function Restore() {
           }}
         />
         {isDone ? (
-          <div className="flex items-center gap-4">
-            <p className="flex-1">Restored. Restart Signal K to use it.</p>
-            <RestartButton />
-          </div>
+          <p>Restored. Restart Signal K to use it.</p>
         ) : contents ? (
           <>
             <p className="mb-2 text-sm text-muted-foreground">Choose what to restore:</p>

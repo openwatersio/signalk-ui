@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query'
 import { cn } from 'cn'
 import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
-import { RestartButton } from '@/app/Restart'
 import { SERVER_PACKAGE } from '@/addons/model'
 import { useAddon } from '@/addons/useAddons'
 import { Row } from '@/components/Card'
@@ -48,9 +47,7 @@ export function ServerVersion() {
         end={
           next &&
           store.canUpdateServer &&
-          (step === 'done' ? (
-            <RestartButton />
-          ) : (
+          step !== 'done' && (
             <Button
               size="sm"
               disabled={isWorking}
@@ -62,7 +59,7 @@ export function ServerVersion() {
             >
               {isWorking ? 'Updating…' : step === 'failed' ? 'Try again' : 'Update'}
             </Button>
-          ))
+          )
         }
       />
     </div>

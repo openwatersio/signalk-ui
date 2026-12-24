@@ -191,7 +191,7 @@ Notifications is a page of its own, which the bell in the main menu opens. It ha
 | --- | --- | --- |
 | **Boat** | Data notifications, most urgent first | Everyone |
 | **Access requests** | People and devices requesting access, answered in place | Admins |
-| **Signal K** | Updates, restarts, failing add-ons | Admins |
+| **Signal K** | Updates, failing add-ons | Admins |
 
 Access requests and everything under Signal K are Shown once when they arrive, and never climb. An update never chimes. This is a proposed answer to the open question in [structure.md](../structure.md#open-questions) about how a dragging anchor and an available update share one place.
 

@@ -94,6 +94,11 @@ Check every button, menu item, field and page name against these.
 - **Several at once share a toast.** It shows the most urgent and how many more there are. There are two at most, one that stays and one that leaves, so toasts never cover the page.
 - **What is urgent is never covered.** An alarm sits over dialogs and over passing messages such as "Saved", and can be answered from there.
 
+## What the whole server waits for
+
+- **It has a bar on every page, with its button.** A restart isn't tied to one page or one thing, and the same press deals with it from anywhere. The bar names what is waiting, stays until it's done, and is only for those who can do it. It can't be closed, so it is slim enough to leave until there's a good time.
+- **It's said once.** What has the bar gets no toast, no row in Notifications and no button of its own on a page. A toast has a button only when it answers the one thing the toast is about.
+
 ## Surfaces
 
 - **Text is readable over whatever is behind it.** A surface that opens over other content, such as a menu over a form or a form over a photo, is opaque enough that nothing behind shows through its words.

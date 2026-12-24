@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { MonitorSmartphone, UserPlus, X, type LucideIcon } from 'lucide-react'
 import { Link, useLocation, type Location } from 'react-router'
 import { Leaving } from '@/components/Leaving'
+import { usePublishedHeight } from '@/components/usePublishedHeight'
 import { Button } from '@/components/ui/button'
 import { useNow } from '@/data/useBoatData'
 import { dataPath } from '@/pages/DataPage'
@@ -129,20 +130,12 @@ function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[
 function Stack({ children }: { children: ReactNode }) {
   const box = useRef<HTMLElement>(null)
   // Passing messages, such as "Saved", go below these. See PassingMessages.tsx.
-  useEffect(() => {
-    const { style } = document.documentElement
-    const sizes = new ResizeObserver(([entry]) => style.setProperty('--arrivals', `${entry!.contentRect.height}px`))
-    sizes.observe(box.current!)
-    return () => {
-      sizes.disconnect()
-      style.removeProperty('--arrivals')
-    }
-  }, [])
+  usePublishedHeight(box, '--arrivals')
   return (
     <section
       ref={box}
       aria-label="New notifications"
-      className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+1rem)] z-[60] mx-auto w-[calc(100%-2rem)] max-w-md md:top-[calc(env(safe-area-inset-top)+1.5rem)]"
+      className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+1rem+var(--restart-bar,0px))] z-[60] mx-auto w-[calc(100%-2rem)] max-w-md md:top-[calc(env(safe-area-inset-top)+1.5rem+var(--restart-bar,0px))]"
     >
       {children}
     </section>

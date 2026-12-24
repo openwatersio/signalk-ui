@@ -152,30 +152,30 @@ test('someone asking for access reaches admins alone', async ({ page, browser, p
   }
 })
 
-test('a restart is announced, but not over a page that already offers it', async ({ page, context }) => {
-  const updating = async (page: Page, address: string) => {
-    let send: (message: object) => void = () => {}
-    await page.routeWebSocket('**/signalk/v1/stream**', (socket) => {
-      socket.connectToServer()
-      send = (message) => socket.send(JSON.stringify(message))
-    })
-    const store = page.waitForResponse('**/skServer/appstore/available/')
-    await open(page, address)
-    const { installed, updates } = (await (await store).json()) as { installed: object[]; updates: object[] }
-    const kip = { name: '@mxtommy/kip', version: '99.0.0', isWebapp: true }
-    for (const state of [{ isInstalling: true }, {}])
-      send({ type: 'APP_STORE_CHANGED', data: { installed, updates, installing: [{ ...kip, ...state }] } })
-  }
-  const restart = (page: Page) => toasts(page).getByRole('link', { name: 'Restart Signal K to finish' })
-  await updating(page, './#/data')
-  await expect(restart(page)).toBeVisible()
-  for (const address of ['./#/addons/updates', './#/addons/%40mxtommy%2Fkip']) {
-    const other = await context.newPage()
-    await updating(other, address)
-    await expect(other.getByRole('button', { name: 'Restart to finish' })).toBeVisible()
-    await other.waitForTimeout(500)
-    await expect(restart(other)).toHaveCount(0)
-    await other.close()
+test('an update that needs a restart says so on every page, below no toast', async ({ page }) => {
+  let send: (message: object) => void = () => {}
+  await page.routeWebSocket('**/signalk/v1/stream**', (socket) => {
+    socket.connectToServer()
+    send = (message) => socket.send(JSON.stringify(message))
+  })
+  const store = page.waitForResponse('**/skServer/appstore/available/')
+  await open(page, './#/data')
+  const { installed, updates } = (await (await store).json()) as { installed: object[]; updates: object[] }
+  const kip = { name: '@mxtommy/kip', version: '99.0.0', isWebapp: true }
+  const says = (...installing: object[]) =>
+    send({ type: 'APP_STORE_CHANGED', data: { installed, updates, installing } })
+  const bar = page.getByRole('status').filter({ hasText: /^Restart Signal K to finish/ })
+  says(kip, { ...kip, name: '@signalk/freeboard-sk', isInstalling: true })
+  // A restart would cut off the one still going on.
+  await expect(bar).toContainText('Still working on Freeboard-SK')
+  await expect(bar.getByRole('button', { name: 'Restart' })).toBeDisabled()
+  says(kip)
+  await expect(bar).toContainText('KIP')
+  await expect(toasts(page).filter({ hasText: 'Restart' })).toHaveCount(0)
+  for (const address of ['./#/notifications', './#/addons/updates', './#/addons/%40mxtommy%2Fkip', './#/']) {
+    await page.goto(address)
+    await expect(bar.getByRole('button', { name: 'Restart' })).toBeEnabled()
+    await expect(page.getByRole('button', { name: 'Restart' })).toHaveCount(1)
   }
 })
 

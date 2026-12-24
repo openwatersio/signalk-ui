@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { useSavedForRestart } from '@/app/Restart'
+import { needsRestartFor } from '@/app/waiting'
 import { Card, Row } from '@/components/Card'
 import { LogLines } from '@/components/LogLines'
 import { Loaded } from '@/components/Message'
@@ -22,7 +22,6 @@ export function ServerLogPage() {
   const clear = useClearLog()
   const settings = useQuery(queries.serverSettings).data
   const save = useSaveServerSettings()
-  const savedForRestart = useSavedForRestart()
   const count = enabledKeys(useQuery(queries.debug).data?.debugEnabled).length
   return (
     <Page
@@ -52,7 +51,7 @@ export function ServerLogPage() {
             save.mutate(
               { options: { accessLogging } },
               {
-                onSuccess: () => savedForRestart('Server log'),
+                onSuccess: () => needsRestartFor('Server log'),
                 onError: (problem) => toast.error('Couldn’t change it', { description: problem.message })
               }
             )

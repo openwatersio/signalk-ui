@@ -85,7 +85,7 @@ it('keeps a failed update dismissed while the store loads', async () => {
   expect(result.current.installs).toHaveLength(1)
 })
 
-it('says which pages already show a failed update and the restart after one', async () => {
+it('says which pages already show a failed update', async () => {
   const { has, result } = open()
   await has(queries.webapps, [])
   await has(queries.plugins, [{ ...PLUGIN, state: 'enabled' }])
@@ -93,11 +93,9 @@ it('says which pages already show a failed update and the restart after one', as
     has(queries.store, { ...STORE, installing: [{ name: 'tides', version: '2.0.0', ...state }] })
   await now({ installFailed: true })
   expect(result.current.installs).toMatchObject([{ to: '/addons/tides', alsoOn: ['/addons/updates'] }])
-  await now({})
-  expect(result.current.restart).toMatchObject([{ to: '/notifications', alsoOn: ['/addons/tides', '/addons/updates'] }])
 })
 
-it('doesn’t count on Updates to show an install that failed or finished', async () => {
+it('doesn’t count on Updates to show an install that failed', async () => {
   const { has, result } = open()
   await has(queries.webapps, [])
   await has(queries.plugins, [])
@@ -105,7 +103,4 @@ it('doesn’t count on Updates to show an install that failed or finished', asyn
     has(queries.store, { ...STORE, installing: [{ name: 'tides', version: '2.0.0', ...state }] })
   await now({ installFailed: true })
   expect(result.current.installs).toMatchObject([{ alsoOn: [] }])
-  // Signal K can't restart itself with security off, so Updates has no button for it.
-  await now({})
-  expect(result.current.restart).toMatchObject([{ alsoOn: ['/addons/tides'] }])
 })

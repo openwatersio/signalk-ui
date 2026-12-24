@@ -33,8 +33,8 @@ export function PassingMessages() {
     <section
       aria-label="Messages"
       aria-live="polite"
-      // Below what has just arrived in Notifications, and over dialogs.
-      className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+1rem+var(--arrivals,0px))] z-[55] mx-auto w-[calc(100%-2rem)] max-w-md md:top-[calc(env(safe-area-inset-top)+1.5rem+var(--arrivals,0px))]"
+      // Below the restart bar and what has just arrived in Notifications, and over dialogs.
+      className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+1rem+var(--restart-bar,0px)+var(--arrivals,0px))] z-[55] mx-auto w-[calc(100%-2rem)] max-w-md md:top-[calc(env(safe-area-inset-top)+1.5rem+var(--restart-bar,0px)+var(--arrivals,0px))]"
     >
       {first &&
         (first.type === 'loading' ? (

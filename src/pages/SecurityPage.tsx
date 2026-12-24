@@ -2,7 +2,7 @@ import { lazy, Suspense, useState } from 'react'
 import type { RJSFSchema } from '@rjsf/utils'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { needsRestartFor, useSavedForRestart } from '@/app/Restart'
+import { needsRestartFor } from '@/app/waiting'
 import { Card } from '@/components/Card'
 import { Loaded, Loading, Message } from '@/components/Message'
 import { Page } from '@/components/Page'
@@ -41,7 +41,7 @@ function TurnOn() {
   const [admin, setAdmin] = useState<string>()
   if (admin)
     return (
-      <Message title="Restart Signal K to finish">
+      <Message title="Security turns on when Signal K restarts">
         Signal K can’t restart itself until security is on, so restart it the way you normally do. Then sign in as{' '}
         {admin}.
       </Message>
@@ -84,7 +84,6 @@ function TurnOn() {
 function SecuritySettings() {
   const config = useQuery(queries.security)
   const save = useSaveSecurity()
-  const savedForRestart = useSavedForRestart()
   return (
     <Loaded query={config} what="the security settings">
       {(current) =>
@@ -103,8 +102,8 @@ function SecuritySettings() {
                 save.mutate(securityToServer(current, form), {
                   onSuccess: () => {
                     if ((form.allowedCorsOrigins ?? '') !== (current.allowedCorsOrigins ?? ''))
-                      savedForRestart('Security')
-                    else toast.success('Saved')
+                      needsRestartFor('Security')
+                    toast.success('Saved')
                   },
                   onError: (problem) => toast.error('Couldn’t save', { description: problem.message })
                 })

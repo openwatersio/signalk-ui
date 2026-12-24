@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronRight, CircleArrowUp, History, Puzzle, RotateCw, X, type LucideIcon } from 'lucide-react'
-import { RestartNeeded, useCanRestart, useNeedsRestart } from '@/app/Restart'
+import { ChevronRight, CircleArrowUp, History, Puzzle, X, type LucideIcon } from 'lucide-react'
 import { useFailingAddons } from '@/addons/FailingAddons'
 import { SERVER_PACKAGE, type Addon, type Problem } from '@/addons/model'
 import { addressOf, listNames } from '@/addons/AddonList'
@@ -28,7 +27,7 @@ export interface Announcement {
   isNewsAgain?: boolean
 }
 
-type Kind = 'installs' | 'failing' | 'restart' | 'updates' | 'history'
+type Kind = 'installs' | 'failing' | 'updates' | 'history'
 
 interface Housekeeping {
   id: string
@@ -57,9 +56,6 @@ function wordsFor({ id, name, change, installed }: Addon, problem: Problem) {
  * here, and the bell, the page and the toasts pick them up. Only an admin can ask the server for these.
  */
 export function useHousekeeping(): Housekeeping[] {
-  const needsRestart = useNeedsRestart()
-  const canRestart = useCanRestart()
-  const { changed } = useAddons()
   const { available } = useUpdates()
   const history = useHistoryProviders()
   const failing = useFailingAddons()
@@ -96,32 +92,6 @@ export function useHousekeeping(): Housekeeping[] {
         />
       ),
       announcements: [{ key, icon: Puzzle, title, line, to, alsoOn, isQuiet: isOld, isNewsAgain: true }]
-    })
-  }
-  if (needsRestart) {
-    const done = changed.filter(({ change }) => change?.step === 'done')
-    // With nothing left to update, Updates offers the restart whatever it is for.
-    const isOfferedInUpdates = done.some(isInUpdates) || (canRestart && !available.length)
-    items.push({
-      id: 'restart',
-      kind: 'restart',
-      content: (
-        <div className="flex min-h-14 items-center gap-4 px-4 py-2.5 not-last:border-b">
-          <RestartNeeded />
-        </div>
-      ),
-      // Settings saved in this browser wait for one too, and saving them already said so.
-      announcements: done.length
-        ? [
-            {
-              key: 'restart',
-              icon: RotateCw,
-              title: 'Restart Signal K to finish',
-              to: '/notifications',
-              alsoOn: [...done.map(pageOf), ...(isOfferedInUpdates ? [UPDATES] : [])]
-            }
-          ]
-        : []
     })
   }
   const serverUpdate = useQuery(queries.store).data?.serverUpdate
@@ -176,7 +146,6 @@ export function useAnnouncements(): Record<Kind, Announcement[] | undefined> {
   const isKnown: Record<Kind, boolean> = {
     installs: hasFailing && !!store,
     failing: hasFailing,
-    restart: !!store,
     // Without the internet the catalog is empty, which doesn't mean that the updates in it have gone.
     updates: isLoaded && !!store && !catalog.isOffline,
     history: !!history
@@ -186,7 +155,6 @@ export function useAnnouncements(): Record<Kind, Announcement[] | undefined> {
   return {
     installs: of('installs'),
     failing: of('failing'),
-    restart: of('restart'),
     updates: of('updates'),
     history: of('history')
   }

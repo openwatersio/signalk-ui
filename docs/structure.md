@@ -153,7 +153,7 @@ A check on the outline. Each should have one obvious answer.
 | Let a new tablet connect | Notifications |
 | See what needs updating | Notifications |
 | See why an alarm is sounding | Notifications |
-| Restart the server | Notifications, when a change needs it. Otherwise the account menu |
+| Restart the server | The bar at the top of every page, when a change needs it. Otherwise the account menu |
 
 ## Open questions
 
