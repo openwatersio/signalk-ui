@@ -16,6 +16,10 @@ This is new to the main UI rather than a page carried over from the stock admin 
 
 Those nobody has acknowledged come first, then the most urgent, then the newest. Each level has its own shape as well as its own color, so they can be told apart at night.
 
+The message is what the limit, add-on or instrument gave it, word for word. A limit saved without a message gets one made from its value's name and its range, in the units the value is shown in.
+
+The page says that nothing needs attention only once Signal K has said what there is. While an add-on reports an error that hasn't lasted long enough to list, it says which one it is checking.
+
 An add-on doesn't need to know about this UI. It raises a notification in Signal K as it does for any other app.
 
 ## Where it shows

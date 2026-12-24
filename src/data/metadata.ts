@@ -19,7 +19,8 @@ export function defaultMeta(path: string): Meta | undefined {
 }
 
 /** The server sends an open end as null, which says no more than leaving it out. */
-const said = (fields: object = {}) => Object.fromEntries(Object.entries(fields).filter(([, value]) => value != null))
+const said = (fields?: object | null) =>
+  Object.fromEntries(Object.entries(fields ?? {}).filter(([, value]) => value != null))
 
 /** A default number of decimals is for one unit, and only for a value whose decimals nobody chose. */
 export function withDefaultFormat(path: string, display: DisplayUnits | undefined): DisplayUnits | undefined {

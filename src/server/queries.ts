@@ -1,6 +1,7 @@
 import { toast } from 'sonner'
 import { listVersions, type Packument } from '@/addons/versions'
 import { SELF } from '@/data/vessels'
+import type { Meta } from '@/data/model'
 import type { SourcesTree } from '@/data/sources'
 import {
   QueryClient,
@@ -171,20 +172,16 @@ export const queries = {
         throw error
       })
   }),
-  /** What someone has named a value, or nothing. */
-  valueName: (path: string) =>
+  /** What Signal K has stored for a value, with the units to show it in. Null for a path without a value. */
+  valueMeta: (path: string) =>
     queryOptions({
-      queryKey: ['valueName', path],
+      queryKey: ['valueMeta', path],
       queryFn: () =>
-        request<{ displayName?: unknown } | null>(metaUrl(path)).then(
-          // Signal K stores whatever it is given.
-          (meta) => (typeof meta?.displayName === 'string' ? meta.displayName.trim() : ''),
-          (error: unknown) => {
-            // A notification can be about something with no value, such as an anchor alarm.
-            if (error instanceof ServerError && error.status === 404) return ''
-            throw error
-          }
-        )
+        request<Meta | null>(`${metaUrl(path)}?displayUnitsOverride=true`).catch((error: unknown) => {
+          // A notification can be about something with no value, such as an anchor alarm.
+          if (error instanceof ServerError && error.status === 404) return null
+          throw error
+        })
     }),
   /** For each unit Signal K stores in, the units it can be shown in, with how to convert both ways. */
   unitDefinitions: queryOptions({

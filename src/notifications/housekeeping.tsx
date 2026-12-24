@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, CircleArrowUp, History, Puzzle, X, type LucideIcon } from 'lucide-react'
 import { useFailingAddons } from '@/addons/FailingAddons'
 import { SERVER_PACKAGE, type Addon, type Problem } from '@/addons/model'
@@ -132,6 +132,31 @@ export function useHousekeeping(): Housekeeping[] {
     })
   }
   return items
+}
+
+interface Checks {
+  /** Signal K hasn't said yet what there is. */
+  isPending: boolean
+  failed?: { why: string; retry: () => void }
+  /** Add-ons that report an error, which is listed once it has lasted. */
+  waiting: Addon[]
+}
+
+/** What is still in the way of saying that `useHousekeeping` has everything. Being without the internet isn't. */
+export function useHousekeepingChecks(): Checks {
+  const client = useQueryClient()
+  const { catalog, isPending, error } = useAddons()
+  const { addons, waiting } = useFailingAddons()
+  const retry = () =>
+    [queries.plugins, queries.webapps, queries.store].forEach(
+      ({ queryKey }) => void client.refetchQueries({ queryKey, exact: true })
+    )
+  const problem = error ?? catalog.error
+  return {
+    isPending: isPending || catalog.isPending || !addons || !waiting,
+    failed: problem ? { why: problem.message, retry } : undefined,
+    waiting: waiting ?? []
+  }
 }
 
 /** What toasts say about all of it, by kind. A kind is undefined until Signal K has said what there is of it. */

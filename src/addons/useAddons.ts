@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { ServerError } from '@/server/http'
 import { queries } from '@/server/queries'
 import { browse } from './catalog'
 import { buildAddons } from './model'
@@ -35,6 +36,11 @@ export function useAddons() {
     error: plugins.error ?? webapps.error,
     catalog: {
       isPending: store.isPending,
+      /**
+       * Signal K couldn't say what is in the store. Without the internet it can, and with its store turned off there is
+       * nothing to say.
+       */
+      error: store.data || (store.error instanceof ServerError && store.error.status === 404) ? null : store.error,
       isOffline: store.isError || store.data?.storeAvailable === false,
       retry: () => void store.refetch()
     }
