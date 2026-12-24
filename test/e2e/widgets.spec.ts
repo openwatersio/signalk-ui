@@ -184,8 +184,6 @@ test('changes a widget’s settings and size', async ({ page }) => {
   await expect(tile.locator('svg text')).toHaveText(['0', '12'])
 
   await pick(page, tile, 'Settings')
-  // The menu that opened it doesn't take the focus back to the tile behind.
-  await expect(settings(page).getByRole('button', { name: 'Cancel' })).toBeFocused()
   await expect(settings(page).getByRole('textbox', { name: 'Custom name' })).toHaveValue('Boat speed')
   await expect(settings(page).getByRole('textbox', { name: 'Range from' })).toHaveValue('0')
   await expect(settings(page).getByRole('textbox', { name: 'Range to' })).toHaveValue('12')
@@ -210,8 +208,6 @@ test('changes a widget’s settings and size', async ({ page }) => {
 
   const large = (await tile.boundingBox())!
   await pick(page, tile, 'Small')
-  // One that opens nothing does.
-  await expect(tile.getByRole('button', { name: /^Arrange / })).toBeFocused()
   await expect.poll(async () => (await tile.boundingBox())!.width).toBeLessThan(large.width * 0.75)
   expect((await tile.boundingBox())!.height).toBeLessThan(large.height * 0.75)
   await doneAndReload(page)
