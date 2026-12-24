@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import type { Item } from './model'
 import { usePausableData } from './pause'
 import { SELF, type Vessel } from './vessels'
@@ -24,12 +24,10 @@ const start = (context = SELF) => renderHook(({ context }) => usePausableData(co
 const values = (items: readonly Item[]) => Object.fromEntries(items.map((i) => [i.path, i.value]))
 
 beforeEach(() => {
-  vi.useFakeTimers({ now: 1_000_000 })
   own([item('depth', 9)])
   other([item('speed', 5)])
   server.vessels = { data: [vessel(OTHER)] }
 })
-afterEach(() => vi.useRealTimers())
 
 it('holds values, what times out, and what comes and goes, until resumed', () => {
   const { result, rerender } = start()
@@ -43,7 +41,7 @@ it('holds values, what times out, and what comes and goes, until resumed', () =>
   act(() => result.current.resume())
   expect(result.current.own.items).toHaveLength(2)
   expect(result.current.vessels).toEqual([])
-  expect(result.current.pausedAt).toBeUndefined()
+  expect(result.current.isPaused).toBe(false)
 })
 
 it('shows a name, unit or limit that changes while paused', () => {
@@ -55,19 +53,16 @@ it('shows a name, unit or limit that changes while paused', () => {
   expect(result.current.own.items).toEqual([item('depth', 9, { meta: { displayName: 'Under the keel' } })])
 })
 
-it('holds a vessel opened while paused from when the server answers, and says when', () => {
+it('holds a vessel opened while paused from when the server answers', () => {
   other([item('speed', 5)], false)
   const { result, rerender } = start()
   act(() => result.current.pause())
-  vi.advanceTimersByTime(60_000)
   // It still has what it read the last time this vessel was open, which could be from hours ago.
   rerender({ context: OTHER })
   expect(result.current.shown).toMatchObject({ items: [], isPending: true })
   other([item('speed', 7)])
   rerender({ context: OTHER })
   expect(values(result.current.shown.items)).toEqual({ speed: 7 })
-  expect(result.current.heldAt).toBe(1_060_000)
-  expect(result.current.pausedAt).toBe(1_000_000)
   other([item('speed', 8)])
   rerender({ context: OTHER })
   // Going elsewhere and coming back keeps the same moment.

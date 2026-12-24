@@ -19,8 +19,6 @@ interface PageProps {
   actions?: ReactNode
   /** The items in the More menu, which isn't there without any. A component that renders nothing still counts as one. */
   menu?: ReactNode
-  /** Something to know wherever on the page someone is, under the bar and staying with it. */
-  notice?: ReactNode
   /** Leaves only the actions in the bar, while the page is busy with one thing such as editing. */
   isBusy?: boolean
   /** Fills the screen without scrolling, for children that scroll on their own. */
@@ -45,7 +43,6 @@ export function Page({
   backGoesUp,
   actions,
   menu,
-  notice,
   isBusy,
   fill,
   center,
@@ -54,41 +51,35 @@ export function Page({
 }: PageProps) {
   const bar = useRef<HTMLDivElement>(null)
   const large = useRef<HTMLDivElement>(null)
-  const isScrolledAway = useIsUnder(bar, large, title, !!notice)
+  const isScrolledAway = useIsUnder(bar, large, title)
   return (
     <div className={cn('@container px-4 md:px-8', fill ? 'flex h-full flex-col' : 'pb-8')}>
-      <div ref={bar} className="page-bar sticky top-0 z-20 -mx-4 px-4 pt-4 pb-1 md:-mx-8 md:px-8">
-        <div
-          className={cn(
-            'min-h-11 items-center gap-3',
-            // The middle stays in the middle while there is room, and takes the title's room before the buttons'.
-            center ? 'grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(max-content,1fr)]' : 'flex'
-          )}
-        >
-          <div className="flex min-w-0 flex-1 items-center gap-3">
-            {back && <BackButton to={back} up={backGoesUp} />}
-            <div
-              aria-hidden
-              data-slot="bar-title"
-              className={cn(
-                'min-w-0 flex-1 truncate px-1 text-lg font-semibold transition duration-200 motion-reduce:transition-none',
-                !isScrolledAway && 'translate-y-2 opacity-0'
-              )}
-            >
-              {title}
-            </div>
-          </div>
-          {center && <div className="flex min-w-0 justify-center">{center}</div>}
-          <div className="flex flex-none items-center justify-end gap-2">
-            {actions}
-            {!isBusy && <MoreMenu>{menu}</MoreMenu>}
+      <div
+        ref={bar}
+        className={cn(
+          'page-bar sticky top-0 z-20 -mx-4 min-h-16 items-center gap-3 px-4 pt-4 pb-1 md:-mx-8 md:px-8',
+          // The middle stays in the middle while there is room, and takes the title's room before the buttons'.
+          center ? 'grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(max-content,1fr)]' : 'flex'
+        )}
+      >
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          {back && <BackButton to={back} up={backGoesUp} />}
+          <div
+            aria-hidden
+            data-slot="bar-title"
+            className={cn(
+              'min-w-0 flex-1 truncate px-1 text-lg font-semibold transition duration-200 motion-reduce:transition-none',
+              !isScrolledAway && 'translate-y-2 opacity-0'
+            )}
+          >
+            {title}
           </div>
         </div>
-        {notice && (
-          <div data-slot="page-notice" className="pt-3">
-            {notice}
-          </div>
-        )}
+        {center && <div className="flex min-w-0 justify-center">{center}</div>}
+        <div className="flex flex-none items-center justify-end gap-2">
+          {actions}
+          {!isBusy && <MoreMenu>{menu}</MoreMenu>}
+        </div>
       </div>
       <div className={fill || wide ? 'contents' : '@3xl:px-[8cqw]'}>
         <div ref={large} className="flex items-center gap-3 pt-4 pb-4">
@@ -107,12 +98,7 @@ export function Page({
 }
 
 /** Whether the heading has scrolled out of sight behind the bar. */
-function useIsUnder(
-  bar: RefObject<HTMLElement | null>,
-  large: RefObject<HTMLElement | null>,
-  title: string | undefined,
-  hasNotice: boolean
-) {
+function useIsUnder(bar: RefObject<HTMLElement | null>, large: RefObject<HTMLElement | null>, title?: string) {
   const [isUnder, setIsUnder] = useState(false)
   useEffect(() => {
     const heading = large.current?.querySelector('h1')
@@ -124,7 +110,7 @@ function useIsUnder(
     })
     observer.observe(heading)
     return () => observer.disconnect()
-  }, [bar, large, title, hasNotice])
+  }, [bar, large, title])
   return isUnder
 }
 
