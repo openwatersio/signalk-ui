@@ -156,7 +156,7 @@ function value(part: Part, drawing: Drawing) {
     <span style={box} className={cn(MEASURED, 'flex items-center', JUSTIFY[align])}>
       <span className="flex items-baseline gap-1">
         <Figure slot={shown} style={fit(shown, shown.unit && unit === 'inline' ? 72 : 88, 72)} />
-        {unit === 'inline' && <span className="text-xs text-muted-foreground">{shown.unit}</span>}
+        {unit === 'inline' && shown.unit && <span className="text-xs text-muted-foreground">{shown.unit}</span>}
       </span>
     </span>
   )
