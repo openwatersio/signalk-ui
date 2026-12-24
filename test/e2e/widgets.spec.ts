@@ -377,6 +377,57 @@ test('shows the side of an angle from the bow, on Home and in Data', async ({ pa
   await expect(main.getByText('At or below -30.0°')).toBeVisible()
 })
 
+test.describe('a tile’s menu that is still fading out', () => {
+  /** Edits Home with menus that fade slowly, so what comes next always happens before one is gone. */
+  const editSlowly = async (page: Page) => {
+    await page.goto('./')
+    await edit(page)
+    await expect(page.locator('[role=menu]')).toHaveCount(0)
+    await page.addStyleTag({ content: '[role=menu][data-closed] { animation-duration: 5s !important }' })
+  }
+  const fading = (page: Page) => page.locator('[role=menu][data-closed]')
+
+  test('leaves a list opened in the settings alone', async ({ page }) => {
+    await seed('user', [{ type: 'widget', id: 'w1', widget: 'gauge', size: '2x2' }])
+    await editSlowly(page)
+    const tile = page.getByRole('button', { name: /^Arrange/ })
+    await tile.click()
+    await page.getByRole('menuitem', { name: 'Settings' }).click()
+    await settings(page).getByRole('button', { name: 'Advanced' }).click()
+    await settings(page).getByLabel('Name').click()
+    const list = page.getByRole('listbox')
+    await expect(list.locator(':focus')).toBeVisible()
+    await expect(fading(page)).toHaveCount(1)
+    await expect(fading(page)).toHaveCount(0)
+    await expect(list.locator(':focus')).toBeVisible()
+    await page.getByRole('option', { name: 'Short' }).click()
+    await expect(settings(page).getByLabel('Name')).toContainText('Short')
+    await settings(page).getByRole('button', { name: 'Cancel' }).click()
+    await expect(tile).toBeFocused()
+  })
+
+  test('leaves the next tile’s menu alone', async ({ page }) => {
+    await seed('user', [
+      { type: 'widget', id: 'w1', widget: 'gauge', size: '2x2' },
+      { type: 'widget', id: 'w2', widget: 'number', size: '1x1' }
+    ])
+    await editSlowly(page)
+    const tiles = page.getByRole('button', { name: /^Arrange/ })
+    await tiles.first().click()
+    await page.keyboard.press('Escape')
+    await tiles.last().click()
+    const next = page.locator('[role=menu][data-open]')
+    await expect(next).toBeVisible()
+    await expect(fading(page)).toHaveCount(1)
+    await expect(fading(page)).toHaveCount(0)
+    expect(await next.evaluate((menu) => menu.contains(document.activeElement))).toBe(true)
+    await page.keyboard.press('Escape')
+    await expect(fading(page)).toHaveCount(1)
+    await expect(fading(page)).toHaveCount(0)
+    await expect(tiles.last()).toBeFocused()
+  })
+})
+
 test('shows an angle with its sign when someone turns port and starboard off', async ({ page }) => {
   await report(page, {
     steering: {

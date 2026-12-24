@@ -51,6 +51,7 @@ import {
   type Shown
 } from '@/home/layout'
 import { appPath, starterPaths, type App, type LayoutPage as Pages, type Size, type WidgetItem } from '@/home/model'
+import { isFocusTaken } from '@/home/menuFocus'
 import { AddPage, PageDots, PageField, PageIcon, PageTabs, useIsWide, useSwipe } from '@/home/Pages'
 import { Found } from '@/home/Found'
 import { GRID, SPANS } from '@/home/grid'
@@ -775,7 +776,12 @@ function GridTile({
         )}
       </div>
       <DropdownMenu open={isEditing && isOpen} onOpenChange={setIsOpen}>
-        <DropdownMenuContent align="center" anchor={link} finalFocus={link} aria-label={`Arrange ${name}`}>
+        <DropdownMenuContent
+          align="center"
+          anchor={link}
+          finalFocus={() => !isFocusTaken() && link.current}
+          aria-label={`Arrange ${name}`}
+        >
           {widget && (
             <DropdownMenuItem disabled={!onSettings} onClick={() => onSettings?.(widget)}>
               <Settings2 /> Settings

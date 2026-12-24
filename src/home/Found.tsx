@@ -12,6 +12,7 @@ import { sizeOf, type Context } from '@/widgets/slots'
 import { describe, SizeIcon, Widget } from '@/widgets/Widget'
 import { SIZE_NAMES } from '@/widgets/WidgetSettings'
 import { GRID, SPANS } from './grid'
+import { isFocusTaken } from './menuFocus'
 import type { LayoutPage, Size, WidgetItem } from './model'
 import { foundAt, hideFound, resizeFound, sectionsOf, shiftFound, type Preset } from './presets'
 
@@ -157,7 +158,12 @@ function FoundTile({ item, context, isEditing, onResize, onHide, onEarlier, onLa
         </button>
       )}
       <DropdownMenu open={isEditing && isOpen} onOpenChange={setIsOpen}>
-        <DropdownMenuContent align="center" anchor={link} finalFocus={link} aria-label={`Arrange ${said.name}`}>
+        <DropdownMenuContent
+          align="center"
+          anchor={link}
+          finalFocus={() => !isFocusTaken() && link.current}
+          aria-label={`Arrange ${said.name}`}
+        >
           {type &&
             type.sizes.length > 1 &&
             type.sizes.map((each) => (
