@@ -1,0 +1,189 @@
+package io.openwaters.signalk
+
+import android.app.Application
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
+import androidx.core.app.ActivityOptionsCompat
+import androidx.test.core.app.ApplicationProvider
+import io.openwaters.signalk.alerts.Alerts
+import io.openwaters.signalk.core.Look
+import io.openwaters.signalk.pages.AddServerPage
+import io.openwaters.signalk.pages.AlertsPage
+import io.openwaters.signalk.pages.ServersPage
+import io.openwaters.signalk.pages.SignInPage
+import io.openwaters.signalk.server.Clients
+import io.openwaters.signalk.server.SavedServer
+import io.openwaters.signalk.server.ServerStore
+import io.openwaters.signalk.server.Servers
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+private const val PHONE = "w411dp-h891dp-port"
+private const val PHONE_ON_ITS_SIDE = "w891dp-h411dp-land"
+private const val TABLET = "w1280dp-h800dp-land"
+
+/** What a page looks like on each kind of screen, and at the largest text. The boats here never answer. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE) // Without it, every letter is a dot wide.
+@Config(application = Application::class, sdk = [36], qualifiers = PHONE)
+class PagesTest {
+    @get:Rule val compose = createComposeRule()
+    private val context = ApplicationProvider.getApplicationContext<Application>()
+    private val alerts = Alerts(context) {}
+
+    private fun boats(count: Int) = Servers(object : ServerStore {
+        override fun load() = List(count) { SavedServer(id = "$it", self = "urn:$it", name = "Boat $it", addresses = listOf("http://boat$it.local:3000")) }
+        override fun save(servers: List<SavedServer>) = Unit
+        override var openId: String? = "0"
+    }, Clients(), CoroutineScope(Dispatchers.Unconfined))
+
+    private fun show(textSize: Float = 1f, page: @Composable () -> Unit) = compose.setContent {
+        SignalKTheme(Look.LIGHT) {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, textSize), page)
+        }
+    }
+
+    private fun showApp(textSize: Float = 1f) = show(textSize) {
+        var appearance by remember { mutableStateOf(Appearance.NIGHT) }
+        MainScreen(remember { boats(2) }, alerts, rememberNavigator(), appearance) { appearance = it }
+    }
+
+    private fun text(words: String) = compose.onNodeWithText(words, useUnmergedTree = true)
+    private val SemanticsNodeInteraction.box get() = getBoundsInRoot()
+
+    private fun assertWhole(words: String) {
+        val layouts = mutableListOf<TextLayoutResult>()
+        text(words).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(layouts)
+        val (needs, has) = layouts.single().run { multiParagraph.intrinsics.maxIntrinsicWidth to layoutInput.constraints.maxWidth }
+        assertTrue("“$words” needs $needs and has $has", needs <= has)
+    }
+
+    @Test fun theColorChosenIsMarkedAtOnce() {
+        showApp()
+        text("Account").performClick()
+        compose.onNodeWithText("Dark").performClick()
+        compose.onNodeWithText("Dark").assertIsSelected()
+    }
+
+    @Test fun everyMenuLabelIsWholeAtTheLargestText() {
+        showApp(textSize = 2f)
+        for (place in Place.entries) assertWhole(place.label)
+    }
+
+    @Test @Config(qualifiers = "w320dp-h640dp-port")
+    fun everyMenuLabelIsWholeOnASmallPhone() {
+        showApp(textSize = 2f)
+        for (place in Place.entries) assertWhole(place.label)
+    }
+
+    @Test @Config(qualifiers = "w800dp-h1280dp-port")
+    fun everyMenuLabelIsWholeOnAnUprightTablet() {
+        showApp(textSize = 2f)
+        for (place in Place.entries) assertWhole(place.label)
+    }
+
+    @Test fun aButtonStaysAtTheEndOfItsRowAtTheLargestText() {
+        show(textSize = 2f) { ServersPage(remember { boats(1) }, {}, {}, {}) }
+        val button = compose.onNodeWithContentDescription("More for Boat 0").box
+        assertTrue("It is at $button", button.left > 300.dp)
+        assertTrue("It is at $button, and the name at ${text("Boat 0").box}", button.top < text("Boat 0").box.bottom)
+    }
+
+    @Test fun aValueGoesUnderItsNameAtTheLargestText() {
+        show(textSize = 2f) { Row("Voltage", value = { Text("12.8 V") }) }
+        assertTrue(text("12.8 V").box.top >= text("Voltage").box.bottom)
+    }
+
+    @Test fun theLastBoatCanBeScrolledClearOfTheAddButton() {
+        show(textSize = 2f) { ServersPage(remember { boats(20) }, {}, {}, {}) }
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Boat 19"))
+        compose.onNode(hasScrollToNodeAction()).fetchSemanticsNode().config[SemanticsActions.ScrollBy].action!!(0f, 10_000f)
+        compose.waitForIdle()
+        val button = compose.onNodeWithContentDescription("Add a server").box
+        assertTrue(compose.onNodeWithContentDescription("More for Boat 19").box.bottom <= button.top)
+    }
+
+    @Test @Config(qualifiers = PHONE_ON_ITS_SIDE)
+    fun aPhoneOnItsSideHasItsMenuAtTheSideAndASmallTitle() {
+        showApp()
+        text("Account").performClick()
+        assertTrue(text("Home").box.right < text("Servers").box.left)
+        for (row in listOf("Servers", "Alerts on this phone")) compose.onNodeWithText(row).assertIsDisplayed()
+    }
+
+    @Test @Config(qualifiers = TABLET)
+    fun aFormStaysNarrowOnATablet() {
+        show { AddServerPage(remember { boats(0) }, onBack = null, onAdded = {}) }
+        assertForm("Connect", title = "Add a server")
+    }
+
+    @Test @Config(qualifiers = TABLET)
+    fun signingInStaysNarrowOnATablet() {
+        val session = boats(1).all.value.single()
+        show { SignInPage(session, onBack = null) }
+        assertForm("Sign in", title = "Sign in to Boat 0")
+    }
+
+    private fun assertForm(button: String, title: String) {
+        val form = compose.onNodeWithText(button).box
+        assertTrue("It is ${form.width} wide", form.width <= FORM_WIDTH)
+        // A large title is there twice: at its full size, and small for once the page scrolls.
+        assertEquals(compose.onAllNodesWithText(title, useUnmergedTree = true).onFirst().box.left.value, form.left.value, 1f)
+    }
+
+    /** Answers every question the way someone who touches "Don't allow" does. */
+    private object Refuses : ActivityResultRegistryOwner {
+        override val activityResultRegistry = object : ActivityResultRegistry() {
+            override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) {
+                @Suppress("UNCHECKED_CAST") dispatchResult(requestCode, false as O)
+            }
+        }
+    }
+
+    @Test fun refusingNotificationsStaysOnThePageAndSaysWhy() {
+        show { CompositionLocalProvider(LocalActivityResultRegistryOwner provides Refuses) { AlertsPage(alerts) {} } }
+        compose.onNodeWithText("Alerts").performClick()
+        compose.onNodeWithText("Open Android’s settings").assertIsDisplayed()
+        assertFalse(alerts.isOn)
+        assertNull(shadowOf(context).nextStartedActivity)
+    }
+}

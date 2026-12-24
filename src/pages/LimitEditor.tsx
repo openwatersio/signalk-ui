@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { compareVersions } from '@/addons/versions'
@@ -38,6 +38,7 @@ export function LimitEditor(props: LimitEditorProps) {
  */
 const WAITS_SINCE = '2.39.0-0'
 
+const RANGE_PROBLEM = 'range-problem'
 const NEW_ZONE: ZoneForm = { lower: '', upper: '', level: 'alarm', message: '', delay: '' }
 
 function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: ReturnType<typeof useUnits> }) {
@@ -48,6 +49,8 @@ function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: Ret
   const [zone, setZone] = useState<ZoneForm>(existing ?? NEW_ZONE)
   const [methods, setMethods] = useState(initial.methods)
   const save = useSaveMeta(item.path)
+  const lowest = useRef<HTMLInputElement>(null)
+  const [wasRefused, setWasRefused] = useState(false)
   const version = useQuery(queries.version).data
   // A wait someone already set stays in view, so it can be seen and taken off.
   const canWait = (!!version && compareVersions(version, WAITS_SINCE) >= 0) || !!existing?.delay
@@ -59,6 +62,7 @@ function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: Ret
   const isChanged = isNew || Object.keys(changes).length > 0
   const problem = problemWith(form)
   const hasRange = zone.lower.trim() !== '' || zone.upper.trim() !== ''
+  const needsRange = wasRefused && !hasRange
   const set = (patch: Partial<ZoneForm>) => setZone({ ...zone, ...patch })
   // Signal K keeps how alerts sound for each level, not for each limit.
   const sharesLevel = zones.filter((z) => z.level === zone.level).length > 1
@@ -88,24 +92,36 @@ function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: Ret
           </Field>
           <Field label="Range" hint="Alerts while the value is in it." isGroup>
             {() => (
-              <div className="flex items-center gap-2">
-                <Input
-                  aria-label="From"
-                  inputMode="decimal"
-                  placeholder="Lowest"
-                  value={zone.lower}
-                  onChange={(event) => set({ lower: event.target.value })}
-                />
-                <span className="text-muted-foreground">to</span>
-                <Input
-                  aria-label="To"
-                  inputMode="decimal"
-                  placeholder="Highest"
-                  value={zone.upper}
-                  onChange={(event) => set({ upper: event.target.value })}
-                />
-                {symbol && <span className="flex-none text-muted-foreground">{symbol}</span>}
-              </div>
+              <>
+                <div className="flex items-center gap-2">
+                  <Input
+                    ref={lowest}
+                    aria-label="From"
+                    aria-invalid={needsRange}
+                    aria-describedby={needsRange ? RANGE_PROBLEM : undefined}
+                    inputMode="decimal"
+                    placeholder="Lowest"
+                    value={zone.lower}
+                    onChange={(event) => set({ lower: event.target.value })}
+                  />
+                  <span className="text-muted-foreground">to</span>
+                  <Input
+                    aria-label="To"
+                    aria-invalid={needsRange}
+                    aria-describedby={needsRange ? RANGE_PROBLEM : undefined}
+                    inputMode="decimal"
+                    placeholder="Highest"
+                    value={zone.upper}
+                    onChange={(event) => set({ upper: event.target.value })}
+                  />
+                  {symbol && <span className="flex-none text-muted-foreground">{symbol}</span>}
+                </div>
+                {needsRange && (
+                  <p id={RANGE_PROBLEM} role="alert" className="mt-1.5 text-sm text-destructive">
+                    Enter a lowest value, a highest one, or both
+                  </p>
+                )}
+              </>
             )}
           </Field>
           <Field label="Message" hint="Such as “Shallow water”.">
@@ -162,9 +178,13 @@ function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: Ret
           status={save.isPending ? 'Saving…' : (problem ?? (isNew ? 'Not added yet' : 'Not saved yet'))}
           label={isNew ? 'Add' : 'Save'}
           isSaving={save.isPending}
-          disabled={!!problem || !hasRange}
+          disabled={!!problem}
           onCancel={isNew ? undefined : () => (setZone(existing!), setMethods(initial.methods))}
-          onSave={() => saveForm(form, isNew ? 'Added' : 'Saved')}
+          onSave={() => {
+            if (hasRange) return saveForm(form, isNew ? 'Added' : 'Saved')
+            setWasRefused(true)
+            lowest.current?.focus()
+          }}
         />
       )}
       <LeaveGuard when={isChanged && !save.isPending && !isNewAndEmpty(isNew, zone)} />

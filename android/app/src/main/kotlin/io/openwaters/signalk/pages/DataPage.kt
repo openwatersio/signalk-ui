@@ -82,7 +82,7 @@ private fun ValueRow(item: Item, index: Int, count: Int, onClick: (() -> Unit)?)
     Row(
         item.leafName, index, count, onClick,
         line = if (item.reading.isTimedOut) ({ Text("Timed out", color = MaterialTheme.colorScheme.error) }) else null,
-        end = { Text(text, style = MaterialTheme.typography.bodyLarge.steady) },
+        value = { Text(text, style = MaterialTheme.typography.bodyLarge.steady) },
         stacks = text.length > LONG,
     )
 }

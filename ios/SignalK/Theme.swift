@@ -18,7 +18,7 @@ enum Appearance: String, CaseIterable {
     }
 }
 
-extension Color {
+nonisolated extension Color {
     init(rgb: UInt32) {
         let (red, green, blue) = parts(rgb)
         self.init(.sRGB, red: red, green: green, blue: blue)
@@ -33,7 +33,7 @@ extension Color {
     }
 }
 
-private func parts(_ rgb: UInt32) -> (red: Double, green: Double, blue: Double) {
+private nonisolated func parts(_ rgb: UInt32) -> (red: Double, green: Double, blue: Double) {
     (Double(rgb >> 16 & 0xFF) / 255, Double(rgb >> 8 & 0xFF) / 255, Double(rgb & 0xFF) / 255)
 }
 
@@ -69,7 +69,22 @@ private struct Themed: ViewModifier {
     }
 }
 
-extension EnvironmentValues {
+/// Words that say something is wrong. The system's red is for icons and buttons: as small text on white it is too faint.
+///
+/// At night these words look like any other. Our red for them is brighter than the filter lets through, and a darker one
+/// would be hard to read.
+nonisolated struct Wrong: ShapeStyle {
+    func resolve(in environment: EnvironmentValues) -> Color {
+        if environment.isNight { return .white }
+        return Color(rgb: (environment.colorScheme == .dark ? Look.dark : .light).palette.destructive)
+    }
+}
+
+nonisolated extension ShapeStyle where Self == Wrong {
+    static var wrong: Wrong { Wrong() }
+}
+
+nonisolated extension EnvironmentValues {
     /// Whether the Night colors are on. Menus and system alerts are drawn outside them, in white.
     @Entry var isNight = false
 }

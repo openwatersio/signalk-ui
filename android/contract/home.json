@@ -1,5 +1,5 @@
 {
-  "about": "Home: the apps an answer from /skServer/webapps gives, and the ones that show once someone has arranged them. An expected app lists its id, name, icon and address; no icon means the app has none.",
+  "about": "Home: the apps an answer from /skServer/webapps gives, and the ones on its pages, from first to last, once someone has arranged them. An expected app lists its id, name, icon and address; no icon means the app has none.",
   "apps": [
     {
       "name": "uses the name we wrote, then the app’s own, then one made from the package name",
@@ -410,7 +410,7 @@
       "expected": ["a"]
     },
     {
-      "name": "shows the first page",
+      "name": "shows what is on every page, in the order of the pages",
       "installed": ["a", "b"],
       "own": {
         "pages": [
@@ -432,7 +432,59 @@
           }
         ]
       },
+      "expected": ["b", "a"]
+    },
+    {
+      "name": "shows the other pages’ apps when a page with none comes first",
+      "installed": ["a", "b"],
+      "own": {
+        "pages": [
+          {
+            "id": "x1",
+            "name": "Electrical",
+            "preset": "electrical",
+            "items": []
+          },
+          {
+            "items": [
+              {
+                "type": "app",
+                "id": "b"
+              }
+            ]
+          }
+        ]
+      },
       "expected": ["b"]
+    },
+    {
+      "name": "shows an app that is on two pages where it comes first",
+      "installed": ["a", "b"],
+      "own": {
+        "pages": [
+          {
+            "items": [
+              {
+                "type": "app",
+                "id": "a"
+              }
+            ]
+          },
+          {
+            "items": [
+              {
+                "type": "app",
+                "id": "b"
+              },
+              {
+                "type": "app",
+                "id": "a"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": ["a", "b"]
     },
     {
       "name": "shows an app once",
@@ -533,6 +585,31 @@
               {
                 "id": "a"
               },
+              {
+                "type": "app",
+                "id": "a"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": ["a"]
+    },
+    {
+      "name": "passes over a thing whose kind isn’t text, on any page",
+      "installed": ["a"],
+      "own": {
+        "pages": [
+          {
+            "items": [
+              {
+                "type": null,
+                "id": "a"
+              }
+            ]
+          },
+          {
+            "items": [
               {
                 "type": "app",
                 "id": "a"

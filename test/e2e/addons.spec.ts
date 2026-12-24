@@ -437,7 +437,11 @@ test('fills the screen with a screenshot, and moves between them', async ({ page
   await expect(first).toBeInViewport()
   await expect(second).not.toBeInViewport()
   await page.keyboard.press('ArrowRight')
-  await expect(second).toBeInViewport()
+  // All the way there, so the wheel doesn't turn while it is still moving.
+  await expect(second).toBeInViewport({ ratio: 0.99 })
+  await second.hover()
+  await page.mouse.wheel(0, -120)
+  await expect(first).toBeInViewport({ ratio: 0.99 })
   await page.keyboard.press('Escape')
   await expect(viewer).toBeHidden()
   await page.unrouteAll({ behavior: 'ignoreErrors' })
@@ -592,6 +596,13 @@ test('says which add-ons are no longer maintained, and searches inside a categor
   await expect(page.getByText('Nothing in AIS and radar matches “anchor alarm”')).toBeVisible()
   await page.getByRole('link', { name: 'Search all add-ons' }).click()
   await expect(row(ADDON.name).first()).toBeVisible()
+
+  // The list of every one can be searched too.
+  await page.goto('#/addons/add/all')
+  await expect(row('Looked After')).toBeVisible()
+  await page.getByLabel('Search all add-ons').fill('given')
+  await expect(row('Given Up On')).toBeVisible()
+  await expect(row('Looked After')).toBeHidden()
 
   // One that is already installed says both, in the catalog and in the list people manage theirs from.
   await page.goto('#/addons/add?q=udp+nmea0183+sender')

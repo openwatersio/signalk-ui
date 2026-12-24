@@ -88,7 +88,7 @@ function Editor({ item, units, onClose }: ValueSettingsProps & { units: ReturnTy
                   value={form.shownIn}
                   onChange={(shownIn) => set({ shownIn })}
                   options={[
-                    ['', defaultUnit ? `Your preference (${defaultUnit})` : 'Your preference'],
+                    ['', defaultUnit ? `Default (${defaultUnit})` : 'Default'],
                     ...choices.map(([unit, c]): [string, string] => [
                       unit,
                       c.longName ? `${c.longName} (${c.symbol ?? unit})` : (c.symbol ?? unit)
@@ -106,7 +106,7 @@ function Editor({ item, units, onClose }: ValueSettingsProps & { units: ReturnTy
                   value={form.decimals}
                   onChange={(decimals) => set({ decimals })}
                   options={[
-                    ['', 'Your preference'],
+                    ['', 'Default'],
                     ...['0', '1', '2', '3', '4'].map((n): [string, string] => [
                       n,
                       n === '1' ? '1 decimal place' : `${n} decimal places`
@@ -195,7 +195,7 @@ function Editor({ item, units, onClose }: ValueSettingsProps & { units: ReturnTy
                 value={form.updates}
                 onChange={(updates) => set({ updates })}
                 options={[
-                  ['', 'Signal K’s default'],
+                  ['', 'Default'],
                   ['periodic', 'Regularly, so it can time out'],
                   ['event', 'Only when something changes']
                 ]}

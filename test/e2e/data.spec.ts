@@ -63,7 +63,12 @@ test('adds, changes and removes an alarm limit, one at a time', async ({ page })
   const limits = value.locator('section', { has: page.getByRole('heading', { name: 'Alarm limits' }) })
 
   await limits.getByRole('link', { name: 'Add alarm limit' }).click()
+  // Adding it without a range says what is missing, and goes there.
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(value.getByRole('alert')).toHaveText('Enter a lowest value, a highest one, or both')
+  await expect(value.getByLabel('From')).toBeFocused()
   await value.getByLabel('To').fill('3')
+  await expect(value.getByRole('alert')).toBeHidden()
   await value.getByLabel('Message').fill('Shallow water')
   await value.getByRole('checkbox', { name: 'Sound' }).click()
   await page.getByRole('button', { name: 'Add', exact: true }).click()
@@ -210,8 +215,14 @@ test('pauses the values everywhere in Data, but not what needs someone', async (
   await page.goto('#/data/environment/inside')
   const row = page.getByRole('link', { name: /^Pause test/ })
   await expect(row).toContainText('11')
+  // The columns slide into place first.
+  await expect(row).toBeInViewport({ ratio: 1 })
+  await page.waitForTimeout(1000)
+  const before = await row.boundingBox()
   await pause(page)
-  await expect(page.getByText(/^Paused at/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible()
+  // Someone who wants things to stop moving doesn't want the page to move either.
+  expect(await row.boundingBox()).toEqual(before)
   await report(page, {
     'environment.inside.pauseTest': 22,
     'environment.inside.pauseLater': 33,
@@ -227,7 +238,7 @@ test('pauses the values everywhere in Data, but not what needs someone', async (
   const value = page.getByRole('region', { name: 'Value', exact: true })
   await expect(value.getByText('Too warm')).toBeVisible()
   await expect(value.getByText('11', { exact: true }).first()).toBeVisible()
-  await expect(page.getByText(/^Paused at/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible()
   await page.getByLabel('Search the boat’s data').fill('pause')
   await expect(row).toContainText('11')
   await expect(page.getByRole('link', { name: /^Pause later/ })).toHaveCount(0)
@@ -237,7 +248,7 @@ test('pauses the values everywhere in Data, but not what needs someone', async (
   await page.getByRole('button', { name: 'Resume' }).click()
   await expect(row).toContainText('22')
   await expect(page.getByRole('link', { name: /^Pause later/ })).toBeVisible()
-  await expect(page.getByText(/^Paused at/)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Resume' })).toHaveCount(0)
 
   // Leaving Data resumes, so nobody comes back to old values.
   await pause(page)
@@ -245,7 +256,7 @@ test('pauses the values everywhere in Data, but not what needs someone', async (
   await report(page, { 'environment.inside.pauseTest': 44, 'notifications.environment.inside.pauseTest': null })
   await page.goBack()
   await expect(row).toContainText('44')
-  await expect(page.getByText(/^Paused at/)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Resume' })).toHaveCount(0)
 })
 
 test('stays paused through a lost connection', async ({ page }) => {
@@ -265,7 +276,7 @@ test('stays paused through a lost connection', async ({ page }) => {
   isReachable = false
   await stream!.close()
   await expect(page.getByText('Can’t reach Signal K')).toBeVisible()
-  await expect(page.getByText(/^Paused at/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible()
   await expect(row).toContainText('11')
   // Nothing new can come, so there is nothing to pause.
   await page.getByRole('button', { name: 'Resume' }).click()

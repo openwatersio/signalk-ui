@@ -58,7 +58,7 @@ A richer interface to the boat's data. Normal users can browse it when they're l
 
 **Search and the source filter** narrow the tree instead of opening a separate view. Search for depth and only the levels with something about depth are left. Pick a source and the tree shows only what it reports. The filter lists the connections first, with every other source (add-ons, apps and Signal K's own data) behind one row. A connection or add-on with several devices opens its own list, with All at the top. The chosen source shows as a chip in the search field.
 
-**Pause** is in the More menu of every Data page. It holds the values still until someone resumes or leaves Data, and a notice under the bar says when they are from and has the Resume button. See [data.md](features/data.md#pausing).
+**Pause** is in the More menu of every Data page. It holds the values still until someone resumes or leaves Data, with Resume in the bar beside the menu. See [data.md](features/data.md#pausing).
 
 **Devices** live under Settings > Connections, each under the connection it comes through. A device's page says what it is and when it was last heard, links to its data, and is where an admin names it. The name shows wherever its data does.
 

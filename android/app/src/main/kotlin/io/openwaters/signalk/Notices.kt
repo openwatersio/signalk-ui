@@ -60,7 +60,7 @@ fun Notices(servers: Servers, open: Session, isFullScreen: Boolean, onAlarm: (Se
     val scheme = MaterialTheme.colorScheme
     // The clock and battery keep the page's color behind them, since they can't be read on every bar's.
     Surface(color = scheme.background) {
-        Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+        Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
             alarms?.let { (session, name, notification) ->
                 Notice("$name: ${notification.title}", scheme.error, scheme.onError, onClick = { onAlarm(session) }) {
                     Icon(painterResource(notification.level.icon), notification.level.label)
@@ -91,7 +91,8 @@ private fun isLost(session: Session): Boolean {
 private fun Notice(text: String, color: Color, onColor: Color, onClick: (() -> Unit)? = null, icon: @Composable () -> Unit) {
     val content: @Composable () -> Unit = {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {

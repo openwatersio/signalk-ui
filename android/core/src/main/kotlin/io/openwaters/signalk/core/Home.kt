@@ -48,15 +48,15 @@ data class BoatApp(
                     .replace(Regex("[-_]+"), " ").replaceFirstChar { it.uppercase() }
 
         /**
-         * The apps on Home, in order: this person's arrangement, the boat's, or every app until someone arranges them.
+         * The apps on Home, in order: this person's arrangement, the boat's, or every app until someone arranges them. Several
+         * pages can be saved, and this has the apps of all of them, from first to last.
          *
          * @param own and [boat] what each keeps under `home` in the server's application data.
          */
         fun shown(installed: List<BoatApp>, own: JsonElement?, boat: JsonElement?): List<BoatApp> {
             val pages = own["pages"] as? JsonArray ?: boat["pages"] as? JsonArray ?: return installed
-            val first = pages.firstOrNull { it["items"] is JsonArray } ?: return emptyList()
-            // An ID belongs to the first thing that has it, whatever its kind.
-            return first["items"].array.filter { it["id"].string != null && "type" in it.fields }.distinctBy { it["id"].string }
+            // An ID belongs to the first thing that has it, whatever its kind and page.
+            return pages.flatMap { it["items"].array }.filter { it["id"].string != null && it["type"].string != null }.distinctBy { it["id"].string }
                 .filter { it["type"].string == "app" }.mapNotNull { item -> installed.find { it.id == item["id"].string } }
         }
     }

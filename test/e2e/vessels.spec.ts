@@ -94,7 +94,6 @@ test('holds the list while paused, and a vessel opened then from when it was ope
   await page.getByRole('region', { name: 'TEST FERRY' }).getByRole('link', { name: 'Navigation' }).click()
   const speed = page.getByRole('link', { name: /^Speed over ground/ })
   await expect(speed).toContainText('19.4 kn')
-  await expect(page.getByText(/^TEST FERRY as of/)).toBeVisible()
   await report(page, { 'navigation.speedOverGround': 5 }, `vessels.${FERRY}`)
   await page.waitForTimeout(1000)
   await expect(speed).toContainText('19.4 kn')

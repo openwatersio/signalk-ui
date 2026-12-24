@@ -8,6 +8,7 @@ import { Confirm } from '@/components/Confirm'
 import { Field } from '@/components/Field'
 import { LeaveGuard } from '@/components/LeaveGuard'
 import { Loaded, Loading, Message } from '@/components/Message'
+import { Lead } from '@/components/Lead'
 import { Page, Section } from '@/components/Page'
 import { Prompt } from '@/components/Prompt'
 import { SaveBar } from '@/components/SaveBar'
@@ -159,7 +160,7 @@ const decimalsLabel = (format?: string) => {
 function Units({ preset, definitions }: { preset: Preset; definitions?: Record<string, UnitDefinition> }) {
   return (
     <>
-      {preset.description && <p className="mb-4 px-1 text-muted-foreground">{preset.description}</p>}
+      {preset.description && <Lead>{preset.description}</Lead>}
       <Section>
         <Card>
           {shownCategories(preset, definitions).map(([category, p]) => (
@@ -348,7 +349,7 @@ function CopyEditor({
       }
     >
       <LeaveGuard when={isChanged && !save.isPending} />
-      {preset.description && <p className="mb-4 px-1 text-muted-foreground">{preset.description}</p>}
+      {preset.description && <Lead>{preset.description}</Lead>}
       <Fields
         categories={categories}
         onChange={(category, next) =>

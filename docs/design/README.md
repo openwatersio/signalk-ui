@@ -69,7 +69,8 @@ Check every button, menu item, field and page name against these.
 
 ## Moving around
 
-- **Seldom used actions are in the More menu.** The page bar has room only for what people do on most visits. An action earns a button there by how often it's used, not by how much it does. It goes in the menu even when nothing else is there. The way out of an unusual state is the exception: while something is paused, unsaved or filtered, the control that ends it is in plain view.
+- **Seldom used actions are in the More menu.** The page bar has room only for what people do on most visits. An action earns a button there by how often it's used, not by how much it does. It goes in the menu even when nothing else is there. The way out of an unusual state is the exception: while something is paused, unsaved or filtered, the control that ends it is in plain view, as an ordinary button in the bar.
+- **What someone just did isn't announced to them.** They know they paused, filtered or sorted. The page shows it through the control that undoes it, without a banner, a stronger color or anything else on the page moving. The loudest thing on a page is what needs someone, never a state they chose.
 - **A page has something to do on it.** A screen that only repeats what the choice that led to it already shows isn't worth opening. What helps someone choose, such as a sample of each option, goes in the choice itself.
 - **What changes things for everyone is in Settings.** A personal page, such as Preferences, holds each person's own choices, with enough of each option shown to choose. Changing what everyone shares, such as the presets and the default, happens under Settings, and the personal page links admins there.
 - **A thing has one home.** Something that waits for an answer is in Notifications and answered there, and what it leaves behind is in Settings. A second page for the same thing is one more place to look.

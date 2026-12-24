@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import Form from '@rjsf/core'
 import { deepEquals, type ErrorTransformer, type RJSFSchema, type UiSchema } from '@rjsf/utils'
-import validator from '@rjsf/validator-ajv8'
+import { customizeValidator } from '@rjsf/validator-ajv8'
 import { LeaveGuard } from '@/components/LeaveGuard'
 import { SaveBar } from '@/components/SaveBar'
 import { SearchField } from '@/components/SearchField'
@@ -10,11 +10,13 @@ import { asObject, withDefaults } from './defaults'
 import { FindContext, SoughtContext } from './find'
 import { templates } from './templates'
 import { widgets } from './widgets'
-import { countFields } from './schema'
+import { countFields, explainRest } from './schema'
 
 /** Searchable forms longer than this get a search box. */
 const LONG_FORM = 20
 const FORM_ID = 'settings'
+/** Gives every error, which is what it takes to tell the ones on the page from the rest. */
+const validator = customizeValidator({ suppressDuplicateFiltering: 'all' })
 
 interface SettingsFormProps {
   schema: RJSFSchema
@@ -28,6 +30,8 @@ interface SettingsFormProps {
   transformErrors?: ErrorTransformer
   /** For a form that makes something new, such as "Add user". The button then always shows. */
   saveLabel?: string
+  /** What hasn't happened yet, beside that button. */
+  saveStatus?: string
   /** Gives a long form its own search box, for settings that Settings doesn't search. */
   canSearch?: boolean
 }
@@ -41,6 +45,7 @@ export default function SettingsForm({
   onSave,
   transformErrors,
   saveLabel,
+  saveStatus = 'Not added yet',
   canSearch
 }: SettingsFormProps) {
   const schema = useMemo(() => asObject(given), [given])
@@ -79,7 +84,10 @@ export default function SettingsForm({
             widgets={widgets}
             noHtml5Validate
             showErrorList={false}
-            transformErrors={transformErrors}
+            transformErrors={(errors, ui) => {
+              const rest = explainRest(errors, ui)
+              return transformErrors?.(rest, ui) ?? rest
+            }}
             focusOnFirstError
             onChange={(event) => setData(event.formData as Record<string, unknown>)}
             onError={() => setFind('')}
@@ -95,7 +103,7 @@ export default function SettingsForm({
       {(isChanged || isFirstTime || isSaving || saveLabel) && (
         <SaveBar
           form={FORM_ID}
-          status={isSaving ? 'Saving…' : saveLabel ? '' : isChanged ? 'Not saved yet' : 'Not set up yet'}
+          status={isSaving ? 'Saving…' : saveLabel ? saveStatus : isChanged ? 'Not saved yet' : 'Not set up yet'}
           isSaving={isSaving}
           label={saveLabel ?? (isFirstTime ? 'Save and turn on' : 'Save')}
           onCancel={isChanged && !saveLabel ? () => setData(basis) : undefined}

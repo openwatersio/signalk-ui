@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { Card, Row } from '@/components/Card'
 import { Confirm } from '@/components/Confirm'
 import { Loaded, Loading, Message } from '@/components/Message'
+import { Lead } from '@/components/Lead'
 import { Page } from '@/components/Page'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { queries, useDeleteDevice, useUpdateDevice } from '@/server/queries'
@@ -75,9 +76,9 @@ export function DevicePage() {
           {() =>
             device ? (
               <>
-                <p className="mb-4 px-1 text-sm text-muted-foreground">
+                <Lead>
                   {accessUntil(device.tokenExpiry)} · {device.clientId}
-                </p>
+                </Lead>
                 <Suspense fallback={<Loading />}>
                   <SettingsForm
                     schema={deviceSchema}

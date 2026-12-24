@@ -1,5 +1,6 @@
 import { lazy, Suspense, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { cn } from 'cn'
 import { Card, Row } from '@/components/Card'
 import { Section } from '@/components/Page'
 import { Spinner } from '@/components/Message'
@@ -23,7 +24,13 @@ export function About({ addon: e }: { addon: Addon }) {
   const showsChecks = hasChecks(detail.data)
   const tests = e.starts ? 'Installs and starts' : <span className="text-destructive">Problems found</span>
   return (
-    <div className="@3xl:grid @3xl:grid-cols-[minmax(0,1fr)_20rem] @3xl:gap-x-8 @[88rem]:grid-cols-[minmax(0,1fr)_26rem]">
+    <div
+      className={cn(
+        '@3xl:grid @3xl:grid-cols-[minmax(0,1fr)_20rem] @3xl:gap-x-8 @[88rem]:grid-cols-[minmax(0,1fr)_26rem]',
+        // Right under a page's title, each column starts where anything else would. Under a notice it keeps its distance.
+        '[div:has(h1)+&>div:first-child>:first-child]:mt-0 @3xl:[div:has(h1)+&>div>:first-child]:mt-0'
+      )}
+    >
       <div className="min-w-0">
         <Screenshots name={e.name} urls={detail.data?.screenshots ?? e.screenshots} />
         <SavedNotice detail={detail.data} />

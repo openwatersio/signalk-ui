@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -26,6 +27,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.openwaters.signalk.ListPage
+import io.openwaters.signalk.NotAllowed
 import io.openwaters.signalk.R
 import io.openwaters.signalk.Row
 import io.openwaters.signalk.alerts.AlertLevel
@@ -47,13 +49,16 @@ fun AlertsPage(alerts: Alerts, onBack: () -> Unit) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var obstacles by remember { mutableStateOf(emptyList<Obstacle>()) }
+    var isRefused by rememberSaveable { mutableStateOf(false) }
     // Whoever left to change a setting comes back to see whether it helped.
     LifecycleResumeEffect(isOn) {
         obstacles = obstacles(context, alerts)
+        if (alerts.isAllowed) isRefused = false
         onPauseOrDispose {}
     }
     val launcher = rememberLauncherForActivityResult(RequestPermission()) { isAllowed ->
-        if (isAllowed) alerts.turn(on = true) else context.startActivity(notificationSettings(context))
+        isRefused = !isAllowed
+        if (isAllowed) alerts.turn(on = true)
     }
     fun turn(on: Boolean) {
         if (on && !alerts.isAllowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -65,6 +70,7 @@ fun AlertsPage(alerts: Alerts, onBack: () -> Unit) {
         ) {
             Row("Alerts", onClick = { turn(!isOn) }, line = { Text(if (isOn) "On" else "Off") }, end = { Switch(isOn, onCheckedChange = null) })
         }
+        if (isRefused) single { NotAllowed("Android shows no notifications from this app, so it can’t sound an alarm.", notificationSettings(context)) }
         if (isOn) {
             group(obstacles, title = "What can get in the way") { obstacle, index ->
                 Row(

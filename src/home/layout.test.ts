@@ -28,7 +28,8 @@ const apps = buildApps([{ name: 'a' }, { name: 'b' }, { name: 'c' }])
 describe('what Home shows', () => {
   it.each(contract.shown)('$name', ({ installed, own, boat, expected }) => {
     const found = buildApps(installed.map((name) => ({ name })))
-    const shown = shownOn(pagesFor(found, readSaved(own), readSaved(boat)), found)
+    const pages = pagesFor(found, readSaved(own), readSaved(boat))
+    const shown = pages.flatMap((_, on) => shownOn(pages, found, on))
     expect(shown.flatMap(({ app }) => app?.id ?? [])).toEqual(expected)
   })
 })

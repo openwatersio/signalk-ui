@@ -1,5 +1,8 @@
 import type { RJSFSchema } from '@rjsf/utils'
 import type { GnssSensor, GnssSettings } from '@/server/types'
+import { explain } from './schema'
+
+export const explainErrors = explain({}, { source: 'Choose a source' })
 
 interface AntennaForm {
   correction: GnssSettings['correction']
@@ -33,6 +36,7 @@ export function antennaSchema(sources: string[]): RJSFSchema {
         title: 'Antennas',
         items: {
           type: 'object',
+          title: 'Antenna',
           required: ['source'],
           properties: {
             source: { type: 'string', title: 'Source', enum: sources },

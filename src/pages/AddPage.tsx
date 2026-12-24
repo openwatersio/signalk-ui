@@ -137,11 +137,28 @@ export function CategoryPage() {
 }
 
 export function AllPage() {
-  const { all, catalog } = useCatalog()
+  const { all, rank, catalog } = useCatalog()
+  const [params, setParams] = useSearchParams()
+  // Kept in the address so that Back from an add-on returns to the same results.
+  const query = params.get('q') ?? ''
+  const search = useMemo(() => createSearch(all, rank), [all, rank])
+  const found = search(query)
   return (
     <Page wide title="All add-ons" back="/addons/add">
+      <SearchField
+        label="Search all add-ons"
+        value={query}
+        onChange={(q) => setParams(q ? { q } : {}, { replace: true })}
+      />
       <CatalogState catalog={catalog}>
-        <AddonList addons={all} />
+        {found.length > 0 && (
+          <div className="mt-4">
+            <AddonList addons={found} />
+          </div>
+        )}
+        {!found.length && query.trim() && (
+          <Message title={`Nothing found for “${query.trim()}”`}>Try fewer words.</Message>
+        )}
       </CatalogState>
     </Page>
   )

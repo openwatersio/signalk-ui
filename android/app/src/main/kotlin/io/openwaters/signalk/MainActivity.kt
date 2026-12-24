@@ -2,6 +2,7 @@ package io.openwaters.signalk
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -30,12 +31,15 @@ class MainActivity : ComponentActivity() {
         val app = application as SignalKApp
         // Coming back to the app isn't touching the notification again.
         if (savedInstanceState == null) asked.value = intent.getStringExtra(SERVER)
-        enableEdgeToEdge()
+        // Android goes back to the first style it was given when the phone is turned right around, so that one follows the look.
+        var isDark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { isDark }
+        enableEdgeToEdge(bars, bars)
         setContent {
             var appearance by remember { mutableStateOf(Appearance.saved(this)) }
             val look = look(app.servers, appearance)
             LaunchedEffect(look) {
-                val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { look != Look.LIGHT }
+                isDark = look != Look.LIGHT
                 enableEdgeToEdge(bars, bars)
             }
             val navigator = rememberNavigator()

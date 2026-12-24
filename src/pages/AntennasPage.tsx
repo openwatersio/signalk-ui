@@ -5,7 +5,7 @@ import { Loading, Message } from '@/components/Message'
 import { Page } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { queries, useSaveAntennas } from '@/server/queries'
-import { antennaSchema, sourcesFor, toForm, toServer } from '@/settings/antennas'
+import { antennaSchema, explainErrors, sourcesFor, toForm, toServer } from '@/settings/antennas'
 
 const SettingsForm = lazy(() => import('@/settings/SettingsForm'))
 
@@ -24,6 +24,7 @@ export function AntennasPage() {
             configuration={toForm(data)}
             isSaving={save.isPending}
             isFirstTime={false}
+            transformErrors={explainErrors}
             onSave={(form) =>
               save.mutate(toServer(form), {
                 onSuccess: () => toast.success('Saved'),

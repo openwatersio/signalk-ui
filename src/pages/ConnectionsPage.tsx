@@ -7,6 +7,7 @@ import { ButtonLink } from '@/components/ButtonLink'
 import { Card, Row } from '@/components/Card'
 import { Confirm } from '@/components/Confirm'
 import { Loaded, Loading, Message } from '@/components/Message'
+import { Lead } from '@/components/Lead'
 import { Page } from '@/components/Page'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Switch } from '@/components/ui/switch'
@@ -183,9 +184,5 @@ export function ConnectionPage() {
 
 function Health({ connection }: { connection: Connection }) {
   const health = useHealth(connection)
-  return (
-    <p className={`mb-4 px-1 text-sm ${health.isProblem ? 'text-destructive' : 'text-muted-foreground'}`}>
-      {health.text}
-    </p>
-  )
+  return <Lead isProblem={health.isProblem}>{health.text}</Lead>
 }

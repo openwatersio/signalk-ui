@@ -218,9 +218,7 @@ html {
 }
 body {
   -webkit-font-smoothing: antialiased;
-}
-/* A sentence doesn't end with one word on a line of its own. */
-p {
+  /* A sentence doesn't end with one word on a line of its own, whatever kind of element it is in. */
   text-wrap: pretty;
 }
 
