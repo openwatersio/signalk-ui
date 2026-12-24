@@ -323,15 +323,6 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **What would need to change:** `allowRestart` would allow it with security off, as saving settings is allowed. Anyone on the network could then restart the server, so it may be on purpose. If so, allowing it only while a saved change waits would be enough here.
 - **Status:** not reported upstream.
 
-## A limit with an end saved as null stops at 0
-
-- **Where:** `src/zones.ts`, `zoneIndexOf` and `defaultZoneMessage`. Both treat a missing `lower` or `upper` as an open end, and take `null` as a value.
-- **What happens:** a limit of `{ "lower": null, "upper": 2 }` reads as open below, but the server compares a value with `null` as it would with 0. A value of -1 raises nothing. An `upper` of `null` differs from 0 in one way: a value of exactly 0 is outside it. The sentence it writes says "between null and 2".
-- **Evidence:** ran `zoneIndexOf` of 2.38.2. With `{ "upper": 2 }` a value of -1 is in the limit, and with `{ "lower": null, "upper": 2 }` it isn't.
-- **In this UI:** the native apps say "between 0 and 2", which is what the server does.
-- **What would need to change:** `null` would mean an open end, as a missing one does.
-- **Status:** not reported.
-
 ## Every value's units look stored when they are read together
 
 - **Where:** the REST answer for `/signalk/v1/api/vessels/self/meta?displayUnitsOverride=true`.
