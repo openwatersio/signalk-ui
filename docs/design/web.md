@@ -16,7 +16,7 @@ What a screen has to get right in the web UI, on top of the [design guidelines](
 - **A row that opens something shows a chevron,** and no word saying the same.
 - **A field is a row, with its label on the left and its control on the right,** on one line. A control gets a line of its own only when its content needs the width, or on a screen too narrow for both.
 - **One choice from a list is a dropdown in a row.** A setting that takes one value from a list of words, such as the colors or a unit preset, is a row with its name and a dropdown, not a list of every option on the page. An option can carry a line under it in the dropdown, such as what it means or what it shows.
-- **The save button appears only once something has changed.**
+- **The save button appears only once something has changed,** and leaves once it is saved. That is the sign that it worked, so it needs no ["Saved" message](README.md#toasts). One that couldn't be saved says so, and the button stays.
 
 ## Icons
 
