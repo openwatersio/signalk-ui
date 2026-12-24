@@ -126,8 +126,6 @@ async function measure(config) {
 
 /** The copy that is running, so that stopping this program stops it too. */
 let current
-/** Sends everything in line to GitHub's Macs. */
-let leaveLine
 
 /** One virtual Mac, from its copy being made to its being deleted. */
 class Copy {
@@ -318,7 +316,7 @@ export class GitHub {
     if (!response.ok) throw new Error(`${method} ${path}: ${response.status} ${(await response.text()).slice(0, 200)}`)
     const answer = response.status === 204 ? undefined : await response.json()
     if (method === 'GET') {
-      if (this.seen.size > 50) this.seen.clear()
+      if (this.seen.size > 500) this.seen.clear()
       this.seen.set(path, { etag: response.headers.get('etag'), answer })
     }
     return answer
@@ -389,14 +387,9 @@ export class GitHub {
   inLine(one) {
     return this.say(one, `${one.label}-line`, 'In line for our Mac')
   }
-
-  /** Ends that. A run that has no Mac by now goes to GitHub's. */
-  outOfLine(one) {
-    return this.say(one, `${one.label}-left`, 'No longer in line for our Mac')
-  }
 }
 
-/** Tells runs that they are in line, once each, and when they no longer are. */
+/** Tells runs that they are in line, again and again, so that they notice when this Mac goes away. */
 export class Line {
   constructor(github) {
     this.github = github
@@ -404,29 +397,16 @@ export class Line {
   }
 
   /** `waiting` is what still needs a Mac, and `taken` the label of what this Mac is doing. */
-  async update(waiting, taken) {
+  async update(waiting, taken, now = Date.now()) {
     for (const one of waiting) {
-      if (one.label === taken || this.told.has(one.label)) continue
+      if (one.label === taken || now - (this.told.get(one.label) ?? 0) < 3 * 60_000) continue
       await this.github.inLine(one)
-      this.told.set(one.label, one)
+      this.told.set(one.label, now)
     }
-    for (const [label, one] of this.told)
-      if (label !== taken && !waiting.some((each) => each.label === label)) await this.leave(one)
-  }
-
-  async leave(one) {
-    if (!this.told.has(one.label)) return
-    await this.github.outOfLine(one)
-    this.told.delete(one.label)
-  }
-
-  /** Before this program ends. */
-  async close() {
-    await Promise.allSettled([...this.told.values()].map((one) => this.leave(one)))
   }
 }
 
-async function takeJob(config, github, line, one) {
+async function takeJob(config, github, one) {
   const { each, work, label } = one
   const copy = new Copy(config, label)
   let runner
@@ -462,13 +442,7 @@ async function takeJob(config, github, line, one) {
         input: `${registered.encoded_jit_config}\n`,
         onLine(line) {
           log(`[${label}]`, line)
-          if (line.includes('Listening for Jobs')) {
-            // In this order, so that a run never finds that it left the line without finding its Mac.
-            said = github
-              .ready(one)
-              .then(() => line.leave(one))
-              .catch((error) => log(error.message))
-          }
+          if (line.includes('Listening for Jobs')) said = github.ready(one).catch((error) => log(error.message))
           if (line.includes('Running job')) started = true
         }
       }
@@ -535,7 +509,6 @@ async function serve(config) {
   const github = new GitHub(config, readFileSync(join(HOME, 'token'), 'utf8').trim())
   log(`Waiting for iOS jobs from ${config.repo}.`)
   const line = new Line(github)
-  leaveLine = () => line.close()
   const tries = new Map()
   /** The label of what this Mac is doing, and whether it is still busy with it. */
   let taken
@@ -560,7 +533,7 @@ async function serve(config) {
           busy = true
           taken = next.label
           // Not waited for, so that what comes in meanwhile hears that it is in line.
-          takeJob(config, github, line, next)
+          takeJob(config, github, next)
             .catch(async (error) => {
               log(error.message)
               taken = undefined
@@ -578,7 +551,8 @@ async function serve(config) {
       if (error.message !== last) log(error.message)
       last = error.message
     }
-    await sleep(15_000)
+    // While it is busy, nothing here is waiting for a quick answer, and the token has an hourly limit.
+    await sleep(busy ? 60_000 : 15_000)
   }
 }
 
@@ -683,7 +657,7 @@ async function main([command, ...rest]) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   for (const signal of ['SIGINT', 'SIGTERM'])
     process.once(signal, async () => {
-      await Promise.allSettled([current?.delete(), leaveLine?.()])
+      await current?.delete().catch(() => {})
       process.exit(1)
     })
   main(process.argv.slice(2)).then(

@@ -59,7 +59,7 @@ jobs:
           changed() { if grep -qE "$1" <<< "$files"; then echo true; else echo false; fi; }
           {
             # The iOS app is tested against the servers that script starts.
-            echo "ios=$(changed '^(ios/|\.github/workflows/(native|ios-app)\.yml$|scripts/server\.mjs$|mise\.toml$)')"
+            echo "ios=$(changed '^(ios/|\.github/workflows/(native|ios-app)\.yml$|scripts/(server\.mjs|ci-mac/find\.sh)$|mise\.toml$)')"
             echo "android=$(changed '^(android/|\.github/workflows/native\.yml$)')"
             echo "ios-job=$(changed '^\.github/workflows/ios-app\.yml$')"
           } | tee -a "$GITHUB_OUTPUT"

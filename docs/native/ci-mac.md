@@ -1,13 +1,13 @@
 # Running iOS jobs on our own Mac
 
-GitHub often has no Mac free, so iOS jobs go to a Mac of ours first. It runs the app's tests for commits on `main`, for the nightly builds, and for pull requests that people open from a branch in this repository. It also signs and uploads the builds for TestFlight. GitHub's Macs do everything else: pull requests from forks and bots, the tests of the shared code, and any job ours can't take or doesn't finish.
+GitHub often has no Mac free, so iOS jobs go to a Mac of ours first. It runs the app's tests for commits on `main`, for the nightly builds, and for pull requests that people open from a branch in this repository. It also signs and uploads the builds for TestFlight. GitHub's Macs do everything else: pull requests from forks and bots, and any job ours can't take or doesn't finish.
 
 [ci-mac.mjs](../../scripts/ci-mac/ci-mac.mjs) is the program that does it, and needs nothing but Node.js, [Tart](https://tart.run) and [Softnet](https://github.com/cirruslabs/softnet).
 
 ## What happens to a job
 
 1. **Find a Mac**, in the [Native apps workflow](../../.github/workflows/native.yml), waits up to three minutes for one of ours to answer. **Find a Mac to upload**, in the [Nightly workflow](../../.github/workflows/nightly.yml), does the same for an upload.
-2. On our Mac, the program looks for such runs every 15 seconds, and takes uploads first, then the oldest. If it is busy, or short of memory or disk, it says that the run is in line. Tests then wait up to 45 minutes for it, and uploads up to three hours. When there is room, it copies the prepared virtual Mac, starts the copy, and tries to reach the Mac and the home network from inside it. If it reaches anything, it stops there.
+2. On our Mac, the program looks for such runs every 15 seconds, and takes uploads first, then the oldest. If it is busy, or short of memory or disk, it says every three minutes that the run is in line. Tests then wait up to 45 minutes for it, and uploads up to three hours. Ten minutes without a word sends them to GitHub's. When there is room, it copies the prepared virtual Mac, starts the copy, and tries to reach the Mac and the home network from inside it. If it reaches anything, it stops there.
 3. It registers a runner that takes one job, for that run only, and marks the commit with a status named after the run. The workflow sees the status and sends the job. These statuses also show up among a pull request's checks, always as passed.
 4. When the job ends, the copy is deleted.
 
@@ -22,8 +22,8 @@ One virtual Mac runs at a time. If the Mac runs low on memory while it's running
 This repository is public, and a pull request from a fork can change the workflow and name any runner. These keep it away:
 
 - **The runner group** lets in one workflow, [ios-app.yml](../../.github/workflows/ios-app.yml), as it is on `main`. GitHub enforces this, so a changed copy in a pull request gets no runner. The program checks the group before it registers a runner.
-- **ios-app.yml** sends only `main`'s own commits to our Macs, and pull requests whose branch is in this repository, when a person opened them and made the last push. A fork can call the copy on `main`, but can't change what it checks.
-- **The program** starts a runner only for those same runs, so there is usually none to take a job.
+- **ios-app.yml** sends only `main`'s own commits to our Macs, and pull requests whose branch is in this repository, when a person opened them and a person's push, or reopening, started the run. A fork can call the copy on `main`, but can't change what it checks.
+- **The program** starts a runner only when a run in this repository, started by a person or by `main`, asks for one. So there is usually none to take a job.
 - **The virtual Mac** is new for each job, and can't reach the Mac it runs on or the home network. This also covers the packages that the tests install.
 
 Don't add other workflows to the group, and don't register a runner outside it.

@@ -204,22 +204,15 @@ describe('waiting', () => {
   })
 })
 
-describe('Line', () => {
-  it('tells each run once, and again when it is over', async () => {
-    const said = []
-    const line = new Line({
-      inLine: async (one) => said.push(`${one.label} in`),
-      outOfLine: async (one) => said.push(`${one.label} out`)
-    })
-    const [a, b, c] = ['a', 'b', 'c'].map((label) => ({ label }))
-    await line.update([a, b, c], 'a')
-    await line.update([a, b, c], 'a')
-    expect(said).toEqual(['b in', 'c in'])
-    await line.update([b], 'b')
-    expect(said.slice(2)).toEqual(['c out'])
-    await line.close()
-    expect(said.slice(3)).toEqual(['b out'])
-  })
+it('tells each run in line every three minutes', async () => {
+  const said = []
+  const line = new Line({ inLine: async (one) => said.push(one.label) })
+  const waiting = ['a', 'b'].map((label) => ({ label }))
+  await line.update(waiting, 'a', 1e9)
+  await line.update(waiting, 'a', 1e9 + 60_000)
+  expect(said).toEqual(['b'])
+  await line.update(waiting, undefined, 1e9 + 3 * 60_000)
+  expect(said).toEqual(['b', 'a', 'b'])
 })
 
 describe('find.sh', () => {
@@ -244,7 +237,8 @@ cat "$n"`
           LABEL: 'ci-mac-5-1',
           PAUSE: '0.1',
           ANSWER: '1',
-          LINE: '3',
+          LINE: '60',
+          SILENCE: '3',
           ...env
         }
       })
@@ -253,16 +247,27 @@ cat "$n"`
     }
   }
 
+  const line = (id) => [`ci-mac-5-1-line ${id}`]
+
   it('gives the label of a Mac that is ready, before or after waiting in line', () => {
-    expect(find([[], ['ci-mac-5-1']])).toContain('label=ci-mac-5-1\n')
-    const line = Array(15).fill(['ci-mac-5-1-line'])
-    expect(find([...line, ['ci-mac-5-1-left', 'ci-mac-5-1', 'ci-mac-5-1-line']])).toContain('label=ci-mac-5-1\n')
+    expect(find([[], ['ci-mac-5-1 9']])).toContain('label=ci-mac-5-1\n')
+    expect(find([...Array(15).fill(line(1)), ['ci-mac-5-1 9', ...line(1)]])).toContain('label=ci-mac-5-1\n')
   })
 
-  it('goes to GitHub when no Mac answers, or none will take it', () => {
-    expect(find([['ci-mac-5-1-upload', 'ci-mac-51-1']])).not.toContain('label=')
-    expect(find([['ci-mac-5-1-line']], { LINE: '1' })).not.toContain('label=')
-    expect(find([['ci-mac-5-1-left', 'ci-mac-5-1-line']], { ANSWER: '60', LINE: '60' })).toContain("can't take it")
+  it('goes on waiting while the Mac says so', () => {
+    const again = [1, 2, 3].flatMap((id) => Array(8).fill(line(id)))
+    expect(find([...again, ['ci-mac-5-1 9']], { SILENCE: '2', LINE: '60' })).toContain('label=')
+  })
+
+  it('goes to GitHub when no Mac answers, one goes quiet, or it takes too long', () => {
+    expect(find([['ci-mac-5-1-upload 8', 'ci-mac-51-1 7']])).not.toContain('label=')
+    expect(find([line(1)], { SILENCE: '1', LINE: '60' })).not.toContain('label=')
+    expect(
+      find(
+        Array.from({ length: 200 }, (_, id) => line(id)),
+        { LINE: '2' }
+      )
+    ).not.toContain('label=')
   })
 })
 
@@ -303,6 +308,15 @@ it('blocks this Mac and every private network', () => {
   const blocked = softnetArguments.find((each) => each.startsWith('--net-softnet-block='))
   for (const place of ['@host', '10.0.0.0/8', '100.64.0.0/10', '172.16.0.0/12', '192.168.0.0/16'])
     expect(blocked).toContain(place)
+})
+
+/** GitHub refuses the whole run when a job calls a workflow that wants more than the job has. */
+it('lets each job that calls the iOS workflow read the repository', () => {
+  const workflow = readFileSync('.github/workflows/nightly.yml', 'utf8')
+  expect(workflow).toContain('permissions: {}\n')
+  const calls = workflow.split(/\n(?= {2}\S)/).filter((job) => job.includes('uses: ./'))
+  expect(calls).toHaveLength(4)
+  for (const job of calls) expect(job).toContain('permissions:\n      contents: read\n')
 })
 
 it('agrees with the workflows on names', () => {

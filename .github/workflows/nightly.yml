@@ -107,6 +107,8 @@ jobs:
     needs: [select, find-mac]
     # Not the last attempt's label, which no Mac answers to any more.
     if: needs.find-mac.outputs.label == format('ci-mac-{0}-{1}-upload', github.run_id, github.run_attempt)
+    permissions:
+      contents: read
     uses: ./.github/workflows/ios-app.yml
     with:
       runner: ${{ needs.find-mac.outputs.label }}
@@ -125,6 +127,8 @@ jobs:
     if: >-
       !cancelled() && needs.select.outputs.ios == 'true' && needs.test-ios.result == 'success'
       && !needs.upload-ours.outputs.result
+    permissions:
+      contents: read
     uses: ./.github/workflows/ios-app.yml
     with:
       runner: xcode-27

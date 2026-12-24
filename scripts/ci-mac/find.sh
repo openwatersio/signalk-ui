@@ -2,22 +2,27 @@
 # Waits for one of our Macs to take a job, and says which label to send it to. Without a label, GitHub's Macs do it.
 #   LABEL     what a Mac puts on the commit when it is ready
 #   COMMIT    the commit it puts that on
-#   LINE      how many seconds to wait once in line
-# A Mac that is busy puts "$LABEL-line" there, and "$LABEL-left" when it won't take the job after all.
+#   LINE      how many seconds to wait in line at most
+# A Mac that is busy puts "$LABEL-line" there, and again every three minutes, so one that went away goes quiet.
 set -euo pipefail
-most=${ANSWER:-180}
-began=$SECONDS
+quiet=${ANSWER:-180} pause=${PAUSE:-10} last='' heard=$SECONDS
+until=$((SECONDS + ${LINE:-2700}))
 while :; do
   # The newest comes first. GitHub sometimes fails to answer, which says nothing about our Macs.
-  found=$(gh api "repos/$GITHUB_REPOSITORY/commits/$COMMIT/statuses?per_page=100" --jq '.[].context') || found=
-  if grep -qxF "$LABEL" <<< "$found"; then
+  found=$(gh api "repos/$GITHUB_REPOSITORY/commits/$COMMIT/statuses?per_page=100" --jq '.[] | "\(.context) \(.id)"') || found=
+  if grep -qE "^$LABEL " <<< "$found"; then
     echo "label=$LABEL" | tee -a "$GITHUB_OUTPUT"
     exit
   fi
-  case $(grep -m 1 -xE "$LABEL-(line|left)" <<< "$found" || true) in
-    *-left) echo "Our Mac can't take it, so GitHub's will do it."; exit ;;
-    *-line) [ "$most" = "${LINE:-2700}" ] || echo "Our Mac is busy. This is in line for it."; most=${LINE:-2700} ;;
-  esac
-  if [ $((SECONDS - began)) -ge "$most" ]; then echo "None of our Macs is free, so GitHub's will do it."; exit; fi
-  sleep "${PAUSE:-10}"
+  line=$(grep -m 1 "^$LABEL-line " <<< "$found" || true)
+  if [ -n "$line" ] && [ "$line" != "$last" ]; then
+    [ -n "$last" ] || echo "Our Mac is busy. This is in line for it."
+    # Every job in this repository shares one hourly limit on questions to GitHub.
+    last=$line heard=$SECONDS quiet=${SILENCE:-600} pause=${PAUSE:-30}
+  fi
+  if [ $((SECONDS - heard)) -ge "$quiet" ] || [ "$SECONDS" -ge "$until" ]; then
+    echo "None of our Macs is free, so GitHub's will do it."
+    exit
+  fi
+  sleep "$pause"
 done

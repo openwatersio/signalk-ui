@@ -41,6 +41,14 @@ describe('lastUploads', () => {
     expect(jobsOf).toHaveBeenCalledTimes(2)
   })
 
+  it('is unsure of a run that was cancelled after our Mac or GitHub’s had begun', async () => {
+    const unsureAfter = async (...jobs) => [...(await lastUploads(runs.slice(0, 1), async () => jobs)).unsure]
+    const last = { name: 'Upload iOS', conclusion: 'skipped' }
+    expect(await unsureAfter({ name: 'Upload on our Mac / Upload', conclusion: 'cancelled' }, last)).toEqual(['ios'])
+    expect(await unsureAfter({ name: "Upload on GitHub's Mac / Upload", conclusion: 'success' })).toEqual(['ios'])
+    expect(await unsureAfter({ name: 'Upload on our Mac', conclusion: 'skipped' }, last)).toEqual([])
+  })
+
   it('finds nothing before the first one', async () =>
     expect(await lastUploads([], async () => [])).toEqual({ found: {}, unsure: new Set() }))
 })
