@@ -53,6 +53,7 @@ Check every button, menu item, field and page name against these.
 - **The choice that follows a setting made elsewhere is called Default.** A menu that can override something set in one place for everything names the choice that leaves it alone "Default", first in the list. A phrase such as "Same as everywhere" makes someone work out what it is the same as.
 - **A page or field has the usual label for what it holds.** One or two words, such as "Permission" or "Expiration", not a sentence or a question. The text under it does the explaining.
 - **A choice makes sense without its label.** The eye lands on the control first, so what is chosen says the whole thing: "Never expires", not "Never".
+- **What opens to more detail is named for what is in it.** A fold or link is one or two words, such as "Details", "Raw data" or "What's new". It is not an instruction to show something, since the arrow or the row already says that it opens. "Details" is the name when the line above says what the detail is about, as after "Couldn't update it." The same fold keeps its name however things turned out.
 - **Read it out of context.** A name has to make sense in search results, to a screen reader and in translation. Idioms, jokes and phrasal verbs with several meanings fail all three.
 - **Icons alone are for answers that repeat down a list of short rows.** They take the same place and look on every row, and carry their name for a screen reader. Where there is room, the icon has its word beside it.
 
@@ -96,7 +97,7 @@ Check every button, menu item, field and page name against these.
 
 ## What the whole server waits for
 
-- **It has a bar on every page, with its button.** A restart isn't tied to one page or one thing, and the same press deals with it from anywhere. The bar names what is waiting, stays until it's done, and is only for those who can do it. It can't be closed, so it is slim enough to leave until there's a good time.
+- **It has a bar on every page, with its button.** A restart isn't tied to one page or one thing, and the same press deals with it from anywhere. The bar names what is waiting, and how many more where there isn't room for all. It stays until it's done, and is only for those who can do it. It can't be closed, so it is slim enough to leave until there's a good time.
 - **It's offered once.** What has the bar gets no toast, no row in Notifications and no button of its own on a page, though a page may still say that what it shows waits for it. A toast has a button only when it answers the one thing the toast is about.
 
 ## Surfaces
