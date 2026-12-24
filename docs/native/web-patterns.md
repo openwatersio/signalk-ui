@@ -58,7 +58,6 @@ Someone who moves from one to the other should find the same things in the same 
 | **What Account shows** | Appearance is a row that opens | Every appearance is on the page | A row that opens |
 | **The name of the setting** | Alerts | Alerts on this phone | The same words on both |
 | **The boats** | The first row of Account opens the list | The first row switches, and a second row opens the list | The first row opens the list, where touching one opens it |
-| **Rename and Remove** | Only by swiping or holding a row | In a "…" menu on the row | A control that shows on both. On iOS, an Edit button or an info button |
 | **Signing in** | A message with a button, then a sheet | The form takes the place of the page | The form at once |
 | **An empty page** | An icon over the words | Words alone | The icon on both |
 | **An emergency's icon** | A flashing light | A star | One shape by meaning, in the [icon table](design-system.md#icons) |

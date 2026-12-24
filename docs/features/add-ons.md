@@ -4,9 +4,11 @@ Plugins and webapps are both add-ons here. In the stock admin UI, installing one
 
 ## One page for each add-on
 
-An installed add-on's page has its switch, its data, its log and its settings. The settings are a form made from what the plugin declares, with a search box when it's long. An add-on that needs setting up can be saved and turned on in one step.
+An installed add-on's page has its switch, its data, its log and its settings. The settings are a form made from what the plugin declares, with a search box when it's long. An add-on that needs setting up can be saved and turned on in one step. Saving with a mistake goes to the first setting that needs fixing, and opens the list item it's in if that was closed.
 
 <img src="../screenshots/addon.png" alt="An add-on's page in dark colors, with its switch, data, log and settings" width="800">
+
+Installing, updating or uninstalling an add-on takes effect when Signal K restarts. A bar on every page says so, with the button for it. See [Restarting](settings.md#restarting).
 
 ## Finding one
 

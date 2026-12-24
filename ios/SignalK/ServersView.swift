@@ -43,27 +43,28 @@ struct ServersView: View {
     var body: some View {
         List {
             ForEach(servers.sessions) { session in
-                Button {
-                    servers.open(session, at: .home)
-                    dismiss()
-                } label: {
-                    HStack {
-                        ServerLabel(session: session, line: session.status)
-                        Spacer()
-                        if session.id == servers.openID { Image(systemName: "checkmark").foregroundStyle(.tint).fontWeight(.semibold) }
+                HStack {
+                    Button {
+                        servers.open(session, at: .home)
+                        dismiss()
+                    } label: {
+                        HStack {
+                            ServerLabel(session: session, line: session.status)
+                            Spacer()
+                            if session.id == servers.openID { Image(systemName: "checkmark").foregroundStyle(.tint).fontWeight(.semibold) }
+                        }
+                        .contentShape(.rect)
                     }
-                    .contentShape(.rect)
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(session.id == servers.openID ? .isSelected : [])
+                    Menu { actions(session) } label: { Image(systemName: "ellipsis").frame(minWidth: 44, minHeight: 44).contentShape(.rect) }
+                        .accessibilityLabel("More for \(session.server.name)")
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(session.id == servers.openID ? .isSelected : [])
                 .swipeActions {
                     Button("Remove", systemImage: "trash", role: .destructive) { removing = session }
                     Button("Rename", systemImage: "pencil") { rename(session) }
                 }
-                .contextMenu {
-                    Button("Rename", systemImage: "pencil") { rename(session) }
-                    Button("Remove", systemImage: "trash", role: .destructive) { removing = session }
-                }
+                .contextMenu { actions(session) }
             }
         }
         .navigationTitle("Servers")
@@ -99,6 +100,11 @@ struct ServersView: View {
             "Remove \(removing?.server.name ?? "")?", isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } },
             message: "This device forgets its address and your sign-in. Nothing changes on the boat.", action: "Remove"
         ) { [removing] in if let removing { servers.remove(removing) } }
+    }
+
+    @ViewBuilder private func actions(_ session: Session) -> some View {
+        Button("Rename", systemImage: "pencil") { rename(session) }
+        Button("Remove", systemImage: "trash", role: .destructive) { removing = session }
     }
 
     private func rename(_ session: Session) {

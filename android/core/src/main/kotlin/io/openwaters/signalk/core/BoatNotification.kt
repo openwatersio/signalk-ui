@@ -63,6 +63,11 @@ data class BoatNotification(
             0
         }
 
+    /** Whether it was raised apart from another at the same place. Most keep one id for good and carry no time, and don't show it. */
+    internal fun isAnother(last: BoatNotification) = areDifferent(id, last.id) || areDifferent(createdAt, last.createdAt)
+
+    private fun areDifferent(a: String?, b: String?) = a != null && b != null && a != b
+
     companion object {
         internal const val PREFIX = "notifications."
 
@@ -101,22 +106,48 @@ data class BoatNotification(
 }
 
 /** Everything on one boat that needs someone. */
-class BoatNotifications private constructor(private val byKey: Map<String, BoatNotification>) {
-    constructor() : this(emptyMap())
+class BoatNotifications private constructor(
+    private val byKey: Map<String, BoatNotification>,
+    /** The ones someone closed on this device, as last heard. Nothing changes on the boat. */
+    private val closed: Map<String, BoatNotification>,
+) {
+    constructor() : this(emptyMap(), emptyMap())
+
+    /** Each stays closed until it ends, gets more urgent, or is raised again. */
+    fun isClosed(notification: BoatNotification) = notification.key in closed
+
+    /** Closes one as someone saw it, which says nothing about a more urgent one heard since. */
+    fun close(seen: BoatNotification): BoatNotifications {
+        val now = byKey[seen.key] ?: seen
+        return if (staysClosed(seen, now, isKnown = true)) BoatNotifications(byKey, closed + (seen.key to now)) else this
+    }
+
+    /** The list for a server that is about to send every one it has. */
+    fun startOver() = BoatNotifications(emptyMap(), closed)
+
+    private fun staysClosed(last: BoatNotification, next: BoatNotification, isKnown: Boolean) =
+        !next.isAcknowledged && next.level <= last.level && !next.isAnother(last) &&
+            // After a gap, one that changed may have ended and been raised again.
+            (isKnown || next.timestamp == last.timestamp)
 
     /** The list after a delta, or the same object when nothing in it changed. */
     fun apply(delta: Delta): BoatNotifications {
         val next = byKey.toMutableMap()
+        val nextClosed = closed.toMutableMap()
         for (update in delta.updates) {
             val source = update.source.ifEmpty { null }
             for (value in update.values) {
                 if (!value.path.startsWith(BoatNotification.PREFIX)) continue
                 val key = BoatNotification.keyOf(value.path, source)
                 val notification = BoatNotification.read(value.path, value.value, update.timestamp, source)
+                nextClosed[key]?.let { last ->
+                    if (notification != null && staysClosed(last, notification, key in next)) nextClosed[key] = notification
+                    else nextClosed.remove(key)
+                }
                 if (notification == null) next.remove(key) else next[key] = notification
             }
         }
-        return if (next == byKey) this else BoatNotifications(next)
+        return if (next == byKey && nextClosed == closed) this else BoatNotifications(next, nextClosed)
     }
 
     /** Those nobody has acknowledged come first, then the most urgent, then the newest. */

@@ -10,14 +10,12 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
@@ -35,7 +33,6 @@ import io.openwaters.signalk.alerts.Alerts
 import io.openwaters.signalk.deviceName
 import io.openwaters.signalk.group
 import io.openwaters.signalk.single
-import kotlinx.coroutines.launch
 
 /** Something about this phone that keeps an alarm from being heard, and the setting that changes it. */
 private class Obstacle(val title: String, val line: String, val setting: Intent)
@@ -46,8 +43,6 @@ fun AlertsPage(alerts: Alerts, onBack: () -> Unit) {
     val context = LocalContext.current
     val device = LocalConfiguration.current.deviceName
     val isOn by alerts.state.collectAsStateWithLifecycle()
-    val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
     var obstacles by remember { mutableStateOf(emptyList<Obstacle>()) }
     var isRefused by rememberSaveable { mutableStateOf(false) }
     // Whoever left to change a setting comes back to see whether it helped.
@@ -64,7 +59,7 @@ fun AlertsPage(alerts: Alerts, onBack: () -> Unit) {
         if (on && !alerts.isAllowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
         else alerts.turn(on)
     }
-    ListPage("Alerts on this $device", onBack, snackbar) {
+    ListPage("Alerts on this $device", onBack) {
         single(
             footer = "The $device stays connected to your boats while it’s locked, and sounds an alarm when one of them does. It uses more battery.",
         ) {
@@ -79,10 +74,7 @@ fun AlertsPage(alerts: Alerts, onBack: () -> Unit) {
                 )
             }
             single(footer = "Lock the $device right after. The alarm comes in 10 seconds.") {
-                Row("Send a test", icon = R.drawable.ic_alerts, onClick = {
-                    alerts.sendTest()
-                    scope.launch { snackbar.showSnackbar("Lock the $device now") }
-                })
+                Row("Send a test", icon = R.drawable.ic_alerts, onClick = alerts::sendTest)
             }
         }
         single(title = "Never your only alarm") {
