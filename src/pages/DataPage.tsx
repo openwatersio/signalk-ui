@@ -10,7 +10,6 @@ import {
   Fuel,
   Gauge,
   Pause,
-  Play,
   Plus,
   Radio,
   Sailboat,
@@ -27,6 +26,7 @@ import { Page, Section } from '@/components/Page'
 import { SearchField } from '@/components/SearchField'
 import { useColumns } from '@/components/useColumns'
 import { Button } from '@/components/ui/button'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import {
   ago,
   formatValue,
@@ -375,23 +375,20 @@ export function DataPage() {
       back={back}
       backGoesUp
       fill={sideBySide}
-      actions={
-        pausedAt !== undefined ? (
-          <Button onClick={data.resume}>
-            <Play />
-            Resume
-          </Button>
-        ) : (
-          // Without a connection the values are already still, and from before it was lost.
-          <Button variant="raised" disabled={!data.canPause} onClick={data.pause}>
-            <Pause />
-            Pause
-          </Button>
-        )
+      menu={
+        // Without a connection the values are already still, and from before it was lost.
+        <DropdownMenuItem disabled={pausedAt !== undefined || !data.canPause} onClick={data.pause}>
+          <Pause /> Pause
+        </DropdownMenuItem>
       }
       notice={
         pausedAt !== undefined && (
-          <PausedNotice at={pausedAt} heldAt={isList ? undefined : data.heldAt} name={vessel ?? 'Your boat'} />
+          <PausedNotice
+            at={pausedAt}
+            heldAt={isList ? undefined : data.heldAt}
+            name={vessel ?? 'Your boat'}
+            onResume={data.resume}
+          />
         )
       }
     >
@@ -464,28 +461,39 @@ export function DataPage() {
 
 const clock = (time: number) => new Date(time).toLocaleTimeString([], { timeStyle: 'medium' })
 
+interface PausedNoticeProps {
+  at: number
+  /** When what's shown is from, for a vessel opened later. */
+  heldAt?: number
+  name: string
+  onResume: () => void
+}
+
 /** Says the values aren't live and how old they are, so nobody takes an old depth for the depth now. */
-function PausedNotice({ at, heldAt = at, name }: { at: number; heldAt?: number; name: string }) {
+function PausedNotice({ at, heldAt = at, name, onResume }: PausedNoticeProps) {
   const now = useNow(1000)
   return (
     // Solid by day to stand out in sunlight, and only an outline in the dark, where that much light spoils night vision.
-    <div className="flex items-center gap-3 rounded-card border border-foreground bg-foreground px-4 py-2.5 text-background dark:bg-card dark:text-foreground">
-      <Pause className="size-5 flex-none" />
-      <p className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+    <div className="flex items-center gap-3 rounded-card border border-foreground bg-foreground py-1.5 pr-1.5 pl-4 text-background dark:bg-card dark:text-foreground">
+      <p className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
         <span role="status" className="font-medium">
           Paused at {clock(at)}
         </span>
-        {/* A long name is cut off, never the time after it. */}
-        <span className="flex max-w-full text-sm whitespace-pre">
-          {heldAt !== at && (
-            <>
-              <span className="truncate">{name}</span>
-              <span>{` as of ${clock(heldAt)} · `}</span>
-            </>
-          )}
-          <span>{ago(heldAt, now)}</span>
-        </span>
+        {heldAt !== at && (
+          // A long name is cut off, never the time after it.
+          <span className="flex max-w-full text-sm whitespace-pre">
+            <span className="truncate">{name}</span>
+            <span>{` as of ${clock(heldAt)}`}</span>
+          </span>
+        )}
+        <span className="text-sm whitespace-nowrap">{ago(heldAt, now)}</span>
       </p>
+      <Button
+        className="bg-background text-foreground hover:bg-background/85 dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/80"
+        onClick={onResume}
+      >
+        Resume
+      </Button>
     </div>
   )
 }

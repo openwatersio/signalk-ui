@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '../fixtures'
+import { pause } from '../pause'
 import { report } from '../report'
 
 const FERRY = 'urn:mrn:imo:mmsi:230000001'
@@ -83,7 +84,7 @@ test('holds the list while paused, and a vessel opened then from when it was ope
   await page.getByRole('link', { name: /^Other vessels/ }).click()
   const list = page.getByRole('region', { name: 'Other vessels' })
   await expect(list.getByRole('link', { name: /TEST FERRY/ })).toBeVisible()
-  await page.getByRole('button', { name: 'Pause' }).click()
+  await pause(page)
   await report(page, { '': { name: 'TEST LATECOMER' } }, 'vessels.urn:mrn:imo:mmsi:230000009')
   // Long enough for the list to have shown it.
   await page.waitForTimeout(2500)

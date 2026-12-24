@@ -10,7 +10,7 @@ A value shows as timed out only when the server says so, using the timeout set f
 
 ## Pausing
 
-**Pause**, in the bar at the top of every Data page, holds the values still so someone can read, compare or write them down. **Resume** takes its place.
+**Pause**, in the More menu of every Data page, holds the values still so someone can read, compare or write them down. It's in the menu because it is seldom needed. **Resume** is in the notice that shows while paused, one tap away.
 
 The risk is that someone takes an old depth for the depth now. While paused, a notice under the bar says when the values are from and how long ago that was. It stays in view as the page scrolls, on every page of Data. How long ago a source was heard keeps counting too, so a held value never says "just now" for long.
 

@@ -1,4 +1,5 @@
 import { expect, test, type WebSocketRoute } from '../fixtures'
+import { pause } from '../pause'
 import { report } from '../report'
 
 test('browses the boat’s data side by side, live', async ({ page }) => {
@@ -209,7 +210,7 @@ test('pauses the values everywhere in Data, but not what needs someone', async (
   await page.goto('#/data/environment/inside')
   const row = page.getByRole('link', { name: /^Pause test/ })
   await expect(row).toContainText('11')
-  await page.getByRole('button', { name: 'Pause' }).click()
+  await pause(page)
   await expect(page.getByText(/^Paused at/)).toBeVisible()
   await report(page, {
     'environment.inside.pauseTest': 22,
@@ -239,12 +240,12 @@ test('pauses the values everywhere in Data, but not what needs someone', async (
   await expect(page.getByText(/^Paused at/)).toHaveCount(0)
 
   // Leaving Data resumes, so nobody comes back to old values.
-  await page.getByRole('button', { name: 'Pause' }).click()
+  await pause(page)
   await page.getByRole('link', { name: 'Settings' }).first().click()
   await report(page, { 'environment.inside.pauseTest': 44, 'notifications.environment.inside.pauseTest': null })
   await page.goBack()
   await expect(row).toContainText('44')
-  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible()
+  await expect(page.getByText(/^Paused at/)).toHaveCount(0)
 })
 
 test('stays paused through a lost connection', async ({ page }) => {
@@ -260,7 +261,7 @@ test('stays paused through a lost connection', async ({ page }) => {
   await page.goto('#/data/environment/inside')
   const row = page.getByRole('link', { name: /^Lost test/ })
   await expect(row).toContainText('11')
-  await page.getByRole('button', { name: 'Pause' }).click()
+  await pause(page)
   isReachable = false
   await stream!.close()
   await expect(page.getByText('Can’t reach Signal K')).toBeVisible()
@@ -268,10 +269,12 @@ test('stays paused through a lost connection', async ({ page }) => {
   await expect(row).toContainText('11')
   // Nothing new can come, so there is nothing to pause.
   await page.getByRole('button', { name: 'Resume' }).click()
-  await expect(page.getByRole('button', { name: 'Pause' })).toBeDisabled()
+  await page.getByRole('button', { name: 'More' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Pause' })).toHaveAttribute('aria-disabled', 'true')
+  await page.keyboard.press('Escape')
 
   isReachable = true
-  await page.getByRole('button', { name: 'Pause' }).click()
+  await pause(page)
   await report(page, { 'environment.inside.lostTest': 22 })
   isReachable = false
   await stream!.close()
