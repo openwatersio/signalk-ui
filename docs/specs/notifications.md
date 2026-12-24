@@ -192,11 +192,11 @@ Anything a person or an add-on wrote stays as it is.
 
 ### Toasts
 
-Whatever joins Notifications while the UI is open is also a toast over the page, for whoever would see it in the list. It makes no sound.
+Whatever needs an answer, or joins Notifications while the UI is open, is also a toast over the page, for whoever would see it in the list. It makes no sound.
 
 - **Alarms, emergencies and access requests stay** until someone answers on any device, or they end. The rest leave after 8 seconds, including alerts, warnings, updates and failing add-ons.
 - **One that stays comes back** when the app opens, or when someone leaves Notifications without having closed it, until it's answered.
-- **Anyone can close either kind,** which changes nothing in Notifications. One that stays is then hidden on that screen until the app is opened again, or until it becomes more urgent.
+- **Anyone can close either kind,** which changes nothing in Notifications. One that stays is then hidden on that screen until the app is opened again, it becomes more urgent, or it is raised again, as it is when Signal K restarts.
 - **Silence isn't enough.** A silenced alarm is [still unanswered](#answering), so its toast stays, with Acknowledge.
 - **An alarm or emergency is answered on its toast.** An access request isn't, because it needs a permission, and a device's needs an expiration too. Its toast has no Approve or Deny.
 - **Touching one opens what its row opens.** The toast for an access request opens the request in Notifications, where its choices are in view.
@@ -204,14 +204,8 @@ Whatever joins Notifications while the UI is open is also a toast over the page,
 - **Two at most:** one for those that stay and one for those that leave. Each shows the most urgent, and "and 2 more" leads to Notifications. An access request comes after any alarm.
 - **Of those that leave, only what is new.** What was there when the page connected isn't, and neither is what the server sends again within 5 minutes of the connection coming back. One raised while the connection was away is. One that becomes more urgent is new again.
 - **A value that hovers at its limit** doesn't toast again within a minute, unless it's an alarm or an emergency.
-- **None while Notifications is the open page,** since everything is in view there. Opening it takes them away, and those that stay come back on leaving it, unless someone closed them first. Signal K's own items get none on the page they lead to either, or on another that shows the same, such as Updates for an update that failed.
-
-**Not built yet:**
-
-- An access request's toast leaves after 8 seconds.
-- An alarm's toast doesn't come back after the app opens again or someone leaves Notifications.
-- Silencing an alarm takes its toast away.
-- An app that fills the screen stays that way, and covers the toast.
+- **None while Notifications is the open page,** since everything is in view there. Opening it takes them away, and those that stay come back on leaving it, unless someone closed them first. Nothing gets one on the page it leads to either, such as an alarm on the page of its value, or on another that shows the same, such as Updates for an update that failed. One that stays comes back on leaving that page too.
+- **On the sign-in page too,** for someone who can see the boat without signing in.
 
 ### Failing add-ons
 
@@ -312,7 +306,7 @@ For an add-on to rely on this, it has to do what theirs does today.
 | Stage | Delivers | State |
 | --- | --- | --- |
 | **1. See them** | The Notifications page with the boat's notifications for everyone, the bell showing the most urgent, a mark on values in Data and on the levels that lead to them, the notification on its value's page, acknowledge and silence. No sound | Built |
-| **2. The ladder** | Toasts, the banner's first version, are built, except for [what stays until it's answered](#toasts). The ladder and its clock are written, and nothing uses them or reads the server's time yet. Then what stays, sound with a volume for each device, the climb, and what ended since the page opened | Started |
+| **2. The ladder** | [Toasts](#toasts), the banner's first version, are built. The ladder and its clock are written, and nothing uses them or reads the server's time yet. Next are sound with a volume for each device, the climb, and what ended since the page opened | Started |
 | **3. Asleep and away** | The wired sounder, then notifications from the installed web app and the native app | Not started |
 | **Later** | Raising man overboard from the shell, and the library, web component, actions and links for add-ons | Not started |
 

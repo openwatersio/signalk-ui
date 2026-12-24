@@ -1,16 +1,20 @@
-/* Works out which of the things in Notifications have just arrived, and so which of them a toast is still showing. */
+/* Works out which of the things in Notifications have just arrived or still need an answer, and so get a toast. */
 
 /** Something that waits in Notifications, as far as telling a new one from an old one goes. */
 export interface Waiting {
   /** Tells it from every other one in the same list. */
   key: string
-  /** How urgent it is. One that becomes more urgent has arrived again. */
+  /** How urgent it is, and below 0 when nothing on the boat depends on it. One that becomes more urgent has arrived again. */
   urgency: number
+  /** Tells one time it was raised from the next, where Signal K does. Only one that stays goes by it, since a restart changes them all. */
+  incident?: string
   /** Ending and starting again is news at once. Without it, one that comes straight back isn't. */
   isNewsAgain?: boolean
+  /** Until someone deals with it or closes it, even if it was there from the start. The rest show only when they are new. */
+  stays?: boolean
   /** Listed without a toast, such as one that someone has answered. */
   isQuiet?: boolean
-  /** The open page says the same, so it needs no toast, now or once that page is left. */
+  /** The open page says the same, so it needs no toast there. One that doesn't stay needs none afterwards either. */
   isInView?: boolean
 }
 
@@ -24,7 +28,10 @@ export const HOVER_MS = 60_000
 
 interface Known {
   urgency: number
+  incident?: string
   isNewsAgain?: boolean
+  /** Someone closed it, which holds until it becomes more urgent or another takes its place. */
+  isClosed?: boolean
   /** When one that is no longer listed is forgotten. Coming back before then isn't news. */
   until?: number
 }
@@ -34,11 +41,13 @@ export interface Arrivals {
   opens: number
   /** What each list has held, for the lists that have loaded. */
   known: Readonly<Record<string, ReadonlyMap<string, Known>>>
-  /** What has arrived and not been closed, as `idOf` names it. Not all of it is still listed. */
+  /** What a toast is for and nobody has closed, as `idOf` names it. Not all of it is still listed. */
   shown: ReadonlySet<string>
+  /** Goes up each time an alarm or emergency arrives, or gets worse. */
+  alarms: number
 }
 
-export const NONE: Arrivals = { opens: 0, known: {}, shown: new Set() }
+export const NONE: Arrivals = { opens: 0, known: {}, shown: new Set(), alarms: 0 }
 
 export const idOf = (list: string, key: string) => `${list} ${key}`
 
@@ -55,6 +64,7 @@ export function track(before: Arrivals, lists: Lists, { now, opens, isInView }: 
   const cameBack = opens !== before.opens
   const knownNow: Record<string, ReadonlyMap<string, Known>> = { ...before.known }
   const shown = new Set(isInView ? [] : before.shown)
+  let { alarms } = before
   let changed = cameBack || shown.size !== before.shown.size
 
   for (const [list, items] of Object.entries(lists)) {
@@ -65,15 +75,20 @@ export function track(before: Arrivals, lists: Lists, { now, opens, isInView }: 
       continue
     }
     const has = new Map<string, Known>()
-    for (const { key, urgency, isNewsAgain, isQuiet, isInView: isShown } of items) {
+    for (const { key, urgency, incident, isNewsAgain, stays, isQuiet, isInView: isShown } of items) {
       const known = had?.get(key)
       const last = known?.until !== undefined && known.until <= now ? undefined : known
-      has.set(key, { urgency, isNewsAgain })
-      if (!last || last.until !== undefined || last.urgency !== urgency) changed = true
+      // Another one can take its place while the connection is away.
+      const isAnother = !last || urgency > last.urgency || (stays && incident !== last.incident)
+      const isClosed = !!last?.isClosed && !isAnother
+      has.set(key, { urgency, incident, isNewsAgain, isClosed })
+      if (!last || last.until !== undefined || last.urgency !== urgency || last.incident !== incident) changed = true
       // Everything in the first list was already there.
-      const isNew = had && (!last || urgency > last.urgency)
+      const isNew = had && isAnother
+      if (isNew && stays && urgency >= 0 && !isQuiet) alarms++
+      const isDue = stays ? !isClosed : isNew
       if (isShown && shown.delete(idOf(list, key))) changed = true
-      if (isNew && !isQuiet && !isInView && !isShown && !shown.has(idOf(list, key))) {
+      if (isDue && !isQuiet && !isInView && !isShown && !shown.has(idOf(list, key))) {
         shown.add(idOf(list, key))
         changed = true
       }
@@ -89,13 +104,20 @@ export function track(before: Arrivals, lists: Lists, { now, opens, isInView }: 
     knownNow[list] = has
     if (!had) changed = true
   }
-  return changed ? { opens, known: knownNow, shown } : before
+  return changed ? { opens, known: knownNow, shown, alarms } : before
 }
 
 /** Closes the toasts of these. They stay in Notifications, and stay known. */
 export function close(before: Arrivals, ids: readonly string[]): Arrivals {
   if (!ids.some((id) => before.shown.has(id))) return before
-  const shown = new Set(before.shown)
-  for (const id of ids) shown.delete(id)
-  return { ...before, shown }
+  const closed = new Set(ids)
+  const known = Object.entries(before.known).map(([list, all]) => [
+    list,
+    new Map([...all].map(([key, last]) => [key, closed.has(idOf(list, key)) ? { ...last, isClosed: true } : last]))
+  ])
+  return {
+    ...before,
+    known: Object.fromEntries(known) as Arrivals['known'],
+    shown: new Set([...before.shown].filter((id) => !closed.has(id)))
+  }
 }

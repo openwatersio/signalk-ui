@@ -19,10 +19,14 @@ export interface Announcement {
   title: string
   line?: string
   to: string
+  /** Goes along to that page, out of its address. */
+  state?: object
   /** Other pages that say the same. */
   alsoOn?: string[]
   /** It isn't news here, such as something that was there before this page opened. */
   isQuiet?: boolean
+  /** Someone is waiting on an answer, so it doesn't leave by itself. */
+  stays?: boolean
   /** Happening again is news, however soon. */
   isNewsAgain?: boolean
 }

@@ -247,6 +247,14 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **In this UI:** dismissed add-ons are saved as patches, and read again every minute while one is failing.
 - **Status:** not reported upstream.
 
+## An access request expires without telling anyone
+
+- **Where:** `src/requestResponse.ts`, `pruneRequests`. It deletes requests older than an hour, every 15 minutes, without sending `ACCESS_REQUEST`.
+- **What happens:** a page that is open goes on listing a request that is gone, and approving it fails.
+- **Evidence:** read in 2.38.2.
+- **In this UI:** the page asks for the list again every 5 minutes, which can go once the server says so.
+- **Status:** not reported upstream.
+
 ## The first notifications have no end marker
 
 - **Where:** `src/subscriptionmanager.ts`. Subscribing sends what is cached through the same callback as what comes later.

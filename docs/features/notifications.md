@@ -20,7 +20,11 @@ An add-on doesn't need to know about this UI. It raises a notification in Signal
 
 ## Where it shows
 
-- **A toast** over the page says what has just arrived. An alarm or emergency stays until someone answers it on any device or it ends, and can be answered there, even with a dialog open. Anything else leaves after a few seconds. Several at once share a toast. What was already there when the page opened, or is only sent again after the connection dropped, gets none.
+- **A toast** over the page says what needs an answer or has just arrived.
+  - An alarm, an emergency or an access request stays until someone answers it on any device or it ends. It is there when the page opens, and comes back when someone leaves Notifications. An alarm can be answered on its toast, even with a dialog open. Touching an access request opens it in Notifications.
+  - Anything else shows only when it's new, and leaves after a few seconds.
+  - Several at once share a toast. A page that already says the same shows none.
+  - An app that fills the screen leaves full screen when an alarm or emergency arrives.
 - **The bell** in the main menu, on every page, leads to the list. It counts what is waiting and takes the color of the most urgent.
 - **In Data,** a value with a notification is marked, and so are the levels that lead to it. The notification is also a card on that value's page.
 - **Each row** leads to where it's dealt with: the value it's about, or the page for that update. An access request is answered in place.
@@ -35,15 +39,12 @@ An add-on doesn't need to know about this UI. It raises a notification in Signal
 
 **Dismiss** hides a failing add-on from Notifications for every admin on every device, while it stays marked in Add-ons. It comes back if the add-on fails again after working for 10 minutes, or if another try at installing it fails. An add-on that reports an error is listed once the error has lasted a minute.
 
-Closing a toast answers nothing. It stays in the list.
+Closing a toast answers nothing. It stays in the list. The toast is then gone from that screen until the page is opened again, it becomes more urgent, or it is raised again, as it is when Signal K restarts. A silenced alarm keeps its toast, since nobody has acknowledged it.
 
 Answers go to Signal K and come back to every device. Someone who can only read sees notifications without the buttons.
 
 ## What it doesn't do yet
 
-- An alarm nobody has answered gets no toast after the page is opened again, or after someone has looked at Notifications. It stays in the list, and on the bell.
-- The toast for an access request leaves after a few seconds, though someone is waiting on the answer. The request stays in the list, and on the bell.
-- An app that fills the screen with its own full-screen button covers an alarm's toast.
 - It makes no sound.
 - It works while the UI is open. It can't reach a phone that is asleep or ashore.
 - It keeps no history. A notification leaves the list when it ends.

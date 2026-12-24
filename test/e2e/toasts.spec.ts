@@ -5,6 +5,8 @@ import { SERVER_URL } from '../ports'
 const FAST = 'notifications.navigation.anchor'
 const LOW = 'notifications.tanks.fuel.0.currentLevel'
 const OTHER = 'notifications.electrical.batteries.bow.voltage'
+/** About a whole level of Data. */
+const LEVEL = 'notifications.environment'
 const DRAGGING = { state: 'alarm', message: 'The anchor is dragging', method: ['visual', 'sound'] }
 const LOW_FUEL = { state: 'warn', message: 'Fuel is under a quarter', method: ['visual'] }
 const FLAT = { state: 'alert', message: 'The bow battery is low', method: [] }
@@ -31,10 +33,10 @@ test.beforeEach(async ({ browser }) => {
   const context = await browser.newContext({ storageState: SIGNED_IN })
   boat = { context, page: await context.newPage() }
   await boat.page.goto('./signalk')
-  await says({ [FAST]: OVER, [LOW]: OVER, [OTHER]: OVER })
+  await says({ [FAST]: OVER, [LOW]: OVER, [OTHER]: OVER, [LEVEL]: OVER })
 })
 test.afterEach(async () => {
-  await says({ [FAST]: OVER, [LOW]: OVER, [OTHER]: OVER })
+  await says({ [FAST]: OVER, [LOW]: OVER, [OTHER]: OVER, [LEVEL]: OVER })
   await boat.context.close()
 })
 
@@ -48,9 +50,15 @@ test('an alarm stays until someone answers it on any screen', async ({ page, con
   await page.waitForTimeout(10_000)
   await expect(toast).toBeVisible()
 
-  // A screen opened later finds it there already, so it isn't news.
+  // It was there before this screen opened, and still needs an answer.
   const other = await context.newPage()
-  await open(other, './#/notifications')
+  await open(other)
+  await expect(toasts(other).getByRole('group', { name: 'The anchor is dragging' })).toBeVisible()
+  await bell(other).click()
+  await expect(toasts(other).getByRole('group')).toHaveCount(0)
+  await other.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Data', exact: true }).click()
+  await expect(toasts(other).getByRole('group', { name: 'The anchor is dragging' })).toBeVisible()
+  await bell(other).click()
   await other.getByRole('main').getByRole('listitem').getByRole('button', { name: 'Acknowledge' }).click()
   await expect(toast).toHaveCount(0)
 })
@@ -67,7 +75,98 @@ test('one that ends takes its toast along, and touching one opens what it is abo
     .getByRole('link', { name: /The anchor is dragging/ })
     .click()
   await expect(page).toHaveURL(/#\/data\/navigation\/anchor/)
+  // The page says the same, until someone leaves it.
+  await expect(page.getByRole('main').getByRole('group', { name: 'Notification' })).toBeVisible()
   await expect(toasts(page).getByRole('group')).toHaveCount(0)
+  await page.goto('./#/settings')
+  await expect(toasts(page).getByRole('group', { name: 'The anchor is dragging' })).toBeVisible()
+})
+
+test('an alarm keeps its toast where a search hides it from its page', async ({ page }) => {
+  await says({ [FAST]: DRAGGING })
+  await page.goto('./#/data/navigation/anchor?q=wind')
+  await expect(page.getByRole('main').getByRole('link', { name: /wind/i }).first()).toBeVisible()
+  await expect(toasts(page).getByRole('group', { name: 'The anchor is dragging' })).toBeVisible()
+  await page.goto('./#/data/navigation/anchor')
+  await expect(page.getByRole('main').getByRole('group', { name: 'Notification' })).toBeVisible()
+  await expect(toasts(page).getByRole('group')).toHaveCount(0)
+})
+
+test('an alarm keeps its toast while its card is out of sight', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 760 })
+  await says({ [LEVEL]: DRAGGING })
+  await page.goto('./#/data/environment')
+  const card = page.getByRole('main').getByRole('group', { name: 'Notification' })
+  await expect(card).toBeInViewport()
+  await expect(toasts(page).getByRole('group')).toHaveCount(0)
+  await page.goto('./#/data/environment/wind/speedApparent')
+  await expect(card).not.toBeInViewport()
+  await expect(toasts(page).getByRole('group', { name: 'The anchor is dragging' })).toBeVisible()
+})
+
+test('a closed alarm stays closed on that screen, until it gets worse or the app opens again', async ({ page }) => {
+  await open(page)
+  await says({ [FAST]: DRAGGING })
+  const toast = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
+  await toast.getByRole('button', { name: 'Close' }).click()
+  await expect(toast).toHaveCount(0)
+  await bell(page).click()
+  await expect(page.getByRole('main').getByText('The anchor is dragging')).toBeVisible()
+  await page.goBack()
+  await page.waitForTimeout(500)
+  await expect(toast).toHaveCount(0)
+  // Many sources repeat themselves.
+  await says({ [FAST]: DRAGGING })
+  await page.waitForTimeout(500)
+  await expect(toast).toHaveCount(0)
+  await says({ [FAST]: { ...DRAGGING, state: 'emergency' } })
+  await expect(toast.getByRole('img', { name: 'Emergency' })).toBeVisible()
+  await toast.getByRole('button', { name: 'Close' }).click()
+  await expect(toast).toHaveCount(0)
+  await page.reload()
+  await expect(toast).toBeVisible()
+})
+
+test('an app leaves full screen for an alarm, and not for a warning', async ({ page }) => {
+  const isFull = () => page.evaluate(() => !!document.fullscreenElement)
+  await page.goto('./#/')
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: /Freeboard/ })
+    .first()
+    .click()
+  const app = page.locator('iframe')
+  await expect(app).toBeVisible()
+  await page.waitForTimeout(1500)
+  await app
+    .contentFrame()
+    .locator('body')
+    .evaluate((body) => body.requestFullscreen())
+  await expect.poll(isFull).toBe(true)
+  await says({ [LOW]: LOW_FUEL })
+  await expect(toasts(page).getByRole('group', { name: 'Fuel is under a quarter' })).toBeAttached()
+  expect(await isFull()).toBe(true)
+  await says({ [FAST]: DRAGGING })
+  await expect.poll(isFull).toBe(false)
+  await expect(toasts(page).getByRole('group', { name: 'The anchor is dragging' })).toBeVisible()
+})
+
+test('someone who can see the boat sees its alarms while signing in', async ({ browser }) => {
+  const CONFIG = '/skServer/security/config'
+  const config = (await (await boat.page.request.get(CONFIG)).json()) as object
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
+  try {
+    const saved = await boat.page.request.put(CONFIG, { data: { ...config, allow_readonly: true } })
+    expect(saved.ok()).toBe(true)
+    await says({ [FAST]: DRAGGING })
+    const visitor = await context.newPage()
+    await visitor.goto('./#/sign-in')
+    await expect(visitor.getByRole('heading', { name: 'Sign in to Signal K' })).toBeVisible()
+    await expect(toasts(visitor).getByRole('group', { name: 'The anchor is dragging' })).toBeVisible()
+  } finally {
+    await boat.page.request.put(CONFIG, { data: config })
+    await context.close()
+  }
 })
 
 test('a warning leaves by itself, and stays in Notifications', async ({ page }) => {
@@ -104,6 +203,10 @@ test('an alarm can be seen and answered over an open dialog, which stays open', 
   // Found by its role, so a screen reader finds it too.
   const toast = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
   await toast.getByRole('button', { name: 'Silence' }).click()
+  // Silence isn't an answer.
+  await expect(toast).toContainText('silenced')
+  await expect(toast.getByRole('button', { name: 'Silence' })).toHaveCount(0)
+  await toast.getByRole('button', { name: 'Acknowledge' }).click()
   await expect(toast).toHaveCount(0)
   await expect(dialog).toBeVisible()
   await dialog.getByRole('button', { name: 'Cancel' }).click()
@@ -118,12 +221,12 @@ test('what was there before the connection dropped isn’t news when it is back'
       void server.close()
     }
   })
-  await says({ [FAST]: DRAGGING })
+  await says({ [OTHER]: FLAT })
   await open(page)
   await expect(toasts(page).getByRole('group')).toHaveCount(0)
   drop()
   await says({ [LOW]: LOW_FUEL })
-  // Raised while it was away, so it is news. The alarm comes back first, and isn't.
+  // Raised while it was away, so it is news. The battery comes back too, and isn't.
   await expect(toasts(page).getByRole('group')).toHaveAccessibleName('Fuel is under a quarter')
   await expect(page.getByRole('link', { name: /^Notifications, [2-9] waiting/ })).toBeVisible()
 })
@@ -140,8 +243,13 @@ test('someone asking for access reaches admins alone', async ({ page, browser, p
   const clientId = `toast-${Date.now()}`
   await device.post('/signalk/v1/access/requests', { data: { clientId, description: 'Mast display' } })
   try {
-    await expect(toasts(page).getByText('Mast display wants access')).toBeVisible()
+    const toast = toasts(page).getByRole('group', { name: 'Mast display wants access' })
+    await expect(toast).toBeVisible()
     await expect(toasts(other).getByRole('group')).toHaveCount(0)
+    // Longer than the others are shown for.
+    await page.waitForTimeout(9000)
+    await expect(toast).toBeVisible()
+    await expect(toast.getByRole('button')).toHaveCount(1)
     await toasts(page).getByRole('link', { name: 'Mast display wants access' }).click()
     await expect(page.getByRole('main').getByRole('group', { name: 'Mast display wants access' })).toBeVisible()
   } finally {
