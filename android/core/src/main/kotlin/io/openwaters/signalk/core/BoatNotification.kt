@@ -1,7 +1,6 @@
 package io.openwaters.signalk.core
 
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 
 /** The levels that need someone, from least to most urgent, as Signal K names them. */
@@ -63,26 +62,22 @@ data class BoatNotification(
         if (!isFromLimit) return null
         val limits = about.fields["zones"].array.filter { it["state"].string == level.name.lowercase() }
         if (limits.any { it["message"].string?.trim() == message }) return null
-        // The server takes an end stored as null for zero, so only one left out is open, and its sentence is kept.
-        fun has(lower: Double?, upper: Double?) = limits.any {
-            it["message"].string.isNullOrEmpty() && it["lower"] !is JsonNull && it["upper"] !is JsonNull && it["lower"].number == lower && it["upper"].number == upper
+        for (limit in limits.filter { it["message"].string.isNullOrEmpty() }) {
+            // The server takes an end stored as null for zero, so only one left out is open, and its sentence is kept.
+            if (listOf(limit["lower"], limit["upper"]).any { it != null && it.number == null }) continue
+            val lower = limit["lower"].number
+            val upper = limit["upper"].number
+            fun sentence(name: String, words: (Double) -> String) = when {
+                lower == null -> if (upper == null) name else "$name at or below ${words(upper)}"
+                upper == null -> "$name at or above ${words(lower)}"
+                lower == upper -> "$name at ${words(lower)}"
+                else -> "$name between ${words(lower)} and ${words(upper)}"
+            }
+            if (sentence(about.displayName ?: subject, ::plain).trim() == message) {
+                return sentence(about.displayName.orEmpty().trim().ifEmpty { spokenName(subject) }) { BoatData.limitText(it, about, subject) }
+            }
         }
-        // The server starts it with the value's name, or its path when it has none.
-        val start = about.displayName ?: subject
-        val name = about.displayName?.trim() ?: spokenName(subject)
-        if (message == start) return name.takeIf { has(null, null) }
-        if (!message.startsWith("$start ")) return null
-        fun words(end: Double) = BoatData.limitText(end, about, subject)
-        val sentence = message.drop(start.length + 1)
-        RANGE.matchEntire(sentence)?.destructured?.let { (from, to) ->
-            val lower = from.toDouble()
-            val upper = to.toDouble()
-            return if (has(lower, upper)) "$name between ${words(lower)} and ${words(upper)}" else null
-        }
-        val (how, end) = ONE_END.matchEntire(sentence)?.destructured ?: return null
-        val number = end.toDouble()
-        val isLimit = has(number.takeIf { how != "at or below" }, number.takeIf { how != "at or above" })
-        return if (isLimit) "$name $how ${words(number)}" else null
+        return null
     }
 
     /** The headline without anything known about the value: its message, or what it's about when it came without one. */
@@ -107,11 +102,6 @@ data class BoatNotification(
             "collision" to "Collision", "grounding" to "Grounding", "listing" to "Listing", "adrift" to "Adrift",
             "piracy" to "Piracy", "abandon" to "Abandon ship",
         )
-
-        /** As JavaScript writes one. */
-        private const val NUMBER = """(-?(?:0|[1-9]\d*)(?:\.\d*[1-9])?(?:e[+-]\d+)?)"""
-        private val RANGE = Regex("between $NUMBER and $NUMBER")
-        private val ONE_END = Regex("(at or below|at or above|at) $NUMBER")
 
         internal fun keyOf(path: String, source: String?) = "$path ${source.orEmpty()}"
 

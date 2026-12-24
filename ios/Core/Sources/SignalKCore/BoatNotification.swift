@@ -109,30 +109,25 @@ public struct BoatNotification: Sendable, Equatable, Identifiable {
     private func limitSentence(_ meta: Meta) -> String? {
         guard isFromLimit else { return nil }
         let limits = (meta.fields["zones"]?.array ?? []).filter { $0["state"]?.string == level.rawValue }
-        guard !limits.contains(where: { $0["message"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines) == message }) else { return nil }
-        // The server takes an end stored as null for zero, so only one left out is open, and its sentence is kept.
-        func has(_ lower: Double?, _ upper: Double?) -> Bool {
-            limits.contains {
-                ($0["message"]?.string ?? "").isEmpty && $0["lower"] != .null && $0["upper"] != .null
-                    && $0["lower"]?.number == lower && $0["upper"]?.number == upper
+        guard !limits.contains(where: { $0["message"]?.string?.trimmed == message }) else { return nil }
+        let given = meta.displayName?.trimmed ?? ""
+        for limit in limits where (limit["message"]?.string ?? "").isEmpty {
+            let ends = [limit["lower"], limit["upper"]]
+            // The server takes an end stored as null for zero, so only one left out is open, and its sentence is kept.
+            guard ends.allSatisfy({ $0 == nil || $0?.number != nil }) else { continue }
+            func sentence(_ name: String, _ words: (Double) -> String) -> String {
+                switch (ends[0]?.number, ends[1]?.number) {
+                case (nil, nil): name
+                case (nil, let upper?): "\(name) at or below \(words(upper))"
+                case (let lower?, nil): "\(name) at or above \(words(lower))"
+                case (let lower?, let upper?): lower == upper ? "\(name) at \(words(lower))" : "\(name) between \(words(lower)) and \(words(upper))"
+                }
+            }
+            if sentence(meta.displayName ?? subject, plain).trimmed == message {
+                return sentence(given.isEmpty ? spokenName(subject) : given) { BoatData.limitText($0, meta, path: subject) }
             }
         }
-        // The server starts it with the value's name, or its path when it has none.
-        let start = meta.displayName ?? subject
-        let name = meta.displayName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? spokenName(subject)
-        if message == start { return has(nil, nil) ? name : nil }
-        guard message.hasPrefix("\(start) ") else { return nil }
-        func words(_ end: Double) -> String { BoatData.limitText(end, meta, path: subject) }
-        // The numbers are as JavaScript writes them.
-        let range = message.dropFirst(start.count + 1)
-        if let (_, from, to) = range.wholeMatch(of: /between (-?(?:0|[1-9]\d*)(?:\.\d*[1-9])?(?:e[+-]\d+)?) and (-?(?:0|[1-9]\d*)(?:\.\d*[1-9])?(?:e[+-]\d+)?)/)?.output,
-            let lower = Double(from), let upper = Double(to) {
-            return has(lower, upper) ? "\(name) between \(words(lower)) and \(words(upper))" : nil
-        }
-        guard let (_, how, end) = range.wholeMatch(of: /(at or below|at or above|at) (-?(?:0|[1-9]\d*)(?:\.\d*[1-9])?(?:e[+-]\d+)?)/)?.output,
-            let number = Double(end), has(how == "at or below" ? nil : number, how == "at or above" ? nil : number)
-        else { return nil }
-        return "\(name) \(how) \(words(number))"
+        return nil
     }
 
     /// The headline without anything known about the value: its message, or what it's about when it came without one.
@@ -218,4 +213,8 @@ public struct BoatNotifications: Sendable {
             return inCodeOrder(a.id, b.id)
         }
     }
+}
+
+private extension String {
+    var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
 }
