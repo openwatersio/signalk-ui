@@ -62,7 +62,8 @@ class AlertService : Service() {
         for (left in manager.activeNotifications) if (left.tag != null)
             AlertLevel.entries.find { it.channel == left.notification.channelId }?.let { shown[left.tag] = it }
         scope.launch {
-            servers.all.collectLatest { sessions ->
+            // The demo's are nobody's to answer.
+            servers.all.map { all -> all.filter { !it.saved.value.isDemo } }.collectLatest { sessions ->
                 val known = sessions.map { it.id }.toSet()
                 shown.keys.filter { it.substringBefore(' ') !in known && it != TEST }.forEach(::end)
                 coroutineScope {
@@ -102,7 +103,7 @@ class AlertService : Service() {
         val wanted = all.ordered.filter { !it.isAcknowledged }.associateBy { tagOf(session, it) }
         shown.keys.filter { it.startsWith("${session.id} ") && it !in wanted && it != lostTag(session) }.forEach(::end)
         for ((tag, notification) in wanted) {
-            val name = session.saved.value.name.takeIf { servers.all.value.size > 1 }
+            val name = session.saved.value.name.takeIf { servers.all.value.count { !it.saved.value.isDemo } > 1 }
             raise(tag, session, AlertLevel.of(notification), notification.title, listOfNotNull(about(notification), name).joinToString(" · "), notification.level.icon)
         }
     }

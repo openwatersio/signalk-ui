@@ -31,6 +31,16 @@ public struct SavedServer: Codable, Sendable, Equatable, Identifiable {
         certificates[arrival.address] = certificate
     }
 
+    /// The Signal K project's public server, which a new install starts with. It keeps this name, so nobody takes it for
+    /// their own boat.
+    public static var demo: SavedServer {
+        var demo = SavedServer(name: "Demo boat", arrival: Arrival(address: "https://demo.signalk.org", vessel: "vessels.urn:mrn:imo:mmsi:244999000"))
+        demo.isRenamed = true
+        return demo
+    }
+
+    public var isDemo: Bool { vessel == Self.demo.vessel }
+
     /// Reads what an older version of the app saved too, which can lack some of this.
     public init(from decoder: any Decoder) throws {
         let saved = try decoder.container(keyedBy: CodingKeys.self)

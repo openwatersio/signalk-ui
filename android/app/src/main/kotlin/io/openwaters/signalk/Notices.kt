@@ -57,7 +57,7 @@ fun Notices(servers: Servers, open: Session, isFullScreen: Boolean, onAlarm: (Se
         val state by session.state.collectAsStateWithLifecycle()
         val saved by session.saved.collectAsStateWithLifecycle()
         // The open boat's count is on the main menu, which a web app covers.
-        if (session == open && !isFullScreen) return@flatMap emptyList()
+        if (session == open && !isFullScreen || session != open && saved.isDemo) return@flatMap emptyList()
         state.notifications.ordered.filter { !it.isAcknowledged && it.level >= UrgentLevel.ALARM && !state.notifications.isClosed(it) }
             .map { Standing(session, saved.name, it) }
     }.sortedByDescending { it.notification.level }

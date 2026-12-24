@@ -144,7 +144,7 @@ extension Alerts: UNUserNotificationCenterDelegate {
     }
 }
 
-/// Passes on every boat's notifications as they change.
+/// Passes on every boat's notifications as they change. The demo's are nobody's to answer, so they stay in the app.
 struct Alerting: ViewModifier {
     @Environment(Servers.self) private var servers
     @Environment(Alerts.self) private var alerts
@@ -157,14 +157,14 @@ struct Alerting: ViewModifier {
     }
 
     private var all: Alerts.Everything {
-        Alerts.Everything(raised: raised, unheard: servers.sessions.filter { !$0.hasSaidNotifications }.map(\.id))
+        Alerts.Everything(raised: raised, unheard: servers.own.filter { !$0.hasSaidNotifications }.map(\.id))
     }
 
     private var raised: [Alerts.Raised] {
-        servers.sessions.flatMap { session in
+        servers.own.flatMap { session in
             session.notifications.filter { !$0.isAcknowledged }.map {
                 Alerts.Raised(
-                    id: "\(session.id) \($0.id)", title: $0.title, boat: servers.sessions.count > 1 ? session.server.name : nil,
+                    id: "\(session.id) \($0.id)", title: $0.title, boat: servers.own.count > 1 ? session.server.name : nil,
                     server: session.id, level: $0.level, loudness: $0.loudness,
                     serverID: $0.serverID, createdAt: $0.createdAt)
             }

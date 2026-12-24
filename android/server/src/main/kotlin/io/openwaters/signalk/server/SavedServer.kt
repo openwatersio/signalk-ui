@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import java.util.UUID
 
 /** A boat's server, as the device remembers it. */
 data class SavedServer(
@@ -27,6 +28,8 @@ data class SavedServer(
     val signIns: Map<String, SignIn> = emptyMap(),
     val request: PendingRequest? = null,
 ) {
+    val isDemo get() = self == DEMO
+
     val json: JsonElement
         get() = JsonObject(
             buildMap {
@@ -80,6 +83,11 @@ data class SavedServer(
     override fun toString() = "SavedServer($id)"
 
     companion object {
+        private const val DEMO = "urn:mrn:imo:mmsi:244999000"
+
+        /** The Signal K project's public server, which a new install starts with. It keeps this name, so nobody takes it for their own boat. */
+        fun demo() = SavedServer(UUID.randomUUID().toString(), "Demo boat", DEMO, listOf("https://demo.signalk.org"), isRenamed = true)
+
         /**
          * Reads one back. Nothing comes back when a part it can't do without is missing.
          *

@@ -71,6 +71,41 @@ class ServersTest {
         assertFalse("good" in store.kept.single().json.toString() + store.kept.single())
     }
 
+    @Test fun aNewInstallHasTheDemoUntilItIsRemoved() {
+        val new = object : ServerStore {
+            var kept: List<SavedServer>? = null
+            override fun load() = kept
+            override fun save(servers: List<SavedServer>) { kept = servers }
+            override var openId: String? = null
+        }
+        val first = Servers(new, Clients(), scope)
+        assertEquals(listOf("Demo boat"), first.all.value.map { it.saved.value.name })
+        assertNull(first.open.value)
+
+        val second = Servers(new, Clients(), scope)
+        assertNull(second.open.value)
+        second.open(second.all.value.single())
+        assertEquals("Demo boat", second.open.value?.saved?.value?.name)
+        second.remove(second.all.value.single())
+        assertEquals(emptyList<Session>(), Servers(new, Clients(), scope).all.value)
+    }
+
+    @Test fun theDemoIsConnectedOnlyWhileOpen() = runBlocking<Unit> {
+        val demo = add(boat("urn:mrn:imo:mmsi:244999000", isLocked = false).url)
+        demo.until { it.connection == Connection.OPEN }
+        val own = add(boat(isLocked = false).url)
+        demo.until { it.connection == Connection.CONNECTING }
+        own.until { it.connection == Connection.OPEN }
+        servers.isRunning = false
+        servers.isRunning = true
+        own.until { it.connection == Connection.OPEN }
+        assertEquals(Connection.CONNECTING, demo.state.value.connection)
+        servers.remove(own)
+        assertNull(servers.open.value)
+        servers.open(demo)
+        demo.until { it.connection == Connection.OPEN }
+    }
+
     /** Two boats often share an address on different networks. One boat's sign-in must not go to the other. */
     @Test fun keepsTheSignInFromAnotherBoat() = runBlocking<Unit> {
         val aurora = boat()

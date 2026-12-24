@@ -42,6 +42,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import io.openwaters.signalk.FORM_WIDTH
 import io.openwaters.signalk.Heading
@@ -64,6 +65,7 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun AddServerPage(servers: Servers, onBack: (() -> Unit)?, onAdded: () -> Unit) {
+    val saved by servers.all.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val network = rememberNetworkPermission()
     var text by rememberSaveable { mutableStateOf("") }
@@ -113,6 +115,10 @@ fun AddServerPage(servers: Servers, onBack: (() -> Unit)?, onAdded: () -> Unit) 
             Row("Look for boats on this network", onClick = { network.ask({}) {} }, icon = R.drawable.ic_sensors)
         }
         if (network.isRefused) single { NotAllowed(NOT_ALLOWED, appSettings(LocalContext.current)) }
+        if (onBack == null) for (session in saved) single("No boat at hand?", footer = "A boat on the internet that anyone can look at.") {
+            val demo by session.saved.collectAsStateWithLifecycle()
+            Row(demo.name, onClick = { servers.open(session) }, line = { ServerStatus(session) })
+        }
         item {
             Column(Modifier.padding(top = 24.dp).widthIn(max = FORM_WIDTH)) {
                 OutlinedTextField(

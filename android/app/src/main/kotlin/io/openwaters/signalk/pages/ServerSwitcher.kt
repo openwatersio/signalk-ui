@@ -50,6 +50,8 @@ fun ServerSwitcher(servers: Servers, open: Session, onServer: (Session) -> Unit,
 @Composable
 fun ServerStatus(session: Session) {
     val state by session.state.collectAsStateWithLifecycle()
+    val saved by session.saved.collectAsStateWithLifecycle()
+    if (saved.isDemo) return Text(saved.addresses.first().substringAfter("://"))
     val urgent = state.notifications.mostUrgent
     val isWrong = state.trouble != null || state.connection == Connection.LOST || state.connection == Connection.LOCKED
     Text(
