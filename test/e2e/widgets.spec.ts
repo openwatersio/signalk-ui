@@ -426,6 +426,24 @@ test.describe('a tile’s menu that is still fading out', () => {
     await expect(fading(page)).toHaveCount(0)
     await expect(tiles.last()).toBeFocused()
   })
+
+  test('gives focus to the tile whose menu closed last', async ({ page }) => {
+    await seed('user', [
+      { type: 'widget', id: 'w1', widget: 'gauge', size: '2x2' },
+      { type: 'widget', id: 'w2', widget: 'number', size: '1x1' }
+    ])
+    await editSlowly(page)
+    const tiles = page.getByRole('button', { name: /^Arrange/ })
+    await tiles.first().click()
+    await page.keyboard.press('Escape')
+    await tiles.last().click()
+    const next = page.locator('[role=menu][data-open]')
+    await expect.poll(() => next.evaluate((menu) => menu.contains(document.activeElement))).toBe(true)
+    await page.keyboard.press('Escape')
+    await expect(fading(page)).toHaveCount(2)
+    await expect(fading(page)).toHaveCount(0)
+    await expect(tiles.last()).toBeFocused()
+  })
 })
 
 test('shows an angle with its sign when someone turns port and starboard off', async ({ page }) => {

@@ -692,6 +692,7 @@ function GridTile({
   // A menu left open when editing ends would open by itself the next time.
   if (!isEditing && isOpen) setIsOpen(false)
   const link = useRef<HTMLAnchorElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
   const isTouch = useRef(false)
   const { item, app } = shown
   const widget = item.type === 'widget' ? item : undefined
@@ -778,7 +779,8 @@ function GridTile({
         <DropdownMenuContent
           align="center"
           anchor={link}
-          finalFocus={() => !isFocusTaken() && link.current}
+          ref={menu}
+          finalFocus={() => !isFocusTaken(menu.current) && link.current}
           aria-label={`Arrange ${name}`}
         >
           {widget && (

@@ -119,6 +119,7 @@ function FoundTile({ item, context, isEditing, onResize, onHide, onEarlier, onLa
   // A menu left open when editing ends would open by itself the next time.
   if (!isEditing && isOpen) setIsOpen(false)
   const link = useRef<HTMLAnchorElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
   const type = typeOf(item.widget)
   const size = sizeOf(item, type)
   const said = describe(item, context)
@@ -161,7 +162,8 @@ function FoundTile({ item, context, isEditing, onResize, onHide, onEarlier, onLa
         <DropdownMenuContent
           align="center"
           anchor={link}
-          finalFocus={() => !isFocusTaken() && link.current}
+          ref={menu}
+          finalFocus={() => !isFocusTaken(menu.current) && link.current}
           aria-label={`Arrange ${said.name}`}
         >
           {type &&
