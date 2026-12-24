@@ -134,6 +134,7 @@ The apps use the system font and its named styles, so they follow the reader's t
 | Logs and raw data | Monospaced | `.monospaced()` | `FontFamily.Monospace` |
 
 - **Live numbers use digits of equal width,** so they don't jitter: `monospacedDigit()` on iOS, the `tnum` font feature on Android.
+- **An angle to one side has a chevron on that side,** in the main color and smaller than its number, inside the line of text so that it wraps with it. A number that stands alone keeps the room on both sides, so it stays put when the side changes. VoiceOver and TalkBack say "10° port", and so does a value copied on iOS.
 - **At large text sizes a row stacks,** with its value under its title. Its buttons and icons stay at the end. Nothing important is cut short with "…". On Android the main menu's labels grow only as far as they fit whole.
 
 ## Space, shape and depth
@@ -316,6 +317,7 @@ Icons match by meaning, not by shape. iOS uses SF Symbols, which scale with text
 | Restart | `RotateCw` | `arrow.clockwise` | `refresh` |
 | Update | `CircleArrowUp` | `arrow.up.circle` | `upgrade` |
 | Help | `CircleHelp` | `questionmark.circle` | `help` |
+| To port, to starboard | `ChevronLeft`, `ChevronRight` | `chevron.left`, `chevron.right` | `chevron_left`, `chevron_right`, bold |
 | Navigation data | `Compass` | `location.north.line` | `explore` |
 | Environment | `CloudSun` | `cloud.sun` | `partly_cloudy_day` |
 | Electrical | `Zap` | `bolt` | `bolt` |

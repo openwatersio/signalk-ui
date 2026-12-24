@@ -30,6 +30,8 @@ import Testing
         #expect(Units.duration(number, "HMSMillis") == nil)
         #expect(!Units.format(number, DisplayUnits(formula: "formatDurationHMS(value)")).isEmpty)
         #expect(!BoatData.ago(seconds: number).isEmpty)
+        let wind = BoatData.valueParts(.number(number), Meta(["units": "rad"]), path: "environment.wind.angleApparent")
+        #expect(number.isFinite || wind.first?.side == nil)
     }
 }
 
