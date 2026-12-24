@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { close, HOVER_MS, NONE, RETURN_MS, track, type Arrivals, type Lists, type Waiting } from './arrivals'
 
 const warn = (key: string, more?: Partial<Waiting>): Waiting => ({ key, urgency: 1, ...more })
-const alarm = (key: string, more?: Partial<Waiting>): Waiting => ({ key, urgency: 2, isNewsAgain: true, ...more })
+const alarm = (key: string, more?: Partial<Waiting>): Waiting => ({
+  key,
+  urgency: 2,
+  isNewsAgain: true,
+  stays: true,
+  ...more
+})
 
 interface Step {
   lists: Lists
@@ -26,17 +32,17 @@ function run(...steps: (Lists | Step)[]) {
 
 describe('what counts as new', () => {
   it('leaves out what was there when each list first loaded', () => {
-    expect(run({ boat: undefined }, { boat: [alarm('a')] })).toEqual([])
+    expect(run({ boat: undefined }, { boat: [warn('a')] })).toEqual([])
     expect(run({ boat: [], updates: undefined }, { boat: [], updates: [warn('u')] })).toEqual([])
   })
 
   it('takes what joins after that', () => {
-    expect(run({ boat: [alarm('a')] }, { boat: [alarm('a'), warn('b')] })).toEqual(['boat b'])
+    expect(run({ boat: [warn('a')] }, { boat: [warn('a'), warn('b')] })).toEqual(['boat b'])
   })
 
   it('takes one that becomes more urgent, and not one that becomes less', () => {
     expect(run({ boat: [warn('a')] }, { boat: [alarm('a')] })).toEqual(['boat a'])
-    expect(run({ boat: [alarm('a')] }, { boat: [warn('a')] })).toEqual([])
+    expect(run({ boat: [warn('a')] }, { boat: [warn('a', { urgency: 0 })] })).toEqual([])
   })
 
   it('leaves out one that is quiet, until it gets worse', () => {
@@ -46,7 +52,7 @@ describe('what counts as new', () => {
   })
 
   it('leaves out what arrives while the list is in view', () => {
-    const lists = { boat: [alarm('a')] }
+    const lists = { boat: [warn('a')] }
     expect(run({ boat: [] }, { lists, isInView: true }, { lists })).toEqual([])
     expect(run({ boat: [] }, lists, { lists, isInView: true }, { lists })).toEqual([])
   })
@@ -66,8 +72,9 @@ describe('one that ends and comes back', () => {
   const back = (item: Waiting, at: number) =>
     run({ boat: [] }, { boat: [item] }, { boat: [] }, { lists: { boat: [item] }, at })
 
-  it('is news at once when it is an alarm', () => {
+  it('is news at once when it is an alarm, or an add-on that failed again', () => {
     expect(back(alarm('a'), 1)).toEqual(['boat a'])
+    expect(back(warn('a', { isNewsAgain: true }), 1)).toEqual(['boat a'])
   })
 
   it('is not news within a minute when it isn’t', () => {
@@ -80,25 +87,31 @@ describe('one that ends and comes back', () => {
 
 describe('after the connection was lost', () => {
   const lost = (at: number, ...then: Waiting[]) =>
-    run({ boat: [alarm('a')] }, { lists: { boat: [] }, opens: 2 }, { lists: { boat: then }, opens: 2, at })
+    run({ boat: [warn('a')] }, { lists: { boat: [] }, opens: 2 }, { lists: { boat: then }, opens: 2, at })
 
   it('leaves out what is only sent again', () => {
-    expect(lost(1, alarm('a'))).toEqual([])
-    expect(lost(RETURN_MS - 1, alarm('a'))).toEqual([])
-    expect(lost(RETURN_MS, alarm('a'))).toEqual(['boat a'])
+    expect(lost(1, warn('a'))).toEqual([])
+    expect(lost(RETURN_MS - 1, warn('a'))).toEqual([])
+    expect(lost(RETURN_MS, warn('a'))).toEqual(['boat a'])
+  })
+
+  it('leaves out what a restart gave another ID', () => {
+    const as = (incident: string) => [warn('a', { incident })]
+    const lists = { boat: as('2') }
+    expect(run({ boat: as('1') }, { lists: { boat: [] }, opens: 2 }, { lists, opens: 2 })).toEqual([])
   })
 
   it('takes what was raised meanwhile', () => {
-    expect(lost(1, alarm('a'), alarm('b'))).toEqual(['boat b'])
+    expect(lost(1, warn('a'), alarm('b'))).toEqual(['boat b'])
   })
 
   it('goes on showing one that nobody had dealt with', () => {
     expect(
       run(
         { boat: [] },
-        { boat: [alarm('a')] },
+        { boat: [warn('a')] },
         { lists: { boat: [] }, opens: 2 },
-        { lists: { boat: [alarm('a')] }, opens: 2 }
+        { lists: { boat: [warn('a')] }, opens: 2 }
       )
     ).toEqual(['boat a'])
   })
@@ -109,7 +122,7 @@ describe('after the connection was lost', () => {
         { boat: [] },
         { boat: undefined },
         { lists: { boat: undefined }, opens: 2 },
-        { lists: { boat: [alarm('a')] }, opens: 2 }
+        { lists: { boat: [warn('a')] }, opens: 2 }
       )
     ).toEqual([])
   })
@@ -136,4 +149,64 @@ it('closes some and leaves the rest', () => {
   expect([...one.shown]).toEqual(['boat b'])
   expect(track(one, lists, { now: 1, opens: 1 })).toBe(one)
   expect(close(one, ['boat a'])).toBe(one)
+})
+
+describe('one that stays', () => {
+  const lists = { boat: [alarm('a')] }
+  const at = { now: 0, opens: 1 }
+  const closed = close(track(NONE, lists, at), ['boat a'])
+  const shown = (arrivals: Arrivals) => [...arrivals.shown]
+
+  it('shows when the app opens, though it was there before', () => {
+    expect(run({ boat: undefined }, lists)).toEqual(['boat a'])
+  })
+
+  it('comes back when Notifications is left, or a page that says the same', () => {
+    expect(run(lists, { lists, isInView: true })).toEqual([])
+    expect(run(lists, { lists, isInView: true }, lists)).toEqual(['boat a'])
+    const inView = { boat: [alarm('a', { isInView: true })] }
+    expect(run(lists, inView)).toEqual([])
+    expect(run(lists, inView, lists)).toEqual(['boat a'])
+  })
+
+  it('stays closed through Notifications and a lost connection', () => {
+    expect(shown(track(closed, lists, at))).toEqual([])
+    expect(shown(track(track(closed, lists, { ...at, isInView: true }), lists, at))).toEqual([])
+    const lost = track(closed, { boat: [] }, { now: 1, opens: 2 })
+    expect(shown(track(lost, lists, { now: 2, opens: 2 }))).toEqual([])
+  })
+
+  it('comes back when it gets worse, each time, and not when it gets better', () => {
+    const as = (urgency: number) => ({ boat: [alarm('a', { urgency })] })
+    const better = track(closed, as(1), at)
+    expect(shown(better)).toEqual([])
+    expect(shown(track(better, as(2), at))).toEqual(['boat a'])
+  })
+
+  it('comes back when another took its place while the connection was away', () => {
+    const as = (incident: string) => ({ boat: [alarm('a', { incident })] })
+    const first = close(track(NONE, as('1'), at), ['boat a'])
+    const lost = track(first, { boat: [] }, { now: 1, opens: 2 })
+    expect(shown(track(lost, as('1'), { now: 2, opens: 2 }))).toEqual([])
+    expect(shown(track(lost, as('2'), { now: 2, opens: 2 }))).toEqual(['boat a'])
+  })
+
+  it('counts as an alarm when it arrives or gets worse, not when it eases or is only sent again', () => {
+    const as = (urgency: number) => ({ boat: [alarm('a', { urgency })] })
+    let arrivals = track(NONE, { boat: [] }, at)
+    const counts = [as(2), as(3), as(2), { boat: [alarm('a'), alarm('b', { urgency: -1 }), warn('c')] }].map(
+      (lists) => {
+        arrivals = track(arrivals, lists, at)
+        return arrivals.alarms
+      }
+    )
+    expect(counts).toEqual([1, 2, 2, 2])
+    arrivals = track(arrivals, { boat: [] }, { now: 1, opens: 2 })
+    expect(track(arrivals, as(2), { now: 2, opens: 2 }).alarms).toBe(2)
+    expect(track(NONE, as(2), at).alarms).toBe(0)
+  })
+
+  it('comes back when it ends and is raised again', () => {
+    expect(shown(track(track(closed, { boat: [] }, at), lists, at))).toEqual(['boat a'])
+  })
 })
