@@ -109,6 +109,7 @@ Where Signal K's metadata has a gap, fill it in [src/data/metadata.json](src/dat
 - A `displayFormat` applies to its `targetUnit` only. It replaces the one decimal Signal K's own presets give every angle, and the server marks what is stored for the value in `displayUnits.override`.
 - A default is something true of most boats that makes a widget work before anyone sets it up.
 - Take a range from the instruments sold for that value or from a manufacturer's figures, and name the source in the pull request. Don't estimate one.
+- Run `npm run tokens` after changing it. The native apps learn from it which angles have a side.
 - Add what is missing to [docs/server-issues.md](docs/server-issues.md), so the default can move to Signal K and leave the file.
 
 When someone may need it another way for one widget, add a setting to the widget too.

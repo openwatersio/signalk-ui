@@ -96,7 +96,7 @@ private struct ValueRow: View {
         NavigationLink(value: DataStep.value(item.path)) {
             // Beside each other, and one above the other when the text is large.
             LabeledContent {
-                Text(item.text).monospacedDigit().lineLimit(3)
+                ReadingText(parts: item.valueParts(of: item.reading)).lineLimit(3)
             } label: {
                 Text(item.leafName)
                 if item.reading.isTimedOut { Text("Timed out").foregroundStyle(.wrong) }
@@ -160,7 +160,8 @@ private struct ValueView: View {
             cards(now: now)
             Section {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(item.text).font(.largeTitle.weight(.semibold)).monospacedDigit().textSelection(.enabled)
+                    ReadingText(parts: item.valueParts(of: item.reading), isSubject: true)
+                        .contextMenu { CopyButton(item: item) }
                     if item.reading.isTimedOut {
                         Text(timedOut(item.reading, now)).foregroundStyle(.wrong)
                     }
@@ -174,7 +175,7 @@ private struct ValueView: View {
                 Section(sources.count == 1 ? "Source" : "Sources") {
                     ForEach(sources, id: \.key) { source, reading in
                         LabeledContent {
-                            Text(BoatData.text(reading.value, item.meta)).monospacedDigit()
+                            ReadingText(parts: item.valueParts(of: reading))
                         } label: {
                             Text(source)
                             if reading.isTimedOut {

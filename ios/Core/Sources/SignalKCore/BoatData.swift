@@ -59,8 +59,12 @@ public struct Item: Sendable, Equatable, Identifiable {
     /// Its name within its level: environment.wind.speedApparent is "Speed apparent".
     public var leafName: String { meta?.displayName ?? pathName(path) }
 
-    /// The value as people read it: in the units they prefer, a position in degrees and minutes.
-    public var text: String { BoatData.text(value, meta) }
+    /// The value as people read it: in the units they prefer, a position in degrees and minutes, an angle from the bow with
+    /// its side.
+    public var text: String { BoatData.text(value, meta, path: path) }
+
+    /// One of its readings for showing, in as many parts as it has.
+    public func valueParts(of reading: Reading) -> [ValuePart] { BoatData.valueParts(reading.value, meta, path: path) }
 
     /// Searches names, paths, descriptions and sources. Every word has to match somewhere.
     public func matches(_ query: String) -> Bool {
@@ -255,27 +259,58 @@ extension BoatData {
 // MARK: - Values in words
 
 extension BoatData {
-    public static func text(_ value: JSON, _ meta: Meta? = nil) -> String {
+    public static func text(_ value: JSON, _ meta: Meta? = nil, path: String = "") -> String { text(valueParts(value, meta, path: path)) }
+
+    public static func text(_ parts: [ValuePart]) -> String {
+        parts.map { [$0.name, $0.text, $0.side?.rawValue].compactMap(\.self).joined(separator: " ") }.joined(separator: ", ")
+    }
+
+    public static func valueParts(_ value: JSON, _ meta: Meta?, path: String) -> [ValuePart] {
+        if let number = value.number, number.isFinite, Angles.hasSides(meta, path: path) { return [Angles.part(number, meta?.displayUnits)] }
+        return named(value, meta, path: path) ?? [ValuePart(text: plain(value, meta))]
+    }
+
+    /// The parts of a value that has a few with names, such as an attitude.
+    private static func named(_ value: JSON, _ meta: Meta?, path: String) -> [ValuePart]? {
+        guard let object = value.object, position(object) == nil, object["message"]?.string == nil else { return nil }
+        let entries = object.entries.filter { _, part in
+            switch part {
+            case .null, .array, .object: false
+            default: true
+            }
+        }
+        guard (1...3).contains(entries.count) else { return nil }
+        return entries.map { key, part in
+            let about = meta?.fields["properties"]?[key]?.object.map(Meta.init)
+            // The server has no unit preference for a part, and nobody reads radians.
+            guard let number = part.number, about?.units == "rad" else {
+                return ValuePart(name: pathName(key), text: part.string ?? part.text)
+            }
+            if number.isFinite, Angles.hasSides(about, path: "\(path).\(key)") {
+                var read = Angles.part(number, Angles.degrees)
+                read.name = pathName(key)
+                return read
+            }
+            let text = Units.format(number, Angles.degrees)
+            return ValuePart(name: pathName(key), text: text == "-0°" ? "0°" : text)
+        }
+    }
+
+    private static func position(_ object: JSON.Object) -> String? {
+        guard let latitude = object["latitude"]?.number, let longitude = object["longitude"]?.number,
+            abs(latitude) <= 90, abs(longitude) <= 180
+        else { return nil }
+        return "\(degrees(latitude, "N", "S"))  \(degrees(longitude, "E", "W"))"
+    }
+
+    private static func plain(_ value: JSON, _ meta: Meta?) -> String {
         switch value {
         case .null: return "—"
         case .number(let number): return Units.format(number, meta?.displayUnits, units: meta?.units)
         case .bool(let bool): return bool ? "Yes" : "No"
         case .string(let string): return string
         case .array: return value.text
-        case .object(let object):
-            if let latitude = object["latitude"]?.number, let longitude = object["longitude"]?.number,
-                abs(latitude) <= 90, abs(longitude) <= 180 {
-                return "\(degrees(latitude, "N", "S"))  \(degrees(longitude, "E", "W"))"
-            }
-            if let message = object["message"]?.string { return message }
-            let named = object.entries.compactMap { key, value -> String? in
-                switch value {
-                case .null, .array, .object: nil
-                case .string(let string): "\(pathName(key)) \(string)"
-                default: "\(pathName(key)) \(value.text)"
-                }
-            }
-            return (1...3).contains(named.count) ? named.joined(separator: ", ") : value.text
+        case .object(let object): return position(object) ?? object["message"]?.string ?? value.text
         }
     }
 

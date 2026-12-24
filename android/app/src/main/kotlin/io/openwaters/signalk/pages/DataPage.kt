@@ -15,13 +15,14 @@ import io.openwaters.signalk.Loading
 import io.openwaters.signalk.Message
 import io.openwaters.signalk.Page
 import io.openwaters.signalk.R
+import io.openwaters.signalk.ReadingText
 import io.openwaters.signalk.Row
 import io.openwaters.signalk.core.BoatData
 import io.openwaters.signalk.core.Item
 import io.openwaters.signalk.group
 import io.openwaters.signalk.rememberNow
 import io.openwaters.signalk.server.Session
-import io.openwaters.signalk.steady
+import io.openwaters.signalk.shownLength
 
 @DrawableRes
 private fun iconOf(group: String) = when (group) {
@@ -78,12 +79,12 @@ fun DataPage(session: Session, path: String, onBack: (() -> Unit)?, onOpen: (Str
 
 @Composable
 private fun ValueRow(item: Item, index: Int, count: Int, onClick: (() -> Unit)?) {
-    val text = item.text
+    val parts = item.partsOf(item.reading)
     Row(
         item.leafName, index, count, onClick,
         line = if (item.reading.isTimedOut) ({ Text("Timed out", color = MaterialTheme.colorScheme.error) }) else null,
-        value = { Text(text, style = MaterialTheme.typography.bodyLarge.steady) },
-        stacks = text.length > LONG,
+        value = { ReadingText(parts, MaterialTheme.typography.bodyLarge) },
+        stacks = parts.shownLength > LONG,
     )
 }
 
