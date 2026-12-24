@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import type { RJSFSchema } from '@rjsf/utils'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { expect, it, vi } from 'vitest'
+import { antennaSchema } from './antennas'
 import { connectionSchema, explainErrors as explainConnection } from './connections'
 import { timeoutsSchema, timeoutsToForm, timeoutsToServer } from './data'
 import { startingConfiguration } from './defaults'
@@ -74,7 +75,7 @@ it('says what is wrong next to the setting, and does not save', async () => {
   await user.clear(screen.getByLabelText(/^Name/))
   await user.click(save())
   expect(onSave).not.toHaveBeenCalled()
-  expect(screen.getByRole('alert').textContent).toMatch(/required/)
+  expect(screen.getByRole('alert').textContent).toBe('Required')
 })
 
 it('adds, names and removes items of a list', async () => {
@@ -104,6 +105,102 @@ it.each([
   expect(onSave).not.toHaveBeenCalled()
   expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toContainEqual(expect.stringMatching(says))
   expect(screen.queryByText(/pattern/)).toBeNull()
+})
+
+it.each([
+  [
+    'its own words in a form of ours',
+    newUserSchema,
+    explainUser,
+    { type: 'admin' },
+    ['Enter a username', 'Enter a password']
+  ],
+  ['no more than that it’s required in an add-on’s', schema, undefined, {}, ['Required']],
+  [
+    'only what is wrong when a choice brings up more settings',
+    connectionSchema([]),
+    explainConnection,
+    { id: 'gps', type: 'SignalK', kind: 'ws' },
+    ['Enter an address']
+  ]
+])('says %s when a setting is empty', async (_, form, transformErrors, entered, says) => {
+  const { onSave, user } = show(form, entered, { transformErrors, saveLabel: 'Add' })
+  expect(screen.getByText('Not added yet')).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: 'Add' }))
+  expect(onSave).not.toHaveBeenCalled()
+  expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual(says)
+})
+
+it('still says what is wrong when a choice no longer fits the one before it', async () => {
+  // What is left after choosing a serial port for NMEA 0183, and then NMEA 2000, which has no such method.
+  const { onSave, user } = show(
+    connectionSchema([]),
+    { id: 'gps', type: 'NMEA2000', kind: 'serial', device: '/dev/ttyUSB0' },
+    { transformErrors: explainConnection, saveLabel: 'Add' }
+  )
+  await user.click(screen.getByRole('button', { name: 'Add' }))
+  expect(onSave).not.toHaveBeenCalled()
+  const row = screen.getByText('Connection method').closest('.flex')!.parentElement!
+  expect(screen.getAllByRole('alert').map((alert) => [row.contains(alert), alert.textContent])).toEqual([
+    [true, 'Choose one from the list']
+  ])
+})
+
+it('tells the items of a list apart when each brings up settings of its own', async () => {
+  const mode = (name: string, needs: string) => ({
+    properties: { mode: { const: name }, [needs]: { type: 'string' } },
+    required: [needs]
+  })
+  const { user } = show(
+    {
+      type: 'object',
+      properties: {
+        ports: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: { mode: { type: 'string', enum: ['tcp', 'serial'] } },
+            dependencies: { mode: { oneOf: [mode('tcp', 'host'), mode('serial', 'device')] } }
+          }
+        }
+      }
+    } as RJSFSchema,
+    { ports: [{ mode: 'tcp', host: 'here' }, { mode: 'serial' }] },
+    { saveLabel: 'Add' }
+  )
+  await user.click(screen.getByRole('button', { name: 'tcp' }))
+  await user.click(screen.getByRole('button', { name: 'serial' }))
+  await user.click(screen.getByRole('button', { name: 'Add' }))
+  expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual(['Required'])
+  expect(document.activeElement?.id).toBe('root_ports_1_device')
+})
+
+it('goes to the setting that is wrong, not to one that another choice would bring up', async () => {
+  const { user } = show(
+    connectionSchema([]),
+    { id: 'gps', type: 'SignalK', kind: 'ws' },
+    { transformErrors: explainConnection, saveLabel: 'Add' }
+  )
+  await user.click(screen.getByRole('button', { name: 'Add' }))
+  expect(document.activeElement).toBe(screen.getByLabelText(/^Address/))
+})
+
+it('says what is wrong with a number that could also be a word', async () => {
+  const either = { oneOf: [{ const: 'auto' }, { type: 'number', minimum: 0 }] }
+  const { user } = show(
+    { type: 'object', properties: { gain: either } } as RJSFSchema,
+    { gain: -5 },
+    { saveLabel: 'Add' }
+  )
+  await user.click(screen.getByRole('button', { name: 'Add' }))
+  const says = screen.getAllByRole('alert').map((alert) => alert.textContent)
+  expect(says.join()).toMatch(/must be >= 0/i)
+  expect(says.join()).not.toMatch(/from the list/)
+})
+
+it('numbers an item by what the schema calls each one', () => {
+  show(antennaSchema(['gps.GP']), { antennas: [{}] })
+  expect(screen.getByRole('button', { name: 'Antenna 1' })).toBeTruthy()
 })
 
 it('doesn’t name an item after a password', async () => {

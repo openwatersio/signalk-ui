@@ -1,3 +1,4 @@
+import { toast } from 'sonner'
 import { listVersions, type Packument } from '@/addons/versions'
 import { SELF } from '@/data/vessels'
 import type { SourcesTree } from '@/data/sources'
@@ -328,6 +329,8 @@ export function useSignOut() {
   return useMutation({
     mutationFn: () => request('/signalk/v1/auth/logout', { method: 'PUT' }),
     onSuccess: async () => {
+      // Messages can name people and devices, and the next person to sign in isn't the one they were for.
+      toast.dismiss()
       await client.invalidateQueries({ queryKey: queries.login.queryKey })
       client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'login' })
     }

@@ -4,6 +4,7 @@ import { Link, Outlet, useLocation, useNavigationType } from 'react-router'
 import { useConnectionState } from '@/server/connection'
 import { useIsAdmin } from '@/server/queries'
 import { Spinner } from '@/components/Message'
+import { usePublishedHeight } from '@/components/usePublishedHeight'
 import { BackgroundProvider, photoFailed, useBackground } from '@/home/backgrounds'
 import { FailingAddons } from '@/addons/FailingAddons'
 import { Toasts } from '@/notifications/Toasts'
@@ -11,6 +12,7 @@ import { AccountMenu } from './AccountMenu'
 import { Logo } from './Logo'
 import { menuIcon, menuItem, NAVIGATION, SETTINGS } from './navigation'
 import { Notifications } from './Notifications'
+import { RestartBar } from './Restart'
 import { setWindowColor } from './theme'
 import { mix, parse, scrimFor, shade, toHex, topOf, type Rgb, type Top } from './windowColor'
 
@@ -60,7 +62,7 @@ function Frame() {
       </nav>
       {/* Pages keep clear of a status bar the page runs under. Only the photo goes behind it. */}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col pt-[env(safe-area-inset-top)]">
-        <ConnectionNotice />
+        <Bars />
         <main ref={main} className="min-h-0 flex-1 scroll-pt-24 overflow-y-auto">
           <BackgroundProvider value={photo}>
             <Outlet />
@@ -231,6 +233,19 @@ function useScrollMemory() {
     // oxlint-disable-next-line react/exhaustive-deps
   }, [pathname, isBack])
   return main
+}
+
+/** What the app says above every page. Toasts and messages sit below it. */
+function Bars() {
+  const box = useRef<HTMLDivElement>(null)
+  usePublishedHeight(box, '--bars')
+  const isAdmin = useIsAdmin()
+  return (
+    <div ref={box} className="flex-none">
+      <ConnectionNotice />
+      {isAdmin && <RestartBar />}
+    </div>
+  )
 }
 
 const PATIENCE_MS = 3000

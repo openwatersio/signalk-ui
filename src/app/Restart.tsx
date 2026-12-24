@@ -1,5 +1,6 @@
 import { createContext, use, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { RotateCw } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   AlertDialog,
@@ -13,14 +14,12 @@ import { Button } from '@/components/ui/button'
 import { Confirm } from '@/components/Confirm'
 import { Spinner } from '@/components/Message'
 import { listNames } from '@/addons/AddonList'
-import type { Addon } from '@/addons/model'
+import { SERVER_PACKAGE, type Addon } from '@/addons/model'
 import { useAddons } from '@/addons/useAddons'
 import { connection } from '@/server/connection'
 import { ServerError } from '@/server/http'
 import { queries, restartServer, useLogin } from '@/server/queries'
-import { needsRestartFor, sawUptime, useWaiting, wentAway } from './waiting'
-
-export { needsRestartFor }
+import { sawUptime, useWaiting, wentAway } from './waiting'
 
 type State = 'idle' | 'asking' | 'restarting' | 'slow' | 'refused'
 const SLOW_MS = 90_000
@@ -114,53 +113,48 @@ export function RestartProvider({ children }: { children: ReactNode }) {
 
 const isBusy = ({ change }: Addon) => change?.step === 'working' || change?.step === 'waiting'
 
-/** Waits for other installs, because a restart would cut them off. Not there when Signal K would refuse. */
-export function RestartButton({ onClick, label = 'Restart' }: { onClick?: () => void; label?: string }) {
-  const { changed } = useAddons()
-  const { ask } = useRestart()
-  const canRestart = useCanRestart()
-  if (!canRestart) return null
-  return (
-    <Button
-      className="flex-none"
-      disabled={changed.some(isBusy)}
-      onClick={() => {
-        onClick?.()
-        ask()
-      }}
-    >
-      {label}
-    </Button>
-  )
-}
-
 /** Only admins can restart Signal K, and it refuses everyone when security is off. */
-export function useCanRestart() {
+function useCanRestart() {
   const { data: login } = useLogin()
   return !!login?.authenticationRequired && login.userLevel === 'admin'
 }
 
 const isDone = ({ change }: Addon) => change?.step === 'done'
-export function useNeedsRestart() {
-  const addons = useAddons().changed.some(isDone)
-  return useWaiting().length > 0 || addons
-}
+const nameOf = ({ id, name }: Addon) => ({ name: id === SERVER_PACKAGE ? 'Signal K' : name })
 
-/** What is waiting for a restart, and the button for it. One restart finishes any number of changes. */
-export function RestartNeeded() {
+/**
+ * Says on every page that changes wait for a restart, with the button for it, until Signal K has restarted. One restart
+ * finishes any number of changes. For admins, since only they can restart it.
+ */
+export function RestartBar() {
   const { changed } = useAddons()
-  const busy = changed.filter(isBusy)
   const settings = useWaiting()
-  const done = listNames([...changed.filter(isDone), ...settings.map(({ name }) => ({ name }))])
+  const { ask } = useRestart()
+  const canRestart = useCanRestart()
+  // A restart would cut these off.
+  const busy = changed.filter(isBusy)
+  const waiting = [...changed.filter(isDone).map(nameOf), ...settings]
   return (
-    <>
-      <div className="min-w-0 flex-1">
-        <p className="leading-snug font-medium">Restart Signal K to finish</p>
-        <p className="truncate text-sm text-muted-foreground">
-          {busy.length ? `Still working on ${listNames(busy)}` : done}
-        </p>
-      </div>
-      <RestartButton />
-    </>
+    // Always there, since a screen reader only says what joins a live region it already knows.
+    <div role="status" className="flex-none">
+      {waiting.length > 0 && (
+        <div className="flex items-center gap-3 border-b bg-card px-4 py-2 md:px-6">
+          <RotateCw className="size-5 flex-none text-primary" />
+          <div className="min-w-0 flex-1 text-sm leading-snug lg:flex lg:gap-2">
+            <p className="flex-none font-medium">
+              {canRestart ? 'Restart Signal K to finish' : 'Restart Signal K yourself to finish'}
+            </p>
+            <p className="truncate text-muted-foreground">
+              {busy.length ? `Still working on ${listNames(busy.map(nameOf))}` : listNames(waiting)}
+            </p>
+          </div>
+          {canRestart && (
+            <Button size="sm" className="flex-none" disabled={busy.length > 0} onClick={ask}>
+              Restart
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
   )
 }

@@ -1,3 +1,4 @@
+import { Lead } from '@/components/Lead'
 import { CircleAlert, CircleCheck, CircleHelp, CircleX } from 'lucide-react'
 import { Card } from '@/components/Card'
 import { Message } from '@/components/Message'
@@ -28,7 +29,7 @@ export function ChecksPage() {
         )
         return (
           <>
-            <p className="max-w-prose px-1 text-muted-foreground">
+            <Lead>
               {isTested(checks) || detail.pluginCi ? (
                 <>
                   What the {registry} found when it tried {addon.name}. It says whether the add-on works, not whether it
@@ -40,7 +41,7 @@ export function ChecksPage() {
                   which says little about whether it works.
                 </>
               )}
-            </p>
+            </Lead>
             <Checks checks={checks} />
             {detail.pluginCi && <Tests run={detail.pluginCi} />}
             <Numbers numbers={detail.indicators?.rawMetrics ?? {}} />

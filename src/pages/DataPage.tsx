@@ -9,6 +9,8 @@ import {
   Folder,
   Fuel,
   Gauge,
+  Pause,
+  Play,
   Plus,
   Radio,
   Sailboat,
@@ -25,9 +27,9 @@ import { Page, Section } from '@/components/Page'
 import { SearchField } from '@/components/SearchField'
 import { useColumns } from '@/components/useColumns'
 import { Button } from '@/components/ui/button'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import {
   ago,
-  formatValue,
   groupName,
   groupOf,
   heardAt,
@@ -40,9 +42,12 @@ import {
   trailTo,
   type Item
 } from '@/data/model'
+import { formatNumber } from '@/data/units'
+import { Reading } from '@/components/Reading'
 import { LEVEL_NAMES, type Level } from '@/data/meta'
 import { connectionOf, deviceOf, fromSource } from '@/data/sources'
-import { useBoatData, useNow } from '@/data/useBoatData'
+import { usePausableData } from '@/data/pause'
+import { useNow } from '@/data/useBoatData'
 import { addressOf, asPosition, LIST_ADDRESS, matchesVessel, placeAt, SELF, vesselName } from '@/data/vessels'
 import { devicePath, SourceFilter, useConnectionName, useSourceName } from '@/pages/SourcePage'
 import { about, subjectOf, type BoatNotification } from '@/notifications/model'
@@ -50,7 +55,7 @@ import { LevelIcon as NotificationIcon, NotificationCard } from '@/notifications
 import { LimitEditor } from '@/pages/LimitEditor'
 import { ValueSettings } from '@/pages/ValueSettings'
 import { VesselList } from '@/pages/VesselList'
-import { useBoatNotifications, useVessels } from '@/server/connection'
+import { useBoatNotifications } from '@/server/connection'
 import { useIsAdmin } from '@/server/queries'
 import { SAVED } from '@/settings/saved'
 import { Disclosure } from '@/settings/Disclosure'
@@ -124,6 +129,8 @@ function within(items: readonly Item[], path: string) {
  * and only the levels with something about depth are left.
  *
  * Everything else Signal K hears is a list at the end of the first level. Each vessel in it opens into its own tree.
+ *
+ * Pausing holds every value on these pages still. What needs someone doesn't wait: notifications go on arriving.
  */
 export function DataPage() {
   const steps = useParams()['*'] ?? ''
@@ -136,9 +143,10 @@ export function DataPage() {
   const find = search.get('q') ?? ''
   const query = useDeferredValue(find)
   const source = search.get('source') ?? undefined
-  const { items: everything, isPending, error, refetch } = useBoatData(context)
-  const { items: own } = useBoatData()
-  const vessels = useVessels()
+  const data = usePausableData(context)
+  const { items: everything, isPending, error, refetch } = data.shown
+  const { items: own } = data.own
+  const { vessels, isPaused } = data
   const reported = useMemo(() => (source ? fromSource(everything, source) : everything), [everything, source])
   const items = useMemo(
     () => (query && !isList ? reported.filter((item) => matches(item, query)) : reported),
@@ -301,6 +309,7 @@ export function DataPage() {
           source={source}
           query={query}
           isPending={isPending}
+          isNew={data.isNew(value!)}
           named={sideBySide}
           context={context}
           editTo={editPath(at, query, undefined, source)}
@@ -362,7 +371,27 @@ export function DataPage() {
   }
 
   return (
-    <Page wide title={title} back={back} backGoesUp fill={sideBySide}>
+    <Page
+      wide
+      title={title}
+      back={back}
+      backGoesUp
+      fill={sideBySide}
+      actions={
+        isPaused && (
+          <Button variant="raised" onClick={data.resume}>
+            <Play />
+            Resume
+          </Button>
+        )
+      }
+      menu={
+        // Without a connection the values are already still, and from before it was lost.
+        <DropdownMenuItem disabled={isPaused || !data.canPause} onClick={data.pause}>
+          <Pause /> Pause
+        </DropdownMenuItem>
+      }
+    >
       <div ref={frame} className={cn(sideBySide && 'flex h-full flex-col')}>
         {showSearch && (
           <div className="flex items-center gap-2">
@@ -489,7 +518,7 @@ function Values({ items, name, open, to, line, notifications }: ValuesProps) {
             <>
               <Notified notification={about(notifications, item.path)} />
               <span className="max-w-[45cqw] truncate text-base text-foreground tabular-nums">
-                {formatValue(item.value, item.meta)}
+                <Reading value={item.value} meta={item.meta} path={item.path} />
               </span>
             </>
           }
@@ -509,6 +538,8 @@ interface ItemDetailProps {
   source?: string
   query: string
   isPending: boolean
+  /** It has arrived since Data was paused, so there is no held value to show. */
+  isNew: boolean
   /** Shows the value's name in its card, for when the page title is something else. */
   named: boolean
   /** Whose value it is. Signal K has settings, alarm limits and source priority for your own boat's only. */
@@ -519,7 +550,18 @@ interface ItemDetailProps {
   limitTo: (limit: number | 'new') => string
 }
 
-function ItemDetail({ item, all, notifications, query, isPending, named, context, editTo, limitTo }: ItemDetailProps) {
+function ItemDetail({
+  item,
+  all,
+  notifications,
+  query,
+  isPending,
+  isNew,
+  named,
+  context,
+  editTo,
+  limitTo
+}: ItemDetailProps) {
   const sourceName = useSourceName()
   const connectionName = useConnectionName()
   const isOwn = context === SELF
@@ -531,6 +573,8 @@ function ItemDetail({ item, all, notifications, query, isPending, named, context
     ) : notifications.length ? (
       // Some are about no value at all, such as a man overboard.
       <NotificationCards notifications={notifications} />
+    ) : isNew ? (
+      <Message title="This arrived after you paused">Resume to see it.</Message>
     ) : (
       <Message title="Nothing is reporting this">It may have stopped, or never started.</Message>
     )
@@ -538,6 +582,8 @@ function ItemDetail({ item, all, notifications, query, isPending, named, context
     a === item.$source ? -1 : b === item.$source ? 1 : a.localeCompare(b)
   )
   const zones = item.meta?.zones ?? []
+  // An angle's limits keep their sign here, since that is how they are typed.
+  const limit = (value: number) => formatNumber(value, item.meta?.displayUnits, item.meta?.units)
   const others = all ? Object.keys(all.values).length - 1 : 0
   return (
     <>
@@ -551,7 +597,7 @@ function ItemDetail({ item, all, notifications, query, isPending, named, context
           {named ? itemName(item) : groupName(groupOf(item.path))}
         </p>
         <p className="mt-1 text-4xl font-semibold tracking-tight break-words tabular-nums">
-          {formatValue(item.value, item.meta)}
+          <Reading value={item.value} meta={item.meta} path={item.path} />
         </p>
         {item.timedOut && <p className="mt-1 text-destructive">{timeoutText(item, now)}</p>}
         {item.meta?.description && <p className="mt-3 text-muted-foreground">{item.meta.description}</p>}
@@ -567,7 +613,7 @@ function ItemDetail({ item, all, notifications, query, isPending, named, context
                   to={isAdmin ? limitTo(i) : undefined}
                   title={zone.message || level || 'Limit'}
                   line={zone.message ? level : undefined}
-                  end={`${zone.lower === undefined || zone.lower === null ? '' : formatValue(zone.lower, item.meta)} – ${zone.upper === undefined || zone.upper === null ? '' : formatValue(zone.upper, item.meta)}`}
+                  end={`${zone.lower === undefined || zone.lower === null ? '' : limit(zone.lower)} – ${zone.upper === undefined || zone.upper === null ? '' : limit(zone.upper)}`}
                 />
               )
             })}
@@ -612,7 +658,7 @@ function ItemDetail({ item, all, notifications, query, isPending, named, context
                 }
                 end={
                   <span className="text-base text-foreground tabular-nums">
-                    {formatValue(reading.value, item.meta)}
+                    <Reading value={reading.value} meta={item.meta} path={item.path} />
                   </span>
                 }
               />

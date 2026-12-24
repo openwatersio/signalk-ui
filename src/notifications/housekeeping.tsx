@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronRight, CircleArrowUp, History, Puzzle, RotateCw, X, type LucideIcon } from 'lucide-react'
-import { RestartNeeded, useNeedsRestart } from '@/app/Restart'
+import { ChevronRight, CircleArrowUp, History, Puzzle, X, type LucideIcon } from 'lucide-react'
 import { useFailingAddons } from '@/addons/FailingAddons'
 import { SERVER_PACKAGE, type Addon, type Problem } from '@/addons/model'
 import { addressOf, listNames } from '@/addons/AddonList'
@@ -20,13 +19,15 @@ export interface Announcement {
   title: string
   line?: string
   to: string
+  /** Other pages that say the same. */
+  alsoOn?: string[]
   /** It isn't news here, such as something that was there before this page opened. */
   isQuiet?: boolean
   /** Happening again is news, however soon. */
   isNewsAgain?: boolean
 }
 
-type Kind = 'installs' | 'failing' | 'restart' | 'updates' | 'history'
+type Kind = 'installs' | 'failing' | 'updates' | 'history'
 
 interface Housekeeping {
   id: string
@@ -35,6 +36,11 @@ interface Housekeeping {
   /** What a toast says when it arrives. A row can stand for several things that arrive one by one. */
   announcements: Announcement[]
 }
+
+const UPDATES = '/addons/updates'
+const pageOf = (e: Addon) => (e.id === SERVER_PACKAGE ? VERSION_ADDRESS : addressOf(e))
+/** Updates lists what is installed, with how far its update got. */
+const isInUpdates = ({ installed, change }: Addon) => !!installed && change?.kind === 'update'
 
 function wordsFor({ id, name, change, installed }: Addon, problem: Problem) {
   if (id === SERVER_PACKAGE) return { title: 'Couldn’t update Signal K', line: 'The server log says why' }
@@ -50,8 +56,6 @@ function wordsFor({ id, name, change, installed }: Addon, problem: Problem) {
  * here, and the bell, the page and the toasts pick them up. Only an admin can ask the server for these.
  */
 export function useHousekeeping(): Housekeeping[] {
-  const needsRestart = useNeedsRestart()
-  const { changed } = useAddons()
   const { available } = useUpdates()
   const history = useHistoryProviders()
   const failing = useFailingAddons()
@@ -60,7 +64,8 @@ export function useHousekeeping(): Housekeeping[] {
     const { addon, problem, isOld } = failure
     const key = `${problem} ${addon.id}`
     const { title, line } = wordsFor(addon, problem)
-    const to = addon.id === SERVER_PACKAGE ? VERSION_ADDRESS : addressOf(addon)
+    const to = pageOf(addon)
+    const alsoOn = problem === 'change' && isInUpdates(addon) ? [UPDATES] : []
     items.push({
       id: key,
       kind: problem === 'change' ? 'installs' : 'failing',
@@ -86,23 +91,9 @@ export function useHousekeeping(): Housekeeping[] {
           }
         />
       ),
-      announcements: [{ key, icon: Puzzle, title, line, to, isQuiet: isOld, isNewsAgain: true }]
+      announcements: [{ key, icon: Puzzle, title, line, to, alsoOn, isQuiet: isOld, isNewsAgain: true }]
     })
   }
-  if (needsRestart)
-    items.push({
-      id: 'restart',
-      kind: 'restart',
-      content: (
-        <div className="flex min-h-14 items-center gap-4 px-4 py-2.5 not-last:border-b">
-          <RestartNeeded />
-        </div>
-      ),
-      // Settings saved in this browser wait for one too, and saving them already said so.
-      announcements: changed.some(({ change }) => change?.step === 'done')
-        ? [{ key: 'restart', icon: RotateCw, title: 'Restart Signal K to finish', to: '/notifications' }]
-        : []
-    })
   const serverUpdate = useQuery(queries.store).data?.serverUpdate
   if (serverUpdate) {
     const said = { title: 'Signal K has an update', line: `Version ${serverUpdate}`, to: VERSION_ADDRESS }
@@ -123,7 +114,7 @@ export function useHousekeeping(): Housekeeping[] {
         icon: CircleArrowUp,
         title: `${e.name} has an update`,
         line: `Version ${e.installed!.update}`,
-        to: '/addons/updates'
+        to: UPDATES
       }))
     })
   // One that was uninstalled isn't coming back, so there is nothing to wait for.
@@ -155,7 +146,6 @@ export function useAnnouncements(): Record<Kind, Announcement[] | undefined> {
   const isKnown: Record<Kind, boolean> = {
     installs: hasFailing && !!store,
     failing: hasFailing,
-    restart: !!store,
     // Without the internet the catalog is empty, which doesn't mean that the updates in it have gone.
     updates: isLoaded && !!store && !catalog.isOffline,
     history: !!history
@@ -165,7 +155,6 @@ export function useAnnouncements(): Record<Kind, Announcement[] | undefined> {
   return {
     installs: of('installs'),
     failing: of('failing'),
-    restart: of('restart'),
     updates: of('updates'),
     history: of('history')
   }

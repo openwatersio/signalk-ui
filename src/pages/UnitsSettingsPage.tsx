@@ -4,6 +4,7 @@ import { Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, Row } from '@/components/Card'
 import { Confirm } from '@/components/Confirm'
+import { ActionText } from '@/components/ActionText'
 import { Page, Section } from '@/components/Page'
 import { SelectRow } from '@/components/SelectRow'
 import { Button } from '@/components/ui/button'
@@ -14,9 +15,9 @@ import {
   useSavePreset,
   useSetBoatUnits,
   useUnitChoice,
-  warnAfter,
   type Preset
 } from '@/data/unitPresets'
+import { UnitsWarning, useSayPresetChanged } from '@/data/UnitsWarning'
 import { Sample } from '@/pages/PreferencesPage'
 
 /**
@@ -28,6 +29,7 @@ export function UnitsSettingsPage() {
   const setBoat = useSetBoatUnits()
   return (
     <Page title="Units" back="/settings" isBusy={isPending}>
+      <UnitsWarning />
       <Section>
         <Card>
           <SelectRow
@@ -69,14 +71,14 @@ function Import() {
   const input = useRef<HTMLInputElement>(null)
   const listQuery = useQuery(unitQueries.presets)
   const save = useSavePreset()
+  const sayChanged = useSayPresetChanged()
   const [replacing, setReplacing] = useState<{ id: string; preset: Preset }>()
   const store = (id: string, preset: Preset) =>
     save.mutate(
       { id, preset },
       {
         onSuccess: (warning) => {
-          toast.success(`Imported ${preset.name ?? id}`)
-          warnAfter(warning)
+          sayChanged(`Imported ${preset.name ?? id}`, warning)
         },
         onError: (error) => toast.error('Couldn’t import it', { description: error.message })
       }
@@ -84,42 +86,40 @@ function Import() {
   return (
     <Section>
       <Card>
-        <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center">
-          <div className="min-w-0 flex-1">
-            <p className="text-base leading-snug font-medium">Import a preset</p>
-            <p className="mt-0.5 text-sm leading-snug text-muted-foreground">
-              From a file exported here or on another boat.
-            </p>
-          </div>
-          <input
-            ref={input}
-            type="file"
-            accept=".json,application/json"
-            className="hidden"
-            aria-label="Preset file"
-            onChange={async (event) => {
-              const file = event.target.files?.[0]
-              event.target.value = ''
-              if (!file || !listQuery.data) return
-              try {
-                const target = importTarget(file.name, await readPresetFile(file), listQuery.data)
-                if (target.replaces) setReplacing(target)
-                else store(target.id, target.preset)
-              } catch (error) {
-                toast.error('Couldn’t import it', { description: (error as Error).message })
-              }
-            }}
-          />
-          <Button
-            variant="secondary"
-            className="self-start sm:self-auto"
-            // Without the list, a file could replace a preset without asking, or hide a built-in one.
-            disabled={save.isPending || !listQuery.isSuccess}
-            onClick={() => input.current?.click()}
-          >
-            <Upload /> Choose file
-          </Button>
-        </div>
+        <input
+          ref={input}
+          type="file"
+          accept=".json,application/json"
+          className="hidden"
+          aria-label="Preset file"
+          onChange={async (event) => {
+            const file = event.target.files?.[0]
+            event.target.value = ''
+            if (!file || !listQuery.data) return
+            try {
+              const target = importTarget(file.name, await readPresetFile(file), listQuery.data)
+              if (target.replaces) setReplacing(target)
+              else store(target.id, target.preset)
+            } catch (error) {
+              toast.error('Couldn’t import it', { description: (error as Error).message })
+            }
+          }}
+        />
+        <ActionText
+          title="Import a preset"
+          action={
+            <Button
+              variant="secondary"
+              // Without the list, a file could replace a preset without asking, or hide a built-in one.
+              disabled={save.isPending || !listQuery.isSuccess}
+              onClick={() => input.current?.click()}
+            >
+              <Upload /> Choose file
+            </Button>
+          }
+        >
+          From a file exported here or on another boat.
+        </ActionText>
       </Card>
       <Confirm
         open={!!replacing}

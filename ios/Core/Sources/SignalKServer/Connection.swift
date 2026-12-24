@@ -109,5 +109,20 @@ extension URLSessionWebSocketTask {
         @unknown default: nil
         }
     }
+
+    /// Whether the server answers a ping. Cancel the task to stop waiting.
+    ///
+    /// The system can say what became of a ping more than once: it says it failed when the connection drops, and again when
+    /// the socket is closed before that has been cleaned up. That happens on iOS 27.0 and 27.3 and macOS 27.2. On macOS it can
+    /// also say nothing at all, when the server closes the connection during a check. So only the first word counts.
+    func answers() async -> Bool {
+        let words = AsyncStream<Bool> { words in
+            sendPing {
+                words.yield($0 == nil)
+                words.finish()
+            }
+        }
+        return await words.first { _ in true } ?? false
+    }
 }
 #endif

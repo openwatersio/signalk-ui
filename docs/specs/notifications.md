@@ -177,7 +177,7 @@ Whatever joins Notifications while the UI is open is also a toast over the page,
 - **Two at most:** one for those that stay and one for those that leave. Each shows the most urgent, and "and 2 more" leads to Notifications.
 - **Only what is new.** What was there when the page connected isn't, and neither is what the server sends again within 5 minutes of the connection coming back. One raised while the connection was away is. One that becomes more urgent is new again.
 - **A value that hovers at its limit** doesn't toast again within a minute, unless it's an alarm or an emergency.
-- **None while Notifications is the open page,** since everything is in view there. Opening it closes them. Signal K's own items get none on the page they lead to either.
+- **None while Notifications is the open page,** since everything is in view there. Opening it closes them. Signal K's own items get none on the page they lead to either, or on another that shows the same, such as Updates for an update that failed.
 
 ### Failing add-ons
 
@@ -198,7 +198,7 @@ Notifications is a page of its own, which the bell in the main menu opens. It ha
 | --- | --- | --- |
 | **Boat** | Data notifications, most urgent first | Everyone |
 | **Access requests** | People and devices requesting access, answered in place | Admins |
-| **Signal K** | Updates, restarts, failing add-ons | Admins |
+| **Signal K** | Updates, failing add-ons | Admins |
 
 Access requests and everything under Signal K are Shown once when they arrive, and never climb. An update never chimes. This is a proposed answer to the open question in [structure.md](../structure.md#open-questions) about how a dragging anchor and an available update share one place.
 

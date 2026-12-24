@@ -1,6 +1,5 @@
-import { withUnit } from '@/data/units'
 import type { Size } from '@/home/model'
-import type { SlotData, State } from './slots'
+import { saidOf, shareOf, type SlotData, type State } from './slots'
 
 /**
  * A widget's body, as data: a tree of parts from a closed list, which each renderer draws its own way. See "A tree
@@ -72,8 +71,12 @@ export function resolve(field: unknown, scope: Scope): string | number | boolean
     ['equals', (limit: number) => value === limit]
   ] as const)
     if (typeof field[test] === 'number') return passes(field[test])
-  const from = field.map === 'scale' && slot.scale ? ([slot.scale.lower, slot.scale.upper] as const) : pair(field.from)
   const to = pair(field.to)
+  if (field.map === 'scale' && slot.scale && to) {
+    const share = shareOf(slot)
+    return share === undefined ? undefined : to[0] + share * (to[1] - to[0])
+  }
+  const from = pair(field.from)
   if (from && to) {
     if (value === undefined || from[1] === from[0]) return undefined
     // Held to the ends, so a value past its range never draws past the dial.
@@ -81,7 +84,7 @@ export function resolve(field: unknown, scope: Scope): string | number | boolean
     return to[0] + share * (to[1] - to[0])
   }
   if (field.raw === true) return value
-  return value === undefined ? slot.text : withUnit(slot.text, slot.unit)
+  return value === undefined ? slot.text : saidOf(slot)
 }
 
 /** A field as words, for the parts that show them. */

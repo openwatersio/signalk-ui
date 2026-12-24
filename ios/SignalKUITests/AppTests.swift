@@ -1,3 +1,4 @@
+import Network
 import XCTest
 
 /// Drives the app against two real servers, such as those `npm run server` starts. Pass where they are, and whose they
@@ -8,6 +9,8 @@ final class AppTests: XCTestCase {
     @MainActor private var springboard: XCUIApplication { XCUIApplication(bundleIdentifier: "com.apple.springboard") }
     /// How many times longer to wait than on a fast Mac.
     private let patience = max(1, Double(ProcessInfo.processInfo.environment["SIGNALK_TEST_PATIENCE"] ?? "") ?? 1)
+    /// Whether someone will look at the pictures. Then the tests give each screen time to settle, and go through it in every look.
+    private let isForPictures = ProcessInfo.processInfo.environment["SIGNALK_TEST_PICTURES"] == "1"
 
     override func setUp() async throws {
         continueAfterFailure = false
@@ -21,7 +24,9 @@ final class AppTests: XCTestCase {
         app.launch()
     }
 
-    @MainActor private func picture(_ name: String) {
+    /// Takes a picture, once whatever takes this many seconds to load or move has done so.
+    @MainActor private func picture(_ name: String, after seconds: Double = 0) {
+        if isForPictures { Thread.sleep(forTimeInterval: seconds * patience) }
         let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         picture.name = name
         picture.lifetime = .keepAlways
@@ -78,6 +83,7 @@ final class AppTests: XCTestCase {
         picture("1 Add a server")
         connect(to: "my boat")
         see(app.staticTexts["That doesn’t look like an address."])
+        picture("1b Not an address")
         app.textFields["Address"].tap()
         app.textFields["Address"].typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 10))
         connect(to: servers[0])
@@ -85,6 +91,7 @@ final class AppTests: XCTestCase {
         picture("2 Sign in")
         signIn(password: "wrong")
         see(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Invalid'")).firstMatch)
+        picture("2b Wrong password")
         app.secureTextFields["Password"].tap()
         app.secureTextFields["Password"].typeText("admin\n")
         declineToSave()
@@ -102,11 +109,13 @@ final class AppTests: XCTestCase {
         let close = app.buttons.matching(NSPredicate(format: "label IN {'Close', 'Cancel', 'close'}")).firstMatch
         // Where there is none, an empty search lists every app.
         if close.exists { close.tap() } else { app.searchFields.firstMatch.buttons.firstMatch.tap() }
+        // Seen first, so that they can't pass for gone while the search closes.
+        let tab = app.buttons["Data"].firstMatch
+        XCTAssertTrue(tab.wait(for: \.isHittable, toEqual: true, timeout: 15 * patience), "The tabs never came back")
         see(app.staticTexts["Freeboard-SK"]).tap()
         see(app.webViews.firstMatch)
-        sleep(6)
-        picture("4 Web app")
-        XCTAssertFalse(app.tabBars.buttons["Data"].isHittable)
+        picture("4 Web app", after: 6)
+        XCTAssertTrue(tab.wait(for: \.isHittable, toEqual: false, timeout: 15 * patience), "The tabs are still there")
         app.navigationBars.buttons.firstMatch.tap()
 
         go(to: "Data")
@@ -119,8 +128,7 @@ final class AppTests: XCTestCase {
         see(app.staticTexts["Raw data"])
         picture("7 Value")
         go(to: "Notifications")
-        sleep(1)
-        picture("8 Notifications")
+        picture("8 Notifications", after: 1)
         go(to: "Account")
         see(app.staticTexts["Signed in as admin"])
         picture("9 Account")
@@ -135,6 +143,32 @@ final class AppTests: XCTestCase {
         go(to: "Home")
         see(app.buttons["Sign in"])
         XCTAssertFalse(app.webViews.firstMatch.exists)
+    }
+
+    /// A boat that goes quiet can keep a connection open without ever answering on it.
+    @MainActor func testWebAppFromABoatThatStopsAnswering() async throws {
+        let way = try await Way(to: servers[0])
+        launch()
+        connect(to: way.address)
+        see(app.buttons["Sign in"]).tap()
+        signIn()
+        see(app.staticTexts["Freeboard-SK"])
+        way.isOpen = false
+        app.staticTexts["Freeboard-SK"].tap()
+        XCTAssertTrue(app.staticTexts["Couldn’t open Freeboard-SK"].waitForExistence(timeout: 40 * patience), "Still waiting")
+        picture("1 No answer")
+        app.navigationBars.buttons["Reload"].tap()
+        XCTAssertTrue(app.staticTexts["Couldn’t open Freeboard-SK"].waitForNonExistence(timeout: 5), "Reload did nothing")
+        way.isOpen = true
+        see(app.webViews.firstMatch.buttons.firstMatch)
+
+        // The page is there this time, and has to come back on its own.
+        way.isOpen = false
+        app.navigationBars.buttons["Reload"].tap()
+        XCTAssertTrue(app.staticTexts["Couldn’t open Freeboard-SK"].waitForExistence(timeout: 60 * patience), "Still waiting")
+        way.isOpen = true
+        see(app.webViews.firstMatch.buttons.firstMatch)
+        picture("2 Answered")
     }
 
     @MainActor func testTwoBoats() {
@@ -152,8 +186,7 @@ final class AppTests: XCTestCase {
         signIn()
         see(app.navigationBars["Wren"])
         go(to: "Home")
-        sleep(1)
-        picture("2 Home with two boats")
+        picture("2 Home with two boats", after: 1)
         see(app.buttons["Switch boats"]).tap()
         see(app.buttons["Edit servers"])
         picture("3 Switching")
@@ -161,15 +194,15 @@ final class AppTests: XCTestCase {
         see(app.navigationBars["Aurora"])
         app.terminate()
 
-        for look in ["light", "dark", "night"] {
+        // Opening the app again shows that it kept its boats. Doing so in every look is for the pictures.
+        for look in isForPictures ? ["light", "dark", "night"] : ["night"] {
             launch(["appearance": look], isFresh: false)
             go(to: "Home")
             see(app.staticTexts["Freeboard-SK"])
-            sleep(2)
-            picture("\(look) Home")
+            picture("\(look) Home", after: 2)
             app.staticTexts["Freeboard-SK"].tap()
-            sleep(5)
-            picture("\(look) Web app")
+            see(app.webViews.firstMatch)
+            picture("\(look) Web app", after: 5)
             app.navigationBars.buttons.firstMatch.tap()
             go(to: "Data")
             see(app.staticTexts["Navigation"]).tap()
@@ -177,14 +210,14 @@ final class AppTests: XCTestCase {
             picture("\(look) Level")
             go(to: "Account")
             see(labeled("Aurora,")).tap()
-            sleep(1)
-            picture("\(look) Servers")
+            see(labeled("Wren,"))
+            picture("\(look) Servers", after: 1)
             app.terminate()
         }
     }
 
     @MainActor func testAlertOnALockedPhone() {
-        launch()
+        launch(["appearance": "dark"])
         connect(to: servers[0])
         see(app.buttons["Sign in"]).tap()
         signIn()
@@ -253,5 +286,67 @@ final class AppTests: XCTestCase {
         try await raise("mob", "normal", "")
         try await raise("navigation.anchor", "normal", "")
         XCTAssertTrue(isHeard)
+    }
+}
+
+/// A way to a server that can be closed, as when a boat goes out of range: connections open, and nothing comes back.
+private final class Way: @unchecked Sendable {
+    private let listener: NWListener
+    private let server: NWEndpoint
+    private let queue = DispatchQueue(label: "way")
+    private var connections: [NWConnection] = []
+    private var lets = true
+    var address: String { "http://localhost:\(listener.port!.rawValue)" }
+
+    var isOpen: Bool {
+        get { queue.sync { lets } }
+        set {
+            queue.sync {
+                lets = newValue
+                connections.forEach { $0.cancel() }
+                connections = []
+            }
+        }
+    }
+
+    init(to server: String) async throws {
+        let url = URL(string: server)!
+        self.server = .hostPort(host: .init(url.host()!), port: .init(rawValue: UInt16(url.port!))!)
+        let listener = try NWListener(using: .tcp)
+        self.listener = listener
+        listener.newConnectionHandler = { [unowned self] in accept($0) }
+        let states = AsyncStream<NWListener.State> { states in listener.stateUpdateHandler = { states.yield($0) } }
+        listener.start(queue: queue)
+        for await state in states {
+            switch state {
+            case .ready: return
+            case .failed(let error), .waiting(let error): throw error
+            default: continue
+            }
+        }
+    }
+
+    deinit { listener.cancel() }
+
+    private func accept(_ connection: NWConnection) {
+        connections.append(connection)
+        connection.start(queue: queue)
+        guard lets else { return }
+        let onward = NWConnection(to: server, using: .tcp)
+        connections.append(onward)
+        onward.start(queue: queue)
+        pass(from: connection, to: onward)
+        pass(from: onward, to: connection)
+    }
+
+    private func pass(from: NWConnection, to: NWConnection) {
+        from.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, isDone, error in
+            if let data { to.send(content: data, completion: .idempotent) }
+            if isDone || error != nil {
+                to.send(content: nil, contentContext: .finalMessage, isComplete: true, completion: .idempotent)
+            } else {
+                self?.pass(from: from, to: to)
+            }
+        }
     }
 }

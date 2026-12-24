@@ -51,19 +51,25 @@ npm run dev      # this UI with live reload, at http://localhost:5173/ui/
 
 Run the last two in separate terminals, and sign in as `admin` with the password `admin`. The first `npm run server` installs the latest Signal K server into `.signalk/`.
 
+Each worktree needs its own `npm install`. To read the server's source, download the version you need instead of looking for a copy: `npm pack signalk-server@2.38.2` puts it in the current folder as a `.tgz` file. Before relying on one of the server's defaults, check its [main branch](https://github.com/SignalK/signalk-server) too, where it may have changed since.
+
 To work against another Signal K server, skip `npm run server`, copy [.env.example](.env.example) to `.env.local` and set `SIGNALK_URL`. Anything you install or change in the UI then happens on that server.
 
 ## Commands
 
-| Command                           | What it does                                                                                                                                                                             |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run check`                   | Checks types, lint and formatting                                                                                                                                                        |
-| `npm run format`                  | Formats everything                                                                                                                                                                       |
-| `npm test`                        | Runs the unit tests                                                                                                                                                                      |
-| `npm run test:e2e`                | Runs the browser tests on their own servers, including a real install, restart and uninstall. Needs `npx playwright install chromium` once, and the internet                             |
-| `npm run screenshots`             | Takes the README's screenshots again, into [docs/screenshots](docs/screenshots), using the browser tests' servers. [scripts/screenshots.spec.ts](scripts/screenshots.spec.ts) lists them |
-| `npm run build`                   | Builds the UI into `dist/`, which is what the plugin serves                                                                                                                              |
-| `npm run server -- --no-security` | Runs the local server with security off                                                                                                                                                  |
+| Command                                 | What it does                                                                                                                                                                                                     |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npx vitest run src/data/model.test.ts` | Runs one file of unit tests                                                                                                                                                                                      |
+| `npm run test:e2e -- addons.spec.ts`    | Runs one file of browser tests. Add `-g 'part of a name'` for one test                                                                                                                                           |
+| `npm run check`                         | Checks types, lint and formatting                                                                                                                                                                                |
+| `npm run format`                        | Formats everything                                                                                                                                                                                               |
+| `npm test`                              | Runs the unit tests                                                                                                                                                                                              |
+| `npm run test:e2e`                      | Runs the browser tests on their own servers, including a real install, restart and uninstall. Needs `npx playwright install chromium` once, and the internet                                                     |
+| `npm run screenshots`                   | Takes the pictures in the README and the feature pages again, into [docs/screenshots](docs/screenshots), using the browser tests' servers. [scripts/screenshots.spec.ts](scripts/screenshots.spec.ts) lists them |
+| `npm run build`                         | Builds the UI into `dist/`, which is what the plugin serves                                                                                                                                                      |
+| `npm run server -- --no-security`       | Runs the local server with security off                                                                                                                                                                          |
+
+Name a browser test file in full, with `.spec.ts`. The name is matched against the whole path, so in a folder called `addons-page` the word `addons` runs every test. When a test fails now and then, run it alone with `--repeat-each=12` before calling it random: a real bug often shows up that way.
 
 The browser tests run in parallel, and each worker has a Signal K server of its own that keeps its state from one test to the next. Any other test may run before or after a test on the same server, so a test can't rely on what another left behind, and puts back a change that another could trip over. To use fewer workers on a busy machine, run `npm run test:e2e -- --workers=2`. The servers' logs are in `test-results/`.
 
@@ -71,7 +77,7 @@ Each checkout runs the browser tests on its own ports, so test runs in different
 
 ## Checks
 
-CI runs `npm run check`, `npm test`, `npm run build` and `npm pack --dry-run` in one job, and `npm run test:e2e` in another. It also checks that `package-lock.json` matches `package.json` and only names packages from npm, that workflow actions match their lockfile, and runs Signal K's shared [plugin CI](.github/workflows/plugin-ci.yml), which installs, builds and tests the plugin on Linux x64 and arm64.
+CI runs `npm run check`, `npm test`, `npm run build` and `npm pack --dry-run` in one job, and `npm run test:e2e` in another. The [native apps' tests](.github/workflows/native.yml) run when a change can affect them. It also checks that `package-lock.json` matches `package.json` and only names packages from npm, that workflow actions match their lockfile, and runs Signal K's shared [plugin CI](.github/workflows/plugin-ci.yml), which installs, builds and tests the plugin on Linux x64 and arm64. A pull request that changes only the native apps, their tools or the docs skips the browser tests and the plugin CI. [affects-web.sh](scripts/affects-web.sh) decides. Everything for the web UI runs on every push to `main`.
 
 ## Previews
 
@@ -79,11 +85,31 @@ Every push to `main`, and every pull request from a branch of this repository, i
 
 ## Pull requests
 
-Run `npm run check`, `npm test` and `npm run test:e2e` before opening one, and say in the description what ran.
+While you work, run only the tests for what you are changing. Before the last review, run everything once for the side you changed, and say in the description what ran:
+
+- **The web UI or the plugin:** `npm run check`, `npm test` and `npm run test:e2e`.
+- **A native app:** the tests in its README, for [iOS](ios/README.md) or [Android](android/README.md). Moving an app to newer shared files with `node scripts/native.mjs pin` changes that app too.
+
+A web change doesn't need the native tests, and a native change doesn't need the browser tests.
 
 - Commit `package-lock.json` with any dependency change, made with the npm that comes with the Node version in [mise.toml](mise.toml). CI regenerates the file with that npm and expects no difference.
 - After adding a workflow or changing an action in one, run `gh actions-lock` and commit [actions.lock](.github/workflows/actions.lock) with it. Install it with `gh extension install github/gh-actions-lock`. If a Dependabot pull request fails the lockfile check, do the same on its branch.
 - The lockfile doesn't cover the reusable workflow in [plugin-ci.yml](.github/workflows/plugin-ci.yml). Review what changed in Signal K's copy before moving its commit.
+
+### Signal K paths
+
+Never hard-code a Signal K path, or a name, unit, range or behavior for one. What a value is and how to show it come from its metadata, so a value from a plugin works as well as a standard one, and people can correct it in one place for every app.
+
+Where Signal K's metadata has a gap, fill it in [src/data/metadata.json](src/data/metadata.json), by path and in Signal K's own format:
+
+- It holds defaults only. Whatever the server says wins, and nothing in the file is saved to Signal K.
+- A default is something true of most boats that makes a widget work before anyone sets it up.
+- Take a range from the instruments sold for that value or from a manufacturer's figures, and name the source in the pull request. Don't estimate one.
+- Add what is missing to [docs/server-issues.md](docs/server-issues.md), so the default can move to Signal K and leave the file.
+
+When someone may need it another way for one widget, add a setting to the widget too.
+
+Paths already in the code are not an example to follow.
 
 ### Design
 
@@ -98,9 +124,19 @@ A pull request that notably changes what people see or touch includes screenshot
 - Show dark or night mode when the change touches color.
 - Put a before and an after side by side when the change alters something that already exists.
 - Use a short recording in place of a screenshot for motion, dragging or a sequence of steps.
+- `npm run screens -- '#/data' '#/settings'` takes pictures of the screens you name at phone, tablet and wide widths, and puts them side by side on a sheet in `screens/`. [scripts/screens.mjs](scripts/screens.mjs) says how to choose the colors, and how to take a state that needs some steps first. Give the sets from before and after a change a folder each, with `--out`.
 - Take them from the branch as it stands, and replace them when later commits change what they show.
 
 Changes nobody would notice by looking, such as a refactor, a test or a one-pixel fix, don't need one. When unsure, include one.
+
+### Feature pages and the README
+
+Each feature has a page in [docs/features](docs/features) that says what it does, with pictures. The [README](README.md) says what this UI is for and how it differs from the stock admin UI, and links to those pages. Its own pictures show only what is true of every feature: the screen sizes, the colors and the photo background.
+
+- A pull request that adds or changes a feature updates that feature's page, and takes the page's pictures again if they changed.
+- It leaves the README alone, unless something the README says or shows would otherwise be wrong.
+- [scripts/screenshots.spec.ts](scripts/screenshots.spec.ts) takes every picture, and names each after the page it's on. `npm run screenshots -- -g "Settings:"` takes one page's.
+- No picture is taken by hand. To add one, add a test to the script. To stop using one, delete its test and its file.
 
 ## Releases
 
@@ -120,5 +156,6 @@ Before each release:
 - [ ] Review the specs and plans from this release cycle, and any carried forward.
 - [ ] Move lasting guidance into the core docs or [docs/features](docs/features), and put what people will notice in the release notes.
 - [ ] Delete the specs and plans that are built and merged, and trim the roadmap to what remains.
+- [ ] Take the pictures in the README and the feature pages again with `npm run screenshots`, look at each one, and reread the README and those pages against what the UI does now.
 - [ ] Have a person review those changes in the release pull request.
 - [ ] Install the preview on a real boat's server, and try installing an add-on, restarting and uninstalling.

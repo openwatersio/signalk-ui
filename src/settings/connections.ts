@@ -1,6 +1,6 @@
 import type { RJSFSchema } from '@rjsf/utils'
 import type { Connection } from '@/server/types'
-import { explainPatterns } from './schema'
+import { explain } from './schema'
 
 type Field =
   'device' | 'baudrate' | 'host' | 'port' | 'interface' | 'selfHandling' | 'selfsignedcert' | 'gpio' | 'gpioInvert'
@@ -119,7 +119,17 @@ function withCurrent(choices: { const: string; title: string }[], value: unknown
 
 /** Dots would split its data's source, and "new" is the address of the page that adds one. */
 const ID_PATTERN = '^(?!new$)[^.\\s]+$'
-export const explainErrors = explainPatterns({ '.id': 'Use a name other than “new”, without spaces or dots' })
+export const explainErrors = explain(
+  { '.id': 'Use a name other than “new”, without spaces or dots' },
+  {
+    id: 'Enter a name',
+    device: 'Enter a port',
+    host: 'Enter an address',
+    interface: 'Enter an interface',
+    gpio: 'Enter a pin',
+    filename: 'Enter the path of a file'
+  }
+)
 
 /**
  * One form for every type: choosing a type, then how it connects, brings up the fields that need. A current setting this

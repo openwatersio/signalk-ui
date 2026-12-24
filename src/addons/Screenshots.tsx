@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Dialog } from '@base-ui/react/dialog'
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { createWheelSteps } from '@/lib/wheel'
 
 /** A strip of screenshots. Pressing one fills the screen with it. */
 export function Screenshots({ name, urls }: { name: string; urls: string[] }) {
@@ -44,7 +45,7 @@ export function Screenshots({ name, urls }: { name: string; urls: string[] }) {
 const ROUND =
   'absolute flex size-11 items-center justify-center rounded-full bg-white/15 outline-none hover:bg-white/25 focus-visible:ring-3 focus-visible:ring-white/60 [&_svg]:size-6'
 
-/** One screenshot at a time. Swiping scrolls to the next, and so do the arrow keys and buttons. */
+/** One screenshot at a time. Swiping scrolls to the next, and so do a wheel, the arrow keys and buttons. */
 function Viewer({ name, urls, start }: { name: string; urls: string[]; start: number }) {
   const strip = useRef<HTMLDivElement>(null)
   // `start` goes back to the first one while the viewer fades out.
@@ -53,6 +54,8 @@ function Viewer({ name, urls, start }: { name: string; urls: string[]; start: nu
     strip.current!.scrollTo({ left: first * strip.current!.clientWidth, behavior: 'instant' })
   }, [first])
   const turn = (by: number) => strip.current!.scrollBy({ left: by * strip.current!.clientWidth, behavior: 'smooth' })
+  const [wheel] = useState(createWheelSteps)
+  useEffect(() => wheel.stop, [wheel])
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'ArrowLeft') turn(-1)
@@ -63,7 +66,16 @@ function Viewer({ name, urls, start }: { name: string; urls: string[]; start: nu
   }, [])
   return (
     <>
-      <div ref={strip} className="flex size-full snap-x snap-mandatory [scrollbar-width:none] overflow-x-auto">
+      <div
+        ref={strip}
+        // The strip scrolls sideways by itself, as a wheel does with the shift key. Without it, a wheel only turns up and down.
+        onWheel={({ ctrlKey, shiftKey, deltaX, deltaY, deltaMode }) => {
+          if (ctrlKey || shiftKey || Math.abs(deltaX) >= Math.abs(deltaY)) return
+          const by = wheel.step(deltaY, deltaMode)
+          if (by) turn(by)
+        }}
+        className="flex size-full snap-x snap-mandatory [scrollbar-width:none] overflow-x-auto"
+      >
         {urls.map((url, i) => (
           <div
             key={url}

@@ -11,18 +11,20 @@ import {
   deviceName,
   deviceNames,
   devicesOf,
-  readWidget,
   fits,
   fraction,
   isSetUp,
   newWidget,
-  sampleOf,
   optionsOf,
+  readWidget,
+  sampleOf,
+  shareOf,
   sizeOf,
   slotData,
+  type Context,
   unitsFor,
   zoneOf,
-  type Context
+  zoneShares
 } from './slots'
 
 const item = (path: string, value: unknown, meta: Item['meta'] = {}, rest: Partial<Item> = {}): Item => ({
@@ -75,6 +77,92 @@ describe('slotData', () => {
       displayUnits: { formula: 'value * 57.2958', symbol: '°', displayFormat: '0' }
     })
     expect(slotData({ path: course.path }, contextOf(course))).toMatchObject({ text: '180°', unit: undefined })
+  })
+
+  describe('an angle from the bow', () => {
+    const read = (value: number, more?: { decimals: number }) => {
+      const wind = item('environment.wind.angleApparent', value, {
+        units: 'rad',
+        displayUnits: { formula: 'value * 57.2958', symbol: '°', displayFormat: '0.0' }
+      })
+      return slotData({ path: wind.path }, contextOf(wind), more)
+    }
+
+    it('has its side apart from its number', () => {
+      expect(read(-0.0873)).toMatchObject({ value: -0.0873, text: '5°', side: 'port', unit: undefined })
+      expect(read(0.0873)).toMatchObject({ text: '5°', side: 'starboard' })
+      expect(read(0)).toMatchObject({ text: '0°', side: null })
+    })
+
+    it('is sized for the longest it reads, whatever it reads now', () => {
+      for (const value of [0, 0.0873, -3.1416]) {
+        expect(read(value).widest).toBe('180°')
+        expect(read(value, { decimals: 1 }).widest).toBe('180.0°')
+      }
+    })
+  })
+
+  describe('an angle’s dial', () => {
+    const RAD = Math.PI / 180
+    const dial = (path: string, degrees: number, choice = {}, meta = {}) => {
+      const angle = item(path, degrees * RAD, { units: 'rad', ...meta })
+      return slotData({ path, ...choice }, contextOf(angle), { isDial: true })
+    }
+    const WIND = 'environment.wind.angleApparent'
+
+    it('is a full turn, with the value in it however the device counts', () => {
+      const wind = dial(WIND, 350)
+      expect(wind).toMatchObject({ scale: { lower: -Math.PI, upper: Math.PI }, zero: 'top', side: 'port' })
+      expect(shareOf(wind)).toBeCloseTo(170 / 360)
+      expect(shareOf(dial('navigation.headingTrue', -90))).toBeCloseTo(0.75)
+    })
+
+    it('keeps the value as the boat reports it', () => {
+      expect(dial(WIND, 350).value).toBeCloseTo(350 * RAD)
+      expect(dial('navigation.leewayAngle', -5).value).toBeCloseTo(-5 * RAD)
+    })
+
+    it('has a rudder’s zero at the bottom, until someone moves it', () => {
+      expect(dial('steering.rudderAngle', 5)).toMatchObject({ zero: 'bottom' })
+      expect(dial('steering.rudderAngle', 5, { zero: 'top' })).toMatchObject({ zero: 'top' })
+    })
+
+    it('stays on the side its text says when the range stops short', () => {
+      const wind = dial(WIND, -150, { scale: { lower: -30 * RAD, upper: 120 * RAD } })
+      expect(wind.side).toBe('port')
+      expect(shareOf(wind)).toBe(0)
+    })
+
+    it('puts a value where it points on a range of more than a turn', () => {
+      const wind = dial(WIND, 90, { scale: { lower: -2 * Math.PI, upper: 2 * Math.PI } })
+      expect(shareOf(wind)).toBeCloseTo(0.25)
+    })
+
+    it('marks a zone a turn away from the range, and one across its seam', () => {
+      const zones = (lower: number, upper: number) =>
+        zoneShares(dial(WIND, 0, {}, { zones: [{ lower: lower * RAD, upper: upper * RAD, state: 'alarm' }] }))
+      const [near] = zones(340, 355)
+      expect(near!.from).toBeCloseTo(160 / 360)
+      expect(near!.to).toBeCloseTo(175 / 360)
+      expect(zones(170, 190).map(({ from, to }) => (to - from) * 360)).toEqual([expect.closeTo(10), expect.closeTo(10)])
+    })
+
+    it('has sides or not as someone chose', () => {
+      expect(dial(WIND, -5, { sides: false })).toMatchObject({ text: '-0.0872665', unit: 'rad' })
+      expect(dial('sensors.boom.angle', -5, { sides: true })).toMatchObject({ text: '5°', side: 'port' })
+      expect(dial('sensors.boom.angle', -5).side).toBeUndefined()
+      // A range chosen for one widget is what it draws, and doesn't change what the value is.
+      expect(dial('sensors.boom.angle', -5, { scale: { lower: -1, upper: 1 } }).side).toBeUndefined()
+    })
+
+    it('is only for a dial, since a level can’t go around', () => {
+      const leeway = item('navigation.leewayAngle', -0.0873, { units: 'rad' })
+      expect(slotData({ path: leeway.path }, contextOf(leeway)).scale).toBeUndefined()
+    })
+
+    it('isn’t what any other value has', () => {
+      expect(slotData({ path: speed.path }, contextOf(speed)).zero).toBeUndefined()
+    })
   })
 
   it('takes the name someone gave it', () => {

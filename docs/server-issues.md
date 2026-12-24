@@ -120,6 +120,15 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **Evidence:** reproduced on 2.38.2. After the `DELETE`, `GET /signalk/v2/api/notifications` still lists it and no delta arrives. A `PUT` of `[]` sends `state: normal` at once.
 - **In this UI:** removing a value's last limit sets an empty list first, then removes it.
 
+## The message for a limit without one is in stored units
+
+- **Where:** `src/zones.ts`, `defaultZoneMessage`. It puts a limit's `lower` and `upper` into the sentence as they are stored. The wording came in with [#3329](https://github.com/SignalK/signalk-server/pull/3329).
+- **What happens:** an alarm limit saved without a message raises a notification that gives its range in the SI unit, unrounded and without naming the unit: radians for an angle, kelvin for a temperature, pascals for a pressure. Every client that shows a notification's message shows that. An angle to port also has a minus sign where people say the side.
+- **Evidence:** seen on 2.38.2. A limit from -179° to 179° on the apparent wind angle raised "environment.wind.angleApparent between -3.1241393610698505 and 3.1241393610698505".
+- **In this UI:** the message is optional when adding a limit. Notifications, toasts and the native apps' alerts put the value's name in place of its path and show the rest as it is.
+- **What would need to change:** the sentence would give the limits rounded, with a unit, in the boat's preferred units. One message goes to everyone, so it can't follow each person's units. For that, the notification would also have to carry the limits as numbers, so each client can write its own sentence.
+- **Status:** not reported upstream.
+
 ## The standard admin UI crashes when web apps are off
 
 - **Where:** `src/serverroutes.ts`, `serveIndexWithAddonScripts`. It lists `app.addons`, `app.pluginconfigurators` and `app.embeddablewebapps`, which only the `webapps` interface sets.
@@ -157,6 +166,17 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **What happens:** the specification gives metadata a `shortName`, and the server fills none in. The usual abbreviation appears only inside the description, as "Commonly abbreviated SOG." The schema package ships `dist/i18n/en.json` with a `shortName` for about 200 paths, which the server doesn't serve, and which mixes abbreviations (`SOG`, `DBT`) with full words (`Angle Apparent`) and gives the true wind speed's `TWS` to `environment.wind.speedOverGround`.
 - **Evidence:** read from a dev server on signalk-server 2.38.2, where `navigation.speedOverGround`, `environment.wind.angleApparent` and `environment.depth.belowTransducer` each have a description, units and display units, and no names.
 - **In this UI:** [src/data/abbreviations.ts](../src/data/abbreviations.ts) lists the abbreviations sailors know on sight, and reads one from the description for a path it doesn't list. A `shortName` set on the value wins over both.
+- **Status:** not reported upstream.
+
+## Standard paths have no gauge range
+
+- **Where:** the metadata of any standard path, such as `/signalk/v1/api/vessels/self/steering/rudderAngle/meta`. The defaults come from the `@signalk/path-metadata` package.
+- **What happens:** metadata has a `displayScale` for the range a gauge shows, and the defaults fill it in for nothing. A gauge has nothing to draw against until someone types a range for each value. An angle suffers most: a rudder, a wind angle and a compass heading all have the unit `rad`, and only the wording of a description tells an angle to one side of the boat from a heading.
+- **Evidence:** read in `@signalk/path-metadata` 1.2.0, from signalk-server 2.38.2.
+- **In this UI:** [src/data/metadata.json](../src/data/metadata.json) has a default `displayScale` for common values, used where Signal K has none. An angle whose range runs either side of zero is shown as port and starboard. An angle from a plugin works the same way once its metadata has a range.
+- **What would need to change:** the same ranges in Signal K's own defaults, after which each can be deleted here. Two things have no place in the metadata yet:
+  - where zero is on a dial, which the file has as `zero` in `displayScale`, for a rudder at the stern
+  - a `displayScale` for the parts of a value, such as the roll in `navigation.attitude`, whose `properties` have only a unit and a description
 - **Status:** not reported upstream.
 
 ## A refused npm search looks like an empty or short catalog
@@ -205,4 +225,20 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **What happens:** a status carries the time it was last set. An add-on that repeats its error moves that time with every repeat, so a client can't tell a new failure from an old one.
 - **Evidence:** read in 2.38.2.
 - **In this UI:** a failure is timed from when the page first sees it, so it's listed a minute after the page opens however old it is.
+- **Status:** not reported upstream.
+
+## A preset without a kind of value leaves its old units on open pages
+
+- **Where:** `src/interfaces/ws.js`, `onUnitPrefsChanged`.
+- **What happens:** when the boat's preset changes, the server sends each path its new display units and skips a path that has none. A preset can leave out a kind of value, so an open page isn't told that the units it was sent for that path no longer apply.
+- **Evidence:** read in 2.38.0, not yet reproduced.
+- **In this UI:** the page keeps the old units until it reloads, and nothing says so.
+- **Status:** not reported upstream.
+
+## A finished server update is forgotten without the internet
+
+- **Where:** `src/interfaces/appstore.js`, `sendAppStoreChangedEvent` and the store list.
+- **What happens:** when npm can't say which server version is the latest, the server takes it to be `0.0.0`. It lists its own update as installing only when the latest version is newer than the one running, so an update that is installed and waits for a restart drops out of the list.
+- **Evidence:** read in 2.38.0, not yet reproduced.
+- **In this UI:** the bar that asks for a restart goes, and Settings says that Signal K is up to date, though it hasn't restarted.
 - **Status:** not reported upstream.

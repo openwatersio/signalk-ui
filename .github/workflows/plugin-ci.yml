@@ -11,5 +11,29 @@ permissions:
   contents: read
 
 jobs:
+  # A pull request that changes only the native apps, their tools or the docs skips the plugin CI. Pushes to main always run everything.
+  changes:
+    name: Can it affect the plugin?
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      web: ${{ steps.changed.outputs.web }}
+    steps:
+      # The merge commit and the commit on main it merges into.
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - id: changed
+        # Without --no-renames, a file moved out of src would only show up where it went.
+        run: |
+          files=$(git diff --name-only --no-renames HEAD^1 HEAD)
+          echo "web=$(scripts/affects-web.sh <<< "$files")" | tee -a "$GITHUB_OUTPUT"
+
   plugin-ci:
+    needs: changes
+    # Runs unless the check above says it doesn't need to. A skipped job counts as passed.
+    if: ${{ !cancelled() && needs.changes.outputs.web != 'false' }}
     uses: SignalK/signalk-server/.github/workflows/plugin-ci.yml@4960c9cae22e06e2e3255206158719d3939c6790 # master

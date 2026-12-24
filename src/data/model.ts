@@ -1,5 +1,7 @@
 import { inCodeOrder, pathName } from '@/lib/names'
-import { formatNumber, type DisplayUnits } from './units'
+import { angleParts, DEGREES, hasSides, type Side, type Zero } from './angles'
+import { withDefaults } from './metadata'
+import { formatNumber, withUnit, type DisplayUnits } from './units'
 
 /** A range of values with an alarm level. Bounds are in the units the value is stored in, and either can be open. */
 export interface Zone {
@@ -19,8 +21,10 @@ export interface Meta {
   longName?: string
   displayUnits?: DisplayUnits
   zones?: Zone[]
+  /** What each part of a value with several parts is, such as the roll in an attitude. */
+  properties?: Record<string, Pick<Meta, 'units' | 'description'>>
   /** The range a gauge shows, in the units the value is stored in. */
-  displayScale?: { lower?: number; upper?: number; type?: string; power?: number }
+  displayScale?: { lower?: number; upper?: number; type?: string; power?: number; zero?: Zero }
   /** Whether it updates regularly and so can time out (periodic), or only when something changes (event). */
   updateContract?: string
   /** Seconds without an update before the server says it timed out: 0 is never, and auto learns from how often it arrives. */
@@ -330,20 +334,53 @@ function degrees(value: number, positive: string, negative: string) {
   return `${whole}°${minutes.padStart(6, '0')}′ ${value < 0 ? negative : positive}`
 }
 
-/** A value as people read it: in the units they prefer, a position in degrees and minutes. */
-export function formatValue(value: unknown, meta?: Meta): string {
+/** Part of a value as people read it. One about an angle from the bow has the side it is on, or null when it is on neither. */
+export interface ValuePart {
+  name?: string
+  text: string
+  side?: Side | null
+}
+
+/** A value in words: in the units people prefer, a position in degrees and minutes, an angle from the bow with its side. */
+export const formatValue = (value: unknown, meta: Meta | undefined, path: string): string =>
+  valueParts(value, meta, path)
+    .map(({ name, text, side }) => [name, text, side].filter(Boolean).join(' '))
+    .join(', ')
+
+/** A value for showing, in as many parts as it has. */
+export function valueParts(value: unknown, meta: Meta | undefined, path: string): ValuePart[] {
+  if (typeof value === 'number' && hasSides(withDefaults(path, meta))) {
+    const { text, unit, side } = angleParts(value, meta?.displayUnits)
+    return [{ text: withUnit(text, unit), side: side ?? null }]
+  }
+  if (isObject(value) && !isPosition(value) && typeof value.message !== 'string') {
+    const entries = Object.entries(value).filter(([, v]) => v !== null && typeof v !== 'object')
+    if (entries.length && entries.length <= 3)
+      return entries.map(([key, part]) => {
+        const about = meta?.properties?.[key]
+        // The server has no unit preference for a part, and nobody reads radians.
+        if (typeof part !== 'number' || about?.units !== 'rad') return { name: pathName(key), text: String(part) }
+        const [read] = valueParts(part, { ...about, displayUnits: DEGREES }, `${path}.${key}`)
+        return { ...read!, name: pathName(key), text: read!.text === '-0°' ? '0°' : read!.text }
+      })
+  }
+  return [{ text: plainText(value, meta) }]
+}
+
+const isPosition = (value: Record<string, unknown>): value is { latitude: number; longitude: number } =>
+  typeof value.latitude === 'number' &&
+  typeof value.longitude === 'number' &&
+  Math.abs(value.latitude) <= 90 &&
+  Math.abs(value.longitude) <= 180
+
+function plainText(value: unknown, meta: Meta | undefined): string {
   if (value === null || value === undefined) return '—'
   if (typeof value === 'number') return formatNumber(value, meta?.displayUnits, meta?.units)
   if (typeof value === 'boolean') return value ? 'Yes' : 'No'
   if (typeof value === 'string') return value
   if (isObject(value)) {
-    const { latitude, longitude } = value
-    if (typeof latitude === 'number' && typeof longitude === 'number')
-      if (Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180)
-        return `${degrees(latitude, 'N', 'S')}  ${degrees(longitude, 'E', 'W')}`
+    if (isPosition(value)) return `${degrees(value.latitude, 'N', 'S')}  ${degrees(value.longitude, 'E', 'W')}`
     if (typeof value.message === 'string') return value.message
-    const entries = Object.entries(value).filter(([, v]) => v !== null && typeof v !== 'object')
-    if (entries.length && entries.length <= 3) return entries.map(([k, v]) => `${pathName(k)} ${String(v)}`).join(', ')
   }
   return JSON.stringify(value)
 }

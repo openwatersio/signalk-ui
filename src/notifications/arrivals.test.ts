@@ -51,6 +51,12 @@ describe('what counts as new', () => {
     expect(run({ boat: [] }, lists, { lists, isInView: true }, { lists })).toEqual([])
   })
 
+  it('leaves out one that the open page shows, there and afterwards', () => {
+    const shown = { updates: [warn('u', { isInView: true })] }
+    expect(run({ updates: [] }, shown, { updates: [warn('u')] })).toEqual([])
+    expect(run({ updates: [] }, { updates: [warn('u')] }, shown, { updates: [warn('u')] })).toEqual([])
+  })
+
   it('keeps a list that can’t be read for now as it was', () => {
     expect(run({ updates: [warn('u')] }, { updates: undefined }, { updates: [warn('u')] })).toEqual([])
   })

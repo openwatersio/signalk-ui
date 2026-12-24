@@ -2,6 +2,7 @@ import { toast } from 'sonner'
 import { ButtonLink } from '@/components/ButtonLink'
 import { Card, Row } from '@/components/Card'
 import { Loading, Message } from '@/components/Message'
+import { Lead } from '@/components/Lead'
 import { Page } from '@/components/Page'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useCanChooseHistory, useHistoryProviders } from '@/addons/useHistoryProviders'
@@ -13,7 +14,7 @@ export function HistoryPage() {
   const canChoose = useCanChooseHistory()
   return (
     <Page title="History" back="/settings">
-      <p className="max-w-prose px-1 pb-5 text-muted-foreground">Which add-on to use for trends and past trips.</p>
+      <Lead>Which add-on to use for trends and past trips.</Lead>
       {!canChoose ? (
         <Message title="Needs a newer Signal K">Update Signal K to choose which add-on to use.</Message>
       ) : !isKnown ? (
@@ -49,7 +50,6 @@ export function HistoryPage() {
                   onValueChange={(id) =>
                     id &&
                     choose.mutate(id, {
-                      onSuccess: () => toast.success('Saved'),
                       onError: (error) => toast.error('Couldn’t save', { description: error.message })
                     })
                   }

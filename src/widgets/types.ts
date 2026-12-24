@@ -15,6 +15,8 @@ export interface SlotDef {
   suggest?: string | string[]
   /** Whether the widget draws the value against a range, and so needs one. */
   scaled?: boolean
+  /** Whether it draws the value on a dial, where an angle's zero can be at the top or the bottom. */
+  dial?: boolean
   /** The slot's path below the widget's device, such as `capacity.stateOfCharge`. Someone picks the device and the slots follow. */
   under?: string
 }

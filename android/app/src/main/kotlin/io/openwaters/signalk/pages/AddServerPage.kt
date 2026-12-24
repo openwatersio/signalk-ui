@@ -1,6 +1,7 @@
 package io.openwaters.signalk.pages
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -41,9 +43,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import io.openwaters.signalk.FORM_WIDTH
 import io.openwaters.signalk.Heading
 import io.openwaters.signalk.ListPage
 import io.openwaters.signalk.NearbyBoat
+import io.openwaters.signalk.NotAllowed
 import io.openwaters.signalk.R
 import io.openwaters.signalk.Row
 import io.openwaters.signalk.core.Address
@@ -95,18 +99,22 @@ fun AddServerPage(servers: Servers, onBack: (() -> Unit)?, onAdded: () -> Unit) 
             Address.Insecure -> error = "Use https for an address on the internet, so nobody on the way can read your sign-in."
             is Address.Candidates -> {
                 val connect = { connect(address.urls, name = null, tried = text.trim()) }
-                if (address.urls.any(Address::isNearby)) network.ask(connect) else connect()
+                if (address.urls.any(Address::isNearby)) network.ask({ error = NOT_ALLOWED }, connect) else connect()
             }
         }
     }
 
+    // Allowed after all, in Android's settings.
+    if (network.isGranted && error == NOT_ALLOWED) error = null
+
     ListPage("Add a server", onBack) {
         if (network.isGranted) nearby { boat -> connect(boat.urls, boat.name, tried = boat.name) }
         else single("Nearby", footer = "Android asks before an app may reach other devices on your network.") {
-            Row("Look for boats on this network", onClick = { network.ask {} }, icon = R.drawable.ic_sensors)
+            Row("Look for boats on this network", onClick = { network.ask({}) {} }, icon = R.drawable.ic_sensors)
         }
+        if (network.isRefused) single { NotAllowed(NOT_ALLOWED, appSettings(LocalContext.current)) }
         item {
-            Column(Modifier.padding(top = 24.dp)) {
+            Column(Modifier.padding(top = 24.dp).widthIn(max = FORM_WIDTH)) {
                 OutlinedTextField(
                     text, { text = it; error = null }, Modifier.fillMaxWidth(), label = { Text("Address") }, placeholder = { Text("signalk.local") },
                     supportingText = { Text(error ?: "The address you use in a browser works here.") }, isError = error != null, singleLine = true,
@@ -157,16 +165,22 @@ private fun LazyListScope.nearby(onBoat: (NearbyBoat) -> Unit) = item {
     }
 }
 
+private const val NOT_ALLOWED = "Signal K isn’t allowed to look for boats on your network."
+
+private fun appSettings(context: Context) = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri())
+
 /** Whether this app may reach other devices on the network, which Android 17 and later ask about. */
-private class NetworkPermission(val isGranted: Boolean, val ask: (andThen: () -> Unit) -> Unit)
+private class NetworkPermission(val isGranted: Boolean, val isRefused: Boolean, val ask: (orElse: () -> Unit, andThen: () -> Unit) -> Unit)
 
 @Composable
 private fun rememberNetworkPermission(): NetworkPermission {
-    if (Build.VERSION.SDK_INT < 37) return remember { NetworkPermission(true) { it() } }
+    if (Build.VERSION.SDK_INT < 37) return remember { NetworkPermission(isGranted = true, isRefused = false) { _, andThen -> andThen() } }
     val activity = LocalActivity.current!!
     fun check() = ContextCompat.checkSelfPermission(activity, Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
     var isGranted by remember { mutableStateOf(check()) }
+    var isRefused by rememberSaveable { mutableStateOf(false) }
     var next by remember { mutableStateOf({}) }
+    var instead by remember { mutableStateOf({}) }
     // It can be changed in the system's settings while the app waits.
     LifecycleResumeEffect(Unit) {
         isGranted = check()
@@ -174,15 +188,13 @@ private fun rememberNetworkPermission(): NetworkPermission {
     }
     val launcher = rememberLauncherForActivityResult(RequestPermission()) { isAllowed ->
         isGranted = isAllowed
-        if (isAllowed) next()
-        // Android no longer shows the question after it was turned down twice, so the setting is the only way left.
-        else if (!activity.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_LOCAL_NETWORK)) activity.startActivity(
-            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${activity.packageName}".toUri()),
-        )
+        isRefused = !isAllowed
+        if (isAllowed) next() else instead()
     }
-    return NetworkPermission(isGranted) { andThen ->
+    return NetworkPermission(isGranted, isRefused && !isGranted) { orElse, andThen ->
         if (check()) andThen() else {
             next = andThen
+            instead = orElse
             launcher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
         }
     }

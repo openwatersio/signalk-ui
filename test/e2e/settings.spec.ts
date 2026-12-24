@@ -1,5 +1,8 @@
-import { expect, test } from '../fixtures'
+import { expect, test, type Page } from '../fixtures'
 import { SERVER_URL } from '../ports'
+
+/** Says on every page that something waits for a restart. */
+const restartBar = (page: Page) => page.getByRole('status').filter({ hasText: /^Restart Signal K to finish/ })
 
 test('saves the boat, and keeps what was left empty empty', async ({ page }) => {
   await page.goto('#/settings')
@@ -193,14 +196,19 @@ test('saves network settings, which then wait for a restart', async ({ page }) =
   await page.getByRole('link', { name: /^Network/ }).click()
   await page.getByRole('switch', { name: 'Compress live data' }).click()
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Saved. Restart Signal K to use them.')).toBeVisible()
+  await expect(restartBar(page)).toBeVisible()
   await expect(page.getByText('Not saved yet')).toHaveCount(0)
   const read = async (): Promise<unknown> => (await page.request.get('/skServer/settings')).json()
   // Nothing on another page changes.
   expect(await read()).toEqual({ ...before, options: { ...before.options, wsCompression: true } })
-  await page.getByRole('link', { name: /^Notifications, \d+ waiting/ }).click()
-  await expect(page.getByText('Network settings')).toBeVisible()
-  await page.goBack()
+  // Every page says so until then, also after a reload.
+  await page.goto('#/data')
+  await page.reload()
+  await expect(restartBar(page)).toContainText('Network settings')
+  await restartBar(page).getByRole('button', { name: 'Restart' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click()
+  await expect(restartBar(page)).toBeVisible()
+  await page.goto('#/settings/network')
   await page.getByRole('switch', { name: 'Compress live data' }).click()
   await page.getByRole('button', { name: 'Save' }).click()
   await expect.poll(read).toEqual(before)
@@ -246,7 +254,7 @@ test('asks before turning off a feature this UI needs', async ({ page }) => {
   // One it doesn't need saves without asking.
   await page.getByRole('switch', { name: 'Playground' }).click()
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Saved. Restart Signal K to use them.')).toBeVisible()
+  await expect(restartBar(page)).toBeVisible()
   expect(sent).toEqual([{ options: {}, interfaces: expect.objectContaining({ playground: false, plugins: true }) }])
 
   await page.getByRole('switch', { name: 'Web apps' }).click()
@@ -269,7 +277,7 @@ test('sets how data logs are kept', async ({ page }) => {
   await expect(page.getByLabel('Files to keep')).toHaveValue('24')
   await page.getByLabel('Files to keep').fill('12')
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Saved. Restart Signal K to use them.')).toBeVisible()
+  await expect(restartBar(page)).toBeVisible()
   const settings = await (await page.request.get('/skServer/settings')).json()
   expect(settings).toMatchObject({ keepMostRecentLogsOnly: true, logCountToKeep: 12 })
 })
@@ -281,11 +289,49 @@ test('stops logging each request, from the server log', async ({ page }) => {
     (await (await page.request.get('/skServer/settings')).json()).options.accessLogging as boolean
   await expect(logging).toBeChecked()
   await logging.click()
-  await expect(page.getByText('Saved. Restart Signal K to use it.')).toBeVisible()
+  await expect(restartBar(page)).toBeVisible()
   await expect(logging).not.toBeChecked()
   expect(await read()).toBe(false)
   await logging.click()
   await expect.poll(read).toBe(true)
+})
+
+test('says that a restart is needed when someone leaves before the save has answered', async ({ page }) => {
+  let answer = () => {}
+  const isLeft = new Promise<void>((resolve) => (answer = resolve))
+  await page.route('**/skServer/settings', async (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback()
+    await isLeft
+    return route.fulfill({ json: 'Settings changed' })
+  })
+  await page.goto('#/settings/network')
+  await page.getByRole('switch', { name: 'Compress live data' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('link', { name: 'Data', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Data', level: 1 })).toBeVisible()
+  await expect(restartBar(page)).toHaveCount(0)
+  answer()
+  await expect(restartBar(page)).toContainText('Network settings')
+})
+
+test('says that other sites wait for a restart, and other security settings don’t', async ({ page }) => {
+  let saved = {}
+  await page.route('**/skServer/security/config', async (route) => {
+    if (route.request().method() !== 'PUT')
+      return route.fulfill({ json: { ...(await (await route.fetch()).json()), ...saved } })
+    saved = route.request().postDataJSON()
+    return route.fulfill({ json: 'saved' })
+  })
+  await page.goto('#/settings/security')
+  await page.getByRole('switch', { name: 'Allow people to request accounts' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
+  await expect(restartBar(page)).toHaveCount(0)
+
+  await page.getByLabel('Allowed websites').fill('https://example.com')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(restartBar(page)).toContainText('Security')
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('lets only apps set the course, right away', async ({ page }) => {
@@ -393,6 +439,13 @@ test('backs up and restores', async ({ page }) => {
   }
   await page.getByRole('button', { name: 'Restore' }).click()
   await expect(page.getByText('Restored. Restart Signal K to use it.')).toBeVisible()
+  await expect(restartBar(page)).toContainText('Restored backup')
+  // The server tells every page about the restore until it restarts, and later tests use the same one.
+  await restartBar(page).getByRole('button', { name: 'Restart' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Restart' }).click()
+  await expect(page.getByText('Restarting Signal K…')).toBeVisible()
+  await expect(page.getByText('Restarting Signal K…')).toBeHidden({ timeout: 60_000 })
+  await expect(restartBar(page)).toHaveCount(0)
 })
 
 test('puts sources in order', async ({ page }) => {
@@ -436,7 +489,7 @@ test('saves data timeouts', async ({ page }) => {
   await page.getByLabel('Timeout (seconds)').fill('45')
   await page.getByLabel('Timeout (minutes)').fill('90')
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Saved. Restart Signal K to use them.')).toBeVisible()
+  await expect(restartBar(page)).toBeVisible()
   const settings = await (await page.request.get('/skServer/settings')).json()
   expect(settings.pruneContextsMinutes).toBe(90)
   expect(settings.staleness).toMatchObject({ enforceDataTimeouts: true, defaultTimeout: 45 })
@@ -492,9 +545,12 @@ test('chooses which add-on answers for history, and says when the chosen one is 
     await route.fulfill({ json: { state: 'COMPLETED' } })
   })
   let configuredId = 'udp-nmea-sender'
+  let choose = () => {}
   await page.routeWebSocket('**/signalk/v1/stream**', (socket) => {
-    const data = { ids: ['one', 'two'], defaultId: 'two', configuredId, configuredAvailable: false }
-    socket.send(JSON.stringify({ type: 'HISTORYPROVIDERS', data }))
+    const says = (data: object) => socket.send(JSON.stringify({ type: 'HISTORYPROVIDERS', data }))
+    const ids = ['one', 'two']
+    says({ ids, defaultId: 'two', configuredId, configuredAvailable: false })
+    choose = () => says({ ids, defaultId: 'one', configuredId: 'one', configuredAvailable: true })
   })
   await page.goto('#/settings')
   await page.getByRole('link', { name: /^History/ }).click()
@@ -510,8 +566,12 @@ test('chooses which add-on answers for history, and says when the chosen one is 
 
   await page.getByRole('combobox', { name: 'History provider' }).click()
   await page.getByRole('option').first().click()
-  await expect(page.getByText('Saved')).toBeVisible()
-  expect(chosen).toEqual(['one'])
+  await expect.poll(() => chosen).toEqual(['one'])
+  choose()
+  await expect(page.getByRole('combobox', { name: 'History provider' })).toContainText('one')
+  // The menu shows the choice, so nothing else says so.
+  await page.waitForTimeout(500)
+  await expect(page.locator('[data-message]')).toHaveCount(0)
 })
 
 test('leaves History out on a Signal K too old to say what keeps it', async ({ page }) => {

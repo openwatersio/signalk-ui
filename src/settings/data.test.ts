@@ -53,19 +53,19 @@ describe('prioritiesToServer', () => {
 
 describe('describeDefaultTimeout', () => {
   it.each([
-    [{ enforceDataTimeouts: true }, 'Signal K’s default'],
-    [{ enforceDataTimeouts: true, defaultTimeout: 60 }, 'Times out after 60 s (default)'],
-    [{ enforceDataTimeouts: true, defaultTimeout: 5 }, 'Times out after 5 s (default)'],
-    [{ enforceDataTimeouts: true, defaultTimeout: 0 }, 'Never times out (default)'],
-    [{ enforceDataTimeouts: true, useDefaultTimeouts: false }, 'Never times out (default)'],
-    [{ enforceDataTimeouts: false, defaultTimeout: 60 }, 'Never times out (default)'],
-    [undefined, 'Never times out (default)']
+    [{ enforceDataTimeouts: true }, 'Default'],
+    [{ enforceDataTimeouts: true, defaultTimeout: 60 }, 'Default (times out after 60 s)'],
+    [{ enforceDataTimeouts: true, defaultTimeout: 5 }, 'Default (times out after 5 s)'],
+    [{ enforceDataTimeouts: true, defaultTimeout: 0 }, 'Default (never times out)'],
+    [{ enforceDataTimeouts: true, useDefaultTimeouts: false }, 'Default (never times out)'],
+    [{ enforceDataTimeouts: false, defaultTimeout: 60 }, 'Default (never times out)'],
+    [undefined, 'Default (never times out)']
   ])('says what %j does', (staleness, says) => {
     expect(describeDefaultTimeout({ options: {}, staleness })).toBe(says)
   })
 
   it('promises nothing before the settings load', () => {
-    expect(describeDefaultTimeout(undefined)).toBe('Signal K’s default')
+    expect(describeDefaultTimeout(undefined)).toBe('Default')
   })
 })
 

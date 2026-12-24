@@ -35,6 +35,8 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 - **Names come from rules, not lists.** A name or abbreviation for every value is made by a rule that also covers values nobody has seen yet. A list is kept only for what a rule can't produce, such as the abbreviations sailors already know.
 - **Short forms are used where the full one doesn't fit, and nowhere else.** An abbreviation saves room. Where there is room, the whole word is clearer.
 - **A description says what the reader is choosing or what will happen, and says it first.** "Which source to prefer when several report the same data", not how Signal K goes through a list. How it works inside is left out, unless someone needs it to act.
+- **A direction is shown by pointing.** A wind or rudder angle has a chevron on the side it is on, where the data has a minus sign for port. A screen reader says the side. A sign people do say stays, as in a temperature below zero, and what someone types keeps the form it is stored in.
+- **An angle is drawn at its own size.** A rudder that turns 35° either way is an arc of 70°, not a full dial, and its zero is where it is on the boat.
 - **Text never repeats what is next to it.** A line under a title, label or button adds something, or isn't there.
 - **Places are named from where the reader is.** "This" and "here" mean the phone or tablet they hold. The server's machine is "the computer Signal K runs on".
 - **Text does not break at random.** A label stays on one line, or breaks where a reader would pause. Where it can't fit, it gets a shorter form before it is cut off.
@@ -67,6 +69,8 @@ Check every button, menu item, field and page name against these.
 
 ## Moving around
 
+- **Seldom used actions are in the More menu.** The page bar has room only for what people do on most visits. An action earns a button there by how often it's used, not by how much it does. It goes in the menu even when nothing else is there. The way out of an unusual state is the exception: while something is paused, unsaved or filtered, the control that ends it is in plain view, as an ordinary button in the bar.
+- **What someone just did isn't announced to them.** They know they paused, filtered or sorted. The page shows it through the control that undoes it, without a banner, a stronger color or anything else on the page moving. The loudest thing on a page is what needs someone, never a state they chose.
 - **A page has something to do on it.** A screen that only repeats what the choice that led to it already shows isn't worth opening. What helps someone choose, such as a sample of each option, goes in the choice itself.
 - **What changes things for everyone is in Settings.** A personal page, such as Preferences, holds each person's own choices, with enough of each option shown to choose. Changing what everyone shares, such as the presets and the default, happens under Settings, and the personal page links admins there.
 - **A thing has one home.** Something that waits for an answer is in Notifications and answered there, and what it leaves behind is in Settings. A second page for the same thing is one more place to look.
@@ -77,8 +81,8 @@ Check every button, menu item, field and page name against these.
 - **A default is whole.** Something that has a name before anyone names it has its picture too. Things of a kind look alike whether or not someone has set them up, so the one nobody touched doesn't look unfinished beside the rest.
 - **A new screen starts with an example of what it can hold.** Where someone can add and arrange things, the screen nobody has touched already holds a few useful ones, made the same way as any they would add. They show what the screen is for and that it can be changed, and they are removed like anything else. Nothing fixed sits beside them doing the same job.
 - **What applies everywhere applies here.** A screen that is special in how it is filled still takes the ordinary actions. If Add works on one page it works on every page, and a control is not disabled to protect a rule the person never sees.
-- **One way in for one kind of job.** Everything of a kind is added from one place, with a choice inside it, not from a menu that leads to a different sheet for each. A button that would open a menu of one or two items does the thing itself.
-- **A control sits beside what it acts on.** What names and moves a page is the tab or dots that stand for it, what removes it is in the page's bar, and what changes found widgets is under them. A menu that gathers a page's actions in one corner is the last resort.
+- **One way in for one kind of job.** Everything of a kind is added from one place, with a choice inside it, not from a menu that leads to a different sheet for each. An Add button that would open a menu of one or two items does the thing itself.
+- **A control sits beside what it acts on.** What names and moves a page is the tab or dots that stand for it, what removes it is in the page's bar, and what changes found widgets is under them. A menu that gathers them in one corner is the last resort, except for what is seldom used.
 - **Every step has a way back.** A flow of several steps lets someone return to the step before without losing the rest, and close from any step.
 - **What a decision depends on is in view before the buttons.** The choices come first and the buttons that act on them come last, with nothing hidden behind a press.
 
@@ -89,6 +93,11 @@ Check every button, menu item, field and page name against these.
 - **A toast is never the only place.** Whatever it says about something that waits is also on a page, and touching the toast leads there. Closing it changes nothing.
 - **Several at once share a toast.** It shows the most urgent and how many more there are. There are two at most, one that stays and one that leaves, so toasts never cover the page.
 - **What is urgent is never covered.** An alarm sits over dialogs and over passing messages such as "Saved", and can be answered from there.
+
+## What the whole server waits for
+
+- **It has a bar on every page, with its button.** A restart isn't tied to one page or one thing, and the same press deals with it from anywhere. The bar names what is waiting, stays until it's done, and is only for those who can do it. It can't be closed, so it is slim enough to leave until there's a good time.
+- **It's offered once.** What has the bar gets no toast, no row in Notifications and no button of its own on a page, though a page may still say that what it shows waits for it. A toast has a button only when it answers the one thing the toast is about.
 
 ## Surfaces
 

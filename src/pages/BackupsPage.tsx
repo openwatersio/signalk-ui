@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Download, Upload } from 'lucide-react'
 import { toast } from 'sonner'
-import { needsRestartFor, RestartButton } from '@/app/Restart'
 import { ButtonLink } from '@/components/ButtonLink'
 import { Card, Row } from '@/components/Card'
 import { Spinner } from '@/components/Message'
+import { ActionText } from '@/components/ActionText'
 import { Page, Section } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -64,15 +64,12 @@ function Restore() {
   const [chosen, setChosen] = useState<string[]>([])
   const contents = check.data
   const isDone = restore.isSuccess && status?.state === 'Complete'
-  useEffect(() => {
-    if (isDone) needsRestartFor('Restored backup')
-  }, [isDone])
   const isWorking =
     restore.isPending || (restore.isSuccess && status?.state !== 'Complete' && status?.state !== 'error')
 
   return (
     <Section title="Restore" description="Replaces what’s there now with what’s in a backup.">
-      <Card className="p-4">
+      <Card className={isDone || contents ? 'p-4' : undefined}>
         <input
           ref={input}
           type="file"
@@ -91,10 +88,7 @@ function Restore() {
           }}
         />
         {isDone ? (
-          <div className="flex items-center gap-4">
-            <p className="flex-1">Restored. Restart Signal K to use it.</p>
-            <RestartButton />
-          </div>
+          <p>Restored. Restart Signal K to use it.</p>
         ) : contents ? (
           <>
             <p className="mb-2 text-sm text-muted-foreground">Choose what to restore:</p>
@@ -141,14 +135,15 @@ function Restore() {
             </div>
           </>
         ) : (
-          <div className="flex flex-col gap-3 @xl:flex-row @xl:items-center @xl:gap-4">
-            <p className="flex-1 text-sm text-muted-foreground">
-              A backup’s name starts with “signalk-” and ends with “.backup”.
-            </p>
-            <Button variant="secondary" disabled={check.isPending} onClick={() => input.current?.click()}>
-              {check.isPending ? <Spinner className="text-current" /> : <Upload />} Choose a backup
-            </Button>
-          </div>
+          <ActionText
+            action={
+              <Button variant="secondary" disabled={check.isPending} onClick={() => input.current?.click()}>
+                {check.isPending ? <Spinner className="text-current" /> : <Upload />} Choose a backup
+              </Button>
+            }
+          >
+            A backup’s name starts with “signalk-” and ends with “.backup”.
+          </ActionText>
         )}
       </Card>
     </Section>

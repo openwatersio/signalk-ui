@@ -1,0 +1,97 @@
+# The iOS app's tests, on GitHub's Macs or on one of ours. See docs/native/ci-mac.md.
+name: iOS app
+
+on:
+  workflow_call:
+    inputs:
+      runner:
+        description: The label of the Mac to run on
+        type: string
+        required: true
+      ours:
+        description: Whether it is one of our Macs
+        type: boolean
+        default: false
+    outputs:
+      result:
+        description: success or failure, or nothing if the Mac went away before the tests finished
+        value: ${{ jobs.test.outputs.result }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test
+    # Our Macs take jobs from this file on main only. A pull request from a fork can call that copy of it too, so what
+    # may run on them is decided here, where a fork can't change it.
+    if: >-
+      !inputs.ours && inputs.runner == 'xcode-27'
+      || inputs.ours && github.repository == 'openwatersio/signalk-ui' && github.ref == 'refs/heads/main'
+      && contains(fromJSON('["push", "schedule", "workflow_dispatch"]'), github.event_name)
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 60
+    # When one of ours goes away, GitHub's take over. The caller fails on a result of failure.
+    continue-on-error: ${{ inputs.ours }}
+    outputs:
+      result: ${{ steps.result.outputs.result }}
+    env:
+      SIGNALK_TEST_SERVERS: http://localhost:3710,http://localhost:3720
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: mise.toml
+
+      - name: Start two Signal K servers
+        run: |
+          for boat in 3710:Aurora 3720:Wren; do
+            port=${boat%:*}
+            PORT=$port SIGNALK_DEV_NAME=${boat#*:} SIGNALK_DEV_DIR="$RUNNER_TEMP/$port" node scripts/server.mjs > "$RUNNER_TEMP/$port.log" 2>&1 &
+            # Ready once security is on, which takes a restart.
+            for _ in $(seq 1 90); do
+              if curl -fs --max-time 5 "http://localhost:$port/skServer/loginStatus" | grep -q '"authenticationRequired":true'; then continue 2; fi
+              sleep 2
+            done
+            cat "$RUNNER_TEMP/$port.log"
+            exit 1
+          done
+
+      # Tests that find no servers are skipped, which would pass without testing anything.
+      - shell: bash
+        run: swift test --package-path ios/Core 2>&1 | tee "$RUNNER_TEMP/core.log" && grep -q 'Suite SessionTests passed' "$RUNNER_TEMP/core.log"
+
+      - run: >-
+          xcodebuild test -project ios/SignalK.xcodeproj -scheme SignalK
+          -destination 'platform=iOS Simulator,name=iPhone 18 Pro'
+          -resultBundlePath "$RUNNER_TEMP/SignalK.xcresult"
+        env:
+          TEST_RUNNER_SIGNALK_TEST_SERVERS: ${{ env.SIGNALK_TEST_SERVERS }}
+          # GitHub's Macs are several times slower than one on a desk.
+          TEST_RUNNER_SIGNALK_TEST_PATIENCE: 4
+
+      - run: >-
+          xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/SignalK.xcresult"
+          | jq -e '.passedTests > 0 and .skippedTests == 0'
+
+      - if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ios-test-results
+          path: ${{ runner.temp }}/*.xcresult
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # What the nightly uploads, without the signature.
+      - run: >-
+          xcodebuild archive -project ios/SignalK.xcodeproj -scheme SignalK -destination 'generic/platform=iOS'
+          -archivePath "$RUNNER_TEMP/SignalK.xcarchive" CODE_SIGNING_ALLOWED=NO -quiet
+
+      - id: result
+        if: ${{ !cancelled() }}
+        run: echo "result=$RESULT" >> "$GITHUB_OUTPUT"
+        env:
+          RESULT: ${{ job.status }}

@@ -3,7 +3,8 @@
  * here. After changing a token, run npm run tokens.
  * Components use the names (bg-card, text-muted-foreground, rounded-card…), never a raw color.
  */
-@import 'tailwindcss';
+/* Only the UI's own files name classes. Without this, words in the docs and the native apps add rules to it. */
+@import 'tailwindcss' source('..');
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 @import '@fontsource-variable/geist';
@@ -170,7 +171,7 @@ html[data-photo]
   backdrop-filter: blur(24px) saturate(1.6);
 }
 /* These open over other words: a list of choices over a sheet that is already glass, and a toast over anything. */
-html[data-photo] :is([data-slot='select-content'], [data-toast]) {
+html[data-photo] :is([data-slot='select-content'], [data-toast], [data-message]) {
   background: rgb(16 24 34 / 0.96);
 }
 /* The glass already sets the menu apart from the photo, and a line along its edge reads as a scratch. */
@@ -217,9 +218,7 @@ html {
 }
 body {
   -webkit-font-smoothing: antialiased;
-}
-/* A sentence doesn't end with one word on a line of its own. */
-p {
+  /* A sentence doesn't end with one word on a line of its own, whatever kind of element it is in. */
   text-wrap: pretty;
 }
 

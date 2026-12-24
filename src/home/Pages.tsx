@@ -27,6 +27,7 @@ import {
   Wrench,
   type LucideIcon
 } from 'lucide-react'
+import { createWheelSteps } from '@/lib/wheel'
 import { Sheet } from '@/components/Sheet'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -348,10 +349,6 @@ const SWIPE_PX = 56
 const SIDEWAYS = 1.8
 // A swipe from the very edge of a phone belongs to the browser, which goes back and forward with it.
 const EDGE_PX = 24
-// How far two fingers travel across a trackpad before the page turns, and how long the scroll must be still before
-// the next one counts. A trackpad keeps scrolling after the fingers lift, and that coasting is still the same turn.
-const SCROLL_PX = 48
-const SCROLL_REST_MS = 140
 
 /** Whether something between `from` and `box` scrolls sideways itself, and so is what a sideways scroll is for. */
 function scrollsAcross(from: EventTarget | null, box: HTMLElement) {
@@ -401,25 +398,15 @@ export function useSwipe(
       latest.current.turn(across < 0 ? 1 : -1)
     }
     const onCancel = () => (start = undefined)
-    let across = 0
-    let isTurned = false
-    let rest: ReturnType<typeof setTimeout> | undefined
+    const wheel = createWheelSteps()
     const onWheel = (event: WheelEvent) => {
       // With the control key it is a pinch, which zooms.
       if (event.ctrlKey || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return
       if (latest.current.isAlone || scrollsAcross(event.target, element)) return
       // Kept from the browser, which goes back and forward in history with it.
       event.preventDefault()
-      clearTimeout(rest)
-      rest = setTimeout(() => {
-        across = 0
-        isTurned = false
-      }, SCROLL_REST_MS)
-      if (isTurned) return
-      across += event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? event.deltaX : event.deltaX * SCROLL_PX
-      if (Math.abs(across) < SCROLL_PX) return
-      isTurned = true
-      latest.current.turn(across > 0 ? 1 : -1)
+      const by = wheel.step(event.deltaX, event.deltaMode)
+      if (by) latest.current.turn(by)
     }
     // Not passive, so the scroll can be kept from the browser.
     element.addEventListener('wheel', onWheel, { passive: false })
@@ -431,7 +418,7 @@ export function useSwipe(
       element.removeEventListener('touchend', onEnd)
       element.removeEventListener('touchcancel', onCancel)
       element.removeEventListener('wheel', onWheel)
-      clearTimeout(rest)
+      wheel.stop()
     }
   }, [box])
 }

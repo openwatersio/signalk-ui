@@ -99,7 +99,7 @@ private struct ValueRow: View {
                 Text(item.text).monospacedDigit().lineLimit(3)
             } label: {
                 Text(item.leafName)
-                if item.reading.isTimedOut { Text("Timed out").foregroundStyle(.red) }
+                if item.reading.isTimedOut { Text("Timed out").foregroundStyle(.wrong) }
             }
         }
         .contextMenu { CopyButton(item: item) }
@@ -162,7 +162,7 @@ private struct ValueView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(item.text).font(.largeTitle.weight(.semibold)).monospacedDigit().textSelection(.enabled)
                     if item.reading.isTimedOut {
-                        Text(timedOut(item.reading, now)).foregroundStyle(.red)
+                        Text(timedOut(item.reading, now)).foregroundStyle(.wrong)
                     }
                     if let description = item.meta?.description { Text(description).foregroundStyle(.secondary) }
                 }
@@ -178,7 +178,7 @@ private struct ValueView: View {
                         } label: {
                             Text(source)
                             if reading.isTimedOut {
-                                Text(timedOut(reading, now)).foregroundStyle(.red)
+                                Text(timedOut(reading, now)).foregroundStyle(.wrong)
                             } else {
                                 Text((source == item.source && sources.count > 1 ? "In use · " : "") + (ago(reading, now) ?? "a while ago"))
                             }

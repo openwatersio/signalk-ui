@@ -93,7 +93,7 @@ export const TYPES: WidgetType[] = [
     category: 'Basics',
     sizes: ['2x2', '1x1'],
     defaultSize: '2x2',
-    slots: { value: { title: 'Value', kind: 'number', required: true, scaled: true } },
+    slots: { value: { title: 'Value', kind: 'number', required: true, scaled: true, dial: true } },
     body: { is: 'gauge', value: 'value' },
     options,
     preview: {

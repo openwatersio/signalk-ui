@@ -127,3 +127,54 @@ test('imports a preset, and replaces it with a file of the same name', async ({ 
   await expect(page.getByRole('link', { name: /^Replaced/ })).toBeVisible()
   await expect(page.getByRole('link', { name: /^Nautical \(Metric\) 2/ })).toHaveCount(0)
 })
+
+test('keeps saying on the page that others may still see the old units', async ({ page }) => {
+  const warning = 'Pages already open may show the old units until they reload.'
+  const builtIn = await (await page.request.get('/signalk/v1/unitpreferences/presets/nautical-metric')).json()
+  const add = (name: string) =>
+    page.getByLabel('Preset file').setInputFiles({
+      name: `${name}.json`,
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify({ ...builtIn, name }))
+    })
+  await page.route('**/unitpreferences/config', (route) =>
+    route.request().method() === 'PUT' ? route.fulfill({ status: 500, json: 'Broken' }) : route.fallback()
+  )
+  await page.goto('#/settings/units')
+  await expect(page.getByRole('button', { name: 'Choose file' })).toBeEnabled()
+  await add('First')
+  const said = page.locator('[data-message]')
+  await expect(said).toHaveCount(1)
+  await expect(said).toContainText('Imported First')
+  await expect(said).toContainText(warning)
+  await expect(said).toHaveCount(0)
+  await expect(page.getByRole('main').getByText(warning)).toBeVisible()
+
+  // Another change that reaches them ends it.
+  await page.unroute('**/unitpreferences/config')
+  await add('Again')
+  await expect(page.getByRole('main').getByText(warning)).toHaveCount(0)
+
+  // The default's own preset goes, and the setting that names it can't be changed.
+  await page.request.put('/signalk/v1/unitpreferences/config', { data: { activePreset: 'First' } })
+  await page.route('**/unitpreferences/config', (route) =>
+    route.request().method() === 'PUT' ? route.fulfill({ status: 500, json: 'Broken' }) : route.fallback()
+  )
+  await page.getByRole('link', { name: /^First/ }).click()
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: 'Delete preset' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
+  await expect(page.getByRole('main').getByText(/^Couldn’t change the default units/)).toBeVisible()
+
+  // Pages weren't told of that either, and it says both.
+  await expect(page.getByRole('main').getByText(warning)).toBeVisible()
+
+  // Another preset doesn't put the default right, and choosing one does.
+  await page.unroute('**/unitpreferences/config')
+  await add('Second')
+  await expect(page.getByRole('link', { name: /^Second/ })).toBeVisible()
+  await expect(page.getByRole('main').getByText(/^Couldn’t change the default units/)).toBeVisible()
+  await page.getByRole('combobox', { name: 'Default' }).click()
+  await page.getByRole('option', { name: /^Second/ }).click()
+  await expect(page.getByRole('main').getByText(/default units|old units/)).toHaveCount(0)
+})

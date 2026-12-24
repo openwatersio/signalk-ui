@@ -1,4 +1,3 @@
-import { RestartButton, useNeedsRestart } from '@/app/Restart'
 import { Loading, Message, Spinner } from '@/components/Message'
 import { Page, Section } from '@/components/Page'
 import { Button } from '@/components/ui/button'
@@ -9,7 +8,6 @@ import { useUpdates } from '@/addons/useUpdates'
 
 export function UpdatesPage() {
   const { available, all, isStarting, update, updateAll, catalog } = useUpdates()
-  const needsRestart = useNeedsRestart()
   return (
     <Page
       wide
@@ -17,13 +15,10 @@ export function UpdatesPage() {
       back="/addons"
       menu={<CheckForUpdates />}
       aside={
-        // What to do next, beside the title: start the updates, then restart for them.
-        available.length > 0 ? (
+        available.length > 0 && (
           <Button disabled={available.every(isStarting)} onClick={updateAll}>
             Update all
           </Button>
-        ) : (
-          needsRestart && <RestartButton label="Restart to finish" />
         )
       }
     >
@@ -45,7 +40,7 @@ export function UpdatesPage() {
           This needs the internet.
         </Message>
       ) : (
-        !needsRestart && <Message title="Everything is up to date" />
+        <Message title="Everything is up to date" />
       )}
     </Page>
   )

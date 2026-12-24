@@ -84,3 +84,23 @@ it('keeps a failed update dismissed while the store loads', async () => {
   await has(queries.store, { ...STORE, installing: [{ name: 'tides', version: '2.0.0', installFailed: true }] })
   expect(result.current.installs).toHaveLength(1)
 })
+
+it('says which pages already show a failed update', async () => {
+  const { has, result } = open()
+  await has(queries.webapps, [])
+  await has(queries.plugins, [{ ...PLUGIN, state: 'enabled' }])
+  const now = (state: object) =>
+    has(queries.store, { ...STORE, installing: [{ name: 'tides', version: '2.0.0', ...state }] })
+  await now({ installFailed: true })
+  expect(result.current.installs).toMatchObject([{ to: '/addons/tides', alsoOn: ['/addons/updates'] }])
+})
+
+it('doesn’t count on Updates to show an install that failed', async () => {
+  const { has, result } = open()
+  await has(queries.webapps, [])
+  await has(queries.plugins, [])
+  const now = (state: object) =>
+    has(queries.store, { ...STORE, installing: [{ name: 'tides', version: '2.0.0', ...state }] })
+  await now({ installFailed: true })
+  expect(result.current.installs).toMatchObject([{ alsoOn: [] }])
+})

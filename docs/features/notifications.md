@@ -4,13 +4,15 @@ The goal is **one place for everything on the boat that needs the crew's attenti
 
 This is new to the main UI rather than a page carried over from the stock admin UI. What comes next, such as sound and getting louder when nobody answers, is in the [spec](../specs/notifications.md).
 
+<img src="../screenshots/notifications.png" alt="Notifications in dark colors, with an alarm, a warning and an alert waiting" width="800">
+
 ## What shows up
 
 | | What | Who sees it |
 | --- | --- | --- |
 | **Boat** | Anything raised in Signal K's `notifications`: a value past its limit, a man overboard, or whatever an add-on or instrument reports | Everyone |
 | **Access requests** | A person requesting an account, or a device requesting access | Admins |
-| **Signal K** | An add-on that is failing or couldn't be installed, a restart that's needed, Signal K and add-on updates, and a history add-on that isn't running | Admins |
+| **Signal K** | An add-on that is failing or couldn't be installed, Signal K and add-on updates, and a history add-on that isn't running | Admins |
 
 Those nobody has acknowledged come first, then the most urgent, then the newest. Each level has its own shape as well as its own color, so they can be told apart at night.
 
@@ -22,6 +24,8 @@ An add-on doesn't need to know about this UI. It raises a notification in Signal
 - **The bell** in the main menu, on every page, leads to the list. It counts what is waiting and takes the color of the most urgent.
 - **In Data,** a value with a notification is marked, and so are the levels that lead to it. The notification is also a card on that value's page.
 - **Each row** leads to where it's dealt with: the value it's about, or the page for that update. An access request is answered in place.
+
+<img src="../screenshots/notifications-toast.png" alt="A toast over Home saying the anchor is dragging" width="800">
 
 ## Answering
 

@@ -20,12 +20,16 @@ The rest have a folder for each kind, so it's clear what is built, what is propo
 | [native](native) | The iOS and Android apps | The plan, and how the design becomes native |
 | [research](research) | What we found out before deciding | A snapshot from its date. It isn't a decision, and isn't kept up to date |
 
-What the UI does, with pictures, is in the [README](../README.md#features).
+What the UI is for is in the [README](../README.md). What each part of it does, with pictures, is under [Features](#features).
 
 ## Features
 
-- [Add-ons](features/add-ons.md): how people find one among hundreds
+- [Home](features/home.md): the boat's apps and widgets, on pages people arrange
+- [Add-ons](features/add-ons.md): one page for each, and how people find one among hundreds
+- [Colors](features/colors.md): how the UI chooses between light, dark and night
+- [Data](features/data.md): browsing what the boat reports, alarm limits, and pausing
 - [Notifications](features/notifications.md): one place for everything on the boat that needs the crew's attention
+- [Settings](features/settings.md): what is where, and finding a single setting
 
 ## Specs
 
@@ -42,6 +46,7 @@ What the UI does, with pictures, is in the [README](../README.md#features).
 - [Plan](native/PLAN.md): what gets built, in what order, and how the apps stay in step with the web. The first slice of both is built: servers, signing in, Home, Data and the first alerts
 - [Design system](native/design-system.md): how each part of the web UI's design becomes native on each platform
 - [Releasing to testers](native/releasing.md): the nightly builds on TestFlight and Google Play, and how to set them up
+- [Running the iOS tests on our own Mac](native/ci-mac.md): how a Mac of ours takes iOS jobs, and how to set it up, stop it and remove it
 - [Web patterns that don't suit native](native/web-patterns.md): what the web could change so that all three fit
 
 ## Research

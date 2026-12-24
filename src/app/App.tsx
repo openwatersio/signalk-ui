@@ -1,7 +1,6 @@
 import { useEffect } from 'react'
 import { QueryCache, QueryClientProvider, useQueryClient } from '@tanstack/react-query'
 import { createHashRouter, Navigate, Outlet, RouterProvider, useLocation } from 'react-router'
-import { Toaster } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Loading, Message } from '@/components/Message'
 import { AddPage, AllPage, CategoryPage } from '@/pages/AddPage'
@@ -41,6 +40,7 @@ import { createQueryClient, queries, useIsAdmin, useLogin, useSignOut } from '@/
 import { ErrorPage } from './ErrorPage'
 import { RestartProvider } from './Restart'
 import { Shell } from './Shell'
+import { PassingMessages } from './PassingMessages'
 import { SignIn } from './SignIn'
 
 const client = createQueryClient()
@@ -79,14 +79,8 @@ const router = createHashRouter([
           { path: ':id/log', element: <LogPage /> }
         ]
       },
-      {
-        path: 'data',
-        errorElement: <ErrorPage />,
-        children: [
-          { index: true, element: <DataPage /> },
-          { path: '*', element: <DataPage /> }
-        ]
-      },
+      // One route, so everything in Data is the same page and stays paused while someone moves around it.
+      { path: 'data/*', element: <DataPage />, errorElement: <ErrorPage /> },
       {
         path: 'settings',
         element: <AdminsOnly />,
@@ -128,16 +122,7 @@ export function App() {
   return (
     <QueryClientProvider client={client}>
       <Reachable />
-      <Toaster
-        position="top-center"
-        // Sonner's own distances from the top, below a status bar the page runs under and what has just arrived.
-        offset={{ top: 'calc(env(safe-area-inset-top) + 24px + var(--arrivals, 0px))' }}
-        mobileOffset={{ top: 'calc(env(safe-area-inset-top) + 16px + var(--arrivals, 0px))' }}
-        toastOptions={{
-          className:
-            '!rounded-card !border-border !bg-popover !text-popover-foreground !shadow-lg !text-base !font-sans'
-        }}
-      />
+      <PassingMessages />
     </QueryClientProvider>
   )
 }

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { needsRestartFor } from '@/app/Restart'
+import { needsRestartFor } from '@/app/waiting'
 import { Card, Row } from '@/components/Card'
 import { LogLines } from '@/components/LogLines'
 import { Loaded } from '@/components/Message'
@@ -48,15 +48,10 @@ export function ServerLogPage() {
           checked={settings?.options.accessLogging !== false}
           disabled={!settings || save.isPending}
           onChange={(accessLogging) =>
-            save.mutate(
-              { options: { accessLogging } },
-              {
-                onSuccess: () => {
-                  needsRestartFor('Server log')
-                  toast.success('Saved. Restart Signal K to use it.')
-                },
-                onError: (problem) => toast.error('Couldn’t change it', { description: problem.message })
-              }
+            // Awaited, because the callbacks of mutate are dropped when someone leaves the page before it has answered.
+            void save.mutateAsync({ options: { accessLogging } }).then(
+              () => needsRestartFor('Server log'),
+              (problem: Error) => toast.error('Couldn’t change it', { description: problem.message })
             )
           }
         />

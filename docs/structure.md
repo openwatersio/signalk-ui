@@ -58,6 +58,8 @@ A richer interface to the boat's data. Normal users can browse it when they're l
 
 **Search and the source filter** narrow the tree instead of opening a separate view. Search for depth and only the levels with something about depth are left. Pick a source and the tree shows only what it reports. The filter lists the connections first, with every other source (add-ons, apps and Signal K's own data) behind one row. A connection or add-on with several devices opens its own list, with All at the top. The chosen source shows as a chip in the search field.
 
+**Pause** is in the More menu of every Data page. It holds the values still until someone resumes or leaves Data, with Resume in the bar beside the menu. See [data.md](features/data.md#pausing).
+
 **Devices** live under Settings > Connections, each under the connection it comes through. A device's page says what it is and when it was last heard, links to its data, and is where an admin names it. The name shows wherever its data does.
 
 ## Search
@@ -102,7 +104,7 @@ Every page in the stock UI.
 | --- | --- |
 | Dashboard | Goes away. Connection status sits with connections, plugin status with add-ons, errors in Notifications, server numbers under Settings > Server |
 | Webapps | Merges with Home |
-| Data > Browser | Becomes **Data**, the home for data |
+| Data > Browser | Becomes **Data**, the home for data. Pause is in each page's More menu |
 | Data > Metadata | Folds into Data. Admins set metadata and alerts on the piece of data itself. Every alert is also listed under **Settings > Data > Alerts** |
 | Data > Connections | **Settings > Connections** |
 | Data > NMEA Discovery | **Settings > Connections**, with the devices behind each NMEA 2000 connection |
@@ -151,7 +153,7 @@ A check on the outline. Each should have one obvious answer.
 | Let a new tablet connect | Notifications |
 | See what needs updating | Notifications |
 | See why an alarm is sounding | Notifications |
-| Restart the server | Notifications, when a change needs it. Otherwise the account menu |
+| Restart the server | The bar at the top of every page, when a change needs it. Otherwise the account menu |
 
 ## Open questions
 
