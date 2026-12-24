@@ -58,27 +58,41 @@ private struct StatusAccessory: ViewModifier {
     func body(content: Content) -> some View {
         TimelineView(.periodic(from: .now, by: 1)) { timeline in
             let isLost = session.isLost(at: timeline.date)
-            let elsewhere = servers.alarmElsewhere
+            let elsewhere = servers.alarm(isMenuCovered: false)
             content.tabViewBottomAccessory(isEnabled: elsewhere != nil || isLost) {
-                if let elsewhere {
-                    AlarmLine(session: elsewhere.session, notification: elsewhere.notification)
-                } else if isLost {
-                    StatusLine(text: "Can’t reach Signal K. Trying again…", systemImage: "wifi.exclamationmark", color: .secondary)
+                Group {
+                    if let elsewhere {
+                        AlarmLine(alarm: elsewhere.first, more: elsewhere.more)
+                    } else if isLost {
+                        StatusLine(text: "Can’t reach Signal K. Trying again…", systemImage: "wifi.exclamationmark", color: .secondary)
+                    }
                 }
+                // The system keeps this as tall as it is, so larger text would be cut off.
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             }
         }
     }
 }
 
-/// An alarm in one line, with the boat it's on. Touching it goes there.
+/// The most urgent alarm in one line, with the boat it's on and how many more there are. Touching it goes there.
 struct AlarmLine: View {
-    let session: Session
-    let notification: BoatNotification
+    let alarm: Servers.Alarm
+    let more: Int
     @Environment(Servers.self) private var servers
 
     var body: some View {
-        Button { servers.open(session, at: .notifications) } label: {
-            StatusLine(text: "\(session.server.name): \(notification.title)", systemImage: notification.level.systemImage, color: .red)
+        let text = "\(alarm.session.server.name): \(alarm.notification.title)"
+        HStack(spacing: 0) {
+            Button { servers.open(alarm.session, at: .notifications) } label: {
+                StatusLine(text: text, more: more, systemImage: alarm.notification.level.systemImage, color: .red)
+            }
+            .accessibilityLabel(more > 0 ? "\(text), and \(more) more" : text)
+            .accessibilityShowsLargeContentViewer { Label(text, systemImage: alarm.notification.level.systemImage) }
+            // One at a time, so an alarm that hasn't been read isn't closed with the one that has.
+            Button { alarm.session.close(alarm.notification) } label: {
+                Image(systemName: "xmark").foregroundStyle(.secondary).frame(minWidth: 44, minHeight: 44).contentShape(.rect)
+            }
+            .accessibilityLabel("Close")
         }
         .buttonStyle(.plain)
     }
@@ -86,11 +100,19 @@ struct AlarmLine: View {
 
 private struct StatusLine: View {
     let text: String
+    var more = 0
     let systemImage: String
     let color: Color
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        Label { Text(text).lineLimit(2).minimumScaleFactor(0.8) } icon: { Image(systemName: systemImage).foregroundStyle(color) }
+        Label {
+            let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+            layout {
+                Text(text).lineLimit(2).minimumScaleFactor(0.8)
+                if more > 0 { Text("and \(more) more").foregroundStyle(.secondary).fixedSize() }
+            }
+        } icon: { Image(systemName: systemImage).foregroundStyle(color) }
             .font(.subheadline.weight(.medium))
             .padding(.horizontal)
             .frame(maxWidth: .infinity, alignment: .leading)

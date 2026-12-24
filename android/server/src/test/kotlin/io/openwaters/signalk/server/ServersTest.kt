@@ -419,6 +419,29 @@ class ServersTest {
         session.until { it.notifications.ordered.isEmpty() }
     }
 
+    @Test fun keepsOneClosedUntilItIsRaisedAgain() = runBlocking<Unit> {
+        val boat = boat(isLocked = false)
+        val session = add(boat.url)
+        val alarm = """{"state":"alarm","message":"Anchor dragging","method":["sound"]}"""
+        suspend fun hear(isClosed: Boolean) = session.until { state -> state.notifications.ordered.any { state.notifications.isClosed(it) == isClosed } }
+        suspend fun comeBack() {
+            val last = boat.socket!!
+            last.close(1000, null)
+            until { boat.socket !== last }
+        }
+        until { boat.socket != null }
+        boat.say("notifications.navigation.anchor", alarm)
+        session.close(hear(isClosed = false).notifications.ordered.first())
+        hear(isClosed = true)
+        comeBack()
+        boat.say("notifications.navigation.anchor", alarm)
+        delay(2500.milliseconds)
+        hear(isClosed = true)
+        comeBack()
+        boat.say("notifications.navigation.anchor", alarm, at = "2026-06-01T10:05:00Z")
+        hear(isClosed = false)
+    }
+
     @Test fun listsABoatOnce() = runBlocking<Unit> {
         val session = add(boat().url)
         val away = boat()

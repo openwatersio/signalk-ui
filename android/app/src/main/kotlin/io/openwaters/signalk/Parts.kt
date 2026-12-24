@@ -35,8 +35,6 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -80,7 +78,6 @@ private val covered @Composable get() = WindowInsets.systemBars.union(WindowInse
 fun Page(
     title: @Composable () -> Unit,
     onBack: (() -> Unit)? = null,
-    snackbar: SnackbarHostState? = null,
     floatingButton: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
@@ -97,7 +94,6 @@ fun Page(
             else if (isShort) TopAppBar(title, navigationIcon = back, actions = actions, windowInsets = beside, scrollBehavior = scroll)
             else LargeFlexibleTopAppBar(title, navigationIcon = back, actions = actions, windowInsets = beside, scrollBehavior = scroll)
         },
-        snackbarHost = { snackbar?.let { SnackbarHost(it) } },
         floatingActionButton = floatingButton ?: {},
         contentWindowInsets = covered,
         content = content,
@@ -112,10 +108,9 @@ fun BackButton(onBack: () -> Unit) = IconButton(onBack) { Icon(painterResource(R
 fun ListPage(
     title: String,
     onBack: (() -> Unit)? = null,
-    snackbar: SnackbarHostState? = null,
     floatingButton: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit,
-) = Page({ Text(title) }, onBack, snackbar = snackbar, floatingButton = floatingButton) { inside ->
+) = Page({ Text(title) }, onBack, floatingButton = floatingButton) { inside ->
     val direction = LocalLayoutDirection.current
     LazyColumn(
         Modifier.fillMaxSize().imePadding(),
