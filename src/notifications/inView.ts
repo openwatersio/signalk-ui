@@ -21,8 +21,10 @@ export function useSaysOnPage(key: string, box: RefObject<Element | null>) {
       const at = inView.indexOf(key)
       set(isSeen ? [...inView, key] : inView.filter((_, i) => i !== at))
     }
-    // Before anything is drawn, so its toast never flashes by.
-    list(true)
+    // Before anything is drawn, so its toast never flashes by. A warning is news only once, so one that comes while its
+    // card is scrolled away has to be told apart at once too.
+    const { x, y, width, height } = box.current!.getBoundingClientRect()
+    list(document.elementsFromPoint(x + width / 2, y + height / 2).includes(box.current!))
     const observer = new IntersectionObserver((entries) => list(entries.at(-1)!.isIntersecting))
     observer.observe(box.current!)
     return () => {

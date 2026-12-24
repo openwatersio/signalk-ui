@@ -102,6 +102,11 @@ test('an alarm keeps its toast while its card is out of sight', async ({ page })
   await page.goto('./#/data/environment/wind/speedApparent')
   await expect(card).not.toBeInViewport()
   await expect(toasts(page).getByRole('group', { name: 'The anchor is dragging' })).toBeVisible()
+  // One that is raised while it would be out of sight is news too.
+  await says({ [LEVEL]: OVER })
+  await expect(card).toHaveCount(0)
+  await says({ [LEVEL]: LOW_FUEL })
+  await expect(toasts(page).getByRole('group', { name: 'Fuel is under a quarter' })).toBeVisible()
 })
 
 test('a closed alarm stays closed on that screen, until it gets worse or the app opens again', async ({ page }) => {

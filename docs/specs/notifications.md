@@ -204,7 +204,7 @@ Whatever needs an answer, or joins Notifications while the UI is open, is also a
 - **Two at most:** one for those that stay and one for those that leave. Each shows the most urgent, and "and 2 more" leads to Notifications. An access request comes after any alarm.
 - **Of those that leave, only what is new.** What was there when the page connected isn't, and neither is what the server sends again within 5 minutes of the connection coming back. One raised while the connection was away is. One that becomes more urgent is new again.
 - **A value that hovers at its limit** doesn't toast again within a minute, unless it's an alarm or an emergency.
-- **None while Notifications is the open page,** since everything is in view there. Opening it takes them away, and those that stay come back on leaving it, unless someone closed them first. Nothing gets one on the page it leads to either, such as an alarm on the page of its value, or on another that shows the same, such as Updates for an update that failed. One that stays comes back on leaving that page too.
+- **None while Notifications is the open page,** since everything is in view there. Opening it takes them away, and those that stay come back on leaving it, unless someone closed them first. Nothing gets one on the page it leads to either, such as an alarm on the page of its value while it can be seen there, or on another that shows the same, such as Updates for an update that failed. One that stays comes back once it can't be seen.
 - **On the sign-in page too,** for someone who can see the boat without signing in.
 
 ### Failing add-ons
