@@ -322,7 +322,7 @@ describe('with live data turned off', () => {
 
     it('knows of the next restart by Signal K agreeing to it and going away', async () => {
       const before = connection.returns
-      connection.expectRestart()
+      connection.expectRestart(Date.now(), connection.returns)
       await attempt()
       expect(waiting()).toHaveLength(1)
       status = 502
@@ -333,14 +333,37 @@ describe('with live data turned off', () => {
       expect(connection.returns).toBe(before + 1)
     })
 
+    it('keeps what is saved after the restart when Signal K’s answer comes late', async () => {
+      const asked = Date.now()
+      connection.expectRestart(asked, connection.returns)
+      const { returns } = connection
+      status = 0
+      await attempt()
+      status = 404
+      await attempt()
+      expect(connection.returns).toBe(returns + 1)
+      needsRestartFor('Network settings')
+      connection.expectRestart(asked, returns)
+      await attempt(restartUnseen)
+      expect(waiting()).toHaveLength(1)
+      expect(connection.returns).toBe(returns + 1)
+    })
+
+    it('keeps what waits when the page is opened again without a restart', async () => {
+      stop()
+      stop = connection.start(new QueryClient())
+      await attempt(restartUnseen)
+      expect(waiting()).toHaveLength(1)
+    })
+
     it('knows of a restart too quick to see it away', async () => {
-      connection.expectRestart()
+      connection.expectRestart(Date.now(), connection.returns)
       await attempt(restartUnseen)
       expect(waiting()).toEqual([])
     })
 
     it('knows of it after a reload in the middle', async () => {
-      connection.expectRestart()
+      connection.expectRestart(Date.now(), connection.returns)
       stop()
       stop = connection.start(new QueryClient())
       status = 0
@@ -355,7 +378,7 @@ describe('with live data turned off', () => {
     await attempt(restartUnseen)
     needsRestartFor('Security')
     const answers: ((response: Response) => void)[] = []
-    connection.expectRestart()
+    connection.expectRestart(Date.now(), connection.returns)
     vi.stubGlobal('fetch', () => new Promise((resolve) => answers.push(resolve)))
     await attempt()
     status = 0

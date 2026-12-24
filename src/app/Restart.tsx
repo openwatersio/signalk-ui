@@ -58,12 +58,14 @@ export function RestartProvider({ children }: { children: ReactNode }) {
   }, [state])
 
   const restart = () => {
+    const asked = Date.now()
+    const { returns } = connection
     const wasLost = connection.state === 'lost'
-    setBefore({ returns: connection.returns, isLost: wasLost })
+    setBefore({ returns, isLost: wasLost })
     setState('sending')
     restartServer().then(
       () => {
-        connection.expectRestart()
+        connection.expectRestart(asked, returns)
         setState((s) => (s === 'sending' ? 'restarting' : s))
       },
       (error: unknown) => {

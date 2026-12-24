@@ -333,9 +333,11 @@ class Connection {
     this.notify()
   }
 
-  /** Call when Signal K has agreed to restart. */
-  expectRestart() {
-    willRestart()
+  /** Call when Signal K has agreed to a restart, with when it was asked and how many returns there were by then. */
+  expectRestart(asked: number, returns: number) {
+    // An answer held up on the way can come after the restart it is about.
+    if (this.returns !== returns) return
+    willRestart(asked)
     if (this.state !== 'open') this.missing = { since: Date.now(), wentDown: false, wasHere: true }
   }
 

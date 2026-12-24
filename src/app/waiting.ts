@@ -105,11 +105,11 @@ function settleUpTo(at: number) {
 export const cameLive = () => {
   isLive = true
 }
-/** Call when Signal K has agreed to restart. */
-export const willRestart = () => settleUpTo(Date.now())
+/** Call when Signal K has agreed to a restart, with when it was asked. */
+export const willRestart = (asked: number) => settleUpTo(asked)
 /**
  * Call when Signal K has come back and has no live data to tell its uptime. It only stops offering live data by
- * restarting, so it has restarted since anything that was saved while there was some, or before it agreed to.
+ * restarting, so it has restarted since anything that was saved while there was some, or before it was asked to.
  */
 export function cameBackWithoutLive() {
   let saved = 0
