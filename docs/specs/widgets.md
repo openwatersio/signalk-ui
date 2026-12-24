@@ -96,7 +96,7 @@ A widget and a page are saved as plain data. A preset is code of this UI's own a
 | `show` | Is | Needs |
 | --- | --- | --- |
 | `number` | The value as text, with its unit | Any value. `of` names a second path, for "124 of 200 L" |
-| `level` | A bar that fills, with alarm zones marked | A range |
+| `level` | A bar that fills, with alarm zones marked | A range. Without one it is only the number, since an empty bar would read as an empty tank |
 | `gauge` | A dial with alarm zones. An angle has its own kind of dial. See [Angles](#angles) | A range, or an angle |
 | `graph` | A line over time, past or to come. See [Graphs](#graphs) | A path with history, or a series |
 | `state` | The value's alarm state, as a colored mark and its message | A path with zones |

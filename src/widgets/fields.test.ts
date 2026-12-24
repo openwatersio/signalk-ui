@@ -40,6 +40,12 @@ describe('layOut', () => {
     expect(hasBar(layOut(FIELDS, '1x1', only('charge')))).toBe(true)
   })
 
+  it('puts numbers under each other in a tile one cell wide', () => {
+    const tall = layOut(FIELDS, '1x2', all)
+    expect(slotsIn(tall)).toEqual(['charge', 'voltage', 'current'])
+    expect(JSON.stringify(tall)).not.toContain('"direction":"row"')
+  })
+
   it('gives one number the whole tile', () => {
     expect(layOut(FIELDS, '2x2', only('voltage'))).toEqual({ is: 'value', value: 'voltage' })
   })
@@ -54,6 +60,10 @@ describe('slotsOf', () => {
     const slots = slotsOf(FIELDS)
     expect(slots.charge).toEqual({ title: 'Charge', kind: 'ratio', under: 'capacity.stateOfCharge', scaled: true })
     expect(slots.voltage).toEqual({ title: 'Voltage', kind: 'number', under: 'voltage' })
+  })
+
+  it('puts the main field first, so a tap opens what the widget leads with', () => {
+    expect(Object.keys(slotsOf(FIELDS)).slice(0, 3)).toEqual(['charge', 'voltage', 'current'])
   })
 
   it('keeps the names that saved battery widgets use', () => {

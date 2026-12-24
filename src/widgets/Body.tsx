@@ -194,6 +194,8 @@ function bar(part: Part, drawing: Drawing) {
   if (!slot) return null
   const isUp = part.direction === 'up'
   const share = shareOf(slot)
+  // With no range to draw against, an empty track would read as an empty tank.
+  if (slot.value !== undefined && share === undefined) return null
   const marks = bands(slot)
   const track = (
     <span

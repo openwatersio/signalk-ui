@@ -9,7 +9,7 @@ import type { Kind, SlotDef } from './types'
  */
 export interface Field {
   id: string
-  /** How it is shown: its value as text, or as text over a bar that fills. */
+  /** How it is shown: its value as text, or as text over a bar that fills when it is the main field. */
   show: 'number' | 'level'
   /** Where its value is, below the widget's device. */
   path: string
@@ -20,13 +20,18 @@ export interface Field {
   main?: boolean
 }
 
-/** What the fields need from the boat, which is what someone can set in the widget's settings. */
+/**
+ * What the fields need from the boat, which is what someone can set in the widget's settings. The main one is first,
+ * since a tap opens the first slot the boat reports.
+ */
 export const slotsOf = (fields: readonly Field[]): Record<string, SlotDef> =>
   Object.fromEntries(
-    fields.map(({ id, show, path, title, kind = 'number' }) => [
-      id,
-      { title: title ?? pathName(path), kind, under: path, ...(show === 'level' && { scaled: true }) }
-    ])
+    [...fields.filter(({ main }) => main), ...fields.filter(({ main }) => !main)].map(
+      ({ id, show, path, title, kind = 'number' }) => [
+        id,
+        { title: title ?? pathName(path), kind, under: path, ...(show === 'level' && { scaled: true }) }
+      ]
+    )
   )
 
 const column = (grow: number, ...children: Part[]): Part => ({ is: 'stack', grow, children })
@@ -64,6 +69,10 @@ export function layOut(fields: readonly Field[], size: Size, absent: ReadonlySet
 
   if (size === '2x1')
     return row(1, column(3, reading(main, 'start'), ...bar), column(2, ...rest.map((field) => reading(field, 'end'))))
+
+  // One cell is too narrow for two numbers side by side.
+  if (size === '1x2')
+    return column(1, reading(main, 'center', 2), ...bar, ...rest.map((field) => reading(field, 'center')))
 
   // In two columns. One that is on its own sits under the main field, and an odd one at the end keeps to its column.
   const pairs = rest.flatMap((_, index) => (index % 2 ? [] : [rest.slice(index, index + 2)]))

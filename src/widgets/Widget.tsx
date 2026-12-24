@@ -49,7 +49,7 @@ export function Widget({ item, context }: { item: WidgetItem; context: Context }
         reading.isStale && 'opacity-55'
       )}
     >
-      {!type ? (
+      {!type || (!part && !hasNothing) ? (
         <Note title={options.label ?? 'Widget'}>
           {/* Naming the kind tells someone which add-on is missing. */}“{String(item.widget)}” isn’t available here.
         </Note>
