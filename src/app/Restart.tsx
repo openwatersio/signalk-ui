@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Confirm } from '@/components/Confirm'
+import { useLeadingToast } from '@/components/useLeadingToast'
 import { Spinner } from '@/components/Message'
 import { listNames } from '@/addons/AddonList'
 import type { Addon } from '@/addons/model'
@@ -138,6 +139,19 @@ export function RestartButton({ onClick, label = 'Restart' }: { onClick?: () => 
 export function useCanRestart() {
   const { data: login } = useLogin()
   return !!login?.authenticationRequired && login.userLevel === 'admin'
+}
+
+/**
+ * Says that settings were saved and wait for a restart, which Notifications lists.
+ *
+ * @returns takes what to call them there, such as "Network settings".
+ */
+export function useSavedForRestart() {
+  const sayLeadingTo = useLeadingToast()
+  return (name: string) => {
+    needsRestartFor(name)
+    sayLeadingTo('/notifications', 'Saved. Restart Signal K to finish.')
+  }
 }
 
 const isDone = ({ change }: Addon) => change?.step === 'done'

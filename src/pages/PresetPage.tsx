@@ -29,10 +29,10 @@ import {
   useDeletePreset,
   useSavePreset,
   useUnitChoice,
-  warnAfter,
   type PresetList,
   type Preset
 } from '@/data/unitPresets'
+import { UnitsWarning, useSayPresetChanged } from '@/data/UnitsWarning'
 import { queries } from '@/server/queries'
 import { ServerError } from '@/server/http'
 import type { UnitDefinition, UnitPreference } from '@/server/types'
@@ -53,6 +53,7 @@ export function PresetPage() {
   const { boat, canSetBoat: isAdmin } = useUnitChoice()
   const definitionsQuery = useQuery(queries.unitDefinitions)
   const remove = useDeletePreset()
+  const sayChanged = useSayPresetChanged()
   const navigate = useNavigate()
   const client = useQueryClient()
   const [isDeleting, setIsDeleting] = useState(false)
@@ -93,6 +94,7 @@ export function PresetPage() {
         )
       }
     >
+      <UnitsWarning />
       {isGone ? (
         <Message title="There’s no such preset">It may have been deleted.</Message>
       ) : (
@@ -122,8 +124,7 @@ export function PresetPage() {
         onConfirm={() =>
           remove.mutate(id, {
             onSuccess: (warning) => {
-              toast.success(`Deleted ${title}`)
-              warnAfter(warning)
+              sayChanged(`Deleted ${title}`, warning)
               void navigate(home, { replace: true, state: SAVED })
             },
             onError: failed('delete it')
@@ -212,6 +213,7 @@ export function Editor({
     if (!isChanged) reset(preset)
   }
   const save = useSavePreset()
+  const sayChanged = useSayPresetChanged()
   const problem = !name.trim()
     ? 'Give it a name'
     : isNameTaken(name, id, list)
@@ -241,8 +243,7 @@ export function Editor({
                 // Anything typed while saving stays.
                 setName((current) => (current === name ? submitted.name : current))
               }
-              toast.success('Saved')
-              warnAfter(warning)
+              sayChanged('Saved', warning)
             },
             onError: failed('save')
           }
@@ -295,6 +296,7 @@ function CopyEditor({
   const [isNaming, setIsNaming] = useState(false)
   const isChanged = JSON.stringify(categories) !== JSON.stringify(start)
   const save = useSavePreset()
+  const sayChanged = useSayPresetChanged()
   const navigate = useNavigate()
   const submit = (name: string) => {
     const newName = name.trim()
@@ -315,8 +317,7 @@ function CopyEditor({
       },
       {
         onSuccess: (warning) => {
-          toast.success(`Saved ${newName}`)
-          warnAfter(warning)
+          sayChanged(`Saved ${newName}`, warning)
           // The new preset takes the built-in one's place, so Back goes to the list.
           void navigate(`/settings/units/${id}`, { replace: true, state: SAVED })
         },
@@ -349,6 +350,7 @@ function CopyEditor({
       }
     >
       <LeaveGuard when={isChanged && !save.isPending} />
+      <UnitsWarning />
       {preset.description && <Lead>{preset.description}</Lead>}
       <Fields
         categories={categories}

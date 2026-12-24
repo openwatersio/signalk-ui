@@ -124,6 +124,8 @@ export function App() {
       <Reachable />
       <Toaster
         position="top-center"
+        // The latest alone. What arrives in Notifications has a toast of its own.
+        visibleToasts={1}
         // Sonner's own distances from the top, below a status bar the page runs under and what has just arrived.
         offset={{ top: 'calc(env(safe-area-inset-top) + 24px + var(--arrivals, 0px))' }}
         mobileOffset={{ top: 'calc(env(safe-area-inset-top) + 16px + var(--arrivals, 0px))' }}

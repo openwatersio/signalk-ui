@@ -1,5 +1,5 @@
+import { useSyncExternalStore } from 'react'
 import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
 import { request, ServerError } from '@/server/http'
 import { queries, useAdminQuery, useIsAdmin, useLogin } from '@/server/queries'
 import type { UnitDefinition, UnitPreference } from '@/server/types'
@@ -206,7 +206,11 @@ export function useSetBoatUnits() {
       const current = await client.fetchQuery({ ...unitQueries.config, staleTime: 0 })
       await request(`${BASE}/config`, { method: 'PUT', body: { ...current, activePreset: preset } })
     },
-    onSuccess: refresh
+    onSuccess: () => {
+      // Changing it sends everyone their units, and there is a default again.
+      setUnfinished(undefined)
+      return refresh()
+    }
   })
 }
 
@@ -346,10 +350,18 @@ async function resendUnits(client: QueryClient) {
   }
 }
 
-/** Shows what went wrong after the change itself was made, if anything did. */
-export const warnAfter = (warning: string | undefined) => {
-  if (warning) toast.warning(warning)
+/** What the last change left undone, until a later one puts it right or this page reloads. */
+let unfinished: string | undefined
+const watchers = new Set<() => void>()
+const watchUnfinished = (notify: () => void) => {
+  watchers.add(notify)
+  return () => watchers.delete(notify)
 }
+const setUnfinished = (warning: string | undefined) => {
+  unfinished = warning
+  for (const notify of watchers) notify()
+}
+export const useUnitsWarning = () => useSyncExternalStore(watchUnfinished, () => unfinished)
 
 /** Saves a custom preset, new or changed. Answers with a warning if open pages weren't told. Admins only. */
 export function useSavePreset() {
@@ -360,6 +372,7 @@ export function useSavePreset() {
       await request(`${BASE}/presets/custom/${encodeURIComponent(id)}`, { method: 'PUT', body: preset })
       return resendUnits(client)
     },
+    onSuccess: setUnfinished,
     // Even a failed save may have been stored, if only its answer was lost.
     onSettled: (_, __, { id }) =>
       Promise.all([
@@ -398,6 +411,7 @@ export function useDeletePreset() {
         () => `Couldn’t change the default units. ${stillNamed}`
       )
     },
+    onSuccess: setUnfinished,
     onSettled: () => Promise.all([refresh(), client.invalidateQueries({ queryKey: unitQueries.presets.queryKey })])
   })
 }

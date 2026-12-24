@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronRight, CircleArrowUp, History, Puzzle, RotateCw, X, type LucideIcon } from 'lucide-react'
-import { RestartNeeded, useNeedsRestart } from '@/app/Restart'
+import { RestartNeeded, useCanRestart, useNeedsRestart } from '@/app/Restart'
 import { useFailingAddons } from '@/addons/FailingAddons'
 import { SERVER_PACKAGE, type Addon, type Problem } from '@/addons/model'
 import { addressOf, listNames } from '@/addons/AddonList'
@@ -20,6 +20,8 @@ export interface Announcement {
   title: string
   line?: string
   to: string
+  /** Other pages that say the same. */
+  alsoOn?: string[]
   /** It isn't news here, such as something that was there before this page opened. */
   isQuiet?: boolean
   /** Happening again is news, however soon. */
@@ -36,6 +38,11 @@ interface Housekeeping {
   announcements: Announcement[]
 }
 
+const UPDATES = '/addons/updates'
+const pageOf = (e: Addon) => (e.id === SERVER_PACKAGE ? VERSION_ADDRESS : addressOf(e))
+/** Updates lists what is installed, with how far its update got. */
+const isInUpdates = ({ installed, change }: Addon) => !!installed && change?.kind === 'update'
+
 function wordsFor({ id, name, change, installed }: Addon, problem: Problem) {
   if (id === SERVER_PACKAGE) return { title: 'Couldn’t update Signal K', line: 'The server log says why' }
   if (problem === 'change') return { title: `Couldn’t ${change!.kind} ${name}`, line: 'Its page says what went wrong' }
@@ -51,6 +58,7 @@ function wordsFor({ id, name, change, installed }: Addon, problem: Problem) {
  */
 export function useHousekeeping(): Housekeeping[] {
   const needsRestart = useNeedsRestart()
+  const canRestart = useCanRestart()
   const { changed } = useAddons()
   const { available } = useUpdates()
   const history = useHistoryProviders()
@@ -60,7 +68,8 @@ export function useHousekeeping(): Housekeeping[] {
     const { addon, problem, isOld } = failure
     const key = `${problem} ${addon.id}`
     const { title, line } = wordsFor(addon, problem)
-    const to = addon.id === SERVER_PACKAGE ? VERSION_ADDRESS : addressOf(addon)
+    const to = pageOf(addon)
+    const alsoOn = problem === 'change' && isInUpdates(addon) ? [UPDATES] : []
     items.push({
       id: key,
       kind: problem === 'change' ? 'installs' : 'failing',
@@ -86,10 +95,13 @@ export function useHousekeeping(): Housekeeping[] {
           }
         />
       ),
-      announcements: [{ key, icon: Puzzle, title, line, to, isQuiet: isOld, isNewsAgain: true }]
+      announcements: [{ key, icon: Puzzle, title, line, to, alsoOn, isQuiet: isOld, isNewsAgain: true }]
     })
   }
-  if (needsRestart)
+  if (needsRestart) {
+    const done = changed.filter(({ change }) => change?.step === 'done')
+    // With nothing left to update, Updates offers the restart whatever it is for.
+    const isOfferedInUpdates = done.some(isInUpdates) || (canRestart && !available.length)
     items.push({
       id: 'restart',
       kind: 'restart',
@@ -99,10 +111,19 @@ export function useHousekeeping(): Housekeeping[] {
         </div>
       ),
       // Settings saved in this browser wait for one too, and saving them already said so.
-      announcements: changed.some(({ change }) => change?.step === 'done')
-        ? [{ key: 'restart', icon: RotateCw, title: 'Restart Signal K to finish', to: '/notifications' }]
+      announcements: done.length
+        ? [
+            {
+              key: 'restart',
+              icon: RotateCw,
+              title: 'Restart Signal K to finish',
+              to: '/notifications',
+              alsoOn: [...done.map(pageOf), ...(isOfferedInUpdates ? [UPDATES] : [])]
+            }
+          ]
         : []
     })
+  }
   const serverUpdate = useQuery(queries.store).data?.serverUpdate
   if (serverUpdate) {
     const said = { title: 'Signal K has an update', line: `Version ${serverUpdate}`, to: VERSION_ADDRESS }
@@ -123,7 +144,7 @@ export function useHousekeeping(): Housekeeping[] {
         icon: CircleArrowUp,
         title: `${e.name} has an update`,
         line: `Version ${e.installed!.update}`,
-        to: '/addons/updates'
+        to: UPDATES
       }))
     })
   // One that was uninstalled isn't coming back, so there is nothing to wait for.

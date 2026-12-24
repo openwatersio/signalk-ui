@@ -131,6 +131,22 @@ test('updates everything at once', async ({ page }) => {
   await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
+test('says once which updates were refused', async ({ page }) => {
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    const updates = ['@mxtommy/kip', '@signalk/freeboard-sk'].map((name) => ({ name, version: '99.0.0' }))
+    await route.fulfill({ response, json: { ...(await response.json()), updates } })
+  })
+  await page.route('**/skServer/appstore/install-with-deps', (route) =>
+    route.fulfill({ status: 500, json: 'npm is busy' })
+  )
+  await page.goto('#/addons/updates')
+  await page.getByRole('button', { name: 'Update all' }).click()
+  await expect(page.getByText(/^Couldn’t update .+ and 1 more$/)).toBeVisible()
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(1)
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
 test('says what is happening where the button was', async ({ page }) => {
   // The live connection would report what the server is really doing.
   await page.routeWebSocket('**/signalk/v1/stream**', () => {})

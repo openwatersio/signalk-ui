@@ -13,17 +13,25 @@ export function useUpdates() {
     select: (mutation) => (mutation.state.variables as { name: string }).name
   })
   const available = installed.filter(hasUpdate)
-  const update = (e: Addon) =>
-    void install({ name: e.id, version: e.installed!.update! }).catch((error: Error) =>
-      toast.error(`Couldn’t update ${e.name}`, { description: error.message })
+  /** Says once which the server refused, however many there were. */
+  const start = async (addons: Addon[]) => {
+    const results = await Promise.allSettled(addons.map((e) => install({ name: e.id, version: e.installed!.update! })))
+    const refused = results.flatMap((result, i) =>
+      result.status === 'rejected' ? [{ name: addons[i]!.name, why: (result.reason as Error).message }] : []
     )
+    const [first, ...others] = refused
+    if (!first) return
+    toast.error(`Couldn’t update ${first.name}${others.length ? ` and ${others.length} more` : ''}`, {
+      description: first.why
+    })
+  }
   return {
     available,
     /** Also the ones being updated, or waiting for a restart. */
     all: installed.filter((e) => hasUpdate(e) || e.change?.kind === 'update'),
     isStarting: (e: Addon) => starting.includes(e.id),
-    update,
-    updateAll: () => available.filter((e) => !starting.includes(e.id)).forEach(update),
+    update: (e: Addon) => void start([e]),
+    updateAll: () => void start(available.filter((e) => !starting.includes(e.id))),
     catalog
   }
 }

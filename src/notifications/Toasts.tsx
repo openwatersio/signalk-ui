@@ -55,7 +55,7 @@ const announced = (all: Announcement[] | undefined, pathname: string) =>
     urgency: -1,
     stays: false,
     // The page it leads to says the same.
-    isQuiet: a.isQuiet || a.to.split('?')[0] === pathname
+    isQuiet: a.isQuiet || [a.to, ...(a.alsoOn ?? [])].some((page) => page.split('?')[0] === pathname)
   }))
 
 function fromBoat(n: BoatNotification): Item {

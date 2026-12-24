@@ -2,7 +2,7 @@ import { lazy, Suspense, useState } from 'react'
 import type { RJSFSchema } from '@rjsf/utils'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { needsRestartFor } from '@/app/Restart'
+import { needsRestartFor, useSavedForRestart } from '@/app/Restart'
 import { Card } from '@/components/Card'
 import { Loaded, Loading, Message } from '@/components/Message'
 import { Page } from '@/components/Page'
@@ -84,6 +84,7 @@ function TurnOn() {
 function SecuritySettings() {
   const config = useQuery(queries.security)
   const save = useSaveSecurity()
+  const savedForRestart = useSavedForRestart()
   return (
     <Loaded query={config} what="the security settings">
       {(current) =>
@@ -102,8 +103,8 @@ function SecuritySettings() {
                 save.mutate(securityToServer(current, form), {
                   onSuccess: () => {
                     if ((form.allowedCorsOrigins ?? '') !== (current.allowedCorsOrigins ?? ''))
-                      needsRestartFor('Security')
-                    toast.success('Saved')
+                      savedForRestart('Security')
+                    else toast.success('Saved')
                   },
                   onError: (problem) => toast.error('Couldn’t save', { description: problem.message })
                 })

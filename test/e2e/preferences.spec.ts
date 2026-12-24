@@ -127,3 +127,31 @@ test('imports a preset, and replaces it with a file of the same name', async ({ 
   await expect(page.getByRole('link', { name: /^Replaced/ })).toBeVisible()
   await expect(page.getByRole('link', { name: /^Nautical \(Metric\) 2/ })).toHaveCount(0)
 })
+
+test('keeps saying on the page that others may still see the old units', async ({ page }) => {
+  const warning = 'Pages already open may show the old units until they reload.'
+  const builtIn = await (await page.request.get('/signalk/v1/unitpreferences/presets/nautical-metric')).json()
+  const add = (name: string) =>
+    page.getByLabel('Preset file').setInputFiles({
+      name: `${name}.json`,
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify({ ...builtIn, name }))
+    })
+  await page.route('**/unitpreferences/config', (route) =>
+    route.request().method() === 'PUT' ? route.fulfill({ status: 500, json: 'Broken' }) : route.fallback()
+  )
+  await page.goto('#/settings/units')
+  await expect(page.getByRole('button', { name: 'Choose file' })).toBeEnabled()
+  await add('First')
+  const said = page.locator('[data-sonner-toast]')
+  await expect(said).toHaveCount(1)
+  await expect(said).toContainText('Imported First')
+  await expect(said).toContainText(warning)
+  await expect(said).toHaveCount(0)
+  await expect(page.getByRole('main').getByText(warning)).toBeVisible()
+
+  await page.unroute('**/unitpreferences/config')
+  await add('Second')
+  await expect(page.getByRole('link', { name: /^Second/ })).toBeVisible()
+  await expect(page.getByRole('main').getByText(warning)).toHaveCount(0)
+})

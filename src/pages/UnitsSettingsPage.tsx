@@ -15,9 +15,9 @@ import {
   useSavePreset,
   useSetBoatUnits,
   useUnitChoice,
-  warnAfter,
   type Preset
 } from '@/data/unitPresets'
+import { UnitsWarning, useSayPresetChanged } from '@/data/UnitsWarning'
 import { Sample } from '@/pages/PreferencesPage'
 
 /**
@@ -29,6 +29,7 @@ export function UnitsSettingsPage() {
   const setBoat = useSetBoatUnits()
   return (
     <Page title="Units" back="/settings" isBusy={isPending}>
+      <UnitsWarning />
       <Section>
         <Card>
           <SelectRow
@@ -70,14 +71,14 @@ function Import() {
   const input = useRef<HTMLInputElement>(null)
   const listQuery = useQuery(unitQueries.presets)
   const save = useSavePreset()
+  const sayChanged = useSayPresetChanged()
   const [replacing, setReplacing] = useState<{ id: string; preset: Preset }>()
   const store = (id: string, preset: Preset) =>
     save.mutate(
       { id, preset },
       {
         onSuccess: (warning) => {
-          toast.success(`Imported ${preset.name ?? id}`)
-          warnAfter(warning)
+          sayChanged(`Imported ${preset.name ?? id}`, warning)
         },
         onError: (error) => toast.error('Couldn’t import it', { description: error.message })
       }
