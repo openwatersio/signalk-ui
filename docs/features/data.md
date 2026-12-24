@@ -10,9 +10,9 @@ A value shows as timed out only when the server says so, using the timeout set f
 
 ## Pausing
 
-**Pause**, in the More menu of every Data page, holds the values still so someone can read, compare or write them down. It's in the menu because it is seldom needed. **Resume** is in the notice that shows while paused, one tap away.
+**Pause**, in the More menu of every Data page, holds the values still so someone can read, compare or write them down. It's in the menu because it is seldom needed. While paused, **Resume** is in the bar beside the menu, on every page of Data.
 
-The risk is that someone takes an old depth for the depth now. While paused, a notice under the bar says when the values are from and how long ago that was. It stays in view as the page scrolls, on every page of Data. How long ago a source was heard keeps counting too, so a held value never says "just now" for long.
+People pause to stop things moving, so pausing adds nothing else to the page and moves nothing on it. The Resume button is what says that Data is paused, and it stays in view as the page scrolls. How long ago a source was heard keeps counting on a value's page, so a held value never says "just now" for long.
 
 | While paused | What happens |
 | --- | --- |
@@ -20,7 +20,7 @@ The risk is that someone takes an old depth for the depth now. While paused, a n
 | Search and the source filter | They narrow the held values |
 | A value or vessel arrives | It shows after resuming |
 | A value times out, or a vessel is no longer heard | It stays as it was until resuming |
-| Another vessel is opened | Its data is only read once it's open, so it is held from then, and the notice gives its time as well: "TEST FERRY as of 14:35:10 · 2 min ago" |
+| Another vessel is opened | Its data is only read once it's open, so it is held from then |
 | A name, unit or alarm limit changes | It shows at once. Only values are held |
 | A notification is raised or answered | It shows at once, on the bell, on rows and on the value's page. Alarms never wait |
 | The connection is lost | The held values stay, with the usual notice that Signal K can't be reached. A vessel that isn't held yet waits for the connection, because what is left of its data is old. Pause can't be pressed until what's shown is current again |
