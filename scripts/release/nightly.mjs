@@ -1,7 +1,7 @@
 // Decides what tonight's run uploads. See docs/native/releasing.md.
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { appendFileSync } from 'node:fs'
+import { appendFileSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 export const APPS = { ios: 'Upload iOS', android: 'Upload Android' }
@@ -38,15 +38,35 @@ export async function lastUploads(runs, jobsOf) {
   return { found, unsure }
 }
 
-/** What testers are told changed: a line for each pull request, newest first, as many as fit. */
-export function notesFrom(titles, limit) {
-  const lines = titles.map((title) => `• ${title}`)
-  if (!lines.length) return 'The latest build.'
-  while (lines.length > 1 && lines.join('\n').length > limit) lines.pop()
-  return lines
-    .join('\n')
-    .slice(0, limit)
-    .replace(/[\ud800-\udbff]$/, '') // Not half an emoji.
+/** What comes before the changes in the notes, so that the text above it can be replaced. */
+const CHANGES = 'New in this build:'
+
+/** What testers read: the text for every build, then a line for each pull request, newest first, as many as fit. */
+export function notesFrom(text, titles, limit) {
+  return join(
+    text,
+    titles.map((title) => `• ${title}`),
+    limit
+  )
+}
+
+/** The same notes with another text above the changes. */
+export function withText(text, notes, limit) {
+  const lines = notes.split(/\r?\n/)
+  const at = lines.indexOf(CHANGES)
+  return join(text, at < 0 ? [] : lines.slice(at + 1).filter(Boolean), limit)
+}
+
+function join(text, lines, limit) {
+  const about = text.trim()
+  if (!about) throw new Error('The text for testers is empty.')
+  if (about.includes(CHANGES)) throw new Error(`The text for testers can't say "${CHANGES}" itself.`)
+  if (about.length > limit)
+    throw new Error(`The text for testers is ${about.length} characters, and the most is ${limit}.`)
+  const kept = [...lines]
+  const notes = () => [about, '', CHANGES, ...kept].join('\n')
+  while (kept.length && notes().length > limit) kept.pop()
+  return kept.length ? notes() : about
 }
 
 /** @param event schedule, or workflow_dispatch when someone starts it. */
@@ -103,7 +123,10 @@ async function main() {
       isChanged
     })
     outputs[app] = String(isUploading)
-    outputs[`${app}_notes`] = notesFrom(titlesSince(since, app), app === 'android' ? 500 : 4000)
+    if (isUploading) {
+      const text = readFileSync(`docs/native/testers/${app}.txt`, 'utf8')
+      outputs[`${app}_notes`] = notesFrom(text, titlesSince(since, app), app === 'android' ? 500 : 4000)
+    }
     console.log(
       `${app}: ${isUploading ? `uploading ${outputs.number}` : 'nothing to upload'}, last from ${since ?? 'no commit'}`
     )

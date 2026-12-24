@@ -1,0 +1,41 @@
+# Puts an edited text for testers on the newest TestFlight build, without a new upload. See docs/native/releasing.md.
+name: Tester notes
+
+on:
+  push:
+    branches: [main]
+    paths: [docs/native/testers/ios.txt]
+  workflow_dispatch:
+
+permissions: {}
+
+# Not the nightly's: only one run can wait there, so this could take a release's place.
+concurrency:
+  group: tester-notes
+  cancel-in-progress: false
+
+jobs:
+  testflight:
+    name: TestFlight
+    if: github.repository == 'openwatersio/signalk-ui' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: testflight
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          # Not this run's commit, so that an old run started again doesn't bring back an old text.
+          ref: main
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: mise.toml
+
+      - run: node scripts/release/testflight.mjs text docs/native/testers/ios.txt
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.ASC_KEY }}

@@ -3,7 +3,7 @@
 # These are only used by the native apps, or only read by people. Anything else counts, and so does an empty list, since that means the list went wrong.
 others='ios/|android/|docs/|CONTRIBUTING\.md$'
 others+='|scripts/(release/|ci-mac/|native\.mjs$)'
-others+='|\.github/(actionlint\.yaml|workflows/(native|nightly|ios-app)\.yml|workflows/actions\.lock)$'
+others+='|\.github/(actionlint\.yaml|workflows/(native|nightly|ios-app|tester-notes)\.yml|workflows/actions\.lock)$'
 files=$(cat)
 if [ -z "$files" ]; then echo true; exit; fi
 printf '%s\n' "$files" | grep -qvE "^($others)"
