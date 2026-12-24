@@ -5,7 +5,7 @@ import { useFailingAddons } from '@/addons/FailingAddons'
 import { SERVER_PACKAGE, type Addon, type Problem } from '@/addons/model'
 import { addressOf, listNames } from '@/addons/AddonList'
 import { useAddons } from '@/addons/useAddons'
-import { useHistoryProviders } from '@/addons/useHistoryProviders'
+import { useCanChooseHistory, useHistoryProviders } from '@/addons/useHistoryProviders'
 import { useUpdates } from '@/addons/useUpdates'
 import { Row } from '@/components/Card'
 import { Button } from '@/components/ui/button'
@@ -147,13 +147,23 @@ export function useHousekeepingChecks(): Checks {
   const client = useQueryClient()
   const { catalog, isPending, error } = useAddons()
   const { addons, waiting } = useFailingAddons()
+  const version = useQuery(queries.version)
+  const saysHistory = useCanChooseHistory() && !!version.data
+  const history = useHistoryProviders()
   const retry = () =>
     [queries.plugins, queries.webapps, queries.store].forEach(
       ({ queryKey }) => void client.refetchQueries({ queryKey, exact: true })
     )
   const problem = error ?? catalog.error
   return {
-    isPending: isPending || catalog.isPending || !addons || !waiting,
+    isPending:
+      isPending ||
+      catalog.isPending ||
+      !addons ||
+      !waiting ||
+      version.isPending ||
+      // Servers that don't say which add-ons keep history are never heard from.
+      (saysHistory && !history.isKnown),
     failed: problem ? { why: problem.message, retry } : undefined,
     waiting: waiting ?? []
   }

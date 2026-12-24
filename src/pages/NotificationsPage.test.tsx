@@ -32,6 +32,8 @@ afterEach(() => {
   connection.isUpToDate = false
 })
 
+const HISTORY = { ids: [], configuredAvailable: true }
+
 const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
 
 function open() {
@@ -58,6 +60,8 @@ async function openWith(statuses: unknown) {
   await has(queries.plugins, [plugin('tides', { name: 'Tides' })])
   await has(queries.webapps, [])
   await has(queries.store, store({ storeAvailable: true }))
+  await has(queries.version, '2.38.2')
+  await has(queries.history, HISTORY)
   await has(queries.statuses, statuses)
   return has
 }
@@ -68,6 +72,8 @@ it('says all is well only once everything has been heard from', async () => {
     [queries.plugins, [plugin('tides')]],
     [queries.webapps, []],
     [queries.store, store({ storeAvailable: true })],
+    [queries.version, '2.38.2'],
+    [queries.history, HISTORY],
     [queries.statuses, FINE]
   ]
   for (const [query, data] of steps) {
@@ -88,8 +94,20 @@ it.each([
   const has = open()
   await has(queries.plugins, [plugin('tides')])
   await has(queries.webapps, [])
+  await has(queries.version, '2.38.2')
+  await has(queries.history, HISTORY)
   await has(queries.statuses, FINE)
   expect(screen.getByText(expected)).toBeTruthy()
+})
+
+it('doesn’t wait for a server too old to say which add-ons keep history', async () => {
+  const has = open()
+  await has(queries.plugins, [plugin('tides')])
+  await has(queries.webapps, [])
+  await has(queries.store, store({ storeAvailable: true }))
+  await has(queries.statuses, FINE)
+  await has(queries.version, '2.30.0')
+  expect(screen.getByText(ALL_WELL)).toBeTruthy()
 })
 
 it('waits for what the boat has', async () => {
