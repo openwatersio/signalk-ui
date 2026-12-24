@@ -115,7 +115,7 @@ A level means the same thing everywhere. What it looks and sounds like depends o
 
 | Level | In a browser | Installed web app | Native app |
 | --- | --- | --- | --- |
-| **Listed** | In Notifications, a count on the bell, color on the value | The same, and a count on its icon | A quiet notification |
+| **Listed** | In Notifications, a count on the bell, color on the value | The same, and a count on its icon | Only in the app |
 | **Shown** | A banner along one edge of every page, and one soft chime | The same, and a notification when it isn't in front | A notification |
 | **Asking** | The banner stays, and the chime repeats, closer together | The same | A notification that breaks through Focus |
 | **Sounding** | The banner grows to hold the notification's actions, with an alarm sound that builds | The same while it's open | A critical alert, with sound in the background |

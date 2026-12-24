@@ -57,8 +57,8 @@ class AlertService : Service() {
     private val stopped = StoppedAlerts()
     /** The words each went up with. */
     private val said = mutableMapOf<String, String>()
-    /** When each was raised, for those that say. */
-    private val raisedAt = mutableMapOf<String, String>()
+    /** The last of each, to tell when another was raised in its place. */
+    private val last = mutableMapOf<String, BoatNotification>()
     /** The ones that sound until someone answers. */
     private val insistent = mutableMapOf<String, Notification>()
     private var soundingAgain: Job? = null
@@ -127,13 +127,11 @@ class AlertService : Service() {
         val wanted = state.notifications.ordered.filter { !it.isAcknowledged }.associateBy { tagOf(session, it) }
         shown.keys.filter { it.startsWith("${session.id} ") && it !in wanted && it != lostTag(session) }.forEach(::end)
         for ((tag, notification) in wanted) {
-            if (notification.subject in state.learning) continue
+            if (notification.waitsForWords && notification.subject in state.learning) continue
             // It may have been answered while the boat was out of reach, so it gets no louder until it's heard again.
             if (state.isCatchingUp && tag in shown) continue
-            notification.createdAt?.let { at ->
-                if (raisedAt[tag] != null && raisedAt[tag] != at) end(tag)
-                raisedAt[tag] = at
-            }
+            if (last[tag]?.let(notification::isAnother) == true) end(tag)
+            last[tag] = notification
             val name = session.saved.value.name.takeIf { servers.all.value.size > 1 }
             val attempt = state.climbs.attempt(notification, now)
             val level = AlertLevel.of(attempt.attention) ?: continue
@@ -200,7 +198,10 @@ class AlertService : Service() {
         // Android repeats the sound until someone touches it.
         if (level == AlertLevel.REACHING_OUT) notification.flags = notification.flags or Notification.FLAG_INSISTENT
         manager.notify(tag, ID, notification)
-        if (level == AlertLevel.REACHING_OUT) insistent[tag] = notification else if (!now.isSilent) soundAgain()
+        if (level == AlertLevel.REACHING_OUT) insistent[tag] = notification
+        // This one's sound took the place of any other's.
+        val isMostUrgent = level == AlertLevel.REACHING_OUT && insistent.keys.none { shown.getValue(it).priority > now.priority }
+        if (!now.isSilent && !isMostUrgent) soundAgain()
     }
 
     private fun takeDown(tag: String) {
@@ -222,7 +223,7 @@ class AlertService : Service() {
     private fun end(tag: String) {
         shown.remove(tag)
         stopped.forget(tag)
-        raisedAt.remove(tag)
+        last.remove(tag)
         takeDown(tag)
     }
 

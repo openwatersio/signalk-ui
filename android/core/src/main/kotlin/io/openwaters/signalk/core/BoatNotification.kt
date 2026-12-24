@@ -50,6 +50,9 @@ data class BoatNotification(
     /** Whether the server raised it because a value passed a limit. */
     val isFromLimit get() = source == "self.notificationhandler"
 
+    /** Whether an alert can wait a moment for what is known about the value, since it says more then. An emergency never does. */
+    val waitsForWords get() = level != UrgentLevel.EMERGENCY && !isKnown && (isFromLimit || message.isEmpty() || message.startsWith(subject))
+
     /** What it's about, by the name stored for the value when there is one. */
     fun subjectName(about: Meta?) = about?.displayName?.takeUnless { isKnown } ?: subjectName
 
@@ -92,7 +95,7 @@ data class BoatNotification(
     internal val raised get() = timeOf(createdAt ?: timestamp) ?: 0
 
     /** Whether it was raised apart from another at the same place. Most keep one id for good and carry no time, and don't show it. */
-    internal fun isAnother(last: BoatNotification) = areDifferent(id, last.id) || areDifferent(createdAt, last.createdAt)
+    fun isAnother(last: BoatNotification) = areDifferent(id, last.id) || areDifferent(createdAt, last.createdAt)
 
     private fun areDifferent(a: String?, b: String?) = a != null && b != null && a != b
 
@@ -109,7 +112,8 @@ data class BoatNotification(
             "piracy" to "Piracy", "abandon" to "Abandon ship",
         )
 
-        private const val NUMBER = """(-?\d+(?:\.\d+)?(?:e[+-]?\d+)?|null)"""
+        /** As JavaScript writes one. */
+        private const val NUMBER = """(-?(?:0|[1-9]\d*)(?:\.\d*[1-9])?(?:e[+-]\d+)?|null)"""
         private val RANGE = Regex("between $NUMBER and $NUMBER")
         private val ONE_END = Regex("(at or below|at or above|at) $NUMBER")
 

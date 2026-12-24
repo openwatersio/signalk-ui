@@ -98,6 +98,9 @@ public struct BoatNotification: Sendable, Equatable, Identifiable {
     /// Whether it's about something with a name of its own, which no metadata adds to.
     public var isKnown: Bool { Self.known[subject] != nil }
 
+    /// Whether an alert can wait a moment for what is known about the value, since it says more then. An emergency never does.
+    public var waitsForWords: Bool { level != .emergency && !isKnown && (isFromLimit || message.isEmpty || message.hasPrefix(subject)) }
+
     /// What it's about, by the name stored for the value when there is one.
     public func subjectName(about meta: Meta?) -> String { (isKnown ? nil : meta?.displayName) ?? subjectName }
 
@@ -118,14 +121,14 @@ public struct BoatNotification: Sendable, Equatable, Identifiable {
         // The server writes out an end saved as null, and compares values with it as with 0.
         func number(_ text: Substring) -> Double { Double(text) ?? 0 }
         func words(_ number: Double) -> String { BoatData.text(.number(number), meta, path: subject) }
-        // The server starts it with the value's name, or its path when it has none.
+        // The numbers are as JavaScript writes them, and the server starts it with the value's name, or its path when it has none.
         guard let name = [meta.displayName, subject].compactMap(\.self).first(where: { message.hasPrefix("\($0) ") }) else { return nil }
         let range = message.dropFirst(name.count + 1)
-        if let (_, from, to) = range.wholeMatch(of: /between (-?\d+(?:\.\d+)?(?:e[+-]?\d+)?|null) and (-?\d+(?:\.\d+)?(?:e[+-]?\d+)?|null)/)?.output {
+        if let (_, from, to) = range.wholeMatch(of: /between (-?(?:0|[1-9]\d*)(?:\.\d*[1-9])?(?:e[+-]\d+)?|null) and (-?(?:0|[1-9]\d*)(?:\.\d*[1-9])?(?:e[+-]\d+)?|null)/)?.output {
             let lower = number(from), upper = number(to)
             return meta.hasUnwordedLimit(lower: lower, upper: upper) ? "between \(words(lower)) and \(words(upper))" : nil
         }
-        guard let (_, how, end) = range.wholeMatch(of: /(at or below|at or above|at) (-?\d+(?:\.\d+)?(?:e[+-]?\d+)?|null)/)?.output else { return nil }
+        guard let (_, how, end) = range.wholeMatch(of: /(at or below|at or above|at) (-?(?:0|[1-9]\d*)(?:\.\d*[1-9])?(?:e[+-]\d+)?|null)/)?.output else { return nil }
         let number = number(end)
         let isLimit = meta.hasUnwordedLimit(lower: how == "at or below" ? nil : number, upper: how == "at or above" ? nil : number)
         return isLimit ? "\(how) \(words(number))" : nil

@@ -116,8 +116,9 @@ public struct BoatData: Sendable {
     /// several kinds of value share a unit, `primary` says which is meant, and without it the first the server lists is.
     public static func partUnits(preset: JSON, categories: JSON?, definitions: JSON?, primary: JSON?) -> [String: DisplayUnits] {
         var units: [String: DisplayUnits] = [:]
+        var seen: Set<String> = []
         for (first, stored) in categories?["categoryToBaseUnit"]?.object?.entries ?? [] {
-            guard let stored = stored.string, units[stored] == nil else { continue }
+            guard let stored = stored.string, seen.insert(stored).inserted else { continue }
             let kind = primary?["effectivePrimary"]?[stored]?.string ?? first
             guard var shown = preset["categories"]?[kind]?.object, let target = shown["targetUnit"]?.string else { continue }
             let conversion = definitions?[stored]?["conversions"]?[target]

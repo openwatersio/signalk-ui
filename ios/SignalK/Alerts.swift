@@ -17,6 +17,9 @@ final class Alerts: NSObject {
         didSet { if told != oldValue { UserDefaults.standard.set(try? JSONEncoder().encode(told), forKey: Alerts.toldKey) } }
     }
 
+    /// The words each was last seen with.
+    @ObservationIgnored private var titles: [String: String] = [:]
+
     private static let boat = "boat"
     /// Early test builds kept another scale of loudness under "told".
     private static let toldKey = "announced"
@@ -62,9 +65,22 @@ final class Alerts: NSObject {
             center.removePendingNotificationRequests(withIdentifiers: over)
         }
         // One from before the boat was last out of reach may have been answered since, so it gets no louder until it is heard again.
-        for one in all.raised where !all.behind.contains(one.server) && !one.isUnworded
-            && told.tell(one.id, loudness: one.loudness, serverID: one.serverID, createdAt: one.createdAt) {
-            post(id: one.id, title: one.title, boat: one.boat, server: one.server, level: one.level, attempt: one.attempt)
+        for one in all.raised where !all.behind.contains(one.server) && !one.isUnworded {
+            if told.tell(one.id, loudness: one.loudness, serverID: one.serverID, createdAt: one.createdAt) {
+                post(id: one.id, title: one.title, boat: one.boat, server: one.server, level: one.level, attempt: one.attempt)
+            } else if let title = titles[one.id], title != one.title {
+                reword(one)
+            }
+            titles[one.id] = one.title
+        }
+        titles = titles.filter { ids.contains($0.key) }
+    }
+
+    /// Puts better words on one that is still up, without another sound or banner.
+    private func reword(_ one: Raised) {
+        Task {
+            guard await center.deliveredNotifications().contains(where: { $0.request.identifier == one.id }) else { return }
+            post(id: one.id, title: one.title, boat: one.boat, server: one.server, level: one.level, attempt: Attempt(.listed, makesSound: false))
         }
     }
 
@@ -122,7 +138,9 @@ final class Alerts: NSObject {
 extension Alerts: UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter, willPresent notification: UNNotification
-    ) async -> UNNotificationPresentationOptions { [.banner, .list, .sound] }
+    ) async -> UNNotificationPresentationOptions {
+        notification.request.content.interruptionLevel == .passive ? [.list] : [.banner, .list, .sound]
+    }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let server = (response.notification.request.content.userInfo["boat"] as? String).flatMap(UUID.init)
@@ -175,7 +193,7 @@ struct Alerting: ViewModifier {
         servers.sessions.flatMap { session in
             session.notifications.filter { !$0.isAcknowledged }.map {
                 Alerts.Raised(
-                    id: "\(session.id) \($0.id)", title: session.title(of: $0), isUnworded: session.learning.contains($0.subject),
+                    id: "\(session.id) \($0.id)", title: session.title(of: $0), isUnworded: $0.waitsForWords && session.learning.contains($0.subject),
                     boat: servers.sessions.count > 1 ? session.server.name : nil,
                     server: session.id, level: $0.level, attempt: session.climbs.attempt($0, at: now),
                     serverID: $0.serverID, createdAt: $0.createdAt)

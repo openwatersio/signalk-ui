@@ -69,6 +69,24 @@ import Testing
         #expect(try text(#"{"roll": 0.5}"#, stored, at: "navigation.attitude", units) == "Roll 0.50 rad starboard")
     }
 
+    @Test func theFirstKindOfAUnitCountsEvenWithoutAPreference() throws {
+        let units = try BoatData.partUnits(
+            preset: json(#"{"categories": {"depth": {"targetUnit": "ft"}}}"#), categories: json(#"{"categoryToBaseUnit": {"distance": "m", "depth": "m"}}"#),
+            definitions: json(#"{"m": {"conversions": {"ft": {"formula": "value * 3.28084", "symbol": "ft"}}}}"#), primary: nil)
+        #expect(units.isEmpty)
+    }
+
+    @Test func onlyWhatSaysMoreLaterWaitsForItsWords() throws {
+        func waits(_ state: String, _ message: String, source: String = "gps") throws -> Bool {
+            let value = JSON.object(["state": .string(state), "message": .string(message)])
+            return try #require(BoatNotification(path: "notifications.engineRoom.smoke", value: value, source: source)).waitsForWords
+        }
+        #expect(try !waits("emergency", ""))
+        #expect(try !waits("alarm", "Smoke detected"))
+        #expect(try waits("alarm", ""))
+        #expect(try waits("alarm", "engineRoom.smoke at 1", source: "self.notificationhandler"))
+    }
+
     @Test func aDurationUnderADayKeepsItsSign() throws {
         func text(_ seconds: String) throws -> String {
             let properties = try json(#"{"left": {"units": "s", "displayUnits": {"formula": "formatDurationDHMS(value)"}}}"#)
