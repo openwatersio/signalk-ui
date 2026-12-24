@@ -324,6 +324,28 @@
       "expected": "Careful, anchor at 2"
     },
     {
+      "name": "a message someone wrote with a number as the server never writes it",
+      "path": "notifications.environment.depth.belowTransducer",
+      "source": "self.notificationhandler",
+      "message": "Keel depth at or below 2.00",
+      "meta": {
+        "units": "m",
+        "displayName": "Keel depth",
+        "zones": [
+          {
+            "upper": 2,
+            "state": "warn"
+          },
+          {
+            "lower": 5,
+            "state": "alarm",
+            "message": "Keel depth at or below 2.00"
+          }
+        ]
+      },
+      "expected": "Keel depth at or below 2.00"
+    },
+    {
       "name": "a message someone wrote with a space in front",
       "path": "notifications.environment.depth.belowTransducer",
       "source": "self.notificationhandler",
