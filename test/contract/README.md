@@ -2,14 +2,15 @@
 
 What the web UI and the native apps have to agree on, as inputs and expected results. Each file covers one module, and its `about` says how to read it.
 
-| File                 | Web                                                            | iOS and Android     |
-| -------------------- | -------------------------------------------------------------- | ------------------- |
-| `units.json`         | [src/data/units.ts](../../src/data/units.ts)                   | `Units`             |
-| `look.json`          | [src/app/look.ts](../../src/app/look.ts)                       | `Look`              |
-| `data.json`          | [src/data/model.ts](../../src/data/model.ts)                   | `BoatData`          |
-| `notifications.json` | [src/notifications/model.ts](../../src/notifications/model.ts) | `BoatNotification`  |
-| `home.json`          | [src/home](../../src/home)                                     | `Home`              |
-| `servers.json`       | None. The web UI belongs to one server                         | `Address`, `Access` |
+| File                 | Web                                                              | iOS and Android                                        |
+| -------------------- | ---------------------------------------------------------------- | ------------------------------------------------------ |
+| `units.json`         | [src/data/units.ts](../../src/data/units.ts)                     | `Units`                                                |
+| `look.json`          | [src/app/look.ts](../../src/app/look.ts)                         | `Look`                                                 |
+| `data.json`          | [src/data/model.ts](../../src/data/model.ts)                     | `BoatData`                                             |
+| `notifications.json` | [src/notifications/model.ts](../../src/notifications/model.ts)   | `BoatNotification`                                     |
+| `ladder.json`        | [src/notifications/ladder.ts](../../src/notifications/ladder.ts) | `Loudness` and `AlertLevel`, which don't follow it yet |
+| `home.json`          | [src/home](../../src/home)                                       | `Home`                                                 |
+| `servers.json`       | None. The web UI belongs to one server                           | `Address`, `Access`                                    |
 
 Change a rule by changing its case here first. The web's tests run these files as they are, except `servers.json`, which only the apps have a use for. Each app runs the copy in its `contract/` folder, which holds the cases from the web commit the app matches, so a new case here doesn't break an app that hasn't caught up.
 

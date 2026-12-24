@@ -66,7 +66,7 @@ Five levels of attention. Each notification starts on one, and climbs while nobo
 
 ### Where each priority starts
 
-The times are starting points, to be tuned on a boat.
+The times are starting points, to be tuned on a boat. On the web they are set in one place, [ladder.ts](../../src/notifications/ladder.ts), and checked by the [cases](../../test/contract/ladder.json) the native apps share.
 
 | Priority | Starts at | Climbs while unanswered | Stops at |
 | --- | --- | --- | --- |
@@ -77,12 +77,13 @@ The times are starting points, to be tuned on a boat.
 
 The five minutes come from IMO's rule for ship bridges, where a warning nobody acknowledges repeats or becomes an alarm within five minutes. The proposed Alerts API uses 300 seconds too.
 
-A notification whose level has sound turned off in the value's settings stops at Shown. That is how an admin says "never make a sound for this one" today, and it's a setting Signal K already holds.
+A notification whose level has sound turned off in the value's settings stops at Shown. That is how an admin says "never make a sound for this one" today, and it's a setting Signal K already holds. An emergency takes no notice of it: it reaches out, with sound, until someone acknowledges it or it ends.
 
 ### What stops the climb
 
-- **Someone silences or acknowledges it**, on any device.
-- **The condition ends.**
+- **Someone acknowledges it**, on any device. It goes down to Listed.
+- **Someone silences it**, on any device. It goes down to Shown, without sound, and stays there. An emergency takes no notice of silence, even from an instrument that says it was silenced and takes the sound off it.
+- **The condition ends.** If it comes back it starts from the bottom, unless that is within a minute and nobody had answered. A value that hovers at its limit is one notification that nobody has answered, whatever its priority.
 
 ### What makes it jump
 
@@ -101,6 +102,12 @@ The climb is timed from when the notification was raised. Signal K says so relia
 | A source that repeats its notification, such as NMEA 2000 or an anchor alarm | Not known. Each repeat carries a new time |
 
 For the last kind, a device counts from when it first saw the notification. One that was connected when the notification was raised is exact. One that wakes later starts the clock late and climbs late. A created time on every notification is the first thing to ask of the server.
+
+- **A climb never starts later than the device first saw the notification,** whatever time it carries.
+- **The boat's clock can be wrong,** such as a Raspberry Pi's before it has GPS. Ages are measured by the clock in the server's first message, not the device's own.
+- **It starts again when the priority changes,** up or down. A created time says when the notification was first raised, so a device that saw the change counts from then.
+- **It carries on through a dropped connection,** for a notification that is back within 5 minutes, unless it carries a later time than before, which usually means it was raised again in between. That is the same time the [toasts](#toasts) allow.
+- **It starts again after a restart that forgot the answer.** Somebody had already seen it, so it doesn't come back at its loudest. The time it carries counts only if it is later than the last one, since a boat's clock can go back when it restarts.
 
 ## What each client does
 
@@ -260,7 +267,7 @@ For an add-on to rely on this, it has to do what theirs does today.
 ## How it's built
 
 - **Notifications come from the Notifications API** (server 2.28 and later), and silence and acknowledge go back through it. Apps that already use it stay in step.
-- **The ladder is a function**: priority, status, when it was raised and the time now go in, and a level comes out. It holds nothing, so it can run in a browser, a native app or the plugin and give the same answer.
+- **The ladder is a function**: priority, status, whether it has sound and how long it has been climbing go in, and a level comes out. It holds nothing, so it can run in a browser, a native app or the plugin and give the same answer. Each device keeps the clock beside it, which says when each climb started.
 - **The plugin remembers nothing about notifications.** Its one job here is the wired sounder.
 - **Nothing rewrites a notification.** Plugins that edit `method` or `state` leave the server's own status out of step.
 - **Preferences live where Signal K keeps them.** A device's volume stays on the device. Anything a person sets for themselves goes in their application data on the server, beside their Home layout.
@@ -271,7 +278,7 @@ For an add-on to rely on this, it has to do what theirs does today.
 | Stage | Delivers | State |
 | --- | --- | --- |
 | **1. See them** | The Notifications page with the boat's notifications for everyone, the bell showing the most urgent, a mark on values in Data and on the levels that lead to them, the notification on its value's page, acknowledge and silence. No sound | Built |
-| **2. The ladder** | Toasts, the banner's first version, are built. Then sound with a volume for each device, the climb, and what ended since the page opened | Started |
+| **2. The ladder** | Toasts, the banner's first version, are built. The ladder and its clock are written, and nothing uses them or reads the server's time yet. Then sound with a volume for each device, the climb, and what ended since the page opened | Started |
 | **3. Asleep and away** | The wired sounder, then notifications from the installed web app and the native app | Not started |
 | **Later** | Raising man overboard from the shell, and the library, web component, actions and links for add-ons | Not started |
 
@@ -298,7 +305,13 @@ Most of the list is in the Alerts API, for notifications raised through it. The 
 
 ## Limits
 
-- **A late device climbs late** for notifications from sources that repeat, as in [The clock](#the-clock).
+- **A late device climbs late** for notifications from sources that repeat, as in [The clock](#the-clock). So does one that opens after a value has moved between two limits of the same priority, because the server gives the second one a new time.
+- **A dropped connection can make a climb start late.** When a value moves between two limits, or hovers at one, while the connection is down, its notification looks the same as one raised again.
+- **Changing a value's settings raises its notification again** with a new time, on the server's side. A device that opens later, or was away for the change, starts the climb from then.
+- **A boat's clock that is set while a device is connected** throws off the start of whatever is raised after, since the device only hears the server's time when it connects. If the clock was fast, it can start at its loudest.
+- **A boat's clock that is set after a notification was raised** can make its climb start early, at its loudest, or late. The notification carries the old time, and the server says its own only when the connection opens.
+- **A created time can make a climb start early** on a device that opens after the priority rose, since it says only when the notification was first raised.
+- **An alarm can arrive without sound after a silenced warning,** from an add-on that copies the method of the notification it replaces, as an anchor alarm is known to. It looks the same as one an admin turned the sound off for, so it stops at Shown.
 - **Silence doesn't come back.** Until the server times it, a silenced warning stays quiet until someone looks or it becomes an alarm.
 - **A restart forgets every answer.** Notifications that were acknowledged sound again on every device.
 - **A browser can't be relied on to wake anyone.** A sleeping tablet or a phone on silent plays nothing. The wired sounder is the dependable route until push exists.

@@ -18,6 +18,8 @@ Search and the source filter narrow what is shown without leaving the page. Othe
 
 An alarm limit is added on the page of the value it watches. In the stock admin UI it is a zone, on the Metadata page. The limit says when to raise an alarm, how serious it is and what to tell the crew. When a value passes one, it shows in [Notifications](notifications.md). Limits are kept in Signal K, so other apps follow them too.
 
+A level's first limit on a value starts with both **Sound** and **On screen** on, and either can be turned off. Normal starts without sound. Signal K keeps that choice for each level on a value, so another limit at the same level shares it.
+
 <img src="../screenshots/data-alarm-limit.png" alt="A new alarm limit for depth below transducer" width="800">
 
 ## Live values

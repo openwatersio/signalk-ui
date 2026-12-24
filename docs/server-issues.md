@@ -120,6 +120,15 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **Evidence:** reproduced on 2.38.2. After the `DELETE`, `GET /signalk/v2/api/notifications` still lists it and no delta arrives. A `PUT` of `[]` sends `state: normal` at once.
 - **In this UI:** removing a value's last limit sets an empty list first, then removes it.
 
+## Changing a value's settings raises its notification again
+
+- **Where:** `src/zones.ts`, `watchForZones`. Each change to a value's metadata carries its `zones`, so the server starts watching them afresh and forgets which one the value was in.
+- **What happens:** a value past a limit has a notification. Change anything in the value's settings, such as its name, and the next reading raises the same notification again with a new time, though the value never left the limit.
+- **Evidence:** reproduced on 2.38.2. A warning's time stayed the same through a second reading, and moved after a `PUT` of `displayName` and a third.
+- **In this UI:** nothing works around it. A device that opens later, or was away for the change, takes the new time for when the notification was raised.
+- **What would need to change:** watching again would start from the zone the value was last in, unless the zones themselves changed.
+- **Status:** not reported.
+
 ## The message for a limit without one is in stored units
 
 - **Where:** `src/zones.ts`, `defaultZoneMessage`. It puts a limit's `lower` and `upper` into the sentence as they are stored. The wording came in with [#3329](https://github.com/SignalK/signalk-server/pull/3329).
