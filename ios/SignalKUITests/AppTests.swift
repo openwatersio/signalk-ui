@@ -106,10 +106,13 @@ final class AppTests: XCTestCase {
         let close = app.buttons.matching(NSPredicate(format: "label IN {'Close', 'Cancel', 'close'}")).firstMatch
         // Where there is none, an empty search lists every app.
         if close.exists { close.tap() } else { app.searchFields.firstMatch.buttons.firstMatch.tap() }
+        // Seen first, so that they can't pass for gone while the search closes.
+        let tab = app.tabBars.buttons["Data"]
+        XCTAssertTrue(tab.wait(for: \.isHittable, toEqual: true, timeout: 15 * patience), "The tabs never came back")
         see(app.staticTexts["Freeboard-SK"]).tap()
         see(app.webViews.firstMatch)
         picture("4 Web app", after: 6)
-        XCTAssertTrue(app.tabBars.buttons["Data"].wait(for: \.isHittable, toEqual: false, timeout: 15 * patience), "The tabs are still there")
+        XCTAssertTrue(tab.wait(for: \.isHittable, toEqual: false, timeout: 15 * patience), "The tabs are still there")
         app.navigationBars.buttons.firstMatch.tap()
 
         go(to: "Data")
