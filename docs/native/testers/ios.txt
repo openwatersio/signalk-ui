@@ -1,0 +1,12 @@
+Signal K shows your boat's Signal K server on your phone: its apps, live data and alarms.
+
+You need a Signal K server. Join the boat's Wi-Fi, open the app and choose your boat. If it isn't listed, type the address you use in a browser. No boat handy? Type demo.signalk.org.
+
+Worth trying:
+• Open one of your boat's apps from Home
+• Find a value in Data, such as depth or battery voltage
+• Turn on Alerts in Account, send a test and lock your phone
+
+This is an early test build. It mostly shows things: to change settings, manage add-ons or acknowledge an alarm, use Signal K in a browser. Alarms stop about half a minute after you leave the app, so never make it your only alarm.
+
+Tell us what breaks or confuses you: Send Beta Feedback in TestFlight, or github.com/openwatersio/signalk-ui/issues
