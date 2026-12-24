@@ -13,12 +13,7 @@ public struct ValuePart: Sendable, Equatable {
 }
 
 enum Angles {
-    /// The values whose usual range runs either side of zero, from src/data/metadata.json. A `*` stands for one part of a path.
-    private static let sided = [
-        "environment.wind.angleApparent", "environment.wind.angleTrueGround", "environment.wind.angleTrueWater", "design.keel.angle",
-        "navigation.attitude.roll", "propulsion.*.drive.thrustAngle", "steering.autopilot.target.windAngleApparent",
-        "steering.autopilot.target.windAngleTrue", "steering.rudderAngle", "steering.rudderAngleTarget"
-    ].map(parts(of:))
+    private static let sided = sidedPaths.map(parts(of:))
 
     /// For an angle that Signal K has no preferred unit for.
     static let degrees = DisplayUnits(formula: "value * 180 / 3.141592653589793", symbol: "°", displayFormat: "0")

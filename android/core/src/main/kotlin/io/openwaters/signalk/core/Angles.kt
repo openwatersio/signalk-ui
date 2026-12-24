@@ -19,12 +19,7 @@ data class ValuePart(
 )
 
 internal object Angles {
-    /** The values whose usual range runs either side of zero, from src/data/metadata.json. A `*` stands for one part of a path. */
-    private val SIDED = listOf(
-        "environment.wind.angleApparent", "environment.wind.angleTrueGround", "environment.wind.angleTrueWater", "design.keel.angle",
-        "navigation.attitude.roll", "propulsion.*.drive.thrustAngle", "steering.autopilot.target.windAngleApparent",
-        "steering.autopilot.target.windAngleTrue", "steering.rudderAngle", "steering.rudderAngleTarget",
-    ).map { it.split('.') }
+    private val SIDED = sidedPaths.map { it.split('.') }
 
     /** For an angle that Signal K has no preferred unit for. */
     val DEGREES = DisplayUnits("value * 180 / 3.141592653589793", "°", "0")
