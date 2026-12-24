@@ -453,14 +453,16 @@ A field of a node can hold one of these in place of a value. There is no express
 
 What exists: widgets saved in Home's layout, a settings form with a path picker, the sizes `1x1` to `2x2`, and nine built-in types: `number`, `bar`, `gauge`, `battery`, `tank`, `engine`, `solar-charger`, `charger` and `alternator`. Each type has `slots` and a `body` written as a [tree](#a-tree-of-primitives). A tap opens the first value in Data. The code is in [src/widgets](../../src/widgets).
 
-1. **Fields.** The built-in types become definitions with `fields`, and the host's layouts draw them at every size, strips and panels included. An inverter joins them, and so does a person's choice of color. Each has to look as good as its hand-made layout did, or the layouts aren't ready.
-2. **Tapping,** with the larger view.
-3. **Controls,** starting with `switch`, `choice` and `light`, then `slider` and `button`.
-4. **New widget,** from the same fields.
-5. **Graphs,** from the server's history.
-6. **Add-ons:** definitions read from packages, content from an address, the command that checks them, and `signalk-tides` as the first.
-7. **Drawings.**
-8. **In the iOS and Android apps,** then on a phone's home screen. This can start once the fields settle in step 1, and needs a stage in the [native plan](../native/PLAN.md#stages).
+Each step is small, works on its own, and shapes the one after it.
+
+1. **The battery from fields,** at the sizes it has, drawn by the host's layouts. It has to look as good as its hand-made layout did, or the format changes before anything else is built on it.
+2. **The other built-in types,** a few at a time, with their hand-made layouts removed.
+3. **A `switch`,** the first field that controls something.
+4. **A chart beside widgets:** a ready-made Underway page in a fixed arrangement, with the [panel](home.md#on-other-screens) on a phone.
+5. **The [grid](home.md#the-grid),** with things placed anywhere at any size.
+6. **New widget,** from the same fields.
+
+What comes after is chosen from these by what people ask for, in no order yet: the larger view and other taps, the rest of the [controls](#controls), panels, a widget's color, [graphs](#graphs), [add-ons](#from-an-add-on) with `signalk-tides` as the first, [drawings](#drawings), a [layout for each screen](home.md#a-layout-for-each-screen), and the iOS and Android apps with [a phone's home screen](#on-a-phones-home-screen), which needs a stage in the [native plan](../native/PLAN.md#stages).
 
 ## Later
 
