@@ -37,6 +37,7 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 - **A description says what the reader is choosing or what will happen, and says it first.** "Which source to prefer when several report the same data", not how Signal K goes through a list. How it works inside is left out, unless someone needs it to act.
 - **A direction is shown by pointing.** A wind or rudder angle has a chevron on the side it is on, where the data has a minus sign for port. A screen reader says the side. A sign people do say stays, as in a temperature below zero, and what someone types keeps the form it is stored in.
 - **An angle is drawn at its own size.** A rudder that turns 35° either way is an arc of 70°, not a full dial, and its zero is where it is on the boat.
+- **Courses, headings and bearings are whole degrees,** whatever the unit preference says.
 - **Text never repeats what is next to it.** A line under a title, label or button adds something, or isn't there.
 - **Places are named from where the reader is.** "This" and "here" mean the phone or tablet they hold. The server's machine is "the computer Signal K runs on".
 - **Text does not break at random.** A label stays on one line, or breaks where a reader would pause. Where it can't fit, it gets a shorter form before it is cut off.
@@ -88,11 +89,13 @@ Check every button, menu item, field and page name against these.
 
 ## Toasts
 
-- **A toast says what someone would want to know now and might not be looking at.** That is something that has just arrived, or how what they just did turned out. What was already there, or is in view on the page, gets none.
-- **What needs an answer stays, and the rest leaves by itself.** One that stays holds its answers, goes when the thing is dealt with anywhere, and can always be closed.
+- **A toast says what someone would want to know now and might not be looking at.** That is something that has just arrived, or how what they just did turned out. What is in view on the page gets none. What was already there gets one only if it still needs an answer.
+- **What needs an answer stays, and the rest leaves by itself.** Alarms, emergencies and access requests stay, since someone or something is waiting on the answer. An update, a failed add-on or an add-on to set up leaves. One that stays goes when the thing is dealt with anywhere. Until then it comes back when the app opens or someone leaves Notifications.
+- **A toast can always be closed.** One that stays is then hidden on that screen until the app is opened again.
+- **A toast holds its answers only when one press is the whole answer.** Acknowledging an alarm is. An access request needs a permission and an expiration, so its toast has no Approve or Deny, and touching it opens the request with both in view.
 - **A toast is never the only place.** Whatever it says about something that waits is also on a page, and touching the toast leads there. Closing it changes nothing.
 - **Several at once share a toast.** It shows the most urgent and how many more there are. There are two at most, one that stays and one that leaves, so toasts never cover the page.
-- **What is urgent is never covered.** An alarm sits over dialogs and over passing messages such as "Saved", and can be answered from there.
+- **What is urgent is never covered.** An alarm sits over dialogs and over passing messages such as "Saved", and can be answered from there. An app that fills the screen leaves full screen when an alarm or emergency arrives.
 
 ## What the whole server waits for
 

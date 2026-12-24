@@ -187,6 +187,8 @@ A node is `{ "is": "<primitive>", … }`. The vocabulary is closed, and each ren
 
 A gauge draws an angle at its own size: a rudder that turns 35° either way is an arc of 70°, and a wind angle is a full circle. The slot's saved choice can have a `zero` of `top` or `bottom`. Without one it is where the `displayScale` says, which by default is the bottom for a rudder, since that is at the stern, and the top for anything else. Starboard is on the right either way. An angle past the end of its range stays at the end on its own side.
 
+A course, heading or bearing is shown in whole degrees, whatever the unit preference says. This is [not built yet](#build-order).
+
 #### By size
 
 A body can be a list of alternatives, each for some sizes. The first that matches is drawn.
@@ -321,7 +323,7 @@ A definition says how to draw from settings and a snapshot of data, and each hos
 
 1. **Instances and built-in types** for a number, a gauge, a bar, a switch and a trend, with the form, sizes and states.
    - Built: instances in Home's layout, the form with its path picker, the sizes `1x1` to `2x2`, the `number`, `bar` and `gauge` types with their `preview` samples, and for each slot its unit, range, source, zones and stale state, with the side and the zero of an [angle](#angles). The code is in [src/widgets](../../src/widgets).
-   - Next: `switch` and `trend`, which need [actions](#actions) and history. A slot's `state` follows the path's zones only, and not yet its notifications. The picker knows the kinds `number` and `ratio`.
+   - Next: `switch` and `trend`, which need [actions](#actions) and history. A slot's `state` follows the path's zones only, and not yet its notifications. The picker knows the kinds `number` and `ratio`. Courses, headings and bearings follow the unit preference's decimals, and are to be whole degrees.
 2. **The tree**, so those built-ins are written in the format they define, and "New widget" composes from the same primitives.
    - Built: the primitives `stack`, `value`, `label`, `icon`, `bar`, `gauge` and `state`, bodies by size, and every [operation](#operations). Every built-in type is a tree. `root`, `under` and `device` are built, with the types `battery`, `tank`, `engine`, `solar-charger`, `charger` and `alternator`, which [ready-made pages](home.md#ready-made-pages) are made of.
    - Next: "New widget", `gauge` shapes other than the arc, and `trend`, `switch`, `button` and `each`.
