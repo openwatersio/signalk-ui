@@ -42,13 +42,13 @@ Home's layout is a list of pages, each a list of items. An app is `{ "type": "ap
 | `widget` | The type's id. See [Type ids](#type-ids) |
 | `size` | One of the type's sizes. Left out, the type's default |
 | `root` | A path every slot's path is under, for a widget about one device: `electrical.batteries.house` |
-| `paths` | The slots the person filled, by slot name. Each is `{ path, source?, unit?, scale?, zero?, ignoreZones? }` |
+| `paths` | The slots the person filled, by slot name. Each is `{ path, source?, unit?, scale?, zero?, sides?, ignoreZones? }` |
 | `options` | Only the options the person changed |
 
 - **Only choices are saved.** Defaults stay with the type, so a better default reaches every widget that never changed it.
 - **Paths are relative to the boat itself.** `navigation.speedOverGround`, with no `self.` or `vessels.self.` in front. A field inside an object value is named with a JSON Pointer after a `#`: `navigation.attitude#/roll`.
 - **`source`** is left out to follow the server's priorities, or names one `$source`.
-- **`unit`, `scale`, `zero` and `ignoreZones`** are the person's changes to one slot, each left out to follow the path's metadata. `unit` is one of the server's unit names for the slot's category. `scale` is `{ lower, upper }` in SI. `zero` is where an angle's gauge has its zero. See [Angles](#angles). `ignoreZones` is `true` to draw the slot without its alarm bands.
+- **`unit`, `scale`, `zero`, `sides` and `ignoreZones`** are the person's changes to one slot, each left out to follow the path's metadata. `unit` is one of the server's unit names for the slot's category. `scale` is `{ lower, upper }` in SI. `zero` is where an angle's gauge has its zero. See [Angles](#angles). `sides` is `true` or `false` to show an angle as port and starboard or with its sign. `ignoreZones` is `true` to draw the slot without its alarm bands.
 - **An instance whose type is missing** keeps everything it has and shows a placeholder naming the type. Nothing is dropped on save.
 
 ## A type
@@ -128,13 +128,13 @@ For each slot the host hands the body:
 
 - `value`, in SI, and `text`, formatted in the person's display unit with its symbol
 - `name`, from the options, else the path's `displayName`, else a name made from the path
-- `scale`, from the options, else the path's `displayScale`, else 0 to 1 for a ratio, 35° either way for a rudder and a full turn for any other angle. Zones don't give one
+- `scale`, from the options, else the path's `displayScale`, else 0 to 1 for a ratio, or a full turn for an angle on a gauge. Where Signal K has no `displayScale`, the defaults in [metadata.json](../../src/data/metadata.json) can have one. Zones don't give one
 - `zones` and the `state` the value is in now, from the path's `zones` and its notifications
 - `at`, when it was last heard, and `stale`, which the server decides from the path's `timeout`
 
 Units follow the server's display units, which each person chooses in Preferences. A widget can override the unit for one slot.
 
-An angle to one side of the boat, such as a wind or rudder angle, also has its `side`. Its `text` has no sign, and the `value` and `gauge` parts point to the side with a chevron beside the number. Negative is to port, as in Signal K. An angle has a side when Signal K defines it from the bow or the centerline, or when its range runs either side of zero and it isn't a compass direction, pitch, yaw, trim or leeway. The UI works this out from paths until [metadata says it](../server-issues.md#nothing-says-which-angles-have-a-side). `value` keeps its sign, for a body that draws from it, and is turned to fall within the slot's scale.
+An angle to one side of the boat, such as a wind or rudder angle, also has its `side`. Its `text` has no sign, and the `value` and `gauge` parts point to the side with a chevron beside the number. Negative is to port, as in Signal K. An angle has a side when its `displayScale` runs either side of zero, unless the slot's saved `sides` says otherwise. `value` is as the boat reports it, and `"map": "scale"` finds its place in the scale even when a device counts another way, such as 350° for 10° to port.
 
 ### Options
 
@@ -185,7 +185,7 @@ A node is `{ "is": "<primitive>", … }`. The vocabulary is closed, and each ren
 
 #### Angles
 
-A gauge draws an angle at its own size: a rudder that turns 35° either way is an arc of 70°, and a wind angle is a full circle. The slot's saved choice can have a `zero` of `top` or `bottom`. Without one it is at the bottom for a rudder, which is at the stern, and at the top for anything else. Starboard is on the right either way.
+A gauge draws an angle at its own size: a rudder that turns 35° either way is an arc of 70°, and a wind angle is a full circle. The slot's saved choice can have a `zero` of `top` or `bottom`. Without one it is where the `displayScale` says, which by default is the bottom for a rudder, since that is at the stern, and the top for anything else. Starboard is on the right either way. An angle past the end of its range stays at the end on its own side.
 
 #### By size
 

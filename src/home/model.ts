@@ -29,8 +29,10 @@ export interface SlotChoice {
   unit?: string
   /** The range a bar or gauge shows, in the unit the value is stored in. */
   scale?: { lower: number; upper: number }
-  /** Where an angle's dial has its zero, or the usual place. */
+  /** Where an angle's dial has its zero. */
   zero?: Zero
+  /** Whether an angle is shown as port and starboard. */
+  sides?: boolean
   ignoreZones?: boolean
 }
 

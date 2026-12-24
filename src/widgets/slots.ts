@@ -1,8 +1,9 @@
 import { LEVELS, type Level } from '@/data/meta'
-import { itemName, type Item, type Zone } from '@/data/model'
+import { itemName, type Item, type Meta, type Zone } from '@/data/model'
 import { pathName } from '@/lib/names'
 import { shortName } from '@/data/abbreviations'
-import { angleParts, angleRange, isRelative, turnedInto, zeroOf, type Side, type Zero } from '@/data/angles'
+import { angleParts, hasSides, isAngle, placeIn, turnOf, withinTurn, type Side, type Zero } from '@/data/angles'
+import { withDefaults } from '@/data/metadata'
 import { convert, numberParts, withUnit, type DisplayUnits } from '@/data/units'
 import type { Size, SlotChoice, WidgetItem } from '@/home/model'
 import type { UnitDefinition } from '@/server/types'
@@ -31,7 +32,7 @@ export interface SlotData {
   short?: string
   /** The range a bar or gauge shows, in the unit the value is stored in. */
   scale?: { lower: number; upper: number }
-  /** Where zero is on its dial, for an angle. */
+  /** Where zero is on its dial. Only an angle has it. */
   zero?: Zero
   /** Empty when the widget ignores them. */
   zones: Zone[]
@@ -95,13 +96,12 @@ export function zoneOf(value: number | undefined, zones: readonly Zone[]): { sta
 const isRange = (scale?: { lower?: number; upper?: number }): scale is { lower: number; upper: number } =>
   typeof scale?.lower === 'number' && typeof scale.upper === 'number' && scale.upper > scale.lower
 
-/** The range to draw: what someone set, then the path's own, then 0 to 1 for a ratio or a turn for an angle. */
-function scaleOf(item: Item | undefined, choice: SlotChoice | undefined) {
+/** The range to draw: what someone set, then the path's own, then 0 to 1 for a ratio. */
+function scaleOf(meta: Meta | undefined, choice: SlotChoice | undefined) {
   if (isRange(choice?.scale)) return choice.scale
-  const meta = item?.meta
   if (isRange(meta?.displayScale)) return { lower: meta.displayScale.lower, upper: meta.displayScale.upper }
   // Zones aren't a range: they mark the bad ends, and a healthy value sits outside all of them.
-  return meta?.units === 'ratio' ? { lower: 0, upper: 1 } : item && angleRange(item.path, meta)
+  return meta?.units === 'ratio' ? { lower: 0, upper: 1 } : undefined
 }
 
 /** How a slot's value is shown: in the unit someone picked for it, or the one the server's preferences give. */
@@ -120,6 +120,31 @@ export function displayOf(
 export const fraction = (value: number, { lower, upper }: { lower: number; upper: number }) =>
   Math.max(0, Math.min(1, (value - lower) / (upper - lower)))
 
+type Drawn = Pick<SlotData, 'value' | 'scale' | 'zero' | 'side' | 'zones'>
+
+/** Where a slot's value is in its range, from 0 to 1. */
+export function shareOf({ value, scale, zero, side }: Drawn) {
+  if (!scale || value === undefined) return undefined
+  if (!zero) return fraction(value, scale)
+  const range = withinTurn(scale)
+  return fraction(placeIn(value, range, side !== undefined), range)
+}
+
+const TURNS = [-2, -1, 0, 1, 2].map((count) => count * 2 * Math.PI)
+
+/** The parts of a slot's zones that fall in its range, each as shares of it. An angle's can be a turn away. */
+export function zoneShares({ scale, zero, zones }: Drawn) {
+  if (!scale) return []
+  const range = zero ? withinTurn(scale) : scale
+  return zones.flatMap((zone) =>
+    (zero && zone.lower != null && zone.upper != null ? TURNS : [0]).flatMap((turn) => {
+      const from = fraction((zone.lower ?? range.lower) + turn, range)
+      const to = fraction((zone.upper ?? range.upper) + turn, range)
+      return to > from ? [{ from, to, state: levelOf(zone) }] : []
+    })
+  )
+}
+
 export interface Context {
   byPath: ReadonlyMap<string, Item>
   definitions?: Record<string, UnitDefinition>
@@ -128,7 +153,7 @@ export interface Context {
 export function slotData(
   choice: SlotChoice | undefined,
   { byPath, definitions }: Context,
-  { label, decimals }: { label?: string; decimals?: number } = {}
+  { label, decimals, isDial }: { label?: string; decimals?: number; isDial?: boolean } = {}
 ): SlotData {
   const item = choice ? byPath.get(choice.path) : undefined
   // One source's reading has its own value and its own silence.
@@ -136,9 +161,10 @@ export function slotData(
   const value = typeof reading?.value === 'number' ? reading.value : undefined
   const display = displayOf(item, choice, definitions)
   const stored = item?.meta?.units
-  const scale = scaleOf(item, choice)
-  const isAngle = stored === 'rad'
-  const isSided = !!item && isRelative(item.path, item.meta, choice?.scale)
+  const meta = item && withDefaults(item.path, item.meta)
+  const isTurn = isAngle(meta)
+  const isSided = isTurn && (choice?.sides ?? hasSides(meta))
+  const scale = scaleOf(meta, choice) ?? (isTurn && isDial ? turnOf(isSided) : undefined)
   const angle = (n: number, places = decimals) => {
     const { text, unit, side } = angleParts(n, display, places)
     return { text: withUnit(text, unit), side: side ?? null }
@@ -159,14 +185,14 @@ export function slotData(
   return {
     isSet: !!choice?.path,
     isKnown: !!item,
-    value: value !== undefined && isAngle && scale ? turnedInto(value, scale) : value,
+    value,
     ...read(),
     read,
     name: label || (named ? itemName(named) : ''),
     // A name someone wrote has no shorter form.
     short: label || !named ? undefined : shortName(named),
     scale,
-    zero: item && isAngle ? (choice?.zero ?? zeroOf(item.path)) : undefined,
+    zero: isTurn ? (choice?.zero ?? meta?.displayScale?.zero ?? 'top') : undefined,
     zones,
     ...zoneOf(value, zones),
     isStale: !!reading?.timedOut,
@@ -190,7 +216,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 export function choiceOf(item: WidgetItem, slot: string): SlotChoice | undefined {
   const value: unknown = isRecord(item.paths) ? item.paths[slot] : undefined
   if (!isRecord(value) || typeof value.path !== 'string' || !value.path) return undefined
-  const { path, source, unit, scale, zero, ignoreZones } = value
+  const { path, source, unit, scale, zero, sides, ignoreZones } = value
   const { lower, upper } = isRecord(scale) ? scale : {}
   return {
     path,
@@ -198,6 +224,7 @@ export function choiceOf(item: WidgetItem, slot: string): SlotChoice | undefined
     ...(typeof unit === 'string' && { unit }),
     ...(typeof lower === 'number' && typeof upper === 'number' && upper > lower && { scale: { lower, upper } }),
     ...((zero === 'top' || zero === 'bottom') && { zero }),
+    ...(typeof sides === 'boolean' && { sides }),
     ...(ignoreZones === true && { ignoreZones })
   }
 }
@@ -383,6 +410,7 @@ export function readWidget(item: WidgetItem, type: WidgetType | undefined, conte
     // A name someone wrote is the widget's, and each slot of a device keeps its own.
     const data = slotData(choice, context, {
       decimals: options.decimals,
+      isDial: slot.dial,
       label: type?.device ? undefined : options.label
     })
     slots[name] = data

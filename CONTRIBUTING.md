@@ -100,13 +100,13 @@ A web change doesn't need the native tests, and a native change doesn't need the
 
 Never hard-code a Signal K path, or a name, unit, range or behavior for one. What a value is and how to show it come from its metadata, so a value from a plugin works as well as a standard one, and people can correct it in one place for every app.
 
-When the metadata doesn't say enough, the server is what needs to change. Add what is missing to [docs/server-issues.md](docs/server-issues.md), with what the metadata would have to say.
+Where Signal K's metadata has a gap, fill it in [src/data/metadata.json](src/data/metadata.json), by path and in Signal K's own format:
 
-If a change can't wait for that, a list of paths is a hack and is treated as one:
+- It holds defaults only. Whatever the server says wins, and nothing in the file is saved to Signal K.
+- A default is something true of most boats that makes a widget work before anyone sets it up.
+- Add what is missing to [docs/server-issues.md](docs/server-issues.md), so the default can move to Signal K and leave the file.
 
-- It is in one place, and the rest of the code doesn't know about paths.
-- Its comment starts with `HACK:`, names the entry in server-issues.md, and says when it can be removed.
-- The pull request lists it under known limitations.
+When someone may need it another way for one widget, add a setting to the widget too.
 
 Paths already in the code are not an example to follow.
 

@@ -328,7 +328,6 @@ test('shows the side of an angle from the bow, on Home and in Data', async ({ pa
     design: { keel: { angle: angle(keel, 'Angle of a canting keel; negative to port.') } },
     steering: {
       rudderAngle: angle(0.1745, 'Current rudder angle, positive to starboard.', {
-        displayScale: { lower: -0.6109, upper: 0.6109 },
         zones: [{ upper: -0.5236, state: 'warn', message: 'Hard over' }]
       })
     }
@@ -376,4 +375,37 @@ test('shows the side of an angle from the bow, on Home and in Data', async ({ pa
   await expect(main.locator('[data-side=starboard]').first()).toBeVisible()
   // A limit reads as it is typed.
   await expect(main.getByText('– -30.0°')).toBeVisible()
+})
+
+test('shows an angle with its sign when someone turns port and starboard off', async ({ page }) => {
+  await report(page, {
+    steering: {
+      rudderAngle: {
+        value: -0.1745,
+        $source: 'test',
+        timestamp: new Date().toISOString(),
+        meta: { units: 'rad', displayUnits: { formula: 'value * 57.2958', symbol: '°', displayFormat: '0' } }
+      }
+    }
+  })
+  await seed('user', [
+    { type: 'widget', id: 'w1', widget: 'gauge', size: '2x2', paths: { value: { path: 'steering.rudderAngle' } } }
+  ])
+  await page.goto('./')
+  const gauge = tileOf(page, 'gauge')
+  await expect(gauge.getByRole('link')).toHaveAccessibleName(/: 10° port$/)
+  await page.getByRole('button', { name: /^More/ }).click()
+  await page.getByRole('menuitem', { name: 'Edit Home' }).click()
+  await page.locator('[data-widget=gauge]').click()
+  await page.getByRole('menuitem', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Advanced' }).click()
+  await page.getByLabel('Port and starboard').click()
+  await page.getByRole('option', { name: 'Off' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: 'Done' }).click()
+  await page.getByRole('menuitem', { name: 'Save for me' }).click()
+  await expect(gauge.getByRole('link')).toHaveAccessibleName(/: -10°$/)
+  await expect
+    .poll(async () => JSON.stringify(await stored('user')))
+    .toContain('"value":{"path":"steering.rudderAngle","sides":false}')
 })

@@ -1,5 +1,6 @@
 import { inCodeOrder, pathName } from '@/lib/names'
-import { angleParts, DEGREES, isRelative, type Side } from './angles'
+import { angleParts, DEGREES, hasSides, type Side, type Zero } from './angles'
+import { withDefaults } from './metadata'
 import { formatNumber, withUnit, type DisplayUnits } from './units'
 
 /** A range of values with an alarm level. Bounds are in the units the value is stored in, and either can be open. */
@@ -23,7 +24,7 @@ export interface Meta {
   /** What each part of a value with several parts is, such as the roll in an attitude. */
   properties?: Record<string, Pick<Meta, 'units' | 'description'>>
   /** The range a gauge shows, in the units the value is stored in. */
-  displayScale?: { lower?: number; upper?: number; type?: string; power?: number }
+  displayScale?: { lower?: number; upper?: number; type?: string; power?: number; zero?: Zero }
   /** Whether it updates regularly and so can time out (periodic), or only when something changes (event). */
   updateContract?: string
   /** Seconds without an update before the server says it timed out: 0 is never, and auto learns from how often it arrives. */
@@ -348,7 +349,7 @@ export const formatValue = (value: unknown, meta: Meta | undefined, path: string
 
 /** A value for showing, in as many parts as it has. */
 export function valueParts(value: unknown, meta: Meta | undefined, path: string): ValuePart[] {
-  if (typeof value === 'number' && isRelative(path, meta)) {
+  if (typeof value === 'number' && hasSides(withDefaults(path, meta))) {
     const { text, unit, side } = angleParts(value, meta?.displayUnits)
     return [{ text: withUnit(text, unit), side: side ?? null }]
   }

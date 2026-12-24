@@ -1,10 +1,10 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { cn } from 'cn'
-import type { Zone } from '@/data/model'
+import { withinTurn } from '@/data/angles'
 import type { Size } from '@/home/model'
 import { Sided } from '@/components/Sided'
 import { WIDGET_ICONS } from './icons'
-import { fraction, levelOf, type SlotData, type State } from './slots'
+import { shareOf, zoneShares, type SlotData, type State } from './slots'
 import { isPart, roleFor, slotsIn, textOf, type Part, type Role, type Scope } from './tree'
 
 /** The color each role is drawn in. A widget names a role and never a color, so it follows light, dark and night. */
@@ -185,22 +185,16 @@ function icon(part: Part, drawing: Drawing) {
   return <Icon aria-hidden style={{ ...room(part), color: ROLE_COLORS[role] }} className="size-4" />
 }
 
-/** The parts of the zones that fall in a range, as shares of it from 0 to 1. */
-function bands(zones: readonly Zone[], scale: { lower: number; upper: number }) {
-  return zones.flatMap((zone) => {
-    const from = fraction(zone.lower ?? scale.lower, scale)
-    const to = fraction(zone.upper ?? scale.upper, scale)
-    const state = levelOf(zone)
-    return to > from && isOff(state) ? [{ from, to, color: COLORS[state] }] : []
-  })
-}
+/** The parts of a range that are bad, and the color of each. */
+const bands = (slot: SlotData) =>
+  zoneShares(slot).flatMap(({ from, to, state }) => (isOff(state) ? [{ from, to, color: COLORS[state] }] : []))
 
 function bar(part: Part, drawing: Drawing) {
   const slot = slotOf(part, drawing)
   if (!slot) return null
   const isUp = part.direction === 'up'
-  const share = slot.scale && slot.value !== undefined ? fraction(slot.value, slot.scale) : undefined
-  const marks = slot.scale ? bands(slot.zones, slot.scale) : []
+  const share = shareOf(slot)
+  const marks = bands(slot)
   const track = (
     <span
       role="presentation"
@@ -264,8 +258,9 @@ const toDegrees = (radians: number) => (radians * 180) / Math.PI
 /** An angle's own size, so a degree is as wide on every dial. Starboard is to the right of zero wherever zero is. */
 function dialOf({ scale, zero }: SlotData): Dial {
   if (!zero || !scale) return OPEN
-  const sweep = Math.min(360, toDegrees(scale.upper - scale.lower))
-  const from = toDegrees(scale.lower)
+  const { lower, upper } = withinTurn(scale)
+  const sweep = toDegrees(upper - lower)
+  const from = toDegrees(lower)
   return zero === 'top' ? { start: from, sweep } : { start: 180 - from, sweep: -sweep }
 }
 
@@ -288,8 +283,8 @@ function gauge(part: Part, drawing: Drawing) {
   const slot = slotOf(part, drawing)
   if (!slot) return null
   const isSmall = drawing.size === '1x1'
-  const share = slot.scale && slot.value !== undefined ? fraction(slot.value, slot.scale) : undefined
-  const marks = slot.scale ? bands(slot.zones, slot.scale) : []
+  const share = shareOf(slot)
+  const marks = bands(slot)
   const isAngle = !!slot.zero
   const dial = dialOf(slot)
   const [x, y] = pointAt(RADIUS, dial, share ?? 0)

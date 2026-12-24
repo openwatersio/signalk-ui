@@ -9,6 +9,7 @@ import { Sheet } from '@/components/Sheet'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
+import { isAngle } from '@/data/angles'
 import { Reading } from '@/components/Reading'
 import { groupName, groupOf, itemName, matches, type Item } from '@/data/model'
 import { convert } from '@/data/units'
@@ -67,7 +68,12 @@ export function WidgetSettings({ item, ...props }: WidgetSettingsProps) {
 const lacksRange = (item: WidgetItem, context: Context) =>
   Object.entries(typeOf(item.widget)?.slots ?? {}).some(([name, slot]) => {
     const choice = choiceFor(item, typeOf(item.widget), name)
-    return slot.scaled && !!choice && context.byPath.has(choice.path) && !slotData(choice, context).scale
+    return (
+      slot.scaled &&
+      !!choice &&
+      context.byPath.has(choice.path) &&
+      !slotData(choice, context, { isDial: slot.dial }).scale
+    )
   })
 
 function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSettingsProps & { item: WidgetItem }) {
@@ -425,14 +431,30 @@ function SlotFields({ part, heading, slot, choice, context, onChoose, onChange, 
           key={`${choice.path} ${choice.unit}`}
           choice={choice}
           display={displayOf(item, choice, context.definitions)}
-          fallback={slotData({ path: choice.path }, context).scale}
+          fallback={slotData({ path: choice.path, sides: choice.sides }, context, { isDial: slot.dial }).scale}
           symbol={displayOf(item, choice, context.definitions)?.symbol ?? item.meta?.units}
           stored={item.meta?.units}
           onChange={(scale) => set({ scale })}
           onProblem={onProblem}
         />
       )}
-      {choice && item?.meta?.units === 'rad' && slot.dial && (
+      {choice && isAngle(item?.meta) && (
+        <Line label="Port and starboard">
+          {(id) => (
+            <Choice
+              id={id}
+              value={choice.sides === undefined ? SAME : choice.sides ? 'on' : 'off'}
+              options={[
+                [SAME, 'Automatic'],
+                ['on', 'On'],
+                ['off', 'Off']
+              ]}
+              onChange={(sides) => set({ sides: sides === SAME ? undefined : sides === 'on' })}
+            />
+          )}
+        </Line>
+      )}
+      {choice && isAngle(item?.meta) && slot.dial && (
         <Line label="Zero">
           {(id) => (
             <Choice
