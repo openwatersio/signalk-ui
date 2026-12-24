@@ -85,6 +85,10 @@ export const resume = (before: Watch, now: number): Watch =>
 export const failing = (watched: Watch) =>
   [...watched].filter(([, w]) => w.isFailing).map(([id, { isOld }]) => ({ id, isOld: !!isOld }))
 
+/** Those that reported an error too recently to say whether it lasts, or whether it is over. */
+export const notYetFailing = (watched: Watch) =>
+  [...watched].filter(([, w]) => !w.isFailing && w.failingSince !== undefined).map(([id]) => id)
+
 /** Those that have worked for long enough that failing again is news. */
 export const recovered = (watched: Watch, now: number) =>
   [...watched].filter(([, w]) => w.workingSince !== undefined && now - w.workingSince >= RECOVERED_MS).map(([id]) => id)

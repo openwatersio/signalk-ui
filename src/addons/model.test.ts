@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { entry, plugin, store } from '@/test/samples'
-import { buildAddons, hasProblem, hasUpdate, needsAttention, nameFromPackage, shorten, withoutPrefix } from './model'
+import type { StoreEntry } from '@/server/types'
+import { versionsOf } from './AddonList'
+import {
+  type Addon,
+  buildAddons,
+  hasProblem,
+  hasUpdate,
+  needsAttention,
+  nameFromPackage,
+  shorten,
+  withoutPrefix
+} from './model'
 
 const only = (sources: Parameters<typeof buildAddons>[0]) => buildAddons(sources)[0]!
 
@@ -52,6 +63,19 @@ describe('buildAddons', () => {
     [{ isRemove: true }, { step: 'done', kind: 'uninstall' }]
   ])('reads %o as %o', (flags, change) => {
     expect(only({ store: store({ installing: [entry('a', flags)] }) }).change).toEqual(change)
+  })
+
+  it('says where an update goes, during it and until the restart after it', () => {
+    const line = (more: Partial<StoreEntry>) =>
+      versionsOf(only({ plugins: [plugin('a')], store: store({ installing: [entry('a', more)] }) }))
+    expect(line({ isInstalling: true, pendingVersion: '2.0.0' })).toBe('1.0.0 to 2.0.0')
+    expect(line({ pendingVersion: '2.0.0' })).toBe('1.0.0 to 2.0.0')
+    expect(line({})).toBeUndefined()
+    // An older version than the newest, chosen on its page, is what it goes to.
+    const chosen = { installed: { version: '1.0.0', update: '2.0.0' }, change: { version: '1.5.0' } }
+    expect(versionsOf(chosen as Addon)).toBe('1.0.0 to 1.5.0')
+    const failed = { ...chosen, change: { ...chosen.change, step: 'failed' } }
+    expect(versionsOf(failed as Addon)).toBe('1.0.0 to 2.0.0')
   })
 
   it('calls installing over an installed version an update', () => {
