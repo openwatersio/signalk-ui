@@ -94,13 +94,6 @@ class ContractTest(@Suppress("unused") private val name: String, private val che
                     assertEquals(c["expected"]["value"].string, trail.value)
                 },
             ),
-            "limits" to mapOf(
-                "titles" to { c ->
-                    val value = obj("state" to JsonPrimitive("alarm"), "message" to c["message"])
-                    val notification = BoatNotification.read(c["path"].string!!, value, source = c["source"].string)!!
-                    assertEquals(c["expected"].string, notification.title((c["meta"] as? JsonObject)?.let(::Meta)))
-                },
-            ),
             "ladder" to mapOf(
                 "levels" to { c ->
                     val attempt = notification(c).attemptAfter((c["seconds"].number!! * 1000).toLong())
@@ -120,6 +113,10 @@ class ContractTest(@Suppress("unused") private val name: String, private val che
                 },
             ),
             "notifications" to mapOf(
+                "limits" to { c ->
+                    val notification = BoatNotification.read(c["path"].string!!, c["value"]!!, source = c["source"].string)!!
+                    assertEquals(c["title"].string, notification.title((c["meta"] as? JsonObject)?.let(::Meta)))
+                },
                 "read" to { c -> assertMatches(c["expected"]!!, read(c)?.let(::json) ?: JsonNull) },
                 "apply" to { c ->
                     val end = c["deltas"].array.fold(BoatNotifications()) { now, delta -> now.apply(Delta.from(delta)) }

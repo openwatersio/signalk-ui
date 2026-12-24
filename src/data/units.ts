@@ -119,6 +119,8 @@ const parsed = new Map<string, Node | null>()
 
 /** Converts an SI value for display, or gives nothing when the formula can't be used. */
 export function convert(value: number, formula: string): number | undefined {
+  // Signal K stores whatever it is given.
+  if (typeof formula !== 'string') return undefined
   if (!parsed.has(formula)) parsed.set(formula, parseFormula(formula))
   const node = parsed.get(formula)
   if (!node) return undefined
@@ -185,7 +187,7 @@ export function numberParts(
   siUnits?: string,
   decimals?: number
 ): { text: string; unit?: string } {
-  const style = display?.formula?.match(DURATION)?.[1]
+  const style = typeof display?.formula === 'string' ? display.formula.match(DURATION)?.[1] : undefined
   // A duration too long to tell is shown as the number it is.
   const duration = style && formatDuration(value, style)
   if (duration) return { text: duration }

@@ -28,14 +28,6 @@ data class Meta(val fields: JsonObject) {
         val isFromPreset = shown != null && shown["override"]["targetUnit"].string == null && shown["override"]["displayFormat"].string == null
         return Meta(if ("displayUnits" !in said && isFromPreset && units == said["units"].string) JsonObject(said + ("displayUnits" to shown)) else said)
     }
-
-    /** Whether it has a limit with these ends and no message of its own. */
-    internal fun hasUnwordedLimit(lower: Double?, upper: Double?) = fields["zones"].array.any {
-        it["message"].string.isNullOrEmpty() && endOf(it["lower"]) == lower && endOf(it["upper"]) == upper
-    }
-
-    /** The server compares a value with an end saved as null as it would with 0. */
-    private fun endOf(end: JsonElement?) = if (end is JsonNull) 0.0 else end.number
 }
 
 /** One reading from one source. */
@@ -68,8 +60,8 @@ data class Item(
     /** Its name as someone would say it: environment.wind.speedApparent is "Apparent wind speed". */
     val name get() = meta?.displayName ?: spokenName(path)
 
-    /** Its name within its level: environment.wind.speedApparent is "Speed apparent". */
-    val leafName get() = meta?.displayName ?: pathName(path)
+    /** Its name within its level, which says the rest: electrical.batteries.house.voltage is "Voltage". */
+    val leafName get() = meta?.displayName ?: spokenLeafName(path)
 
     /** The value as people read it: in the units they prefer, a position in degrees and minutes, an angle from the bow with its side. */
     val text get() = BoatData.text(partsOf(reading))
@@ -258,6 +250,16 @@ class BoatData private constructor(val items: Map<String, Item>, private val par
 
         /** A value in words. */
         fun text(value: JsonElement, meta: Meta? = null, path: String = "") = text(partsOf(value, meta, path))
+
+        /**
+         * One end of a limit, as the value itself is shown. It leaves out our default of whole degrees, which would misstate
+         * when the alarm sounds.
+         */
+        internal fun limitText(end: Double, meta: Meta, path: String): String {
+            if (!Angles.hasSides(meta, path)) return Units.format(end, meta.displayUnits, meta.units)
+            val units = meta.displayUnits?.takeIf { it.formula != null && Units.convert(end, it.formula) != null } ?: Angles.DEGREES
+            return text(listOf(Angles.part(end, units.copy(displayFormat = meta.displayUnits?.displayFormat ?: "0.0", isFormatChosen = true))))
+        }
 
         fun text(parts: List<ValuePart>) =
             parts.joinToString { listOfNotNull(it.name, it.text, it.side?.name?.lowercase()).joinToString(" ") }

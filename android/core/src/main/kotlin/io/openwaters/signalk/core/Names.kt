@@ -37,6 +37,16 @@ internal fun spokenName(path: String): String {
     return all.filterIndexed { index, word -> word != all.getOrNull(index - 1) }.joinToString(" ").replaceFirstChar { it.uppercase() }
 }
 
+/**
+ * A value's name within its level. One with a qualifier reads as speech only with its noun, so environment.wind.speedApparent
+ * is "Apparent wind speed" here too. Deeper down that would repeat the whole way there, and it is "True bearing".
+ */
+internal fun spokenLeafName(path: String): String {
+    val parts = path.split('.')
+    if (wordsOf(parts.last()).split(' ').none { it in QUALIFIERS }) return pathName(path)
+    return spokenName(if (parts.size > 3) "${parts.first()}.${parts.last()}" else path)
+}
+
 /** Orders names as people expect: capitals and accents only break a tie. */
 internal val nameOrder: Comparator<String> =
     compareBy<String> { ACCENTS.replace(Normalizer.normalize(it, Normalizer.Form.NFD), "").lowercase() }

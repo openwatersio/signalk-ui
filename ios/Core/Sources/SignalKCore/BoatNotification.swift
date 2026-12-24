@@ -84,62 +84,59 @@ public struct BoatNotification: Sendable, Equatable, Identifiable {
         return names.joined(separator: ".")
     }
 
-    /// What it's about, in words: "Depth › Below transducer", or "Man overboard".
-    public var subjectName: String {
-        if let name = Self.known[subject] { return name }
-        return pathInWords
-    }
-
-    private var pathInWords: String {
-        let names = parts(of: subject)
-        return (names.count > 1 ? Array(names.dropFirst()) : names).map(pathName).joined(separator: " › ")
-    }
+    /// What it's about, in words: "Depth below transducer", or "Man overboard".
+    public var subjectName: String { Self.known[subject] ?? spokenName(subject) }
 
     /// Whether it's about something with a name of its own, which no metadata adds to.
     public var isKnown: Bool { Self.known[subject] != nil }
 
     /// Whether an alert can wait a moment for what is known about the value, since it says more then. An emergency never does.
-    public var waitsForWords: Bool { level != .emergency && !isKnown && (isFromLimit || message.isEmpty || message.hasPrefix(subject)) }
+    public var waitsForWords: Bool { level != .emergency && !isKnown && (isFromLimit || message.isEmpty) }
 
     /// What it's about, by the name stored for the value when there is one.
     public func subjectName(about meta: Meta?) -> String { (isKnown ? nil : meta?.displayName) ?? subjectName }
 
-    /// The headline for someone who sees the value as its metadata says: its message, the limit it passed, or what it's about.
+    /// The headline for someone who sees the value as its metadata says: the limit it passed, its message, or what it's about.
     public func title(about meta: Meta?) -> String {
-        guard let meta else { return title }
-        let name = subjectName(about: meta)
-        if message.isEmpty || message == subject { return name }
-        if isFromLimit, let words = limitInWords(meta) { return "\(name) \(words)" }
-        return message.hasPrefix("\(subject) ") ? name + message.dropFirst(subject.count) : message
+        if let sentence = meta.flatMap(limitSentence) { return sentence }
+        return message.isEmpty ? subjectName(about: meta) : message
     }
 
     /// Whether the server raised it because a value passed a limit.
     public var isFromLimit: Bool { source == "self.notificationhandler" }
 
-    /// The server's own sentence for a limit, in the units the person sees. Nothing when the message is another one.
-    private func limitInWords(_ meta: Meta) -> String? {
-        // The server writes out an end saved as null, and compares values with it as with 0.
-        func number(_ text: Substring) -> Double { Double(text) ?? 0 }
-        func words(_ number: Double) -> String { BoatData.text(.number(number), meta, path: subject) }
-        // The numbers are as JavaScript writes them, and the server starts it with the value's name, or its path when it has none.
-        guard let name = [meta.displayName, subject].compactMap(\.self).first(where: { message.hasPrefix("\($0) ") }) else { return nil }
-        let range = message.dropFirst(name.count + 1)
-        if let (_, from, to) = range.wholeMatch(of: /between (-?(?:0|[1-9]\d*)(?:\.\d*[1-9])?(?:e[+-]\d+)?|null) and (-?(?:0|[1-9]\d*)(?:\.\d*[1-9])?(?:e[+-]\d+)?|null)/)?.output {
-            let lower = number(from), upper = number(to)
-            return meta.hasUnwordedLimit(lower: lower, upper: upper) ? "between \(words(lower)) and \(words(upper))" : nil
+    /// Our own sentence for a limit, in the units the person sees. Nothing when the message isn't certainly the server's.
+    private func limitSentence(_ meta: Meta) -> String? {
+        guard isFromLimit else { return nil }
+        let limits = (meta.fields["zones"]?.array ?? []).filter { $0["state"]?.string == level.rawValue }
+        guard !limits.contains(where: { $0["message"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines) == message }) else { return nil }
+        // The server takes an end stored as null for zero, so only one left out is open, and its sentence is kept.
+        func has(_ lower: Double?, _ upper: Double?) -> Bool {
+            limits.contains {
+                ($0["message"]?.string ?? "").isEmpty && $0["lower"] != .null && $0["upper"] != .null
+                    && $0["lower"]?.number == lower && $0["upper"]?.number == upper
+            }
         }
-        guard let (_, how, end) = range.wholeMatch(of: /(at or below|at or above|at) (-?(?:0|[1-9]\d*)(?:\.\d*[1-9])?(?:e[+-]\d+)?|null)/)?.output else { return nil }
-        let number = number(end)
-        let isLimit = meta.hasUnwordedLimit(lower: how == "at or below" ? nil : number, upper: how == "at or above" ? nil : number)
-        return isLimit ? "\(how) \(words(number))" : nil
+        // The server starts it with the value's name, or its path when it has none.
+        let start = meta.displayName ?? subject
+        let name = meta.displayName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? spokenName(subject)
+        if message == start { return has(nil, nil) ? name : nil }
+        guard message.hasPrefix("\(start) ") else { return nil }
+        func words(_ end: Double) -> String { BoatData.limitText(end, meta, path: subject) }
+        // The numbers are as JavaScript writes them.
+        let range = message.dropFirst(start.count + 1)
+        if let (_, from, to) = range.wholeMatch(of: /between (-?(?:0|[1-9]\d*)(?:\.\d*[1-9])?(?:e[+-]\d+)?) and (-?(?:0|[1-9]\d*)(?:\.\d*[1-9])?(?:e[+-]\d+)?)/)?.output,
+            let lower = Double(from), let upper = Double(to) {
+            return has(lower, upper) ? "\(name) between \(words(lower)) and \(words(upper))" : nil
+        }
+        guard let (_, how, end) = range.wholeMatch(of: /(at or below|at or above|at) (-?(?:0|[1-9]\d*)(?:\.\d*[1-9])?(?:e[+-]\d+)?)/)?.output,
+            let number = Double(end), has(how == "at or below" ? nil : number, how == "at or above" ? nil : number)
+        else { return nil }
+        return "\(name) \(how) \(words(number))"
     }
 
     /// The headline without anything known about the value: its message, or what it's about when it came without one.
-    public var title: String {
-        // The server's own message for a limit starts with the value's path when the value has no name.
-        if message.hasPrefix("\(subject) ") { return subjectName + message.dropFirst(subject.count) }
-        return message.isEmpty ? subjectName : message
-    }
+    public var title: String { title(about: nil) }
 
     fileprivate var raised: Date { (createdAt ?? timestamp).flatMap(date) ?? .distantPast }
 

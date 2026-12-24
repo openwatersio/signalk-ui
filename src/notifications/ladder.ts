@@ -1,6 +1,6 @@
 /* Works out how hard to try to reach someone about a notification. See docs/specs/notifications.md#the-ladder. */
 import { HOVER_MS, RETURN_MS } from './arrivals'
-import type { BoatNotification, UrgentLevel } from './model'
+import { LIMITS, type BoatNotification, type UrgentLevel } from './model'
 
 /** How hard to try, from least to most. */
 export const ATTENTION = ['listed', 'shown', 'asking', 'sounding', 'reachingOut'] as const
@@ -38,9 +38,6 @@ export function attentionFor(
   const steps = LADDER[n.level]
   return { attention: (steps.findLast(([after]) => seconds >= after) ?? steps[0]!)[1], makesSound }
 }
-
-/** What the server calls itself when a value crosses one of its limits. */
-const LIMITS = 'self.notificationhandler'
 
 interface Climb {
   level: UrgentLevel

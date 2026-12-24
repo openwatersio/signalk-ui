@@ -54,9 +54,15 @@ export function AddonList({ addons, short, line = (e) => e.line, end = installSt
 export const addressOf = (e: Pick<Addon, 'id'>, page?: 'about' | 'log' | 'versions' | 'changes' | 'checks') =>
   `/addons/${encodeURIComponent(e.id)}${page ? `/${page}` : ''}`
 
-/** Where an update goes from and to. */
-export const versionsOf = ({ installed }: Addon) =>
-  installed && (installed.update ? `${installed.version} to ${installed.update}` : installed.version)
+/** Where an update goes from and to. Until a restart, what is installed says the version it had before. */
+export function versionsOf({ installed, change }: Addon) {
+  if (!installed) return undefined
+  // Trying again after a failure goes to the newest.
+  const to = change?.step === 'failed' ? (installed.update ?? change.version) : (change?.version ?? installed.update)
+  if (to) return `${installed.version} to ${to}`
+  // Only the server knows what it installed, and an old one doesn't say.
+  return change?.step === 'done' ? undefined : installed.version
+}
 
 /** One mark for anything wrong with an add-on. Its page says what. Color is kept for what someone can act on. */
 const Problem = ({ addon }: { addon: Addon }) => (

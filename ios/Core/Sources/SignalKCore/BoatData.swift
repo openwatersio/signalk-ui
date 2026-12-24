@@ -28,15 +28,6 @@ public struct Meta: Sendable, Equatable {
         }
         self.init(all)
     }
-
-    /// Whether it has a limit with these ends and no message of its own.
-    func hasUnwordedLimit(lower: Double?, upper: Double?) -> Bool {
-        // The server compares a value with an end saved as null as it would with 0.
-        func end(_ end: JSON?) -> Double? { end == .null ? 0 : end?.number }
-        return (fields["zones"]?.array ?? []).contains {
-            ($0["message"]?.string ?? "").isEmpty && end($0["lower"]) == lower && end($0["upper"]) == upper
-        }
-    }
 }
 
 /// One reading from one source.
@@ -81,8 +72,8 @@ public struct Item: Sendable, Equatable, Identifiable {
     /// Its name as someone would say it: environment.wind.speedApparent is "Apparent wind speed".
     public var name: String { meta?.displayName ?? spokenName(path) }
 
-    /// Its name within its level: environment.wind.speedApparent is "Speed apparent".
-    public var leafName: String { meta?.displayName ?? pathName(path) }
+    /// Its name within its level, which says the rest: electrical.batteries.house.voltage is "Voltage".
+    public var leafName: String { meta?.displayName ?? spokenLeafName(path) }
 
     /// The value as people read it: in the units they prefer, a position in degrees and minutes, an angle from the bow with
     /// its side.
@@ -315,6 +306,16 @@ extension BoatData {
 
 extension BoatData {
     public static func text(_ value: JSON, _ meta: Meta? = nil, path: String = "") -> String { text(valueParts(value, meta, path: path)) }
+
+    /// One end of a limit, as the value itself is shown. It leaves out our default of whole degrees, which would misstate when
+    /// the alarm sounds.
+    static func limitText(_ end: Double, _ meta: Meta, path: String) -> String {
+        guard Angles.hasSides(meta, path: path) else { return Units.format(end, meta.displayUnits, units: meta.units) }
+        var units = meta.displayUnits.flatMap { $0.formula.flatMap { Units.convert(end, $0) } == nil ? nil : $0 } ?? Angles.degrees
+        units.displayFormat = meta.displayUnits?.displayFormat ?? "0.0"
+        units.isFormatChosen = true
+        return text([Angles.part(end, units)])
+    }
 
     public static func text(_ parts: [ValuePart]) -> String {
         parts.map { [$0.name, $0.text, $0.side?.rawValue].compactMap(\.self).joined(separator: " ") }.joined(separator: ", ")

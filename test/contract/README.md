@@ -9,10 +9,9 @@ What the web UI and the native apps have to agree on, as inputs and expected res
 | `data.json`          | [src/data/model.ts](../../src/data/model.ts)                     | `BoatData`             |
 | `notifications.json` | [src/notifications/model.ts](../../src/notifications/model.ts)   | `BoatNotification`     |
 | `ladder.json`        | [src/notifications/ladder.ts](../../src/notifications/ladder.ts) | `Attempt` and `Climbs` |
-| `limits.json`        | None yet                                                         | `BoatNotification`     |
 | `home.json`          | [src/home](../../src/home)                                       | `Home`                 |
 | `servers.json`       | None. The web UI belongs to one server                           | `Address`, `Access`    |
 
-Change a rule by changing its case here first. The web's tests run these files as they are, except `servers.json`, which only the apps have a use for, and `limits.json`, which the web doesn't follow yet. Each app runs the copy in its `contract/` folder, which holds the cases from the web commit the app matches, so a new case here doesn't break an app that hasn't caught up.
+Change a rule by changing its case here first. The web's tests run these files as they are, except `servers.json`, which only the apps have a use for. Each app runs the copy in its `contract/` folder, which holds the cases from the web commit the app matches, so a new case here doesn't break an app that hasn't caught up.
 
 Keep a test in TypeScript when it is about the web's code rather than a rule, such as whether the same object comes back.

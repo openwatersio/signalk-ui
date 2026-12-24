@@ -1,7 +1,7 @@
 package io.openwaters.signalk.core
 
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonNull
 
 /** The levels that need someone, from least to most urgent, as Signal K names them. */
 enum class UrgentLevel { ALERT, WARN, ALARM, EMERGENCY }
@@ -39,10 +39,8 @@ data class BoatNotification(
             return (if (parts.size > 1 && parts.last() == id) parts.dropLast(1) else parts).joinToString(".")
         }
 
-    /** What it's about, in words: "Depth › Below transducer", or "Man overboard". */
-    val subjectName: String
-        get() = KNOWN[subject] ?: subject.split('.').let { if (it.size > 1) it.drop(1) else it }
-            .joinToString(" › ", transform = ::pathName)
+    /** What it's about, in words: "Depth below transducer", or "Man overboard". */
+    val subjectName get() = KNOWN[subject] ?: spokenName(subject)
 
     /** Whether it's about something with a name of its own, which no metadata adds to. */
     val isKnown get() = subject in KNOWN
@@ -51,46 +49,43 @@ data class BoatNotification(
     val isFromLimit get() = source == "self.notificationhandler"
 
     /** Whether an alert can wait a moment for what is known about the value, since it says more then. An emergency never does. */
-    val waitsForWords get() = level != UrgentLevel.EMERGENCY && !isKnown && (isFromLimit || message.isEmpty() || message.startsWith(subject))
+    val waitsForWords get() = level != UrgentLevel.EMERGENCY && !isKnown && (isFromLimit || message.isEmpty())
 
     /** What it's about, by the name stored for the value when there is one. */
     fun subjectName(about: Meta?) = about?.displayName?.takeUnless { isKnown } ?: subjectName
 
-    /** The headline for someone who sees the value as its metadata says: its message, the limit it passed, or what it's about. */
-    fun title(about: Meta?): String {
-        if (about == null) return title
-        val name = subjectName(about)
-        if (message.isEmpty() || message == subject) return name
-        if (isFromLimit) limitInWords(about)?.let { return "$name $it" }
-        return if (message.startsWith("$subject ")) name + message.drop(subject.length) else message
-    }
+    /** The headline for someone who sees the value as its metadata says: the limit it passed, its message, or what it's about. */
+    fun title(about: Meta?) = about?.let(::limitSentence) ?: message.ifEmpty { subjectName(about) }
 
-    /** The server's own sentence for a limit, in the units the person sees. Nothing when the message is another one. */
-    private fun limitInWords(about: Meta): String? {
-        // The server writes out an end saved as null, and compares values with it as with 0.
-        fun number(text: String) = if (text == "null") 0.0 else text.toDouble()
-        fun words(number: Double) = BoatData.text(JsonPrimitive(number), about, subject)
+    /** Our own sentence for a limit, in the units the person sees. Nothing when the message isn't certainly the server's. */
+    private fun limitSentence(about: Meta): String? {
+        if (!isFromLimit) return null
+        val limits = about.fields["zones"].array.filter { it["state"].string == level.name.lowercase() }
+        if (limits.any { it["message"].string?.trim() == message }) return null
+        // The server takes an end stored as null for zero, so only one left out is open, and its sentence is kept.
+        fun has(lower: Double?, upper: Double?) = limits.any {
+            it["message"].string.isNullOrEmpty() && it["lower"] !is JsonNull && it["upper"] !is JsonNull && it["lower"].number == lower && it["upper"].number == upper
+        }
         // The server starts it with the value's name, or its path when it has none.
-        val start = listOfNotNull(about.displayName, subject).find { message.startsWith("$it ") } ?: return null
+        val start = about.displayName ?: subject
+        val name = about.displayName?.trim() ?: spokenName(subject)
+        if (message == start) return name.takeIf { has(null, null) }
+        if (!message.startsWith("$start ")) return null
+        fun words(end: Double) = BoatData.limitText(end, about, subject)
         val sentence = message.drop(start.length + 1)
         RANGE.matchEntire(sentence)?.destructured?.let { (from, to) ->
-            val lower = number(from)
-            val upper = number(to)
-            return if (about.hasUnwordedLimit(lower, upper)) "between ${words(lower)} and ${words(upper)}" else null
+            val lower = from.toDouble()
+            val upper = to.toDouble()
+            return if (has(lower, upper)) "$name between ${words(lower)} and ${words(upper)}" else null
         }
         val (how, end) = ONE_END.matchEntire(sentence)?.destructured ?: return null
-        val number = number(end)
-        val isLimit = about.hasUnwordedLimit(number.takeIf { how != "at or below" }, number.takeIf { how != "at or above" })
-        return if (isLimit) "$how ${words(number)}" else null
+        val number = end.toDouble()
+        val isLimit = has(number.takeIf { how != "at or below" }, number.takeIf { how != "at or above" })
+        return if (isLimit) "$name $how ${words(number)}" else null
     }
 
     /** The headline without anything known about the value: its message, or what it's about when it came without one. */
-    val title: String
-        get() = when {
-            // The server's own message for a limit starts with the value's path when the value has no name.
-            message.startsWith("$subject ") -> subjectName + message.drop(subject.length)
-            else -> message.ifEmpty { subjectName }
-        }
+    val title get() = title(null)
 
     internal val raised get() = timeOf(createdAt ?: timestamp) ?: 0
 
@@ -113,7 +108,7 @@ data class BoatNotification(
         )
 
         /** As JavaScript writes one. */
-        private const val NUMBER = """(-?(?:0|[1-9]\d*)(?:\.\d*[1-9])?(?:e[+-]\d+)?|null)"""
+        private const val NUMBER = """(-?(?:0|[1-9]\d*)(?:\.\d*[1-9])?(?:e[+-]\d+)?)"""
         private val RANGE = Regex("between $NUMBER and $NUMBER")
         private val ONE_END = Regex("(at or below|at or above|at) $NUMBER")
 

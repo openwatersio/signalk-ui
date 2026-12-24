@@ -10,8 +10,7 @@ import Testing
         "look": ["lookFor", "readConditions"],
         "data": ["flatten", "applyDelta", "names", "values", "matches", "ago", "levels", "trails", "sides"],
         "ladder": ["levels", "clock"],
-        "limits": ["titles"],
-        "notifications": ["read", "apply", "order", "names"],
+        "notifications": ["read", "apply", "order", "names", "limits"],
         "home": ["apps", "shown"],
         "servers": ["addresses", "access"]
     ]
@@ -201,13 +200,10 @@ import Testing
         #expect(notification.subjectName == c.string("subjectName"))
         #expect(notification.title == c.string("title"))
     }
-}
 
-@Suite struct LimitsContract {
-    @Test(arguments: Case.all("limits", "titles")) func titles(_ c: Case) throws {
-        let value = object(["state": "alarm", "message": c["message"]])
-        let notification = try #require(BoatNotification(path: c.string("path"), value: value, source: c.string("source")))
-        #expect(notification.title(about: c["meta"]?.object.map(Meta.init)) == c.expected.string)
+    @Test(arguments: Case.all("notifications", "limits")) func limits(_ c: Case) throws {
+        let notification = try #require(BoatNotification(path: c.string("path"), value: c["value"]!, source: c.string("source")))
+        #expect(notification.title(about: c["meta"]?.object.map(Meta.init)) == c.string("title"))
     }
 }
 

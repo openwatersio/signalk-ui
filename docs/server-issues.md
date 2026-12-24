@@ -134,8 +134,17 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **Where:** `src/zones.ts`, `defaultZoneMessage`. It puts a limit's `lower` and `upper` into the sentence as they are stored. The wording came in with [#3329](https://github.com/SignalK/signalk-server/pull/3329).
 - **What happens:** an alarm limit saved without a message raises a notification that gives its range in the SI unit, unrounded and without naming the unit: radians for an angle, kelvin for a temperature, pascals for a pressure. Every client that shows a notification's message shows that. An angle to port also has a minus sign where people say the side.
 - **Evidence:** seen on 2.38.2. A limit from -179° to 179° on the apparent wind angle raised "environment.wind.angleApparent between -3.1241393610698505 and 3.1241393610698505".
-- **In this UI:** the message is optional when adding a limit. The native apps work around it by [writing their own sentence](specs/notifications.md#the-message) from the stored limit, only when the sentence is certainly the server's. Notifications and toasts on the web put the value's name in place of its path and show the rest as it is. The workaround can go once the notification carries the limits as numbers.
+- **In this UI:** the message is optional when adding a limit. The web UI and the native apps work around it by [writing their own sentence](specs/notifications.md#the-message) from the stored limit, only when the sentence is certainly the server's. The workaround can go once the notification carries the limits as numbers.
 - **What would need to change:** the sentence would give the limits rounded, with a unit, in the boat's preferred units. One message goes to everyone, so it can't follow each person's units. For that, the notification would also have to carry the limits as numbers, so each client can write its own sentence.
+- **Status:** not reported upstream.
+
+## A limit with an end stored as null never raises its alarm as meant
+
+- **Where:** `src/zones.ts`, `zoneIndexOf`. It takes an end that is missing for an open one, but compares a value with `null`, which JavaScript counts as zero.
+- **What happens:** `{ "lower": 2, "upper": null }` never raises anything, and `{ "lower": null, "upper": 2 }` leaves out every value below zero. The server stores both without complaint, and the message says "between 2 and null".
+- **Evidence:** read in 2.38.2, and its `zoneIndexOf` gives no zone for 3 and for -1 with those limits.
+- **In this UI:** the editor leaves an open end out. A limit that another app stored with a null still shows as open on its value's page and on gauges, while its message is shown as the server wrote it.
+- **What would need to change:** `null` would count as missing, or be refused when a limit is saved.
 - **Status:** not reported upstream.
 
 ## The standard admin UI crashes when web apps are off

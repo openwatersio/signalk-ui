@@ -178,19 +178,17 @@ Softer sound doesn't fix a notification that shouldn't have fired.
 
 ### The message
 
-A notification's message is shown word for word. The one exception is a limit saved without a message, for which Signal K makes up a sentence such as "environment.wind.angleApparent between -0.2 and 0.3", in the stored unit and without naming it. Each app writes its own sentence there, from the limit: the value's name, and the limit in the reader's units and the value's decimals, with the side for an angle that has one.
+A notification's message is shown word for word. The one exception is a limit saved without a message, for which Signal K makes up a sentence such as "environment.wind.angleApparent between -0.2 and 0.3", in the stored unit and without naming it. Each app writes its own sentence there, from the limit: the value's name, and the limit in the reader's units, with the side for an angle that has one. It has the decimals someone chose for the value, but isn't rounded to whole degrees by default, which would misstate when the alarm sounds.
 
 An app does so only when the sentence is certainly the server's, which takes all three:
 
 - It comes from the server's own handler for limits, whose source is `self.notificationhandler`.
-- The stored limit has no message.
+- The stored limit has no message, and no other limit at its level has that text as its own.
 - The text is exactly what the server writes for that limit.
 
 Anything a person or an add-on wrote stays as it is.
 
-The iPhone and Android apps do this, and [limits.json](../../test/contract/limits.json) has the cases for every app.
-
-**Not built yet:** the web UI shows the server's sentence as it came. In every app a message that starts with the value's path has its name there instead, whoever wrote it.
+The cases every app follows are the limits in [notifications.json](../../test/contract/notifications.json).
 
 ### Toasts
 

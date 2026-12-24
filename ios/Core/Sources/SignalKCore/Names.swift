@@ -48,6 +48,14 @@ func spokenName(_ path: String) -> String {
     return capitalized(said.joined(separator: " "))
 }
 
+/// A value's name within its level. One with a qualifier reads as speech only with its noun, so environment.wind.speedApparent
+/// is "Apparent wind speed" here too. Deeper down that would repeat the whole way there, and it is "True bearing".
+func spokenLeafName(_ path: String) -> String {
+    let parts = parts(of: path)
+    guard words(of: parts.last!).components(separatedBy: " ").contains(where: qualifiers.contains) else { return pathName(path) }
+    return spokenName(parts.count > 3 ? "\(parts[0]).\(parts.last!)" : path)
+}
+
 /// Without capitals and accents.
 func plain(_ text: String) -> String {
     text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en"))
