@@ -49,36 +49,51 @@ jobs:
       - shell: bash
         run: swift test --package-path ios/Core 2>&1 | tee "$RUNNER_TEMP/core.log" && grep -q 'Suite SessionTests passed' "$RUNNER_TEMP/core.log"
 
+      - name: Build
+        timeout-minutes: 15
+        run: >-
+          xcodebuild build-for-testing -quiet -project ios/SignalK.xcodeproj -scheme SignalK
+          -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath "$RUNNER_TEMP/derived"
+
       - name: Start the simulator
+        timeout-minutes: 10
         run: |
-          sysctl -n hw.ncpu hw.memsize
+          mkdir -p "$RUNNER_TEMP/out"
+          nohup bash -c 'while :; do echo "## $(date -u +%T) $(sysctl -n vm.loadavg)"; ps -Aceo pcpu,time,comm -r | head -14; sleep 20; done' > "$RUNNER_TEMP/out/busy.log" 2>&1 &
+          sysctl -n hw.ncpu hw.memsize kern.hv_vmm_present
           id=$(xcrun simctl list devices available -j | jq -r 'first(.devices[][] | select(.name == "iPhone 18 Pro") | .udid)')
-          xcrun simctl bootstatus "$id" -b
+          echo "id=$id" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$id" -b | tail -2
           if [ "${{ matrix.push }}" = off ]; then
             xcrun simctl spawn "$id" launchctl disable user/foreground/com.apple.apsd
             xcrun simctl spawn "$id" launchctl bootout user/foreground/com.apple.apsd || true
           fi
           xcrun simctl spawn "$id" launchctl list | grep -E "apsd|dasd" || true
-          (while :; do echo "## $(date -u +%T) $(sysctl -n vm.loadavg)"; ps -Aceo pcpu,time,comm -r | head -12; sleep 20; done > "$RUNNER_TEMP/busy.log" 2>&1 &)
-          echo "id=$id" >> "$GITHUB_ENV"
 
-      - run: >-
-          xcodebuild test -project ios/SignalK.xcodeproj -scheme SignalK
-          -destination "platform=iOS Simulator,id=$id"
-          -resultBundlePath "$RUNNER_TEMP/SignalK.xcresult"
+      - name: Test
+        timeout-minutes: 25
+        run: >-
+          xcodebuild test-without-building -project ios/SignalK.xcodeproj -scheme SignalK
+          -destination "platform=iOS Simulator,id=$id" -derivedDataPath "$RUNNER_TEMP/derived"
+          -resultBundlePath "$RUNNER_TEMP/out/SignalK.xcresult" 2>&1 | tee "$RUNNER_TEMP/out/test.log" | grep -E "Test Case|error:|TEST"
         env:
           TEST_RUNNER_SIGNALK_TEST_SERVERS: ${{ env.SIGNALK_TEST_SERVERS }}
-          # GitHub's Macs are several times slower than one on a desk.
           TEST_RUNNER_SIGNALK_TEST_PATIENCE: 4
 
-      - if: always()
+      - name: Pretend push
+        if: always()
+        timeout-minutes: 3
         run: |
-          xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/SignalK.xcresult" | jq '{passedTests,failedTests,skippedTests}'
-          cat "$RUNNER_TEMP/busy.log"
+          echo '{"aps":{"alert":{"title":"Aurora","body":"Pretend push"},"sound":"default"}}' | xcrun simctl push "$id" io.openwaters.signalk -
+          sleep 6
+          xcrun simctl io "$id" screenshot "$RUNNER_TEMP/out/push.png"
+          xcrun simctl spawn "$id" log show --last 1m --style compact --predicate 'process == "SpringBoard" AND eventMessage CONTAINS "openwaters"' > "$RUNNER_TEMP/out/push.log" || true
+          grep -c . "$RUNNER_TEMP/out/push.log"
 
       - if: always()
+        timeout-minutes: 5
         uses: actions/upload-artifact@v7.0.2
         with:
           name: trial-${{ matrix.push }}-${{ matrix.try }}
-          path: ${{ runner.temp }}/*.xcresult
+          path: ${{ runner.temp }}/out
           retention-days: 3
