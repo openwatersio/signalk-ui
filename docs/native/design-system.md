@@ -134,7 +134,7 @@ The apps use the system font and its named styles, so they follow the reader's t
 | Logs and raw data | Monospaced | `.monospaced()` | `FontFamily.Monospace` |
 
 - **Live numbers use digits of equal width,** so they don't jitter: `monospacedDigit()` on iOS, the `tnum` font feature on Android.
-- **At large text sizes a row stacks,** with its value under its title. Its buttons and icons stay at the end. Nothing important is cut short with "…".
+- **At large text sizes a row stacks,** with its value under its title. Its buttons and icons stay at the end. Nothing important is cut short with "…". On Android the main menu's labels grow only as far as they fit whole.
 
 ## Space, shape and depth
 
@@ -142,6 +142,7 @@ The apps use the system font and its named styles, so they follow the reader's t
 | --- | --- | --- | --- |
 | Smallest touch target | 44 px | 44 pt | 48 dp |
 | Row height | 56 px or more | The list's own | 56 dp or more |
+| Widest a form gets | The page's width | The list's own | 480 dp |
 | Page margin | 16 px, 32 px on a tablet, and 8% more each side of rows on a wide screen | The list's own | 16 dp, 24 dp on a tablet |
 | Between groups | 24 px | The list's own | 24 dp |
 | Card corner | 18 px | The list's own | `shapes.large` |
@@ -173,11 +174,13 @@ With Reduce Transparency on, iOS makes the glass solid. The apps check that Home
 | **iOS** | `TabView`, a floating glass bar | The same `TabView` with `.sidebarAdaptable` |
 | **Android** | `NavigationBar` | `NavigationRail`, wide when there is room, through `NavigationSuiteScaffold` |
 
+**A phone on its side has little height.** On Android the menu moves to the side there, as a rail, and titles are small. While someone types, the title bar goes too, so the field stays in view above the keyboard.
+
 The items match the web's: Home, Data, Add-ons, Notifications and Account. Notifications shows a badge and is for everyone, since it holds the boat's alarms. Add-ons is for admins, and joins when it's built, [last](PLAN.md#stages).
 
 **Account is a screen in the apps.** On the web it opens a menu, but a tab has to lead somewhere. It lists the server that is open and who is signed in, a way to [switch](#servers), Appearance, Preferences, Settings, Help, and Sign out. On a tablet, Settings has its own place in the menu, as on the web.
 
-An open web app hides the bar on a phone and collapses the menu on a tablet. There is always a visible way back, and an alarm shows in a line at the bottom.
+An open web app hides the menu, on a tablet too. There is always a visible way back, and an alarm shows in a line, at the bottom on iOS and at the top on Android.
 
 When search across the whole app arrives, iOS gives it the separate search tab beside the bar, as [structure.md](../structure.md#search) describes. That makes six items on a phone, so one has to move first.
 
@@ -198,6 +201,8 @@ With one server, nothing mentions switching. First run is the same screen as add
 iOS has no menu on a large title, and one drawn by hand is missing from VoiceOver. So the button beside it is the system's own.
 
 **A boat that can't be shown says why, in place of its pages.** Signing in, a certificate to decide about, or another boat at the address take the place of Home, Data and Notifications. The menu stays, so another boat is never out of reach.
+
+**A web app whose boat is out of reach says so.** On iOS that is after 20 seconds without a connection, with a button to try again, and the app opens by itself once the boat is back. Reload and Try again look for the boat first while it's out of reach, so the sign-in never goes to another boat at the same address.
 
 ### Pages
 

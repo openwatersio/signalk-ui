@@ -40,7 +40,7 @@ On a tablet or laptop the main menu runs down the side, with Home, Data and Add-
 
 On a phone the menu is a bar along the bottom with Home, Data, Add-ons, Notifications and the account. Settings is in the account menu there.
 
-The bar at the top of each page holds Back, the page's actions and a More menu when the page has less common actions.
+The bar at the top of each page holds Back, the page's actions and a More menu when the page has less common actions. Back returns to the page before. On a page opened from a link it goes up to the page above, and in Data it always goes up a level.
 
 Add-ons and Settings are for admins only. Other people see Home, Data, Notifications and the account.
 
@@ -92,9 +92,9 @@ The goal is one place for everything on the boat that needs the crew's attention
 | --- | --- |
 | Security on, public viewing allowed | Home, without signing in. The current user link says "Sign in" |
 | Security on, no public viewing | The sign-in page first |
-| Security off | No sign-in page. A notification says the boat is open to anyone on the network, with a link to turn security on |
+| Security off | No sign-in page. Settings says that anyone can change anything, on the row that leads to Security |
 
-Requesting an account is on the sign-in page. An admin approves it from Notifications.
+When a person or device requests access, an admin answers it in Notifications.
 
 ## Where each page goes
 
@@ -125,8 +125,8 @@ Every page in the stock UI.
 | Server > Settings: data logs | **Settings > Server > Data logs**, with the files |
 | Server > Settings: data timeouts, pruning other boats | **Settings > Data timeouts**, next to Priority |
 | Server > Server Logs | **Settings > Server > Server log**, with search and filters, and the data logs alongside. Add-ons and connections link to the log filtered to their own messages |
-| Server > Update | **Settings > Server**: current version, what's new, and one button that updates, restarts and says when it's back. Offers a backup first. If the install can't update from here, it shows the steps for that setup. Notifications tells admins when an update is available. Add-on updates stay in Add-ons |
-| Server > Backup/Restore | **Settings > Server > Backups**, showing when the last one was made. Restoring restarts the server and says when it's back. Automatic backups come later, and shouldn't only be saved on the boat's computer |
+| Server > Update | **Settings > Server**: the current version, and a button that installs its update. The [restart bar](features/settings.md#restarting) then finishes it. If the install can't update from here, it says to update the Docker image, or to update it the way it was installed. Notifications tells admins when an update is available. Add-on updates stay in Add-ons |
+| Server > Backup/Restore | **Settings > Server > Backups**. The [restart bar](features/settings.md#restarting) finishes a restore. Automatic backups come later, and shouldn't only be saved on the boat's computer |
 | Security > Settings | **Settings > Security**, with single sign-on under "Advanced" |
 | Security > Users | **Settings > Users** |
 | Security > Devices | **Settings > Devices**, with clear names instead of IDs |
