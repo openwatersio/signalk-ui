@@ -1,0 +1,128 @@
+# Running the iOS tests on our own Mac
+
+GitHub often has no Mac free, so the iOS tests can also run on a Mac of ours. It takes them for commits on `main` and for the nightly builds, when it has room. GitHub's Macs do everything else: pull requests, signing and uploads, and any job ours can't take or doesn't finish. No signing keys go on our Macs.
+
+[ci-mac.mjs](../../scripts/ci-mac/ci-mac.mjs) is the program that does it, and needs nothing but Node.js, [Tart](https://tart.run) and [Softnet](https://github.com/cirruslabs/softnet).
+
+## What happens to a job
+
+1. **Find a Mac**, in the [Native apps workflow](../../.github/workflows/native.yml), waits up to three minutes for one of ours to answer.
+2. On our Mac, the program looks for such a run every 15 seconds. If there is enough memory and disk, it copies the prepared virtual Mac, starts the copy, and tries to reach the Mac and the home network from inside it. If it reaches anything, it stops there.
+3. It registers a runner that takes one job, for that run only, and marks the commit with a status named after the run. The workflow sees the status and sends the job.
+4. When the job ends, the copy is deleted.
+
+If no Mac answers, or ours goes away before the job finishes, the job runs on GitHub's. A test that fails on ours fails the run, and isn't tried again on GitHub's. To try it again, run all jobs again, not only the failed ones.
+
+There is one gap. If our Mac goes away in the seconds between answering and getting the job, GitHub keeps the job waiting for up to a day. The program looks for such a job when it is back, and tries to take it three times. If a run is stuck on "iOS app on our Mac", cancel it and start it again.
+
+One virtual Mac runs at a time. If the Mac runs low on memory while it's running, the program stops it before anything else has to stop.
+
+## Keeping strangers' code out
+
+This repository is public, and a pull request from a fork can change the workflow and name any runner. These keep it away:
+
+- **The runner group** lets in one workflow, [ios-app.yml](../../.github/workflows/ios-app.yml), as it is on `main`. GitHub enforces this, so a changed copy in a pull request gets no runner. The program checks the group before it registers a runner.
+- **ios-app.yml** sends only `main`'s own commits to our Macs. A fork can call the copy on `main`, but can't change what it checks.
+- **The program** starts a runner only for those same runs, so there is usually none to take a job.
+- **The virtual Mac** is new for each job, holds no keys, and can't reach the Mac it runs on or the home network. This also covers the packages that the tests install.
+
+Don't add other workflows to the group, and don't register a runner outside it.
+
+## Setting it up
+
+You need to own the GitHub organization and be able to use `sudo` on the Mac. The Mac needs about 9 GB of memory to spare while a job runs, and 150 GB of disk. It has to log in by itself after a restart.
+
+1. Install Tart, and prepare the virtual Mac, as in [Updating](#updating).
+2. Write `~/.config/ci-mac/config.json`. `DEFAULTS` in the program lists the settings. The ones that differ between Macs are:
+
+   ```json
+   { "name": "mac-1", "tart": "/path/to/tart", "tartHome": "/path/to/tart/home", "base": "ci-mac-base", "limitMB": 50000 }
+   ```
+
+3. Install Softnet, which blocks the network and needs to start as root. Download it from [its releases](https://github.com/cirruslabs/softnet/releases), check it against the checksum there, and run this beside it:
+
+   ```bash
+   sudo sh -c 'install -d -o root -g wheel -m 755 /usr/local/libexec /usr/local/libexec/ci-mac && install -o root -g wheel -m 4755 softnet /usr/local/libexec/ci-mac/softnet'
+   ```
+
+4. Check the block. Turn on Remote Login or Screen Sharing on this Mac if both are off, because the check needs something to try to reach. This starts a virtual Mac and tries this Mac and the network from inside it. Go on only if it says that the block works:
+
+   ```bash
+   node scripts/ci-mac/ci-mac.mjs check
+   ```
+
+5. In the organization's settings, under **Actions > Runner groups**, create a group called `ios-ci`. Give it this repository only, allow public repositories, and select one workflow: `openwatersio/signalk-ui/.github/workflows/ios-app.yml@refs/heads/main`.
+6. Create a [fine-grained token](https://github.com/settings/personal-access-tokens/new) that belongs to the organization and covers this repository only. It needs **Actions: read** and **Commit statuses: write** for the repository, and **Self-hosted runners: write** for the organization. Save it:
+
+   ```bash
+   (umask 077 && pbpaste > ~/.config/ci-mac/token)
+   ```
+
+7. Start the program. It also starts at login:
+
+   ```bash
+   node scripts/ci-mac/ci-mac.mjs install
+   ```
+
+8. Let the workflow look for our Macs:
+
+   ```bash
+   gh variable set CI_MAC --repo openwatersio/signalk-ui --body on
+   ```
+
+To test it, run `gh workflow run native.yml --ref main`.
+
+### Another Mac
+
+Do the same there with its own `name` and token, without steps 5 and 8. If two answer the same run, one gets the job and the other stops when it sees that.
+
+## Stopping it
+
+To stop using our Macs, and skip the wait for them:
+
+```bash
+gh variable set CI_MAC --repo openwatersio/signalk-ui --body off
+```
+
+To keep one Mac from taking new jobs while it finishes the one it has, create `~/.config/ci-mac/paused`. Delete the file to go on.
+
+`~/Library/Logs/ci-mac/service.log` has what the program did, and the same folder has GitHub's runner log for each of the last 20 jobs.
+
+## Updating
+
+The program runs from its own copy, so a change here reaches a Mac only when someone runs `install` there again. Read what changed first.
+
+Once a month, and when the [version of Xcode](https://github.com/cirruslabs/macos-image-templates) or iOS changes, make a new virtual Mac. GitHub stops giving jobs to a runner 63 days after a newer one comes out.
+
+1. Pause the Mac, as above, and wait for its job to finish. If `tartHome` in `config.json` isn't Tart's own folder, set `TART_HOME` to it in both terminals below.
+2. Make a copy of Cirrus Labs' image, with the macOS and Xcode versions you want, and start it. Give each one a new name, such as today's date:
+
+   ```bash
+   tart clone ghcr.io/cirruslabs/macos-golden-gate-xcode:27.3 ci-mac-261223 && tart set ci-mac-261223 --memory 8192 --cpu 6 && tart run --no-graphics ci-mac-261223
+   ```
+
+3. In another terminal, install the iOS simulator if the image has none, then shut it down:
+
+   ```bash
+   tart exec ci-mac-261223 bash -lc 'xcrun simctl list devices available | grep "iPhone 18 Pro" || xcodebuild -downloadPlatform iOS' && tart stop ci-mac-261223
+   ```
+
+4. Set `base` to its name in `config.json`, run `install` again, and delete the `paused` file. Delete the old one with `tart delete` after a job has passed. If jobs fail instead, set `base` back.
+
+## Removing it
+
+1. Set `CI_MAC` to `off`, as above.
+2. Stop the program: `node scripts/ci-mac/ci-mac.mjs uninstall`.
+3. Delete the token on GitHub, and the runner group if no other Mac uses it.
+4. Delete the virtual Macs with `tart delete`, then `~/.config/ci-mac`, `~/.local/share/ci-mac` and `~/Library/Logs/ci-mac`.
+5. Remove Softnet: `sudo rm -r /usr/local/libexec/ci-mac`.
+
+## Pull requests
+
+Pull requests from branches in this repository could use our Macs too. It takes three changes:
+
+- **native.yml** calls `openwatersio/signalk-ui/.github/workflows/ios-app.yml@main` for our Macs, because the group lets in only the copy on `main`. A pull request that changes ios-app.yml then tests its own copy on GitHub's Macs only.
+- **ios-app.yml** and `isOurs` in the program also take a pull request whose branch is in this repository. Leave out Dependabot's, since those bring in code nobody has read.
+- **More room.** Pull requests bring several times more jobs, and only one runs at a time.
+
+Everyone who can push a branch could then run code in the virtual Mac.
