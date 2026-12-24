@@ -134,7 +134,7 @@ For each slot the host hands the body:
 
 Units follow the server's display units, which each person chooses in Preferences. A widget can override the unit for one slot.
 
-An angle to one side of the boat, such as a wind or rudder angle, also has its `side`. Its `text` has no sign, and the `value` and `gauge` parts point to the side with a chevron beside the number. Negative is to port, as in Signal K. An angle has a side when Signal K defines it from the bow or the centerline, or when its range runs either side of zero and it isn't a compass direction, pitch, yaw, trim or leeway. `value` keeps its sign, for a body that draws from it, and is turned to fall within the slot's scale.
+An angle to one side of the boat, such as a wind or rudder angle, also has its `side`. Its `text` has no sign, and the `value` and `gauge` parts point to the side with a chevron beside the number. Negative is to port, as in Signal K. An angle has a side when Signal K defines it from the bow or the centerline, or when its range runs either side of zero and it isn't a compass direction, pitch, yaw, trim or leeway. The UI works this out from paths until [metadata says it](../server-issues.md#nothing-says-which-angles-have-a-side). `value` keeps its sign, for a body that draws from it, and is turned to fall within the slot's scale.
 
 ### Options
 

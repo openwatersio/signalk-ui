@@ -159,6 +159,18 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **In this UI:** [src/data/abbreviations.ts](../src/data/abbreviations.ts) lists the abbreviations sailors know on sight, and reads one from the description for a path it doesn't list. A `shortName` set on the value wins over both.
 - **Status:** not reported upstream.
 
+## Nothing says which angles have a side
+
+- **Where:** the metadata of any angle, such as `/signalk/v1/api/vessels/self/environment/wind/angleApparent/meta`. The defaults come from the `@signalk/path-metadata` package.
+- **What happens:** every angle has the unit `rad`, whether it is a wind angle to one side of the boat or a compass heading. Which side is positive appears only inside the description, worded differently each time: "negative to port", "positive to starboard", "+ve is thrust to Starboard". Leeway doesn't say. Metadata has a `displayScale` for the range a gauge shows, and the defaults fill it in for nothing, so a rudder looks as if it could turn all the way around.
+- **Evidence:** read in `@signalk/path-metadata` 1.2.0, from signalk-server 2.38.2.
+- **In this UI:** [src/data/angles.ts](../src/data/angles.ts) lists the paths of angles that have a side, the words in a path that rule one out, and a rudder's range. This is a hack. An angle from a plugin gets a side only if its metadata has a range either side of zero, and a person can't correct a wrong guess.
+- **What would need to change:** three things in the metadata, after which both lists can go.
+  1. A field that says which way an angle is positive, such as `positive: "starboard"`. An angle without it, such as a heading, has no side. The parts of a value, such as the roll in `navigation.attitude`, need it in their `properties` too.
+  2. A default `displayScale` for angles that don't go all the way around, such as 35° either way for `steering.rudderAngle`.
+  3. A field that says where zero is on a dial, such as `zero: "bottom"` in `displayScale`, for a rudder at the stern.
+- **Status:** not reported upstream.
+
 ## A refused npm search looks like an empty or short catalog
 
 - **Where:** `src/modules.ts`, `searchByKeyword` and `findModulesWithKeyword`.

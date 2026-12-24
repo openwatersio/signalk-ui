@@ -96,6 +96,20 @@ A web change doesn't need the native tests, and a native change doesn't need the
 - After adding a workflow or changing an action in one, run `gh actions-lock` and commit [actions.lock](.github/workflows/actions.lock) with it. Install it with `gh extension install github/gh-actions-lock`. If a Dependabot pull request fails the lockfile check, do the same on its branch.
 - The lockfile doesn't cover the reusable workflow in [plugin-ci.yml](.github/workflows/plugin-ci.yml). Review what changed in Signal K's copy before moving its commit.
 
+### Signal K paths
+
+Never hard-code a Signal K path, or a name, unit, range or behavior for one. What a value is and how to show it come from its metadata, so a value from a plugin works as well as a standard one, and people can correct it in one place for every app.
+
+When the metadata doesn't say enough, the server is what needs to change. Add what is missing to [docs/server-issues.md](docs/server-issues.md), with what the metadata would have to say.
+
+If a change can't wait for that, a list of paths is a hack and is treated as one:
+
+- It is in one place, and the rest of the code doesn't know about paths.
+- Its comment starts with `HACK:`, names the entry in server-issues.md, and says when it can be removed.
+- The pull request lists it under known limitations.
+
+Paths already in the code are not an example to follow.
+
 ### Design
 
 A change to what people see or touch follows the [design guidelines](docs/design/README.md). Feedback on a screen goes back into them as a rule that holds everywhere: sharpen the rule it belongs to, or add one when it fits none, in the same pull request as the fix.
