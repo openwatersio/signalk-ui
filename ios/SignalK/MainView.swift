@@ -39,6 +39,8 @@ struct MainView: View {
                     .themed()
                 }
                 .environment(\.joining, joining)
+                // Coming back to the first boat later would open it again, and ask again.
+                .onChange(of: session.id) { self.joining = nil }
         } else {
             NavigationStack { AddServerView(isFirst: true) }
         }
