@@ -4,7 +4,9 @@ import SwiftUI
 extension Session {
     /// How it stands, in one line.
     var status: String {
-        if let urgent, state == .open { return urgent.title }
+        // It connects only while it's open, and its alarms are nobody's to answer.
+        if server.isDemo, state == .open || state == .connecting { return server.addresses.first.flatMap { URL(string: $0)?.host() } ?? "" }
+        if let urgent, state == .open { return title(of: urgent) }
         return switch state {
         case .open: "Connected"
         case .connecting: "Connecting…"
@@ -23,9 +25,9 @@ struct ServerLabel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(session.server.name)
-            if let address = servers.tellingAddress(of: session) { Text(address).font(.subheadline).foregroundStyle(.secondary) }
-            Text(line).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+            Text(session.server.name).foregroundStyle(Color.primary)
+            if let address = servers.tellingAddress(of: session), address != line { Text(address).font(.subheadline).foregroundStyle(Color.secondary) }
+            Text(line).font(.subheadline).foregroundStyle(Color.secondary).lineLimit(2)
         }
     }
 }

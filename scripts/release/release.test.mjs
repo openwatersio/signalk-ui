@@ -2,9 +2,9 @@
 import { generateKeyPairSync, verify } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { buildNumber, isWanted, lastUploads, notesFrom } from './nightly.mjs'
+import { buildNumber, isWanted, lastUploads, notesFrom, withText } from './nightly.mjs'
 import { signIn, upload } from './play.mjs'
-import { connect, finish, profile, token } from './testflight.mjs'
+import { connect, finish, profile, replaceText, token } from './testflight.mjs'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -73,11 +73,36 @@ describe('isWanted', () => {
   })
 })
 
-it('keeps the newest notes that fit', () => {
-  expect(notesFrom(['Newest', 'Older', 'Oldest'], 20)).toBe('• Newest\n• Older')
-  expect(notesFrom(['A title too long to fit'], 10)).toBe('• A title ')
-  expect(notesFrom(['123456🚢'], 9)).toBe('• 123456')
-  expect(notesFrom([], 10_000)).toBe('The latest build.')
+describe('notesFrom', () => {
+  it('puts the changes under the text, as many of the newest as fit', () => {
+    const all = 'About\n\nNew in this build:\n• Newest 🚢\n• Older'
+    expect(notesFrom('About\n', ['Newest 🚢', 'Older'], all.length)).toBe(all)
+    expect(notesFrom('About', ['Newest 🚢', 'Older'], all.length - 1)).toBe('About\n\nNew in this build:\n• Newest 🚢')
+    expect(notesFrom('About', ['Newest', 'Older'], 20)).toBe('About')
+    expect(notesFrom('About', [], 100)).toBe('About')
+  })
+
+  it('refuses a text that is too long or empty, or that looks like the changes', () => {
+    expect(() => notesFrom('About', [], 4)).toThrow('the most is 4')
+    expect(() => notesFrom(' \n', ['Newest'], 100)).toThrow('empty')
+    expect(() => notesFrom('New in this build: all of it', [], 100)).toThrow("can't say")
+  })
+
+  it('swaps the text, and drops the oldest changes that no longer fit', () => {
+    const notes = notesFrom('About', ['Newest', 'Older'], 100)
+    expect(withText('Another', notes, 100)).toBe('Another\n\nNew in this build:\n• Newest\n• Older')
+    expect(withText('Another', notes, notes.length)).toBe('Another\n\nNew in this build:\n• Newest')
+    expect(withText('Another', notes.replaceAll('\n', '\r\n'), 100)).toBe(withText('Another', notes, 100))
+    expect(withText('Another', 'About', 100)).toBe('Another')
+  })
+
+  it.each([
+    ['ios', 4000],
+    ['android', 500]
+  ])('has a text for %s that leaves room for a change', (app, limit) => {
+    const text = readFileSync(`docs/native/testers/${app}.txt`, 'utf8')
+    expect(notesFrom(text, ['A'.repeat(60)], limit)).toContain('AAA')
+  })
 })
 
 /** Answers each request with the first reply whose key its method and address contain. */
@@ -178,17 +203,41 @@ describe('TestFlight', () => {
   }
   const quick = { wait: async () => {}, tries: 5 }
 
+  it('replaces the text of the newest build, and keeps what it says has changed', async () => {
+    const replace = async (whatsNew) => {
+      const patched = []
+      const api = async (path, method, data) => {
+        if (method === 'PATCH') return void patched.push(data.attributes.whatsNew)
+        if (path.startsWith('/apps')) return [app]
+        if (path.includes('betaBuildLocalizations')) return [{ id: 'en', attributes: { whatsNew } }]
+        expect(path).toContain('sort=-uploadedDate')
+        return [{ id: 'b', attributes: { version: '26122462' } }]
+      }
+      expect(await replaceText(api, 'Text\n')).toBe('26122462')
+      return patched
+    }
+    expect(await replace('Old\n\nNew in this build:\n• One')).toEqual(['Text\n\nNew in this build:\n• One'])
+    expect(await replace('The latest build.')).toEqual(['Text'])
+    expect(await replace(null)).toEqual(['Text'])
+  })
+
   it('waits for Apple, through a failed answer, then says what changed', async () => {
     const { api, patched } = apple(undefined, Object.assign(new Error('busy'), { status: 503 }), 'PROCESSING', 'VALID')
-    await finish(api, '1', 'New', quick)
+    let isValid = false
+    const watched = async (...request) => {
+      const reply = await api(...request)
+      if (request[0].startsWith('/builds?')) isValid = reply[0]?.attributes.processingState === 'VALID'
+      return reply
+    }
+    await finish(watched, '1', () => (isValid ? 'New' : 'Too early'), quick)
     expect(patched).toEqual(['New'])
   })
 
   it('fails when Apple turns the build down, refuses the key or never finishes', async () => {
-    await expect(finish(apple('INVALID').api, '1', 'New', quick)).rejects.toThrow('INVALID')
+    await expect(finish(apple('INVALID').api, '1', () => 'New', quick)).rejects.toThrow('INVALID')
     const refused = Object.assign(new Error('no key'), { status: 401 })
-    await expect(finish(apple(refused).api, '1', 'New', quick)).rejects.toThrow('no key')
-    await expect(finish(apple().api, '1', 'New', quick)).rejects.toThrow('still processing')
+    await expect(finish(apple(refused).api, '1', () => 'New', quick)).rejects.toThrow('no key')
+    await expect(finish(apple().api, '1', () => 'New', quick)).rejects.toThrow('still processing')
   })
 
   it('keeps waiting through Apple’s own errors and lost requests, and adds notes where there are none', async () => {
@@ -205,12 +254,12 @@ describe('TestFlight', () => {
       if (url.includes('/apps?')) return Response.json({ data: [app] })
       return url.includes('/builds?') ? builds.shift()() : Response.json({ data: [] })
     })
-    await finish(api, '1', 'New', quick)
+    await finish(api, '1', () => 'New', quick)
     expect(posted).toMatchObject([{ attributes: { locale: 'en-US', whatsNew: 'New' } }])
 
     const refused = vi.fn(() => new Response('no', { status: 401 }))
     vi.stubGlobal('fetch', async (url) => (url.includes('/apps?') ? Response.json({ data: [app] }) : refused()))
-    await expect(finish(api, '1', 'New', quick)).rejects.toThrow('401')
+    await expect(finish(api, '1', () => 'New', quick)).rejects.toThrow('401')
     expect(refused).toHaveBeenCalledTimes(1)
   })
 })

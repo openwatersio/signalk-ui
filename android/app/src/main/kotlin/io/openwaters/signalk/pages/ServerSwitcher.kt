@@ -55,11 +55,13 @@ fun ServerSwitcher(servers: Servers, open: Session, onServer: (Session) -> Unit,
 fun ServerStatus(session: Session, all: List<Session>) = Column {
     val saved by session.saved.collectAsStateWithLifecycle()
     val isShared = all.any { it != session && it.saved.collectAsStateWithLifecycle().value.name.equals(saved.name, ignoreCase = true) }
-    if (isShared) Text(saved.addresses.first().substringAfter("://"))
     val state by session.state.collectAsStateWithLifecycle()
     val urgent = state.notifications.mostUrgent
     val isWrong = state.trouble != null || state.connection == Connection.LOST || state.connection == Connection.LOCKED
-    Text(
+    // The demo connects only while it's open, and its alarms are nobody's to answer.
+    val isResting = saved.isDemo && !isWrong
+    if (isShared || isResting) Text(saved.addresses.first().substringAfter("://"))
+    if (!isResting) Text(
         when {
             state.trouble == Trouble.AnotherBoat -> "Another boat answered"
             state.trouble != null -> "The certificate changed".takeIf { (state.trouble as Trouble.Certificate).isChanged } ?: "Can’t be reached"
@@ -70,7 +72,7 @@ fun ServerStatus(session: Session, all: List<Session>) = Column {
             }
             state.connection == Connection.LOST -> "Can’t be reached"
             state.connection == Connection.CONNECTING -> "Connecting…"
-            else -> urgent?.title ?: "Connected"
+            else -> urgent?.let(state::titleOf) ?: "Connected"
         },
         color = if (isWrong) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
     )

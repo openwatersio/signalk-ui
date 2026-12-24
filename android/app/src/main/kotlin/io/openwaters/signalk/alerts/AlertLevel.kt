@@ -5,31 +5,27 @@ import android.app.NotificationManager
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.RingtoneManager
-import io.openwaters.signalk.core.BoatNotification
-import io.openwaters.signalk.core.UrgentLevel
+import io.openwaters.signalk.core.Attention
 
 /** How loud an alert is, from least to most. Each is a channel, so Android's settings can change one alone. */
 enum class AlertLevel(val label: String, val description: String, private val importance: Int, val isAlarm: Boolean = false) {
-    LISTED("Listed", "In the list, with no sound", NotificationManager.IMPORTANCE_LOW),
-    SHOWN("Shown", "Warnings, with a soft sound", NotificationManager.IMPORTANCE_DEFAULT),
+    SHOWN("Shown", "Alerts and warnings, with a soft sound", NotificationManager.IMPORTANCE_DEFAULT),
     ASKING("Asking", "Warnings that nobody answered", NotificationManager.IMPORTANCE_HIGH),
-    SOUNDING("Sounding", "Alarms, at the alarm volume", NotificationManager.IMPORTANCE_HIGH, isAlarm = true),
-    REACHING_OUT("Reaching out", "Emergencies, at the alarm volume until someone answers", NotificationManager.IMPORTANCE_HIGH, isAlarm = true);
+    SOUNDING("Sounding", "Alarms, and warnings nobody answered for 5 minutes, at the alarm volume", NotificationManager.IMPORTANCE_HIGH, isAlarm = true),
+    REACHING_OUT("Reaching out", "Emergencies, and alarms nobody answered, at the alarm volume until someone does", NotificationManager.IMPORTANCE_HIGH, isAlarm = true);
 
     val channel get() = name.lowercase()
 
     companion object {
         const val LISTENING = "listening"
 
-        /** Where a notification starts. An admin who takes its sound away says never to make one. */
-        fun of(notification: BoatNotification) = when {
-            !notification.hasSound || notification.isSilenced -> LISTED
-            else -> when (notification.level) {
-                UrgentLevel.ALERT -> LISTED
-                UrgentLevel.WARN -> SHOWN
-                UrgentLevel.ALARM -> SOUNDING
-                UrgentLevel.EMERGENCY -> REACHING_OUT
-            }
+        /** Nothing for one that someone acknowledged, which disappears from every device. */
+        fun of(attention: Attention) = when (attention) {
+            Attention.LISTED -> null
+            Attention.SHOWN -> SHOWN
+            Attention.ASKING -> ASKING
+            Attention.SOUNDING -> SOUNDING
+            Attention.REACHING_OUT -> REACHING_OUT
         }
 
         fun createChannels(context: Context) {
@@ -50,7 +46,10 @@ enum class AlertLevel(val label: String, val description: String, private val im
                 description = "Shows that alerts are on, and which boats they come from"
                 setShowBadge(false)
             }
-            context.getSystemService(NotificationManager::class.java).createNotificationChannels(levels + listening)
+            val manager = context.getSystemService(NotificationManager::class.java)
+            manager.createNotificationChannels(levels + listening)
+            // Early test builds made this one, and Android's settings go on listing it.
+            manager.deleteNotificationChannel("listed")
         }
     }
 }

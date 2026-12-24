@@ -374,7 +374,7 @@ test('shows the side of an angle from the bow, on Home and in Data', async ({ pa
   const main = page.getByRole('main')
   await expect(main.locator('[data-side=starboard]').first()).toBeVisible()
   // A limit reads as it is typed.
-  await expect(main.getByText('– -30.0°')).toBeVisible()
+  await expect(main.getByText('At or below -30.0°')).toBeVisible()
 })
 
 test('shows an angle with its sign when someone turns port and starboard off', async ({ page }) => {

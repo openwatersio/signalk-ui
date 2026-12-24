@@ -56,13 +56,14 @@ struct NotificationsView: View {
 }
 
 struct NotificationLabel: View {
+    @Environment(Session.self) private var session
     let notification: BoatNotification
     let now: Date
 
     var body: some View {
         Label {
             VStack(alignment: .leading, spacing: 2) {
-                Text(notification.title)
+                Text(session.title(of: notification))
                 Text(notification.standing(now: now)).font(.subheadline).foregroundStyle(.secondary)
             }
         } icon: {

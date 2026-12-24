@@ -261,6 +261,28 @@ final class AppTests: XCTestCase {
         }
     }
 
+    /// A new install has the demo to look at, and it can be removed for good.
+    @MainActor func testDemoBoat() {
+        launch()
+        see(app.staticTexts["Nearby"])
+        see(app.textFields["Address"])
+        picture("1 A new install", after: 2)
+        // It opens only when someone chooses it.
+        launch(isFresh: false)
+        see(labeled("Demo boat")).tap()
+        see(app.staticTexts["Demo boat"].firstMatch)
+        picture("2 The demo", after: 8)
+        go(to: "Account")
+        see(labeled("Demo boat")).tap()
+        see(app.buttons["More for Demo boat"]).tap()
+        see(app.buttons["Remove"]).tap()
+        see(app.alerts.buttons["Remove"]).tap()
+        see(app.textFields["Address"])
+        launch(isFresh: false)
+        see(app.textFields["Address"])
+        XCTAssertFalse(labeled("Demo boat").exists, "The demo came back")
+    }
+
     /// A boat that goes quiet can keep a connection open without ever answering on it.
     @MainActor func testWebAppFromABoatThatStopsAnswering() async throws {
         let way = try await Way(to: servers[0])

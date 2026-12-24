@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { connection, useConnectionOpens } from '@/server/connection'
 import { queries, useIsAdmin } from '@/server/queries'
 import { nameOf, useDismissals } from './dismissals'
-import { failing, isOver, recovered, resume, watch, type Watch } from './failing'
+import { failing, isOver, notYetFailing, recovered, resume, watch, type Watch } from './failing'
 import { problemsOf, type Addon, type Problem } from './model'
 import { useAddons } from './useAddons'
 
@@ -17,10 +17,12 @@ export interface FailingAddon {
 interface Failing {
   /** One for each problem, so nothing is dismissed that wasn't listed. Undefined until it is known what was dismissed. */
   addons?: FailingAddon[]
+  /** Those that report an error, which hasn't lasted long enough to be one of `addons`. Undefined before the first look. */
+  waiting?: Addon[]
   dismiss: (failing: FailingAddon) => void
 }
 
-const NOBODY: Failing = { addons: [], dismiss: () => {} }
+const NOBODY: Failing = { addons: [], waiting: [], dismiss: () => {} }
 const FailingContext = createContext<Failing>(NOBODY)
 
 /** Add-ons with a problem that nobody has dismissed. An error it reports has to last a while first. Only admins get any. */
@@ -98,10 +100,17 @@ function Watching({ children }: { children: ReactNode }) {
     return () => clearInterval(timer)
   }, [all, isPending, error, hasStore])
 
+  const isDismissed = ({ addon, problem }: FailingAddon) => dismissals.names.includes(nameOf(problem, addon.id))
+  const early = new Set(watched && notYetFailing(watched))
   const value: Failing = {
-    addons: dismissals.isKnown
-      ? found.filter(({ addon, problem }) => !dismissals.names.includes(nameOf(problem, addon.id)))
-      : undefined,
+    addons: dismissals.isKnown ? found.filter((failure) => !isDismissed(failure)) : undefined,
+    waiting:
+      watched && dismissals.isKnown
+        ? installed.filter((addon) => {
+            const id = addon.installed?.plugin?.id
+            return id !== undefined && on.has(id) && early.has(id) && !isDismissed({ addon, problem: 'error' })
+          })
+        : undefined,
     dismiss: ({ addon, problem }) =>
       void dismissals
         .add([nameOf(problem, addon.id)])

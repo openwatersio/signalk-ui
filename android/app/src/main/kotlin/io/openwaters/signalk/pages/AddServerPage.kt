@@ -42,6 +42,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import io.openwaters.signalk.FORM_WIDTH
 import io.openwaters.signalk.Heading
@@ -65,6 +66,7 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun AddServerPage(servers: Servers, onBack: (() -> Unit)?, onAdded: (boat: String, asks: Boolean) -> Unit) {
+    val saved by servers.all.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val network = rememberNetworkPermission()
     var text by rememberSaveable { mutableStateOf("") }
@@ -73,7 +75,7 @@ fun AddServerPage(servers: Servers, onBack: (() -> Unit)?, onAdded: (boat: Strin
     var asking by remember { mutableStateOf<Asking?>(null) }
 
     /** @param trusted the certificate someone just agreed to, and where. */
-    fun connect(urls: List<String>, name: String?, tried: String, trusted: Pair<String, String>? = null, isDemo: Boolean = false) {
+    fun connect(urls: List<String>, name: String?, tried: String, trusted: Pair<String, String>? = null) {
         if (isBusy) return
         isBusy = true
         error = null
@@ -82,8 +84,8 @@ fun AddServerPage(servers: Servers, onBack: (() -> Unit)?, onAdded: (boat: Strin
                 is Reached.Boat -> {
                     val isKnown = servers.known(reached) != null
                     val added = servers.add(reached, name ?: reached.url.toUri().host.orEmpty())
-                    // One that was here already has been asked about, and nobody signs in to the demo.
-                    if (added != null) onAdded(added.id, !isKnown && !isDemo)
+                    // One that was here already has been asked about.
+                    if (added != null) onAdded(added.id, !isKnown)
                     else error = "${servers.known(reached)?.saved?.value?.name} uses https at this address. " +
                         "To use plain http instead, remove the boat and add it again."
                 }
@@ -117,11 +119,9 @@ fun AddServerPage(servers: Servers, onBack: (() -> Unit)?, onAdded: (boat: Strin
             Row("Look for boats on this network", onClick = { network.ask({}) {} }, icon = R.drawable.ic_sensors)
         }
         if (network.isRefused) single { NotAllowed(NOT_ALLOWED, appSettings(LocalContext.current)) }
-        if (servers.all.value.none { DEMO in it.saved.value.addresses }) single("No boat at hand?", footer = "A boat on the internet that anyone can look at.") {
-            Row(
-                "Demo boat", onClick = { connect(listOf(DEMO), "Demo boat", tried = "the demo boat", isDemo = true) },
-                line = { Text(DEMO.substringAfter("://")) },
-            )
+        if (onBack == null) for (session in saved) single("No boat at hand?", footer = "A boat on the internet that anyone can look at.") {
+            val demo by session.saved.collectAsStateWithLifecycle()
+            Row(demo.name, onClick = { if (!isBusy) servers.open(session) }, line = { ServerStatus(session, saved) })
         }
         item {
             Column(Modifier.padding(top = 24.dp).widthIn(max = FORM_WIDTH)) {
@@ -176,7 +176,6 @@ private fun LazyListScope.nearby(onBoat: (NearbyBoat) -> Unit) = item {
 }
 
 /** The Signal K project's own. */
-private const val DEMO = "https://demo.signalk.org"
 
 private const val NOT_ALLOWED = "Signal K isn’t allowed to look for boats on your network."
 

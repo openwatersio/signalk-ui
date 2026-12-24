@@ -84,19 +84,54 @@ public struct BoatNotification: Sendable, Equatable, Identifiable {
         return names.joined(separator: ".")
     }
 
-    /// What it's about, in words: "Depth › Below transducer", or "Man overboard".
-    public var subjectName: String {
-        if let name = Self.known[subject] { return name }
-        let names = parts(of: subject)
-        return (names.count > 1 ? Array(names.dropFirst()) : names).map(pathName).joined(separator: " › ")
+    /// What it's about, in words: "Depth below transducer", or "Man overboard".
+    public var subjectName: String { Self.known[subject] ?? spokenName(subject) }
+
+    /// Whether it's about something with a name of its own, which no metadata adds to.
+    public var isKnown: Bool { Self.known[subject] != nil }
+
+    /// Whether an alert can wait a moment for what is known about the value, since it says more then. An emergency never does.
+    public var waitsForWords: Bool { level != .emergency && !isKnown && (isFromLimit || message.isEmpty) }
+
+    /// What it's about, by the name stored for the value when there is one.
+    public func subjectName(about meta: Meta?) -> String { (isKnown ? nil : meta?.displayName) ?? subjectName }
+
+    /// The headline for someone who sees the value as its metadata says: the limit it passed, its message, or what it's about.
+    public func title(about meta: Meta?) -> String {
+        if let sentence = meta.flatMap(limitSentence) { return sentence }
+        return message.isEmpty ? subjectName(about: meta) : message
     }
 
-    /// The headline: its message, or what it's about when it came without one.
-    public var title: String {
-        // The server's own message for a limit starts with the value's path when the value has no name.
-        if message.hasPrefix("\(subject) ") { return subjectName + message.dropFirst(subject.count) }
-        return message.isEmpty ? subjectName : message
+    /// Whether the server raised it because a value passed a limit.
+    public var isFromLimit: Bool { source == "self.notificationhandler" }
+
+    /// Our own sentence for a limit, in the units the person sees. Nothing when the message isn't certainly the server's.
+    private func limitSentence(_ meta: Meta) -> String? {
+        guard isFromLimit else { return nil }
+        let limits = (meta.fields["zones"]?.array ?? []).filter { $0["state"]?.string == level.rawValue }
+        guard !limits.contains(where: { $0["message"]?.string?.trimmed == message }) else { return nil }
+        let given = meta.displayName?.trimmed ?? ""
+        for limit in limits where (limit["message"]?.string ?? "").isEmpty {
+            let ends = [limit["lower"], limit["upper"]]
+            // The server takes an end stored as null for zero, so only one left out is open, and its sentence is kept.
+            guard ends.allSatisfy({ $0 == nil || $0?.number != nil }) else { continue }
+            func sentence(_ name: String, _ words: (Double) -> String) -> String {
+                switch (ends[0]?.number, ends[1]?.number) {
+                case (nil, nil): name
+                case (nil, let upper?): "\(name) at or below \(words(upper))"
+                case (let lower?, nil): "\(name) at or above \(words(lower))"
+                case (let lower?, let upper?): lower == upper ? "\(name) at \(words(lower))" : "\(name) between \(words(lower)) and \(words(upper))"
+                }
+            }
+            if sentence(meta.displayName ?? subject, plain).trimmed == message {
+                return sentence(given.isEmpty ? spokenName(subject) : given) { BoatData.limitText($0, meta, path: subject) }
+            }
+        }
+        return nil
     }
+
+    /// The headline without anything known about the value: its message, or what it's about when it came without one.
+    public var title: String { title(about: nil) }
 
     fileprivate var raised: Date { (createdAt ?? timestamp).flatMap(date) ?? .distantPast }
 
@@ -178,4 +213,8 @@ public struct BoatNotifications: Sendable {
             return inCodeOrder(a.id, b.id)
         }
     }
+}
+
+private extension String {
+    var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
 }

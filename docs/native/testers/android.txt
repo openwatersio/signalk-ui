@@ -1,0 +1,10 @@
+Your boat's Signal K server on your phone. On the boat's Wi-Fi, choose your boat or type its address. No boat? Try demo.signalk.org.
+
+Try:
+• Open an app from Home
+• Find a value in Data
+• Turn on Alerts in Account
+
+An early test: change settings in a browser, and never make this your only alarm.
+
+Feedback: github.com/openwatersio/signalk-ui/issues

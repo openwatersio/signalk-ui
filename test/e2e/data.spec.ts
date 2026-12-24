@@ -48,6 +48,8 @@ test('browses the boat’s data side by side, live', async ({ page }) => {
 
 test('Back steps up the path, however you got there', async ({ page }) => {
   await page.goto('#/data/environment/wind/speedApparent')
+  // The list and the value's own page call it the same.
+  await expect(page.getByRole('link', { name: /^Apparent wind speed/ })).toHaveAttribute('aria-current', 'page')
   // Jump sideways to another level first, as you might by scrolling back and picking something else.
   await page.getByRole('link', { name: /^Depth/ }).click()
   await page.getByRole('link', { name: /^Below transducer/ }).click()
@@ -111,7 +113,7 @@ test('adds, changes and removes an alarm limit, one at a time', async ({ page })
   // Adding is always the last row.
   await expect(limits.getByRole('link').last()).toHaveText(/Add alarm limit/)
   const shallow = limits.getByRole('link', { name: /Shallow water/ })
-  await expect(shallow).toContainText(/– 3\.0 m/)
+  await expect(shallow).toContainText('At or below 3.0 m')
   const saved = await page.request.get(DEPTH_META)
   expect(await saved.json()).toMatchObject({ alarmMethod: ['sound', 'visual'] })
 

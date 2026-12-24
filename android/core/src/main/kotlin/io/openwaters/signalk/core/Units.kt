@@ -1,6 +1,7 @@
 package io.openwaters.signalk.core
 
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.floor
@@ -14,10 +15,22 @@ data class DisplayUnits(
     val symbol: String? = null,
     /** Such as "0.0" for one decimal place. */
     val displayFormat: String? = null,
+    val targetUnit: String? = null,
+    /**
+     * Whether someone chose this number of decimals. The server's own presets
+     * show every angle with one, so that counts only when it is stored for the value, or the server can't say.
+     */
+    val isFormatChosen: Boolean = displayFormat != null,
 ) {
     companion object {
-        fun from(json: JsonElement) =
-            DisplayUnits(json["formula"].string, json["symbol"].string, json["displayFormat"].string)
+        fun from(json: JsonElement): DisplayUnits {
+            val format = json["displayFormat"].string
+            val stored = json["override"]?.takeUnless { it is JsonNull }
+            return DisplayUnits(
+                json["formula"].string, json["symbol"].string, format, json["targetUnit"].string,
+                isFormatChosen = format != null && (format !in setOf("0.0", ".0") || stored == null || stored["displayFormat"] != null),
+            )
+        }
     }
 }
 
@@ -77,8 +90,11 @@ object Units {
         return if (seconds < 0) "-$text" else text
     }
 
+    /** An imported preset can hold anything as its format. */
+    private const val MOST_DECIMALS = 100
+
     private fun decimals(format: String?): Int? =
-        if (format.isNullOrEmpty()) null else DECIMALS.find(format)?.groupValues?.get(1)?.length ?: 0
+        if (format.isNullOrEmpty()) null else (DECIMALS.find(format)?.groupValues?.get(1)?.length ?: 0).coerceAtMost(MOST_DECIMALS)
 
     private fun defaultDecimals(value: Double) = if (abs(value) >= 100) 0 else if (abs(value) >= 10) 1 else 2
 

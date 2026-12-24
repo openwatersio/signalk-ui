@@ -2,7 +2,7 @@ import SignalKCore
 import SignalKServer
 import SwiftUI
 
-/// Finds a boat: those nearby first, then any address. Also what a new install opens with.
+/// Finds a boat: those nearby first, then any address. Also what a new install opens with, along with the demo.
 struct AddServerView: View {
     var isFirst = false
     @Environment(Servers.self) private var servers
@@ -14,9 +14,6 @@ struct AddServerView: View {
     @State private var problem: String?
     @State private var question: Question?
     @State private var added: Session?
-
-    /// The Signal K project's own.
-    private static let demo = "https://demo.signalk.org"
 
     /// A certificate to decide about before going on.
     private struct Question: Identifiable {
@@ -44,12 +41,13 @@ struct AddServerView: View {
                     }
                 }
             }
-            if !servers.sessions.contains(where: { $0.server.addresses.contains(Self.demo) }) {
-                Section {
-                    Button { attempt([Self.demo], name: "Demo boat", isDemo: true) } label: {
-                        PlaceLabel(name: "Demo boat", address: Self.demo.withoutScheme)
-                    }
-                } header: { Text("No boat at hand?") } footer: { Text("A boat on the internet that anyone can look at.") }
+            if isFirst {
+                ForEach(servers.sessions) { session in
+                    Section {
+                        Button { servers.open(session, at: .home) } label: { ServerLabel(session: session, line: session.status) }
+                            .disabled(isTrying)
+                    } header: { Text("No boat at hand?") } footer: { Text("A boat on the internet that anyone can look at.") }
+                }
             }
             Section {
                 TextField("signalk.local", text: $text)
@@ -120,26 +118,25 @@ struct AddServerView: View {
         }
     }
 
-    private func attempt(_ addresses: [String], name: String?, certificates: [String: String] = [:], isDemo: Bool = false) {
+    private func attempt(_ addresses: [String], name: String?, certificates: [String: String] = [:]) {
         problem = nil
         isTrying = true
         Task {
-            await look(addresses, name: name, certificates: certificates, isDemo: isDemo)
+            await look(addresses, name: name, certificates: certificates)
             isTrying = false
         }
     }
 
-    private func look(_ addresses: [String], name: String?, certificates: [String: String], isDemo: Bool = false) async {
+    private func look(_ addresses: [String], name: String?, certificates: [String: String]) async {
         do throws(ReachError) {
             let arrival = try await reach(addresses, certificates: certificates)
             let host = URL(string: arrival.address)?.host() ?? arrival.address
             do throws(UsesHTTPS) {
-                let isKnown = servers.sessions.contains { $0.server.vessel == arrival.vessel }
-                // Nobody signs in to the demo, so there is nothing to ask.
-                let session = try servers.add(arrival, name: name ?? host, certificate: certificates[arrival.address], joins: !isDemo)
+                let isKnown = servers.sessions.contains { $0.server.matches(arrival) }
+                let session = try servers.add(arrival, name: name ?? host, certificate: certificates[arrival.address])
                 if isFirst { return }
                 // One that was here already has been asked about.
-                if isDemo || isKnown { dismiss() } else { added = session }
+                if isKnown { dismiss() } else { added = session }
             } catch {
                 problem = "\(error.name) uses https at this address. To use plain http instead, remove the boat and add it again."
             }
