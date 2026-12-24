@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -35,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -88,7 +91,14 @@ fun HomePage(servers: Servers, session: Session, pictures: ImageLoader, onServer
                 home.shown.isEmpty() -> if (home.installed.isEmpty()) Message("No apps yet", "Apps installed on the boat show here.", Modifier.padding(inside))
                 else Message("Nothing on Home", "Every app is still a search away.", Modifier.padding(inside)) { Button(find) { Text(FIND_AN_APP) } }
                 else -> PullToRefreshBox(isRefreshing, refresh, Modifier.padding(top = inside.calculateTopPadding())) {
-                    Apps(home.shown, url, isConnected = state.url != null, pictures, inside.calculateBottomPadding(), onApp)
+                    val direction = LocalLayoutDirection.current
+                    Apps(
+                        home.shown, url, isConnected = state.url != null, pictures, onApp,
+                        PaddingValues(
+                            start = inside.calculateStartPadding(direction) + 12.dp, end = inside.calculateEndPadding(direction) + 12.dp,
+                            top = 8.dp, bottom = inside.calculateBottomPadding() + 24.dp,
+                        ),
+                    )
                 }
             }
         }
@@ -98,11 +108,11 @@ fun HomePage(servers: Servers, session: Session, pictures: ImageLoader, onServer
 
 @Composable
 private fun Apps(
-    apps: List<BoatApp>, url: String, isConnected: Boolean, pictures: ImageLoader, bottom: Dp, onApp: (BoatApp) -> Unit,
+    apps: List<BoatApp>, url: String, isConnected: Boolean, pictures: ImageLoader, onApp: (BoatApp) -> Unit, padding: PaddingValues,
 ) = LazyVerticalGrid(
     // Large text needs wider columns, or names break in the middle of a word.
     GridCells.Adaptive(104.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)), Modifier.fillMaxSize(),
-    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = bottom + 24.dp),
+    contentPadding = padding,
     verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {
     items(apps, key = { it.id }) { app ->

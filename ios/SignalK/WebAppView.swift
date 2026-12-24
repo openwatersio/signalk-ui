@@ -19,7 +19,7 @@ struct WebAppView: View {
                 ContentUnavailableView {
                     Label("Couldn’t open \(app.name)", systemImage: "exclamationmark.triangle")
                 } description: { Text(failure) } actions: {
-                    Button("Try again") { page.reload() }.buttonStyle(.borderedProminent)
+                    Button("Try again", action: reload).buttonStyle(.borderedProminent)
                 }
             } else {
                 WebPageView(page: page).ignoresSafeArea(edges: [.horizontal, .bottom]).reddenedAtNight(isNight)
@@ -37,7 +37,7 @@ struct WebAppView: View {
         .toolbarVisibility(.hidden, for: .tabBar)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Reload", systemImage: "arrow.clockwise") { page.reload() }
+                Button("Reload", systemImage: "arrow.clockwise", action: reload)
             }
         }
         // The sign-in goes to the page only while the right boat is known to be at its address.
@@ -45,6 +45,19 @@ struct WebAppView: View {
             page.openElsewhere = { openURL($0) }
             await page.follow(session, app: app)
         }
+        .task(id: page.attempt) {
+            try? await Task.sleep(for: .seconds(20))
+            // A boat that is there may only be slow, and WebKit has its own limit for that.
+            guard !Task.isCancelled, session.link == nil else { return }
+            page.giveUp("Can’t reach \(session.server.name). Check that this device is on the boat’s network.")
+        }
+    }
+
+    private func reload() {
+        if session.link != nil { return page.reload() }
+        // Another boat can be at this address by now, so nothing is asked of it before the search has found the right one.
+        page.wait()
+        session.restart()
     }
 }
 
@@ -69,15 +82,21 @@ private struct WebPageView: UIViewRepresentable {
 @Observable
 final class WebAppPage: NSObject {
     private(set) var view: WKWebView?
+    /// Nothing has arrived yet. What comes after that is up to the web app, and some never finish.
     private(set) var isLoading = true
+    /// Counts the times it started waiting, so each gets its own time to answer.
+    private(set) var attempt = 0
     private(set) var failure: String?
     @ObservationIgnored var openElsewhere: (URL) -> Void = { _ in }
     @ObservationIgnored private var link: Connection?
     @ObservationIgnored private var start: URL?
+    /// Whether the view has a page of its own to load again. Until then `reload()` does nothing there.
+    @ObservationIgnored private var hasArrived = false
     /// Who the page was opened as. It holds what that person could see, so it never outlasts them.
     @ObservationIgnored private var token: String?
-    /// The page has been without its sign-in, and may have connected again as nobody.
-    @ObservationIgnored private var wasWithheld = false
+    /// The page has to be asked for again once the boat is there. It was without its sign-in and may have connected again as
+    /// nobody, or someone is waiting for it.
+    @ObservationIgnored private var isDue = false
 
     @ObservationIgnored private var server: UUID?
     private static let all = NSHashTable<WebAppPage>.weakObjects()
@@ -93,7 +112,7 @@ final class WebAppPage: NSObject {
             await store.httpCookieStore.deleteCookie(cookie)
         }
         guard let link = session.link, let url = URL(string: link.address + app.open), let host = url.host() else {
-            wasWithheld = token != nil
+            if token != nil { isDue = true }
             return
         }
         if let token = session.token {
@@ -109,9 +128,9 @@ final class WebAppPage: NSObject {
         self.link = link
         if view != nil, token != session.token { close() }
         token = session.token
-        defer { wasWithheld = false }
+        defer { isDue = false }
         if view != nil, !hasMoved {
-            if wasWithheld { reload() }
+            if isDue || failure != nil { reload() }
             return
         }
         if view == nil {
@@ -130,7 +149,8 @@ final class WebAppPage: NSObject {
         server = session.id
         Self.all.add(self)
         start = url
-        view?.load(URLRequest(url: url))
+        hasArrived = false
+        reload()
     }
 
     /// Takes out what the last person's web apps had fetched, and every cookie.
@@ -162,14 +182,32 @@ final class WebAppPage: NSObject {
         view?.stopLoading()
         view?.removeFromSuperview()
         view = nil
-        isLoading = true
+        wait()
+    }
+
+    /// Goes back to waiting for the boat. The page is asked for once it is there.
+    func wait() {
+        isDue = true
+        startWaiting()
+    }
+
+    private func startWaiting() {
         failure = nil
+        isLoading = true
+        attempt += 1
     }
 
     func reload() {
-        failure = nil
-        isLoading = true
-        if let view, view.url != nil { view.reload() } else if let start { view?.load(URLRequest(url: start)) }
+        startWaiting()
+        if hasArrived { view?.reload() } else if let start { view?.load(URLRequest(url: start)) }
+    }
+
+    /// Says why nothing is there. A boat that comes back still opens the page.
+    func giveUp(_ why: String) {
+        guard isLoading else { return }
+        view?.stopLoading()
+        isLoading = false
+        failure = why
     }
 
     private func isOurs(_ url: URL) -> Bool {
@@ -212,7 +250,10 @@ extension WebAppPage: WKNavigationDelegate, WKUIDelegate {
         return link.trust.answer(challenge)
     }
 
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { isLoading = false }
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        hasArrived = true
+        isLoading = false
+    }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) { fail(error) }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) { fail(error) }
 

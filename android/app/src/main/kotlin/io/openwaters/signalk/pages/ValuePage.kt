@@ -69,7 +69,7 @@ fun ValuePage(session: Session, path: String, item: Item?, onBack: (() -> Unit)?
             Row(
                 source, index, sources.size, stacks = text.length > 12 || source.length > 18,
                 line = { Standing(reading, now, isInUse = source == item.source && sources.size > 1) },
-                end = { Text(text, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyLarge.steady) },
+                value = { Text(text, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyLarge.steady) },
             )
         }
         single { RawData(item) }

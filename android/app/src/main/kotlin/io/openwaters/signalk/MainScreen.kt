@@ -10,22 +10,29 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
@@ -57,9 +64,18 @@ fun MainScreen(servers: Servers, alerts: Alerts, navigator: Navigator, appearanc
     val context = LocalContext.current
     val pictures = remember(open) { picturesOf(open, context) }
     LaunchedEffect(open) { open.closings.collect { navigator.closeApps() } }
+    // An open page is only made again when it moves, so it has to read this instead of being handed it.
+    val chosen by rememberUpdatedState(appearance)
+    val window = currentWindowAdaptiveInfoV2()
+    val menu = when {
+        navigator.current.isFullScreen -> NavigationSuiteType.None
+        window.isShort -> NavigationSuiteType.WideNavigationRailCollapsed
+        else -> NavigationSuiteScaffoldDefaults.navigationSuiteType(window)
+    }
+    val isAtSide = menu == NavigationSuiteType.WideNavigationRailCollapsed
+    val labels = labelDensity(isAtSide)
     NavigationSuiteScaffold(
-        layoutType = if (navigator.current.isFullScreen) NavigationSuiteType.None
-        else NavigationSuiteScaffoldDefaults.navigationSuiteType(currentWindowAdaptiveInfoV2()),
+        layoutType = menu,
         navigationSuiteItems = {
             for (place in Place.entries) item(
                 selected = place == navigator.place,
@@ -70,11 +86,13 @@ fun MainScreen(servers: Servers, alerts: Alerts, navigator: Navigator, appearanc
                         Icon(painterResource(place.icon), contentDescription = null)
                     }
                 },
-                label = { Text(place.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                label = { CompositionLocalProvider(LocalDensity provides labels) { Text(place.label, maxLines = 1) } },
             )
         },
     ) {
-        Column {
+        // The menu at the side has already made room for a camera there.
+        val beside = WindowInsets.safeDrawing.only(WindowInsetsSides.Start)
+        Column(if (isAtSide) Modifier.consumeWindowInsets(beside) else Modifier) {
             val isCovered = Notices(servers, open, isFullScreen = navigator.current.isFullScreen) {
                 servers.open(it)
                 navigator.showNotifications()
@@ -85,7 +103,7 @@ fun MainScreen(servers: Servers, alerts: Alerts, navigator: Navigator, appearanc
                 key(open.id) {
                     NavDisplay(navigator.behind, onBack = navigator::back) { screen ->
                         NavEntry(screen, contentKey = screen.address) {
-                            Destination(screen, servers, open, pictures, alerts, navigator, servers::open, appearance, onAppearance)
+                            Destination(screen, servers, open, pictures, alerts, navigator, servers::open, chosen, onAppearance)
                         }
                     }
                 }
@@ -93,6 +111,24 @@ fun MainScreen(servers: Servers, alerts: Alerts, navigator: Navigator, appearanc
         }
     }
 }
+
+/** The largest text, up to the size someone chose, that shows every label in the main menu whole. */
+@Composable
+private fun labelDensity(isAtSide: Boolean): Density {
+    val density = LocalDensity.current
+    val style = MaterialTheme.typography.labelMedium
+    val measurer = rememberTextMeasurer()
+    val room = if (isAtSide) RAIL_WIDTH else LocalWindowInfo.current.containerDpSize.width / Place.entries.size
+    return remember(density, style, room) {
+        val plain = Density(density.density, fontScale = 1f)
+        val widest = Place.entries.maxOf { measurer.measure(it.label, style, density = plain).size.width }
+        val fits = with(plain) { (room - LABEL_MARGIN).toPx() } / widest
+        Density(density.density, density.fontScale.coerceAtMost(fits.coerceAtLeast(1f)))
+    }
+}
+
+private val RAIL_WIDTH = 96.dp
+private val LABEL_MARGIN = 8.dp
 
 @Composable
 private fun Destination(
