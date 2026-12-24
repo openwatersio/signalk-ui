@@ -142,17 +142,17 @@ const CHANGES: Record<Change['kind'], { working: string; done: string; failed: s
   install: {
     working: 'Installing…',
     done: 'Installed. Restart Signal K to start using it.',
-    failed: 'Couldn’t install it.'
+    failed: 'Install failed.'
   },
   update: {
     working: 'Updating…',
     done: 'Updated. Restart Signal K to use the new version.',
-    failed: 'Couldn’t update it.'
+    failed: 'Update failed.'
   },
   uninstall: {
     working: 'Uninstalling…',
     done: 'Uninstalled. Restart Signal K to finish.',
-    failed: 'Couldn’t uninstall it.'
+    failed: 'Uninstall failed.'
   }
 }
 
