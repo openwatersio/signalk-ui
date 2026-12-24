@@ -120,6 +120,15 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **Evidence:** reproduced on 2.38.2. After the `DELETE`, `GET /signalk/v2/api/notifications` still lists it and no delta arrives. A `PUT` of `[]` sends `state: normal` at once.
 - **In this UI:** removing a value's last limit sets an empty list first, then removes it.
 
+## The message for a limit without one is in stored units
+
+- **Where:** `src/zones.ts`, `defaultZoneMessage`. It puts a limit's `lower` and `upper` into the sentence as they are stored. The wording came in with [#3329](https://github.com/SignalK/signalk-server/pull/3329).
+- **What happens:** an alarm limit saved without a message raises a notification that gives its range in the SI unit, unrounded and without naming the unit: radians for an angle, kelvin for a temperature, pascals for a pressure. Every client that shows a notification's message shows that. An angle to port also has a minus sign where people say the side.
+- **Evidence:** seen on 2.38.2. A limit from -179° to 179° on the apparent wind angle raised "environment.wind.angleApparent between -3.1241393610698505 and 3.1241393610698505".
+- **In this UI:** the message is optional when adding a limit. Notifications, toasts and the native apps' alerts put the value's name in place of its path and show the rest as it is.
+- **What would need to change:** the sentence would give the limits rounded, with a unit, in the boat's preferred units. One message goes to everyone, so it can't follow each person's units. For that, the notification would also have to carry the limits as numbers, so each client can write its own sentence.
+- **Status:** not reported upstream.
+
 ## The standard admin UI crashes when web apps are off
 
 - **Where:** `src/serverroutes.ts`, `serveIndexWithAddonScripts`. It lists `app.addons`, `app.pluginconfigurators` and `app.embeddablewebapps`, which only the `webapps` interface sets.
