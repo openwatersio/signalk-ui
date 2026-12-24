@@ -4,7 +4,7 @@ import type { Meta } from './model'
 
 it('finds the defaults for a path, with a * for one part of it', () => {
   expect(defaultMeta('steering.rudderAngle')?.displayScale?.upper).toBeCloseTo((35 * Math.PI) / 180)
-  expect(defaultMeta('propulsion.port.revolutions')?.displayScale).toEqual({ lower: 0, upper: 100 })
+  expect(defaultMeta('propulsion.port.revolutions')?.displayScale).toEqual({ lower: 0, upper: 116.6667 })
   expect(defaultMeta('propulsion.port.drive.revolutions')).toBeUndefined()
   expect(defaultMeta('navigation.headingTrue')).toBeUndefined()
 })

@@ -104,6 +104,7 @@ Where Signal K's metadata has a gap, fill it in [src/data/metadata.json](src/dat
 
 - It holds defaults only. Whatever the server says wins, and nothing in the file is saved to Signal K.
 - A default is something true of most boats that makes a widget work before anyone sets it up.
+- Take a range from the instruments sold for that value or from a manufacturer's figures, and name the source in the pull request. Don't estimate one.
 - Add what is missing to [docs/server-issues.md](docs/server-issues.md), so the default can move to Signal K and leave the file.
 
 When someone may need it another way for one widget, add a setting to the widget too.
