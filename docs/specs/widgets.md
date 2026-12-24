@@ -22,7 +22,7 @@ A widget is a tile on [Home](home.md) that shows or controls something on the bo
 | **Page** | Widgets, apps and app frames, placed on a grid. See [home.md](home.md#pages) | A person, or a preset |
 | **Preset** | Code that makes a page from what the boat has. See [home.md](home.md#presets) | This UI |
 
-Each level is saved as plain data, and holds only the level below it.
+A widget and a page are saved as plain data. A preset is code of this UI's own and is never saved: the page it makes is.
 
 ## A widget
 
@@ -214,6 +214,8 @@ The answer has something for each field, by its id:
 ```
 
 - **The add-on answers with data, a drawing, or both.** A `drawing` field gets `{ "svg": "<svg …>" }`, checked against the [same rules](#rules-for-a-drawing) as one in a package, each time.
+- **It can fill any field that only shows something:** `number`, `level`, `gauge`, `graph`, `state`, `text`, `light` and `drawing`. With a `value` can go the `range` a level or gauge is drawn against, as `{ "lower": 0, "upper": 3 }`, and `zones`, in the shape a path's have. A level or gauge without a range is shown as a number, and a `state` without zones shows nothing.
+- **A control always has a path or an action of its own** in the definition, so what it can change is known before the widget is added.
 - **The host decides when to ask:** when the widget comes on screen, and when `until` has passed. It asks again no more than once a minute.
 - **The question carries** the size of the tile and the person's choices, so an answer can fit both. It doesn't carry the colors, because an answer never names one.
 - **It is a plain read** from an address under `/signalk/` on the boat's own server, as the person signed in. It changes nothing on the boat.
@@ -333,7 +335,7 @@ A path that is only read needs no control: `light` shows whether something is on
 
 - **A `call` goes only to an address under `/signalk/`** on the boat's own server, as the person signed in, so it can do nothing they couldn't.
 - **Letting go always counts.** A finger that slides off, a call that covers the screen or a page that is turned is the same as letting go.
-- **A lost connection can't send the release.** What is on the other end has to stop by itself when the writes stop coming. The settings say so for every held button, and an add-on's page repeats it. A windlass is not safe on one otherwise.
+- **A lost connection can't send the release,** so what is on the other end has to stop by itself when the writes stop coming. A held button works only where the path's metadata says that it does, and how soon. Anywhere else it is drawn as off and says why. Signal K has no field for this, so held buttons wait for [one](#open-decisions).
 
 ### Every control
 
@@ -482,3 +484,4 @@ What comes after is chosen from these by what people ask for, in no order yet: t
 | A shared format with Skip and KIP | Propose the definition here as a neutral one on [skip#744](https://github.com/halos-org/skip/issues/744) before its first implementation |
 | Sharing a widget made by hand with everyone aboard | By file at first. An admin saving it to the boat, for everyone's list, can come later |
 | Whether widgets in the iOS and Android apps use Barlow too | Yes, so a widget looks the same everywhere. The rest of each app keeps the system font |
+| How equipment says that it stops when a held button's writes stop | A field in the path's metadata with the longest it runs without another write, set by the plugin that carries out the write and proposed to Signal K. Held buttons aren't built before it exists |

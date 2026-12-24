@@ -222,7 +222,7 @@ The same page can be opened on a laptop, a phone and a helm display. It is arran
 - **A frame leads a page** when it covers half of it or more.
 - **The panel** shows the main value of the first few widgets while it is closed, so speed and depth stay in sight over the chart. Pulling it up shows every widget. It never covers the whole chart unless pulled all the way.
 - **Reading order** is by row, then from left to right. Widgets keep their sizes, and one wider than the screen is made as wide as the screen.
-- **A phone's order can differ.** Moving something on a phone changes the order there, and leaves the arrangement on larger screens alone.
+- **A phone's order can differ.** Moving something on a phone changes the order on every phone that shows the layout, and leaves the arrangement on larger screens alone.
 
 A page that has to be different on one screen goes in a [layout of its own](#a-layout-for-each-screen).
 
@@ -296,7 +296,7 @@ A layout has an `id`, a `name` and a list of `pages`. This is a page:
   "name": "Underway",
   "icon": "sailboat",
   "items": [
-    { "type": "app", "id": "@signalk/freeboard-sk", "show": "frame", "at": [0, 0], "size": "8x8" },
+    { "type": "frame", "id": "c41d09ab", "app": "@signalk/freeboard-sk", "at": [0, 0], "size": "8x8" },
     { "type": "widget", "id": "9ff7ae6b", "widget": "number", "at": [8, 0], "size": "4x2",
       "paths": { "value": { "path": "navigation.speedOverGround" } } }
   ]
@@ -306,11 +306,12 @@ A layout has an `id`, a `name` and a list of `pages`. This is a page:
 | Field | Meaning |
 | --- | --- |
 | `id`, `name`, `icon` | The page. `icon` is one of a set of names this UI has pictures for |
-| `items` | What is on it. A [widget](widgets.md#a-widget-on-a-page), or an app |
+| `items` | What is on it. A [widget](widgets.md#a-widget-on-a-page), an app's icon as `app`, or an [app frame](#app-frames) as `frame` |
+| `id` of an item | Its own, for a widget or a frame, so one app can have several frames. An icon has the app's, since it is on Home once |
+| `app` | The app a frame shows |
 | `at` | An item's top left cell, as column and row from 0. One without it goes in the first space that fits, which is how a page saved without places is laid out |
 | `size` | Columns by rows |
-| `show` | `frame` for an app shown in place. Left out, it is an icon |
-| `order` | The items' ids in the order a phone shows them, when someone changed it there |
+| `order` | The items' ids in the order phones show them, when someone changed it on one. Larger screens ignore it |
 
 ## Presets
 
