@@ -140,7 +140,7 @@ function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[
 /** Over everything, dialogs included, and only as wide as the toasts, so the page beside them can still be touched. */
 function Stack({ children }: { children: ReactNode }) {
   const box = useRef<HTMLElement>(null)
-  // Passing messages, such as "Saved", go below these. See PassingMessages.tsx.
+  // Passing messages, such as "Couldn’t save", go below these. See PassingMessages.tsx.
   usePublishedHeight(box, '--arrivals')
   return (
     <section

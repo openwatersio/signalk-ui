@@ -111,7 +111,6 @@ export function ConnectionPage() {
     const next = toServer(form as ConnectionForm, connection)
     save.mutate(next, {
       onSuccess: () => {
-        toast.success(isNew ? `Added ${next.id}` : 'Saved')
         if (isNew || next.id !== id) void navigate(pathOf(next.id), { replace: true, state: SAVED })
       },
       onError: (problem) => toast.error('Couldn’t save', { description: problem.message })
@@ -167,10 +166,7 @@ export function ConnectionPage() {
         destructive
         onConfirm={() =>
           remove.mutate(id!, {
-            onSuccess: () => {
-              toast.success(`Removed ${id}`)
-              void navigate('/settings/connections', { replace: true, state: SAVED })
-            },
+            onSuccess: () => void navigate('/settings/connections', { replace: true, state: SAVED }),
             onError: (problem) => toast.error('Couldn’t remove it', { description: problem.message })
           })
         }

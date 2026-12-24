@@ -61,7 +61,7 @@ test('an admin chooses for everyone, and a person’s own choice still wins', as
   const settings = await open(page)
   await settings.getByRole('radio', { name: /^None/ }).click()
   await settings.getByRole('button', { name: 'Use for everyone' }).click()
-  await expect(page.getByText('Saved for everyone')).toBeVisible()
+  await expect(settings.getByRole('button', { name: 'Use for everyone' })).toHaveCount(0)
   expect(await saved('global')).toEqual({ kind: 'none' })
 
   // Their own choice over the boat's.
