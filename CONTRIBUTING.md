@@ -96,6 +96,21 @@ A web change doesn't need the native tests, and a native change doesn't need the
 - After adding a workflow or changing an action in one, run `gh actions-lock` and commit [actions.lock](.github/workflows/actions.lock) with it. Install it with `gh extension install github/gh-actions-lock`. If a Dependabot pull request fails the lockfile check, do the same on its branch.
 - The lockfile doesn't cover the reusable workflow in [plugin-ci.yml](.github/workflows/plugin-ci.yml). Review what changed in Signal K's copy before moving its commit.
 
+### Signal K paths
+
+Never hard-code a Signal K path, or a name, unit, range or behavior for one. What a value is and how to show it come from its metadata, so a value from a plugin works as well as a standard one, and people can correct it in one place for every app.
+
+Where Signal K's metadata has a gap, fill it in [src/data/metadata.json](src/data/metadata.json), by path and in Signal K's own format:
+
+- It holds defaults only. Whatever the server says wins, and nothing in the file is saved to Signal K.
+- A default is something true of most boats that makes a widget work before anyone sets it up.
+- Take a range from the instruments sold for that value or from a manufacturer's figures, and name the source in the pull request. Don't estimate one.
+- Add what is missing to [docs/server-issues.md](docs/server-issues.md), so the default can move to Signal K and leave the file.
+
+When someone may need it another way for one widget, add a setting to the widget too.
+
+Paths already in the code are not an example to follow.
+
 ### Design
 
 A change to what people see or touch follows the [design guidelines](docs/design/README.md). Feedback on a screen goes back into them as a rule that holds everywhere: sharpen the rule it belongs to, or add one when it fits none, in the same pull request as the fix.

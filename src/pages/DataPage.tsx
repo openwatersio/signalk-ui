@@ -30,7 +30,6 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import {
   ago,
-  formatValue,
   groupName,
   groupOf,
   heardAt,
@@ -43,6 +42,8 @@ import {
   trailTo,
   type Item
 } from '@/data/model'
+import { formatNumber } from '@/data/units'
+import { Reading } from '@/components/Reading'
 import { LEVEL_NAMES, type Level } from '@/data/meta'
 import { connectionOf, deviceOf, fromSource } from '@/data/sources'
 import { usePausableData } from '@/data/pause'
@@ -517,7 +518,7 @@ function Values({ items, name, open, to, line, notifications }: ValuesProps) {
             <>
               <Notified notification={about(notifications, item.path)} />
               <span className="max-w-[45cqw] truncate text-base text-foreground tabular-nums">
-                {formatValue(item.value, item.meta)}
+                <Reading value={item.value} meta={item.meta} path={item.path} />
               </span>
             </>
           }
@@ -581,6 +582,8 @@ function ItemDetail({
     a === item.$source ? -1 : b === item.$source ? 1 : a.localeCompare(b)
   )
   const zones = item.meta?.zones ?? []
+  // An angle's limits keep their sign here, since that is how they are typed.
+  const limit = (value: number) => formatNumber(value, item.meta?.displayUnits, item.meta?.units)
   const others = all ? Object.keys(all.values).length - 1 : 0
   return (
     <>
@@ -594,7 +597,7 @@ function ItemDetail({
           {named ? itemName(item) : groupName(groupOf(item.path))}
         </p>
         <p className="mt-1 text-4xl font-semibold tracking-tight break-words tabular-nums">
-          {formatValue(item.value, item.meta)}
+          <Reading value={item.value} meta={item.meta} path={item.path} />
         </p>
         {item.timedOut && <p className="mt-1 text-destructive">{timeoutText(item, now)}</p>}
         {item.meta?.description && <p className="mt-3 text-muted-foreground">{item.meta.description}</p>}
@@ -610,7 +613,7 @@ function ItemDetail({
                   to={isAdmin ? limitTo(i) : undefined}
                   title={zone.message || level || 'Limit'}
                   line={zone.message ? level : undefined}
-                  end={`${zone.lower === undefined || zone.lower === null ? '' : formatValue(zone.lower, item.meta)} – ${zone.upper === undefined || zone.upper === null ? '' : formatValue(zone.upper, item.meta)}`}
+                  end={`${zone.lower === undefined || zone.lower === null ? '' : limit(zone.lower)} – ${zone.upper === undefined || zone.upper === null ? '' : limit(zone.upper)}`}
                 />
               )
             })}
@@ -655,7 +658,7 @@ function ItemDetail({
                 }
                 end={
                   <span className="text-base text-foreground tabular-nums">
-                    {formatValue(reading.value, item.meta)}
+                    <Reading value={reading.value} meta={item.meta} path={item.path} />
                   </span>
                 }
               />

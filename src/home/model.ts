@@ -1,5 +1,6 @@
 import { iconOf, nameOf, openAddress } from '@/addons/model'
 import { STARTER_ENTRIES } from '@/addons/starterSet'
+import type { Zero } from '@/data/angles'
 import type { Webapp } from '@/server/types'
 
 /** Something installed that has a page of its own to open. */
@@ -28,6 +29,10 @@ export interface SlotChoice {
   unit?: string
   /** The range a bar or gauge shows, in the unit the value is stored in. */
   scale?: { lower: number; upper: number }
+  /** Where an angle's dial has its zero. */
+  zero?: Zero
+  /** Whether an angle is shown as port and starboard. */
+  sides?: boolean
   ignoreZones?: boolean
 }
 

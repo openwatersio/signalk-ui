@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { changesBetween, problemWith, toForm, type MetaForm } from '@/data/meta'
 import { leafName, type Item } from '@/data/model'
+import { defaultMeta } from '@/data/metadata'
 import { useSaveMeta, useUnits } from '@/data/useValueSettings'
 import { queries } from '@/server/queries'
 import { describeDefaultTimeout } from '@/settings/data'
@@ -33,6 +34,10 @@ function Editor({ item, units, onClose }: ValueSettingsProps & { units: ReturnTy
   const { conversion, preference, symbol } = units
   const [initial] = useState(() => toForm(item.meta, conversion, preference))
   const [form, setForm] = useState(initial)
+  // Offered and never filled in, so saving the form doesn't store them as someone's choice.
+  const scale = defaultMeta(item.path)?.displayScale
+  const usual = (end?: number) =>
+    end === undefined ? undefined : String(Number(conversion.toShown(end).toPrecision(4)))
   const save = useSaveMeta(item.path)
   const changes = changesBetween(initial, form, conversion, preference)
   const isChanged = Object.keys(changes).length > 0
@@ -140,7 +145,7 @@ function Editor({ item, units, onClose }: ValueSettingsProps & { units: ReturnTy
                 <Input
                   aria-label="Gauge from"
                   inputMode="decimal"
-                  placeholder="Lowest"
+                  placeholder={usual(scale?.lower) ?? 'Lowest'}
                   value={form.scaleLower}
                   onChange={(event) => set({ scaleLower: event.target.value })}
                 />
@@ -148,7 +153,7 @@ function Editor({ item, units, onClose }: ValueSettingsProps & { units: ReturnTy
                 <Input
                   aria-label="Gauge to"
                   inputMode="decimal"
-                  placeholder="Highest"
+                  placeholder={usual(scale?.upper) ?? 'Highest'}
                   value={form.scaleUpper}
                   onChange={(event) => set({ scaleUpper: event.target.value })}
                 />

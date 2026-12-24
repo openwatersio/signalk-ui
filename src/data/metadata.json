@@ -1,0 +1,26 @@
+{
+  "environment.wind.angleApparent": { "displayScale": { "lower": -3.141592653589793, "upper": 3.141592653589793 } },
+  "environment.wind.angleTrueGround": { "displayScale": { "lower": -3.141592653589793, "upper": 3.141592653589793 } },
+  "environment.wind.angleTrueWater": { "displayScale": { "lower": -3.141592653589793, "upper": 3.141592653589793 } },
+  "environment.wind.speedApparent": { "displayScale": { "lower": 0, "upper": 51.4444 } },
+  "environment.wind.speedOverGround": { "displayScale": { "lower": 0, "upper": 51.4444 } },
+  "environment.wind.speedTrue": { "displayScale": { "lower": 0, "upper": 51.4444 } },
+  "design.keel.angle": { "displayScale": { "lower": -3.141592653589793, "upper": 3.141592653589793 } },
+  "navigation.attitude.roll": { "displayScale": { "lower": -3.141592653589793, "upper": 3.141592653589793 } },
+  "propulsion.*.coolantTemperature": { "displayScale": { "lower": 313.15, "upper": 393.15 } },
+  "propulsion.*.drive.thrustAngle": { "displayScale": { "lower": -3.141592653589793, "upper": 3.141592653589793 } },
+  "propulsion.*.oilPressure": { "displayScale": { "lower": 0, "upper": 1000000 } },
+  "propulsion.*.revolutions": { "displayScale": { "lower": 0, "upper": 116.6667 } },
+  "steering.autopilot.target.windAngleApparent": {
+    "displayScale": { "lower": -3.141592653589793, "upper": 3.141592653589793 }
+  },
+  "steering.autopilot.target.windAngleTrue": {
+    "displayScale": { "lower": -3.141592653589793, "upper": 3.141592653589793 }
+  },
+  "steering.rudderAngle": {
+    "displayScale": { "lower": -0.6108652381980153, "upper": 0.6108652381980153, "zero": "bottom" }
+  },
+  "steering.rudderAngleTarget": {
+    "displayScale": { "lower": -0.6108652381980153, "upper": 0.6108652381980153, "zero": "bottom" }
+  }
+}

@@ -14,7 +14,7 @@ To change it, hold an app or a widget, or choose Edit Home from the More menu. T
 
 ## Choosing a widget
 
-Each kind of widget is shown with sample values, so you can see what you're adding. Some show a single value, and others show everything about one device, such as a battery or an engine. A widget takes its name, unit, range and alarm colors from the value itself, so a change made in [Data](data.md) shows here too.
+Each kind of widget is shown with sample values, so you can see what you're adding. Some show a single value, and others show everything about one device, such as a battery or an engine. A widget takes its name, unit, range and alarm colors from the value itself, so a change made in [Data](data.md) shows here too. Where Signal K has no range for a common value, such as how far a rudder turns, the widget starts from a usual one.
 
 <img src="../screenshots/home-widgets.png" alt="The list of widgets, each drawn with sample values: a number, a level, a gauge and a battery" width="800">
 
