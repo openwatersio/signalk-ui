@@ -2218,14 +2218,18 @@
           },
           "pitch": {
             "units": "rad"
+          },
+          "yaw": {
+            "units": "rad"
           }
         }
       },
       "value": {
         "roll": -0.001,
-        "pitch": -0.001
+        "pitch": -0.001,
+        "yaw": 0.001
       },
-      "expected": "Roll 0°, Pitch 0°"
+      "expected": "Roll 0°, Pitch 0°, Yaw 0°"
     }
   ]
 }

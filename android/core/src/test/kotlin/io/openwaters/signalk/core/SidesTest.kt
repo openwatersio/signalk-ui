@@ -54,6 +54,6 @@ private const val CASES = """
   {"name": "an unknown angle with a range from zero as it is", "path": "sensors.crane.angle", "meta": {"units": "rad", "displayUnits": {"formula": "value * 57.2958", "symbol": "°", "displayFormat": "0.0"}, "displayScale": {"lower": 0, "upper": 1.5708}}, "value": 0.5236, "expected": "30.0°"},
   {"name": "a drive’s angle, whichever engine it is", "path": "propulsion.port.drive.thrustAngle", "meta": {"units": "rad", "displayUnits": {"formula": "value * 57.2958", "symbol": "°", "displayFormat": "0.0"}}, "value": -0.0873, "expected": "5° port"},
   {"name": "an angle whose range someone set to one side", "path": "steering.rudderAngle", "meta": {"units": "rad", "displayUnits": {"formula": "value * 57.2958", "symbol": "°", "displayFormat": "0.0"}, "displayScale": {"lower": 0}}, "value": 0.1745, "expected": "10.0°"},
-  {"name": "pitch a hair under level", "path": "navigation.attitude", "meta": {"properties": {"roll": {"units": "rad"}, "pitch": {"units": "rad"}}}, "value": {"roll": -0.001, "pitch": -0.001}, "expected": "Roll 0°, Pitch 0°"}
+  {"name": "pitch a hair under level", "path": "navigation.attitude", "meta": {"properties": {"roll": {"units": "rad"}, "pitch": {"units": "rad"}, "yaw": {"units": "rad"}}}, "value": {"roll": -0.001, "pitch": -0.001, "yaw": 0.001}, "expected": "Roll 0°, Pitch 0°, Yaw 0°"}
 ]
 """
