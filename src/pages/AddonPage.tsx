@@ -18,7 +18,6 @@ import type { Change, Addon } from '@/addons/model'
 import { useAddon } from '@/addons/useAddons'
 import { alongWith, useInstallOf } from '@/addons/useInstallOf'
 import { queries, useUninstall } from '@/server/queries'
-import { RestartButton, useCanRestart } from '@/app/Restart'
 import { PluginSettings } from '@/settings/PluginSettings'
 import { useTurnOn } from '@/settings/useTurnOn'
 import { useQuery } from '@tanstack/react-query'
@@ -94,10 +93,9 @@ function Heading({ addon: e }: { addon: Addon }) {
 function MainAction({ addon: e }: { addon: Addon }) {
   const install = useInstallOf(e)
   const size = 'w-full px-7 @lg:w-auto'
-  const canRestart = useCanRestart()
   const [isAsking, setIsAsking] = useState(false)
   const { comesAlong } = install
-  if (e.change?.step === 'done') return canRestart ? <RestartButton label="Restart to finish" /> : null
+  if (e.change?.step === 'done') return null
   const version = e.installed ? e.installed.update : e.version
   // While it's happening, the button stays where it was pressed and says so.
   const step = e.change?.step === 'working' || e.change?.step === 'waiting' ? e.change : undefined
@@ -160,7 +158,6 @@ const CHANGES: Record<Change['kind'], { working: string; done: string; failed: s
 
 function ChangeNotice({ addon, change }: { addon: Addon; change: Change }) {
   const words = CHANGES[change.kind]
-  const canRestart = useCanRestart()
   const isOver = change.step === 'failed' || change.step === 'done'
   const log = useQuery({ ...queries.installLog(addon.id), enabled: isOver }).data
   if (!isOver) return null
@@ -178,8 +175,6 @@ function ChangeNotice({ addon, change }: { addon: Addon; change: Change }) {
         <span className="text-destructive">{words.failed}</span> {details}
       </Notice>
     )
-  // The main button offers the restart to those who can, so only the log is left to show them.
-  if (canRestart) return details ? <Notice>{details}</Notice> : null
   return (
     <Notice>
       <span role="status">{words.done}</span> {details}

@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Download, Upload } from 'lucide-react'
 import { toast } from 'sonner'
-import { needsRestartFor, RestartButton } from '@/app/Restart'
 import { ButtonLink } from '@/components/ButtonLink'
 import { Card, Row } from '@/components/Card'
 import { Spinner } from '@/components/Message'
@@ -65,9 +64,6 @@ function Restore() {
   const [chosen, setChosen] = useState<string[]>([])
   const contents = check.data
   const isDone = restore.isSuccess && status?.state === 'Complete'
-  useEffect(() => {
-    if (isDone) needsRestartFor('Restored backup')
-  }, [isDone])
   const isWorking =
     restore.isPending || (restore.isSuccess && status?.state !== 'Complete' && status?.state !== 'error')
 
@@ -92,10 +88,7 @@ function Restore() {
           }}
         />
         {isDone ? (
-          <div className="flex items-center gap-4">
-            <p className="flex-1">Restored. Restart Signal K to use it.</p>
-            <RestartButton />
-          </div>
+          <p>Restored. Restart Signal K to use it.</p>
         ) : contents ? (
           <>
             <p className="mb-2 text-sm text-muted-foreground">Choose what to restore:</p>

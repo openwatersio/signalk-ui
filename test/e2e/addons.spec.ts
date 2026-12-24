@@ -1,16 +1,19 @@
-import { expect, test, type Locator, type Page } from '../fixtures'
+import { expect, test, type Page } from '../fixtures'
 
 /** Small, has a few settings, and needs nothing else. */
 const ADDON = { id: 'signalk-anchoralarm-plugin', name: 'Anchor Alarm' }
 /** Stays installed on the worker's server, so no other test can expect it to be missing. */
 const UPDATED = { id: '@signalk/calibration', name: 'Calibration', from: '1.3.1' }
 
-/** The page of the add-on that changed has a Restart button, and so does Notifications. */
-const restart = async (page: Page, from: Locator) => {
-  await from.getByRole('button', { name: 'Restart' }).click()
+/** Waits until the change is made, then restarts from the bar that every page has. */
+const restart = async (page: Page, name: string) => {
+  const bar = page.getByRole('status').filter({ hasText: /^Restart Signal K to finish/ })
+  await expect(bar).toContainText(name, { timeout: 90_000 })
+  await bar.getByRole('button', { name: 'Restart' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Restart' }).click()
   await expect(page.getByText('Restarting Signal K…')).toBeVisible()
   await expect(page.getByText('Restarting Signal K…')).toBeHidden({ timeout: 60_000 })
+  await expect(bar).toHaveCount(0)
 }
 
 test('finds, installs, sets up and removes an add-on', async ({ page }) => {
@@ -21,8 +24,7 @@ test('finds, installs, sets up and removes an add-on', async ({ page }) => {
   await page.getByRole('link', { name: new RegExp(`^${ADDON.name}`) }).click()
 
   await page.getByRole('button', { name: 'Install' }).click()
-  await expect(page.getByRole('button', { name: 'Restart to finish' })).toBeVisible({ timeout: 90_000 })
-  await restart(page, page.getByRole('main'))
+  await restart(page, ADDON.name)
 
   // Still on the same page, which is now where you set it up.
   const turnedOn = page.getByRole('switch', { name: 'Turned on' })
@@ -36,11 +38,7 @@ test('finds, installs, sets up and removes an add-on', async ({ page }) => {
   await page.getByRole('menuitem', { name: 'Uninstall' }).click()
   await page.getByRole('checkbox').check()
   await page.getByRole('button', { name: 'Uninstall' }).click()
-  await expect(page.getByRole('button', { name: 'Restart to finish' })).toBeVisible({ timeout: 90_000 })
-  await page.getByRole('link', { name: /^Notifications, \d waiting/ }).click()
-  await expect(page.getByRole('heading', { name: 'Notifications', level: 1 })).toBeVisible()
-  await restart(page, page.getByRole('main'))
-  await page.goBack()
+  await restart(page, ADDON.name)
   await expect(page.getByRole('button', { name: 'Install' })).toBeVisible()
 })
 
@@ -92,8 +90,7 @@ test('updates an add-on from Notifications', async ({ page }) => {
   })
   expect(installed.ok()).toBe(true)
   await page.goto(address)
-  await expect(page.getByRole('button', { name: 'Restart to finish' })).toBeVisible({ timeout: 90_000 })
-  await restart(page, page.getByRole('main'))
+  await restart(page, name)
 
   await page.getByRole('link', { name: /^Notifications, \d waiting/ }).click()
   await page
@@ -106,7 +103,7 @@ test('updates an add-on from Notifications', async ({ page }) => {
   expect(to).not.toBe(from)
   await page.getByRole('button', { name: `Update ${name}` }).click()
   await expect(page.getByRole('link', { name: new RegExp(`^${name}.*Needs restart`) })).toBeVisible({ timeout: 90_000 })
-  await restart(page, page.getByRole('main'))
+  await restart(page, name)
   await expect(page.getByRole('link', { name: new RegExp(`^${name}`) })).toBeHidden()
   await page.goto(address)
   await expect(page.getByRole('link', { name: `About ${to}` })).toBeVisible()
@@ -128,6 +125,29 @@ test('updates everything at once', async ({ page }) => {
   await expect(page.getByRole('heading', { name: '2 available' })).toBeVisible()
   await page.getByRole('button', { name: 'Update all' }).click()
   await expect.poll(() => asked.toSorted()).toEqual(['@mxtommy/kip', '@signalk/freeboard-sk'])
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+test('says in one message that several updates were refused', async ({ page }) => {
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    const updates = ['@mxtommy/kip', '@signalk/freeboard-sk'].map((name) => ({ name, version: '99.0.0' }))
+    await route.fulfill({ response, json: { ...(await response.json()), updates } })
+  })
+  await page.route('**/skServer/appstore/install-with-deps', (route) =>
+    route.fulfill({ status: 500, json: 'npm is busy' })
+  )
+  await page.goto('#/addons/updates')
+  await page.getByRole('button', { name: 'Update all' }).click()
+  const said = page.locator('[data-message]')
+  await expect(said).toContainText(/Couldn’t update .+npm is busyand 1 more/)
+  // Closing it shows the other.
+  const first = await said.locator('p').first().innerText()
+  await said.getByRole('button', { name: 'Close' }).click()
+  await expect(said).toContainText(/Couldn’t update/)
+  await expect(said).not.toContainText(first)
+  await said.getByRole('button', { name: 'Close' }).click()
+  await expect(said).toHaveCount(0)
   await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 

@@ -226,3 +226,19 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **Evidence:** read in 2.38.2.
 - **In this UI:** a failure is timed from when the page first sees it, so it's listed a minute after the page opens however old it is.
 - **Status:** not reported upstream.
+
+## A preset without a kind of value leaves its old units on open pages
+
+- **Where:** `src/interfaces/ws.js`, `onUnitPrefsChanged`.
+- **What happens:** when the boat's preset changes, the server sends each path its new display units and skips a path that has none. A preset can leave out a kind of value, so an open page isn't told that the units it was sent for that path no longer apply.
+- **Evidence:** read in 2.38.0, not yet reproduced.
+- **In this UI:** the page keeps the old units until it reloads, and nothing says so.
+- **Status:** not reported upstream.
+
+## A finished server update is forgotten without the internet
+
+- **Where:** `src/interfaces/appstore.js`, `sendAppStoreChangedEvent` and the store list.
+- **What happens:** when npm can't say which server version is the latest, the server takes it to be `0.0.0`. It lists its own update as installing only when the latest version is newer than the one running, so an update that is installed and waits for a restart drops out of the list.
+- **Evidence:** read in 2.38.0, not yet reproduced.
+- **In this UI:** the bar that asks for a restart goes, and Settings says that Signal K is up to date, though it hasn't restarted.
+- **Status:** not reported upstream.

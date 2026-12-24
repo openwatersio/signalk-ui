@@ -10,6 +10,8 @@ export interface Waiting {
   isNewsAgain?: boolean
   /** Listed without a toast, such as one that someone has answered. */
   isQuiet?: boolean
+  /** The open page says the same, so it needs no toast, now or once that page is left. */
+  isInView?: boolean
 }
 
 /** The lists things arrive in. One is undefined until Signal K has said what is in it. */
@@ -63,14 +65,15 @@ export function track(before: Arrivals, lists: Lists, { now, opens, isInView }: 
       continue
     }
     const has = new Map<string, Known>()
-    for (const { key, urgency, isNewsAgain, isQuiet } of items) {
+    for (const { key, urgency, isNewsAgain, isQuiet, isInView: isShown } of items) {
       const known = had?.get(key)
       const last = known?.until !== undefined && known.until <= now ? undefined : known
       has.set(key, { urgency, isNewsAgain })
       if (!last || last.until !== undefined || last.urgency !== urgency) changed = true
       // Everything in the first list was already there.
       const isNew = had && (!last || urgency > last.urgency)
-      if (isNew && !isQuiet && !isInView && !shown.has(idOf(list, key))) {
+      if (isShown && shown.delete(idOf(list, key))) changed = true
+      if (isNew && !isQuiet && !isInView && !isShown && !shown.has(idOf(list, key))) {
         shown.add(idOf(list, key))
         changed = true
       }

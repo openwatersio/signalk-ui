@@ -152,6 +152,33 @@ test('someone asking for access reaches admins alone', async ({ page, browser, p
   }
 })
 
+test('an update that needs a restart says so on every page, below no toast', async ({ page }) => {
+  let send: (message: object) => void = () => {}
+  await page.routeWebSocket('**/signalk/v1/stream**', (socket) => {
+    socket.connectToServer()
+    send = (message) => socket.send(JSON.stringify(message))
+  })
+  const store = page.waitForResponse('**/skServer/appstore/available/')
+  await open(page, './#/data')
+  const { installed, updates } = (await (await store).json()) as { installed: object[]; updates: object[] }
+  const kip = { name: '@mxtommy/kip', version: '99.0.0', isWebapp: true }
+  const says = (...installing: object[]) =>
+    send({ type: 'APP_STORE_CHANGED', data: { installed, updates, installing } })
+  const bar = page.getByRole('status').filter({ hasText: /^Restart Signal K to finish/ })
+  says(kip, { ...kip, name: '@signalk/freeboard-sk', isInstalling: true })
+  // A restart would cut off the one still going on.
+  await expect(bar).toContainText('Still working on Freeboard-SK')
+  await expect(bar.getByRole('button', { name: 'Restart' })).toBeDisabled()
+  says(kip)
+  await expect(bar).toContainText('KIP')
+  await expect(toasts(page).filter({ hasText: 'Restart' })).toHaveCount(0)
+  for (const address of ['./#/notifications', './#/addons/updates', './#/addons/%40mxtommy%2Fkip', './#/']) {
+    await page.goto(address)
+    await expect(bar.getByRole('button', { name: 'Restart' })).toBeEnabled()
+    await expect(page.getByRole('button', { name: 'Restart' })).toHaveCount(1)
+  }
+})
+
 test.describe('a failing add-on', () => {
   const DISMISSED = '/signalk/v1/applicationData/global/signalk-ui-failing-addons/1.0.0'
   const ID = 'udp-nmea-sender'

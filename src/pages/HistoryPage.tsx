@@ -50,7 +50,6 @@ export function HistoryPage() {
                   onValueChange={(id) =>
                     id &&
                     choose.mutate(id, {
-                      onSuccess: () => toast.success('Saved'),
                       onError: (error) => toast.error('Couldn’t save', { description: error.message })
                     })
                   }

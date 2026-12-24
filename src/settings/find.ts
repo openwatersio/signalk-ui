@@ -8,3 +8,6 @@ export const settingAddress = (page: string, path: string[]) => `${page}?setting
 
 /** The form's id for the setting the address asks for, which it scrolls to and marks. */
 export const SoughtContext = createContext<string | undefined>(undefined)
+
+/** Whether there is anything to look for in it. Without a letter or a digit there isn't. */
+export const isSearch = (query: string) => /[\p{L}\p{N}]/u.test(query)

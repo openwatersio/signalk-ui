@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { SearchField } from '@/components/SearchField'
 import { useCanChooseHistory } from '@/addons/useHistoryProviders'
 import { queries, useLogin } from '@/server/queries'
+import { isSearch } from '@/settings/find'
 import { createSettingsSearch, settingsGroups } from '@/settings/pages'
 import { ServerVersion } from '@/settings/ServerVersion'
 
@@ -26,7 +27,7 @@ export function SettingsPage() {
   const [params, setParams] = useSearchParams()
   const query = params.get('q') ?? ''
   const navigate = useNavigate()
-  const isSearching = /[\p{L}\p{N}]/u.test(query)
+  const isSearching = isSearch(query)
   const found = isSearching ? search(query) : []
   // Without these, a setting that exists can't be found yet.
   const missing = [server, ...(isSecure ? [security] : [])].filter((q) => q.data === undefined)
