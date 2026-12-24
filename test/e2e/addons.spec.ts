@@ -311,7 +311,7 @@ test('shows what npm said when an install fails', async ({ page }) => {
     route.fulfill({ json: { name: '@mxtommy/kip', code: 1, log: 'npm ERR! no space left' } })
   )
   await page.goto('#/addons/%40mxtommy%2Fkip')
-  await page.getByText('Show what went wrong').click()
+  await page.getByText('Details', { exact: true }).click()
   await expect(page.getByText('npm finished with code 1')).toBeVisible()
   await expect(page.getByText('npm ERR! no space left')).toBeVisible()
   const download = page.waitForEvent('download')

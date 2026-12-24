@@ -1,0 +1,97 @@
+import { expect, test, type Page } from '../fixtures'
+
+const restartBar = (page: Page) => page.getByRole('status').filter({ hasText: /^Restart Signal K/ })
+const save = (page: Page) => page.getByRole('button', { name: 'Save', exact: true }).click()
+/** Restarts Signal K from the bar, and waits until the page says it is back. */
+const restart = async (page: Page) => {
+  await restartBar(page).getByRole('button', { name: 'Restart' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Restart' }).click()
+  await expect(page.getByText('Restarting Signal K…')).toBeVisible()
+  await expect(page.getByText('Restarting Signal K…')).toBeHidden({ timeout: 45_000 })
+}
+
+test('knows that Signal K restarted with live data off', async ({ page }) => {
+  test.setTimeout(180_000)
+  const live = page.getByRole('switch', { name: 'Live data over WebSocket' })
+  await page.goto('#/settings/features')
+  await live.click()
+  await save(page)
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Turn off' }).click()
+  try {
+    await expect(restartBar(page)).toContainText('Server features')
+    await restart(page)
+    await expect(restartBar(page)).toHaveCount(0)
+    await expect(page.getByText('Signal K is back')).toBeVisible()
+    await page.reload()
+
+    // Without live data from the start, too.
+    await live.click()
+    await save(page)
+    await expect(restartBar(page)).toContainText('Server features')
+    await restart(page)
+    await expect(restartBar(page)).toHaveCount(0)
+  } finally {
+    // Whether or not the test got that far, the next one needs live data.
+    const running = () =>
+      page.request.get('/signalk/v1/stream').then(
+        (answer) => answer.status(),
+        () => 0
+      )
+    await expect.poll(running, { timeout: 60_000 }).toBeGreaterThan(403)
+    await expect.poll(running, { timeout: 60_000 }).toBeLessThan(500)
+    if ((await running()) === 404) {
+      const { interfaces } = await (await page.request.get('/skServer/settings')).json()
+      const data = { options: {}, interfaces: { ...interfaces, ws: true } }
+      expect(await page.request.put('/skServer/settings', { data })).toBeOK()
+      expect(await page.request.put('/skServer/restart')).toBeOK()
+      await expect.poll(running, { timeout: 60_000 }).toBe(426)
+    }
+  }
+})
+
+test('says so when the request to restart never reaches Signal K', async ({ page }) => {
+  await page.route('**/skServer/restart', (route) => route.abort())
+  await page.goto('#/addons')
+  await page.getByRole('button', { name: 'Account' }).click()
+  await page.getByRole('menuitem', { name: 'Restart Signal K' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Restart' }).click()
+  await expect(page.getByText('Couldn’t restart Signal K')).toBeVisible()
+  await expect(page.getByRole('alertdialog')).toHaveCount(0)
+})
+
+test('offers no restart that Signal K would refuse, with security off', async ({ page }) => {
+  await page.route('**/skServer/loginStatus', (route) =>
+    route.fulfill({ json: { status: 'notLoggedIn', authenticationRequired: false } })
+  )
+  await page.goto('#/addons')
+  await page.getByRole('button', { name: 'Account' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Preferences' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Restart Signal K' })).toHaveCount(0)
+})
+
+test('asks for a restart when the server says that a moved antenna needs one', async ({ page }) => {
+  await page.route('**/sensors/gnss', (route) =>
+    route.request().method() === 'PUT'
+      ? route.fulfill({ json: { result: 'ok', restartRequired: true } })
+      : route.fallback()
+  )
+  await page.goto('#/settings/antennas')
+  await page.getByRole('combobox', { name: 'Reported position' }).click()
+  await page.getByRole('option', { name: 'Both, as separate sources' }).click()
+  await save(page)
+  await expect(restartBar(page)).toContainText('GPS antennas')
+})
+
+test('names everything that waits on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.addInitScript(() => {
+    for (const [i, name] of ['Network settings', 'Security', 'Server features', 'Restored backup'].entries())
+      localStorage.setItem(`signalk-ui.waiting.${name}`, String(Date.now() + i))
+  })
+  await page.goto('#/settings')
+  const list = restartBar(page)
+    .getByText(/^Network settings/)
+    .locator('visible=true')
+  await expect(list).toHaveText('Network settings, Security, Server features, and Restored backup')
+  expect(await list.locator('..').evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+})

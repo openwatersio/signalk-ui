@@ -90,9 +90,9 @@ function installState(e: Addon) {
 }
 
 const WORDS: Record<Change['kind'], { working: string; failed: string }> = {
-  install: { working: 'Installing', failed: 'Not installed' },
-  update: { working: 'Updating', failed: 'Not updated' },
-  uninstall: { working: 'Uninstalling', failed: 'Not uninstalled' }
+  install: { working: 'Installing', failed: 'Install failed' },
+  update: { working: 'Updating', failed: 'Update failed' },
+  uninstall: { working: 'Uninstalling', failed: 'Uninstall failed' }
 }
 
 export function ChangeMark({ change }: { change: Change }) {

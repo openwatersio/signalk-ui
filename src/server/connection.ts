@@ -1,7 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import { useQueries, type QueryClient, type QueryKey } from '@tanstack/react-query'
 import { CONDITION_PATHS, readConditions, type Conditions } from '@/app/look'
-import { needsRestartFor } from '@/app/waiting'
+import { cameBackWithoutLive, cameLive, needsRestartFor, wentAway, willRestart } from '@/app/waiting'
 import { applyDelta, flatten, updateMeta, type Delta, type Item, type Meta } from '@/data/model'
 import { forgetSilent, LISTED_PATHS, SELF, updateVessels, type Vessel } from '@/data/vessels'
 import {
@@ -20,6 +20,7 @@ import type {
   HistoryProviders,
   LogLine,
   RestoreStatus,
+  ServerSettings,
   Statistics,
   Status,
   Store
@@ -40,6 +41,9 @@ const RETRY_MS = 2000
 const REFRESH_LIMIT_MS = 5000
 /** A computer that is starting up can leave an attempt hanging for over a minute. */
 const ATTEMPT_LIMIT_MS = 5000
+/** Signal K exits 2 seconds after agreeing to restart, or 8 more if something won't stop. */
+const EXIT_LIMIT_MS = 12_000
+const STREAM = '/signalk/v1/stream'
 const LOG_LINES = 1000
 /** Live data redraws at most this often, however fast it arrives. */
 const DATA_REDRAW_MS = 500
@@ -228,6 +232,12 @@ class Connection {
   /** Goes up each time a connection opens, in the same moment that the notifications start over. */
   opens = 0
   log: readonly LogLine[] = []
+  /**
+   * Set while live data is missing, until it is known whether Signal K runs without any: since when, whether it has been
+   * out of reach, and whether it was there before.
+   */
+  private missing?: { since: number; wentDown: boolean; wasHere: boolean }
+  private isLooking = false
   private self?: string
   private feeds = new Map<string, Feed>()
   /** What this connection has asked to follow: contexts, and the list. */
@@ -263,6 +273,7 @@ class Connection {
   start(client: QueryClient) {
     this.client = client
     this.state = 'connecting'
+    this.missing = { since: Date.now(), wentDown: false, wasHere: false }
     this.unfollow()
     // What the last person could see isn't for the next one.
     for (const feed of this.feeds.values()) feed.reset()
@@ -283,7 +294,7 @@ class Connection {
 
   private open() {
     const url = new URL(
-      '/signalk/v1/stream?subscribe=none&serverevents=all&sendMeta=all&displayUnitsOverride=true',
+      `${STREAM}?subscribe=none&serverevents=all&sendMeta=all&displayUnitsOverride=true`,
       location.href
     )
     url.protocol = url.protocol.replace('http', 'ws')
@@ -295,8 +306,10 @@ class Connection {
     socket.onopen = () => {
       clearTimeout(limit)
       const wasLost = this.state === 'lost'
+      this.missing = undefined
+      cameLive()
       this.set('open')
-      if (wasLost) void this.refresh(socket)
+      if (wasLost) void this.refresh(() => this.socket === socket && this.state === 'open')
       void this.askForConditions(socket)
       // The server sends every one it has when asked, so any it dropped while away go too.
       this.opens++
@@ -315,20 +328,60 @@ class Connection {
       clearTimeout(limit)
       if (this.socket !== socket) return
       this.unfollow()
+      wentAway()
+      if (this.state === 'open') this.missing = { since: Date.now(), wentDown: false, wasHere: true }
       this.set('lost')
       this.retry = setTimeout(() => this.open(), RETRY_MS)
+      void this.lookWithoutLive()
     }
   }
 
   /** The server only counts as back once the pages are current, so nothing moves just as someone goes to use it. */
-  private async refresh(socket: WebSocket) {
+  private async refresh(isCurrent: () => boolean) {
     await Promise.race([
       this.client?.invalidateQueries(),
       new Promise((resolve) => setTimeout(resolve, REFRESH_LIMIT_MS))
     ])
-    if (this.socket !== socket || this.state !== 'open') return
+    if (!isCurrent()) return
     this.returns++
     this.notify()
+  }
+
+  /** Call when Signal K has agreed to a restart, with when it was asked and how many returns there were by then. */
+  expectRestart(asked: number, returns: number) {
+    // An answer held up on the way can come after the restart it is about.
+    if (this.returns !== returns) return
+    willRestart(asked)
+    if (this.state !== 'open') this.missing = { since: Date.now(), wentDown: false, wasHere: true }
+  }
+
+  /** Finds out whether Signal K is back without live data, which someone can turn off. Nothing then says its uptime. */
+  private async lookWithoutLive() {
+    const { missing } = this
+    if (!missing || this.isLooking) return
+    this.isLooking = true
+    const isBack = await this.isBackWithoutLive(missing).finally(() => (this.isLooking = false))
+    const isCurrent = () => !!this.socket && this.state === 'lost'
+    if (!isBack || this.missing !== missing || !isCurrent()) return
+    this.missing = undefined
+    cameBackWithoutLive()
+    if (missing.wasHere) await this.refresh(isCurrent)
+  }
+
+  private async isBackWithoutLive(missing: { since: number; wentDown: boolean }) {
+    const statusOf = (error: unknown) => (error instanceof ServerError ? error.status : 0)
+    const signal = AbortSignal.timeout(ATTEMPT_LIMIT_MS)
+    // The address exists while live data is on, though it only answers a WebSocket.
+    const status = await request(STREAM, { signal }).then(() => 200, statusOf)
+    // A proxy in front of it answers with a 5xx while it is down.
+    if (status === 0 || status >= 500) missing.wentDown = true
+    // While it shuts down the address goes first, so that alone doesn't mean that it has restarted.
+    if (status !== 404 || !(missing.wentDown || Date.now() - missing.since > EXIT_LIMIT_MS)) return false
+    // A proxy can answer 404 too, so Signal K has to say so itself. Refusing someone who isn't an admin will do.
+    return request<ServerSettings | null>('/skServer/settings', { signal }).then(
+      (settings) => settings?.interfaces?.ws === false,
+      (error: unknown) => [401, 403].includes(statusOf(error))
+    )
   }
 
   private receive(message: ServerMessage) {

@@ -5,6 +5,12 @@ type Waiting = readonly { name: string; at: number }[]
 /** Each notice is kept under its own key, so two tabs saving different ones at once can't overwrite each other. */
 const PREFIX = 'signalk-ui.waiting.'
 
+/**
+ * What was saved up to this time is in use once Signal K runs without live data, since it has restarted by then. Kept for
+ * after a reload.
+ */
+const SETTLES = 'signalk-ui.settles'
+
 /** Undefined when the browser won't say. */
 function readSaved(): Waiting | undefined {
   try {
@@ -72,15 +78,57 @@ window.addEventListener('storage', (event) => {
 /** Call after saving something that only takes effect when Signal K restarts, such as "Server settings". */
 export function needsRestartFor(name: string) {
   const at = Date.now()
+  if (isLive) settleUpTo(at)
   save(name, at)
   waiting = [...(current() ?? waiting).filter((w) => w.name !== name), { name, at }]
   notifyAll()
 }
+/** Drops what was saved before a time when Signal K has started since. */
+function dropSavedBefore(time: number) {
+  const old = waiting.filter((w) => w.at < time)
+  if (!old.length) return
+  for (const w of old) forget(w)
+  waiting = waiting.filter((w) => w.at >= time)
+  notifyAll()
+}
+let isLive = false
+let settles = 0
+function settleUpTo(at: number) {
+  settles = at
+  try {
+    localStorage.setItem(SETTLES, String(at))
+  } catch {
+    // It is still known until the page closes.
+  }
+}
+/** Call when live data starts to arrive. */
+export const cameLive = () => {
+  isLive = true
+}
+/** Call when Signal K has agreed to a restart, with when it was asked. */
+export const willRestart = (asked: number) => settleUpTo(asked)
+/**
+ * Call when Signal K has come back and has no live data to tell its uptime. It only stops offering live data by
+ * restarting, so it has restarted since anything that was saved while there was some, or before it was asked to.
+ */
+export function cameBackWithoutLive() {
+  let saved = 0
+  try {
+    saved = Number(localStorage.getItem(SETTLES))
+    localStorage.removeItem(SETTLES)
+  } catch {
+    // Only what this page saw counts.
+  }
+  dropSavedBefore(Math.max(settles, saved) + 1)
+  settles = 0
+}
+
 let lastUptime: number | undefined
 /** The next uptime is the first since the page connected, or connected again. */
 let isFresh = true
 /** Call when the connection drops: Signal K may restart before it is back. */
 export const wentAway = () => {
+  isLive = false
   isFresh = true
 }
 /**
@@ -92,12 +140,6 @@ export function sawUptime(uptime: number, now = Date.now()) {
   const restarted = isFresh || (lastUptime !== undefined && uptime < lastUptime)
   isFresh = false
   lastUptime = uptime
-  if (!restarted) return
-  const started = now - uptime * 1000
-  const old = waiting.filter((w) => w.at < started)
-  if (!old.length) return
-  for (const w of old) forget(w)
-  waiting = waiting.filter((w) => w.at >= started)
-  notifyAll()
+  if (restarted) dropSavedBefore(now - uptime * 1000)
 }
 export const useWaiting = () => useSyncExternalStore(watchWaiting, () => waiting)
