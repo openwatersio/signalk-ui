@@ -131,7 +131,8 @@ export function App() {
         mobileOffset={{ top: 'calc(env(safe-area-inset-top) + 16px + var(--arrivals, 0px))' }}
         toastOptions={{
           className:
-            '!rounded-card !border-border !bg-popover !text-popover-foreground !shadow-lg !text-base !font-sans'
+            '!rounded-card !border-border !bg-popover !text-popover-foreground !shadow-lg !text-base !font-sans',
+          classNames: { description: '!text-muted-foreground' }
         }}
       />
     </QueryClientProvider>
