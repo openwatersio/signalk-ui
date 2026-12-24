@@ -148,6 +148,7 @@ final class AppTests: XCTestCase {
     /// A boat that shows nothing to strangers: ask, wait, be turned down, and be let in.
     @MainActor func testRequestingAccessToALockedBoat() async throws {
         try await letAnyoneRead(false)
+        try await noteRequests()
         launch()
         see(app.staticTexts["Demo boat"])
         connect(to: servers[1])
@@ -159,7 +160,7 @@ final class AppTests: XCTestCase {
         see(app.staticTexts["Waiting for an admin"])
         XCTAssertFalse(app.buttons["Continue while you wait"].exists)
         picture("2 Waiting", after: 1)
-        try await answerRequests("denied")
+        try await answerRequest("denied")
         see(app.staticTexts["An admin denied the request."])
         picture("3 Denied", after: 1)
         app.buttons["Not now"].tap()
@@ -169,7 +170,7 @@ final class AppTests: XCTestCase {
         see(app.staticTexts["Waiting for an admin"])
         app.buttons["Close"].tap()
         see(app.buttons["See the request"])
-        try await answerRequests("approved")
+        try await answerRequest("approved")
         see(app.staticTexts["Freeboard-SK"])
         go(to: "Account")
         see(app.staticTexts["Approved by an admin"])
@@ -178,6 +179,7 @@ final class AppTests: XCTestCase {
     /// A boat that anyone may look at: only look, then ask later and find the request in Notifications.
     @MainActor func testLookingAtAnOpenBoat() async throws {
         try await letAnyoneRead(true)
+        try await noteRequests()
         launch()
         connect(to: servers[1])
         see(app.buttons["Request access"])
@@ -196,17 +198,16 @@ final class AppTests: XCTestCase {
         go(to: "Notifications")
         let row = see(labeled("Waiting for an admin"))
         picture("3 In Notifications", after: 1)
-        try await answerRequests("denied")
+        try await answerRequest("denied")
         see(labeled("An admin denied the request")).tap()
         see(app.buttons["Close"]).tap()
         see(app.staticTexts["Nothing needs your attention"])
         go(to: "Account")
         see(app.buttons["Request access"]).tap()
-        see(app.buttons["Cancel the request"]).tap()
+        see(app.buttons["Stop waiting"]).tap()
         see(app.buttons["Request access"])
         app.buttons["Close"].tap()
         XCTAssertTrue(row.waitForNonExistence(timeout: 5 * patience), "The request is still there")
-        try await letAnyoneRead(false)
     }
 
     /// Asks the second server, as its admin.
@@ -229,15 +230,34 @@ final class AppTests: XCTestCase {
     @MainActor private func letAnyoneRead(_ canRead: Bool) async throws {
         let config = "/skServer/security/config"
         // It replaces all of them with what it is sent.
-        var settings = try await admin("GET", config) as? [String: Any] ?? [:]
-        settings["allow_readonly"] = canRead
-        _ = try await admin("PUT", config, settings)
+        let answer = try await admin("GET", config)
+        let settings = try XCTUnwrap(answer as? [String: Any])
+        let before = try XCTUnwrap(settings["allow_readonly"] as? Bool)
+        guard canRead != before else { return }
+        addTeardownBlock { @MainActor in
+            _ = try await self.admin("PUT", config, settings)
+        }
+        _ = try await admin("PUT", config, settings.merging(["allow_readonly": canRead]) { $1 })
     }
 
-    @MainActor private func answerRequests(_ answer: String) async throws {
-        let all = try await admin("GET", "/skServer/security/access/requests") as? [[String: Any]] ?? []
-        for id in all.compactMap({ $0["accessIdentifier"] as? String }) {
-            _ = try await admin("PUT", "/skServer/security/access/requests/\(id)/\(answer)", ["expiration": "1y", "permissions": "readwrite"])
+    /// The requests the server had before the test, which are someone else's.
+    @MainActor private var others: Set<String> = []
+
+    @MainActor private func requests() async throws -> [String] {
+        let answer = try await admin("GET", "/skServer/security/access/requests")
+        return try XCTUnwrap(answer as? [[String: Any]]).compactMap { $0["accessIdentifier"] as? String }
+    }
+
+    @MainActor private func noteRequests() async throws { others = Set(try await requests()) }
+
+    @MainActor private func answerRequest(_ answer: String) async throws {
+        let mine = try await requests().filter { !others.contains($0) }
+        XCTAssertEqual(mine.count, 1)
+        let id = try XCTUnwrap(mine.first)
+        _ = try await admin("PUT", "/skServer/security/access/requests/\(id)/\(answer)", ["expiration": "1y", "permissions": "readwrite"])
+        guard answer == "approved" else { return }
+        addTeardownBlock { @MainActor in
+            _ = try await self.admin("DELETE", "/skServer/security/devices/\(id)")
         }
     }
 
@@ -345,6 +365,7 @@ final class AppTests: XCTestCase {
         see(app.buttons["Cancel"]).tap()
         see(app.buttons["Add a server"]).tap()
         connect(to: servers[1])
+        see(app.buttons["Sign in with a password"]).tap()
         signIn()
         see(app.navigationBars["Wren"])
         go(to: "Home")

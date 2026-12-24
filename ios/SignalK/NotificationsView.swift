@@ -9,7 +9,7 @@ struct NotificationsView: View {
 
     var body: some View {
         NavigationStack {
-            BoatContent(hasContent: session.state == .open || !session.notifications.isEmpty) {
+            BoatContent(hasContent: session.state == .open || !session.notifications.isEmpty || request != nil) {
                 if session.notifications.isEmpty, request == nil {
                     ContentUnavailableView(
                         "Nothing needs your attention", systemImage: "bell",

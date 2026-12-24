@@ -62,6 +62,13 @@ class NavigatorTest {
         assertEquals(listOf<Screen>(Screen.Home), navigator.behind)
     }
 
+    @Test fun leavingTheWaysInClosesThem() {
+        val navigator = Navigator().apply { show("aurora"); go(Place.ACCOUNT); open(Screen.Join(Joining.ASKED)) }
+        navigator.go(Place.HOME)
+        navigator.go(Place.ACCOUNT)
+        assertEquals(Screen.Account, navigator.current)
+    }
+
     @Test fun comesBackAsItWas() {
         inData.go(Place.HOME)
         inData.open(Screen.App("@signalk/freeboard-sk"))

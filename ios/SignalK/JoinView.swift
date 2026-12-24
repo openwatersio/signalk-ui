@@ -22,6 +22,7 @@ struct JoinView: View {
     let onDone: () -> Void
     @State private var isDone = false
     @State private var hasAnswered = false
+    @State private var hasAsked = false
     @State private var isAsking = false
     @State private var problem: String?
 
@@ -55,14 +56,18 @@ struct JoinView: View {
         }
         .task {
             if isNew { await answer() }
-            if asksAtOnce, session.server.asked == nil { ask() }
+            // This runs again when someone comes back from the page for a password.
+            if asksAtOnce, !hasAsked {
+                hasAsked = true
+                if session.server.asked == nil { ask() }
+            }
         }
         .onChange(of: session.state) { if session.state == .open, needsNothing { leave() } }
     }
 
     /// Waits for the boat to say who may do what. One with security off, or that can't be used yet, has nothing to ask here.
     private func answer() async {
-        for _ in 0..<100 {
+        for _ in 0..<300 {
             switch session.state {
             case .open, .needsSignIn:
                 if needsNothing { return leave() }
@@ -126,10 +131,10 @@ struct JoinView: View {
             ProgressView().controlSize(.large)
             Text("Waiting for an admin").font(.title2.bold())
         } description: {
-            Text("An admin can approve “\(asked.device)” under Notifications in Signal K.")
+            Text("An admin can approve “\(asked.device)” under Notifications in Signal K. If you stop waiting, they may still see it there.")
         } actions: {
             if canLook { Button("Continue while you wait", action: leave).buttonStyle(.borderedProminent) }
-            Button("Cancel the request", role: .destructive) { session.stopAsking() }
+            Button("Stop waiting", role: .destructive) { session.stopAsking() }
         }
     }
 
@@ -156,7 +161,7 @@ extension Session.Refusal {
     var text: String {
         switch self {
         case .denied: "An admin denied the request."
-        case .lost: "Signal K restarted and lost the request."
+        case .lost: "Signal K no longer has the request."
         }
     }
 }

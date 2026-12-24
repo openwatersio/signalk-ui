@@ -104,12 +104,12 @@ class JoinPageTest {
         assertEquals(false, isThere("How do you want to continue?"))
     }
 
-    @Test fun aRequestWaitsAndCanBeCanceled() {
+    @Test fun aRequestWaitsUntilSomeoneStops() {
         arrive(""""authenticationRequired":true,"allowDeviceAccessRequests":true""")
         see("Request access")
         compose.onNodeWithText("Request access").performClick()
         see("Waiting for an admin")
-        compose.onNodeWithText("Cancel the request").performClick()
+        compose.onNodeWithText("Stop waiting").performClick()
         see("Request access")
     }
 

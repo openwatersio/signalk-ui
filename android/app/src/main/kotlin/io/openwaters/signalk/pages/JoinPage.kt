@@ -37,7 +37,6 @@ import io.openwaters.signalk.Loading
 import io.openwaters.signalk.Message
 import io.openwaters.signalk.Page
 import io.openwaters.signalk.deviceName
-import io.openwaters.signalk.server.Connection
 import io.openwaters.signalk.server.Refusal
 import io.openwaters.signalk.server.Session
 import kotlinx.coroutines.flow.first
@@ -89,7 +88,7 @@ fun JoinPage(session: Session, joining: Joining, onDone: (() -> Unit)?) {
         if (!hasAnswered) {
             // One that can't be used yet has nothing to ask here, and its own pages say why.
             val answer = withTimeoutOrNull(ANSWER_LIMIT) {
-                session.state.first { it.trouble != null || it.access != null || it.connection == Connection.LOST }
+                session.state.first { it.trouble != null || it.access != null }
             }
             if (answer?.access == null) onDone?.invoke() else hasAnswered = true
         }
@@ -114,11 +113,11 @@ fun JoinPage(session: Session, joining: Joining, onDone: (() -> Unit)?) {
         if (!hasAnswered || needsNothing) Loading(modifier)
         else if (request != null) Message(
             "Waiting for an admin",
-            "An admin can approve “${request.description}” under Notifications in Signal K.", modifier,
+            "An admin can approve “${request.description}” under Notifications in Signal K. If you stop waiting, they may still see it there.", modifier,
         ) {
             CircularProgressIndicator(Modifier.padding(8.dp))
             if (canLook && onDone != null) Button(onDone) { Text("Continue while you wait") }
-            TextButton(session::stopWaiting) { Text("Cancel the request", color = MaterialTheme.colorScheme.error) }
+            TextButton(session::stopWaiting) { Text("Stop waiting", color = MaterialTheme.colorScheme.error) }
         } else Column(
             modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)
                 .wrapContentWidth(Alignment.Start).widthIn(max = FORM_WIDTH),
@@ -146,11 +145,11 @@ fun JoinPage(session: Session, joining: Joining, onDone: (() -> Unit)?) {
 /** How a request ended, in words. */
 val Refusal.text get() = when (this) {
     Refusal.DENIED -> "An admin denied the request."
-    Refusal.LOST -> "Signal K restarted and lost the request."
+    Refusal.LOST -> "Signal K no longer has the request."
 }
 
 const val WITH_PASSWORD = "Sign in with a password"
-private val ANSWER_LIMIT = 10.seconds
+private val ANSWER_LIMIT = 30.seconds
 
 @Composable
 private fun Explanation(text: String) =

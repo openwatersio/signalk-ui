@@ -29,7 +29,7 @@ public final class Nearby {
 
     @ObservationIgnored private var browsers: [NWBrowser] = []
     @ObservationIgnored private var found: [String: [Boat]] = [:]
-    @ObservationIgnored private var lookups: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var lookups: [String: (service: Service, task: Task<Void, Never>)] = [:]
 
     public init() {}
 
@@ -58,7 +58,7 @@ public final class Nearby {
         browsers.forEach { $0.cancel() }
         browsers = []
         found = [:]
-        lookups.values.forEach { $0.cancel() }
+        lookups.values.forEach { $0.task.cancel() }
         lookups = [:]
         boats = []
     }
@@ -77,16 +77,19 @@ public final class Nearby {
                 if let last = known[boat.id], last.service == boat.service { boat.address = last.address }
                 return boat
             }
-        for boat in self.boats where boat.address == nil { lookUp(boat) }
+        for id in lookups.keys where !seen.contains(id) { lookups.removeValue(forKey: id)?.task.cancel() }
+        // Every boat that comes or goes ends up here, so one that didn't answer isn't asked again.
+        for boat in self.boats where boat.address == nil && lookups[boat.id]?.service != boat.service { lookUp(boat) }
     }
 
     private func lookUp(_ boat: Boat) {
-        lookups[boat.id]?.cancel()
-        lookups[boat.id] = Task {
+        lookups[boat.id]?.task.cancel()
+        let task = Task {
             let address = await Self.address(of: boat)
             guard !Task.isCancelled, let index = boats.firstIndex(where: { $0.id == boat.id && $0.service == boat.service }) else { return }
             boats[index].address = address
         }
+        lookups[boat.id] = (boat.service, task)
     }
 
     private nonisolated static func boat(_ result: NWBrowser.Result) -> Boat? {

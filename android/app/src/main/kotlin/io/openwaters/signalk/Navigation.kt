@@ -65,7 +65,9 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
 
     /** Touching the place that is already open goes back to its start. */
     fun go(to: Place) {
-        if (to == place) startOver(to) else place = to
+        if (to == place) return startOver(to)
+        closeJoin()
+        place = to
     }
 
     fun open(screen: Screen) {
@@ -81,7 +83,11 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
     /** Leaves any web app, wherever someone is now. */
     fun closeApps() = stacks.values.forEach { stack -> stack.removeAll { it is Screen.App } }
 
+    /** Leaving the ways into a boat closes them, or coming back would send the request for access again. */
+    private fun closeJoin() = stacks.getValue(place).removeAll { it is Screen.Join }
+
     fun showNotifications() {
+        closeJoin()
         startOver(Place.NOTIFICATIONS)
         place = Place.NOTIFICATIONS
     }

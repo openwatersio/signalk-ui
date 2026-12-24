@@ -41,6 +41,7 @@ import io.openwaters.signalk.core.ValuePart
 import io.openwaters.signalk.pages.AddServerPage
 import io.openwaters.signalk.pages.AlertsPage
 import io.openwaters.signalk.pages.ServersPage
+import io.openwaters.signalk.pages.SignInPage
 import io.openwaters.signalk.pages.JoinPage
 import io.openwaters.signalk.pages.Joining
 import io.openwaters.signalk.server.Clients
@@ -173,6 +174,13 @@ class PagesTest {
         val session = boats(1).all.value.single()
         show { JoinPage(session, Joining.CLOSED, onDone = null) }
         assertForm("Sign in with a password", title = "Boat 0")
+    }
+
+    @Test @Config(qualifiers = TABLET)
+    fun signingInStaysNarrowOnATablet() {
+        val session = boats(1).all.value.single()
+        show { SignInPage(session, onBack = {}) }
+        assertTrue(compose.onNodeWithText("Sign in").box.width <= FORM_WIDTH)
     }
 
     private fun assertForm(button: String, title: String) {

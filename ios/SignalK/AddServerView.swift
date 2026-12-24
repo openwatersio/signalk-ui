@@ -138,7 +138,8 @@ struct AddServerView: View {
                 // Nobody signs in to the demo, so there is nothing to ask.
                 let session = try servers.add(arrival, name: name ?? host, certificate: certificates[arrival.address], joins: !isDemo)
                 if isFirst { return }
-                if isDemo { dismiss() } else { await arrived(at: session, isKnown: isKnown) }
+                // One that was here already has been asked about.
+                if isDemo || isKnown { dismiss() } else { added = session }
             } catch {
                 problem = "\(error.name) uses https at this address. To use plain http instead, remove the boat and add it again."
             }
@@ -154,22 +155,6 @@ struct AddServerView: View {
             problem = "Can’t reach Signal K at \(tried). Check that this device is on the boat’s network."
         }
     }
-
-    /// Goes on to asking how to continue. One that was here already has been asked about, unless it shows nothing.
-    private func arrived(at session: Session, isKnown: Bool) async {
-        for _ in 0..<50 {
-            switch session.state {
-            case .needsSignIn: added = session
-            case .open where !isKnown && session.access?.isOpen == false && session.access?.isSignedIn == false: added = session
-            case .connecting:
-                try? await Task.sleep(for: .milliseconds(100))
-                continue
-            default: dismiss()
-            }
-            return
-        }
-        dismiss()
-    }
 }
 
 /// A boat to add, by its name and where it is.
@@ -179,8 +164,8 @@ private struct PlaceLabel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(name)
-            if let address { Text(address).font(.subheadline).foregroundStyle(.secondary) }
+            Text(name).foregroundStyle(Color.primary)
+            if let address { Text(address).font(.subheadline).foregroundStyle(Color.secondary) }
         }
     }
 }
