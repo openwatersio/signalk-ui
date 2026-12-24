@@ -1,4 +1,4 @@
-Your boat's Signal K server on your phone. On the boat's Wi-Fi, choose your boat or type its address. No boat? Try demo.signalk.org.
+Your boat's Signal K server on your phone. On the boat's Wi-Fi, add your boat or type its address. No boat? Choose Demo boat.
 
 Try:
 • Open an app from Home
