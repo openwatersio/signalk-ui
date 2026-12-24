@@ -40,6 +40,10 @@ public final class Session: Identifiable {
     /// What decides the colors when the boat chooses them. Missing until the boat has been asked.
     public private(set) var conditions: Conditions?
     public private(set) var notifications: [BoatNotification] = []
+    /// The notifications someone closed on this device.
+    public private(set) var closedIDs: Set<String> = []
+    /// Whether the boat has said everything it raises since it was last connected. Until then, having none says nothing.
+    public private(set) var hasSaidNotifications = false
     /// The boat's data. Kept current while something reads it.
     public private(set) var data: Loading<BoatData> = .waiting
     /// The apps on Home, in the order someone arranged them.
@@ -67,6 +71,7 @@ public final class Session: Identifiable {
     @ObservationIgnored private var redraw: Task<Void, Never>?
     @ObservationIgnored private var loading: Task<Void, Never>?
 
+    private static let allNotified = "all-notified"
     private static let retry = Duration.seconds(2)
     /// How often to look again at a boat that shows nothing: an admin can open it to everyone at any time.
     private static let retryLocked = Duration.seconds(30)
@@ -223,6 +228,8 @@ public final class Session: Identifiable {
         conditions = nil
         raised = BoatNotifications()
         notifications = []
+        closedIDs = []
+        hasSaidNotifications = false
     }
 
     private func listen(_ link: Connection) async throws {
@@ -239,16 +246,22 @@ public final class Session: Identifiable {
         guard self.socket === socket, !Task.isCancelled else { return }
         // The server sends every one it has when asked, so any it dropped while away go too. The ones on screen stay
         // until those have come, or an alarm that never ended would seem to end and start again.
-        raised = BoatNotifications()
+        raised.startOver()
         isCatchingUp = true
+        hasSaidNotifications = false
+        // For a server that never says they have all come.
         let catchingUp = Task {
             try await Task.sleep(for: .seconds(1))
             isCatchingUp = false
-            if notifications != raised.ordered { notifications = raised.ordered }
+            showNotifications()
+            try await Task.sleep(for: .seconds(Connection.patience))
+            hearAll()
         }
         state = .open
         lostAt = nil
         send(subscribing: ["notifications.*"])
+        // The server answers in order, so its answer to this comes after the last one it had. It changes nothing there.
+        send(.object(["requestId": .string(Self.allNotified), "query": .bool(true)]))
         follow()
         let asking = Task {
             await askForConditions(link)
@@ -262,7 +275,9 @@ public final class Session: Identifiable {
         }
         Task { await loadApps() }
         while self.socket === socket, !Task.isCancelled {
-            if let message = try await socket.next(), message["updates"] != nil { receive(Delta(message)) }
+            guard let message = try await socket.next() else { continue }
+            if message["updates"] != nil { receive(Delta(message)) }
+            if message["requestId"]?.string == Self.allNotified { hearAll() }
         }
     }
 
@@ -296,9 +311,27 @@ public final class Session: Identifiable {
             conditions.apply(delta)
             if conditions != self.conditions { self.conditions = conditions }
         }
-        if raised.apply(delta), !isCatchingUp { notifications = raised.ordered }
+        if raised.apply(delta), !isCatchingUp { showNotifications() }
         feed.keepMeta(delta)
         if isFollowing, feed.apply(delta, now: Date.now.timeIntervalSince1970 * 1000) { redrawSoon() }
+    }
+
+    private func hearAll() {
+        guard !hasSaidNotifications else { return }
+        isCatchingUp = false
+        showNotifications()
+        hasSaidNotifications = true
+    }
+
+    private func showNotifications() {
+        if notifications != raised.ordered { notifications = raised.ordered }
+        if closedIDs != raised.closedIDs { closedIDs = raised.closedIDs }
+    }
+
+    /// Takes one out of sight on this device. Nothing changes on the boat.
+    public func close(_ notification: BoatNotification) {
+        raised.close(notification)
+        if raised.closedIDs.contains(notification.id) { closedIDs.insert(notification.id) }
     }
 
     // MARK: - What the boat says

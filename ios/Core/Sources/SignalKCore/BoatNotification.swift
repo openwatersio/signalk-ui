@@ -36,6 +36,11 @@ public struct BoatNotification: Sendable, Equatable, Identifiable {
     /// Tells it from every other one on this boat.
     public var id: String { Self.key(path, source) }
 
+    /// Whether it was raised apart from another at the same place. Most keep one id for good and carry no time, and don't show it.
+    func isAnother(than last: BoatNotification) -> Bool {
+        areDifferent(serverID, last.serverID) || areDifferent(createdAt, last.createdAt)
+    }
+
     static let prefix = "notifications."
     /// Signal K's own business, such as someone asking for access. Admins see it from what the server tells them directly.
     private static let housekeeping = ["notifications.security.", "notifications.server."]
@@ -106,6 +111,8 @@ public struct BoatNotification: Sendable, Equatable, Identifiable {
     }
 }
 
+func areDifferent(_ a: String?, _ b: String?) -> Bool { a != nil && b != nil && a != b }
+
 /// Reads a time the server sent, with or without fractions of a second.
 public func date(_ text: String) -> Date? {
     (try? Date(text, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)))
@@ -115,8 +122,28 @@ public func date(_ text: String) -> Date? {
 /// Everything on one boat that needs someone.
 public struct BoatNotifications: Sendable {
     private var byID: [String: BoatNotification] = [:]
+    /// The ones someone closed on this device, as last heard. Nothing changes on the boat.
+    private var closed: [String: BoatNotification] = [:]
 
     public init() {}
+
+    /// Each stays closed until it ends, gets more urgent, or is raised again.
+    public var closedIDs: Set<String> { Set(closed.keys) }
+
+    /// Closes one as someone saw it, which says nothing about a more urgent one heard since.
+    public mutating func close(_ seen: BoatNotification) {
+        let now = byID[seen.id] ?? seen
+        if staysClosed(seen, as: now) { closed[seen.id] = now }
+    }
+
+    /// Starts over for a server that is about to send every one it has.
+    public mutating func startOver() { byID = [:] }
+
+    private func staysClosed(_ last: BoatNotification, as next: BoatNotification?) -> Bool {
+        guard let next, !next.isAcknowledged, next.level <= last.level, !next.isAnother(than: last) else { return false }
+        // After a gap, one that changed may have ended and been raised again.
+        return byID[next.id] != nil || next.timestamp == last.timestamp
+    }
 
     /// Brings the list up to date, and says whether anything in it changed.
     @discardableResult
@@ -128,6 +155,7 @@ public struct BoatNotifications: Sendable {
                 let id = BoatNotification.key(value.path, source)
                 let notification = BoatNotification(
                     path: value.path, value: value.value, timestamp: update.timestamp, source: source)
+                if let last = closed[id] { closed[id] = staysClosed(last, as: notification) ? notification : nil }
                 if byID[id] == notification { continue }
                 byID[id] = notification
                 changed = true

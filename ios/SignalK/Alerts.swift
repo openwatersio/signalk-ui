@@ -13,8 +13,9 @@ final class Alerts: NSObject {
     /// The device's owner has turned them off in Settings.
     private(set) var isRefused = false
     @ObservationIgnored weak var servers: Servers?
-    /// How loud each one is now, so it's told again only when it gets louder.
-    @ObservationIgnored private var told: [String: Loudness] = [:]
+    @ObservationIgnored private var told = UserDefaults.standard.data(forKey: "told").flatMap { try? JSONDecoder().decode(Told.self, from: $0) } ?? Told() {
+        didSet { if told != oldValue { UserDefaults.standard.set(try? JSONEncoder().encode(told), forKey: "told") } }
+    }
 
     private static let boat = "boat"
     private var center: UNUserNotificationCenter { .current() }
@@ -40,25 +41,25 @@ final class Alerts: NSObject {
         } else {
             isOn = false
             isRefused = false
-            told = [:]
+            told = Told()
             center.removeAllDeliveredNotifications()
         }
         UserDefaults.standard.set(isOn, forKey: "alerts")
     }
 
     /// Brings the device's notifications in line with every boat's.
-    func update(_ raised: [Raised]) {
+    func update(_ all: Everything) {
         guard isOn else { return }
-        let ids = Set(raised.map(\.id))
-        let over = told.keys.filter { !ids.contains($0) }
+        let ids = Set(all.raised.map(\.id))
+        // A boat that hasn't answered yet says nothing about what it raised before.
+        var told = told
+        defer { self.told = told }
+        let over = told.forget { id in !ids.contains(id) && !all.unheard.contains { id.hasPrefix($0.uuidString) } }
         if !over.isEmpty {
             center.removeDeliveredNotifications(withIdentifiers: over)
             center.removePendingNotificationRequests(withIdentifiers: over)
-            for id in over { told[id] = nil }
         }
-        for one in raised {
-            let last = told.updateValue(one.loudness, forKey: one.id)
-            if let last, last >= one.loudness { continue }
+        for one in all.raised where told.tell(one.id, loudness: one.loudness.rawValue, serverID: one.serverID, createdAt: one.createdAt) {
             post(id: one.id, title: one.title, boat: one.boat, server: one.server, level: one.level, loudness: one.loudness)
         }
     }
@@ -79,7 +80,11 @@ final class Alerts: NSObject {
             content.userInfo = [Self.boat: server.uuidString]
         }
         let trigger = delay.map { UNTimeIntervalNotificationTrigger(timeInterval: $0, repeats: false) }
-        center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
+        let request = UNNotificationRequest(identifier: id, content: content, trigger: trigger)
+        Task {
+            // One the device refused was never announced.
+            do { try await center.add(request) } catch { _ = told.forget { $0 == id } }
+        }
     }
 
     /// One that arrives by itself in a while, so there is time to lock the device.
@@ -99,6 +104,14 @@ final class Alerts: NSObject {
         let server: UUID
         let level: UrgentLevel
         let loudness: Loudness
+        let serverID: String?
+        let createdAt: String?
+    }
+
+    struct Everything: Equatable {
+        let raised: [Raised]
+        /// The boats that haven't said what they raise since they were last connected.
+        let unheard: [UUID]
     }
 }
 
@@ -139,8 +152,12 @@ struct Alerting: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onAppear { alerts.attach(servers) }
-            .onChange(of: raised, initial: true) { alerts.update(raised) }
-            .onChange(of: alerts.isOn) { alerts.update(raised) }
+            .onChange(of: all, initial: true) { alerts.update(all) }
+            .onChange(of: alerts.isOn) { alerts.update(all) }
+    }
+
+    private var all: Alerts.Everything {
+        Alerts.Everything(raised: raised, unheard: servers.sessions.filter { !$0.hasSaidNotifications }.map(\.id))
     }
 
     private var raised: [Alerts.Raised] {
@@ -148,7 +165,8 @@ struct Alerting: ViewModifier {
             session.notifications.filter { !$0.isAcknowledged }.map {
                 Alerts.Raised(
                     id: "\(session.id) \($0.id)", title: $0.title, boat: servers.sessions.count > 1 ? session.server.name : nil,
-                    server: session.id, level: $0.level, loudness: $0.loudness)
+                    server: session.id, level: $0.level, loudness: $0.loudness,
+                    serverID: $0.serverID, createdAt: $0.createdAt)
             }
         }
     }

@@ -189,9 +189,9 @@ The web UI belongs to one server. The apps hold several, so this part has no web
 | --- | --- | --- |
 | Which boat is open | Its name, as the title of Home | The same |
 | Switching | A button beside the title, or the first row of Account. A `Menu` with the servers and "Edit servers" | Touch the title, or the first row of Account. A bottom sheet with the same |
-| The list | A `List` with a boat icon, the name, and one line of status. Swipe to remove | `ListItem`s, with remove in a menu |
+| The list | A `List` with a boat icon, the name, and one line of status. Rename and remove are in a menu at the end of the row, and behind a swipe | `ListItem`s, with remove in a menu |
 | Adding one | A sheet with the servers found nearby first, then a field for an address | A full screen, the same |
-| An alarm on another boat | Its name and the alarm in the slot above the tab bar, which opens it | The same, in a bar above the content |
+| An alarm on another boat | Its name and the most urgent alarm in the slot above the tab bar, which opens it, with how many more there are and a button that closes it | The same, in a bar above the content |
 
 With one server, nothing mentions switching. First run is the same screen as adding a server.
 
