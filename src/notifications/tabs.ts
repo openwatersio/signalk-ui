@@ -86,7 +86,8 @@ export class Tabs {
     })
   }
 
-  canAnotherPlay = () => this.awake().some(({ standing }) => standing.canPlay)
+  /** Whether another tab can make the sound this one would. One that doesn't know of the alarm can't. */
+  canAnotherPlay = () => this.awake().some(({ standing }) => standing.canPlay && standing.wants >= this.mine.wants)
 
   /** When the first of them started the alarm, so one that takes over goes on as loud. */
   loudSince = () => Math.min(...this.awake().map(({ standing }) => standing.loudSince ?? Infinity))

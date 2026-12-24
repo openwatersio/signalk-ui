@@ -60,3 +60,12 @@ it('takes over from one that has gone silent', async () => {
   vi.spyOn(performance, 'now').mockReturnValue(later)
   expect(hidden!.isFirst()).toBe(true)
 })
+
+it('doesn’t count on a tab that has nothing to play for an alarm it can’t sound itself', async () => {
+  const blocked = open({ ...IN_VIEW, wants: 0, canPlay: false })
+  open({ ...IN_VIEW, wants: 0 })
+  await settled()
+  expect(blocked.canAnotherPlay()).toBe(true)
+  blocked.stand({ ...IN_VIEW, canPlay: false })
+  expect(blocked.canAnotherPlay()).toBe(false)
+})

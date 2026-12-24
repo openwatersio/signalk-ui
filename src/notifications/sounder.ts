@@ -81,6 +81,9 @@ class Sounder {
 
   /** Listens to the boat until the page of whoever is signed in goes away. */
   start() {
+    // Another tab may have changed them while nobody was listening here.
+    this.settings = readSettings()
+    this.quiet = readQuiet()
     this.listed = []
     this.clock = UNSTARTED
     this.heard = undefined

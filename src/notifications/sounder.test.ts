@@ -152,3 +152,10 @@ it('is quiet for five minutes for anything but an emergency, after one is answer
   hears({ notifications: [] })
   expect(sounder.state).toEqual({ is: 'quiet', until: START + 300_000 })
 })
+
+it('starts from the settings another tab saved meanwhile', () => {
+  stop()
+  localStorage.setItem('signalk-ui.sound', JSON.stringify({ isOn: false, volume: 30 }))
+  stop = sounder.start()
+  expect(sounder.settings).toEqual({ isOn: false, volume: 30 })
+})
