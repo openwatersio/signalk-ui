@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '../fixtures'
+import { pause } from '../pause'
 import { report } from '../report'
 
 const FERRY = 'urn:mrn:imo:mmsi:230000001'
@@ -77,6 +78,30 @@ test('finds a vessel from the top of Data and in the list', async ({ page }) => 
   await page.getByLabel('Search this vessel’s data').fill('zzz')
   await expect(page.getByText('Nothing matches')).toBeVisible()
   await expect(list).toBeAttached()
+})
+
+test('holds the list while paused, and a vessel opened then from when it was opened', async ({ page }) => {
+  await page.getByRole('link', { name: /^Other vessels/ }).click()
+  const list = page.getByRole('region', { name: 'Other vessels' })
+  await expect(list.getByRole('link', { name: /TEST FERRY/ })).toBeVisible()
+  await pause(page)
+  await report(page, { '': { name: 'TEST LATECOMER' } }, 'vessels.urn:mrn:imo:mmsi:230000009')
+  // Long enough for the list to have shown it.
+  await page.waitForTimeout(2500)
+  await expect(list.getByRole('link', { name: /TEST LATECOMER/ })).toHaveCount(0)
+
+  await list.getByRole('link', { name: /TEST FERRY/ }).click()
+  await page.getByRole('region', { name: 'TEST FERRY' }).getByRole('link', { name: 'Navigation' }).click()
+  const speed = page.getByRole('link', { name: /^Speed over ground/ })
+  await expect(speed).toContainText('19.4 kn')
+  await expect(page.getByText(/^TEST FERRY as of/)).toBeVisible()
+  await report(page, { 'navigation.speedOverGround': 5 }, `vessels.${FERRY}`)
+  await page.waitForTimeout(1000)
+  await expect(speed).toContainText('19.4 kn')
+  await page.getByRole('button', { name: 'Resume' }).click()
+  await expect(speed).toContainText('9.7 kn')
+  await page.goto('#/data/vessels')
+  await expect(list.getByRole('link', { name: /TEST LATECOMER/ })).toBeVisible()
 })
 
 test('says when a vessel hasn’t been heard', async ({ page }) => {

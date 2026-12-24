@@ -13,11 +13,13 @@ export function useBoatData(context = SELF) {
   useEffect(() => {
     if (tree.data) connection.feed(context).load(tree.data)
   }, [context, tree.data])
-  const items = useLiveData(context)
+  const { data: items, isCurrent } = useLiveData(context)
   return {
     items,
     name: tree.data?.name,
     isPending: tree.isPending && !items.length,
+    /** Whether all of it has arrived and is what the server says now. */
+    isCurrent,
     /** The whole of it has been read, or couldn't be. Live updates can arrive before that, with only part of it. */
     isRead: !tree.isPending,
     error: tree.error,

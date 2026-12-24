@@ -79,14 +79,8 @@ const router = createHashRouter([
           { path: ':id/log', element: <LogPage /> }
         ]
       },
-      {
-        path: 'data',
-        errorElement: <ErrorPage />,
-        children: [
-          { index: true, element: <DataPage /> },
-          { path: '*', element: <DataPage /> }
-        ]
-      },
+      // One route, so everything in Data is the same page and stays paused while someone moves around it.
+      { path: 'data/*', element: <DataPage />, errorElement: <ErrorPage /> },
       {
         path: 'settings',
         element: <AdminsOnly />,

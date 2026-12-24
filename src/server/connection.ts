@@ -46,6 +46,8 @@ const ALL_NOTIFIED = 'all-notified'
 class Live<T> {
   private listeners = new Set<() => void>()
   private timer?: ReturnType<typeof setTimeout>
+  /** Whether `data` is what the server says now. Until it has answered, `data` can be from the last time it was read. */
+  isCurrent = false
   readers = 0
 
   constructor(
@@ -65,6 +67,19 @@ class Live<T> {
     }
   }
 
+  /** All of it has come from this connection since it was last asked for. */
+  arrived() {
+    this.isCurrent = true
+    this.redraw()
+  }
+
+  /** The server no longer keeps it current. */
+  dropped() {
+    if (!this.isCurrent) return
+    this.isCurrent = false
+    this.notify()
+  }
+
   redrawSoon(ms: number) {
     this.timer ??= setTimeout(() => this.redraw(), ms)
   }
@@ -77,6 +92,10 @@ class Live<T> {
     clearTimeout(this.timer)
     this.timer = undefined
     this.data = data
+    this.notify()
+  }
+
+  private notify() {
     for (const listener of this.listeners) listener()
   }
 }
@@ -109,6 +128,15 @@ class Feed {
     this.meta = new Map()
     this.since = undefined
     this.live.redraw()
+  }
+
+  /** Whether changes are coming. A tree read without them is out of date as soon as it's here. */
+  isFollowed = false
+
+  /** Changes have stopped, so what is here gets old. It is current again once followed and the whole tree is read again. */
+  unfollow() {
+    this.isFollowed = false
+    this.live.dropped()
   }
 
   /** A new connection is sent each path's metadata again. */
@@ -158,7 +186,8 @@ class Feed {
       })
     )
     for (const [delta, at] of this.since ?? []) this.change(delta, at)
-    this.live.redraw()
+    if (this.isFollowed) this.live.arrived()
+    else this.live.redraw()
   }
 
   /** Replaces one value's metadata, such as after saving its settings. A meta update from the server only adds fields. */
@@ -196,6 +225,7 @@ class Connection {
   private followed = new Set<string>()
   private listed = new Map<string, Vessel>()
   private forgetting?: ReturnType<typeof setInterval>
+  private settling?: ReturnType<typeof setTimeout>
   /** Everything else Signal K hears, kept current while a page is reading it. Undefined until it has been asked. */
   readonly vessels = new Live<readonly Vessel[] | undefined>(
     undefined,
@@ -222,6 +252,7 @@ class Connection {
   start(client: QueryClient) {
     this.client = client
     this.state = 'connecting'
+    this.unfollow()
     // What the last person could see isn't for the next one.
     for (const feed of this.feeds.values()) feed.reset()
     this.listed = new Map()
@@ -244,7 +275,7 @@ class Connection {
     url.protocol = url.protocol.replace('http', 'ws')
     const socket = new WebSocket(url)
     this.socket = socket
-    this.followed = new Set()
+    this.unfollow()
     for (const feed of this.feeds.values()) feed.forgetMeta()
     const limit = setTimeout(() => socket.close(), ATTEMPT_LIMIT_MS)
     socket.onopen = () => {
@@ -268,6 +299,7 @@ class Connection {
     socket.onclose = () => {
       clearTimeout(limit)
       if (this.socket !== socket) return
+      this.unfollow()
       this.set('lost')
       this.retry = setTimeout(() => this.open(), RETRY_MS)
     }
@@ -451,7 +483,7 @@ class Connection {
     if (!wanted.length && this.followed.size) {
       // The only unsubscribe the server accepts for data. Anything else ends the connection.
       this.socket?.send(JSON.stringify({ context: '*', unsubscribe: [{ path: '*' }] }))
-      this.followed = new Set()
+      this.unfollow()
       // It ends every subscription, so the one the colors rely on starts again.
       if (this.followsConditions === this.socket) this.subscribeToConditions()
       this.subscribeToNotifications()
@@ -471,9 +503,21 @@ class Connection {
       if (name === LIST) {
         this.listed = new Map()
         // Soon even if nothing comes, because the server says nothing when there are no others.
-        this.vessels.redrawSoon(DATA_REDRAW_MS)
+        this.settling = setTimeout(() => this.vessels.arrived(), DATA_REDRAW_MS)
+      } else {
+        this.feeds.get(name)!.isFollowed = true
+        // A tree from the last time it was followed can hold values the server has let go of, and changes don't say so.
+        // One being read now is new enough.
+        void this.client?.invalidateQueries({ queryKey: queries.vesselData(name).queryKey }, { cancelRefetch: false })
       }
     }
+  }
+
+  private unfollow() {
+    this.followed = new Set()
+    clearTimeout(this.settling)
+    this.vessels.dropped()
+    for (const feed of this.feeds.values()) feed.unfollow()
   }
 
   readonly subscribe = (notify: () => void) => {
@@ -493,12 +537,13 @@ class Connection {
 export const connection = new Connection()
 export const useConnectionState = () => useSyncExternalStore(connection.subscribe, () => connection.state)
 export const useServerLog = () => useSyncExternalStore(connection.readLog, () => connection.log)
-export const useLiveData = (context: string) => {
-  const { live } = connection.feed(context)
-  return useSyncExternalStore(live.read, () => live.data)
-}
-/** Everything Signal K hears besides your own boat, or undefined until it has answered. */
-export const useVessels = () => useSyncExternalStore(connection.vessels.read, () => connection.vessels.data)
+const useLive = <T>(live: Live<T>) => ({
+  data: useSyncExternalStore(live.read, () => live.data),
+  isCurrent: useSyncExternalStore(live.read, () => live.isCurrent)
+})
+export const useLiveData = (context: string) => useLive(connection.feed(context).live)
+/** Everything Signal K hears besides your own boat. The data is undefined until it has answered. */
+export const useVessels = () => useLive(connection.vessels)
 export const useConnectionOpens = () => useSyncExternalStore(connection.subscribe, () => connection.opens)
 /** False until the notifications the boat already had have come. */
 export const useHasBoatNotifications = () =>
