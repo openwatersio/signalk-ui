@@ -22,7 +22,7 @@ export interface Meta {
   displayUnits?: DisplayUnits
   zones?: Zone[]
   /** What each part of a value with several parts is, such as the roll in an attitude. */
-  properties?: Record<string, Pick<Meta, 'units' | 'description'>>
+  properties?: Record<string, Pick<Meta, 'units' | 'description' | 'displayUnits'>>
   /** The range a gauge shows, in the units the value is stored in. */
   displayScale?: { lower?: number; upper?: number; type?: string; power?: number; zero?: Zero }
   /** Whether it updates regularly and so can time out (periodic), or only when something changes (event). */
@@ -126,6 +126,21 @@ export interface Delta {
 export const sourceOf = (u: Pick<NonNullable<Delta['updates']>[number], '$source' | 'source'>) =>
   u.$source ?? [u.source?.label, u.source?.src ?? u.source?.talker].filter(Boolean).join('.')
 
+/**
+ * Metadata brought up to date with what an update says. The server's own updates hold all of it, so what they leave out
+ * has been removed. An add-on's holds only what it sets.
+ */
+export function updateMeta(current: Meta | undefined, value: Meta, update: Parameters<typeof sourceOf>[0]): Meta {
+  const source = sourceOf(update)
+  if (source && source !== 'defaults') return { ...current, ...value }
+  // Servers before 2.36 leave out units that come from the preset. Any stored for the value itself have been removed.
+  const units = current?.displayUnits
+  const isFromPreset = !!units && !units.override?.targetUnit && !units.override?.displayFormat
+  return !value.displayUnits && isFromPreset && current?.units === value.units
+    ? { ...value, displayUnits: units }
+    : value
+}
+
 /** The plain values inside an update with an empty path, such as { communication: { callsignVhf: '7JDP' } }. */
 function identityIn(value: unknown, prefix = ''): { path: string; value: unknown }[] {
   if (!isObject(value)) return []
@@ -184,7 +199,7 @@ export function applyDelta(
     }
     for (const { path, value } of u.meta ?? []) {
       const item = items.get(path)
-      if (item) items.set(path, { ...item, meta: { ...item.meta, ...value } })
+      if (item) items.set(path, { ...item, meta: updateMeta(item.meta, value, u) })
       changed = true
     }
   }
@@ -347,8 +362,19 @@ export const formatValue = (value: unknown, meta: Meta | undefined, path: string
     .map(({ name, text, side }) => [name, text, side].filter(Boolean).join(' '))
     .join(', ')
 
+/** The sign of a number that rounds to zero. A duration that starts with a zero, such as -0d 01:00:00, keeps its own. */
+const ROUNDED_ZERO = /^-(?=0(\.0+)?(?![\d.:]|d .*[1-9]))/
+
+/** What a stored unit is shown in, for a part of a value, which the server gives no display units. */
+export type PreferredUnits = (units: string) => DisplayUnits | undefined
+
 /** A value for showing, in as many parts as it has. */
-export function valueParts(value: unknown, meta: Meta | undefined, path: string): ValuePart[] {
+export function valueParts(
+  value: unknown,
+  meta: Meta | undefined,
+  path: string,
+  preferred?: PreferredUnits
+): ValuePart[] {
   const known = withDefaults(path, meta)
   if (typeof value === 'number' && hasSides(known)) {
     const { text, unit, side } = angleParts(value, known?.displayUnits)
@@ -359,10 +385,11 @@ export function valueParts(value: unknown, meta: Meta | undefined, path: string)
     if (entries.length && entries.length <= 3)
       return entries.map(([key, part]) => {
         const about = meta?.properties?.[key]
-        // The server has no unit preference for a part, and nobody reads radians.
-        if (typeof part !== 'number' || about?.units !== 'rad') return { name: pathName(key), text: String(part) }
-        const [read] = valueParts(part, { ...about, displayUnits: DEGREES }, `${path}.${key}`)
-        return { ...read!, name: pathName(key), text: read!.text === '-0°' ? '0°' : read!.text }
+        if (typeof part !== 'number' || !about?.units) return { name: pathName(key), text: String(part) }
+        const displayUnits =
+          about.displayUnits ?? preferred?.(about.units) ?? (about.units === 'rad' ? DEGREES : undefined)
+        const [read] = valueParts(part, { ...about, displayUnits }, `${path}.${key}`)
+        return { ...read!, name: pathName(key), text: read!.text.replace(ROUNDED_ZERO, '') }
       })
   }
   return [{ text: plainText(value, known) }]
@@ -416,6 +443,8 @@ export function matches(item: Item, query: string) {
     item.path,
     itemName(item),
     groupName(groupOf(item.path)),
+    item.meta?.shortName,
+    item.meta?.longName,
     item.meta?.description,
     ...Object.keys(item.values)
   ]

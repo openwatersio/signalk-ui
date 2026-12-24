@@ -2,6 +2,7 @@ import { QueryClient } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { SELF } from '@/data/vessels'
 import { connection } from './connection'
+import { queries } from './queries'
 
 const OWN = 'vessels.urn:mrn:signalk:uuid:own'
 const OTHER = 'vessels.urn:mrn:imo:mmsi:244710820'
@@ -32,6 +33,7 @@ const speedOf = (context: string) =>
   connection.feed(context).live.data.find((item) => item.path === 'navigation.speedOverGround')?.value
 
 let stop: () => void
+let client: QueryClient
 let socket: FakeSocket
 const reading: (() => void)[] = []
 const read = (live: { read: (notify: () => void) => () => void }) => {
@@ -48,7 +50,8 @@ beforeEach(() => {
   vi.stubGlobal('WebSocket', FakeSocket)
   vi.stubGlobal('location', { href: 'http://localhost/ui/' })
   vi.stubGlobal('fetch', () => Promise.resolve(new Response('null', { status: 404 })))
-  stop = connection.start(new QueryClient())
+  client = new QueryClient()
+  stop = connection.start(client)
   socket = FakeSocket.last
   socket.onopen!()
   socket.receive({ self: OWN })
@@ -208,4 +211,16 @@ it('has the notifications the boat already had once the server answers what came
   socket.receive({ requestId: sent[at]!.requestId, statusCode: 404 })
   expect(connection.hasNotifications).toBe(true)
   expect(connection.notifications.map((n) => n.path)).toEqual(['notifications.a'])
+})
+
+it('asks again for a name a notification shows when the metadata it came from changes', () => {
+  const path = 'environment.depth.belowTransducer'
+  const { queryKey } = queries.valueName(path)
+  client.setQueryData(queryKey, 'Keel depth')
+  const change = (context: string) =>
+    socket.receive({ context, updates: [{ $source: 'defaults', meta: [{ path, value: { units: 'm' } }] }] })
+  change(OTHER)
+  expect(client.getQueryState(queryKey)?.isInvalidated).toBe(false)
+  change(OWN)
+  expect(client.getQueryState(queryKey)?.isInvalidated).toBe(true)
 })

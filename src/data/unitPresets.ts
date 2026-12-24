@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { request, ServerError } from '@/server/http'
+import type { PreferredUnits } from './model'
+import type { DisplayUnits } from './units'
 import { queries, useAdminQuery, useIsAdmin, useLogin } from '@/server/queries'
 import type { UnitDefinition, UnitPreference } from '@/server/types'
 
@@ -456,4 +458,34 @@ export function useActiveUnits() {
     categories,
     isFetched: boatQuery.isFetched && !(canChooseOwn && isPending) && (!own || ownPresetQuery.isFetched)
   }
+}
+
+/**
+ * How a preset shows a stored unit, for a part of a value, which the server gives no display units. Where several kinds
+ * of value share a unit, `primary` says which is meant, and without it the first the server lists is.
+ */
+export function preferredUnits(
+  units: string,
+  preset: Record<string, UnitPreference>,
+  baseUnits: Record<string, string> = {},
+  definitions: Record<string, UnitDefinition> = {},
+  primary: Record<string, string> = {}
+): DisplayUnits | undefined {
+  const category = primary[units] ?? Object.keys(baseUnits).find((each) => baseUnits[each] === units)
+  const { targetUnit, displayFormat } = (category && preset[category]) || {}
+  if (!targetUnit) return undefined
+  // Nothing can be stored for a part, so the decimals are only ever the preset's.
+  const shown = { category, targetUnit, displayFormat, override: {} }
+  if (targetUnit === units) return { ...shown, formula: 'value', symbol: units }
+  const conversion = definitions[units]?.conversions[targetUnit]
+  return conversion && { ...shown, formula: conversion.formula, symbol: conversion.symbol ?? targetUnit }
+}
+
+/** How your own preset, or the boat's, shows a stored unit. */
+export function usePreferredUnits(): PreferredUnits {
+  const { categories } = useActiveUnits()
+  const definitions = useQuery(queries.unitDefinitions).data
+  const baseUnits = useQuery(queries.unitCategories).data?.categoryToBaseUnit
+  const primary = useQuery(queries.primaryCategories).data?.effectivePrimary
+  return (units) => preferredUnits(units, categories, baseUnits, definitions, primary)
 }
