@@ -9,7 +9,7 @@ One place for everyone aboard to run the boat: captain and crew see how it is do
 
 ## Stages
 
-Releases go to npm as the work lands, so people can use what is ready beside the stock admin UI. Anything on `main` can be tried first as a [preview build](../../CONTRIBUTING.md#previews).
+Releases go to npm as the work lands, so people can use what is ready beside the stock admin UI. The first ones are alphas. Anything on `main` can be tried first as a [preview build](../../CONTRIBUTING.md#previews).
 
 | Stage | Delivers | Done when |
 | --- | --- | --- |
@@ -19,13 +19,15 @@ Releases go to npm as the work lands, so people can use what is ready beside the
 
 Stage 3 is the destination. Stages 1 and 2 are how to get there: admins decide what a boat runs, so the UI has to do their everyday work first.
 
-The stages overlap: the Notifications page and much of Home are built while stage 2 goes on.
+The stages overlap: the Notifications page and much of Home are built, and stage 2 isn't finished.
 
 Stages 2 and 3 are outlines. What testers say about each stage shapes the next.
 
 ## Where it stands
 
-Add-ons, most of Settings, the Notifications page, and Home with its apps, widgets and pages are built. Data is in progress.
+- **Built:** Add-ons, most of Settings, Data for one vessel at a time, the Notifications page, and Home with its apps, widgets and pages. Every "must" in the [parity table](#parity) works, except custom units, one path across every vessel, and plugins' own settings screens made for React 16, which open in the stock UI.
+- **Prototype:** the [widget format](../specs/widgets.md), which only this UI's own widgets use, and the [iOS](../../ios/parity.md) and [Android](../../android/parity.md) apps, which do much less than the web UI.
+- **Not there:** alarm sounds in the web UI, notifications while it's closed, widgets from plugins, NMEA 2000 instances, Bluetooth, single sign-on settings and developer tools.
 
 ### By area
 
@@ -163,13 +165,13 @@ Current browsers only: Safari 16.4, Chrome 111 or Firefox 128 and later, which i
 | A bug damages an add-on's settings | Compare before and after in tests, and keep a copy of the last settings |
 | Two admin UIs confuse people | Link between them clearly, and store nothing in a new place |
 
-## Server changes to propose later
+## Server changes to propose
 
-Bugs found in the server, rather than features it lacks, are in [server-issues.md](../server-issues.md).
+None of these is needed to run this UI. What looks like a bug or a gap in what the server does today is in [server-issues.md](../server-issues.md).
 
 1. Load new add-ons without a restart
 2. A setting for which UI opens first
-3. A smaller, faster catalog ([#3463](https://github.com/SignalK/signalk-server/issues/3463), [#3295](https://github.com/SignalK/signalk-server/issues/3295))
+3. A smaller catalog ([#3295](https://github.com/SignalK/signalk-server/issues/3295))
 4. Connection types described as data, so a second UI doesn't have to copy the forms
 5. Labels on every log line, so logs can be filtered by add-on or connection
 6. Whether a restart is needed, kept by the server, so every browser and device sees the same notice. The UI keeps it in the browser until then
@@ -180,7 +182,6 @@ Bugs found in the server, rather than features it lacks, are in [server-issues.m
 | Decision | Proposal |
 | --- | --- |
 | Name and address | Working name `signalk-ui`, served at `/ui` |
-| When to tell the Signal K maintainers | With the first npm release |
 
 ## Research
 

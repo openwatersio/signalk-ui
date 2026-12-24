@@ -15,15 +15,21 @@ These are the ideas behind it. They guide what gets built here, and what is bett
 
 ## Where it stands
 
+This UI is an alpha, and a prototype of these ideas. What it does for the crew and for admins is in the [roadmap](plans/roadmap.md#where-it-stands). This is how far the second and fourth principles have got:
+
 | What a plugin provides | Where it shows | State |
 | --- | --- | --- |
 | Data | Data | Built |
 | Notifications | Notifications | Built. Sound and escalation are not. See the [spec](specs/notifications.md) |
 | Settings | Its page in Add-ons, as a form made from its schema | Built |
-| Widgets | Home | A [draft format](specs/widgets.md). Not built |
+| Widgets | Home | Not built. Home's own widgets are written in a [draft format](specs/widgets.md) that plugins could use too |
 | Things on a map | A chart app | Not designed here |
 
 Home opens every webapp on the boat, and will keep doing so. Some jobs, such as a chart, deserve an app of their own.
+
+## What it asks of Signal K
+
+It runs on a released server as it is. The fifth principle is where the server matters most: a fact that Signal K doesn't hold has to be kept by each app, and then the apps disagree. Ranges for gauges, whether a restart is waiting, and when an alarm was first raised are examples. [Server issues](server-issues.md) has what we ran into, and the roadmap has the [changes we would propose](plans/roadmap.md#server-changes-to-propose).
 
 ## Open questions
 

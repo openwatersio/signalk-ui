@@ -2,7 +2,7 @@
 
 A widget is a tile on [Home](home.md) that shows or controls something on the boat: a number, a gauge, a tank, a battery, a switch, a trend. This is the format for widgets: what a widget type declares, what is saved when someone adds one, and how people and add-ons make their own.
 
-**Status: draft.** Home has the first part: instances saved in the layout, the settings form, sizes, and three built-in types. [Build order](#build-order) says what exists and what comes next. The research behind the format is in [research/06-widgets.md](../research/06-widgets.md).
+**Status: draft.** Home's own widgets are written in it: a number, a level, a gauge, and widgets for batteries, tanks, engines and chargers. Nothing outside this UI can add one yet. [Build order](#build-order) says what exists and what comes next. The research behind the format is in [research/06-widgets.md](../research/06-widgets.md).
 
 ## Goals
 

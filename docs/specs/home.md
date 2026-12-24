@@ -1,6 +1,6 @@
 # Home
 
-**Status: partly built.** Milestones 1 and 2, the header and the background are built.
+**Status: partly built.** Apps, pages, the header, the background and widgets that show values are built. Widgets that control something or show a trend are not, and neither are the Overview and Weather pages.
 
 Home is the landing page for everyday users. Eventually it's the interface to a boat and its data: from it you open apps and see how the boat's systems are doing.
 
@@ -19,8 +19,6 @@ Where Home sits among the other sections is in [structure.md](../structure.md), 
 | **3. Widgets** | Tiles that show and control the boat's data, beside the apps |
 | **4. Pages** | Several pages to swipe between, and ready-made pages that find the boat's devices |
 | **Later** | A layout for each device, widgets from add-ons, and choosing what opens first |
-
-Milestones 1 and 2 come before the first release. The rest comes after it.
 
 ## What the server gives us
 

@@ -1,8 +1,14 @@
 # Signal K UI
 
-Signal K UI is a replacement for the admin UI that comes with [Signal K](https://signalk.org) server. You can set up and look after the server from a phone, a tablet or a computer. It also has dashboards, widgets and notifications for the crew to use day to day.
+Signal K UI is a new interface for [Signal K](https://signalk.org) server, meant to replace the admin UI that comes with it. You can set up and look after the server from a phone, a tablet or a computer. It also has dashboards, widgets and notifications for the crew to use day to day.
 
-It [installs](#install) as a plugin and needs no changes to the server. The stock admin UI stays where it is, and a few jobs, such as setting up Bluetooth sensors, still need it. The [roadmap](docs/plans/roadmap.md#parity) lists them.
+**This is an alpha.** It [installs](#install) as a plugin, needs no changes to the server, and is tested against Signal K server 2.38. The stock admin UI stays where it is, and a few jobs still need it, such as setting up Bluetooth sensors and changing NMEA 2000 instances. The [roadmap](docs/plans/roadmap.md#where-it-stands) says what is built and what isn't, compared with the stock UI [row by row](docs/plans/roadmap.md#parity).
+
+## Why another UI
+
+The stock admin UI is for the person who sets up the server. Most people aboard never do that, but they want to know how much water is left, why something is beeping, and where the chart is. Today each of those can be a different web app, with its own menus, units and night colors.
+
+This UI is a prototype of one place for all of it, for the crew and for whoever looks after the server. It's also a way to try an idea: if plugins supply data, notifications, settings and widgets, and a few shared interfaces show them, plugin authors have less to build and the crew has less to learn. The [philosophy](docs/philosophy.md) explains it.
 
 ## Phone, tablet and desktop
 
@@ -28,6 +34,10 @@ The colors [follow the boat](docs/features/colors.md): light by day, dark at nig
 - **[Add-ons](docs/features/add-ons.md):** you install an add-on, set it up, turn it on and read its log on one page. In the stock admin UI those jobs are spread over several.
 - **[Settings](docs/features/settings.md):** settings are grouped by what you want to change, not by how the server is built. Search takes you to the exact one.
 
+| Data                                                                                                                                           | An add-on                                                                                    |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| <img src="docs/screenshots/data.png" alt="The boat's wind values in Data, with one value's settings and alarm limits beside them" width="410"> | <img src="docs/screenshots/addon.png" alt="An add-on's page, with its settings" width="410"> |
+
 ## Beyond the admin UI
 
 ### Dashboards and widgets
@@ -44,7 +54,7 @@ The widgets are the ones that come with the UI. Plugins can't add their own yet.
 
 ## How it's designed
 
-Signal K connects a boat's instruments to each other. This UI connects them to the people aboard. A few ideas guide it:
+A few ideas guide it:
 
 - Lists, switches and menus work as they do on a phone or tablet, so there is little to learn.
 - Things have the names people say aloud, and a button says what it will do.
@@ -52,7 +62,14 @@ Signal K connects a boat's instruments to each other. This UI connects them to t
 - Plugins supply data, notifications and settings, and the UI takes care of units, layout and night colors. Plugin authors have less to build, and the crew has one interface to learn.
 - Units, alarm limits and acknowledgments are kept in Signal K, so other apps can use them too.
 
-The [philosophy](docs/philosophy.md) and the [design guidelines](docs/design/README.md) have the rest.
+The [design guidelines](docs/design/README.md) have the rest.
+
+## What it would help to have in the server
+
+Nothing here is needed to run this UI. Building a second interface on the server's APIs showed where a client has to guess or work around something, and we wrote those places down:
+
+- [Server issues](docs/server-issues.md) lists behavior that looks like a bug or a gap, with the evidence for each and what would need to change. We mean to report each one upstream or send a fix.
+- [Server changes to propose](docs/plans/roadmap.md#server-changes-to-propose) lists features, such as loading a new add-on without a restart.
 
 ## Install
 
@@ -62,7 +79,11 @@ In the stock admin UI, open the app store, find Signal K UI, install it and rest
 npm install signalk-ui
 ```
 
-It opens at `/ui/`, and becomes the page the server's address opens. See [where it lives](#where-it-lives) to change that. To remove it, uninstall it from the app store, or run `npm uninstall signalk-ui` in the same folder, and restart.
+With security off, the server can't restart itself, so restart it the way you start it.
+
+It opens at `/ui/`, and becomes the page the server's address opens. See [where it lives](#where-it-lives) to change that.
+
+To remove this UI, uninstall it from the app store, or run `npm uninstall signalk-ui` in the same folder, and restart. If the server's address then leads nowhere, the server had saved `/ui/` as its landing page: remove `"landingPage": "/ui/"` from its `settings.json` and restart. The stock admin UI opens at `/admin/` either way.
 
 To try what's on `main` before it's released, install `https://pkg.pr.new/signalk-ui@main` instead.
 
@@ -71,8 +92,6 @@ To try what's on `main` before it's released, install `https://pkg.pr.new/signal
 The UI is at `/ui/` on the server. `/signalk-ui/`, where the server puts every webapp, redirects there.
 
 It also becomes the page the server's own address opens, unless the server's settings already name a landing page. To keep the stock admin UI there, turn off "Use as default server landing page" in this plugin's settings.
-
-The server can save that landing page to its `settings.json`. If its address leads nowhere after this plugin is uninstalled, remove `"landingPage": "/ui/"` from that file.
 
 To open it like an app, add it to your device's home screen. Browsers that install web apps also give it a window of its own, which Chrome does only over HTTPS.
 
