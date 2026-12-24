@@ -91,7 +91,7 @@ Check every button, menu item, field and page name against these.
 
 - **A toast says what someone would want to know now and might not be looking at.** That is something that has just arrived, or how what they just did turned out. What is in view on the page gets none. What was already there gets one only if it still needs an answer.
 - **What needs an answer stays, and the rest leaves by itself.** Alarms, emergencies and access requests stay, since someone or something is waiting on the answer. An update, a failed add-on or an add-on to set up leaves. One that stays goes when the thing is dealt with anywhere. Until then it comes back when the app opens or someone leaves Notifications.
-- **A toast can always be closed.** One that stays is then hidden on that screen until the app is opened again.
+- **A toast can always be closed.** One that stays is then hidden on that screen until the app is opened again, or until it becomes more urgent.
 - **A toast holds its answers only when one press is the whole answer.** Acknowledging an alarm is. An access request needs a permission and an expiration, so its toast has no Approve or Deny, and touching it opens the request with both in view.
 - **A toast is never the only place.** Whatever it says about something that waits is also on a page, and touching the toast leads there. Closing it changes nothing.
 - **Several at once share a toast.** It shows the most urgent and how many more there are. There are two at most, one that stays and one that leaves, so toasts never cover the page.

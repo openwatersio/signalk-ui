@@ -167,7 +167,7 @@ Whatever joins Notifications while the UI is open is also a toast over the page,
 
 - **Alarms, emergencies and access requests stay** until someone answers on any device, or they end. The rest leave after 8 seconds, including alerts, warnings, updates and failing add-ons.
 - **One that stays comes back** whenever the app opens or someone leaves Notifications, until it's answered.
-- **Anyone can close either kind,** which changes nothing in Notifications. One that stays is then hidden on that screen until the app is opened again.
+- **Anyone can close either kind,** which changes nothing in Notifications. One that stays is then hidden on that screen until the app is opened again, or until it becomes more urgent.
 - **Silence isn't enough.** A silenced alarm is [still unanswered](#answering), so its toast stays, with Acknowledge.
 - **An alarm or emergency is answered on its toast.** An access request isn't, because it needs a permission and an expiration. Its toast has no Approve or Deny.
 - **Touching one opens what its row opens.** An access request's opens the request in Notifications, where both choices are in view.
