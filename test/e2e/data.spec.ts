@@ -57,13 +57,15 @@ test('Back steps up the path, however you got there', async ({ page }) => {
   await expect(page).toHaveURL(/#\/data\/environment$/)
 })
 
+const HEADING_META = '/signalk/v1/api/vessels/self/navigation/headingTrue/meta'
 const DEPTH_META = '/signalk/v1/api/vessels/self/environment/depth/belowTransducer/meta'
 
-/** Leaves the depth without limits, and without the sound setting that stays when its last limit is removed. */
+/** Leaves the heading without decimals of its own, and the depth without limits or the sound setting they leave behind. */
 test.afterEach(async ({ page }) => {
   await page.request.put(`${DEPTH_META}/zones`, { data: { value: [] } })
   await page.request.delete(`${DEPTH_META}/zones`)
   await page.request.delete(`${DEPTH_META}/alarmMethod`)
+  await page.request.delete(`${HEADING_META}/displayUnits`)
 })
 
 test('adds, changes and removes an alarm limit, one at a time', async ({ page }) => {

@@ -193,7 +193,7 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **Where:** the `angle` category of every preset in `unitpreferences/presets`, which has a `displayFormat` of `0.0`. Metadata has no default `displayFormat` for one path.
 - **What happens:** a heading reads 216.9°, where people steer by whole degrees. A preset can only set the decimals of every angle at once.
 - **Evidence:** read in the presets of signalk-server 2.38.2.
-- **In this UI:** [src/data/metadata.json](../src/data/metadata.json) has whole degrees as the default for standard courses, headings and bearings. The UI asks the server for `displayUnits.override`, so decimals stored for a value win over the default. A custom preset that sets angles to one decimal can't be told from Signal K's own, so whole degrees win over it.
+- **In this UI:** [src/data/metadata.json](../src/data/metadata.json) has whole degrees as the default for standard courses, headings and bearings. The UI asks the server for `displayUnits.override`, so decimals stored for a value win over the default. Servers before 2.32 can't say what is stored for a value, so the UI follows the decimals they send, and every angle has one decimal there. A custom preset that sets angles to one decimal can't be told from Signal K's own, so whole degrees win over it.
 - **What would need to change:** a default `displayFormat` for these paths in Signal K's own metadata.
 - **Status:** not reported upstream.
 

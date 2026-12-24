@@ -89,7 +89,12 @@ export function useUnits(item: Item) {
     fallback?.category ??
     Object.entries(categories?.categoryToBaseUnit ?? {}).find(([, base]) => base === units)?.[0]
   const chosen = category ? active.categories[category] : undefined
-  const preference: Preference = { category, targetUnit: chosen?.targetUnit, displayFormat: chosen?.displayFormat }
+  const preference: Preference = {
+    category,
+    targetUnit: chosen?.targetUnit,
+    displayFormat: chosen?.displayFormat,
+    custom: shown?.category === 'custom' ? shown : undefined
+  }
   const { formula, inverseFormula } = shown ?? {}
   const conversion: Conversion =
     formula && inverseFormula

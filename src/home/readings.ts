@@ -17,9 +17,8 @@ const text = (data: Data, path: string) => {
  * A number in the units the boat's owner chose for it, or in a sailor's usual ones where none is chosen: Signal K
  * stores meters a second, kelvin and radians, which nobody reads.
  */
-function show(data: Data, path: string, usual: (value: number) => string) {
+function show(data: Data, path: string, usual: (value: number) => string, value = number(data, path)) {
   const item = data.get(path)
-  const value = number(data, path)
   if (value === undefined) return undefined
   const meta = withDefaults(path, item?.meta)
   return meta?.displayUnits?.formula ? formatNumber(value, meta.displayUnits, meta.units) : usual(value)
@@ -46,16 +45,24 @@ export function isUnderway(data: Data) {
   return (number(data, 'navigation.speedOverGround') ?? 0) > 0.5
 }
 
+const TURN = 2 * Math.PI
+
+/** The course, whose degrees are said with three digits, from 000 up to 359. */
+function courseOf(data: Data) {
+  const path = 'navigation.courseOverGroundTrue'
+  const course = number(data, path)
+  if (course === undefined) return undefined
+  const angle = course % TURN
+  const text = show(data, path, bearing, angle < 0 ? angle + TURN : angle)
+  return text?.replace(/^\d+(?=(\.\d+)?°$)/, (degrees) => (degrees === '360' ? '0' : degrees).padStart(3, '0'))
+}
+
 /** What the boat is doing, in a few words, with its speed and course when it is moving. */
 export function statusOf(data: Data) {
   const state = STATES[text(data, 'navigation.state')?.toLowerCase() ?? '']
   if (!isUnderway(data)) return state
   const speed = show(data, 'navigation.speedOverGround', knots)
-  // A course is said with three digits.
-  const course = show(data, 'navigation.courseOverGroundTrue', bearing)?.replace(/^\d{1,2}(?=°$)/, (n) =>
-    n.padStart(3, '0')
-  )
-  return [state ?? 'Under way', speed, course].filter(Boolean).join(' · ')
+  return [state ?? 'Under way', speed, courseOf(data)].filter(Boolean).join(' · ')
 }
 
 /** The status line for Home. */

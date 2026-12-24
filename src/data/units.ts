@@ -17,7 +17,8 @@ export interface DisplayUnits {
  * show every angle with one, so that counts only when it is stored for the value, or the server can't say.
  */
 export const isFormatChosen = ({ displayFormat, override }: DisplayUnits) =>
-  displayFormat !== undefined && (!/^0?\.0$/.test(displayFormat) || !override || override.displayFormat !== undefined)
+  typeof displayFormat === 'string' &&
+  (!/^0?\.0$/.test(displayFormat) || !override || override.displayFormat !== undefined)
 
 type Node =
   | { kind: 'number'; value: number }
@@ -164,9 +165,14 @@ export function formatDuration(seconds: number, style: string): string | undefin
   }
 }
 
-const decimalsOf = (format?: string) => {
-  const match = format?.match(/\.(0+)/)
-  return match ? match[1]!.length : format ? 0 : undefined
+/** The most toFixed allows. */
+const MOST_DECIMALS = 100
+
+/** An imported preset can hold anything as its format. */
+export const decimalsOf = (format?: unknown) => {
+  if (typeof format !== 'string') return undefined
+  const match = format.match(/\.(0+)/)
+  return match ? Math.min(match[1]!.length, MOST_DECIMALS) : format ? 0 : undefined
 }
 
 /**

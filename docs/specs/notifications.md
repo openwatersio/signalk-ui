@@ -173,16 +173,16 @@ Softer sound doesn't fix a notification that shouldn't have fired.
 Whatever joins Notifications while the UI is open is also a toast over the page, for whoever would see it in the list. It makes no sound.
 
 - **Alarms, emergencies and access requests stay** until someone answers on any device, or they end. The rest leave after 8 seconds, including alerts, warnings, updates and failing add-ons.
-- **One that stays comes back** whenever the app opens or someone leaves Notifications, until it's answered.
+- **One that stays comes back** when the app opens, or when someone leaves Notifications without having closed it, until it's answered.
 - **Anyone can close either kind,** which changes nothing in Notifications. One that stays is then hidden on that screen until the app is opened again, or until it becomes more urgent.
 - **Silence isn't enough.** A silenced alarm is [still unanswered](#answering), so its toast stays, with Acknowledge.
-- **An alarm or emergency is answered on its toast.** An access request isn't, because it needs a permission and an expiration. Its toast has no Approve or Deny.
-- **Touching one opens what its row opens.** The toast for an access request opens the request in Notifications, where both choices are in view.
+- **An alarm or emergency is answered on its toast.** An access request isn't, because it needs a permission, and a device's needs an expiration too. Its toast has no Approve or Deny.
+- **Touching one opens what its row opens.** The toast for an access request opens the request in Notifications, where its choices are in view.
 - **An app leaves full screen** when an alarm or emergency arrives, because an app that fills the screen covers the toast.
 - **Two at most:** one for those that stay and one for those that leave. Each shows the most urgent, and "and 2 more" leads to Notifications. An access request comes after any alarm.
 - **Of those that leave, only what is new.** What was there when the page connected isn't, and neither is what the server sends again within 5 minutes of the connection coming back. One raised while the connection was away is. One that becomes more urgent is new again.
 - **A value that hovers at its limit** doesn't toast again within a minute, unless it's an alarm or an emergency.
-- **None while Notifications is the open page,** since everything is in view there. Opening it closes them, and those that stay come back on leaving it. Signal K's own items get none on the page they lead to either, or on another that shows the same, such as Updates for an update that failed.
+- **None while Notifications is the open page,** since everything is in view there. Opening it takes them away, and those that stay come back on leaving it, unless someone closed them first. Signal K's own items get none on the page they lead to either, or on another that shows the same, such as Updates for an update that failed.
 
 **Not built yet:**
 
