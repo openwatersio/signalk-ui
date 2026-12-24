@@ -31,8 +31,8 @@ struct ReadingText: View {
     /// Where a value stands alone both sides keep their room, so the number stays put when it changes sides.
     private func chevron(_ side: Side, _ part: ValuePart) -> Text {
         guard part.side == side || parts.count == 1 else { return Text(verbatim: "") }
-        return Text(Image(systemName: side == .port ? "chevron.left" : "chevron.right"))
+        let chevron = Text(Image(systemName: side == .port ? "chevron.left" : "chevron.right"))
             .font(isSubject ? .title2.bold() : .footnote.bold()).baselineOffset(lift)
-            .foregroundStyle(part.side == side ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear))
+        return part.side == side ? chevron : chevron.foregroundStyle(.clear)
     }
 }

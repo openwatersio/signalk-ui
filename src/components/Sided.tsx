@@ -21,7 +21,7 @@ export function Sided({ side, children }: { side?: Side; children: ReactNode }) 
             data-side={side}
             strokeWidth={3}
             className={cn(
-              'absolute top-1/2 size-[0.7em] -translate-y-1/2 text-primary',
+              'absolute top-1/2 size-[0.7em] -translate-y-1/2',
               side === 'port' ? '-left-[0.1em]' : '-right-[0.1em]'
             )}
           />

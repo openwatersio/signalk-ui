@@ -4,9 +4,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -24,7 +25,7 @@ import io.openwaters.signalk.core.ValuePart
 
 /** A value from the boat, with a chevron on the side an angle is on. */
 @Composable
-fun ReadingText(parts: List<ValuePart>, style: TextStyle, color: Color = Color.Unspecified) {
+fun ReadingText(parts: List<ValuePart>, style: TextStyle, color: Color = LocalContentColor.current) {
     val spoken = BoatData.text(parts)
     val shown = buildAnnotatedString {
         parts.forEachIndexed { index, part ->
@@ -37,7 +38,9 @@ fun ReadingText(parts: List<ValuePart>, style: TextStyle, color: Color = Color.U
             if (part.side == Side.STARBOARD) appendInlineContent(STARBOARD, " ") else if (keepsRoom) appendInlineContent(NEITHER, " ")
         }
     }
-    Text(shown, Modifier.clearAndSetSemantics { text = AnnotatedString(spoken) }, color, inlineContent = CHEVRONS, style = style.steady)
+    CompositionLocalProvider(LocalContentColor provides color) {
+        Text(shown, Modifier.clearAndSetSemantics { text = AnnotatedString(spoken) }, inlineContent = CHEVRONS, style = style.steady)
+    }
 }
 
 /** How many characters show, which leaves out the side that only a screen reader says. */
@@ -50,5 +53,5 @@ private const val NEITHER = "neither"
 private val CHEVRONS = mapOf(PORT to chevron(R.drawable.ic_port), STARBOARD to chevron(R.drawable.ic_starboard), NEITHER to chevron(null))
 
 private fun chevron(icon: Int?) = InlineTextContent(Placeholder(0.7.em, 0.7.em, PlaceholderVerticalAlign.TextCenter)) {
-    if (icon != null) Icon(painterResource(icon), contentDescription = null, Modifier.fillMaxSize(), tint = MaterialTheme.colorScheme.primary)
+    if (icon != null) Icon(painterResource(icon), contentDescription = null, Modifier.fillMaxSize())
 }
