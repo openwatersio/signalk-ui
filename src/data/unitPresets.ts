@@ -422,6 +422,7 @@ export function useDeletePreset() {
       return request(`${BASE}/config`, { method: 'PUT', body: { ...config, activePreset: DEFAULT_PRESET } }).then(
         () => {
           mayNameDeleted = undefined
+          return undefined
         },
         () => stillNamed('Couldn’t change the default units.')
       )
