@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
+import java.util.UUID
 import kotlin.time.Duration.Companion.seconds
 
 /** What brought someone to the ways into a boat. */
@@ -62,25 +63,24 @@ enum class Joining {
  */
 @Composable
 fun JoinPage(session: Session, joining: Joining, onDone: (() -> Unit)?) {
+    var isDone by remember { mutableStateOf(false) }
+    // More than one thing here can notice that someone is in, and only the first may leave.
+    val onDone = onDone?.let { leave -> { if (!isDone) { isDone = true; leave() } } }
     val saved by session.saved.collectAsStateWithLifecycle()
     val state by session.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var isSigningIn by rememberSaveable { mutableStateOf(false) }
     var hasAnswered by rememberSaveable { mutableStateOf(joining != Joining.ADDED) }
     var hasAsked by rememberSaveable { mutableStateOf(joining != Joining.ASKED) }
-    var isBusy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     fun ask() {
-        if (isBusy) return
-        isBusy = true
         error = null
         scope.launch {
             try {
-                session.askForAccess("Signal K on ${Build.MODEL}")
+                // Two phones can be the same model, so a code tells an admin which one is asking.
+                session.askForAccess("Signal K on ${Build.MODEL} (${UUID.randomUUID().toString().take(4).uppercase()})")
             } catch (refusal: IOException) {
                 error = refusal.message
-            } finally {
-                isBusy = false
             }
         }
     }
@@ -97,7 +97,7 @@ fun JoinPage(session: Session, joining: Joining, onDone: (() -> Unit)?) {
             if (saved.request == null) ask()
         }
     }
-    val needsNothing = saved.tokenFor(state.url) != null || state.access?.canSignIn == false
+    val needsNothing = saved.request == null && (saved.tokenFor(state.url) != null || state.access?.canSignIn == false)
     LaunchedEffect(needsNothing) { if (needsNothing) onDone?.invoke() }
     if (isSigningIn) {
         BackHandler { isSigningIn = false }
@@ -128,7 +128,7 @@ fun JoinPage(session: Session, joining: Joining, onDone: (() -> Unit)?) {
             (error ?: state.refusal?.text)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             val wide = Modifier.fillMaxWidth().padding(top = 16.dp)
             if (canAsk) {
-                Button(::ask, wide, enabled = !isBusy) { Text("Request access") }
+                Button(::ask, wide, enabled = !state.isAsking) { Text("Request access") }
                 Explanation("An admin approves this ${LocalConfiguration.current.deviceName} in Signal K. You don’t need a password.")
             }
             val signIn = { isSigningIn = true }

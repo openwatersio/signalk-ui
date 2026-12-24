@@ -573,6 +573,7 @@ public final class Session: Identifiable {
     }
 
     private func take(_ token: String, from address: String) {
+        takes += 1
         secrets.setToken(token, for: id, at: address)
         server.asked = nil
         refusal = nil
@@ -591,11 +592,20 @@ public final class Session: Identifiable {
         restart()
     }
 
-    /// Asks an admin to let this device in, with no password.
+    /// A request for access is on its way to the server.
+    public private(set) var isAsking = false
+    /// How many times someone was let in.
+    @ObservationIgnored private var takes = 0
+
+    /// Asks an admin to let this device in, with no password. It does nothing while another request is waiting.
     ///
     /// - Parameter device: What the admin sees it as.
     public func ask(as device: String) async throws {
+        guard !isAsking, server.asked == nil else { return }
+        isAsking = true
+        defer { isAsking = false }
         refusal = nil
+        let before = takes
         // A new ID each time: the server refuses a second request from one it is still thinking about.
         let body = JSON.object(["clientId": .string(UUID().uuidString.lowercased()), "description": .string(device), "permissions": "readwrite"])
         let link = try await confirmed(at: address)
@@ -603,6 +613,8 @@ public final class Session: Identifiable {
         guard let href = answer["href"]?.string, href.hasPrefix("/") else {
             throw ServerError(status: nil, message: "The server didn’t take the request.")
         }
+        // Someone signed in while it was on its way, and an answer to it would take the place of that.
+        guard takes == before else { return }
         server.asked = AskedAccess(address: link.address, href: href, device: device)
         followRequest()
     }

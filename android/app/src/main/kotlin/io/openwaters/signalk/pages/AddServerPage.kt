@@ -175,8 +175,6 @@ private fun LazyListScope.nearby(onBoat: (NearbyBoat) -> Unit) = item {
     }
 }
 
-/** The Signal K project's own. */
-
 private const val NOT_ALLOWED = "Signal K isn’t allowed to look for boats on your network."
 
 private fun appSettings(context: Context) = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri())

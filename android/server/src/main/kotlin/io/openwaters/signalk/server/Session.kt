@@ -79,6 +79,8 @@ data class SessionState(
     val singleSignOn: String? = null,
     /** The server no longer takes the sign-in it gave. */
     val wasSignedOut: Boolean = false,
+    /** A request for access is on its way to the server. */
+    val isAsking: Boolean = false,
     val refusal: Refusal? = null,
     /** What decides the colors when the boat chooses them. Missing until the boat has been asked. */
     val conditions: Conditions? = null,
@@ -592,8 +594,22 @@ class Session(
         _signOuts.tryEmit(SignOut.CHOSEN)
     }
 
-    /** Asks an admin to let this device in. */
-    suspend fun askForAccess(description: String) = withContext(line) {
+    /**
+     * Asks an admin to let this device in, and does nothing while another request is waiting. It goes on when whoever asked has
+     * left the page, since the server may have the request by then.
+     */
+    suspend fun askForAccess(description: String) = scope.async(line) {
+        if (state.value.isAsking || saved.value.request != null) return@async
+        _state.update { it.copy(isAsking = true) }
+        try {
+            send(description)
+        } finally {
+            _state.update { it.copy(isAsking = false) }
+        }
+    }.await()
+
+    private suspend fun send(description: String) {
+        val signIns = saved.value.signIns
         val clientId = UUID.randomUUID().toString()
         val http = verified(state.value.url ?: throw IOException(UNREACHABLE))
         val answer = http.ask(
@@ -601,6 +617,8 @@ class Session(
             JsonObject(mapOf("clientId" to clientId, "description" to description, "permissions" to "readwrite").mapValues { JsonPrimitive(it.value) }),
         )
         val href = answer["href"].string?.takeIf { it.startsWith("/") } ?: throw IOException("Signal K didn’t take the request.")
+        // Someone signed in while it was on its way, and an answer to it would take the place of that.
+        if (saved.value.signIns != signIns) return
         _state.update { it.copy(refusal = null) }
         save { it.copy(request = PendingRequest(http.url, href, clientId, description)) }
     }

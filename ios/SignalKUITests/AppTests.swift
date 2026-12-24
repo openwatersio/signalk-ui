@@ -248,7 +248,15 @@ final class AppTests: XCTestCase {
         return try XCTUnwrap(answer as? [[String: Any]]).compactMap { $0["accessIdentifier"] as? String }
     }
 
-    @MainActor private func noteRequests() async throws { others = Set(try await requests()) }
+    @MainActor private func noteRequests() async throws {
+        others = Set(try await requests())
+        // Stopping the wait leaves a request on the server.
+        addTeardownBlock { @MainActor in
+            for id in try await self.requests() where !self.others.contains(id) {
+                _ = try await self.admin("PUT", "/skServer/security/access/requests/\(id)/denied", ["expiration": "1y", "permissions": "readwrite"])
+            }
+        }
+    }
 
     @MainActor private func answerRequest(_ answer: String) async throws {
         let mine = try await requests().filter { !others.contains($0) }
@@ -387,7 +395,9 @@ final class AppTests: XCTestCase {
         see(app.buttons["Cancel"]).tap()
         see(app.buttons["Add a server"]).tap()
         connect(to: servers[1])
-        see(app.buttons["Sign in with a password"]).tap()
+        // The boat behind the sheet has this button too.
+        see(app.staticTexts["How do you want to continue?"])
+        app.buttons.matching(identifier: "Sign in with a password").allElementsBoundByIndex.first(where: \.isHittable)?.tap()
         signIn()
         see(app.navigationBars["Wren"])
         go(to: "Home")

@@ -337,6 +337,31 @@ class ServersTest {
         assertEquals(emptyMap<String, SignIn>(), session.saved.value.signIns)
     }
 
+    @Test fun aRequestOutlivesThePageThatAsked() = runBlocking<Unit> {
+        val boat = boat()
+        val session = add(boat.url)
+        session.until { it.connection == Connection.LOCKED }
+        boat.instead["/signalk/v1/access/requests"] = { Thread.sleep(500); boat.json("""{"href":"/signalk/v1/requests/7"}""", 202) }
+        val page = launch { session.askForAccess("Phone") }
+        session.until { it.isAsking }
+        page.cancel()
+        session.askForAccess("Again")
+        withTimeout(5.seconds) { assertEquals("Phone", session.saved.first { it.request != null }.request?.description) }
+    }
+
+    @Test fun aLateRequestDoesNotReplaceASignIn() = runBlocking<Unit> {
+        val boat = boat()
+        val session = add(boat.url)
+        session.until { it.connection == Connection.LOCKED }
+        boat.instead["/signalk/v1/access/requests"] = { Thread.sleep(1500); boat.json("""{"href":"/signalk/v1/requests/7"}""", 202) }
+        val request = launch { session.askForAccess("Phone") }
+        session.until { it.isAsking }
+        session.signIn(boat.url, "skipper", "right")
+        request.join()
+        assertNull(session.saved.value.request)
+        assertEquals("skipper", session.saved.value.signIns[boat.url]?.user)
+    }
+
     @Test fun asksToSignInAgain() = runBlocking<Unit> {
         val boat = boat()
         val session = add(boat.url).signedIn()

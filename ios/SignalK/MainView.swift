@@ -12,25 +12,33 @@ struct MainView: View {
     @Environment(Servers.self) private var servers
     @SceneStorage("place") private var place = Place.home
     @State private var joining: Joining?
+    /// The boat someone is getting into. An alert can open another, which nobody asked to get into.
+    @State private var joiningBoat: UUID?
 
     var body: some View {
         if let session = servers.joining {
             NavigationStack { JoinView(session: session, isNew: true) { servers.joining = nil } }
         } else if let session = servers.open {
+            let joining = Binding {
+                joiningBoat == session.id ? joining : nil
+            } set: {
+                joining = $0
+                joiningBoat = session.id
+            }
             menu(session)
                 .environment(session)
-                .sheet(item: $joining, onDismiss: session.forgetRefusal) { joining in
+                .sheet(item: joining, onDismiss: session.forgetRefusal) { way in
                     NavigationStack {
-                        if joining == .password {
+                        if way == .password {
                             SignInView(session: session)
                         } else {
-                            JoinView(session: session, asksAtOnce: joining == .request) { self.joining = nil }
+                            JoinView(session: session, asksAtOnce: way == .request) { joining.wrappedValue = nil }
                         }
                     }
                     .id(session.id)
                     .themed()
                 }
-                .environment(\.joining, $joining)
+                .environment(\.joining, joining)
         } else {
             NavigationStack { AddServerView(isFirst: true) }
         }

@@ -23,7 +23,6 @@ struct JoinView: View {
     @State private var isDone = false
     @State private var hasAnswered = false
     @State private var hasAsked = false
-    @State private var isAsking = false
     @State private var problem: String?
 
     /// Both this page and the one for a password notice a sign-in, and only the first may close anything.
@@ -73,7 +72,8 @@ struct JoinView: View {
                 if needsNothing { return leave() }
                 hasAnswered = true
                 return
-            case .connecting:
+            // It keeps trying, and a slow boat can take more than one.
+            case .connecting, .lost:
                 do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
             default: return leave()
             }
@@ -91,7 +91,7 @@ struct JoinView: View {
                 }
                 if session.access?.canAsk == true {
                     choice("An admin approves this \(UIDevice.current.model) in Signal K. You don’t need a password.") {
-                        Button(action: ask) { wide("Request access", isBusy: isAsking) }.buttonStyle(.borderedProminent).disabled(isAsking)
+                        Button(action: ask) { wide("Request access", isBusy: session.isAsking) }.buttonStyle(.borderedProminent).disabled(session.isAsking)
                     }
                 }
                 choice(session.access.flatMap(\.singleSignOnNote)) {
@@ -145,11 +145,8 @@ struct JoinView: View {
 
     /// Apps are only told that this is an iPhone, so a code tells an admin which one is asking.
     private func ask() {
-        guard !isAsking else { return }
         problem = nil
-        isAsking = true
         Task {
-            defer { isAsking = false }
             do {
                 try await session.ask(as: "Signal K on \(UIDevice.current.name) (\(UUID().uuidString.prefix(4)))")
             } catch { problem = (error as? ServerError)?.message ?? "Couldn’t send the request." }
