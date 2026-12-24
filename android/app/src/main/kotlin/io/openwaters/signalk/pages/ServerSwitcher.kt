@@ -59,7 +59,7 @@ fun ServerStatus(session: Session) {
             state.connection == Connection.LOCKED -> if (state.wasSignedOut) "Sign in again" else "Sign in"
             state.connection == Connection.LOST -> "Can’t be reached"
             state.connection == Connection.CONNECTING -> "Connecting…"
-            else -> urgent?.title ?: "Connected"
+            else -> urgent?.let(state::titleOf) ?: "Connected"
         },
         color = if (isWrong) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
     )

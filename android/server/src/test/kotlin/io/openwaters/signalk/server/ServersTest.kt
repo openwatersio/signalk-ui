@@ -1,6 +1,7 @@
 package io.openwaters.signalk.server
 
 import io.openwaters.signalk.core.Address
+import io.openwaters.signalk.core.Attention
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,6 +19,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -417,6 +419,98 @@ class ServersTest {
         // It may still be coming, so it stays until the server has had time to send it.
         assertEquals(1, session.state.value.notifications.ordered.size)
         session.until { it.notifications.ordered.isEmpty() }
+    }
+
+    @Test fun climbsByTheBoatsClock() = runBlocking<Unit> {
+        val boat = boat(isLocked = false)
+        // Its clock is an hour behind, as a boat's computer can be until it has GPS.
+        val behind = Instant.now().minusSeconds(3600)
+        boat.time = behind.toString()
+        val session = add(boat.url)
+        session.until { it.connection == Connection.OPEN }
+        until { boat.socket != null }
+        val raised = behind.minusSeconds(90)
+        boat.say("notifications.navigation.anchor", """{"state":"alarm","method":["sound"],"createdAt":"$raised"}""")
+        val state = session.until { it.notifications.ordered.isNotEmpty() }
+        val anchor = state.notifications.ordered.first()
+        assertEquals(Attention.REACHING_OUT, state.climbs.attempt(anchor, System.currentTimeMillis()).attention)
+        assertEquals(Attention.SOUNDING, state.climbs.attempt(anchor, System.currentTimeMillis() - 60_000).attention)
+    }
+
+    @Test fun saysWhatALimitIsInThePersonsUnits() = runBlocking<Unit> {
+        val boat = boat(isLocked = false)
+        val meta = "/signalk/v1/api/vessels/self/environment/depth/belowKeel/meta"
+        val feet = """{"displayName":"Keel depth","units":"m","displayUnits":{"formula":"value * 3.28084","symbol":"ft","displayFormat":"0.0"},"zones":[{"upper":2,"state":"alarm"}]}"""
+        boat.instead[meta] = { boat.json(feet) }
+        val session = add(boat.url)
+        session.until { it.connection == Connection.OPEN }
+        until { boat.socket != null }
+        val alarm = """{"state":"alarm","method":["sound"],"message":"Keel depth at or below 2"}"""
+        boat.say("notifications.environment.depth.belowKeel", alarm, source = "self.notificationhandler")
+        val state = session.until { it.notifications.ordered.isNotEmpty() && it.learning.isEmpty() && it.about.isNotEmpty() }
+        assertEquals("Keel depth at or below 6.6 ft", state.titleOf(state.notifications.ordered.first()))
+        // An alert waits for its words for a moment, and not for longer.
+        boat.instead["/signalk/v1/api/vessels/self/tanks/fuel/meta"] = { boat.json("{}").newBuilder().headersDelay(20, TimeUnit.SECONDS).build() }
+        boat.say("notifications.tanks.fuel", alarm)
+        session.until { "tanks.fuel" in it.learning }
+        session.until { "tanks.fuel" !in it.learning }
+    }
+
+    @Test fun waitsForNothingOnceTheConnectionIsLost() = runBlocking<Unit> {
+        val boat = boat(isLocked = false)
+        boat.instead["/signalk/v1/api/vessels/self/tanks/fuel/meta"] = { boat.json("{}").newBuilder().headersDelay(20, TimeUnit.SECONDS).build() }
+        val session = add(boat.url)
+        session.until { it.isCatchingUp }
+        until { boat.socket != null }
+        boat.say("notifications.tanks.fuel", """{"state":"alarm","method":["sound"],"message":""}""")
+        session.until { "tanks.fuel" in it.learning && it.isCatchingUp }
+        boat.close()
+        val state = session.until { it.connection == Connection.LOST }
+        assertTrue(state.learning.isEmpty())
+        assertFalse(state.isCatchingUp)
+    }
+
+    @Test fun losesANameThatWasCleared() = runBlocking<Unit> {
+        val boat = boat(isLocked = false)
+        val session = add(boat.url)
+        session.until { it.connection == Connection.OPEN }
+        val reader = launch { session.data.collect {} }
+        suspend fun name(name: String) = withTimeout(5.seconds) { session.data.first { it.data.items["navigation.speedOverGround"]?.name == name } }
+        name("Speed over ground")
+        boat.sayMeta("navigation.speedOverGround", """{"units":"m/s","displayName":"Boat speed"}""")
+        name("Boat speed")
+        boat.sayMeta("navigation.speedOverGround", """{"units":"m/s"}""")
+        name("Speed over ground")
+        reader.cancel()
+    }
+
+    @Test fun showsAPartInThePersonsUnits() = runBlocking<Unit> {
+        val boat = boat(isLocked = false)
+        boat.tree = """{"environment":{"current":{"value":{"drift":1.5},"${'$'}source":"gps","meta":{"properties":{"drift":{"units":"m/s"}}}}}}"""
+        val api = "/signalk/v1/unitpreferences"
+        boat.instead["$api/active"] = { boat.json("""{"categories":{"speed":{"targetUnit":"kn","displayFormat":"0.0"}}}""") }
+        boat.instead["$api/categories"] = { boat.json("""{"categoryToBaseUnit":{"speed":"m/s"}}""") }
+        boat.instead["$api/definitions"] = {
+            boat.json("""{"m/s":{"conversions":{"kn":{"formula":"value * 1.94384","symbol":"kn"},"mph":{"formula":"value * 2.236936","symbol":"mph"}}}}""")
+        }
+        val session = add(boat.url)
+        val reader = launch { session.data.collect {} }
+        withTimeout(5.seconds) { session.data.first { it.data.items["environment.current"]?.text == "Drift 2.9 kn" } }
+        // Someone's own choice comes before the boat's.
+        boat.instead["/signalk/v1/applicationData/user/unitpreferences/1.0.0"] = { boat.json("""{"activePreset":"mine"}""") }
+        boat.instead["$api/presets/mine"] = { boat.json("""{"categories":{"speed":{"targetUnit":"mph","displayFormat":"0.0"}}}""") }
+        session.reloadData()
+        withTimeout(5.seconds) { session.data.first { it.data.items["environment.current"]?.text == "Drift 3.4 mph" } }
+        reader.cancel()
+    }
+
+    @Test fun asksForTheUnitsSomeoneStored() = runBlocking<Unit> {
+        val boat = boat(isLocked = false)
+        val session = add(boat.url)
+        session.until { it.connection == Connection.OPEN }
+        val reader = launch { session.data.collect {} }
+        until { boat.askedForStored.containsAll(listOf("/signalk/v1/stream", "/signalk/v1/api/vessels/self")) }
+        reader.cancel()
     }
 
     @Test fun keepsOneClosedUntilItIsRaisedAgain() = runBlocking<Unit> {

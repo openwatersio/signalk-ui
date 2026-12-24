@@ -115,7 +115,7 @@ A level means the same thing everywhere. What it looks and sounds like depends o
 
 | Level | In a browser | Installed web app | Native app |
 | --- | --- | --- | --- |
-| **Listed** | In Notifications, a count on the bell, color on the value | The same, and a count on its icon | A quiet notification |
+| **Listed** | In Notifications, a count on the bell, color on the value | The same, and a count on its icon | Only in the app |
 | **Shown** | A banner along one edge of every page, and one soft chime | The same, and a notification when it isn't in front | A notification |
 | **Asking** | The banner stays, and the chime repeats, closer together | The same | A notification that breaks through Focus |
 | **Sounding** | The banner grows to hold the notification's actions, with an alarm sound that builds | The same while it's open | A critical alert, with sound in the background |
@@ -165,7 +165,7 @@ Softer sound doesn't fix a notification that shouldn't have fired.
 
 - The web UI makes no sound, so it has no volume, switch, test or Quiet this device.
 - A limit's page shows whether Sound is on, and doesn't say that a level nobody has set makes none.
-- The iPhone and Android apps don't follow the ladder, so a warning doesn't get louder there.
+- An iPhone switched to silent stays silent, until Apple allows critical alerts.
 
 ## On screen
 
@@ -187,6 +187,8 @@ An app does so only when the sentence is certainly the server's, which takes all
 - The text is exactly what the server writes for that limit.
 
 Anything a person or an add-on wrote stays as it is.
+
+The cases every app follows are the limits in [notifications.json](../../test/contract/notifications.json).
 
 ### Toasts
 
@@ -304,7 +306,7 @@ For an add-on to rely on this, it has to do what theirs does today.
 | Stage | Delivers | State |
 | --- | --- | --- |
 | **1. See them** | The Notifications page with the boat's notifications for everyone, the bell showing the most urgent, a mark on values in Data and on the levels that lead to them, the notification on its value's page, acknowledge and silence. No sound | Built |
-| **2. The ladder** | [Toasts](#toasts), the banner's first version, are built. The ladder and its clock are written, and nothing uses them or reads the server's time yet. Next are sound with a volume for each device, the climb, and what ended since the page opened | Started |
+| **2. The ladder** | [Toasts](#toasts), the banner's first version, are built. The ladder and its clock are written. The native apps follow them, and the web doesn't use them or read the server's time yet. Next are sound with a volume for each device, the climb, and what ended since the page opened | Started |
 | **3. Asleep and away** | The wired sounder, then notifications from the installed web app and the native app | Not started |
 | **Later** | Raising man overboard from the shell, and the library, web component, actions and links for add-ons | Not started |
 

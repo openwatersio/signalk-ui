@@ -134,7 +134,7 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **Where:** `src/zones.ts`, `defaultZoneMessage`. It puts a limit's `lower` and `upper` into the sentence as they are stored. The wording came in with [#3329](https://github.com/SignalK/signalk-server/pull/3329).
 - **What happens:** an alarm limit saved without a message raises a notification that gives its range in the SI unit, unrounded and without naming the unit: radians for an angle, kelvin for a temperature, pascals for a pressure. Every client that shows a notification's message shows that. An angle to port also has a minus sign where people say the side.
 - **Evidence:** seen on 2.38.2. A limit from -179° to 179° on the apparent wind angle raised "environment.wind.angleApparent between -3.1241393610698505 and 3.1241393610698505".
-- **In this UI:** the message is optional when adding a limit. The web UI [writes its own sentence](specs/notifications.md#the-message) from the stored limit, only when the sentence is certainly the server's. The native apps put the value's name in place of its path and show the rest as it is.
+- **In this UI:** the message is optional when adding a limit. The web UI and the native apps work around it by [writing their own sentence](specs/notifications.md#the-message) from the stored limit, only when the sentence is certainly the server's. The workaround can go once the notification carries the limits as numbers.
 - **What would need to change:** the sentence would give the limits rounded, with a unit, in the boat's preferred units. One message goes to everyone, so it can't follow each person's units. For that, the notification would also have to carry the limits as numbers, so each client can write its own sentence.
 - **Status:** not reported upstream.
 
@@ -322,3 +322,12 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **In this UI:** the bar has no button when security is off, and asks people to restart Signal K themselves.
 - **What would need to change:** `allowRestart` would allow it with security off, as saving settings is allowed. Anyone on the network could then restart the server, so it may be on purpose. If so, allowing it only while a saved change waits would be enough here.
 - **Status:** not reported upstream.
+
+## Every value's units look stored when they are read together
+
+- **Where:** the REST answer for `/signalk/v1/api/vessels/self/meta?displayUnitsOverride=true`.
+- **What happens:** `displayUnitsOverride=true` asks which display units are stored for a value, in `displayUnits.override`. Read for one value, it is empty when nothing is stored. Read for all of them at once, it holds a unit and a format for every value, stored or not.
+- **Evidence:** seen on 2.38.2, comparing that answer with the one for each value at `/signalk/v1/api/vessels/self/<path>/meta?displayUnitsOverride=true`.
+- **In this UI:** nothing uses the answer for all of them. The native apps take it from the stream, the tree and each value's own metadata.
+- **What would need to change:** the answer for all of them would leave `override` empty for a value with nothing stored.
+- **Status:** not reported.

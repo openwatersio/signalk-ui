@@ -4,7 +4,7 @@ import SwiftUI
 extension Session {
     /// How it stands, in one line.
     var status: String {
-        if let urgent, state == .open { return urgent.title }
+        if let urgent, state == .open { return title(of: urgent) }
         return switch state {
         case .open: "Connected"
         case .connecting: "Connecting…"
