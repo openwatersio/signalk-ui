@@ -48,12 +48,10 @@ export function ServerLogPage() {
           checked={settings?.options.accessLogging !== false}
           disabled={!settings || save.isPending}
           onChange={(accessLogging) =>
-            save.mutate(
-              { options: { accessLogging } },
-              {
-                onSuccess: () => needsRestartFor('Server log'),
-                onError: (problem) => toast.error('Couldn’t change it', { description: problem.message })
-              }
+            // Awaited, because the callbacks of mutate are dropped when someone leaves the page before it has answered.
+            void save.mutateAsync({ options: { accessLogging } }).then(
+              () => needsRestartFor('Server log'),
+              (problem: Error) => toast.error('Couldn’t change it', { description: problem.message })
             )
           }
         />

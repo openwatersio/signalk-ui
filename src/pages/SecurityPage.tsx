@@ -67,13 +67,14 @@ function TurnOn() {
           transformErrors={explainErrors}
           onSave={(form) => {
             const body = form as { userId: string; password: string; allow_readonly: boolean }
-            enable.mutate(body, {
-              onSuccess: () => {
+            // Awaited, because the callbacks of mutate are dropped when someone leaves the page before it has answered.
+            void enable.mutateAsync(body).then(
+              () => {
                 needsRestartFor('Security')
                 setAdmin(body.userId)
               },
-              onError: (problem) => toast.error('Couldn’t turn on security', { description: problem.message })
-            })
+              (problem: Error) => toast.error('Couldn’t turn on security', { description: problem.message })
+            )
           }}
         />
       </Suspense>
@@ -99,14 +100,14 @@ function SecuritySettings() {
               isSaving={save.isPending}
               isFirstTime={false}
               onSave={(form) =>
-                save.mutate(securityToServer(current, form), {
-                  onSuccess: () => {
+                void save.mutateAsync(securityToServer(current, form)).then(
+                  () => {
                     if ((form.allowedCorsOrigins ?? '') !== (current.allowedCorsOrigins ?? ''))
                       needsRestartFor('Security')
                     toast.success('Saved')
                   },
-                  onError: (problem) => toast.error('Couldn’t save', { description: problem.message })
-                })
+                  (problem: Error) => toast.error('Couldn’t save', { description: problem.message })
+                )
               }
             />
           </Suspense>

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { MonitorSmartphone, UserPlus, X, type LucideIcon } from 'lucide-react'
 import { Link, useLocation, type Location } from 'react-router'
 import { Leaving } from '@/components/Leaving'
+import { isSearch } from '@/settings/find'
 import { usePublishedHeight } from '@/components/usePublishedHeight'
 import { Button } from '@/components/ui/button'
 import { useNow } from '@/data/useBoatData'
@@ -55,7 +56,7 @@ const announced = (all: Announcement[] | undefined, { pathname, search }: Locati
     stays: false,
     // The page it leads to says the same, unless it is showing what a search found instead.
     isInView:
-      !new URLSearchParams(search).get('q') &&
+      !(pathname === '/settings' && isSearch(new URLSearchParams(search).get('q') ?? '')) &&
       [a.to, ...(a.alsoOn ?? [])].some((page) => page.split('?')[0] === pathname)
   }))
 
@@ -135,7 +136,7 @@ function Stack({ children }: { children: ReactNode }) {
     <section
       ref={box}
       aria-label="New notifications"
-      className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+1rem+var(--restart-bar,0px))] z-[60] mx-auto w-[calc(100%-2rem)] max-w-md md:top-[calc(env(safe-area-inset-top)+1.5rem+var(--restart-bar,0px))]"
+      className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+1rem+var(--bars,0px))] z-[60] mx-auto w-[calc(100%-2rem)] max-w-md md:top-[calc(env(safe-area-inset-top)+1.5rem+var(--bars,0px))]"
     >
       {children}
     </section>

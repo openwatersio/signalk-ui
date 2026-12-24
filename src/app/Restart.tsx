@@ -1,6 +1,5 @@
-import { createContext, use, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { createContext, use, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { cn } from 'cn'
 import { RotateCw } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -13,7 +12,6 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Confirm } from '@/components/Confirm'
-import { usePublishedHeight } from '@/components/usePublishedHeight'
 import { Spinner } from '@/components/Message'
 import { listNames } from '@/addons/AddonList'
 import { SERVER_PACKAGE, type Addon } from '@/addons/model'
@@ -133,22 +131,21 @@ export function RestartBar() {
   const settings = useWaiting()
   const { ask } = useRestart()
   const canRestart = useCanRestart()
-  const box = useRef<HTMLDivElement>(null)
-  usePublishedHeight(box, '--restart-bar')
   // A restart would cut these off.
   const busy = changed.filter(isBusy)
   const waiting = [...changed.filter(isDone).map(nameOf), ...settings]
   return (
     // Always there, since a screen reader only says what joins a live region it already knows.
-    <div ref={box} role="status" className="flex-none">
+    <div role="status" className="flex-none">
       {waiting.length > 0 && (
         <div className="flex items-center gap-3 border-b bg-card px-4 py-2 md:px-6">
           <RotateCw className="size-5 flex-none text-primary" />
           <div className="min-w-0 flex-1 text-sm leading-snug lg:flex lg:gap-2">
-            <p className="flex-none font-medium">Restart Signal K to finish</p>
-            <p className={cn('text-muted-foreground', canRestart && 'truncate')}>
+            <p className="flex-none font-medium">
+              {canRestart ? 'Restart Signal K to finish' : 'Restart Signal K yourself to finish'}
+            </p>
+            <p className="truncate text-muted-foreground">
               {busy.length ? `Still working on ${listNames(busy.map(nameOf))}` : listNames(waiting)}
-              {!canRestart && '. Restart it the way you normally do.'}
             </p>
           </div>
           {canRestart && (

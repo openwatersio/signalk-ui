@@ -296,6 +296,24 @@ test('stops logging each request, from the server log', async ({ page }) => {
   await expect.poll(read).toBe(true)
 })
 
+test('says that a restart is needed when someone leaves before the save has answered', async ({ page }) => {
+  let answer = () => {}
+  const isLeft = new Promise<void>((resolve) => (answer = resolve))
+  await page.route('**/skServer/settings', async (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback()
+    await isLeft
+    return route.fulfill({ json: 'Settings changed' })
+  })
+  await page.goto('#/settings/network')
+  await page.getByRole('switch', { name: 'Compress live data' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('link', { name: 'Data', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Data', level: 1 })).toBeVisible()
+  await expect(restartBar(page)).toHaveCount(0)
+  answer()
+  await expect(restartBar(page)).toContainText('Network settings')
+})
+
 test('says that other sites wait for a restart, and other security settings don’t', async ({ page }) => {
   let saved = {}
   await page.route('**/skServer/security/config', async (route) => {
@@ -421,6 +439,7 @@ test('backs up and restores', async ({ page }) => {
   }
   await page.getByRole('button', { name: 'Restore' }).click()
   await expect(page.getByText('Restored. Restart Signal K to use it.')).toBeVisible()
+  await expect(restartBar(page)).toContainText('Restored backup')
 })
 
 test('puts sources in order', async ({ page }) => {

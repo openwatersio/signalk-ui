@@ -166,6 +166,9 @@ test('keeps saying on the page that others may still see the old units', async (
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
   await expect(page.getByRole('main').getByText(/^Couldn’t change the default units/)).toBeVisible()
 
+  // Pages weren't told of that either, and it says both.
+  await expect(page.getByRole('main').getByText(warning)).toBeVisible()
+
   // Another preset doesn't put the default right, and choosing one does.
   await page.unroute('**/unitpreferences/config')
   await add('Second')

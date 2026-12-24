@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { QueryClient } from '@tanstack/react-query'
 import { CONDITION_PATHS, readConditions, type Conditions } from '@/app/look'
+import { needsRestartFor } from '@/app/waiting'
 import { applyDelta, flatten, type Delta, type Item, type Meta } from '@/data/model'
 import { forgetSilent, LISTED_PATHS, SELF, updateVessels, type Vessel } from '@/data/vessels'
 import { applyNotifications, inOrder, type BoatNotification } from '@/notifications/model'
@@ -354,6 +355,7 @@ class Connection {
         break
       case 'RESTORESTATUS':
         client.setQueryData(queries.restore.queryKey, data as RestoreStatus)
+        if ((data as RestoreStatus).state === 'Complete') needsRestartFor('Restored backup')
         break
       case 'LOG_CLEARED':
         this.log = []

@@ -346,9 +346,11 @@ let mayNameDeleted: string | undefined
  * change is made either way, so a failure here only means a warning.
  */
 async function resendUnits(client: QueryClient) {
+  let wasSent = false
   try {
     const current = await client.fetchQuery({ ...unitQueries.config, staleTime: 0 })
     await request(`${BASE}/config`, { method: 'PUT', body: current })
+    wasSent = true
     if (mayNameDeleted && current.activePreset) {
       const { builtIn = [], custom = [] } = await client.fetchQuery({ ...unitQueries.presets, staleTime: 0 })
       if (![...builtIn, ...custom].some(({ name }) => name === current.activePreset)) return mayNameDeleted
@@ -356,7 +358,7 @@ async function resendUnits(client: QueryClient) {
     mayNameDeleted = undefined
     return undefined
   } catch {
-    return mayNameDeleted ?? NOT_RESENT
+    return [mayNameDeleted, !wasSent && NOT_RESENT].filter(Boolean).join(' ') || undefined
   }
 }
 
@@ -409,7 +411,7 @@ export function useDeletePreset() {
       })
       const stillNamed = (problem: string) => {
         mayNameDeleted = `${problem} ${STILL_NAMED}`
-        return mayNameDeleted
+        return `${mayNameDeleted} ${NOT_RESENT}`
       }
       let config
       try {

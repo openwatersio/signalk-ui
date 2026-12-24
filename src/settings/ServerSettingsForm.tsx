@@ -29,14 +29,15 @@ export function ServerSettingsForm({ form, name, ask }: ServerSettingsFormProps)
   const settings = useQuery(queries.serverSettings)
   const save = useSaveServerSettings()
   const [asking, setAsking] = useState<Question & { form: Record<string, unknown> }>()
+  // Awaited, because the callbacks of mutate are dropped when someone leaves the page before it has answered.
   const send = (values: Record<string, unknown>) =>
-    save.mutate(form.toServer(values), {
-      onSuccess: () => {
+    void save.mutateAsync(form.toServer(values)).then(
+      () => {
         needsRestartFor(name)
         toast.success('Saved')
       },
-      onError: (problem) => toast.error('Couldn’t save', { description: problem.message })
-    })
+      (problem: Error) => toast.error('Couldn’t save', { description: problem.message })
+    )
   return (
     <Loaded query={settings} what="the settings">
       {(current) => (

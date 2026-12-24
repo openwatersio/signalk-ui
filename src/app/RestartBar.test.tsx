@@ -53,6 +53,7 @@ it('names what waits, with a button, until Signal K has restarted', () => {
 it('says to restart it by hand when Signal K would refuse, with security off', () => {
   open({ authenticationRequired: false })
   act(() => needsRestartFor('Network settings'))
-  expect(screen.getByText('Network settings. Restart it the way you normally do.')).toBeTruthy()
+  expect(screen.getByText('Restart Signal K yourself to finish')).toBeTruthy()
+  expect(screen.getByText('Network settings')).toBeTruthy()
   expect(screen.queryByRole('button')).toBeNull()
 })
