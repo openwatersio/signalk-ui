@@ -182,7 +182,7 @@ export function changesBetween(
           }
   }
   // Each field is saved on its own. Sound goes on before the limits change and off after, so a save that fails halfway
-  // never leaves a limit quieter than it was or was meant to be.
+  // never leaves a limit without the sound it had or was meant to have.
   const setMethods = (withSound: boolean) => {
     for (const level of LEVELS) {
       const { sound, visual } = after.methods[level]

@@ -59,7 +59,9 @@ export function useSaveMeta(path: string) {
     onSuccess: (meta) => connection.feed(SELF).setMeta(path, meta),
     // Some of it may have been saved, and the next try has to start from there.
     onError: async () => {
-      const meta = await request<Meta>(metaUrl(path)).catch(() => undefined)
+      // The failure isn't said until this is done, so it can't take long.
+      const signal = AbortSignal.timeout(5000)
+      const meta = await request<Meta>(metaUrl(path), { signal }).catch(() => undefined)
       if (meta) connection.feed(SELF).setMeta(path, meta)
     }
   })
