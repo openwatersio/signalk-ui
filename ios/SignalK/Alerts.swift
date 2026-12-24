@@ -17,10 +17,11 @@ final class Alerts: NSObject {
         didSet { if told != oldValue { UserDefaults.standard.set(try? JSONEncoder().encode(told), forKey: Alerts.toldKey) } }
     }
 
-    /// The words each was last seen with.
-    @ObservationIgnored private var titles: [String: String] = [:]
+    /// Each as it was last seen.
+    @ObservationIgnored private var latest: [String: Raised] = [:]
 
     private static let boat = "boat"
+    private static let isReworded = "isReworded"
     /// Early test builds kept another scale of loudness under "told".
     private static let toldKey = "announced"
     private var center: UNUserNotificationCenter { .current() }
@@ -68,23 +69,31 @@ final class Alerts: NSObject {
         for one in all.raised where !all.behind.contains(one.server) && !one.isUnworded {
             if told.tell(one.id, loudness: one.loudness, serverID: one.serverID, createdAt: one.createdAt) {
                 post(id: one.id, title: one.title, boat: one.boat, server: one.server, level: one.level, attempt: one.attempt)
-            } else if let title = titles[one.id], title != one.title {
-                reword(one)
+            } else if let last = latest[one.id], last.title != one.title {
+                reword(one.id, title: one.title)
             }
-            titles[one.id] = one.title
+            latest[one.id] = one
         }
-        titles = titles.filter { ids.contains($0.key) }
+        latest = latest.filter { ids.contains($0.key) }
     }
 
     /// Puts better words on one that is still up, without another sound or banner.
-    private func reword(_ one: Raised) {
+    private func reword(_ id: String, title: String) {
         Task {
-            guard await center.deliveredNotifications().contains(where: { $0.request.identifier == one.id }) else { return }
-            post(id: one.id, title: one.title, boat: one.boat, server: one.server, level: one.level, attempt: Attempt(.listed, makesSound: false))
+            // One that was only just posted isn't listed as delivered yet.
+            try? await Task.sleep(for: .seconds(1))
+            guard await center.deliveredNotifications().contains(where: { $0.request.identifier == id }) else { return }
+            // It can have ended, or changed again, in the meantime.
+            guard isOn, let one = latest[id], one.title == title else { return }
+            post(
+                id: id, title: title, boat: one.boat, server: one.server, level: one.level,
+                attempt: Attempt(one.attempt.attention, makesSound: false), isReworded: true)
         }
     }
 
-    private func post(id: String, title: String, boat: String?, server: UUID?, level: UrgentLevel, attempt: Attempt, after delay: Double? = nil) {
+    private func post(
+        id: String, title: String, boat: String?, server: UUID?, level: UrgentLevel, attempt: Attempt, after delay: Double? = nil, isReworded: Bool = false
+    ) {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = [level.name, boat].compactMap(\.self).joined(separator: " · ")
@@ -97,13 +106,15 @@ final class Alerts: NSObject {
         content.sound = attempt.makesSound ? .default : nil
         if let server {
             content.threadIdentifier = server.uuidString
-            content.userInfo = [Self.boat: server.uuidString]
+            content.userInfo = [Self.boat: server.uuidString, Self.isReworded: isReworded]
         }
         let trigger = delay.map { UNTimeIntervalNotificationTrigger(timeInterval: $0, repeats: false) }
         let request = UNNotificationRequest(identifier: id, content: content, trigger: trigger)
-        Task {
+        // Handed over at once, so that taking it down later can't overtake it.
+        center.add(request) { error in
+            guard error != nil, !isReworded else { return }
             // A request that the device refused announced nothing.
-            do { try await center.add(request) } catch { _ = told.forget { $0 == id } }
+            Task { @MainActor in _ = self.told.forget { $0 == id } }
         }
     }
 
@@ -139,7 +150,7 @@ extension Alerts: UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter, willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
-        notification.request.content.interruptionLevel == .passive ? [.list] : [.banner, .list, .sound]
+        notification.request.content.userInfo["isReworded"] as? Bool == true ? [.list] : [.banner, .list, .sound]
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {

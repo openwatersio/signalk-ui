@@ -199,9 +199,7 @@ class AlertService : Service() {
         if (level == AlertLevel.REACHING_OUT) notification.flags = notification.flags or Notification.FLAG_INSISTENT
         manager.notify(tag, ID, notification)
         if (level == AlertLevel.REACHING_OUT) insistent[tag] = notification
-        // This one's sound took the place of any other's.
-        val isMostUrgent = level == AlertLevel.REACHING_OUT && insistent.keys.none { shown.getValue(it).priority > now.priority }
-        if (!now.isSilent && !isMostUrgent) soundAgain()
+        if (!now.isSilent) soundAgain()
     }
 
     private fun takeDown(tag: String) {
@@ -210,7 +208,10 @@ class AlertService : Service() {
         if (insistent.remove(tag) != null) soundAgain()
     }
 
-    /** Android plays one sound at a time, so any other ends the one that should go on until someone answers. */
+    /**
+     * Android plays one sound at a time, so any other ends the one that should go on until someone answers. That one can also
+     * have been muted itself, for coming too soon after another.
+     */
     private fun soundAgain() {
         soundingAgain?.cancel()
         soundingAgain = scope.launch {
