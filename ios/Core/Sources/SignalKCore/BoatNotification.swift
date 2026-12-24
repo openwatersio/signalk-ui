@@ -117,15 +117,18 @@ public struct BoatNotification: Sendable, Equatable, Identifiable {
     private func limitInWords(_ meta: Meta) -> String? {
         // The server writes out an end saved as null, and compares values with it as with 0.
         func number(_ text: Substring) -> Double { Double(text) ?? 0 }
-        func words(_ number: Double) -> String { BoatData.limit(number, meta, path: subject) }
-        if let (_, from, to) = message.firstMatch(of: /\ between (-?\d+(?:\.\d+)?(?:e[+-]?\d+)?|null) and (-?\d+(?:\.\d+)?(?:e[+-]?\d+)?|null)$/)?.output {
+        func words(_ number: Double) -> String { BoatData.text(.number(number), meta, path: subject) }
+        // The server starts it with the value's name, or its path when it has none.
+        guard let name = [meta.displayName, subject].compactMap(\.self).first(where: { message.hasPrefix("\($0) ") }) else { return nil }
+        let range = message.dropFirst(name.count + 1)
+        if let (_, from, to) = range.wholeMatch(of: /between (-?\d+(?:\.\d+)?(?:e[+-]?\d+)?|null) and (-?\d+(?:\.\d+)?(?:e[+-]?\d+)?|null)/)?.output {
             let lower = number(from), upper = number(to)
             return meta.hasUnwordedLimit(lower: lower, upper: upper) ? "between \(words(lower)) and \(words(upper))" : nil
         }
-        guard let (_, start, end) = message.firstMatch(of: /\ (at or below|at or above|at) (-?\d+(?:\.\d+)?(?:e[+-]?\d+)?|null)$/)?.output else { return nil }
+        guard let (_, how, end) = range.wholeMatch(of: /(at or below|at or above|at) (-?\d+(?:\.\d+)?(?:e[+-]?\d+)?|null)/)?.output else { return nil }
         let number = number(end)
-        let isLimit = meta.hasUnwordedLimit(lower: start == "at or below" ? nil : number, upper: start == "at or above" ? nil : number)
-        return isLimit ? "\(start) \(words(number))" : nil
+        let isLimit = meta.hasUnwordedLimit(lower: how == "at or below" ? nil : number, upper: how == "at or above" ? nil : number)
+        return isLimit ? "\(how) \(words(number))" : nil
     }
 
     /// The headline without anything known about the value: its message, or what it's about when it came without one.

@@ -1,5 +1,5 @@
 {
-  "about": "What an alert says about a limit. When a limit has no message of its own, signalk-server 2.38.2 writes one from its numbers as they are stored. An app writes the same sentence with the value's stored name, in the units the person sees. A message that someone wrote is shown as written, so an app rewrites only a sentence whose numbers are those of a limit without a message. The server compares values with an end saved as null as it would with 0, so the sentence says 0. An expected title is for someone who has the metadata in `meta`, which is missing when the app couldn't read it. The limits keep the decimals the server sends, without the default of whole degrees, because a rounded one would misstate when the alarm sounds.",
+  "about": "What an alert says about a limit. When a limit has no message of its own, signalk-server 2.38.2 writes one from its numbers as they are stored. An app writes the same sentence with the value's stored name, as the value itself would show the limit. Only a sentence that is exactly the server's for a stored limit without a message is written again. Any other message is shown as it came, with the value's name in place of its path. The server compares values with an end saved as null as it would with 0, so the sentence says 0. An expected title is for someone who has the metadata in `meta`.",
   "titles": [
     {
       "name": "a range of an angle with sides",
@@ -15,9 +15,15 @@
           "displayFormat": "0.0",
           "override": {}
         },
-        "zones": [{ "lower": -3.1241393610698505, "upper": 3.1241393610698505, "state": "warn" }]
+        "zones": [
+          {
+            "lower": -3.1241393610698505,
+            "upper": 3.1241393610698505,
+            "state": "warn"
+          }
+        ]
       },
-      "expected": "Wind › Angle apparent between 179.0° port and 179.0° starboard"
+      "expected": "Wind › Angle apparent between 179° port and 179° starboard"
     },
     {
       "name": "an upper limit, with the stored name",
@@ -34,7 +40,12 @@
           "displayFormat": "0.0",
           "override": {}
         },
-        "zones": [{ "upper": 2, "state": "alarm" }]
+        "zones": [
+          {
+            "upper": 2,
+            "state": "alarm"
+          }
+        ]
       },
       "expected": "Keel depth at or below 6.6 ft"
     },
@@ -43,7 +54,33 @@
       "path": "notifications.environment.depth.belowTransducer",
       "source": "self.notificationhandler",
       "message": "Depth at the dock at or below 2",
-      "meta": { "displayName": "Keel depth", "units": "m", "zones": [{ "upper": 2, "state": "alarm" }] },
+      "meta": {
+        "displayName": "Keel depth",
+        "units": "m",
+        "zones": [
+          {
+            "upper": 2,
+            "state": "alarm"
+          }
+        ]
+      },
+      "expected": "Depth at the dock at or below 2"
+    },
+    {
+      "name": "a value that got its name since the limit was passed",
+      "path": "notifications.environment.depth.belowTransducer",
+      "source": "self.notificationhandler",
+      "message": "environment.depth.belowTransducer at or below 2",
+      "meta": {
+        "displayName": "Keel depth",
+        "units": "m",
+        "zones": [
+          {
+            "upper": 2,
+            "state": "alarm"
+          }
+        ]
+      },
       "expected": "Keel depth at or below 2 m"
     },
     {
@@ -60,7 +97,12 @@
           "displayFormat": "0",
           "override": {}
         },
-        "zones": [{ "lower": 373.15, "state": "alarm" }]
+        "zones": [
+          {
+            "lower": 373.15,
+            "state": "alarm"
+          }
+        ]
       },
       "expected": "Port › Temperature at or above 100 °C"
     },
@@ -69,7 +111,15 @@
       "path": "notifications.electrical.switches.bilge.order",
       "source": "self.notificationhandler",
       "message": "electrical.switches.bilge.order at 1",
-      "meta": { "zones": [{ "lower": 1, "upper": 1, "state": "alert" }] },
+      "meta": {
+        "zones": [
+          {
+            "lower": 1,
+            "upper": 1,
+            "state": "alert"
+          }
+        ]
+      },
       "expected": "Switches › Bilge › Order at 1"
     },
     {
@@ -86,7 +136,12 @@
           "displayFormat": "0",
           "override": {}
         },
-        "zones": [{ "lower": 1.5e-7, "state": "alarm" }]
+        "zones": [
+          {
+            "lower": 1.5e-7,
+            "state": "alarm"
+          }
+        ]
       },
       "expected": "Inside › Gas at or above 150 ppb"
     },
@@ -95,7 +150,16 @@
       "path": "notifications.environment.depth.belowTransducer",
       "source": "self.notificationhandler",
       "message": "environment.depth.belowTransducer between null and 2",
-      "meta": { "units": "m", "zones": [{ "lower": null, "upper": 2, "state": "alarm" }] },
+      "meta": {
+        "units": "m",
+        "zones": [
+          {
+            "lower": null,
+            "upper": 2,
+            "state": "alarm"
+          }
+        ]
+      },
       "expected": "Depth › Below transducer between 0 m and 2 m"
     },
     {
@@ -103,11 +167,43 @@
       "path": "notifications.environment.outside.temperature",
       "source": "self.notificationhandler",
       "message": "environment.outside.temperature between -2 and null",
-      "meta": { "units": "C", "zones": [{ "lower": -2, "upper": null, "state": "warn" }] },
+      "meta": {
+        "units": "C",
+        "zones": [
+          {
+            "lower": -2,
+            "upper": null,
+            "state": "warn"
+          }
+        ]
+      },
       "expected": "Outside › Temperature between -2 C and 0 C"
     },
     {
-      "name": "a course, which the default would round to whole degrees",
+      "name": "a course, in whole degrees unless someone stored more",
+      "path": "notifications.navigation.courseOverGroundTrue",
+      "source": "self.notificationhandler",
+      "message": "navigation.courseOverGroundTrue at or above 1.5882496193148399",
+      "meta": {
+        "units": "rad",
+        "displayUnits": {
+          "targetUnit": "degree",
+          "formula": "value * 57.29577951308231",
+          "symbol": "°",
+          "displayFormat": "0.0",
+          "override": {}
+        },
+        "zones": [
+          {
+            "lower": 1.5882496193148399,
+            "state": "warn"
+          }
+        ]
+      },
+      "expected": "Course over ground true at or above 91°"
+    },
+    {
+      "name": "a course with a decimal stored",
       "path": "notifications.navigation.courseOverGroundTrue",
       "source": "self.notificationhandler",
       "message": "navigation.courseOverGroundTrue at or above 1.5795229730548355",
@@ -118,9 +214,16 @@
           "formula": "value * 57.29577951308231",
           "symbol": "°",
           "displayFormat": "0.0",
-          "override": {}
+          "override": {
+            "displayFormat": "0.0"
+          }
         },
-        "zones": [{ "lower": 1.5795229730548355, "state": "warn" }]
+        "zones": [
+          {
+            "lower": 1.5795229730548355,
+            "state": "warn"
+          }
+        ]
       },
       "expected": "Course over ground true at or above 90.5°"
     },
@@ -129,15 +232,31 @@
       "path": "notifications.steering.rudderAngle",
       "source": "self.notificationhandler",
       "message": "steering.rudderAngle at or below -0.5235987755982988",
-      "meta": { "units": "rad", "zones": [{ "upper": -0.5235987755982988, "state": "warn" }] },
-      "expected": "Rudder angle at or below 30.0° port"
+      "meta": {
+        "units": "rad",
+        "zones": [
+          {
+            "upper": -0.5235987755982988,
+            "state": "warn"
+          }
+        ]
+      },
+      "expected": "Rudder angle at or below 30° port"
     },
     {
       "name": "a limit with no numbers",
       "path": "notifications.environment.depth.belowTransducer",
       "source": "self.notificationhandler",
       "message": "environment.depth.belowTransducer",
-      "meta": { "units": "m", "displayName": "Keel depth", "zones": [{ "state": "alarm" }] },
+      "meta": {
+        "units": "m",
+        "displayName": "Keel depth",
+        "zones": [
+          {
+            "state": "alarm"
+          }
+        ]
+      },
       "expected": "Keel depth"
     },
     {
@@ -145,7 +264,10 @@
       "path": "notifications.environment.depth.belowTransducer",
       "source": "gps.1",
       "message": "",
-      "meta": { "units": "m", "displayName": "Keel depth" },
+      "meta": {
+        "units": "m",
+        "displayName": "Keel depth"
+      },
       "expected": "Keel depth"
     },
     {
@@ -156,7 +278,13 @@
       "meta": {
         "units": "m",
         "displayName": "Keel depth",
-        "zones": [{ "upper": 2, "state": "alarm", "message": "Careful, anchor at 2" }]
+        "zones": [
+          {
+            "upper": 2,
+            "state": "alarm",
+            "message": "Careful, anchor at 2"
+          }
+        ]
       },
       "expected": "Careful, anchor at 2"
     },
@@ -165,7 +293,34 @@
       "path": "notifications.environment.depth.belowTransducer",
       "source": "self.notificationhandler",
       "message": "Careful, anchor at 2",
-      "meta": { "units": "m", "displayName": "Keel depth", "zones": [{ "upper": 3, "state": "alarm" }] },
+      "meta": {
+        "units": "m",
+        "displayName": "Keel depth",
+        "zones": [
+          {
+            "upper": 3,
+            "state": "alarm"
+          }
+        ]
+      },
+      "expected": "Careful, anchor at 2"
+    },
+    {
+      "name": "a message someone wrote with the numbers of another limit",
+      "path": "notifications.environment.depth.belowTransducer",
+      "source": "self.notificationhandler",
+      "message": "Careful, anchor at 2",
+      "meta": {
+        "units": "m",
+        "displayName": "Keel depth",
+        "zones": [
+          {
+            "lower": 2,
+            "upper": 2,
+            "state": "alarm"
+          }
+        ]
+      },
       "expected": "Careful, anchor at 2"
     },
     {
@@ -176,7 +331,14 @@
       "meta": {
         "units": "m",
         "displayName": "Keel depth",
-        "zones": [{ "lower": 2, "upper": 2, "state": "alarm", "message": " Shallow at 2" }]
+        "zones": [
+          {
+            "lower": 2,
+            "upper": 2,
+            "state": "alarm",
+            "message": " Shallow at 2"
+          }
+        ]
       },
       "expected": "Shallow at 2"
     },
@@ -185,7 +347,9 @@
       "path": "notifications.navigation.anchor",
       "source": "anchoralarm",
       "message": "Anchor dragging at 42",
-      "meta": { "units": "m" },
+      "meta": {
+        "units": "m"
+      },
       "expected": "Anchor dragging at 42"
     },
     {
@@ -193,7 +357,9 @@
       "path": "notifications.mob",
       "source": "button",
       "message": "",
-      "meta": { "displayName": "Mob" },
+      "meta": {
+        "displayName": "Mob"
+      },
       "expected": "Man overboard"
     }
   ]

@@ -308,7 +308,6 @@ class Session(
         if (!isOwn) return
         val before = heard
         heard = heard.apply(delta)
-        val meta = delta.updates.flatMap { it.meta }
         val toLearn = if (heard === before) emptyList() else unasked()
         _state.update { state ->
             state.copy(
@@ -316,16 +315,15 @@ class Session(
                 // Until they have all come, one from before the connection was lost may only be late.
                 notifications = if (hasHeardAll) heard else state.notifications.apply(delta),
                 climbs = if (heard === before) state.climbs else climbed(state),
-                about = meta.filter { it.first in state.about }.fold(state.about) { about, (path, fields) ->
-                    about + (path to Meta(JsonObject(about.getValue(path).fields + fields)))
-                },
+                about = delta.updates.flatMap { update -> update.meta.map { (path, fields) -> Triple(path, fields, update.source) } }
+                    .fold(state.about) { about, (path, fields, source) -> about[path]?.let { about + (path to it.updated(fields, source)) } ?: about },
                 // Along with the notifications, so nobody shows one before its words are known.
                 learning = state.learning + (toLearn - state.about.keys),
             )
         }
-        for (path in feed.keepMeta(delta)) listening?.launch { readMeta(path) }
+        feed.keepMeta(delta)
         for (path in toLearn) listening?.launch {
-            val reading = launch { readMeta(path, isNotified = true) }
+            val reading = launch { readMeta(path) }
             withTimeoutOrNull(WORDS_LIMIT_MS.milliseconds) { reading.join() }
             _state.update { it.copy(learning = it.learning - path) }
         }
@@ -350,7 +348,7 @@ class Session(
         !one.isKnown && asked.put(one.key, passedAt) != passedAt
     }.map { it.subject }.distinct()
 
-    private suspend fun readMeta(path: String, isNotified: Boolean = false) {
+    private suspend fun readMeta(path: String) {
         val url = state.value.url ?: return
         val address = path.split('.').joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
         var fields: JsonObject
@@ -363,7 +361,7 @@ class Session(
             } ?: return
             // Something newer may have come while it was on its way.
         } while (feed.metaChanges(path) != changes)
-        _state.update { if (isNotified || path in it.about) it.copy(about = it.about + (path to Meta(fields))) else it }
+        _state.update { it.copy(about = it.about + (path to Meta(fields))) }
         feed.setMeta(path, Meta(fields))
         if (followsData) redrawSoon()
     }
@@ -381,7 +379,8 @@ class Session(
             }
             val own = read("/signalk/v1/applicationData/user/unitpreferences/1.0.0")["activePreset"].string
                 ?.let { read("$UNITS_API/presets/${URLEncoder.encode(it, "UTF-8").replace("+", "%20")}") }
-            val units = if (own != null) BoatData.partUnitsFrom(own, read("$UNITS_API/definitions")) else BoatData.partUnitsFrom(read("$UNITS_API/active") ?: return@launch)
+            val preset = own ?: read("$UNITS_API/active") ?: return@launch
+            val units = BoatData.partUnitsFrom(preset, read("$UNITS_API/categories"), read("$UNITS_API/definitions"), read("$UNITS_API/primary-categories"))
             feed.prefer(units)
             if (followsData) redrawSoon()
         }

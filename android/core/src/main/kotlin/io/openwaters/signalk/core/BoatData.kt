@@ -12,8 +12,22 @@ import kotlin.math.floor
 data class Meta(val fields: JsonObject) {
     val description get() = fields["description"].string
     val units get() = fields["units"].string
+    val shortName get() = fields["shortName"].string
+    val longName get() = fields["longName"].string
     val displayName get() = fields["displayName"].string?.ifEmpty { null }
     val displayUnits get() = fields["displayUnits"]?.let(DisplayUnits::from)
+
+    /**
+     * What is known once an update from a source has said something. The server's own updates hold all of it, so what they
+     * leave out has been removed. An add-on's holds only what it sets.
+     */
+    fun updated(said: JsonObject, source: String): Meta {
+        if (source.isNotEmpty() && source != "defaults") return Meta(JsonObject(fields + said))
+        // Servers before 2.36 leave out units that come from the preset. Any stored for the value itself have been removed.
+        val shown = fields["displayUnits"]
+        val isFromPreset = shown != null && shown["override"]["targetUnit"].string == null && shown["override"]["displayFormat"].string == null
+        return Meta(if ("displayUnits" !in said && isFromPreset && units == said["units"].string) JsonObject(said + ("displayUnits" to shown)) else said)
+    }
 
     /** Whether it has a limit with these ends and no message of its own. */
     internal fun hasUnwordedLimit(lower: Double?, upper: Double?) = fields["zones"].array.any {
@@ -66,7 +80,7 @@ data class Item(
     /** Searches names, paths, descriptions and sources. Every word has to match somewhere. */
     fun matches(query: String): Boolean {
         val group = BoatData.groupName(BoatData.groupOf(path))
-        val text = (listOf(path, name, group, meta?.description.orEmpty()) + values.keys).joinToString(" ").lowercase()
+        val text = (listOf(path, name, group, meta?.shortName.orEmpty(), meta?.longName.orEmpty(), meta?.description.orEmpty()) + values.keys).joinToString(" ").lowercase()
         return query.lowercase().split(Regex("\\s+")).all { it in text }
     }
 }
@@ -128,7 +142,7 @@ class BoatData private constructor(val items: Map<String, Item>, private val par
             }
             for ((path, fields) in update.meta) {
                 val item = items[path] ?: continue
-                items[path] = item.copy(meta = Meta(JsonObject(item.meta?.fields.orEmpty() + fields)))
+                items[path] = item.copy(meta = (item.meta ?: Meta(JsonObject(emptyMap()))).updated(fields, update.source))
             }
         }
         return BoatData(items, partUnits)
@@ -224,23 +238,22 @@ class BoatData private constructor(val items: Map<String, Item>, private val par
             }
 
         /**
-         * The unit preferences by the unit a value is stored in. One stored unit can be for several kinds, such as depth and
-         * distance in meters, and nothing says which a part is. Those stay in the unit they're stored in. Someone's own
-         * preferences leave the conversions to the server's definitions.
+         * How a preset shows each stored unit, for the parts of values, which the server gives no display units. Where
+         * several kinds of value share a unit, `primary` says which is meant, and without it the first the server lists is.
          */
-        fun partUnitsFrom(preferences: JsonElement, definitions: JsonElement? = null) = preferences["categories"].fields.values
-            .mapNotNull { kind -> kind["baseUnit"].string?.let { it to kind } }.groupBy({ it.first }, { it.second })
-            .filterValues { it.size == 1 }.mapValues { (stored, kinds) ->
-                val kind = kinds.first()
-                val conversion = definitions?.get(stored)?.get("conversions")?.get(kind["targetUnit"].string.orEmpty())
-                DisplayUnits.from(JsonObject(conversion.fields + kind.fields))
-            }
-
-        /** A limit, with the decimals the server sends: a default that rounds would misstate when the alarm sounds. */
-        internal fun limit(number: Double, meta: Meta, path: String): String {
-            if (meta.units != "rad") return Units.format(number, meta.displayUnits, meta.units)
-            val units = (meta.displayUnits ?: Angles.DEGREES.copy(displayFormat = "0.0")).copy(isFormatChosen = true)
-            return if (Angles.hasSides(meta, path)) text(listOf(Angles.part(number, units))) else Units.format(number, units, "rad")
+        fun partUnitsFrom(preset: JsonElement, categories: JsonElement?, definitions: JsonElement?, primary: JsonElement?): Map<String, DisplayUnits> {
+            val kinds = categories?.get("categoryToBaseUnit").fields.entries.groupBy({ it.value.string }, { it.key })
+            return kinds.entries.mapNotNull { (stored, sharing) ->
+                val preference = preset["categories"][primary?.get("effectivePrimary")?.get(stored.orEmpty()).string ?: sharing.first()]
+                val target = preference["targetUnit"].string ?: return@mapNotNull null
+                val conversion = definitions?.get(stored.orEmpty())?.get("conversions")?.get(target)
+                val formula = if (target == stored) "value" else conversion["formula"].string ?: return@mapNotNull null
+                // Nothing can be stored for a part, so the decimals are only ever the preset's.
+                val shown = preference.fields + mapOf(
+                    "formula" to JsonPrimitive(formula), "symbol" to JsonPrimitive(conversion["symbol"].string ?: target), "override" to JsonObject(emptyMap()),
+                )
+                stored!! to DisplayUnits.from(JsonObject(shown))
+            }.toMap()
         }
 
         /** A value in words. */
@@ -265,18 +278,15 @@ class BoatData private constructor(val items: Map<String, Item>, private val par
                 val about = (meta?.fields?.get("properties")[key] as? JsonObject)?.let(::Meta)
                 val number = part.number
                 val unit = about?.units
-                when {
-                    number == null || unit == null -> ValuePart(pathName(key), part.string ?: part.text)
-                    unit != "rad" -> ValuePart(pathName(key), Units.format(number, about.displayUnits ?: partUnits[unit], unit))
-                    else -> {
-                        // The server has no unit preference for a part, and nobody reads radians.
-                        val units = about.displayUnits?.let { about.displayUnitsAt("$path.$key") } ?: Angles.DEGREES
-                        if (number.isFinite() && Angles.hasSides(about, "$path.$key")) Angles.part(number, units).copy(name = pathName(key))
-                        else ValuePart(pathName(key), Units.format(number, units).let { if (it == "-0°") "0°" else it })
-                    }
-                }
+                if (number == null || unit == null) return@map ValuePart(pathName(key), part.string ?: part.text)
+                val units = (about.displayUnits ?: partUnits[unit] ?: Angles.DEGREES.takeIf { unit == "rad" })?.withDefaultAt("$path.$key")
+                if (number.isFinite() && Angles.hasSides(about, "$path.$key")) Angles.part(number, units).copy(name = pathName(key))
+                else ValuePart(pathName(key), Units.format(number, units, unit).replace(ROUNDED_ZERO, ""))
             }
         }
+
+        /** The sign of a number that rounds to zero. A duration that starts with a zero, such as -0d 01:00:00, keeps its own. */
+        private val ROUNDED_ZERO = Regex("""^-(?=0(\.0+)?(?![\d.:]|d .*[1-9]))""")
 
         private fun positionIn(value: JsonObject): String? {
             val latitude = value["latitude"].number ?: return null

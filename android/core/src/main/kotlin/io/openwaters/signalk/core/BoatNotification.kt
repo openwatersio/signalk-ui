@@ -66,16 +66,19 @@ data class BoatNotification(
     private fun limitInWords(about: Meta): String? {
         // The server writes out an end saved as null, and compares values with it as with 0.
         fun number(text: String) = if (text == "null") 0.0 else text.toDouble()
-        fun words(number: Double) = BoatData.limit(number, about, subject)
-        RANGE.find(message)?.destructured?.let { (from, to) ->
+        fun words(number: Double) = BoatData.text(JsonPrimitive(number), about, subject)
+        // The server starts it with the value's name, or its path when it has none.
+        val start = listOfNotNull(about.displayName, subject).find { message.startsWith("$it ") } ?: return null
+        val sentence = message.drop(start.length + 1)
+        RANGE.matchEntire(sentence)?.destructured?.let { (from, to) ->
             val lower = number(from)
             val upper = number(to)
             return if (about.hasUnwordedLimit(lower, upper)) "between ${words(lower)} and ${words(upper)}" else null
         }
-        val (start, end) = ONE_END.find(message)?.destructured ?: return null
+        val (how, end) = ONE_END.matchEntire(sentence)?.destructured ?: return null
         val number = number(end)
-        val isLimit = about.hasUnwordedLimit(number.takeIf { start != "at or below" }, number.takeIf { start != "at or above" })
-        return if (isLimit) "$start ${words(number)}" else null
+        val isLimit = about.hasUnwordedLimit(number.takeIf { how != "at or below" }, number.takeIf { how != "at or above" })
+        return if (isLimit) "$how ${words(number)}" else null
     }
 
     /** The headline without anything known about the value: its message, or what it's about when it came without one. */
@@ -107,8 +110,8 @@ data class BoatNotification(
         )
 
         private const val NUMBER = """(-?\d+(?:\.\d+)?(?:e[+-]?\d+)?|null)"""
-        private val RANGE = Regex(" between $NUMBER and $NUMBER$")
-        private val ONE_END = Regex(" (at or below|at or above|at) $NUMBER$")
+        private val RANGE = Regex("between $NUMBER and $NUMBER")
+        private val ONE_END = Regex("(at or below|at or above|at) $NUMBER")
 
         internal fun keyOf(path: String, source: String?) = "$path ${source.orEmpty()}"
 

@@ -7,8 +7,6 @@ public struct Feed: Sendable {
     private var meta: [String: Meta] = [:]
     /// What has come while the tree is being read, and when. The tree can be older than it.
     private var since: [(delta: Delta, at: Double)]?
-    /// The sets of fields that left out some we had and were asked about, by path, until something changes there.
-    private var askedAbout: [String: Set<Set<String>>] = [:]
     /// How often each path's metadata has changed, so an answer that was overtaken can be told.
     private var changes: [String: Int] = [:]
     private var partUnits: [String: DisplayUnits] = [:]
@@ -18,32 +16,18 @@ public struct Feed: Sendable {
     /// A new connection is sent each path's metadata again.
     public mutating func forgetMeta() {
         meta = [:]
-        askedAbout = [:]
     }
 
     public func metaChanges(at path: String) -> Int { changes[path] ?? 0 }
 
-    /// Adds what an update says, and names the paths it left something out for. The server leaves a field out both when it
-    /// was cleared and when it stayed the same, so only asking again tells which.
-    @discardableResult
-    public mutating func keepMeta(_ delta: Delta) -> [String] {
-        var unclear: [String] = []
+    public mutating func keepMeta(_ delta: Delta) {
         for update in delta.updates {
             for (path, fields) in update.meta {
-                let said = Set(fields.entries.map(\.key))
-                let known = meta[path]
-                let all = Meta((known?.fields ?? JSON.Object()).merging(fields))
-                if all != known {
-                    meta[path] = all
-                    changes[path, default: 0] += 1
-                    askedAbout[path] = nil
-                }
-                if let known, known.fields.entries.contains(where: { !said.contains($0.key) }), askedAbout[path, default: []].insert(said).inserted {
-                    unclear.append(path)
-                }
+                let all = Meta(fields, from: update.source, after: meta[path])
+                if meta[path] != all { changes[path, default: 0] += 1 }
+                meta[path] = all
             }
         }
-        return unclear
     }
 
     /// Takes all the server has for a path, in place of what was here.

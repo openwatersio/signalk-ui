@@ -8,8 +8,26 @@ public struct Meta: Sendable, Equatable {
 
     public var description: String? { fields["description"]?.string }
     public var units: String? { fields["units"]?.string }
+    var shortName: String? { fields["shortName"]?.string }
+    var longName: String? { fields["longName"]?.string }
     public var displayName: String? { fields["displayName"]?.string.flatMap { $0.isEmpty ? nil : $0 } }
     public var displayUnits: DisplayUnits? { fields["displayUnits"].map(DisplayUnits.init) }
+
+    /// What is known once an update has said something. The server's own updates hold all of it, so what they leave out has
+    /// been removed. An add-on's holds only what it sets.
+    public init(_ said: JSON.Object, from source: String, after known: Meta?) {
+        guard source.isEmpty || source == "defaults" else {
+            self.init((known?.fields ?? JSON.Object()).merging(said))
+            return
+        }
+        var all = said
+        // Servers before 2.36 leave out units that come from the preset. Any stored for the value itself have been removed.
+        if said["displayUnits"] == nil, let units = known?.fields["displayUnits"], known?.units == said["units"]?.string,
+            units["override"]?["targetUnit"]?.string == nil, units["override"]?["displayFormat"]?.string == nil {
+            all["displayUnits"] = units
+        }
+        self.init(all)
+    }
 
     /// Whether it has a limit with these ends and no message of its own.
     func hasUnwordedLimit(lower: Double?, upper: Double?) -> Bool {
@@ -75,7 +93,7 @@ public struct Item: Sendable, Equatable, Identifiable {
 
     /// Searches names, paths, descriptions and sources. Every word has to match somewhere.
     public func matches(_ query: String) -> Bool {
-        let text = ([path, name, BoatData.groupName(BoatData.group(of: path)), meta?.description ?? ""] + values.keys)
+        let text = ([path, name, BoatData.groupName(BoatData.group(of: path)), meta?.shortName ?? "", meta?.longName ?? "", meta?.description ?? ""] + values.keys)
             .joined(separator: " ").lowercased()
         return query.lowercased().split(whereSeparator: \.isWhitespace).allSatisfy { text.contains($0) }
     }
@@ -94,16 +112,23 @@ public struct BoatData: Sendable {
         for path in items.keys { items[path]?.partUnits = units }
     }
 
-    /// The unit preferences by the unit a value is stored in. One stored unit can be for several kinds, such as depth and
-    /// distance in meters, and nothing says which a part is. Those stay in the unit they're stored in. Someone's own
-    /// preferences leave the conversions to the server's definitions.
-    public static func partUnits(from preferences: JSON, definitions: JSON? = nil) -> [String: DisplayUnits] {
-        let kinds = (preferences["categories"]?.object?.entries ?? []).compactMap { _, kind in kind["baseUnit"]?.string.map { ($0, kind) } }
-        return Dictionary(grouping: kinds, by: \.0).filter { $0.value.count == 1 }.mapValues { kinds in
-            let (stored, kind) = kinds[0]
-            let conversion = definitions?[stored]?["conversions"]?[kind["targetUnit"]?.string ?? ""]?.object ?? JSON.Object()
-            return DisplayUnits(.object(conversion.merging(kind.object ?? JSON.Object())))
+    /// How a preset shows each stored unit, for the parts of values, which the server gives no display units. Where
+    /// several kinds of value share a unit, `primary` says which is meant, and without it the first the server lists is.
+    public static func partUnits(preset: JSON, categories: JSON?, definitions: JSON?, primary: JSON?) -> [String: DisplayUnits] {
+        var units: [String: DisplayUnits] = [:]
+        for (first, stored) in categories?["categoryToBaseUnit"]?.object?.entries ?? [] {
+            guard let stored = stored.string, units[stored] == nil else { continue }
+            let kind = primary?["effectivePrimary"]?[stored]?.string ?? first
+            guard var shown = preset["categories"]?[kind]?.object, let target = shown["targetUnit"]?.string else { continue }
+            let conversion = definitions?[stored]?["conversions"]?[target]
+            guard let formula = target == stored ? "value" : conversion?["formula"]?.string else { continue }
+            shown["formula"] = .string(formula)
+            shown["symbol"] = .string(conversion?["symbol"]?.string ?? target)
+            // Nothing can be stored for a part, so the decimals are only ever the preset's.
+            shown["override"] = .object(JSON.Object())
+            units[stored] = DisplayUnits(.object(shown))
         }
+        return units
     }
 
     /// Starts from the server's whole tree.
@@ -186,8 +211,8 @@ public struct BoatData: Sendable {
                 changed = true
             }
             for (path, fields) in update.meta {
-                let known = items[path]?.meta?.fields ?? JSON.Object()
-                items[path]?.meta = Meta(known.merging(fields))
+                let known = items[path]?.meta
+                items[path]?.meta = Meta(fields, from: update.source, after: known)
                 changed = true
             }
         }
@@ -294,14 +319,6 @@ extension BoatData {
         parts.map { [$0.name, $0.text, $0.side?.rawValue].compactMap(\.self).joined(separator: " ") }.joined(separator: ", ")
     }
 
-    /// A limit, with the decimals the server sends: a default that rounds would misstate when the alarm sounds.
-    static func limit(_ number: Double, _ meta: Meta, path: String) -> String {
-        guard meta.units == "rad" else { return Units.format(number, meta.displayUnits, units: meta.units) }
-        var units = meta.displayUnits ?? DisplayUnits(formula: Angles.degrees.formula, symbol: "°", displayFormat: "0.0")
-        units.isFormatChosen = true
-        return Angles.hasSides(meta, path: path) ? text([Angles.part(number, units)]) : Units.format(number, units, units: "rad")
-    }
-
     public static func valueParts(_ value: JSON, _ meta: Meta?, path: String, partUnits: [String: DisplayUnits] = [:]) -> [ValuePart] {
         if let number = value.number, number.isFinite, Angles.hasSides(meta, path: path) { return [Angles.part(number, meta?.displayUnits(at: path))] }
         return named(value, meta, path: path, partUnits) ?? [ValuePart(text: plain(value, meta, path: path))]
@@ -322,18 +339,16 @@ extension BoatData {
             guard let number = part.number, let unit = about?.units else {
                 return ValuePart(name: pathName(key), text: part.string ?? part.text)
             }
-            guard unit == "rad" else {
-                return ValuePart(name: pathName(key), text: Units.format(number, about?.displayUnits ?? partUnits[unit], units: unit))
-            }
-            // The server has no unit preference for a part, and nobody reads radians.
-            let units = about?.displayUnits.flatMap { _ in about?.displayUnits(at: "\(path).\(key)") } ?? Angles.degrees
-            if number.isFinite, Angles.hasSides(about, path: "\(path).\(key)") {
+            let place = "\(path).\(key)"
+            let units = (about?.displayUnits ?? partUnits[unit] ?? (unit == "rad" ? Angles.degrees : nil))?.withDefault(at: place)
+            if number.isFinite, Angles.hasSides(about, path: place) {
                 var read = Angles.part(number, units)
                 read.name = pathName(key)
                 return read
             }
-            let text = Units.format(number, units)
-            return ValuePart(name: pathName(key), text: text == "-0°" ? "0°" : text)
+            // The sign of a number that rounds to zero. A duration that starts with a zero, such as -0d 01:00:00, keeps its own.
+            let text = Units.format(number, units, units: unit).replacing(/^-(?=0(\.0+)?(?![\d.:]|d .*[1-9]))/, with: "")
+            return ValuePart(name: pathName(key), text: text)
         }
     }
 

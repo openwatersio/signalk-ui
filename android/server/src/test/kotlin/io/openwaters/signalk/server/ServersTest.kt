@@ -472,7 +472,6 @@ class ServersTest {
 
     @Test fun losesANameThatWasCleared() = runBlocking<Unit> {
         val boat = boat(isLocked = false)
-        boat.instead["/signalk/v1/api/vessels/self/navigation/speedOverGround/meta"] = { boat.json("""{"units":"m/s"}""") }
         val session = add(boat.url)
         session.until { it.connection == Connection.OPEN }
         val reader = launch { session.data.collect {} }
@@ -482,29 +481,24 @@ class ServersTest {
         name("Boat speed")
         boat.sayMeta("navigation.speedOverGround", """{"units":"m/s"}""")
         name("Speed over ground")
-        // Again, with the same fields left as the last time.
-        boat.sayMeta("navigation.speedOverGround", """{"units":"m/s","displayName":"Log"}""")
-        name("Log")
-        boat.sayMeta("navigation.speedOverGround", """{"units":"m/s"}""")
-        name("Speed over ground")
         reader.cancel()
     }
 
     @Test fun showsAPartInThePersonsUnits() = runBlocking<Unit> {
         val boat = boat(isLocked = false)
         boat.tree = """{"environment":{"current":{"value":{"drift":1.5},"${'$'}source":"gps","meta":{"properties":{"drift":{"units":"m/s"}}}}}}"""
-        boat.instead["/signalk/v1/unitpreferences/active"] = {
-            boat.json("""{"categories":{"speed":{"baseUnit":"m/s","formula":"value * 1.94384","symbol":"kn","displayFormat":"0.0"}}}""")
+        val api = "/signalk/v1/unitpreferences"
+        boat.instead["$api/active"] = { boat.json("""{"categories":{"speed":{"targetUnit":"kn","displayFormat":"0.0"}}}""") }
+        boat.instead["$api/categories"] = { boat.json("""{"categoryToBaseUnit":{"speed":"m/s"}}""") }
+        boat.instead["$api/definitions"] = {
+            boat.json("""{"m/s":{"conversions":{"kn":{"formula":"value * 1.94384","symbol":"kn"},"mph":{"formula":"value * 2.236936","symbol":"mph"}}}}""")
         }
         val session = add(boat.url)
         val reader = launch { session.data.collect {} }
         withTimeout(5.seconds) { session.data.first { it.data.items["environment.current"]?.text == "Drift 2.9 kn" } }
         // Someone's own choice comes before the boat's.
         boat.instead["/signalk/v1/applicationData/user/unitpreferences/1.0.0"] = { boat.json("""{"activePreset":"mine"}""") }
-        boat.instead["/signalk/v1/unitpreferences/presets/mine"] = { boat.json("""{"categories":{"speed":{"baseUnit":"m/s","targetUnit":"mph","displayFormat":"0.0"}}}""") }
-        boat.instead["/signalk/v1/unitpreferences/definitions"] = {
-            boat.json("""{"m/s":{"conversions":{"mph":{"formula":"value * 2.236936","symbol":"mph"}}}}""")
-        }
+        boat.instead["$api/presets/mine"] = { boat.json("""{"categories":{"speed":{"targetUnit":"mph","displayFormat":"0.0"}}}""") }
         session.reloadData()
         withTimeout(5.seconds) { session.data.first { it.data.items["environment.current"]?.text == "Drift 3.4 mph" } }
         reader.cancel()

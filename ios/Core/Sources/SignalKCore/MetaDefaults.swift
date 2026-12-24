@@ -2,18 +2,24 @@
 
 /// By path. A `*` stands for one part of a path.
 let metaDefaults: [String: Defaults] = [
+    "environment.outside.pressure": Defaults(lower: 94000, upper: 106000),
+    "environment.outside.temperature": Defaults(lower: 248.15, upper: 323.15),
     "environment.wind.angleApparent": Defaults(lower: -3.141592653589793, upper: 3.141592653589793),
     "environment.wind.angleTrueGround": Defaults(lower: -3.141592653589793, upper: 3.141592653589793),
     "environment.wind.angleTrueWater": Defaults(lower: -3.141592653589793, upper: 3.141592653589793),
     "environment.wind.speedApparent": Defaults(lower: 0, upper: 51.4444),
     "environment.wind.speedOverGround": Defaults(lower: 0, upper: 51.4444),
     "environment.wind.speedTrue": Defaults(lower: 0, upper: 51.4444),
-    "design.keel.angle": Defaults(lower: -3.141592653589793, upper: 3.141592653589793),
-    "navigation.attitude.roll": Defaults(lower: -3.141592653589793, upper: 3.141592653589793),
+    "design.keel.angle": Defaults(lower: -0.9599310885968813, upper: 0.9599310885968813),
+    "navigation.attitude.roll": Defaults(lower: -0.7853981633974483, upper: 0.7853981633974483),
+    "propulsion.*.boostPressure": Defaults(lower: 0, upper: 300000),
     "propulsion.*.coolantTemperature": Defaults(lower: 313.15, upper: 393.15),
-    "propulsion.*.drive.thrustAngle": Defaults(lower: -3.141592653589793, upper: 3.141592653589793),
+    "propulsion.*.drive.thrustAngle": Defaults(lower: -0.8726646259971648, upper: 0.8726646259971648),
     "propulsion.*.oilPressure": Defaults(lower: 0, upper: 1000000),
+    "propulsion.*.oilTemperature": Defaults(lower: 323.15, upper: 423.15),
     "propulsion.*.revolutions": Defaults(lower: 0, upper: 116.6667),
+    "propulsion.*.temperature": Defaults(lower: 313.15, upper: 393.15),
+    "propulsion.*.transmission.oilPressure": Defaults(lower: 0, upper: 3000000),
     "steering.autopilot.target.windAngleApparent": Defaults(lower: -3.141592653589793, upper: 3.141592653589793),
     "steering.autopilot.target.windAngleTrue": Defaults(lower: -3.141592653589793, upper: 3.141592653589793),
     "steering.rudderAngle": Defaults(lower: -0.6108652381980153, upper: 0.6108652381980153),
@@ -38,5 +44,9 @@ let metaDefaults: [String: Defaults] = [
     "performance.tackMagnetic": Defaults(targetUnit: "degree", displayFormat: "0"),
     "performance.tackTrue": Defaults(targetUnit: "degree", displayFormat: "0"),
     "steering.autopilot.target.headingMagnetic": Defaults(targetUnit: "degree", displayFormat: "0"),
-    "steering.autopilot.target.headingTrue": Defaults(targetUnit: "degree", displayFormat: "0")
+    "steering.autopilot.target.headingTrue": Defaults(targetUnit: "degree", displayFormat: "0"),
+    "environment.current.setMagnetic": Defaults(targetUnit: "degree", displayFormat: "0"),
+    "environment.current.setTrue": Defaults(targetUnit: "degree", displayFormat: "0"),
+    "navigation.attitude.pitch": Defaults(targetUnit: "degree", displayFormat: "0"),
+    "navigation.attitude.yaw": Defaults(targetUnit: "degree", displayFormat: "0")
 ]

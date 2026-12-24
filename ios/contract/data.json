@@ -811,7 +811,157 @@
       }
     },
     {
-      "name": "adds to the metadata it has",
+      "name": "adds what an add-on says to the metadata it has",
+      "tree": {
+        "uuid": "urn:mrn:signalk:uuid:x",
+        "name": "Wren",
+        "navigation": {
+          "speedOverGround": {
+            "meta": {
+              "units": "m/s",
+              "description": "Speed over ground"
+            },
+            "value": 2,
+            "$source": "gps.GP",
+            "timestamp": "2026-06-01T00:00:00Z",
+            "values": {
+              "gps.GP": {
+                "value": 2,
+                "timestamp": "2026-06-01T00:00:00Z"
+              },
+              "plotter.GP": {
+                "value": 2.1,
+                "timestamp": "2026-06-01T00:00:00Z"
+              }
+            }
+          },
+          "position": {
+            "value": {
+              "latitude": 52.5,
+              "longitude": -4.25
+            },
+            "$source": "gps.GP"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 3.4,
+              "$source": "sounder.II",
+              "meta": {
+                "units": "m"
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "now": 1000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "an-addon",
+                "meta": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": {
+                      "displayName": "Speed"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "navigation.speedOverGround": {
+          "meta": {
+            "units": "m/s",
+            "displayName": "Speed"
+          }
+        }
+      }
+    },
+    {
+      "name": "forgets what the server leaves out, since it sends all of a value’s metadata",
+      "tree": {
+        "uuid": "urn:mrn:signalk:uuid:x",
+        "name": "Wren",
+        "navigation": {
+          "speedOverGround": {
+            "meta": {
+              "units": "m/s",
+              "description": "Speed over ground"
+            },
+            "value": 2,
+            "$source": "gps.GP",
+            "timestamp": "2026-06-01T00:00:00Z",
+            "values": {
+              "gps.GP": {
+                "value": 2,
+                "timestamp": "2026-06-01T00:00:00Z"
+              },
+              "plotter.GP": {
+                "value": 2.1,
+                "timestamp": "2026-06-01T00:00:00Z"
+              }
+            }
+          },
+          "position": {
+            "value": {
+              "latitude": 52.5,
+              "longitude": -4.25
+            },
+            "$source": "gps.GP"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 3.4,
+              "$source": "sounder.II",
+              "meta": {
+                "units": "m"
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "now": 1000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "defaults",
+                "meta": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": {
+                      "units": "m/s",
+                      "displayName": "Speed"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "navigation.speedOverGround": {
+          "meta": {
+            "units": "m/s",
+            "displayName": "Speed",
+            "description": null
+          }
+        }
+      }
+    },
+    {
+      "name": "takes metadata without a source as all of it",
       "tree": {
         "uuid": "urn:mrn:signalk:uuid:x",
         "name": "Wren",
@@ -865,7 +1015,7 @@
                   {
                     "path": "navigation.speedOverGround",
                     "value": {
-                      "displayName": "Speed"
+                      "units": "m/s"
                     }
                   }
                 ]
@@ -878,7 +1028,302 @@
         "navigation.speedOverGround": {
           "meta": {
             "units": "m/s",
-            "displayName": "Speed"
+            "description": null
+          }
+        }
+      }
+    },
+    {
+      "name": "keeps the preset’s display units when the server leaves them out",
+      "tree": {
+        "uuid": "urn:mrn:signalk:uuid:x",
+        "name": "Wren",
+        "navigation": {
+          "speedOverGround": {
+            "meta": {
+              "units": "m/s",
+              "description": "Speed over ground"
+            },
+            "value": 2,
+            "$source": "gps.GP",
+            "timestamp": "2026-06-01T00:00:00Z",
+            "values": {
+              "gps.GP": {
+                "value": 2,
+                "timestamp": "2026-06-01T00:00:00Z"
+              },
+              "plotter.GP": {
+                "value": 2.1,
+                "timestamp": "2026-06-01T00:00:00Z"
+              }
+            }
+          },
+          "position": {
+            "value": {
+              "latitude": 52.5,
+              "longitude": -4.25
+            },
+            "$source": "gps.GP"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 3.4,
+              "$source": "sounder.II",
+              "meta": {
+                "units": "m"
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "now": 1000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "an-addon",
+                "meta": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": {
+                      "displayUnits": {
+                        "targetUnit": "kn",
+                        "formula": "value * 1.943844",
+                        "symbol": "kn"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "now": 1000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "defaults",
+                "meta": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": {
+                      "units": "m/s",
+                      "displayName": "Speed"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "navigation.speedOverGround": {
+          "meta": {
+            "displayUnits": {
+              "targetUnit": "kn",
+              "formula": "value * 1.943844",
+              "symbol": "kn"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "forgets the display units stored for a value when the server leaves them out",
+      "tree": {
+        "uuid": "urn:mrn:signalk:uuid:x",
+        "name": "Wren",
+        "navigation": {
+          "speedOverGround": {
+            "meta": {
+              "units": "m/s",
+              "description": "Speed over ground"
+            },
+            "value": 2,
+            "$source": "gps.GP",
+            "timestamp": "2026-06-01T00:00:00Z",
+            "values": {
+              "gps.GP": {
+                "value": 2,
+                "timestamp": "2026-06-01T00:00:00Z"
+              },
+              "plotter.GP": {
+                "value": 2.1,
+                "timestamp": "2026-06-01T00:00:00Z"
+              }
+            }
+          },
+          "position": {
+            "value": {
+              "latitude": 52.5,
+              "longitude": -4.25
+            },
+            "$source": "gps.GP"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 3.4,
+              "$source": "sounder.II",
+              "meta": {
+                "units": "m"
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "now": 1000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "an-addon",
+                "meta": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": {
+                      "displayUnits": {
+                        "targetUnit": "kn",
+                        "formula": "value * 1.943844",
+                        "symbol": "kn",
+                        "override": {
+                          "targetUnit": "kn"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "now": 1000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "defaults",
+                "meta": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": {
+                      "units": "m/s",
+                      "displayName": "Speed"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "navigation.speedOverGround": {
+          "meta": {
+            "displayUnits": null
+          }
+        }
+      }
+    },
+    {
+      "name": "forgets the display units of another stored unit",
+      "tree": {
+        "uuid": "urn:mrn:signalk:uuid:x",
+        "name": "Wren",
+        "navigation": {
+          "speedOverGround": {
+            "meta": {
+              "units": "m/s",
+              "description": "Speed over ground"
+            },
+            "value": 2,
+            "$source": "gps.GP",
+            "timestamp": "2026-06-01T00:00:00Z",
+            "values": {
+              "gps.GP": {
+                "value": 2,
+                "timestamp": "2026-06-01T00:00:00Z"
+              },
+              "plotter.GP": {
+                "value": 2.1,
+                "timestamp": "2026-06-01T00:00:00Z"
+              }
+            }
+          },
+          "position": {
+            "value": {
+              "latitude": 52.5,
+              "longitude": -4.25
+            },
+            "$source": "gps.GP"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 3.4,
+              "$source": "sounder.II",
+              "meta": {
+                "units": "m"
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "now": 1000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "an-addon",
+                "meta": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": {
+                      "displayUnits": {
+                        "targetUnit": "kn",
+                        "formula": "value * 1.943844",
+                        "symbol": "kn"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "now": 1000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "defaults",
+                "meta": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": {
+                      "units": "km/h"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "navigation.speedOverGround": {
+          "meta": {
+            "units": "km/h",
+            "displayUnits": null
           }
         }
       }
@@ -1381,6 +1826,44 @@
         "longitude": 181
       },
       "expected": "Latitude 10, Longitude 181"
+    },
+    {
+      "name": "the stored unit of a part",
+      "value": {
+        "drift": 1.5433,
+        "setTrue": 1.0472
+      },
+      "meta": {
+        "properties": {
+          "drift": {
+            "units": "m/s"
+          },
+          "setTrue": {
+            "units": "rad"
+          }
+        }
+      },
+      "expected": "Drift 1.5433 m/s, Set true 60°"
+    },
+    {
+      "name": "a part’s own display units",
+      "value": {
+        "drift": 1.5433
+      },
+      "meta": {
+        "properties": {
+          "drift": {
+            "units": "m/s",
+            "displayUnits": {
+              "targetUnit": "kn",
+              "formula": "value * 1.943844",
+              "symbol": "kn",
+              "displayFormat": "0.0"
+            }
+          }
+        }
+      },
+      "expected": "Drift 3.0 kn"
     }
   ],
   "matches": [
@@ -1623,6 +2106,156 @@
         }
       },
       "expected": true
+    },
+    {
+      "query": "FWD1",
+      "path": "navigation.speedOverGround",
+      "tree": {
+        "uuid": "urn:mrn:signalk:uuid:x",
+        "name": "Wren",
+        "navigation": {
+          "speedOverGround": {
+            "meta": {
+              "units": "m/s",
+              "description": "Speed over ground",
+              "shortName": "FWD1",
+              "longName": "Forward fresh water"
+            },
+            "value": 2,
+            "$source": "gps.GP",
+            "timestamp": "2026-06-01T00:00:00Z",
+            "values": {
+              "gps.GP": {
+                "value": 2,
+                "timestamp": "2026-06-01T00:00:00Z"
+              },
+              "plotter.GP": {
+                "value": 2.1,
+                "timestamp": "2026-06-01T00:00:00Z"
+              }
+            }
+          },
+          "position": {
+            "value": {
+              "latitude": 52.5,
+              "longitude": -4.25
+            },
+            "$source": "gps.GP"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 3.4,
+              "$source": "sounder.II",
+              "meta": {
+                "units": "m"
+              }
+            }
+          }
+        }
+      },
+      "expected": true
+    },
+    {
+      "query": "forward fresh",
+      "path": "navigation.speedOverGround",
+      "tree": {
+        "uuid": "urn:mrn:signalk:uuid:x",
+        "name": "Wren",
+        "navigation": {
+          "speedOverGround": {
+            "meta": {
+              "units": "m/s",
+              "description": "Speed over ground",
+              "shortName": "FWD1",
+              "longName": "Forward fresh water"
+            },
+            "value": 2,
+            "$source": "gps.GP",
+            "timestamp": "2026-06-01T00:00:00Z",
+            "values": {
+              "gps.GP": {
+                "value": 2,
+                "timestamp": "2026-06-01T00:00:00Z"
+              },
+              "plotter.GP": {
+                "value": 2.1,
+                "timestamp": "2026-06-01T00:00:00Z"
+              }
+            }
+          },
+          "position": {
+            "value": {
+              "latitude": 52.5,
+              "longitude": -4.25
+            },
+            "$source": "gps.GP"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 3.4,
+              "$source": "sounder.II",
+              "meta": {
+                "units": "m"
+              }
+            }
+          }
+        }
+      },
+      "expected": true
+    },
+    {
+      "query": "aft",
+      "path": "navigation.speedOverGround",
+      "tree": {
+        "uuid": "urn:mrn:signalk:uuid:x",
+        "name": "Wren",
+        "navigation": {
+          "speedOverGround": {
+            "meta": {
+              "units": "m/s",
+              "description": "Speed over ground",
+              "shortName": "FWD1",
+              "longName": "Forward fresh water"
+            },
+            "value": 2,
+            "$source": "gps.GP",
+            "timestamp": "2026-06-01T00:00:00Z",
+            "values": {
+              "gps.GP": {
+                "value": 2,
+                "timestamp": "2026-06-01T00:00:00Z"
+              },
+              "plotter.GP": {
+                "value": 2.1,
+                "timestamp": "2026-06-01T00:00:00Z"
+              }
+            }
+          },
+          "position": {
+            "value": {
+              "latitude": 52.5,
+              "longitude": -4.25
+            },
+            "$source": "gps.GP"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 3.4,
+              "$source": "sounder.II",
+              "meta": {
+                "units": "m"
+              }
+            }
+          }
+        }
+      },
+      "expected": false
     }
   ],
   "ago": [

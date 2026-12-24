@@ -16,14 +16,17 @@ struct Defaults: Sendable {
     }
 }
 
-extension Meta {
-    /// How to show the value at a path. A default number of decimals is for one unit, and only for a value whose decimals
-    /// nobody chose.
-    func displayUnits(at path: String) -> DisplayUnits? {
-        guard var units = displayUnits else { return nil }
-        if !units.isFormatChosen, let known = Defaults.at(path), let format = known.displayFormat, known.targetUnit == units.targetUnit {
-            units.displayFormat = format
-        }
+extension DisplayUnits {
+    /// With the default number of decimals for a value whose decimals nobody chose. A default is for one unit.
+    func withDefault(at path: String) -> DisplayUnits {
+        guard !isFormatChosen, let known = Defaults.at(path), let format = known.displayFormat, known.targetUnit == targetUnit else { return self }
+        var units = self
+        units.displayFormat = format
         return units
     }
+}
+
+extension Meta {
+    /// How to show the value at a path.
+    func displayUnits(at path: String) -> DisplayUnits? { displayUnits?.withDefault(at: path) }
 }

@@ -342,11 +342,10 @@ public final class Session: Identifiable {
             learn()
             if !isCatchingUp { showNotifications() }
         }
-        let unclear = feed.keepMeta(delta)
+        feed.keepMeta(delta)
         for update in delta.updates {
-            for (path, fields) in update.meta { if let known = about[path] { about[path] = Meta(known.fields.merging(fields)) } }
+            for (path, fields) in update.meta { if let known = about[path] { about[path] = Meta(fields, from: update.source, after: known) } }
         }
-        for path in unclear { Task { await readMeta(path) } }
         // Changing the unit preferences sends every value's units at once.
         if delta.updates.contains(where: { $0.meta.count > 1 }) { readPartUnits() }
         if isFollowing, feed.apply(delta, now: Date.now.timeIntervalSince1970 * 1000) { redrawSoon() }
@@ -366,7 +365,7 @@ public final class Session: Identifiable {
             asked[one.id] = passedAt
             if about[one.subject] == nil { learning.insert(one.subject) }
             Task {
-                await readMeta(one.subject, isNotified: true)
+                await readMeta(one.subject)
                 learning.remove(one.subject)
             }
             Task {
@@ -376,7 +375,7 @@ public final class Session: Identifiable {
         }
     }
 
-    private func readMeta(_ path: String, isNotified: Bool = false) async {
+    private func readMeta(_ path: String) async {
         guard let link else { return }
         let address = path.split(separator: ".").map(String.init).map { $0.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? $0 }.joined(separator: "/")
         var fields: JSON.Object
@@ -388,7 +387,7 @@ public final class Session: Identifiable {
             fields = all
             // Something newer may have come while it was on its way.
         } while feed.metaChanges(at: path) != changes
-        if isNotified || about[path] != nil { about[path] = Meta(fields) }
+        about[path] = Meta(fields)
         feed.setMeta(Meta(fields), at: path)
         redrawSoon()
     }
@@ -399,14 +398,16 @@ public final class Session: Identifiable {
         readingPartUnits?.cancel()
         readingPartUnits = Task {
             let base = "/signalk/v1/unitpreferences"
-            var units: [String: DisplayUnits]?
-            if let name = try? await link.json("/signalk/v1/applicationData/user/unitpreferences/1.0.0")["activePreset"]?.string,
-                let own = try? await link.json("\(base)/presets/\(name.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? name)") {
-                units = BoatData.partUnits(from: own, definitions: try? await link.json("\(base)/definitions"))
-            } else if let boat = try? await link.json("\(base)/active") {
-                units = BoatData.partUnits(from: boat)
+            var preset: JSON?
+            if let name = try? await link.json("/signalk/v1/applicationData/user/unitpreferences/1.0.0")["activePreset"]?.string {
+                preset = try? await link.json("\(base)/presets/\(name.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? name)")
             }
-            guard let units, self.link === link, !Task.isCancelled else { return }
+            if preset == nil { preset = try? await link.json("\(base)/active") }
+            guard let preset else { return }
+            let units = BoatData.partUnits(
+                preset: preset, categories: try? await link.json("\(base)/categories"), definitions: try? await link.json("\(base)/definitions"),
+                primary: try? await link.json("\(base)/primary-categories"))
+            guard self.link === link, !Task.isCancelled else { return }
             feed.prefer(units)
             redrawSoon()
         }

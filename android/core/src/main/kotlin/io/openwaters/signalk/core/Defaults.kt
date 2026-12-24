@@ -19,9 +19,10 @@ internal class Defaults(
 }
 
 /** How to show the value at a path. A default number of decimals is for one unit, and only for a value whose decimals nobody chose. */
-internal fun Meta.displayUnitsAt(path: String): DisplayUnits? {
-    val units = displayUnits ?: return null
+internal fun DisplayUnits.withDefaultAt(path: String): DisplayUnits {
     val known = Defaults.at(path)
-    return if (units.isFormatChosen || known?.displayFormat == null || known.targetUnit != units.targetUnit) units
-    else units.copy(displayFormat = known.displayFormat)
+    return if (isFormatChosen || known?.displayFormat == null || known.targetUnit != targetUnit) this
+    else copy(displayFormat = known.displayFormat)
 }
+
+internal fun Meta.displayUnitsAt(path: String) = displayUnits?.withDefaultAt(path)

@@ -165,7 +165,7 @@ Softer sound doesn't fix a notification that shouldn't have fired.
 
 - The web UI makes no sound, so it has no volume, switch, test or Quiet this device.
 - A limit's page shows whether Sound is on, and doesn't say that a level nobody has set makes none.
-- The iPhone and Android apps don't follow the ladder, so a warning doesn't get louder there.
+- An iPhone switched to silent stays silent, until Apple allows critical alerts.
 
 ## On screen
 
@@ -188,7 +188,9 @@ An app does so only when the sentence is certainly the server's, which takes all
 
 Anything a person or an add-on wrote stays as it is.
 
-**Not built yet:** a message that starts with the value's path has its name there instead, whoever wrote it, and the rest is shown as it came.
+The iPhone and Android apps do this, and [limits.json](../../test/contract/limits.json) has the cases for every app.
+
+**Not built yet:** the web UI shows the server's sentence as it came. In every app a message that starts with the value's path has its name there instead, whoever wrote it.
 
 ### Toasts
 

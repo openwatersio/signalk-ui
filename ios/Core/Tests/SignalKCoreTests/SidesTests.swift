@@ -34,49 +34,47 @@ import Testing
 }
 
 @Suite struct PartsTests {
-    /// Meters are for depth, distance and length, and nothing says which a part is.
-    @Test func partsAreInUnitsThatHaveOneKind() throws {
-        let preferences = try JSON.parse(Data("""
-            {"categories": {"speed": {"baseUnit": "m/s", "formula": "value * 1.94384", "symbol": "kn", "displayFormat": "0.0"},
-            "depth": {"baseUnit": "m", "formula": "value * 3.28084", "symbol": "ft"}, "distance": {"baseUnit": "m", "symbol": "nmi"}}}
-            """.utf8))
-        let tree = try JSON.parse(Data("""
-            {"environment": {"current": {"value": {"drift": 1.5, "depth": 4, "note": 7},
-            "meta": {"properties": {"drift": {"units": "m/s"}, "depth": {"units": "m"}}}}}}
-            """.utf8))
-        var feed = Feed()
-        feed.load(tree: tree)
-        #expect(feed.data.items["environment.current"]?.text == "Drift 1.5 m/s, Depth 4 m, Note 7")
-        feed.prefer(BoatData.partUnits(from: preferences))
-        #expect(feed.data.items["environment.current"]?.text == "Drift 2.9 kn, Depth 4 m, Note 7")
+    private func json(_ text: String) throws -> JSON { try JSON.parse(Data(text.utf8)) }
+
+    private func units(primary: String? = nil) throws -> [String: DisplayUnits] {
+        try BoatData.partUnits(
+            preset: json("""
+                {"categories": {"speed": {"targetUnit": "kn", "displayFormat": "0.0"}, "distance": {"targetUnit": "nmi", "displayFormat": "0.00"},
+                "depth": {"targetUnit": "ft", "displayFormat": "0"}, "angle": {"targetUnit": "degree", "displayFormat": "0.0"},
+                "level": {"targetUnit": "gone"}}}
+                """),
+            categories: json(#"{"categoryToBaseUnit": {"speed": "m/s", "distance": "m", "depth": "m", "angle": "rad", "level": "lx"}}"#),
+            definitions: json("""
+                {"m/s": {"conversions": {"kn": {"formula": "value * 1.943844", "symbol": "kn"}}},
+                "m": {"conversions": {"nmi": {"formula": "value / 1852", "symbol": "nmi"}, "ft": {"formula": "value * 3.28084", "symbol": "ft"}}},
+                "rad": {"conversions": {"degree": {"formula": "value * 57.29578", "symbol": "°"}}}}
+                """),
+            primary: primary.map(json))
     }
 
-    @Test func asksAgainOnceWhenAnUpdateLeavesSomethingOut() throws {
-        var feed = Feed()
-        func hear(_ fields: String) throws -> [String] {
-            feed.keepMeta(Delta(try JSON.parse(Data(#"{"updates": [{"meta": [{"path": "a.b", "value": \#(fields)}]}]}"#.utf8))))
+    @Test func aPartIsInTheUnitSomeonePrefersForItsKind() throws {
+        func text(_ value: String, _ properties: String, at path: String, _ units: [String: DisplayUnits]) throws -> String {
+            BoatData.text(BoatData.valueParts(try json(value), Meta(["properties": try json(properties)]), path: path, partUnits: units))
         }
-        #expect(try hear(#"{"units": "m", "displayName": "Keel"}"#) == [])
-        #expect(try hear(#"{"units": "m"}"#) == ["a.b"])
-        // A source that sends part of it with every value would otherwise be asked about each time.
-        #expect(try hear(#"{"units": "m"}"#) == [])
-        feed.setMeta(Meta(["units": "m"]), at: "a.b")
-        #expect(try hear(#"{"units": "m", "displayName": "Dock"}"#) == [])
-        #expect(try hear(#"{"units": "m"}"#) == ["a.b"])
+        let units = try units()
+        #expect(try text(#"{"drift": 1.5433}"#, #"{"drift": {"units": "m/s"}}"#, at: "environment.current", units) == "Drift 3.0 kn")
+        #expect(try text(#"{"drift": -0.001}"#, #"{"drift": {"units": "m/s"}}"#, at: "environment.current", units) == "Drift 0.0 kn")
+        #expect(try text(#"{"setTrue": 1.0472}"#, #"{"setTrue": {"units": "rad"}}"#, at: "environment.current", units) == "Set true 60°")
+        #expect(try text(#"{"roll": -0.2094}"#, #"{"roll": {"units": "rad"}}"#, at: "navigation.attitude", units) == "Roll 12° port")
+        #expect(try text(#"{"level": 1.5}"#, #"{"level": {"units": "lx"}}"#, at: "a.b", units) == "Level 1.5 lx")
+        #expect(try text(#"{"range": 3704}"#, #"{"range": {"units": "m"}}"#, at: "a.b", units) == "Range 2.00 nmi")
+        let depths = try self.units(primary: #"{"effectivePrimary": {"m": "depth"}}"#)
+        #expect(try text(#"{"range": 10}"#, #"{"range": {"units": "m"}}"#, at: "a.b", depths) == "Range 33 ft")
+        let stored = #"{"roll": {"units": "rad", "displayUnits": {"formula": "value", "symbol": "rad", "displayFormat": "0.00"}}}"#
+        #expect(try text(#"{"roll": 0.5}"#, stored, at: "navigation.attitude", units) == "Roll 0.50 rad starboard")
     }
 
-    @Test func aPartKeepsTheUnitsStoredForIt() throws {
-        let tree = try JSON.parse(Data("""
-            {"navigation": {"attitude": {"value": {"roll": 0.5}, "meta": {"properties": {"roll": {"units": "rad",
-            "displayUnits": {"formula": "value", "symbol": "rad", "displayFormat": "0.00"}}}}}}}
-            """.utf8))
-        #expect(BoatData(tree: tree).items["navigation.attitude"]?.text == "Roll 0.50 rad starboard")
-    }
-
-    @Test func someonesOwnUnitsComeFromTheDefinitions() throws {
-        let own = try JSON.parse(Data(#"{"categories": {"speed": {"baseUnit": "m/s", "targetUnit": "mph", "displayFormat": "0.0"}}}"#.utf8))
-        let definitions = try JSON.parse(Data(#"{"m/s": {"conversions": {"mph": {"formula": "value * 2.236936", "symbol": "mph"}}}}"#.utf8))
-        let units = BoatData.partUnits(from: own, definitions: definitions)
-        #expect(Units.format(1.5, units["m/s"], units: "m/s") == "3.4 mph")
+    @Test func aDurationUnderADayKeepsItsSign() throws {
+        func text(_ seconds: String) throws -> String {
+            let properties = try json(#"{"left": {"units": "s", "displayUnits": {"formula": "formatDurationDHMS(value)"}}}"#)
+            return BoatData.text(try json(#"{"left": \#(seconds)}"#), Meta(["properties": properties]), path: "a.b")
+        }
+        #expect(try text("-3600") == "Left -0d 01:00:00")
+        #expect(try text("-0.4") == "Left 0d 00:00:00")
     }
 }
