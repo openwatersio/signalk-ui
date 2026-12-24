@@ -320,7 +320,7 @@ test('shows the side of an angle from the bow, on Home and in Data', async ({ pa
     meta: {
       units: 'rad',
       description,
-      displayUnits: { formula: 'value * 57.2958', symbol: '°', displayFormat: '0.0' },
+      displayUnits: { formula: 'value * 57.2958', symbol: '°', displayFormat: '0.0', override: {} },
       ...more
     }
   })

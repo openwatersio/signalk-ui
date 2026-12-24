@@ -1,4 +1,5 @@
 import type { Meta, Zone } from './model'
+import { decimalsOf, type DisplayUnits } from './units'
 
 /** Alarm levels from least to most urgent, as Signal K names them. */
 export const LEVELS = ['nominal', 'alert', 'warn', 'alarm', 'emergency'] as const
@@ -62,13 +63,11 @@ export interface Preference {
   category?: string
   targetUnit?: string
   displayFormat?: string
+  /** A conversion stored for this value alone, which is lost unless it is saved again with the rest. */
+  custom?: DisplayUnits
 }
 
-const decimalsOf = (format?: string) => {
-  if (!format) return ''
-  const dot = format.indexOf('.')
-  return String(dot === -1 ? 0 : format.length - dot - 1)
-}
+const placesOf = (format?: string) => String(decimalsOf(format) ?? '')
 
 const formatOf = (decimals: string) => (decimals === '0' ? '0' : `0.${'0'.repeat(Number(decimals))}`)
 
@@ -103,16 +102,20 @@ export function startingMethods(level: Level, meta: Meta = {}): MetaForm['method
 export function toForm(meta: Meta = {}, conversion = NO_CONVERSION, preference: Preference = {}): MetaForm {
   const scale = meta.displayScale
   const timeout = meta.timeout
-  const shownIn = meta.displayUnits?.targetUnit
-  const decimals = decimalsOf(meta.displayUnits?.displayFormat)
+  const { override, targetUnit, displayFormat } = meta.displayUnits ?? {}
+  // A server that can't say what is stored for the value leaves only a difference from the preference to go by.
+  const isUnitStored = override ? !!override.targetUnit : targetUnit !== preference.targetUnit
+  const isFormatStored = override
+    ? !!override.displayFormat
+    : placesOf(displayFormat) !== placesOf(preference.displayFormat)
   return {
     displayName: meta.displayName ?? '',
     shortName: meta.shortName ?? '',
     longName: meta.longName ?? '',
     description: meta.description ?? '',
     units: meta.units ?? '',
-    shownIn: shownIn && shownIn !== preference.targetUnit ? shownIn : '',
-    decimals: decimals !== decimalsOf(preference.displayFormat) ? decimals : '',
+    shownIn: (isUnitStored && targetUnit) || '',
+    decimals: isFormatStored ? placesOf(displayFormat) : '',
     zones: (meta.zones ?? []).map((zone) => ({
       lower: shown(zone.lower, conversion),
       upper: shown(zone.upper, conversion),
@@ -150,6 +153,13 @@ export function problemWith(form: MetaForm): string | undefined {
   return undefined
 }
 
+const conversionOf = ({ targetUnit, formula, inverseFormula, symbol }: DisplayUnits) => ({
+  targetUnit,
+  formula,
+  inverseFormula,
+  symbol
+})
+
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const text = (value: string) => value.trim() || undefined
 
@@ -176,8 +186,9 @@ export function changesBetween(
       !after.shownIn && !after.decimals
         ? undefined
         : {
+            ...(preference.custom && before.shownIn === after.shownIn && conversionOf(preference.custom)),
             category: preference.category,
-            targetUnit: after.shownIn || preference.targetUnit,
+            ...(after.shownIn && { targetUnit: after.shownIn }),
             ...(after.decimals && { displayFormat: formatOf(after.decimals) })
           }
   }

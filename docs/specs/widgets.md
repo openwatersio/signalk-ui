@@ -187,6 +187,8 @@ A node is `{ "is": "<primitive>", … }`. The vocabulary is closed, and each ren
 
 A gauge draws an angle at its own size: a rudder that turns 35° either way is an arc of 70°, and a wind angle is a full circle. The slot's saved choice can have a `zero` of `top` or `bottom`. Without one it is where the `displayScale` says, which by default is the bottom for a rudder, since that is at the stern, and the top for anything else. Starboard is on the right either way. An angle past the end of its range stays at the end on its own side.
 
+A course, heading or bearing is shown in whole degrees by default. The default is in [metadata.json](../../src/data/metadata.json), by path. Decimals set on the widget come first, then those stored for the value, then a unit preference other than the one decimal Signal K's own presets give every angle. An angle with sides follows the same order.
+
 #### By size
 
 A body can be a list of alternatives, each for some sizes. The first that matches is drawn.

@@ -130,7 +130,7 @@ Every page in the stock UI.
 | Security > Settings | **Settings > Security**, with single sign-on under "Advanced" |
 | Security > Users | **Settings > Users** |
 | Security > Devices | **Settings > Devices**, with clear names instead of IDs |
-| Security > Access Requests | **Notifications**, where an admin chooses the permission and when it expires, and approves or denies. They have no page of their own |
+| Security > Access Requests | **Notifications**, where an admin chooses the permission and, for a device, when it expires, and approves or denies. They have no page of their own |
 | Documentation | A **Help** link in the same menu as the current user. Pages also link to the part of the docs that explains them |
 | Path Reference | **Settings > Developer tools**. Might be built into Data at some point later, low priority |
 | OpenApi, AsyncApi | **Settings > Developer tools** |

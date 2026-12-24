@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import contract from '../../test/contract/units.json'
-import { convert, formatDuration, formatNumber, numberParts } from './units'
+import { convert, formatDuration, formatNumber, numberParts, type DisplayUnits } from './units'
 
 describe('convert', () => {
   it.each(contract.convert)('$name', ({ value, formula, expected, within = 0 }) => {
@@ -28,6 +28,13 @@ describe('numberParts', () => {
   it('gives the number and its unit apart', () => {
     expect(numberParts(3.2, knots, 'm/s')).toEqual({ text: '6.2', unit: 'kn' })
     expect(numberParts(3.123456789, undefined, 'm/s')).toEqual({ text: '3.12346', unit: 'm/s' })
+  })
+
+  it('reads a number whose format makes no sense', () => {
+    const read = (displayFormat: unknown) =>
+      formatNumber(2, { formula: 'value', symbol: 'm', displayFormat } as DisplayUnits)
+    expect(read(1)).toBe('2.00 m')
+    expect(read(`0.${'0'.repeat(101)}`)).toMatch(/^2\.0{100} m$/)
   })
 
   it('uses the decimals asked for over the preference’s', () => {

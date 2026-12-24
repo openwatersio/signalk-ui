@@ -582,7 +582,8 @@ function ItemDetail({
     a === item.$source ? -1 : b === item.$source ? 1 : a.localeCompare(b)
   )
   const zones = item.meta?.zones ?? []
-  // An angle's limits keep their sign here, since that is how they are typed.
+  // An angle's limits keep their sign here, since that is how they are typed, and a default that rounds would misstate
+  // when the alarm sounds.
   const limit = (value: number) => formatNumber(value, item.meta?.displayUnits, item.meta?.units)
   const others = all ? Object.keys(all.values).length - 1 : 0
   return (

@@ -22,5 +22,40 @@
   },
   "steering.rudderAngleTarget": {
     "displayScale": { "lower": -0.6108652381980153, "upper": 0.6108652381980153, "zero": "bottom" }
-  }
+  },
+  "navigation.course.calcValues.bearingMagnetic": { "displayUnits": { "targetUnit": "degree", "displayFormat": "0" } },
+  "navigation.course.calcValues.bearingTrackMagnetic": {
+    "displayUnits": { "targetUnit": "degree", "displayFormat": "0" }
+  },
+  "navigation.course.calcValues.bearingTrackTrue": { "displayUnits": { "targetUnit": "degree", "displayFormat": "0" } },
+  "navigation.course.calcValues.bearingTrue": { "displayUnits": { "targetUnit": "degree", "displayFormat": "0" } },
+  "navigation.courseGreatCircle.bearingTrackMagnetic": {
+    "displayUnits": { "targetUnit": "degree", "displayFormat": "0" }
+  },
+  "navigation.courseGreatCircle.bearingTrackTrue": { "displayUnits": { "targetUnit": "degree", "displayFormat": "0" } },
+  "navigation.courseOverGroundMagnetic": { "displayUnits": { "targetUnit": "degree", "displayFormat": "0" } },
+  "navigation.courseOverGroundTrue": { "displayUnits": { "targetUnit": "degree", "displayFormat": "0" } },
+  "navigation.courseRhumbline.bearingTrackMagnetic": {
+    "displayUnits": { "targetUnit": "degree", "displayFormat": "0" }
+  },
+  "navigation.courseRhumbline.bearingTrackTrue": { "displayUnits": { "targetUnit": "degree", "displayFormat": "0" } },
+  "navigation.headingCompass": { "displayUnits": { "targetUnit": "degree", "displayFormat": "0" } },
+  "navigation.headingMagnetic": { "displayUnits": { "targetUnit": "degree", "displayFormat": "0" } },
+  "navigation.headingTrue": { "displayUnits": { "targetUnit": "degree", "displayFormat": "0" } },
+  "navigation.courseGreatCircle.nextPoint.bearingMagnetic": {
+    "displayUnits": { "targetUnit": "degree", "displayFormat": "0" }
+  },
+  "navigation.courseGreatCircle.nextPoint.bearingTrue": {
+    "displayUnits": { "targetUnit": "degree", "displayFormat": "0" }
+  },
+  "navigation.courseRhumbline.nextPoint.bearingMagnetic": {
+    "displayUnits": { "targetUnit": "degree", "displayFormat": "0" }
+  },
+  "navigation.courseRhumbline.nextPoint.bearingTrue": {
+    "displayUnits": { "targetUnit": "degree", "displayFormat": "0" }
+  },
+  "performance.tackMagnetic": { "displayUnits": { "targetUnit": "degree", "displayFormat": "0" } },
+  "performance.tackTrue": { "displayUnits": { "targetUnit": "degree", "displayFormat": "0" } },
+  "steering.autopilot.target.headingMagnetic": { "displayUnits": { "targetUnit": "degree", "displayFormat": "0" } },
+  "steering.autopilot.target.headingTrue": { "displayUnits": { "targetUnit": "degree", "displayFormat": "0" } }
 }

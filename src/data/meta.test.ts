@@ -53,6 +53,41 @@ describe('value settings', () => {
     })
   })
 
+  it('keeps the unit and the decimals stored for a value apart, even when they match the preference', () => {
+    const read = (override: object) =>
+      toForm({ displayUnits: { targetUnit: 'm', displayFormat: '0.0', override } }, undefined, preference)
+    const save = (before: ReturnType<typeof read>, more: object) =>
+      changesBetween(before, { ...before, ...more }, undefined, preference).displayUnits
+    expect(read({})).toMatchObject({ shownIn: '', decimals: '' })
+    expect(read({ displayFormat: '0.0' })).toMatchObject({ shownIn: '', decimals: '1' })
+    expect(save(read({}), { decimals: '1' })).toEqual({ category: 'depth', displayFormat: '0.0' })
+    const both = read({ targetUnit: 'm', displayFormat: '0.0' })
+    expect(both).toMatchObject({ shownIn: 'm', decimals: '1' })
+    expect(save(both, { decimals: '' })).toEqual({ category: 'depth', targetUnit: 'm' })
+  })
+
+  it('keeps a conversion stored for the value when only its decimals change', () => {
+    const custom = {
+      category: 'custom',
+      targetUnit: 'fm-x',
+      formula: 'value / 1.8288',
+      inverseFormula: 'value * 1.8288',
+      symbol: 'fm'
+    }
+    const displayUnits = { ...custom, displayFormat: '0.0', override: { targetUnit: 'fm-x', displayFormat: '0.0' } }
+    const own = { category: 'custom', custom: displayUnits }
+    const before = toForm({ displayUnits }, undefined, own)
+    expect(changesBetween(before, { ...before, decimals: '2' }, undefined, own).displayUnits).toEqual({
+      ...custom,
+      displayFormat: '0.00'
+    })
+  })
+
+  it('opens for a value whose format makes no sense', () => {
+    const displayUnits = { targetUnit: 'm', displayFormat: 1 } as unknown as Meta['displayUnits']
+    expect(toForm({ displayUnits }).decimals).toBe('')
+  })
+
   it('sets how each level alerts', () => {
     const before = toForm({ alarmMethod: ['sound'] })
     expect(before.methods.alarm).toEqual({ sound: true, visual: false })

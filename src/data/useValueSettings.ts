@@ -54,14 +54,14 @@ export function useSaveMeta(path: string) {
           throw error
         }
       }
-      return request<Meta>(metaUrl(path))
+      return request<Meta>(`${metaUrl(path)}?displayUnitsOverride=true`)
     },
     onSuccess: (meta) => connection.feed(SELF).setMeta(path, meta),
     // Some of it may have been saved, and the next try has to start from there.
     onError: async () => {
       // The failure isn't said until this is done, so it can't take long.
       const signal = AbortSignal.timeout(5000)
-      const meta = await request<Meta>(metaUrl(path), { signal }).catch(() => undefined)
+      const meta = await request<Meta>(`${metaUrl(path)}?displayUnitsOverride=true`, { signal }).catch(() => undefined)
       if (meta) connection.feed(SELF).setMeta(path, meta)
     }
   })
@@ -89,7 +89,12 @@ export function useUnits(item: Item) {
     fallback?.category ??
     Object.entries(categories?.categoryToBaseUnit ?? {}).find(([, base]) => base === units)?.[0]
   const chosen = category ? active.categories[category] : undefined
-  const preference: Preference = { category, targetUnit: chosen?.targetUnit, displayFormat: chosen?.displayFormat }
+  const preference: Preference = {
+    category,
+    targetUnit: chosen?.targetUnit,
+    displayFormat: chosen?.displayFormat,
+    custom: shown?.category === 'custom' ? shown : undefined
+  }
   const { formula, inverseFormula } = shown ?? {}
   const conversion: Conversion =
     formula && inverseFormula

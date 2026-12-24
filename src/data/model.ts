@@ -349,8 +349,9 @@ export const formatValue = (value: unknown, meta: Meta | undefined, path: string
 
 /** A value for showing, in as many parts as it has. */
 export function valueParts(value: unknown, meta: Meta | undefined, path: string): ValuePart[] {
-  if (typeof value === 'number' && hasSides(withDefaults(path, meta))) {
-    const { text, unit, side } = angleParts(value, meta?.displayUnits)
+  const known = withDefaults(path, meta)
+  if (typeof value === 'number' && hasSides(known)) {
+    const { text, unit, side } = angleParts(value, known?.displayUnits)
     return [{ text: withUnit(text, unit), side: side ?? null }]
   }
   if (isObject(value) && !isPosition(value) && typeof value.message !== 'string') {
@@ -364,7 +365,7 @@ export function valueParts(value: unknown, meta: Meta | undefined, path: string)
         return { ...read!, name: pathName(key), text: read!.text === '-0°' ? '0°' : read!.text }
       })
   }
-  return [{ text: plainText(value, meta) }]
+  return [{ text: plainText(value, known) }]
 }
 
 const isPosition = (value: Record<string, unknown>): value is { latitude: number; longitude: number } =>

@@ -160,12 +160,12 @@ export const queries = {
     structuralSharing: false,
     // The server compares the ID as it arrives, so its colons can't be escaped.
     read: () =>
-      request<Record<string, unknown>>(`/signalk/v1/api/${encodeURI(context.replaceAll('.', '/'))}`).catch(
-        (error: unknown): Record<string, unknown> => {
-          if (context !== SELF && error instanceof ServerError && error.status === 404) return {}
-          throw error
-        }
-      )
+      request<Record<string, unknown>>(
+        `/signalk/v1/api/${encodeURI(context.replaceAll('.', '/'))}?displayUnitsOverride=true`
+      ).catch((error: unknown): Record<string, unknown> => {
+        if (context !== SELF && error instanceof ServerError && error.status === 404) return {}
+        throw error
+      })
   }),
   /** For each unit Signal K stores in, the units it can be shown in, with how to convert both ways. */
   unitDefinitions: queryOptions({

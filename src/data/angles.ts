@@ -1,5 +1,5 @@
 import type { Meta } from './model'
-import { convert, numberParts, type DisplayUnits } from './units'
+import { convert, isFormatChosen, numberParts, type DisplayUnits } from './units'
 
 /* Angles measured from the bow or the centerline, which people read as a size and a side. Negative is to port. */
 
@@ -47,8 +47,8 @@ export function placeIn(angle: number, { lower, upper }: Range, isSided: boolean
 export const DEGREES: DisplayUnits = { formula: 'value * 180 / 3.141592653589793', symbol: '°', displayFormat: '0' }
 
 /**
- * An angle as its size and its side. Dead ahead and dead astern have no side. One decimal is what Signal K uses for all
- * angles, bearings too, and reads as whole degrees here. Any other number of decimals is one somebody chose.
+ * An angle as its size and its side. Dead ahead and dead astern have no side. It is in whole degrees unless somebody
+ * chose another number of decimals.
  */
 export function angleParts(
   value: number,
@@ -56,7 +56,7 @@ export function angleParts(
   decimals?: number
 ): { text: string; unit?: string; side?: Side } {
   const inUnits = display?.formula && convert(value, display.formula) !== undefined ? display : DEGREES
-  const isUsual = /^(°|deg)$/.test(inUnits.symbol ?? '') && /^0?\.0$/.test(inUnits.displayFormat ?? '0.0')
+  const isUsual = /^(°|deg)$/.test(inUnits.symbol ?? '') && !isFormatChosen(inUnits)
   const read = (angle: number) => numberParts(angle, inUnits, 'rad', decimals ?? (isUsual ? 0 : undefined))
   const angle = signed(value)
   const parts = read(Math.abs(angle))
