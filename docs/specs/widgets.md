@@ -84,10 +84,11 @@ A widget and a page are saved as plain data. A preset is code of this UI's own a
 | --- | --- |
 | `id` | Unique in the widget |
 | `show` | How it is shown. See below |
-| `path` | Where its value comes from. Under the device, when the widget has one. A field inside an object value is named with a JSON Pointer after a `#`: `navigation.attitude#/roll` |
+| `path` | Where its value comes from. Under the device, when the widget has one. A field inside an object value is named with a JSON Pointer after a `#`: `navigation.attitude#/roll`. Left out, the person picks it |
+| `of` | For a `number` that is part of something, the path of the whole, such as a tank's `capacity` |
 | `title` | Its name, where the path's own won't do |
 | `label` | A word shown beside the value, such as "Oil", where the unit alone doesn't say what it is. On a main field drawn as a bar or a dial, only a screen reader says it |
-| `main` | The one thing to see at a glance. One field at most, and the first when none says so |
+| `main` | The one thing to see at a glance. One field at most. When none says so, numbers [matter alike](#layout-belongs-to-the-host), and a widget with any other kind of field, or one with `of`, leads with its first |
 | `kind` | What it measures, which narrows the paths offered when the person picks one: `speed`, `ratio`, `voltage`, `number`, `text`, `boolean` and so on |
 | `suggest` | Paths offered first, with `*` for one part of a path. For a field that leaves the path to the person |
 | `required` | Without it the widget shows as not set up |
@@ -96,7 +97,7 @@ A widget and a page are saved as plain data. A preset is code of this UI's own a
 
 | `show` | Is | Needs |
 | --- | --- | --- |
-| `number` | The value as text, with its unit | Any value. `of` names a second path, for "124 of 200 L" |
+| `number` | The value as text, with its unit | Any value. With `of` it is a line such as "124 L of 200 L", in the longest form that fits: "124 of 200 L", then "124 L", or "of 200 L" when it is the whole that is in an alarm zone. A boat that reports only the whole has "Capacity 200 L", or "of 200 L" |
 | `level` | A bar that fills, with alarm zones marked | A range. Without one it is only the number, since an empty bar would read as an empty tank |
 | `gauge` | A dial with alarm zones, or a number where a dial is too small to read beside another field. An angle has its own kind of dial. See [Angles](#angles) | A range, or an angle |
 | `graph` | A line over time, past or to come. See [Graphs](#graphs) | A path with history, or a series |
@@ -143,8 +144,8 @@ A tile can be any rectangle of cells. These are the sizes offered first, and the
 
 | Size | Shows |
 | --- | --- |
-| `1x1` | The main field and one more. Alone, a level has its bar |
-| `2x1`, `1x2` | The main field, and two more |
+| `1x1` | The main field and one more. Alone, a level has its bar, and a part of a whole is there only while it is in an alarm zone |
+| `2x1`, `1x2` | The main field, and two more. In a `1x2` a level stands upright over its number |
 | `4x1`, `1x4` | A strip: the main field, and as many more as fit along it |
 | `2x2` | The main field large, and up to four more |
 | `4x2`, `4x4` | A graph at full width, or more fields |
@@ -152,6 +153,7 @@ A tile can be any rectangle of cells. These are the sizes offered first, and the
 
 - **Sizes come from the fields.** Those offered first are where a widget shows more than at the one before. Dragging a corner reaches the rest, down to the smallest the main field can be read at. A widget doesn't list its own.
 - **What the boat doesn't report is left out,** and the next field takes its place, the main one's too. A battery with no temperature has no gap where it would be, and one that reports only its voltage shows that large.
+- **Numbers with no main one among them are equals,** as a charger's voltage and current are. They share one text size, side by side where the tile is wider than it is tall and under each other elsewhere. Three or four at `2x2` are in two columns. Two fit at `1x1` and `2x1`, three at `1x2` and four at `2x2`, so that each stays large.
 - **The other fields share one text size,** the largest that fits every one of them beside its word and unit. It leaves room for a few digits and a sign, so most changes to a value don't change the size. In a tile too narrow for a word and a readable number side by side, as on a phone, the words go under the numbers.
 - **The tile's frame is the host's:** background, corners, padding, the name at the top, and the stale and not-set-up states.
 - **Widgets are set in [Barlow](https://fonts.google.com/specimen/Barlow),** at a heavier weight for values than for names. Its narrow digits can be larger in the same tile, which counts for most in sunlight and from across a cabin. Digits are tabular, so a value doesn't shift as it changes. The rest of the UI keeps its own typeface.
@@ -379,7 +381,7 @@ What is made is a definition in the format above. A battery built by hand is the
 | `widget` | The definition's id, for one built in or a plugin's |
 | `definition` | The definition itself, for one made by hand, in place of `widget` |
 | `root` | The device it is about |
-| `paths` | What the person chose for a field, by the field's id: `{ path, source?, unit?, scale?, zero?, sides?, ignoreZones? }` |
+| `paths` | What the person chose for a field, by the field's id, or for a whole by the path in `of`: `{ path, source?, unit?, scale?, zero?, sides?, ignoreZones? }` |
 | `options` | What else the person changed: `label` and `name`, `decimals`, `color`, and `tap` |
 
 - **Only choices are saved.** Defaults stay with the definition, so a better default reaches every widget that never changed it.
@@ -422,15 +424,17 @@ A node is `{ "is": "<primitive>", … }`, and a layout can be a list of alternat
 | Primitive | Shows | Main fields |
 | --- | --- | --- |
 | `stack` | Children in a column or row | `direction`, `align`, `children` |
-| `value` | A slot's value as large text, with its unit | `value`, `decimals`, `unit` of `inline`, `below` or `none`, and `label`, a word before a unit that is `below` |
+| `value` | A slot's value as large text, with its unit | `value`, `decimals`, `unit` of `inline`, `below` or `none`, and for a unit that is `below`, `label`, a word before it, and `of`, the slot of the whole |
 | `readings` | Several values in numbers of one size, each after its word, or over it in a narrow tile | `columns` of 1 or 2, and `children` that each have a `value`, and can have a `label` and an `align` |
+| `equals` | Several values side by side in numbers of one size, each centered over its word and unit | `columns` of 1 or 2, and `children` like those of `readings` |
+| `portion` | How much there is of a whole, as small text in the longest form that fits | `value`, `of`, `label`, `align` |
 | `label` | Small text | `text` |
 | `icon` | One of the host's icons | `name`, `color` |
 | `bar` | A level, with zones marked | `value`, `direction` |
 | `gauge` | An arc that fills to the value, with zones | `value` |
 | `state` | The slot's zone as a colored mark and its message | `value` |
 
-In a stack, a `stack`, `value`, `readings`, `bar` or `gauge` shares the room there is, and words and marks take what they need. `grow` sets a node's share. A node whose slot the boat doesn't report isn't drawn, and neither is a stack with nothing left in it but words.
+In a stack, a `stack`, `value`, `readings`, `equals`, `bar` or `gauge` shares the room there is, and words and marks take what they need. `grow` sets a node's share. A node whose slot the boat doesn't report isn't drawn, and neither is a stack with nothing left in it but words.
 
 ### Operations
 
@@ -456,7 +460,7 @@ A field of a node can hold one of these in place of a value. There is no express
 
 ## Build order
 
-What exists: widgets saved in Home's layout, a settings form with a path picker, the sizes `1x1` to `2x2`, and nine built-in types: `number`, `bar`, `gauge`, `battery`, `tank`, `engine`, `solar-charger`, `charger` and `alternator`. The battery, engine and solar charger are lists of `number`, `level` and `gauge` fields, laid out by [fields.ts](../../src/widgets/fields.ts). Each of the others has `slots` and a `body` written as a [tree](#a-tree-of-primitives). A tap opens the first value in Data. The code is in [src/widgets](../../src/widgets).
+What exists: widgets saved in Home's layout, a settings form with a path picker, the sizes `1x1` to `2x2`, and nine built-in types: `number`, `bar`, `gauge`, `battery`, `tank`, `engine`, `solar-charger`, `charger` and `alternator`. Each is a list of `number`, `level` and `gauge` fields, which [fields.ts](../../src/widgets/fields.ts) lays out as a [tree](#a-tree-of-primitives). A tap opens the first value it draws in Data. The code is in [src/widgets](../../src/widgets).
 
 Each step is small, works on its own, and shapes the one after it.
 
@@ -481,7 +485,7 @@ What comes after is chosen from these by what people ask for, in no order yet: t
 | Decision | Proposal |
 | --- | --- |
 | Whether a plugin may answer with a drawing, or only with a series | Both, as in [Ways to draw a curve](#ways-to-draw-a-curve) |
-| Whether fields alone look good enough for the built-in widgets | Yes for the battery, engine and solar charger, at the sizes they have. A tank that stands up beside its volume and capacity is the next hardest |
+| Whether fields alone look good enough for the built-in widgets | Yes for all nine, at the sizes they have |
 | Where a plugin declares its widgets | A file named in `package.json`, found through the server's list of webapps. A plugin with no webapp would need the server to list it too, or a resource type of its own as Plotter Extensions has |
 | A shared format with Skip and KIP | Propose the definition here as a neutral one on [skip#744](https://github.com/halos-org/skip/issues/744) before its first implementation |
 | Sharing a widget made by hand with everyone aboard | By file at first. An admin saving it to the boat, for everyone's list, can come later |
