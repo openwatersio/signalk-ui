@@ -69,6 +69,8 @@ async function addHere(page: Page, id: string, type: string, kind?: string) {
 /** Adds the same connection in the standard admin UI. */
 async function addThere(page: Page, id: string, type: string, chosen: [string, string], fields: typeof FIELDS) {
   await page.goto('/admin/#/data/connections/-')
+  // It closes an open form when its list arrives.
+  await expect(page.getByRole('cell', { name: 'here', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Add' }).click()
   await page.locator('select[name="type"]').selectOption(type)
   await page.locator('[name="id"]').fill(id)
@@ -81,17 +83,24 @@ async function addThere(page: Page, id: string, type: string, chosen: [string, s
 
 type Saved = { id: string; options: Record<string, unknown> }
 
-/** Takes both connections off the server, and returns how each was saved. */
-async function takeBoth(page: Page) {
-  const list = (await (await page.request.get('/skServer/providers')).json()) as Saved[]
-  return Promise.all(
-    ['here', 'there'].map(async (name) => {
-      const { id, ...saved } = list.find((c) => c.id === name)!
-      expect((await page.request.delete(`/skServer/providers/${id}`)).ok()).toBe(true)
-      return saved
-    })
-  )
+const connections = async (page: Page) => (await (await page.request.get('/skServer/providers')).json()) as Saved[]
+
+/** How each of the two was saved. */
+async function readBoth(page: Page) {
+  const list = await connections(page)
+  return ['here', 'there'].map((name) => {
+    const { id: _, ...saved } = list.find(({ id }) => id === name)!
+    return saved
+  })
 }
+
+// Also after a test that failed halfway, since the next one adds the same two.
+test.afterEach(async ({ page }) => {
+  for (const { id } of await connections(page)) {
+    if (id !== 'here' && id !== 'there') continue
+    expect((await page.request.delete(`/skServer/providers/${id}`)).ok()).toBe(true)
+  }
+})
 
 /** The same settings in the same form: the other UI saves numbers as they were typed. */
 const comparable = ({ options, ...rest }: Omit<Saved, 'id'>) => ({
@@ -116,7 +125,7 @@ for (const [title, { type, kinds }] of Object.entries(KINDS)) {
     test(`saves ${title}, ${kind}, as the standard admin UI does`, async ({ page }) => {
       const fields = await addHere(page, 'here', title, kind)
       await addThere(page, 'there', type, ['type', value], fields)
-      const [here, there] = await takeBoth(page)
+      const [here, there] = await readBoth(page)
       const { options, ...rest } = comparable(there!)
       // It leaves this on every new connection, and only NMEA 2000 reads it.
       if (type !== 'NMEA2000') delete options.useCanName
@@ -127,6 +136,6 @@ for (const [title, { type, kinds }] of Object.entries(KINDS)) {
 test('saves playback from a file as the standard admin UI does', async ({ page }) => {
   const fields = await addHere(page, 'here', 'Playback from a file')
   await addThere(page, 'there', 'FileStream', ['dataType', 'NMEA0183'], fields)
-  const [here, there] = await takeBoth(page)
+  const [here, there] = await readBoth(page)
   expect(comparable(here!)).toEqual(comparable(there!))
 })
