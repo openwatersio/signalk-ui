@@ -588,6 +588,11 @@ for (const width of [320, 390, 412, 430])
     ])
     await page.goto('/')
     await expect(page.getByText('14.1')).toBeVisible()
+    const drawn = { engine: 2, 'solar-charger': 2, charger: 2, alternator: 2, number: 1, gauge: 1 }
+    for (const [widget, count] of Object.entries(drawn))
+      await expect(
+        page.locator(`[data-widget="${widget}"]`).filter({ has: page.locator('.tabular-nums') })
+      ).toHaveCount(count)
     const numbers = await page.locator('[data-widget] .tabular-nums').evaluateAll((all) =>
       all.map((number) => {
         const inside = number.getBoundingClientRect()
@@ -628,11 +633,14 @@ for (const width of [320, 390, 412, 430])
       currentVolume: plain(volume, 'L'),
       capacity: plain(capacity, 'L')
     })
-    await report(page, { tanks: { fuel: { 7: tank(24, 200), 8: tank(12400, 20000) } } })
+    const overfull = tank(12400, 20000)
+    Object.assign(overfull.capacity.meta, { zones: [{ lower: 19000, state: 'alarm' }] })
+    await report(page, { tanks: { fuel: { 7: tank(24, 200), 8: tank(12400, 20000), 9: overfull } } })
     await seed('user', [
       ...(['1x2', '1x1', '2x1'] as const).flatMap((size) =>
         [7, 8].map((id) => ({ type: 'widget', widget: 'tank', root: `tanks.fuel.${id}`, id: `${id}-${size}`, size }))
       ),
+      { type: 'widget', widget: 'tank', root: 'tanks.fuel.9', id: 'overfull', size: '1x2' },
       ...(['1x2', '1x1', '2x1'] as const).map((size) => ({
         type: 'widget',
         widget: 'bar',
@@ -647,6 +655,8 @@ for (const width of [320, 390, 412, 430])
     await expect(tanks.getByText('24 L of 200 L', { exact: true })).not.toHaveCount(0)
     await expect(tanks.getByText('12400 L', { exact: true })).toBeVisible()
     await expect(tanks.getByText('12400 L of 20000 L', { exact: true })).toBeVisible()
+    // The shortest form keeps the one that is in an alarm zone.
+    await expect(tanks.getByText('of 20000 L', { exact: true })).toBeVisible()
     if (width === 412) await expect(tanks.getByText('24 of 200 L', { exact: true })).toBeVisible()
 
     const drawn = await page.locator('[data-widget] :is(.tabular-nums, .truncate)').evaluateAll((all) =>
@@ -661,7 +671,14 @@ for (const width of [320, 390, 412, 430])
         }
       })
     )
-    expect(drawn.length).toBeGreaterThanOrEqual(20)
+    for (const [widget, count] of [
+      ['tank', 7],
+      ['bar', 3]
+    ] as const) {
+      const tiles = page.locator(`[data-widget="${widget}"]`)
+      await expect(tiles).toHaveCount(count)
+      await expect(tiles.filter({ hasText: '62%' }).or(tiles.filter({ hasText: '0.62' }))).toHaveCount(count)
+    }
     for (const { text, size, fits, isCut } of drawn) {
       expect(size, `${text}`).toBeGreaterThanOrEqual(12)
       expect(fits, `${text}`).toBe(true)

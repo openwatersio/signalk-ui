@@ -5,8 +5,16 @@ import { hasUnknownPart, isOff, PartView } from './Body'
 import { typeOf } from './catalog'
 import { layOut } from './fields'
 import { useFitting } from './fit'
-import { optionsOf, readWidget, saidOf, severityOf, sizeOf, type Context } from './slots'
-import { partFor } from './tree'
+import { choiceFor, optionsOf, readWidget, saidOf, severityOf, sizeOf, type Context, type Reading } from './slots'
+import { partFor, slotsIn } from './tree'
+import type { WidgetType } from './types'
+
+/** What a widget draws at its size, with what the boat reports. */
+function bodyOf(item: WidgetItem, type: WidgetType | undefined, { absent, slots }: Reading) {
+  const size = sizeOf(item, type)
+  if (!type?.fields) return partFor(type?.body, size)
+  return layOut(type.fields, size, absent, (slot) => severityOf(slots[slot]?.state))
+}
 
 /** What a widget says in words, for a screen reader and for the menus that name it, and the value a touch opens. */
 export function describe(item: WidgetItem, context: Context) {
@@ -25,11 +33,13 @@ export function describe(item: WidgetItem, context: Context) {
     const whole = field?.of && has(field.of) && `of ${saidOf(reading.slots[field.of]!)}`
     return [[part ? type.slots[slot]?.title : field?.label, saidOf(data), whole].filter(Boolean).join(' ')]
   })
+  // One in an alarm zone can take the first one's place, and a tap opens what is drawn.
+  const first = slotsIn(bodyOf(item, type, reading)).find((slot) => !reading.absent.has(slot))
   const said = values.length ? values.join(', ') : reading.isStale ? 'Not heard lately' : 'No value'
   return {
     name,
     text: [said, isOff(reading.state) && (reading.message || reading.state)].filter(Boolean).join(', '),
-    opens: reading.main?.choice
+    opens: (first && choiceFor(item, type, first)) || reading.main?.choice
   }
 }
 
@@ -43,8 +53,7 @@ export function Widget({ item, context }: { item: WidgetItem; context: Context }
   const size = sizeOf(item, type)
   const reading = readWidget(item, type, context)
   const options = optionsOf(item)
-  const severity = (slot: string) => severityOf(reading.slots[slot]?.state)
-  const part = type?.fields ? layOut(type.fields, size, reading.absent, severity) : partFor(type?.body, size)
+  const part = bodyOf(item, type, reading)
   const hasNothing = !!type && Object.keys(type.slots).every((slot) => reading.absent.has(slot))
   return (
     <div
