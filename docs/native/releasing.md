@@ -161,7 +161,7 @@ There is no public test yet. The README links to a [Google Group](https://groups
 
 It will be Google Play's open testing, which anyone can join from a link. Before a build can go there:
 
-- the alerts service needs its declaration, with the video, under **App content**
+- every declaration under **App content** has to be filled in, including both in step 5 of [Google Play](#google-play). The one left is for the `connectedDevice` foreground service, which needs its video
 - the store listing needs its text and pictures
 - the app needs a link to the [privacy policy](../../PRIVACY.md) inside it, which Google asks of every app
 - Google has to review the release
