@@ -72,7 +72,7 @@ const PAGES = [
       device('battery', 'electrical.batteries.house', '2x1'),
       device('battery', 'electrical.batteries.starter', '2x1'),
       device('solar-charger', 'electrical.solar.1', '2x1'),
-      device('charger', 'electrical.chargers.shore', '1x1')
+      device('charger', 'electrical.chargers.shore', '2x1')
     ].map((item) => ({ ...item, id: `electrical:${item.root}` }))
   },
   {
