@@ -86,7 +86,7 @@ With security off, the server can't restart itself, so restart it the way you st
 
 It opens at `/ui/`, and becomes the page the server's address opens. See [where it lives](#where-it-lives) to change that.
 
-To remove this UI, uninstall it from the app store, or run `npm uninstall signalk-ui` in the same folder, and restart. If the server's address then leads nowhere, the server had saved `/ui/` as its landing page: remove `"landingPage": "/ui/"` from its `settings.json` and restart. The stock admin UI opens at `/admin/` either way.
+To remove this UI, uninstall it from the app store, or run `npm uninstall signalk-ui` in the same folder, and restart. The server's address then opens the stock admin UI again.
 
 To try what's on `main` before it's released, install `https://pkg.pr.new/signalk-ui@main` instead.
 
