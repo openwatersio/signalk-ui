@@ -51,6 +51,7 @@ import {
   type Shown
 } from '@/home/layout'
 import { appPath, starterPaths, type App, type LayoutPage as Pages, type Size, type WidgetItem } from '@/home/model'
+import { isFocusTaken } from '@/home/menuFocus'
 import { AddPage, PageDots, PageField, PageIcon, PageTabs, useIsWide, useSwipe } from '@/home/Pages'
 import { Found } from '@/home/Found'
 import { GRID, SPANS } from '@/home/grid'
@@ -691,6 +692,7 @@ function GridTile({
   // A menu left open when editing ends would open by itself the next time.
   if (!isEditing && isOpen) setIsOpen(false)
   const link = useRef<HTMLAnchorElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
   const isTouch = useRef(false)
   const { item, app } = shown
   const widget = item.type === 'widget' ? item : undefined
@@ -774,7 +776,13 @@ function GridTile({
         )}
       </div>
       <DropdownMenu open={isEditing && isOpen} onOpenChange={setIsOpen}>
-        <DropdownMenuContent align="center" anchor={link} finalFocus={link} aria-label={`Arrange ${name}`}>
+        <DropdownMenuContent
+          align="center"
+          anchor={link}
+          ref={menu}
+          finalFocus={() => !isFocusTaken(menu.current) && link.current}
+          aria-label={`Arrange ${name}`}
+        >
           {widget && (
             <DropdownMenuItem disabled={!onSettings} onClick={() => onSettings?.(widget)}>
               <Settings2 /> Settings
