@@ -79,7 +79,7 @@ export function HomePage() {
   const boat = useBoatName()
   const { items, isRead } = useBoatData()
   // As one string, so the layout is worked out again only when what the boat reports of these changes.
-  const starters = starterPaths(items.map((item) => item.path)).join(' ')
+  const starters = starterPaths(new Map(items.map((item) => [item.path, item]))).join(' ')
   const layout = useLayout(apps.data, starters)
   // What's being arranged. Nothing is saved until Done, so an admin can say who it's for.
   const [draft, setDraft] = useState<Pages[]>()

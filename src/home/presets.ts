@@ -1,5 +1,5 @@
 import type { Item } from '@/data/model'
-import { ESSENTIALS, type App, type LayoutPage, type Size, type WidgetItem } from '@/home/model'
+import { ESSENTIALS, pathFor, type App, type LayoutPage, type Size, type WidgetItem } from '@/home/model'
 import { typeOf } from '@/widgets/catalog'
 import { devicesOf, newWidget, rootOf } from '@/widgets/slots'
 
@@ -11,7 +11,7 @@ export interface Rule {
   title: string
   /**
    * A path, where `*` stands for one part of it. A list looks in several places. With `slot`, a list inside the list
-   * is several paths for one thing, which is shown from the first the boat reports.
+   * is several paths for one thing, which is shown from one of them. See `pathFor`.
    */
   each: string | (string | string[])[]
   widget: string
@@ -145,14 +145,21 @@ export interface Section {
   hidden: number
 }
 
-/** What a rule finds on this boat: the devices or values it names, in a steady order. */
-function findFor(rule: Rule, items: readonly Item[]): string[] {
+/**
+ * What a rule finds on this boat: the devices or values it names, in a steady order. Each comes with every path it could
+ * have been found at.
+ */
+function findFor(rule: Rule, items: readonly Item[]): { found: string; paths: string[] }[] {
   const type = typeOf(rule.widget)
   if (!type) return []
-  if (!rule.slot) return devicesOf(type, items, [rule.each].flat(2))
+  if (!rule.slot) return devicesOf(type, items, [rule.each].flat(2)).map((found) => ({ found, paths: [found] }))
   // A value stands for itself, and is shown in the order the rule names it.
-  const known = new Set(items.map((item) => item.path))
-  return [rule.each].flat().flatMap((paths) => [paths].flat().find((path) => known.has(path)) ?? [])
+  const byPath = new Map(items.map((item) => [item.path, item]))
+  return [rule.each].flat().flatMap((each) => {
+    const paths = [each].flat()
+    const found = pathFor(paths, byPath)
+    return found ? [{ found, paths }] : []
+  })
 }
 
 /** The widget a rule makes for one thing it found. */
@@ -178,11 +185,12 @@ export function sectionsOf(preset: Preset, items: readonly Item[], page: LayoutP
   const taken = new Set<string>()
   return preset.sections.flatMap((rule) => {
     // Something two rules both find is shown by the first.
-    const all = findFor(rule, items).filter((found) => !taken.has(found) && !!taken.add(found))
+    const all = findFor(rule, items).filter(({ found }) => !taken.has(found) && !!taken.add(found))
     if (!all.length) return []
     const shown = all
-      .filter((found) => !hidden.has(found))
-      .map((found, index) => ({ found, index }))
+      // Hidden at one path it stays hidden, whichever of its paths it is found at now.
+      .filter(({ paths }) => !paths.some((path) => hidden.has(path)))
+      .map(({ found }, index) => ({ found, index }))
       .sort((a, b) => place(a.found) - place(b.found) || a.index - b.index)
     return [
       {

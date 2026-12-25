@@ -1,6 +1,7 @@
 import { iconOf, nameOf, openAddress } from '@/addons/model'
 import { STARTER_ENTRIES } from '@/addons/starterSet'
 import type { Zero } from '@/data/angles'
+import type { Item } from '@/data/model'
 import type { Webapp } from '@/server/types'
 
 /** Something installed that has a page of its own to open. */
@@ -100,8 +101,8 @@ export function buildApps(webapps: Webapp[] = []): App[] {
 }
 
 /**
- * What most boats report and most people look for first. Each is one widget, from the first of its paths the boat
- * reports.
+ * What most boats report and most people look for first. Each is one widget, from one of its paths, the most wanted
+ * first. See `pathFor`.
  */
 export const ESSENTIALS = {
   speed: ['navigation.speedOverGround', 'navigation.speedThroughWater'],
@@ -110,11 +111,16 @@ export const ESSENTIALS = {
   depth: ['environment.depth.belowTransducer', 'environment.depth.belowKeel', 'environment.depth.belowSurface']
 }
 
+/**
+ * Which of several paths for one thing to show it from: the first with a value. A sensor that went quiet leaves its path
+ * behind without one, so that is shown only when none of the others has a value either.
+ */
+export const pathFor = (paths: string[], byPath: ReadonlyMap<string, Pick<Item, 'value'>>): string | undefined =>
+  paths.find((path) => byPath.get(path)?.value != null) ?? paths.find((path) => byPath.has(path))
+
 /** The paths of the widgets a new Home starts with, from what the boat reports. */
-export const starterPaths = (reported: Iterable<string>): string[] => {
-  const has = new Set(reported)
-  return Object.values(ESSENTIALS).flatMap((paths) => paths.find((path) => has.has(path)) ?? [])
-}
+export const starterPaths = (byPath: ReadonlyMap<string, Pick<Item, 'value'>>): string[] =>
+  Object.values(ESSENTIALS).flatMap((paths) => pathFor(paths, byPath) ?? [])
 
 /**
  * The layout nobody has arranged: a few widgets for what the boat reports, so Home shows something of the boat and

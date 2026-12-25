@@ -93,11 +93,24 @@ describe('ready-made pages', () => {
     expect(founds(sectionsOf(underway, both))).toEqual([
       ['Readings', 'navigation.speedOverGround', 'environment.depth.belowTransducer', 'environment.wind.speedApparent']
     ])
+    const quiet = [item('environment.depth.belowTransducer', null), item('environment.depth.belowSurface', null)]
+    const depth = (items: Item[]) => founds(sectionsOf(underway, items))[0]![1]
+    expect(depth([...quiet, item('environment.depth.belowKeel')])).toBe('environment.depth.belowKeel')
+    expect(depth(quiet)).toBe('environment.depth.belowTransducer')
     // A chart is something to show, so the page is offered on a boat that reports nothing yet.
     const chart = { id: 'chart', name: 'Chart', open: '/chart/' }
     expect(countFor(underway, [])).toBe(0)
     expect(countFor(underway, [], chart)).toBe(1)
     expect(countFor(electrical, [], chart)).toBe(0)
+  })
+
+  it('keeps a value hidden when it is found at another of its paths', () => {
+    const underway = presetOf('underway')!
+    const keel = item('environment.depth.belowKeel')
+    const page = hideFound({ items: [], preset: 'underway' }, keel.path)
+    const [section] = sectionsOf(underway, [keel, item('environment.depth.belowTransducer')], page)
+    expect(section!.widgets).toEqual([])
+    expect(section!.hidden).toBe(1)
   })
 
   it('hides what someone hid, and shows it all again', () => {
