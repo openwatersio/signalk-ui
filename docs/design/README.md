@@ -116,7 +116,7 @@ Check every button, menu item, field and page name against these.
 - **A toast holds its answers only when one press is the whole answer.** Acknowledging an alarm is. An access request needs a permission, and a device's needs an expiration too, so its toast has no Approve or Deny. Touching it opens the request with its choices in view.
 - **A toast is never the only place.** Whatever it says about something that waits is also on a page, and touching the toast leads there. Closing it changes nothing.
 - **Several at once share a toast.** It shows the most urgent and how many more there are. There are two at most, one that stays and one that leaves, so toasts never cover the page.
-- **What is urgent is never covered.** An alarm sits over dialogs and over passing messages such as "Couldn't save", and can be answered from there. An app that fills the screen leaves full screen when an alarm or emergency arrives.
+- **What the interface knows to be urgent is never covered.** An alarm sits over dialogs and over passing messages such as "Couldn't save", and can be answered from there. An app that fills the screen leaves full screen when an alarm or emergency arrives. Where the interface can no longer know, as when someone is signed out of a boat that isn't open to everyone, the page says that alarms don't show there. Silence would look as if all were well.
 
 ## What the whole server waits for
 
