@@ -1,7 +1,6 @@
 package io.openwaters.signalk.pages
 
 import android.annotation.SuppressLint
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -9,6 +8,7 @@ import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.net.http.SslCertificate
 import android.net.http.SslError
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -19,6 +19,7 @@ import android.webkit.RenderProcessGoneDetail
 import android.webkit.ServiceWorkerClient
 import android.webkit.ServiceWorkerController
 import android.webkit.SslErrorHandler
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -35,6 +36,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -44,7 +47,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
@@ -66,8 +71,11 @@ import io.openwaters.signalk.server.sha256
 import java.io.ByteArrayInputStream
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
@@ -81,10 +89,13 @@ fun AppPage(session: Session, id: String, onBack: () -> Unit) {
     // The app stays open while the boat is away, since loading it again would lose what someone was doing.
     var url by remember { mutableStateOf<String?>(null) }
     if (state.isClosed) url = null else if (state.url != null && url != state.url) url = state.url
+    val messages = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     Scaffold(
         topBar = {
             TopAppBar(title = { Text(app?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) }, navigationIcon = { BackButton(onBack) })
         },
+        snackbarHost = { SnackbarHost(messages) },
     ) { inside ->
         val origin = url
         when {
@@ -93,14 +104,17 @@ fun AppPage(session: Session, id: String, onBack: () -> Unit) {
             app == null || origin == null -> Loading(Modifier.padding(inside))
             else -> {
                 var stops by remember { mutableIntStateOf(0) }
-                key(origin, stops) { WebApp(session, origin, app.open, Modifier.padding(inside).imePadding(), onStop = { stops++ }) }
+                key(origin, stops) {
+                    val files = rememberWebAppFiles(origin) { scope.launch { messages.showSnackbar(it) } }
+                    WebApp(session, origin, app.open, files, Modifier.padding(inside).imePadding(), onStop = { stops++ })
+                }
             }
         }
     }
 }
 
 @Composable
-private fun WebApp(session: Session, origin: String, path: String, modifier: Modifier, onStop: () -> Unit) {
+private fun WebApp(session: Session, origin: String, path: String, files: WebAppFiles, modifier: Modifier, onStop: () -> Unit) {
     var progress by remember { mutableIntStateOf(0) }
     var canGoBack by remember { mutableStateOf(false) }
     var isDrawn by remember { mutableStateOf(false) }
@@ -112,11 +126,29 @@ private fun WebApp(session: Session, origin: String, path: String, modifier: Mod
     LaunchedEffect(view) {
         val web = view ?: return@LaunchedEffect
         var wasAway = false
-        session.state.map { it.url == origin }.distinctUntilChanged().collect { isHere ->
+        var withheld = timesWithheld
+        var wasOut = false
+        combine(session.state.map { it.url == origin }, snapshotFlow { files.isOut }) { isHere, isOut ->
+            if (isHere) Boat.HERE else if (isOut) Boat.OUT_OF_REACH else Boat.AWAY
+        }.distinctUntilChanged().collectLatest { boat ->
+            // On the same network it only dropped the connection. Another one takes the sign-in away by itself.
+            if (boat == Boat.OUT_OF_REACH) {
+                wasOut = true
+                return@collectLatest
+            }
+            // Loading again would lose the file that was just chosen, so the boat has a chance to be found again.
+            if (boat == Boat.AWAY && wasOut) try {
+                session.lookTwice()
+            } finally {
+                // The page can close meanwhile, and its sign-in doesn't wait for the next one.
+                if (session.state.value.url != origin && !files.isOut) signIn(session, origin)
+            }
+            wasOut = false
             signIn(session, origin)
             // One that connected again before its sign-in was back sees nothing, and wouldn't say so.
-            if (isHere && wasAway) web.reload()
-            wasAway = !isHere
+            if (boat == Boat.HERE && (wasAway || withheld != timesWithheld)) web.reload()
+            wasAway = boat == Boat.AWAY
+            withheld = timesWithheld
         }
     }
     // It is gone at once, even while another app is in front and nothing here is drawn.
@@ -140,10 +172,16 @@ private fun WebApp(session: Session, origin: String, path: String, modifier: Mod
                     keepApart(this, session)
                     signIn(session, origin)
                     prepare(this)
-                    webViewClient = BoatClient(session, origin, onDrawn = { isDrawn = true }, onMoved = { canGoBack = it }, onStop)
+                    files.attach(this)
+                    webViewClient = BoatClient(session, origin, onDrawn = { isDrawn = true }, onLeft = files::left, onMoved = { canGoBack = it }, onStop)
                     webChromeClient = object : WebChromeClient() {
                         override fun onProgressChanged(view: WebView, newProgress: Int) {
                             progress = newProgress
+                        }
+
+                        override fun onShowFileChooser(view: WebView, answer: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+                            files.choose(params, answer)
+                            return true
                         }
                     }
                     loadUrl(origin + path)
@@ -161,7 +199,8 @@ private fun WebApp(session: Session, origin: String, path: String, modifier: Mod
                 filter?.let { Paint().apply { colorFilter = ColorMatrixColorFilter(it.values) } },
             )
         }
-        if (progress < 100) LinearProgressIndicator({ progress / 100f }, Modifier.fillMaxWidth().align(Alignment.TopCenter))
+        val bar = Modifier.fillMaxWidth().align(Alignment.TopCenter)
+        if (progress < 100) LinearProgressIndicator({ progress / 100f }, bar) else if (files.isSaving) LinearProgressIndicator(bar)
     }
 }
 
@@ -239,11 +278,18 @@ else WebStorage.getInstance()
 private fun CookieManager.withhold(url: String, then: () -> Unit = {}) =
     setCookie(url.replaceFirst("http:", "https:"), "$COOKIE=; Path=/; Max-Age=0; Secure") { then() }
 
+/** Where a page's boat is. It can't be reached while one of the system's screens is in front of the app. */
+private enum class Boat { HERE, OUT_OF_REACH, AWAY }
+
 /** Whether a web app can be asking for anything. Finding out from the browser itself would load all of it. */
 private var hasOpenedOne = false
 
+/** So a page that was left alone while its sign-in was taken can tell. */
+private var timesWithheld = 0
+
 /** Takes the sign-in from every open web app until its boat has been found again. */
 fun withholdSignIns(sessions: List<Session>, then: () -> Unit) {
+    timesWithheld++
     val all = if (hasOpenedOne) sessions.flatMap { session -> session.saved.value.addresses.map { session to it } } else emptyList()
     if (all.isEmpty()) return then()
     var left = all.size
@@ -335,6 +381,7 @@ private class BoatClient(
     private val session: Session,
     private val origin: String,
     private val onDrawn: () -> Unit,
+    private val onLeft: () -> Unit,
     private val onMoved: (canGoBack: Boolean) -> Unit,
     private val onStop: () -> Unit,
 ) : WebViewClient() {
@@ -344,8 +391,8 @@ private class BoatClient(
         if (url.toString().startsWith("$origin/") || !request.isForMainFrame) return false
         if (url.scheme == "http" || url.scheme == "https") try {
             view.context.startActivity(Intent(Intent.ACTION_VIEW, url.toString().toUri()))
-        } catch (_: ActivityNotFoundException) {
-            // Without a browser there is nowhere for it to go.
+        } catch (_: RuntimeException) {
+            // There is no browser, or the page made an address longer than Android can pass on, which it reports as this.
         }
         return true
     }
@@ -358,7 +405,10 @@ private class BoatClient(
 
     override fun onPageCommitVisible(view: WebView, url: String) = onDrawn()
 
-    override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) = onMoved(view.canGoBack())
+    override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+        onLeft()
+        onMoved(view.canGoBack())
+    }
 
     override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) = onMoved(view.canGoBack())
 

@@ -47,10 +47,14 @@
 		<string>_signalk-http._tcp</string>
 		<string>_signalk-https._tcp</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Apps on your boat, such as a logbook, can add pictures you take.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Signal K runs on your boat’s network. This lets the app find it and connect.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Apps on your boat, such as charts, can show where you are.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Apps on your boat, such as a logbook, can add videos you record, with sound.</string>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
