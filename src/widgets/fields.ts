@@ -14,8 +14,8 @@ export interface Field {
    * main field, and any other is text.
    */
   show: 'number' | 'level' | 'gauge'
-  /** Where its value is, below the widget's device. */
-  path: string
+  /** Where its value is, below the widget's device. Left out, the person picks it. */
+  path?: string
   /** What to call it, where a name made from its path won't do. */
   title?: string
   /**
@@ -24,7 +24,11 @@ export interface Field {
    */
   label?: string
   kind?: Kind
-  /** The one thing to see at a glance. Without one it is the first. */
+  /** Paths offered first, where `*` stands for one part of a path. */
+  suggest?: string | string[]
+  /** Without it the widget shows as not set up. */
+  required?: boolean
+  /** The one thing to see at a glance. Without one, numbers matter alike, and any other widget leads with its first. */
   main?: boolean
 }
 
@@ -35,12 +39,14 @@ export interface Field {
 export const slotsOf = (fields: readonly Field[]): Record<string, SlotDef> =>
   Object.fromEntries(
     [...fields.filter(({ main }) => main), ...fields.filter(({ main }) => !main)].map(
-      ({ id, show, path, title, kind = 'number' }) => [
+      ({ id, show, path, title, kind = 'number', suggest, required }) => [
         id,
         {
-          title: title ?? pathName(path),
+          title: title ?? pathName(path ?? id),
           kind,
-          under: path,
+          ...(path && { under: path }),
+          ...(suggest && { suggest }),
+          ...(required && { required }),
           ...(show !== 'number' && { scaled: true }),
           ...(show === 'gauge' && { dial: true })
         }
@@ -82,13 +88,23 @@ function lead({ id, show, label }: Field, align: Align, grow = 1): Part[] {
   ]
 }
 
+/** Fields that matter alike, in numbers of one size: side by side where the tile is wide, and under each other where it isn't. */
+function alike(fields: readonly Field[], size: Size): Part {
+  if (size === '1x1' || size === '1x2') return column(1, readings(fields, 'center'))
+  const columns = size === '2x1' ? fields.length : fields.length > 2 ? 2 : 1
+  return column(1, { ...readings(fields, 'center', 1, columns), is: 'equals' })
+}
+
 /** How many fields besides the main one stay readable at each size. */
 const ROOM: Record<Size, number> = { '1x1': 1, '1x2': 2, '2x1': 2, '2x2': 4 }
+/** How many stay large at each size when none is the main one. */
+const ALIKE: Record<Size, number> = { '1x1': 2, '1x2': 3, '2x1': 2, '2x2': 4 }
 
 /**
  * Lays a widget's fields out for a size: the main one with the most room, then as many of the rest as stay readable,
  * in their order. A field the boat doesn't report leaves no gap, and the next takes its place, the main one's too.
- * Where they don't all fit, the ones in the most serious state are kept.
+ * Where they don't all fit, the ones in the most serious state are kept. Numbers with no main one among them share the
+ * room equally.
  */
 export function layOut(
   fields: readonly Field[],
@@ -100,10 +116,18 @@ export function layOut(
   const reported = fields.filter(({ id }) => !absent.has(id))
   const main = reported.find((field) => field.main) ?? reported[0]
   if (!main) return undefined
-  const others = reported.filter((field) => field !== main)
-  const kept = [...others].sort((a, b) => severity(b.id) - severity(a.id)).slice(0, ROOM[size])
-  const rest = others.filter((field) => kept.includes(field))
+  const mostSerious = (from: Field[], count: number) => {
+    const kept = [...from].sort((a, b) => severity(b.id) - severity(a.id)).slice(0, count)
+    return from.filter((field) => kept.includes(field))
+  }
 
+  if (reported.length > 1 && fields.every((field) => field.show === 'number' && !field.main))
+    return alike(mostSerious(reported, ALIKE[size]), size)
+
+  const rest = mostSerious(
+    reported.filter((field) => field !== main),
+    ROOM[size]
+  )
   if (!rest.length) return column(1, ...lead(main, size === '2x1' ? 'start' : 'center'))
 
   // One cell holds two numbers, or one number and its bar or dial. The second number says more.

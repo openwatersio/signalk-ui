@@ -6,7 +6,6 @@ const decimals = { type: 'integer', title: 'Decimal places', minimum: 0, maximum
 const options = { type: 'object', properties: { decimals } } as const
 
 const column = (...children: Part[]): Part => ({ is: 'stack', children })
-const row = (...children: Part[]): Part => ({ is: 'stack', direction: 'row', children })
 
 const percent = { units: 'ratio', displayUnits: { formula: 'value * 100', symbol: '%', displayFormat: '0' } }
 const celsius = { units: 'K', displayUnits: { formula: 'value - 273.15', symbol: '°C', displayFormat: '0' } }
@@ -15,6 +14,10 @@ const sample = (name: string, value: number, units: string, more: Sample['meta']
   value,
   meta: { units, ...more }
 })
+
+const NUMBER: Field[] = [{ id: 'value', show: 'number', required: true }]
+
+const GAUGE: Field[] = [{ id: 'value', show: 'gauge', required: true }]
 
 const BATTERY: Field[] = [
   { id: 'charge', show: 'level', path: 'capacity.stateOfCharge', title: 'Charge', kind: 'ratio', main: true },
@@ -39,24 +42,20 @@ const SOLAR: Field[] = [
   { id: 'panel', show: 'number', path: 'panelVoltage', label: 'Panel' }
 ]
 
+const CHARGING: Field[] = [
+  { id: 'voltage', show: 'number', path: 'voltage' },
+  { id: 'current', show: 'number', path: 'current' },
+  { id: 'temperature', show: 'number', path: 'temperature' }
+]
+
 /** What a charger and an alternator both report, drawn the same way. */
 const charging = {
   widgets: 1,
   category: 'Devices',
   sizes: ['2x1', '1x1'],
   defaultSize: '2x1',
-  slots: {
-    voltage: { title: 'Voltage', kind: 'number', under: 'voltage' },
-    current: { title: 'Current', kind: 'number', under: 'current' },
-    temperature: { title: 'Temperature', kind: 'number', under: 'temperature' }
-  },
-  body: [
-    {
-      sizes: ['1x1'],
-      ...column({ is: 'value', value: 'voltage', unit: 'inline' }, { is: 'value', value: 'current', unit: 'inline' })
-    },
-    row({ is: 'value', value: 'voltage' }, { is: 'value', value: 'current' })
-  ]
+  fields: CHARGING,
+  slots: slotsOf(CHARGING)
 } satisfies Partial<WidgetType>
 
 /** The widget types built into this UI, in the order they are offered. Each is written in the format an add-on's would be. */
@@ -69,8 +68,8 @@ export const TYPES: WidgetType[] = [
     category: 'Basics',
     sizes: ['1x1', '2x1'],
     defaultSize: '1x1',
-    slots: { value: { title: 'Value', kind: 'number', required: true } },
-    body: { is: 'value', value: 'value' },
+    fields: NUMBER,
+    slots: slotsOf(NUMBER),
     options,
     preview: { value: { name: 'Depth', value: 12.4, meta: { units: 'm' } } }
   },
@@ -112,8 +111,8 @@ export const TYPES: WidgetType[] = [
     category: 'Basics',
     sizes: ['2x2', '1x1'],
     defaultSize: '2x2',
-    slots: { value: { title: 'Value', kind: 'number', required: true, scaled: true, dial: true } },
-    body: { is: 'gauge', value: 'value' },
+    fields: GAUGE,
+    slots: slotsOf(GAUGE),
     options,
     preview: {
       value: {

@@ -87,7 +87,7 @@ A widget and a page are saved as plain data. A preset is code of this UI's own a
 | `path` | Where its value comes from. Under the device, when the widget has one. A field inside an object value is named with a JSON Pointer after a `#`: `navigation.attitude#/roll` |
 | `title` | Its name, where the path's own won't do |
 | `label` | A word shown beside the value, such as "Oil", where the unit alone doesn't say what it is. On a main field drawn as a bar or a dial, only a screen reader says it |
-| `main` | The one thing to see at a glance. One field at most, and the first when none says so |
+| `main` | The one thing to see at a glance. One field at most. When none says so, numbers [matter alike](#layout-belongs-to-the-host), and a widget with any other kind of field leads with its first |
 | `kind` | What it measures, which narrows the paths offered when the person picks one: `speed`, `ratio`, `voltage`, `number`, `text`, `boolean` and so on |
 | `suggest` | Paths offered first, with `*` for one part of a path. For a field that leaves the path to the person |
 | `required` | Without it the widget shows as not set up |
@@ -152,6 +152,7 @@ A tile can be any rectangle of cells. These are the sizes offered first, and the
 
 - **Sizes come from the fields.** Those offered first are where a widget shows more than at the one before. Dragging a corner reaches the rest, down to the smallest the main field can be read at. A widget doesn't list its own.
 - **What the boat doesn't report is left out,** and the next field takes its place, the main one's too. A battery with no temperature has no gap where it would be, and one that reports only its voltage shows that large.
+- **Numbers with no main one among them are equals,** as a charger's voltage and current are. They share one text size, side by side in a wide tile and under each other in a narrow one. Two fit at `1x1` and `2x1`, three at `1x2` and four at `2x2`, so that each stays large.
 - **The other fields share one text size,** the largest that fits every one of them beside its word and unit. It leaves room for a few digits and a sign, so most changes to a value don't change the size. In a tile too narrow for a word and a readable number side by side, as on a phone, the words go under the numbers.
 - **The tile's frame is the host's:** background, corners, padding, the name at the top, and the stale and not-set-up states.
 - **Widgets are set in [Barlow](https://fonts.google.com/specimen/Barlow),** at a heavier weight for values than for names. Its narrow digits can be larger in the same tile, which counts for most in sunlight and from across a cabin. Digits are tabular, so a value doesn't shift as it changes. The rest of the UI keeps its own typeface.
@@ -424,13 +425,14 @@ A node is `{ "is": "<primitive>", … }`, and a layout can be a list of alternat
 | `stack` | Children in a column or row | `direction`, `align`, `children` |
 | `value` | A slot's value as large text, with its unit | `value`, `decimals`, `unit` of `inline`, `below` or `none`, and `label`, a word before a unit that is `below` |
 | `readings` | Several values in numbers of one size, each after its word, or over it in a narrow tile | `columns` of 1 or 2, and `children` that each have a `value`, and can have a `label` and an `align` |
+| `equals` | Several values side by side in numbers of one size, each centered over its word and unit | `columns` of 1 or 2, and `children` like those of `readings` |
 | `label` | Small text | `text` |
 | `icon` | One of the host's icons | `name`, `color` |
 | `bar` | A level, with zones marked | `value`, `direction` |
 | `gauge` | An arc that fills to the value, with zones | `value` |
 | `state` | The slot's zone as a colored mark and its message | `value` |
 
-In a stack, a `stack`, `value`, `readings`, `bar` or `gauge` shares the room there is, and words and marks take what they need. `grow` sets a node's share. A node whose slot the boat doesn't report isn't drawn, and neither is a stack with nothing left in it but words.
+In a stack, a `stack`, `value`, `readings`, `equals`, `bar` or `gauge` shares the room there is, and words and marks take what they need. `grow` sets a node's share. A node whose slot the boat doesn't report isn't drawn, and neither is a stack with nothing left in it but words.
 
 ### Operations
 
@@ -456,7 +458,7 @@ A field of a node can hold one of these in place of a value. There is no express
 
 ## Build order
 
-What exists: widgets saved in Home's layout, a settings form with a path picker, the sizes `1x1` to `2x2`, and nine built-in types: `number`, `bar`, `gauge`, `battery`, `tank`, `engine`, `solar-charger`, `charger` and `alternator`. The battery, engine and solar charger are lists of `number`, `level` and `gauge` fields, laid out by [fields.ts](../../src/widgets/fields.ts). Each of the others has `slots` and a `body` written as a [tree](#a-tree-of-primitives). A tap opens the first value in Data. The code is in [src/widgets](../../src/widgets).
+What exists: widgets saved in Home's layout, a settings form with a path picker, the sizes `1x1` to `2x2`, and nine built-in types: `number`, `bar`, `gauge`, `battery`, `tank`, `engine`, `solar-charger`, `charger` and `alternator`. All but `bar` and `tank` are lists of `number`, `level` and `gauge` fields, laid out by [fields.ts](../../src/widgets/fields.ts). Those two have `slots` and a `body` written as a [tree](#a-tree-of-primitives). A tap opens the first value in Data. The code is in [src/widgets](../../src/widgets).
 
 Each step is small, works on its own, and shapes the one after it.
 
@@ -481,7 +483,7 @@ What comes after is chosen from these by what people ask for, in no order yet: t
 | Decision | Proposal |
 | --- | --- |
 | Whether a plugin may answer with a drawing, or only with a series | Both, as in [Ways to draw a curve](#ways-to-draw-a-curve) |
-| Whether fields alone look good enough for the built-in widgets | Yes for the battery, engine and solar charger, at the sizes they have. A tank that stands up beside its volume and capacity is the next hardest |
+| Whether fields alone look good enough for the built-in widgets | Yes for the number, gauge, battery, engine, solar charger, charger and alternator, at the sizes they have. A tank that stands up beside its volume and capacity is the next hardest |
 | Where a plugin declares its widgets | A file named in `package.json`, found through the server's list of webapps. A plugin with no webapp would need the server to list it too, or a resource type of its own as Plotter Extensions has |
 | A shared format with Skip and KIP | Propose the definition here as a neutral one on [skip#744](https://github.com/halos-org/skip/issues/744) before its first implementation |
 | Sharing a widget made by hand with everyone aboard | By file at first. An admin saving it to the boat, for everyone's list, can come later |
