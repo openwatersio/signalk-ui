@@ -25,7 +25,7 @@ import { useAlarming, useSnoozes } from './sounder'
 interface Item extends Waiting {
   title: string
   line?: string
-  /** Missing when it says nothing of what it's about. */
+  /** Missing over the page to sign in again, where it says nothing of what it's about and can't be acknowledged. */
   to?: string
   /** Goes along to the page, out of its address. */
   state?: object
@@ -152,7 +152,9 @@ function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[
     .sort((a, b) => b.urgency - a.urgency || sounds(b) - sounds(a))
   const [hidden, ...more] = urgent
   const isUnheard = useIsUnheard(hidden?.key)
-  const isHeard = !!hidden && alarming.includes(hidden.key) && !isUnheard
+  // It is still here while someone picks how long to snooze it, and is quiet by then.
+  const isSnoozed = !!hidden?.notification && !!snoozeOf(onDevice.snoozes, hidden.notification, now)
+  const isHeard = !!hidden && alarming.includes(hidden.key) && !isUnheard && !isSnoozed
   const staying = hidden
     ? [unnamed(hidden, isHeard, isUnheard), ...more.map((n) => ({ ...n, id: n.key }))]
     : showing.filter((item) => item.stays)

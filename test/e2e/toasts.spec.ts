@@ -275,9 +275,15 @@ test('an alarm that makes no sound shows over a sign-in page that covers unsaved
   await expect(sounding).toBeVisible()
   await says({ [OTHER]: { ...FLAT, state: 'alarm', method: ['visual'] } })
   await expect(sounding).toContainText('and 1 more')
+  // It is quiet from the first touch, while someone picks how long.
+  await sounding.getByRole('button', { name: 'Snooze' }).click()
+  await expect(page.getByRole('menuitem', { name: 'For 5 minutes' })).toBeVisible()
+  await expect(toast).toContainText('and 1 more')
+  await expect(sounding).toHaveCount(0)
+  await page.keyboard.press('Escape')
   // More urgent, so it is back. An emergency always sounds.
   await says({ [FAST]: { ...DRAGGING, state: 'emergency', method: ['visual'] } })
-  await expect(toasts(page).getByRole('group', { name: 'An emergency is sounding' })).toContainText('and 2 more')
+  await expect(toasts(page).getByRole('group', { name: 'An emergency is sounding' })).toContainText('and 1 more')
   await signIn.getByLabel('Password').fill('admin')
   await signIn.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByLabel('Delay (seconds)')).toHaveValue('30')
@@ -309,6 +315,22 @@ test('that page doesn’t name an alarm that the boat hides from visitors', asyn
       await expect(toasts(screen).getByText('The anchor is dragging')).toHaveCount(0)
     // Nor one that visitors can see, since the page can't tell which those are.
     await expect(toasts(page).getByText('Fuel is under a quarter')).toHaveCount(0)
+    // Nor for a moment, when someone leaves without signing in and the page becomes a visitor's.
+    await page.evaluate(() => {
+      const seen = ((window as { seen?: string[] }).seen = [] as string[])
+      new MutationObserver((changes) => {
+        for (const { addedNodes, removedNodes } of changes)
+          for (const node of [...addedNodes, ...removedNodes]) seen.push(node.textContent ?? '')
+      }).observe(document.body, { childList: true, subtree: true })
+    })
+    await page.getByRole('button', { name: 'Leave without saving' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    // Something new shows, so the visitor's connection is what the page goes by.
+    await says({ [OTHER]: FLAT })
+    await expect(toasts(page).getByText('The bow battery is low')).toBeVisible()
+    const seen = await page.evaluate(() => (window as { seen?: string[] }).seen!.join('\n'))
+    expect(seen).toContain('The bow battery is low')
+    expect(seen).not.toContain('The anchor is dragging')
   } finally {
     await stranger.close()
     expect((await boat.page.request.put(CONFIG, { data: { acls: [], ...config } })).ok()).toBe(true)

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query'
 import { createHashRouter, Navigate, Outlet, RouterProvider, useLocation } from 'react-router'
 import { Button } from '@/components/ui/button'
@@ -140,14 +140,22 @@ export function App() {
   )
 }
 
-function LiveConnection() {
+/** Opens a connection for whoever is here, and says when what the last person could see has gone from it. */
+function useLiveConnection() {
   const queryClient = useQueryClient()
   const hasEnded = !!useLogin().data?.hasEnded
-  useEffect(() => connection.start(queryClient), [queryClient])
+  const [isTheirs, setIsTheirs] = useState(false)
+  // Before the browser draws, so nothing flashes.
+  useLayoutEffect(() => {
+    const stop = connection.start(queryClient)
+    // oxlint-disable-next-line react/set-state-in-effect -- What is drawn has to wait for the connection to start over.
+    setIsTheirs(true)
+    return stop
+  }, [queryClient])
   useEffect(() => {
     if (hasEnded) return () => connection.reopen()
   }, [hasEnded])
-  return null
+  return isTheirs
 }
 
 /** Gives up what someone's session ended on. It goes to Home, since the page they were on may be for admins. */
@@ -180,13 +188,11 @@ function Reachable() {
 }
 
 function Session() {
+  if (!useLiveConnection()) return null
   return (
-    <>
-      <LiveConnection />
-      <RestartProvider>
-        <RouterProvider router={router} />
-      </RestartProvider>
-    </>
+    <RestartProvider>
+      <RouterProvider router={router} />
+    </RestartProvider>
   )
 }
 

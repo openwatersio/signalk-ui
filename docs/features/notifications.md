@@ -79,7 +79,7 @@ Other than Snooze, answers go to Signal K and come back to every device. Someone
 - Sound settings and snoozes are kept for each address. A device with the UI open at two addresses of the same boat sounds twice.
 - **Until it ends** can end early when the page is opened again, on every tab of that device. The page can't tell a new alarm from one whose value dipped back inside its limit for a moment, so it sounds. For a source that doesn't say when it raised the alarm, such as NMEA 2000, that happens an hour after the snooze.
 - An app that makes its own alarm sound, such as KIP, sounds as well.
-- The sign-in page of a boat that isn't open to everyone shows no alarms, and doesn't say so. Signal K sends notifications only to someone signed in. Over changes that weren't saved, alarms show until Signal K stops sending them.
+- The sign-in page of a boat that isn't open to everyone shows no alarms, and doesn't say so. Signal K sends notifications only to someone signed in. Over changes that weren't saved, alarms show without saying what they are, until Signal K stops sending them.
 - It keeps no history. A notification leaves the list when it ends.
 - With security off, dismissing a failing plugin hides it in that browser only, because Signal K keeps nothing for apps then.
 - A failing plugin's recovery, or another failed try at installing it, is only noticed while an admin has the UI open. The 10 minutes start again when the connection drops.
