@@ -86,7 +86,7 @@ A widget and a page are saved as plain data. A preset is code of this UI's own a
 | `show` | How it is shown. See below |
 | `path` | Where its value comes from. Under the device, when the widget has one. A field inside an object value is named with a JSON Pointer after a `#`: `navigation.attitude#/roll` |
 | `title` | Its name, where the path's own won't do |
-| `label` | A word shown beside the value, such as "Oil", where the unit alone doesn't say what it is |
+| `label` | A word shown beside the value, such as "Oil", where the unit alone doesn't say what it is. On a main field drawn as a bar or a dial, only a screen reader says it |
 | `main` | The one thing to see at a glance. One field at most, and the first when none says so |
 | `kind` | What it measures, which narrows the paths offered when the person picks one: `speed`, `ratio`, `voltage`, `number`, `text`, `boolean` and so on |
 | `suggest` | Paths offered first, with `*` for one part of a path. For a field that leaves the path to the person |
@@ -137,7 +137,7 @@ A graph of something else, such as a tide to come, gets its values from [content
 
 ## Layout belongs to the host
 
-A widget has no rows, columns, alignment, colors or text sizes. The host has a few layouts, picks the one that suits the room the tile has, and fits as many fields as stay readable, in the order the widget lists them. The main field gets the most room.
+A widget has no rows, columns, alignment, colors or text sizes. The host has a few layouts, picks the one that suits the room the tile has, and fits as many fields as stay readable, in the order the widget lists them. The main field gets the most room. Where they don't all fit, a field in an alarm zone takes the place of one that isn't, the most serious first.
 
 A tile can be any rectangle of cells. These are the sizes offered first, and the ones a layout is designed at. Any other gets the nearest of these that fits in it, stretched to fill.
 
@@ -421,7 +421,7 @@ A node is `{ "is": "<primitive>", … }`, and a layout can be a list of alternat
 | Primitive | Shows | Main fields |
 | --- | --- | --- |
 | `stack` | Children in a column or row | `direction`, `align`, `children` |
-| `value` | A slot's value as large text, with its unit | `value`, `decimals`, `unit` of `inline`, `below` or `none` |
+| `value` | A slot's value as large text, with its unit | `value`, `decimals`, `unit` of `inline`, `below` or `none`, and `label`, a word before a unit that is `below` |
 | `label` | Small text | `text` |
 | `icon` | One of the host's icons | `name`, `color` |
 | `bar` | A level, with zones marked | `value`, `direction` |

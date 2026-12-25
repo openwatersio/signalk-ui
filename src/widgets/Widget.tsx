@@ -4,7 +4,7 @@ import type { Size, WidgetItem } from '@/home/model'
 import { hasUnknownPart, isOff, PartView } from './Body'
 import { typeOf } from './catalog'
 import { layOut } from './fields'
-import { optionsOf, readWidget, saidOf, sizeOf, type Context } from './slots'
+import { optionsOf, readWidget, saidOf, severityOf, sizeOf, type Context } from './slots'
 import { partFor } from './tree'
 
 /** What a widget says in words, for a screen reader and for the menus that name it, and the value a touch opens. */
@@ -14,8 +14,9 @@ export function describe(item: WidgetItem, context: Context) {
   const name = reading.name || type?.name || 'Widget'
   if (!type) return { name, text: 'Unknown widget' }
   if (!reading.isSet) return { name, text: 'Not set up' }
+  const wordOf = (slot: string) => type.fields?.find(({ id }) => id === slot)?.label
   const values = Object.entries(reading.slots).flatMap(([slot, data]) =>
-    reading.absent.has(slot) || data.value === undefined ? [] : [saidOf(data)]
+    reading.absent.has(slot) || data.value === undefined ? [] : [[wordOf(slot), saidOf(data)].filter(Boolean).join(' ')]
   )
   const said = values.length ? values.join(', ') : reading.isStale ? 'Not heard lately' : 'No value'
   return {
@@ -35,7 +36,8 @@ export function Widget({ item, context }: { item: WidgetItem; context: Context }
   const size = sizeOf(item, type)
   const reading = readWidget(item, type, context)
   const options = optionsOf(item)
-  const part = type?.fields ? layOut(type.fields, size, reading.absent) : partFor(type?.body, size)
+  const severity = (slot: string) => severityOf(reading.slots[slot]?.state)
+  const part = type?.fields ? layOut(type.fields, size, reading.absent, severity) : partFor(type?.body, size)
   const hasNothing = !!type && Object.keys(type.slots).every((slot) => reading.absent.has(slot))
   return (
     <div

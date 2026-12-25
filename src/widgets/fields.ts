@@ -18,7 +18,10 @@ export interface Field {
   path: string
   /** What to call it, where a name made from its path won't do. */
   title?: string
-  /** A word beside its value, such as "Oil", where the unit doesn't say what it is. */
+  /**
+   * A word beside its value, such as "Oil", where the unit doesn't say what it is. A bar and a dial have no room for
+   * one, so there it is only said to a screen reader.
+   */
   label?: string
   kind?: Kind
   /** The one thing to see at a glance. Without one it is the first. */
@@ -77,12 +80,21 @@ const ROOM: Record<Size, number> = { '1x1': 1, '1x2': 2, '2x1': 2, '2x2': 4 }
 /**
  * Lays a widget's fields out for a size: the main one with the most room, then as many of the rest as stay readable,
  * in their order. A field the boat doesn't report leaves no gap, and the next takes its place, the main one's too.
+ * Where they don't all fit, the ones in the most serious state are kept.
  */
-export function layOut(fields: readonly Field[], size: Size, absent: ReadonlySet<string>): Part | undefined {
+export function layOut(
+  fields: readonly Field[],
+  size: Size,
+  absent: ReadonlySet<string>,
+  /** How serious a field's state is, and 0 when nothing is wrong. */
+  severity: (id: string) => number = () => 0
+): Part | undefined {
   const reported = fields.filter(({ id }) => !absent.has(id))
   const main = reported.find((field) => field.main) ?? reported[0]
   if (!main) return undefined
-  const rest = reported.filter((field) => field !== main).slice(0, ROOM[size])
+  const others = reported.filter((field) => field !== main)
+  const kept = [...others].sort((a, b) => severity(b.id) - severity(a.id)).slice(0, ROOM[size])
+  const rest = others.filter((field) => kept.includes(field))
 
   if (!rest.length) return column(1, ...lead(main, size === '2x1' ? 'start' : 'center'))
 
@@ -90,7 +102,7 @@ export function layOut(fields: readonly Field[], size: Size, absent: ReadonlySet
   if (size === '1x1')
     return column(
       1,
-      ...(main.label ? lead(main, 'center', 3) : [number(main, 'center', 3)]),
+      ...(main.show === 'number' && main.label ? lead(main, 'center', 3) : [number(main, 'center', 3)]),
       column(2, reading(rest[0]!, 'center'))
     )
 

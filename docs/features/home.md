@@ -14,7 +14,7 @@ To change it, hold an app or a widget, or choose Edit Home from the More menu. T
 
 ## Choosing a widget
 
-Each kind of widget is shown with sample values, so you can see what you're adding. Some show a single value, and others show everything about one device, such as a battery or an engine. A widget takes its name, unit, range and alarm colors from the value itself, so a change made in [Data](data.md) shows here too. Where Signal K has no range for a common value, such as how far a rudder turns, the widget starts from a usual one.
+Each kind of widget is shown with sample values, so you can see what you're adding. Some show a single value, and others show the main readings of one device, such as a battery or an engine. A larger size has room for more of them, and a reading in an alarm zone takes the place of one that isn't. A widget takes its name, unit, range and alarm colors from the value itself, so a change made in [Data](data.md) shows here too. Where Signal K has no range for a common value, such as how far a rudder turns, the widget starts from a usual one.
 
 An angle to one side of the boat, such as the wind or the rudder, points to port or starboard with a chevron in place of a minus sign. A gauge draws an angle at its real size, with a dot where it points: the wind goes all the way around, and a rudder has a short arc at the stern. The range, where zero is, and whether an angle shows port and starboard can each be changed for one widget, under Advanced in its settings.
 

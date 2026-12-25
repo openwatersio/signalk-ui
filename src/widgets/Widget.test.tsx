@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { Item } from '@/data/model'
-import { Widget } from './Widget'
+import { describe as say, Widget } from './Widget'
 
 const CHARGE = 'electrical.batteries.house.capacity.stateOfCharge'
 const contextOf = (...items: object[]) => ({
@@ -55,4 +55,35 @@ it('names the unit and the reading under a number that takes the main one’s pl
   )
   screen.getByText('355')
   screen.getByText('Coolant K')
+})
+
+describe('a solar charger that reports more than fits', () => {
+  const solar = {
+    type: 'widget',
+    id: 's',
+    widget: 'solar-charger',
+    root: 'electrical.solar.main',
+    size: '2x1'
+  } as const
+  const context = contextOf(
+    { path: 'electrical.solar.main.panelPower', value: 186, meta: { units: 'W' } },
+    { path: 'electrical.solar.main.current', value: 13, meta: { units: 'A' } },
+    { path: 'electrical.solar.main.voltage', value: 14, meta: { units: 'V' } },
+    {
+      path: 'electrical.solar.main.panelVoltage',
+      value: 60,
+      meta: { units: 'V', zones: [{ lower: 50, state: 'alarm' }] }
+    }
+  )
+
+  it('shows the reading in an alarm zone', () => {
+    render(<Widget item={solar} context={context} />)
+    screen.getByText('60')
+    screen.getByText('Panel')
+    expect(screen.queryByText('Battery')).toBeNull()
+  })
+
+  it('says which voltage is which', () => {
+    expect(say(solar, context).text).toBe('186 W, 13 A, Battery 14 V, Panel 60 V, alarm')
+  })
 })
