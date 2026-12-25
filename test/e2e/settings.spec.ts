@@ -178,6 +178,65 @@ test.describe('access requests', () => {
     await visitor.dispose()
   })
 
+  test('approves neither of two that ask under one name', async ({ page, playwright }) => {
+    const stranger = await playwright.request.newContext({ baseURL: SERVER_URL })
+    const name = `${ASKING}${Date.now()}`
+    for (const data of [
+      { clientId: name, description: 'Spare tablet' },
+      { userId: name, password: 'a-password' }
+    ])
+      expect((await stranger.post('/signalk/v1/access/requests', { data })).status()).toBe(202)
+
+    await page.goto('#/notifications')
+    const person = page.getByRole('group', { name: `${name} wants an account` })
+    const device = page.getByRole('group', { name: 'Spare tablet wants access' })
+    await person.getByRole('button', { name: 'Approve' }).click()
+    await expect(page.getByText('Another request uses the same name. Deny both, and they can ask again.')).toBeVisible()
+    await expect(person).toBeVisible()
+    await expect(device).toBeVisible()
+    // Signal K denies the first of them, whichever was meant, so the second takes another touch.
+    await person.getByRole('button', { name: 'Deny' }).click()
+    await expect(device).toHaveCount(0)
+    await person.getByRole('button', { name: 'Deny' }).click()
+    await expect(person).toHaveCount(0)
+    const devices = await (await page.request.get('/skServer/security/devices')).json()
+    expect(devices.filter((d: { clientId: string }) => d.clientId === name)).toEqual([])
+    await stranger.dispose()
+  })
+
+  test('approves nothing when the request on the page is gone', async ({ page, playwright }) => {
+    const device = await playwright.request.newContext({ baseURL: SERVER_URL })
+    const clientId = `${ASKING}${Date.now()}`
+    await device.post('/signalk/v1/access/requests', { data: { clientId, description: 'Old tablet' } })
+    await page.goto('#/notifications')
+    const card = page.getByRole('group', { name: 'Old tablet wants access' })
+    await expect(card).toBeVisible()
+    // Signal K drops one after an hour without saying so.
+    await page.route('**/skServer/security/access/requests', (route) => route.fulfill({ json: [] }))
+    await card.getByRole('button', { name: 'Approve' }).click()
+    await expect(page.getByText('It has ended, or was answered somewhere else.')).toBeVisible()
+    await expect(card).toHaveCount(0)
+    const devices = await (await page.request.get('/skServer/security/devices')).json()
+    expect(devices.filter((d: { clientId: string }) => d.clientId === clientId)).toEqual([])
+    await device.dispose()
+  })
+
+  test('asks when a device’s access ends, even one that also names a person', async ({ page, playwright }) => {
+    const device = await playwright.request.newContext({ baseURL: SERVER_URL })
+    const clientId = `${ASKING}${Date.now()}`
+    const data = { clientId, userId: 'anna', password: 'a-password', description: 'Two-faced tablet' }
+    expect((await device.post('/signalk/v1/access/requests', { data })).status()).toBe(202)
+    await page.goto('#/notifications')
+    const card = page.getByRole('group', { name: 'Two-faced tablet wants access' })
+    await card.getByRole('combobox', { name: 'Expiration' }).click()
+    await page.getByRole('option', { name: 'Expires after a week' }).click()
+    await card.getByRole('button', { name: 'Approve' }).click()
+    await expect(card).toHaveCount(0)
+    await page.goto('#/settings/devices')
+    await expect(page.getByRole('link', { name: /^Two-faced tablet\s*Read only · Expires / })).toBeVisible()
+    await device.dispose()
+  })
+
   test('says when access requests can’t be loaded', async ({ page }) => {
     await page.route('**/skServer/security/access/requests', (route) => route.fulfill({ status: 500, body: 'Broken' }))
     await page.goto('#/notifications')

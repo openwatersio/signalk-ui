@@ -74,14 +74,16 @@ export function readNotification(
     isSilenced,
     isAcknowledged,
     acknowledgedAt: typeof status.acknowledgedAt === 'string' ? status.acknowledgedAt : undefined,
-    // The server leaves both of its own flags on after an answer, and refuses to silence an emergency.
+    // The server leaves both of its own flags on after an answer, and refuses to silence an emergency. An alert chimes
+    // once, so there is nothing to silence.
     canSilence:
       id !== undefined &&
       status.canSilence === true &&
       hasSound &&
       !isSilenced &&
       !isAcknowledged &&
-      level !== 'emergency',
+      level !== 'emergency' &&
+      level !== 'alert',
     canAcknowledge: id !== undefined && status.canAcknowledge === true && !isAcknowledged
   }
 }

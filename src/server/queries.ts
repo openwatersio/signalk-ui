@@ -472,23 +472,42 @@ export const useUpdateDevice = () =>
 export const useDeleteDevice = () =>
   useSecurityChange(queries.devices.queryKey, (clientId: string) => request(device(clientId), { method: 'DELETE' }))
 
+/**
+ * Refuses to approve a request that the server might take for another. It goes by the name alone and answers the first
+ * one with it, so a stranger's device asking under someone's name would get what they were given.
+ */
+async function checkStillFirst(client: QueryClient, { requestId, accessIdentifier }: AccessRequest) {
+  const { queryKey } = queries.accessRequests
+  const all = await request<unknown>('/skServer/security/access/requests')
+  if (!Array.isArray(all)) throw new Error('Signal K answered with something else.')
+  const requests = all as AccessRequest[]
+  await client.cancelQueries({ queryKey })
+  client.setQueryData(queryKey, requests)
+  if (requests.filter((r) => r.accessIdentifier === accessIdentifier).length > 1)
+    throw new Error('Another request uses the same name. Deny both, and they can ask again.')
+  if (!requests.some((r) => r.requestId === requestId)) throw new Error('It has ended, or was answered somewhere else.')
+}
+
 export function useAnswerRequest() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: ({
-      id,
+    mutationFn: async ({
+      asked,
       approve,
       ...body
     }: {
-      id: string
+      asked: AccessRequest
       approve: boolean
       permissions: Permission
       expiration: string
-    }) =>
-      request(`/skServer/security/access/requests/${encodeURIComponent(id)}/${approve ? 'approved' : 'denied'}`, {
-        method: 'PUT',
-        body
-      }),
+    }) => {
+      const id = asked.accessIdentifier
+      if (approve) await checkStillFirst(client, asked)
+      return request(
+        `/skServer/security/access/requests/${encodeURIComponent(id)}/${approve ? 'approved' : 'denied'}`,
+        { method: 'PUT', body }
+      )
+    },
     onSuccess: () =>
       Promise.all([
         client.invalidateQueries({ queryKey: queries.accessRequests.queryKey }),

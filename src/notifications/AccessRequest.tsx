@@ -15,7 +15,11 @@ const EXPIRES = EXPIRATIONS.map((e): [string, string] => [
   e.const === 'NEVER' ? 'Never expires' : `Expires ${e.title.toLowerCase()}`
 ])
 
-export const isPerson = (r: AccessRequest) => !!r.clientRequest?.accessRequest?.userId
+/** Whether approving it makes an account. Signal K makes a device of anything with a `clientId`, whatever else it says. */
+export function isPerson(r: AccessRequest) {
+  const asked = r.clientRequest?.accessRequest
+  return !asked?.clientId && !!asked?.userId
+}
 
 /** Who or what is asking. A device can describe itself with anything, and the server passes it on unchecked. */
 function requesterName(r: AccessRequest) {
@@ -54,7 +58,7 @@ export function AccessRequestRow({ request: r }: { request: AccessRequest }) {
   // Awaited, because the callbacks of mutate are dropped once the card is gone, and answering removes it.
   const reply = async (approve: boolean) => {
     try {
-      await answer.mutateAsync({ id: r.accessIdentifier, approve, permissions, expiration })
+      await answer.mutateAsync({ asked: r, approve, permissions, expiration })
     } catch (problem) {
       toast.error('Couldn’t answer it', { description: (problem as Error).message })
     }
