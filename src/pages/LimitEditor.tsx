@@ -197,7 +197,7 @@ function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: Ret
           }}
         />
       )}
-      <LeaveGuard when={isChanged && !save.isPending && !isNewAndEmpty(isNew, zone)} />
+      <LeaveGuard when={isChanged && !isNewAndEmpty(isNew, zone)} isSaving={save.isPending} />
     </div>
   )
 }

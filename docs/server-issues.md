@@ -349,3 +349,11 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **In this UI:** [the plugin](../plugin/landingPage.cjs) leaves the setting alone. It puts a route of its own ahead of the server's in Express's list of routes, which plugins aren't meant to reach. If a later server hides that list, the server's address opens what it would without this plugin. When the server loads the plugin with `/ui/` saved, the plugin removes it with the server's own `writeSettingsFile`, which isn't meant for plugins either. It leaves the file alone, and says so in the log, while the server runs on sample data or on settings it couldn't read. It can't remove it once it is uninstalled.
 - **What would need to change:** a plugin could offer a landing page that lasts only while it runs, and this one would then drop its route. The server would open `/admin/` when the page in its settings is gone, and admins could choose the page in the settings.
 - **Status:** not reported upstream.
+
+## A refused request answers with part of a web page
+
+- **Where:** `src/tokensecurity.ts`, `permissionDeniedMessage` and `http_authorize`.
+- **What happens:** a request without permission gets `You do not have permission to view this resource, <a href='/admin/#/login'>Please Login</a>` as plain text, unless it asks for JSON alone. One whose session has ended gets `Unauthorized` or `bad auth token`. All three have status 401, so only the words tell a session that ended from someone who isn't allowed.
+- **Evidence:** read in 2.38.2, and seen when a session ends during a save.
+- **In this UI:** the three texts are replaced by plain ones, and any 401 asks who is signed in again.
+- **Status:** not reported.

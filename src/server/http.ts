@@ -32,7 +32,7 @@ export async function request<T>(path: string, { method = 'GET', body, signal }:
   } catch {
     // Some endpoints answer in plain text.
   }
-  if (!response.ok) throw new ServerError(response.status, messageFrom(data) || response.statusText)
+  if (!response.ok) throw new ServerError(response.status, plainly(messageFrom(data) || response.statusText))
   return data as T
 }
 
@@ -44,6 +44,13 @@ function messageFrom(data: unknown): string {
     if (typeof error === 'string') return error
   }
   return ''
+}
+
+/** The server's words for turning a request away are for programs, and one of them is part of a web page. */
+export function plainly(message: string) {
+  if (message === 'Unauthorized' || message === 'bad auth token') return 'You’re signed out.'
+  if (message.startsWith('You do not have permission')) return 'You don’t have permission.'
+  return message
 }
 
 /** A package name as the app store endpoints want it: the scope stays its own path segment. */

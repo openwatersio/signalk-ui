@@ -94,6 +94,8 @@ The goal is one place for everything on the boat that needs the crew's attention
 | Security on, no public viewing | The sign-in page first |
 | Security off | No sign-in page. Settings says that anyone can change anything, on the row that leads to Security |
 
+A sign-in can end while someone is changing settings. The sign-in page then covers the page they were on, and what they entered is still there once they sign in again.
+
 When a person or device requests access, an admin answers it in Notifications.
 
 ## Where each page goes

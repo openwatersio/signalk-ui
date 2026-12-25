@@ -407,7 +407,7 @@ function DeviceName({ source, initial, fallback }: { source: string; initial: st
           }
         />
       )}
-      <LeaveGuard when={isChanged && !rename.isPending} />
+      <LeaveGuard when={isChanged} isSaving={rename.isPending} />
     </>
   )
 }
