@@ -666,13 +666,16 @@ for (const width of [320, 390, 412, 430])
     await page.goto('/')
     const tanks = page.locator('[data-widget="tank"]')
     await expect(tanks.getByText('24 L of 200 L', { exact: true })).not.toHaveCount(0)
-    await expect(tanks.getByText('12400 L', { exact: true })).toBeVisible()
     await expect(tanks.getByText('12400 L of 20000 L', { exact: true })).toBeVisible()
     await expect(tanks).toHaveCount(8)
     await expect(tanks.getByText('of 200 L', { exact: true })).toBeVisible()
-    // The shortest form keeps the one that is in an alarm zone.
-    await expect(tanks.getByText('of 20000 L', { exact: true })).toBeVisible()
-    if (width === 412) await expect(tanks.getByText('24 of 200 L', { exact: true })).toBeVisible()
+    if (width === 412) {
+      // Four columns are the narrowest a tile gets. In three, which form fits depends on how a system draws the font.
+      await expect(tanks.getByText('24 of 200 L', { exact: true })).toBeVisible()
+      await expect(tanks.getByText('12400 L', { exact: true })).toBeVisible()
+      // The shortest form keeps the one that is in an alarm zone.
+      await expect(tanks.getByText('of 20000 L', { exact: true })).toBeVisible()
+    }
 
     const drawn = await page.locator('[data-widget] :is(.tabular-nums, .truncate)').evaluateAll((all) =>
       all.map((each) => {
