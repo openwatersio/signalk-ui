@@ -10,6 +10,7 @@ const LEVEL = 'notifications.environment'
 const DRAGGING = { state: 'alarm', message: 'The anchor is dragging', method: ['visual', 'sound'] }
 const LOW_FUEL = { state: 'warn', message: 'Fuel is under a quarter', method: ['visual'] }
 const FLAT = { state: 'alert', message: 'The bow battery is low', method: [] }
+const CONFIG = '/skServer/security/config'
 const OVER = { state: 'normal', message: '', method: [] }
 
 /** What stands over the page. The list and the bell say the same things. */
@@ -163,7 +164,6 @@ test('an app leaves full screen for an alarm, and not for a warning', async ({ p
 })
 
 test('someone who can see the boat sees its alarms while signing in', async ({ browser }) => {
-  const CONFIG = '/skServer/security/config'
   const config = (await (await boat.page.request.get(CONFIG)).json()) as object
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
   try {
@@ -175,7 +175,7 @@ test('someone who can see the boat sees its alarms while signing in', async ({ b
     await expect(visitor.getByRole('heading', { name: 'Sign in to Signal K' })).toBeVisible()
     await expect(toasts(visitor).getByRole('group', { name: 'The anchor is dragging' })).toBeVisible()
   } finally {
-    await boat.page.request.put(CONFIG, { data: config })
+    expect((await boat.page.request.put(CONFIG, { data: config })).ok()).toBe(true)
     await context.close()
   }
 })
@@ -249,6 +249,67 @@ test('a sign-in page over unsaved changes hides what is new from whoever is look
   await expect(toasts(page).getByRole('group', { name: 'Fuel is under a quarter' })).toBeVisible()
   // Snoozed before, and still is.
   await expect(toasts(page).getByRole('group')).toHaveCount(2)
+})
+
+test('an alarm that makes no sound shows over a sign-in page that covers unsaved changes', async ({
+  page,
+  context
+}) => {
+  await open(page, './#/settings/priority')
+  await page.getByLabel('Delay (seconds)').fill('30')
+  await context.clearCookies()
+  await page.getByRole('button', { name: 'Save' }).click()
+  const signIn = page.getByRole('dialog', { name: 'Sign in to save your changes' })
+  await expect(signIn).toBeVisible()
+  await says({ [OTHER]: FLAT, [FAST]: { ...DRAGGING, method: ['visual'] } })
+  // Anyone may be looking, so it doesn't say what is wrong. Only who is signed in can acknowledge.
+  const toast = toasts(page).getByRole('group', { name: 'An alarm needs an answer' })
+  await expect(toast).toBeVisible()
+  await expect(toasts(page).getByRole('group')).toHaveCount(1)
+  await expect(toast.getByRole('button')).toHaveCount(1)
+  await expect(toasts(page).getByText('The anchor is dragging')).toHaveCount(0)
+  await toast.getByRole('button', { name: 'Snooze' }).click()
+  await page.getByRole('menuitem', { name: 'For 5 minutes' }).click()
+  await expect(toast).toHaveCount(0)
+  // Of two as urgent, the one that sounds comes first, however old.
+  await says({ [LOW]: { ...LOW_FUEL, state: 'alarm', method: ['visual', 'sound'] } })
+  const sounding = toasts(page).getByRole('group', { name: 'An alarm is sounding' })
+  await expect(sounding).toBeVisible()
+  await says({ [OTHER]: { ...FLAT, state: 'alarm', method: ['visual'] } })
+  await expect(sounding).toContainText('and 1 more')
+  // More urgent, so it is back. An emergency always sounds.
+  await says({ [FAST]: { ...DRAGGING, state: 'emergency', method: ['visual'] } })
+  await expect(toasts(page).getByRole('group', { name: 'An emergency is sounding' })).toContainText('and 2 more')
+  await signIn.getByLabel('Password').fill('admin')
+  await signIn.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByLabel('Delay (seconds)')).toHaveValue('30')
+  await expect(toasts(page).getByRole('group', { name: 'The anchor is dragging' })).toBeVisible()
+})
+
+test('an alarm over that page is named on a boat open to everyone, and leads nowhere', async ({ page, context }) => {
+  const config = (await (await boat.page.request.get(CONFIG)).json()) as object
+  try {
+    const saved = await boat.page.request.put(CONFIG, { data: { ...config, allow_readonly: true } })
+    expect(saved.ok()).toBe(true)
+    await open(page, './#/settings/priority')
+    await page.getByLabel('Delay (seconds)').fill('30')
+    await context.clearCookies()
+    await page.getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByRole('dialog', { name: 'Sign in to save your changes' })).toBeVisible()
+    await says({ [FAST]: DRAGGING })
+    const toast = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
+    await expect(toast.getByRole('button', { name: 'Snooze' })).toBeVisible()
+    // The server would refuse it, and the page it leads to is covered.
+    await expect(toast.getByRole('button')).toHaveCount(1)
+    await expect(toast.getByRole('link')).toHaveCount(0)
+    // However much it says, the way to sign in stays in reach.
+    await page.setViewportSize({ width: 390, height: 844 })
+    await says({ [FAST]: { ...DRAGGING, message: 'The anchor is dragging. '.repeat(150) } })
+    await expect(toasts(page).getByText('dragging. The anchor')).toBeVisible()
+    await page.getByLabel('Password').click({ timeout: 5000 })
+  } finally {
+    expect((await boat.page.request.put(CONFIG, { data: config })).ok()).toBe(true)
+  }
 })
 
 test('what was there before the connection dropped isn’t news when it is back', async ({ page }) => {
