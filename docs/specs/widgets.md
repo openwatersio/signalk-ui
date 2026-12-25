@@ -96,7 +96,7 @@ A widget and a page are saved as plain data. A preset is code of this UI's own a
 | `show` | Is | Needs |
 | --- | --- | --- |
 | `number` | The value as text, with its unit | Any value. `of` names a second path, for "124 of 200 L" |
-| `level` | A bar that fills, with alarm zones marked | A range |
+| `level` | A bar that fills, with alarm zones marked | A range. Without one it is only the number, since an empty bar would read as an empty tank |
 | `gauge` | A dial with alarm zones. An angle has its own kind of dial. See [Angles](#angles) | A range, or an angle |
 | `graph` | A line over time, past or to come. See [Graphs](#graphs) | A path with history, or a series |
 | `state` | The value's alarm state, as a colored mark and its message | A path with zones |
@@ -142,15 +142,15 @@ A tile can be any rectangle of cells. These are the sizes offered first, and the
 
 | Size | Shows |
 | --- | --- |
-| `1x1` | The main field |
-| `2x1`, `1x2` | The main field, and one more where it fits |
+| `1x1` | The main field and one more. Alone, a level has its bar |
+| `2x1`, `1x2` | The main field, and two more |
 | `4x1`, `1x4` | A strip: the main field, and as many more as fit along it |
-| `2x2` | The main field large, and two more |
+| `2x2` | The main field large, and up to four more |
 | `4x2`, `4x4` | A graph at full width, or more fields |
 | Expanded | Everything |
 
 - **Sizes come from the fields.** Those offered first are where a widget shows more than at the one before. Dragging a corner reaches the rest, down to the smallest the main field can be read at. A widget doesn't list its own.
-- **What the boat doesn't report is left out,** and the next field takes its place. A battery with no temperature has no gap where it would be.
+- **What the boat doesn't report is left out,** and the next field takes its place, the main one's too. A battery with no temperature has no gap where it would be, and one that reports only its voltage shows that large.
 - **The tile's frame is the host's:** background, corners, padding, the name at the top, and the stale and not-set-up states.
 - **Widgets are set in [Barlow](https://fonts.google.com/specimen/Barlow),** at a heavier weight for values than for names. Its narrow digits can be larger in the same tile, which counts for most in sunlight and from across a cabin. Digits are tabular, so a value doesn't shift as it changes. The rest of the UI keeps its own typeface.
 - **Colors are the host's,** so a widget follows light, dark and night colors, and a one-color lock screen. A person can [pick one](#a-widgets-color) for a widget on their page.
@@ -453,16 +453,15 @@ A field of a node can hold one of these in place of a value. There is no express
 
 ## Build order
 
-What exists: widgets saved in Home's layout, a settings form with a path picker, the sizes `1x1` to `2x2`, and nine built-in types: `number`, `bar`, `gauge`, `battery`, `tank`, `engine`, `solar-charger`, `charger` and `alternator`. Each type has `slots` and a `body` written as a [tree](#a-tree-of-primitives). A tap opens the first value in Data. The code is in [src/widgets](../../src/widgets).
+What exists: widgets saved in Home's layout, a settings form with a path picker, the sizes `1x1` to `2x2`, and nine built-in types: `number`, `bar`, `gauge`, `battery`, `tank`, `engine`, `solar-charger`, `charger` and `alternator`. The battery is a list of `number` and `level` fields, laid out by [fields.ts](../../src/widgets/fields.ts). Each of the others has `slots` and a `body` written as a [tree](#a-tree-of-primitives). A tap opens the first value in Data. The code is in [src/widgets](../../src/widgets).
 
 Each step is small, works on its own, and shapes the one after it.
 
-1. **The battery from fields,** at the sizes it has, drawn by the host's layouts. It has to look as good as its hand-made layout did, or the format changes before anything else is built on it.
-2. **The other built-in types,** a few at a time, with their hand-made layouts removed.
-3. **A `switch`,** the first field that controls something.
-4. **A chart beside widgets:** a ready-made Underway page in a fixed arrangement, with the [panel](home.md#on-other-screens) on a phone.
-5. **The [grid](home.md#the-grid),** with things placed anywhere at any size.
-6. **New widget,** from the same fields.
+1. **The other built-in types from fields,** a few at a time, each looking as good as its hand-made layout, which then goes.
+2. **A `switch`,** the first field that controls something.
+3. **A chart beside widgets:** a ready-made Underway page in a fixed arrangement, with the [panel](home.md#on-other-screens) on a phone.
+4. **The [grid](home.md#the-grid),** with things placed anywhere at any size.
+5. **New widget,** from the same fields.
 
 What comes after is chosen from these by what people ask for, in no order yet: the larger view and other taps, the rest of the [controls](#controls), panels, a widget's color, [graphs](#graphs), [plugins](#from-a-plugin) with `signalk-tides` as the first, [drawings](#drawings), a [layout for each screen](home.md#a-layout-for-each-screen), and the iOS and Android apps with [a phone's home screen](#on-a-phones-home-screen), which needs a stage in the [native plan](../native/PLAN.md#stages).
 
@@ -479,7 +478,7 @@ What comes after is chosen from these by what people ask for, in no order yet: t
 | Decision | Proposal |
 | --- | --- |
 | Whether a plugin may answer with a drawing, or only with a series | Both, as in [Ways to draw a curve](#ways-to-draw-a-curve) |
-| Whether fields alone look good enough for the built-in widgets | Try the battery, engine and solar charger at every size first. They are the hardest |
+| Whether fields alone look good enough for the built-in widgets | Yes for the battery, at the sizes it has. The engine and solar charger are the next hardest, since some of their readings need a word beside them |
 | Where a plugin declares its widgets | A file named in `package.json`, found through the server's list of webapps. A plugin with no webapp would need the server to list it too, or a resource type of its own as Plotter Extensions has |
 | A shared format with Skip and KIP | Propose the definition here as a neutral one on [skip#744](https://github.com/halos-org/skip/issues/744) before its first implementation |
 | Sharing a widget made by hand with everyone aboard | By file at first. An admin saving it to the boat, for everyone's list, can come later |
