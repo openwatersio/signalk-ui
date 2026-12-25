@@ -12,7 +12,7 @@ import {
 } from 'node:fs'
 import { createConnection, createServer } from 'node:net'
 import { homedir, networkInterfaces } from 'node:os'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
@@ -41,7 +41,7 @@ export const DEFAULTS = {
   limitMB: 50_000,
   /** What a virtual Mac takes, and what must stay free beyond that for everything else to grow into. */
   copyMB: 8_700,
-  spareMB: 1_000,
+  spareMB: 4_000,
   diskGB: 40
 }
 
@@ -67,7 +67,9 @@ export function isOurs(each, repo) {
  */
 export const WORK = {
   upload: { asks: 'Find a Mac to upload', runs: 'Upload on our Mac', suffix: '-upload' },
-  test: { asks: 'Find a Mac', runs: 'iOS app on our Mac', suffix: '' }
+  test: { asks: 'Find a Mac', runs: 'iOS app on our Mac', suffix: '' },
+  /** The second try, for a test that ended without a result. */
+  again: { asks: 'Find a Mac again', runs: 'iOS app again on our Mac', suffix: '-again' }
 }
 
 /** The name a run waits for, and the label its job asks for. */
@@ -81,19 +83,55 @@ export const isAsking = (jobs, work = 'test') =>
 export const isPromised = (jobs, work = 'test') =>
   jobs.some((job) => job.name.includes(WORK[work].runs) && job.status === 'queued')
 
-/** Adds up `top -stats pid,mem`, whose sizes look like 812K, 1024M+ or 2G. */
-export function totalMB(top) {
+/** Whether a step of a run's first try failed, which another try could hide. A step that was cut short has not. */
+export const hasFailed = (jobs) =>
+  jobs.some((job) => job.name.includes(WORK.test.runs) && job.steps?.some((step) => step.conclusion === 'failure'))
+
+/** Reads `top -stats pid,mem`, whose sizes look like 812K, 1024M+ or 2G. */
+export function readTop(top) {
   const lines = top.split('\n')
   const heading = lines.findIndex((line) => /^PID\s+MEM\s*$/.test(line))
   const processes = lines.slice(heading + 1).filter((line) => line.trim())
   if (heading < 0 || !processes.length) throw new Error('Could not read how much memory is in use.')
-  let total = 0
-  for (const line of processes) {
-    const found = line.match(/^\s*\d+\*?\s+([\d.]+)([BKMG])[+-]?\s*$/)
+  return processes.map((line) => {
+    const found = line.match(/^\s*(\d+)\*?\s+([\d.]+)([BKMG])[+-]?\s*$/)
     if (!found) throw new Error(`Could not read how much memory is in use: ${line}`)
-    total += Number(found[1]) * { B: 1 / 1048576, K: 1 / 1024, M: 1, G: 1024 }[found[2]]
+    const mb = Number(found[2]) * { B: 1 / 1048576, K: 1 / 1024, M: 1, G: 1024 }[found[3]]
+    return { pid: Number(found[1]), mb }
+  })
+}
+
+export const totalMB = (processes) => Math.round(processes.reduce((total, { mb }) => total + mb, 0))
+
+/**
+ * Adds up memory by process group, which is usually one command and everything it started. `ps` is what
+ * `ps -axo pid=,pgid=,comm=` prints. The largest comes first, named after its largest process.
+ */
+export function groupMemory(processes, ps) {
+  const known = new Map()
+  for (const line of ps.split('\n')) {
+    const found = line.match(/^\s*(\d+)\s+(\d+)\s+(.+?)\s*$/)
+    if (found) known.set(Number(found[1]), { group: Number(found[2]), name: basename(found[3]) })
   }
-  return Math.round(total)
+  const groups = new Map()
+  for (const { pid, mb } of [...processes].sort((a, b) => b.mb - a.mb)) {
+    // `ps` leaves out the kernel, and whatever ended since. That can't share a key with a group that has its number.
+    const { group, name } = known.get(pid) ?? { group: `process ${pid}`, name: pid ? `process ${pid}` : 'kernel_task' }
+    const sum = groups.get(group) ?? { group, pid, name, mb: 0, count: 0 }
+    groups.set(group, { ...sum, mb: sum.mb + mb, count: sum.count + 1 })
+  }
+  return [...groups.values()].sort((a, b) => b.mb - a.mb)
+}
+
+/** Says what a group uses, and what it used `before`, if that is known, so that what grew stands out. */
+export function describeGroup({ group, name, mb, count }, before, folder) {
+  const then = before?.find((each) => each.group === group)
+  const about = [
+    before ? `${Math.round(then?.mb ?? 0)} MB at the start` : 'unknown at the start',
+    ...(count > 1 ? [`${count} processes`] : []),
+    ...(folder && folder !== '/' ? [`in ${folder}`] : [])
+  ]
+  return `${name} ${Math.round(mb)} MB (${about.join(', ')})`
 }
 
 /** Why a virtual Mac can't start now, or nothing if it can. */
@@ -117,11 +155,33 @@ function readConfig() {
   return config
 }
 
-const usedMB = async () => totalMB((await run('/usr/bin/top', ['-l', '1', '-stats', 'pid,mem'])).stdout)
+const memory = async () => readTop((await run('/usr/bin/top', ['-l', '1', '-stats', 'pid,mem'])).stdout)
+
+async function byGroup(processes) {
+  const { stdout } = await run('/bin/ps', ['-axo', 'pid=,pgid=,comm='], {
+    maxBuffer: 16 * 1024 * 1024,
+    timeout: 30_000
+  })
+  return groupMemory(processes, stdout)
+}
+
+/** The folder a process works in, which tells one node or java from another. Nothing if it can't be read. */
+async function folderOf(pid) {
+  const args = ['-a', '-d', 'cwd', '-p', `${pid}`, '-Fn']
+  const { stdout } = await run('/usr/sbin/lsof', args, { timeout: 5000 }).catch(() => ({ stdout: '' }))
+  return stdout.match(/^n(.+)$/m)?.[1]
+}
+
+/** Writes down what uses the most memory. */
+async function logMemory(processes, before) {
+  const most = (await byGroup(processes)).slice(0, 8)
+  const folders = await Promise.all(most.map(({ pid }) => folderOf(pid)))
+  log(`Using the most: ${most.map((each, index) => describeGroup(each, before, folders[index])).join('; ')}.`)
+}
 
 async function measure(config) {
-  const [used, { stdout: disk }] = await Promise.all([usedMB(), run('/bin/df', ['-g', config.tartHome])])
-  return { usedMB: used, freeGB: Number(disk.trim().split('\n').at(-1).split(/\s+/)[3]) }
+  const [processes, { stdout: disk }] = await Promise.all([memory(), run('/bin/df', ['-g', config.tartHome])])
+  return { usedMB: totalMB(processes), freeGB: Number(disk.trim().split('\n').at(-1).split(/\s+/)[3]) }
 }
 
 /** The copy that is running, so that stopping this program stops it too. */
@@ -169,19 +229,28 @@ class Copy {
   async watch() {
     this.peakMB = 0
     let failed = 0
+    /** What used the memory at the start. Only for the log, so nothing here waits for it. */
+    let before
     while (!this.gone) {
       await sleep(3000)
       if (this.gone) return
       try {
-        const used = await usedMB()
+        const processes = await memory()
+        const used = totalMB(processes)
         failed = 0
+        before ??= byGroup(processes).catch(() => undefined)
         this.peakMB = Math.max(this.peakMB, used)
         if (used <= this.config.limitMB || this.gone) continue
         log(`${used} MB of memory is in use. Stopping ${this.name}.`)
+        // Not waited for, because the memory is needed now.
+        before
+          .then((then) => logMemory(processes, then))
+          .catch((error) => log(`Could not tell what uses the memory: ${error.message}`))
       } catch (error) {
         if (++failed < 5 || this.gone) continue
         log(`Stopping ${this.name}, because nothing is watching the memory. ${error.message}`)
       }
+      this.stopped = true
       // Lets the runner tell GitHub, which otherwise waits a long time for it.
       const told = this.tart('exec', this.name, 'pkill', '-INT', '-f', 'Runner.Listener').then(() => sleep(5000))
       await Promise.race([told.catch(() => {}), sleep(8000)])
@@ -331,8 +400,11 @@ export class GitHub {
     return (await this.call('GET', path)).jobs
   }
 
-  /** What needs a Mac: uploads first, then the oldest. `tries` counts how often this one has tried each. */
-  async waiting(tries) {
+  /**
+   * What needs a Mac: uploads first, then the oldest. `tries` counts how often this one has tried each, and `stopped`
+   * has the labels of the jobs it stopped itself. Only those get a second try: one that ran out of time would again.
+   */
+  async waiting(tries, stopped = new Set()) {
     const path = `repos/${this.config.repo}/actions/runs?per_page=100&status=`
     const pages = [await this.call('GET', `${path}in_progress`), await this.call('GET', `${path}queued`)]
     const runs = pages.flatMap((page) => page.workflow_runs).filter((each) => isOurs(each, this.config.repo))
@@ -343,7 +415,9 @@ export class GitHub {
       for (const work of Object.keys(WORK)) {
         const label = labelFor(each, work)
         const tried = tries.get(label) ?? 0
-        if (tried < 3 && (isPromised(jobs, work) || (isAsking(jobs, work) && !tried))) found.push({ each, work, label })
+        const allowed = work !== 'again' || (stopped.has(labelFor(each)) && !hasFailed(jobs))
+        if (tried < 3 && (isPromised(jobs, work) || (isAsking(jobs, work) && !tried && allowed)))
+          found.push({ each, work, label })
       }
     }
     return found.sort((a, b) => (b.work === 'upload') - (a.work === 'upload') || a.each.id - b.each.id)
@@ -406,10 +480,11 @@ export class Line {
   }
 }
 
-async function takeJob(config, github, one) {
+async function takeJob(config, github, one, stopped) {
   const { each, work, label } = one
   const copy = new Copy(config, label)
   let runner
+  let started = false
   try {
     await copy.start()
     const network = await checkNetwork(copy)
@@ -421,7 +496,6 @@ async function takeJob(config, github, one) {
     runner = registered.runner
 
     let said = Promise.resolve()
-    let started = false
     /** Ends when the run no longer needs this Mac, or its job has taken longer than it is allowed to. */
     async function unwanted() {
       const until = Date.now() + 10 * 60_000
@@ -452,6 +526,8 @@ async function takeJob(config, github, one) {
     log(`${label} ended (${outcome}). Memory in use peaked at ${copy.peakMB} MB.`)
     await saveDiagnostics(copy, label)
   } finally {
+    // Not one that was stopped before its job began: that takes the same label again, and can still run out of time.
+    if (copy.stopped && started) stopped.add(label)
     if (runner) await github.unregister(runner.id)
     await copy.delete()
   }
@@ -510,6 +586,7 @@ async function serve(config) {
   log(`Waiting for iOS jobs from ${config.repo}.`)
   const line = new Line(github)
   const tries = new Map()
+  const stopped = new Set()
   /** The label of what this Mac is doing, and whether it is still busy with it. */
   let taken
   let busy = false
@@ -520,7 +597,7 @@ async function serve(config) {
       // Also after each job, in case its copy could not be deleted. After a restart, the disk may still be on its way.
       if (!clean && !busy) await cleanUp(config)
       if (!busy) clean = true
-      const waiting = existsSync(join(HOME, 'paused')) ? [] : await github.waiting(tries)
+      const waiting = existsSync(join(HOME, 'paused')) ? [] : await github.waiting(tries, stopped)
       const next = busy ? undefined : waiting[0]
       if (next) {
         const reason = noRoom(await measure(config), config)
@@ -533,7 +610,7 @@ async function serve(config) {
           busy = true
           taken = next.label
           // Not waited for, so that what comes in meanwhile hears that it is in line.
-          takeJob(config, github, next)
+          takeJob(config, github, next, stopped)
             .catch(async (error) => {
               log(error.message)
               taken = undefined
