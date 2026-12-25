@@ -524,7 +524,7 @@ test('draws an engine’s other readings in one size, on one line with their wor
           const number = label.parentElement!.querySelector('.tabular-nums')!
           const { left, right } = label.parentElement!.getBoundingClientRect()
           return {
-            size: Math.round(parseFloat(getComputedStyle(number).fontSize)),
+            size: parseFloat(getComputedStyle(number).fontSize),
             apart: Math.abs(baseline(label) - baseline(number)),
             fits: label.getBoundingClientRect().right <= number.getBoundingClientRect().left,
             left,
@@ -532,7 +532,8 @@ test('draws an engine’s other readings in one size, on one line with their wor
           }
         })
       )
-    expect(new Set(drawn.map(({ size }) => size)).size).toBe(1)
+    const sizes = drawn.map(({ size }) => size)
+    expect(Math.max(...sizes) - Math.min(...sizes)).toBeLessThan(0.5)
     for (const { apart, fits } of drawn) {
       expect(apart).toBeLessThan(1)
       expect(fits).toBe(true)
@@ -574,7 +575,11 @@ for (const width of [320, 390, 412, 430])
         return {
           text: number.textContent,
           size: parseFloat(getComputedStyle(number).fontSize),
-          fits: inside.left >= tile.left && inside.right <= tile.right && inside.bottom <= tile.bottom,
+          fits:
+            inside.top >= tile.top &&
+            inside.left >= tile.left &&
+            inside.right <= tile.right &&
+            inside.bottom <= tile.bottom,
           isCut: !!word && word.scrollWidth > word.clientWidth
         }
       })
