@@ -12,7 +12,7 @@ import { cn } from 'cn'
 import { Sided } from '@/components/Sided'
 import { roomOf, smallWidth, USUAL } from '@/widgets/Body'
 import { typeOf } from '@/widgets/catalog'
-import { readWidget, type Context, type Reading, type State } from '@/widgets/slots'
+import { optionsOf, readWidget, type Context, type Reading, type State } from '@/widgets/slots'
 import { describe } from '@/widgets/Widget'
 import type { WidgetItem } from './model'
 
@@ -290,15 +290,21 @@ function Summary({ items, context, isHidden, opacity, onOpen }: SummaryProps) {
               </span>
               {/* From the top, so the names stay in line when only some of the units are under their numbers. */}
               <span aria-hidden className="flex h-full flex-col gap-1 pt-1">
-                <span className="truncate text-xs leading-tight text-muted-foreground">
-                  {reading.short ?? reading.name}
+                <span
+                  className={cn(
+                    'truncate text-xs leading-tight text-muted-foreground',
+                    // Something else about it is wrong, and this value isn't.
+                    reading.state !== main?.state && STATE_COLORS[reading.state]
+                  )}
+                >
+                  {optionsOf(item).name === 'full' ? reading.name : (reading.short ?? reading.name)}
                 </span>
                 <span className="flex flex-wrap items-baseline justify-center gap-x-0.5">
                   <span
                     style={{ fontSize }}
                     className={cn(
                       'leading-none font-semibold tracking-tight whitespace-nowrap tabular-nums',
-                      STATE_COLORS[reading.state]
+                      main && STATE_COLORS[main.state]
                     )}
                   >
                     {main?.side === undefined ? (

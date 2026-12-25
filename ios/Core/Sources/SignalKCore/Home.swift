@@ -68,10 +68,14 @@ public struct WebApp: Sendable, Equatable, Identifiable, Hashable {
     private static func arranged(_ saved: JSON?) -> [String]? {
         guard let pages = saved?["pages"]?.array else { return nil }
         var seen: Set<String> = []
-        return pages.flatMap { $0["items"]?.array ?? [] }.compactMap { item in
-            guard let id = item["id"]?.string, let kind = item["type"]?.string, seen.insert(id).inserted else { return nil }
-            return kind == "app" ? id : nil
+        var ids: [String] = []
+        for item in pages.flatMap({ $0["items"]?.array ?? [] }) {
+            guard let id = item["id"]?.string, let kind = item["type"]?.string, seen.insert(id).inserted else { continue }
+            // The web can show an app in place on a page. Here that is its icon.
+            let app = kind == "app" ? id : kind == "frame" ? item["app"]?.string : nil
+            if let app, !ids.contains(app) { ids.append(app) }
         }
+        return ids
     }
 }
 

@@ -197,6 +197,8 @@ Moving between pages, adding, naming and ordering them are built. Items on a pag
 
 ### App frames
 
+[Pages](#pages) says how much of this is built: a page has one frame for now, and the button that opens the app is in the page bar.
+
 An app can be shown in place on a page, running, beside widgets: a chart, a radar, a camera. While editing, an app's menu has "Show on the page", and "Show as an icon" to go back.
 
 - **It has no bar of ours.** A button on its corner opens the app full screen, and Home leads back.

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import contract from '../../test/contract/home.json'
 import {
+  addFrame,
+  frameOn,
+  frameToIcon,
   add,
   addItem,
   byLastUsed,
@@ -203,5 +206,25 @@ describe('pages', () => {
   it('keeps a page’s own fields, and ones it doesn’t know, when read from storage', () => {
     const saved = readSaved({ pages: [{ id: 'x1', name: 'Sailing', icon: 'wind', preset: 'sailing', items: [] }] })
     expect(saved.pages).toEqual([{ id: 'x1', name: 'Sailing', icon: 'wind', preset: 'sailing', items: [] }])
+  })
+})
+
+describe('an app shown in place', () => {
+  const pages: LayoutPage[] = [page('a', 'b'), page('c')]
+
+  it('takes the place of its icon on that page, and a page shows one', () => {
+    const shown = addFrame(pages, 'a')
+    expect(frameOn(shown)).toEqual({ type: 'frame', id: expect.any(String), app: 'a' })
+    expect(shown[0]!.items.map(({ id }) => id)).toEqual([frameOn(shown)!.id, 'b'])
+    expect(addFrame(shown, 'c')).toBe(shown)
+    // An icon on another page stays there.
+    expect(addFrame(pages, 'c')[1]).toEqual(pages[1])
+  })
+
+  it('goes back to an icon, unless Home has one', () => {
+    const shown = addFrame(pages, 'a')
+    expect(frameToIcon(shown, frameOn(shown)!)).toEqual(pages)
+    const twice = addFrame(pages, 'c')
+    expect(frameToIcon(twice, frameOn(twice)!)).toEqual(pages)
   })
 })

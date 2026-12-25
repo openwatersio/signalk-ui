@@ -213,7 +213,12 @@ export function asOrdinary(page: LayoutPage, items: readonly Item[]): LayoutPage
   const found = presetOf(page.preset)
   if (!found) return page
   const { preset: _, hidden: __, order: ___, sizes: ____, ...rest } = page
-  return { ...rest, items: [...widgetsFor(found, items, page), ...page.items] }
+  // Named for the page as well, since a page made from the same preset can have the same widgets.
+  const widgets = widgetsFor(found, items, page).map((widget) => ({
+    ...widget,
+    id: `${page.id ?? 'page'}:${widget.id}`
+  }))
+  return { ...rest, items: [...widgets, ...page.items] }
 }
 
 /**

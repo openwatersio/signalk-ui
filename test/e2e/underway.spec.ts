@@ -582,6 +582,27 @@ test.describe('on a phone', () => {
     expect(frame.width).toBeGreaterThan(380)
   })
 
+  test('the closed panel colors what is wrong, and uses the name someone chose', async ({ page }) => {
+    const house = {
+      capacity: { stateOfCharge: { value: 0.8, meta: { units: 'ratio' } } },
+      temperature: { value: 340, meta: { units: 'K', zones: [{ lower: 330, state: 'alarm', message: 'Hot' }] } }
+    }
+    await page.routeWebSocket('**/signalk/v1/stream**', () => {})
+    await report(page, { electrical: { batteries: { house } }, navigation: { speedOverGround: { value: 3 } } })
+    const speed = { ...reading('navigation.speedOverGround'), options: { name: 'full' } }
+    const battery = { type: 'widget', id: 'house', widget: 'battery', root: 'electrical.batteries.house' }
+    await seed([TWO[0]!, { ...UNDERWAY, items: [FRAME, battery, speed] }])
+    await standIn(page)
+    await openPage(page)
+    const [first, second] = [summary(page).getByRole('listitem').first(), summary(page).getByRole('listitem').last()]
+    await expect(second.locator('[aria-hidden]')).toContainText('Speed over ground')
+    const colorOf = (of: Locator) => of.evaluate((element) => getComputedStyle(element).color)
+    const plain = await colorOf(second.locator('.tabular-nums'))
+    await expect(first.locator('.tabular-nums')).toContainText('0.8')
+    expect(await colorOf(first.locator('.tabular-nums'))).toBe(plain)
+    expect(await colorOf(first.locator('.truncate'))).not.toBe(await colorOf(second.locator('.truncate')))
+  })
+
   test('says who took the photo while the panel is closed', async ({ page }) => {
     const home = { pages: TWO, background: { kind: 'auto' } }
     expect((await admin.post(`${APP_DATA}/user/${HOME}`, { data: home })).ok()).toBe(true)

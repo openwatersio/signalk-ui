@@ -533,7 +533,7 @@ interface AddPageProps {
 
 /**
  * The pages there are to add: an empty one to arrange by hand, and one from each preset that would have something to
- * show on this boat and aren't on Home already.
+ * show on this boat.
  */
 export function AddPage({ open, onOpenChange, items, chart, onAdd }: AddPageProps) {
   const offered = open

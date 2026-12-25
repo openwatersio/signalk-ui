@@ -126,6 +126,12 @@ describe('a page saved by the name of its preset', () => {
     expect(asOrdinary(page, BOAT)).toEqual(own)
   })
 
+  it('shares no widget with an ordinary page made from the same preset', () => {
+    const ordinary = startPages(BOAT).find(({ name }) => name === 'Tanks')!
+    const old = asOrdinary({ id: 'x1', items: [], preset: 'tanks' }, BOAT)
+    expect(new Set([...ordinary.items, ...old.items].map(({ id }) => id)).size).toBe(6)
+  })
+
   it('keeps the sizes and the order someone chose', () => {
     const order = ['tanks.freshWater.1', 'tanks.freshWater.0']
     const page = { items: [], preset: 'tanks', order, sizes: { 'tanks.fuel.0': '2x1', 'tanks.freshWater.0': '9x9' } }

@@ -30,11 +30,11 @@ Home can have several pages, to swipe between or choose by name. Home starts wit
 
 ## Underway
 
-The Underway page starts with a chart, and speed, depth, wind and course beside it. The chart is the chart app you opened last, and Freeboard-SK until you open another. It works as it does on its own, and it keeps running while you look at another page of Home.
+The Underway page starts with a chart, and speed, depth, wind and course beside it. The chart is the chart app you opened last, or Freeboard-SK if you haven't opened one. It works as it does on its own, and it keeps running while you look at another page of Home.
 
 Any app can be shown on any page this way. Choose Edit Home from the More menu, touch the app's icon and choose "Show on the page". To take an app off the page, touch it while editing and choose "Remove from Home", or "Show as an icon" if Home doesn't have its icon already. A page shows one app at a time.
 
-Each reading comes from the first of a few values the boat reports for it. Depth is below the transducer, or else below the keel or the surface. When a sensor goes quiet, the next one that still reports takes its place, under its own name. A reading you hide stays hidden whichever of them it comes from.
+Each reading starts as the first of a few values the boat reports for it. Depth is below the transducer, or else below the keel or the surface. Until you first change Home, the page follows the boat: when a sensor goes quiet, the next one that still reports takes its place, and the chart changes when you open another chart app. After that each widget shows the value it was saved with, which you can change in its settings.
 
 <img src="../screenshots/home-underway.png" alt="The Underway page on a tablet, with a chart over two thirds of it and speed, depth, wind and course beside it" width="800">
 
@@ -46,7 +46,7 @@ The maps in these pictures are © [OpenStreetMap](https://www.openstreetmap.org/
 
 A finger on the chart moves the chart. To go to another page, touch its tab or dot, or swipe across the widgets. The button beside the search opens the chart app on its own.
 
-The arrangement is fixed. A reading can be hidden while editing, and widgets and apps can be added after the readings.
+The widgets beside the chart can be moved, resized and removed, and more can be added. The chart keeps its place and size.
 
 ## Background
 

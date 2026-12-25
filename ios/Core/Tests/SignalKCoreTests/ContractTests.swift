@@ -270,6 +270,18 @@ import Testing
     }
 }
 
+@Test func anAppShownOnAPageIsAnIcon() {
+    let items = [
+        object(["type": .string("frame"), "id": .string("x1"), "app": .string("b")]),
+        object(["type": .string("app"), "id": .string("a")]),
+        object(["type": .string("app"), "id": .string("b")]),
+        object(["type": .string("frame"), "id": .string("x2")]),
+    ]
+    let home = object(["pages": .array([object(["items": .array(items)])])])
+    let apps = WebApp.all(.array(["a", "b"].map { object(["name": .string($0)]) }))
+    #expect(WebApp.shown(apps, own: home, boat: nil).map(\.id) == ["b", "a"])
+}
+
 @Suite struct ServersContract {
     @Test(arguments: Case.all("servers", "addresses")) func addresses(_ c: Case) {
         let expected: Address =

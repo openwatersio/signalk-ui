@@ -181,8 +181,9 @@ export function HomePage() {
   }, [isChanged, setting, isAddingPage, isFinding, removing])
   // Editing what hasn't loaded would save an empty layout over the real one. A Home nobody has arranged starts with
   // widgets for what the boat reports, so it waits for the boat's data too.
-  // A page saved by the name of its preset is made of that data, so one that couldn't be read isn't changed.
-  const isKnown = isRead && !(unread && layout.pages.some((page) => page.preset))
+  // So are the pages a new Home has, and one saved by the name of its preset. Without that data they would be saved
+  // with nothing on them, for good.
+  const isKnown = isRead && !(unread && (layout.isDefault || layout.pages.some((page) => page.preset)))
   const isReady = !!apps.data && !layout.isPending && !layout.error && !layout.isUnsure && isKnown
   const edit = () => {
     if (!isReady) return

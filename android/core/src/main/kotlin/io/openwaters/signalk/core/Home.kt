@@ -64,7 +64,9 @@ data class BoatApp(
             val pages = own["pages"] as? JsonArray ?: boat["pages"] as? JsonArray ?: return installed
             // An ID belongs to the first thing that has it, whatever its kind and page.
             return pages.flatMap { it["items"].array }.filter { it["id"].string != null && it["type"].string != null }.distinctBy { it["id"].string }
-                .filter { it["type"].string == "app" }.mapNotNull { item -> installed.find { it.id == item["id"].string } }
+                // The web can show an app in place on a page. Here that is its icon.
+                .mapNotNull { if (it["type"].string == "app") it["id"].string else if (it["type"].string == "frame") it["app"].string else null }
+                .distinct().mapNotNull { id -> installed.find { it.id == id } }
         }
     }
 }

@@ -58,6 +58,21 @@ test.describe('an app on its own', () => {
     await expect(page.getByRole('status', { name: 'Loading KIP' })).toHaveCount(0)
   })
 
+  test('is not waited for without end when the server never says whether it is there', async ({ page }) => {
+    await page.clock.install()
+    const ELSEWHERE = 'http://instruments.test/'
+    await page.route(ELSEWHERE, (route) => route.fulfill({ contentType: 'text/html', body: 'Instruments' }))
+    await page.route(KIP, (route) =>
+      route.request().method() === 'HEAD'
+        ? undefined
+        : route.fulfill({ contentType: 'text/html', body: `<script>location.replace('${ELSEWHERE}')</script>` })
+    )
+    await page.goto(PAGE)
+    await expect(page.frameLocator('iframe').getByText('Instruments')).toBeAttached()
+    await page.clock.runFor(21_000)
+    await expect(page.getByText('KIP is taking a long time')).toBeVisible()
+  })
+
   test('can be on another site', async ({ page }) => {
     const ELSEWHERE = 'http://instruments.test/'
     await page.route(ELSEWHERE, (route) => route.fulfill({ contentType: 'text/html', body: 'Instruments' }))

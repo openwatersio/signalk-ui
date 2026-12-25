@@ -8,7 +8,7 @@ export class ServerError extends Error {
 }
 
 interface Options {
-  method?: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'DELETE'
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
   body?: unknown
   signal?: AbortSignal
   /** Sent to the end even if the page is left meanwhile. Browsers take no more than 64 KB this way. */

@@ -57,18 +57,19 @@ function Attempt({ app, onRetry }: { app: App; onRetry: () => void }) {
     void hasPage(app.open, asking.signal).then((found) => asking.signal.aborted || setAnswer(found))
     return () => asking.abort()
   }, [app.open])
+  const isSettled = isReady || hasFailed
   useEffect(() => {
-    if (page) return
+    if (isSettled) return
     const timer = setTimeout(() => setIsSlow(true), PATIENCE_MS)
     const looking = setInterval(() => {
       const content = frame.current?.contentDocument
-      if (content && content.URL !== 'about:blank' && content.readyState !== 'loading') setPage('app')
+      if (content && content.URL !== 'about:blank' && content.readyState !== 'loading') setPage((now) => now ?? 'app')
     }, LOOK_MS)
     return () => {
       clearTimeout(timer)
       clearInterval(looking)
     }
-  }, [page])
+  }, [isSettled])
   // An app that failed while the boat was out of reach is tried again when it is back.
   const isLost = useConnectionState() === 'lost'
   const wasLost = useRef(isLost)

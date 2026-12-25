@@ -192,6 +192,14 @@ test('starts with a page for each kind of equipment, which can be changed and re
   expect(pages.every((each: object) => !('preset' in each))).toBe(true)
 })
 
+test('can’t be changed while what the boat has couldn’t be read', async ({ page }) => {
+  await page.route('**/signalk/v1/api/vessels/self?*', (route) => route.fulfill({ status: 500, body: 'Broken' }))
+  await page.goto('./')
+  await expect(page.getByRole('link', { name: 'Freeboard-SK' })).toBeVisible()
+  await page.getByRole('button', { name: 'More' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Edit Home' })).toBeDisabled()
+})
+
 test('adds a widget about one device, chosen from the ones the boat has', async ({ page }) => {
   await seed([{ items: [FREEBOARD] }])
   await report(page)

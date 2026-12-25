@@ -88,7 +88,7 @@ export interface LayoutPage {
   /**
    * How 0.1 saved a page made from a preset: by the preset's name, with `items` holding only what was added to it. The
    * three after it are what someone changed about what it found, each known by the path it was found at. Read such a
-   * page through `asOrdinary` in home/presets. It is saved as an ordinary page the next time Home is changed.
+   * page through `asOrdinary` in home/presets. It is saved as an ordinary page the next time it is changed itself.
    */
   preset?: string
   hidden?: unknown
