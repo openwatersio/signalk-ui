@@ -2,7 +2,7 @@
 
 Someone arranges depth, batteries and the engine on Home in the web UI. On their phone, that Home should show the same things.
 
-The proposed screens are drawings with made-up data. Each question has a recommended answer.
+The planned screens are drawings with made-up data.
 
 ## Today
 
@@ -16,7 +16,7 @@ On a tablet, the web shows it like this:
 
 <img src="widgets/web-tablet.png" alt="The same Home in the web UI on a tablet, with seven columns" width="620">
 
-## Proposed
+## With widgets
 
 | iPhone | Android |
 | --- | --- |
@@ -34,15 +34,13 @@ The battery, the engine and the solar charger, at every size the web offers them
 | --- | --- |
 | <img src="widgets/iphone-sizes.png" alt="A battery, an engine and a solar charger on an iPhone, each at its sizes" width="260"> | <img src="widgets/android-sizes.png" alt="A battery, an engine and a solar charger on Android, each at its sizes" width="260"> |
 
-1. **Do widgets on the phones use Barlow, as they do on the web?** Yes, and the rest of each app keeps the phone's own typeface.
+**Widgets on the phones use Barlow**, as they do on the web. The rest of each app keeps the phone's own typeface.
 
 ### Fitting a page to a phone
 
-Four columns on every phone. Widgets keep their size and go in the order they have on the web, and a later one moves up into a gap it fits. An app takes one cell.
+**Every phone has four columns**, as [the design for Home](../../specs/home.md#on-other-screens) says. Widgets keep their size and go in the order they have on the web, and a later one moves up into a gap it fits. An app takes one cell.
 
-The web has four columns only on phones at least 408 points wide. Narrower ones, most iPhones among them, get three, so the same Home is laid out differently on them.
-
-2. **Four columns on every phone, on the web too?** Yes. It is what [the design for Home](../../specs/home.md#on-other-screens) says.
+The web has four columns only on phones at least 408 points wide. Narrower ones, most iPhones among them, get three, so the same Home is laid out differently there than in the apps until the web follows the design.
 
 ### Pages
 
@@ -50,7 +48,7 @@ The web has four columns only on phones at least 408 points wide. Narrower ones,
 | --- | --- |
 | <img src="widgets/iphone-electrical.png" alt="The Electrical page on an iPhone, the third of four dots" width="260"> | <img src="widgets/android-electrical.png" alt="The Electrical page on Android, under its own tab" width="260"> |
 
-3. **How do people move between pages?** By swiping on both. The iPhone has dots, like its own home screen, and Android has tabs with the pages' names.
+**People swipe between pages on both.** The iPhone has dots, like its own home screen, and Android has tabs with the pages' names.
 
 ### An alarm
 
@@ -60,7 +58,7 @@ The water is low here, in the Night colors.
 | --- | --- |
 | <img src="widgets/iphone-night.png" alt="Home on an iPhone in the Night colors, with a warning mark on Water" width="260"> | <img src="widgets/android-night.png" alt="Home on Android in the Night colors, with a warning mark on Water" width="260"> |
 
-4. **Does a widget in an alarm zone get a mark as well as the color?** Yes, on the web too. On an iPhone the Night colors leave only red, so color alone can't say it.
+**A widget in an alarm zone gets a mark as well as the color.** On an iPhone the Night colors leave only red, so color alone can't say it. The web shows the color alone.
 
 ## Staying the same as the web
 
@@ -88,7 +86,7 @@ Each is a pull request that works on its own.
 | **2** | Every kind of widget, at each of its sizes | All nine made from fields, with the definitions as a file, their schema and their tests | Large |
 | **3** | Pages, with the ready-made ones | What the ready-made pages look for, as data | Medium |
 
-The web's part of stage 1 is small, and can start now.
+Stage 1 brings the web's part it needs, as data and tests. Stages 2 and 3 wait for the web to have all nine kinds from fields, with the definitions as a file, their schema and their tests.
 
 ## What it leaves out
 
