@@ -173,7 +173,7 @@ test('someone who can see the boat sees its alarms while signing in', async ({ b
     await expect(visitor.getByRole('heading', { name: 'Sign in to Signal K' })).toBeVisible()
     await expect(toasts(visitor).getByRole('group', { name: 'The anchor is dragging' })).toBeVisible()
   } finally {
-    await boat.page.request.put(CONFIG, { data: config })
+    expect((await boat.page.request.put(CONFIG, { data: config })).ok()).toBe(true)
     await context.close()
   }
 })
@@ -269,9 +269,12 @@ test('an alarm that makes no sound shows over a sign-in page that covers unsaved
   await toast.getByRole('button', { name: 'Snooze' }).click()
   await page.getByRole('menuitem', { name: 'For 5 minutes' }).click()
   await expect(toast).toHaveCount(0)
+  // Two of them, and the more urgent one is what it says.
+  await says({ [LOW]: { ...LOW_FUEL, state: 'alarm' } })
+  await expect(toast).toBeVisible()
   // More urgent, so it is back. An emergency always sounds.
   await says({ [FAST]: { ...DRAGGING, state: 'emergency', method: ['visual'] } })
-  await expect(toasts(page).getByRole('group', { name: 'An emergency is sounding' })).toBeVisible()
+  await expect(toasts(page).getByRole('group', { name: 'An emergency is sounding' })).toContainText('and 1 more')
   await signIn.getByLabel('Password').fill('admin')
   await signIn.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByLabel('Delay (seconds)')).toHaveValue('30')
@@ -294,8 +297,13 @@ test('an alarm over that page is named on a boat open to everyone, and leads now
     // The server would refuse it, and the page it leads to is covered.
     await expect(toast.getByRole('button')).toHaveCount(1)
     await expect(toast.getByRole('link')).toHaveCount(0)
+    // However much it says, the way to sign in stays in reach.
+    await page.setViewportSize({ width: 390, height: 844 })
+    await says({ [FAST]: { ...DRAGGING, message: 'The anchor is dragging. '.repeat(150) } })
+    await expect(toasts(page).getByText('dragging. The anchor')).toBeVisible()
+    await page.getByLabel('Password').click({ timeout: 5000 })
   } finally {
-    await boat.page.request.put(CONFIG, { data: config })
+    expect((await boat.page.request.put(CONFIG, { data: config })).ok()).toBe(true)
   }
 })
 

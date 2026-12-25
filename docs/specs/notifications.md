@@ -207,7 +207,7 @@ Whatever needs an answer, or joins Notifications while the UI is open, is also a
 - **A value that hovers at its limit** doesn't toast again within a minute, unless it's an alarm or an emergency.
 - **None while Notifications is the open page,** since everything is in view there. Opening it takes them away, and those that stay come back on leaving it, unless someone closed them first. Nothing gets one on the page it leads to either, such as an alarm on the page of its value while it can be seen there, or on another that shows the same, such as Updates for an update that failed. One that stays comes back once it can't be seen.
 - **On the sign-in page too,** for someone who can see the boat without signing in.
-- **Over the sign-in page that covers unsaved changes,** an alarm or emergency shows for as long as Signal K sends it, whether or not it makes a sound. On a boat that isn't open to everyone it says only "An alarm needs an answer", or "An alarm is sounding", since anyone may be looking. It has Snooze and no Acknowledge, which needs a sign-in, and leads nowhere.
+- **Over the sign-in page that covers unsaved changes,** whatever stays shows for as long as Signal K sends it, whether or not it makes a sound. On a boat that isn't open to everyone it says only "An alarm needs an answer", or "An alarm is sounding", since anyone may be looking, and how many more there are. It has Snooze and no Acknowledge, which needs a sign-in, and leads nowhere.
 
 ### Failing plugins
 

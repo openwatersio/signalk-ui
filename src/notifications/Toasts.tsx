@@ -145,12 +145,14 @@ function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[
         items.map(({ id }) => id)
       )
     )
-  // What is urgent shows there too. What sounds comes first, since its toast is the way to stop it.
+  // What is urgent shows there too, and Snooze is the way to stop its sound.
   const urgent = canSee('boat') ? [] : (lists.boat ?? []).filter((n) => n.stays && !n.isQuiet)
-  const hidden = urgent.find((n) => alarming.includes(n.key)) ?? urgent[0]
+  const [hidden, ...more] = urgent
   const isUnheard = useIsUnheard(hidden?.key)
   const isHeard = !!hidden && alarming.includes(hidden.key) && !isUnheard
-  const staying = hidden ? [unnamed(hidden, isHeard, isUnheard)] : showing.filter((item) => item.stays)
+  const staying = hidden
+    ? [unnamed(hidden, isHeard, isUnheard), ...more.map((n) => ({ ...n, id: n.key }))]
+    : showing.filter((item) => item.stays)
   const leaving = showing.filter((item) => !item.stays)
   const needsAnswer = staying.some((item) => item.notification)
   // An app that fills the screen covers the toast.
@@ -246,7 +248,7 @@ function Toast({ items: [first, ...others], isCovered, onClose, onPicking, onOpe
               <span className="line-clamp-2 leading-snug font-medium">{title}</span>
             </Link>
           ) : (
-            <p className="leading-snug font-medium">{title}</p>
+            <p className="line-clamp-2 leading-snug font-medium wrap-anywhere">{title}</p>
           )}
           <p className="flex gap-2 text-sm leading-snug text-muted-foreground">
             <span className="truncate">
