@@ -152,7 +152,8 @@ function useLiveConnection() {
     setIsTheirs(true)
     return stop
   }, [queryClient])
-  useEffect(() => {
+  // The same, so that when someone leaves instead, there is no connection left to open again.
+  useLayoutEffect(() => {
     if (hasEnded) return () => connection.reopen()
   }, [hasEnded])
   return isTheirs
