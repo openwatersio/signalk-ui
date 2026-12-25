@@ -1,14 +1,12 @@
 # Signal K UI
 
-Signal K UI is a new interface for [Signal K](https://signalk.org) server, meant to replace the admin UI that comes with it. You can set up and look after the server from a phone, a tablet or a computer. It also has dashboards, widgets and notifications for the crew to use day to day.
+Signal K connects a boat's instruments to each other. Signal K UI connects them to the people aboard. It is:
 
-**This is an alpha.** It [installs](#install) as a plugin, needs no changes to the server, and is tested against Signal K server 2.38. The stock admin UI stays where it is, and a few jobs still need it, such as setting up Bluetooth sensors and changing NMEA 2000 instances. The [roadmap](docs/plans/roadmap.md#where-it-stands) says what is built and what isn't, compared with the stock UI [row by row](docs/plans/roadmap.md#parity).
+- **An interface for the whole boat,** on a phone, a tablet or a computer, in a browser or a native app. The crew gets dashboards, widgets and notifications, and whoever looks after the server can set it up here instead of in the admin UI that comes with [Signal K](https://signalk.org).
+- **A design system** that the web and native apps share: [colors and shapes](design), and [guidelines](docs/design/README.md) for how a screen should work on a boat.
+- **An opinion** about how Signal K should reach people, and what plugins should and shouldn't have to build. That is the [philosophy](#philosophy).
 
-## Why another UI
-
-The stock admin UI is for the person who sets up the server. Most people aboard never do that, but they want to know how much water is left, why something is beeping, and where the chart is. Today each of those can be a different web app, with its own menus, units and night colors.
-
-This UI is a prototype of one place for all of it, for the crew and for whoever looks after the server. It's also a way to try an idea: if plugins supply data, notifications, settings and widgets, and a few shared interfaces show them, plugin authors have less to build and the crew has less to learn. The [philosophy](docs/philosophy.md) explains it.
+**This is an alpha.** The web UI [installs](#install) as a plugin, needs no changes to the server, and is tested against Signal K server 2.38. The stock admin UI stays where it is, and a few jobs still need it, such as setting up Bluetooth sensors and changing NMEA 2000 instances. The [roadmap](docs/plans/roadmap.md#where-it-stands) says what is built and what isn't, compared with the stock UI [row by row](docs/plans/roadmap.md#parity).
 
 ## Phone, tablet and desktop
 
@@ -18,7 +16,7 @@ Every page is laid out for a phone first, with controls sized for a finger. A la
 | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | <img src="docs/screenshots/width-phone.png" alt="Adding an add-on, on a phone" width="150"> | <img src="docs/screenshots/width-tablet.png" alt="The same page on a tablet" width="265"> | <img src="docs/screenshots/width-desktop.png" alt="The same page on a desktop" width="420"> |
 
-There are native apps for [iOS](ios) and [Android](android) too, built from the same design. They are early and do less than the web UI, and neither is in an app store yet. What each can do is listed for [iOS](ios/parity.md) and [Android](android/parity.md).
+There are native apps for [iOS](ios) and [Android](android) too, built from the same design. They are early and do less than the web UI, and neither is in an app store yet. You can [try the iOS app](#on-an-iphone-or-ipad) through TestFlight. What each can do is listed for [iOS](ios/parity.md) and [Android](android/parity.md).
 
 ## Light, dark and night
 
@@ -52,17 +50,20 @@ The widgets are the ones that come with the UI. Plugins can't add their own yet.
 
 [Notifications](docs/features/notifications.md) has every alarm and warning on the boat in one list, most urgent first. When one person acknowledges an alarm, every device shows it. The web UI makes no sound yet, and only shows notifications while it's open.
 
-## How it's designed
+## Philosophy
 
-A few ideas guide it:
+Signal K has strong opinions about how instruments connect to each other, and almost none about how they connect to people. Its interface is called "admin", and the first page shows deltas per second, not the depth or the state of the batteries.
 
-- Lists, switches and menus work as they do on a phone or tablet, so there is little to learn.
-- Things have the names people say aloud, and a button says what it will do.
-- You change something where you see it, and it has the same name everywhere.
-- Plugins supply data, notifications and settings, and the UI takes care of units, layout and night colors. Plugin authors have less to build, and the crew has one interface to learn.
-- Units, alarm limits and acknowledgments are kept in Signal K, so other apps can use them too.
+Without a home for people, every big app tries to become one, and each builds its own widgets, alerts, settings and night mode. The web apps on Signal K's demo server have [15 page backgrounds, 17 font stacks and seven ways](docs/research/02-signalk-ui-ecosystem.md) of treating someone who isn't signed in.
 
-The [design guidelines](docs/design/README.md) have the rest.
+We think it should work like this:
+
+- **A boat has one place to start.** It's the first screen you open aboard, and it shows how the boat is doing. Administration is there when you need it.
+- **Most plugins don't need a UI.** A tide plugin supplies stations and predictions. The chart draws the stations, and a widget shows the next high tide. Its author has less to build, and the crew has one interface to learn.
+- **Signal K holds the facts.** Units, alarm limits and acknowledgments are kept in the server, so every app agrees.
+- **Any interface can be replaced, this one included.** What has to be shared is how plugins contribute to one, and Signal K should define that.
+
+The [philosophy](docs/philosophy.md) has the rest.
 
 ## What it would help to have in the server
 
@@ -72,6 +73,8 @@ Nothing here is needed to run this UI. Building a second interface on the server
 - [Server changes to propose](docs/plans/roadmap.md#server-changes-to-propose) lists features, such as loading a new add-on without a restart.
 
 ## Install
+
+### On your server
 
 In the stock admin UI, open the app store, find Signal K UI, install it and restart the server. Or run this in your Signal K configuration folder (usually `~/.signalk`) and restart:
 
@@ -86,6 +89,10 @@ It opens at `/ui/`, and becomes the page the server's address opens. See [where 
 To remove this UI, uninstall it from the app store, or run `npm uninstall signalk-ui` in the same folder, and restart. If the server's address then leads nowhere, the server had saved `/ui/` as its landing page: remove `"landingPage": "/ui/"` from its `settings.json` and restart. The stock admin UI opens at `/admin/` either way.
 
 To try what's on `main` before it's released, install `https://pkg.pr.new/signalk-ui@main` instead.
+
+### On an iPhone or iPad
+
+[Join the test on TestFlight](https://testflight.apple.com/join/9FPty6gn), Apple's app for trying apps before they're released. It needs iOS or iPadOS 26.1 or later. The app connects to any Signal K server, with or without this plugin. It is early, and [does less than the web UI](ios/parity.md).
 
 ## Where it lives
 
