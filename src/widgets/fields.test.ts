@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { Size } from '@/home/model'
 import { typeOf } from './catalog'
 import { layOut, slotsOf, type Field } from './fields'
 import { slotsIn, type Part } from './tree'
@@ -57,6 +58,36 @@ describe('layOut', () => {
     expect(slotsIn(layOut(unmarked, '1x1', all))).toEqual(['voltage', 'charge'])
   })
 
+  it('gives numbers equal room when none is the main one', () => {
+    const { fields } = typeOf('charger')!
+    const drawn = (size: Size, absent = all) => layOut(fields!, size, absent)!.children as Part[]
+    expect(drawn('2x1')).toMatchObject([{ is: 'equals', columns: 2 }])
+    expect(drawn('1x1')).toMatchObject([{ is: 'readings', columns: 1 }])
+    expect(slotsIn(drawn('2x1'))).toEqual(['voltage', 'current'])
+    expect(slotsIn(drawn('2x1', without('voltage')))).toEqual(['current', 'temperature'])
+    expect(slotsIn(drawn('2x2'))).toEqual(['voltage', 'current', 'temperature'])
+    expect(drawn('2x1', without('voltage', 'temperature'))).toEqual([{ is: 'value', value: 'current', grow: 1 }])
+  })
+
+  it('gives an equal in an alarm zone the place of one that is fine', () => {
+    const { fields } = typeOf('charger')!
+    const severity = (id: string) => (id === 'temperature' ? 3 : 0)
+    for (const size of ['1x1', '2x1'] as const)
+      expect(slotsIn(layOut(fields!, size, all, severity))).toEqual(['voltage', 'temperature'])
+  })
+
+  it('has equals only where no field is the main one, whatever the boat reports', () => {
+    const { fields } = typeOf('solar-charger')!
+    expect(JSON.stringify(layOut(fields!, '2x1', without('power')))).not.toContain('"is":"equals"')
+  })
+
+  it('draws a lone dial at every size, and a lone number', () => {
+    for (const size of typeOf('gauge')!.sizes)
+      expect(layOut(typeOf('gauge')!.fields!, size, all)?.children).toEqual([{ is: 'gauge', value: 'value', grow: 1 }])
+    for (const size of typeOf('number')!.sizes)
+      expect(layOut(typeOf('number')!.fields!, size, all)?.children).toEqual([{ is: 'value', value: 'value', grow: 1 }])
+  })
+
   it('draws a level’s bar where there is room beside the numbers', () => {
     expect(hasBar(layOut(FIELDS, '2x1', all))).toBe(true)
     expect(hasBar(layOut(FIELDS, '2x2', all))).toBe(true)
@@ -104,8 +135,60 @@ describe('layOut', () => {
     expect(columnsOf(all)).toBe(2)
   })
 
+  it('stands a level up in a tall tile, over its number, with other numbers or without', () => {
+    for (const absent of [all, only('charge')]) {
+      const [bar, number] = layOut(FIELDS, '1x2', absent)!.children as Part[]
+      expect(bar).toMatchObject({ is: 'bar', value: 'charge', direction: 'up' })
+      expect(number).toMatchObject({ is: 'value', value: 'charge' })
+    }
+    for (const size of ['1x1', '2x1', '2x2'] as const)
+      expect(JSON.stringify(layOut(FIELDS, size, all))).not.toContain('"direction":"up"')
+  })
+
   it('has nothing to draw when the boat reports none of them', () => {
     expect(layOut(FIELDS, '1x1', only())).toBeUndefined()
+  })
+})
+
+describe('layOut with a part of a whole', () => {
+  const TANK = typeOf('tank')!.fields!
+  const last = (part: Part | undefined) => (part!.children as Part[]).at(-1)
+
+  it('puts both on a line under the level', () => {
+    for (const size of ['1x2', '2x1'] as const) {
+      expect(slotsIn(layOut(TANK, size, all))).toEqual(['level', 'volume', 'capacity'])
+      expect(last(layOut(TANK, size, all))).toMatchObject({ is: 'portion', value: 'volume', of: 'capacity' })
+    }
+  })
+
+  it('keeps the line for the one the boat reports, and drops it with neither', () => {
+    expect(slotsIn(layOut(TANK, '2x1', without('capacity')))).toEqual(['level', 'volume'])
+    expect(last(layOut(TANK, '2x1', without('volume')))).toMatchObject({ of: 'capacity', label: 'Capacity' })
+    expect(JSON.stringify(layOut(TANK, '2x1', without('volume', 'capacity')))).not.toContain('portion')
+  })
+
+  it('leaves the line out of the smallest tile, unless one of them is in an alarm zone', () => {
+    expect(slotsIn(layOut(TANK, '1x1', all))).toEqual(['level'])
+    expect(hasBar(layOut(TANK, '1x1', all))).toBe(true)
+    const severity = (slot: string) => (slot === 'capacity' ? 2 : 0)
+    expect(slotsIn(layOut(TANK, '1x1', all, severity))).toEqual(['level', 'volume', 'capacity'])
+  })
+
+  it('gives them the tile when the boat reports no level', () => {
+    for (const size of ['1x1', '1x2', '2x1'] as const) {
+      expect(layOut(TANK, size, without('level'))!.children).toEqual([
+        { is: 'value', value: 'volume', of: 'capacity', grow: 1 }
+      ])
+      expect(layOut(TANK, size, without('level', 'volume'))!.children).toEqual([
+        { is: 'value', value: 'capacity', label: 'Capacity', grow: 1 }
+      ])
+    }
+  })
+
+  it('has room for other numbers as well', () => {
+    const fields: Field[] = [...TANK, { id: 'temperature', show: 'number', path: 'temperature' }]
+    expect(slotsIn(layOut(fields, '1x1', all))).toEqual(['level', 'temperature'])
+    expect(slotsIn(layOut(fields, '2x1', all))).toEqual(['level', 'temperature', 'volume', 'capacity'])
   })
 })
 
@@ -120,6 +203,31 @@ describe('slotsOf', () => {
     expect(Object.keys(slotsOf(FIELDS)).slice(0, 3)).toEqual(['charge', 'voltage', 'current'])
   })
 
+  it('has a slot for a whole, after the part of it', () => {
+    expect(typeOf('tank')!.slots).toEqual({
+      level: { title: 'Level', kind: 'ratio', scaled: true, under: 'currentLevel' },
+      volume: { title: 'Volume', kind: 'number', under: 'currentVolume' },
+      capacity: { title: 'Capacity', kind: 'number', under: 'capacity' }
+    })
+    expect(Object.keys(typeOf('tank')!.slots)).toEqual(['level', 'volume', 'capacity'])
+  })
+
+  it('leaves the path of a field without one to the person', () => {
+    expect(typeOf('number')!.slots).toEqual({ value: { title: 'Value', kind: 'number', required: true } })
+    expect(typeOf('gauge')!.slots).toEqual({
+      value: { title: 'Value', kind: 'number', required: true, scaled: true, dial: true }
+    })
+    expect(typeOf('bar')!.slots).toEqual({
+      value: {
+        title: 'Value',
+        kind: 'number',
+        required: true,
+        scaled: true,
+        suggest: ['tanks.*.*.currentLevel', 'electrical.batteries.*.capacity.stateOfCharge']
+      }
+    })
+  })
+
   it('keeps the names and paths that saved widgets use', () => {
     const pathsOf = (id: string) =>
       Object.fromEntries(Object.entries(typeOf(id)!.slots).map(([slot, { under }]) => [slot, under]))
@@ -131,6 +239,8 @@ describe('slotsOf', () => {
       oil: 'oilPressure',
       alternator: 'alternatorVoltage'
     })
+    for (const id of ['charger', 'alternator'])
+      expect(pathsOf(id)).toEqual({ voltage: 'voltage', current: 'current', temperature: 'temperature' })
     expect(pathsOf('solar-charger')).toEqual({
       power: 'panelPower',
       panel: 'panelVoltage',

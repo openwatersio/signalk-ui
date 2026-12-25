@@ -13,14 +13,14 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `data` | Data | Behind. One level at a time, with no search and no other vessels |
 | `data/*` | A level, value or other vessel | Behind. Shows levels and values, without a value's limits, and can't change anything. Sources go by their raw names |
 | `preferences` | Preferences | Behind |
-| `notifications` | Notifications | Behind. Lists what is active and this device's own request for access, and can't silence, acknowledge or filter it |
+| `notifications` | Notifications | Behind. Lists what is active and this device's own request for access, and can't snooze, acknowledge or filter it |
 | `sign-in` | Signing in | Different on purpose. One page offers Request access, a password, or only looking where the boat allows it. Single sign-on ends in a browser the app can't read, so the app says it can't use it |
 
 ## Settings
 
 | Address | Page | State |
 | --- | --- | --- |
-| `settings` | Settings | Behind |
+| `settings` | Settings | Behind. An admin opens the web UI's Settings from Account, already signed in |
 | `settings/boat` | The boat | Behind |
 | `settings/antennas` | Antennas | Behind |
 | `settings/users` | Users | Behind |
@@ -46,23 +46,23 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `settings/units` | Units | Behind. Values follow the units and decimals the boat has, and only the web can change them |
 | `settings/units/:id` | One set of units | Behind |
 
-## Add-ons
+## Plugins
 
 Built last, after the web's own redesign.
 
 | Address | Page | State |
 | --- | --- | --- |
-| `addons` | Add-ons | Behind |
-| `addons/add` | Finding one | Behind |
-| `addons/add/all` | All of them | Behind |
-| `addons/add/category/:index` | A category | Behind |
-| `addons/updates` | Updates | Behind |
-| `addons/:id` | One add-on | Behind |
-| `addons/:id/about` | About it | Behind |
-| `addons/:id/versions` | Its versions | Behind |
-| `addons/:id/changes` | What changed | Behind |
-| `addons/:id/checks` | Its checks | Behind |
-| `addons/:id/log` | Its log | Behind |
+| `plugins` | Plugins | Behind |
+| `plugins/add` | Finding one | Behind |
+| `plugins/add/all` | All of them | Behind |
+| `plugins/add/category/:index` | A category | Behind |
+| `plugins/updates` | Updates | Behind |
+| `plugins/:id` | One plugin | Behind |
+| `plugins/:id/about` | About it | Behind |
+| `plugins/:id/versions` | Its versions | Behind |
+| `plugins/:id/changes` | What changed | Behind |
+| `plugins/:id/checks` | Its checks | Behind |
+| `plugins/:id/log` | Its log | Behind |
 
 ## Behavior
 
@@ -78,4 +78,7 @@ Built last, after the web's own redesign.
 | Finding boats on the network | Different on purpose. A browser can't look for them |
 | Trying harder when nobody answers | Behind. It gets louder while the app is open. At its loudest it sounds once, and is meant to repeat |
 | Alarms while the app is closed | Behind. They arrive for about half a minute after the app leaves the screen. More needs Local Push, which Apple has to allow |
+| Signal K's own notices for admins: a plugin that fails, updates, and a restart that is waiting | Behind. None are shown |
+| A mark in Data on a value with a notification, and on the levels that lead to it | Behind. Only the value's own page shows it |
+| Pausing Data to read a value | Behind |
 | Nothing bright at Night | Behind. The system draws the clock and battery in white, and an app can only hide them |

@@ -7,7 +7,7 @@ How the design carries over is in [design-system.md](design-system.md). This pag
 ## What the apps are
 
 - **The same product.** The same places, names, wording and rules as [structure.md](../structure.md) and [home.md](../specs/home.md). Someone who knows one knows the others.
-- **Native, not a wrapper.** Every screen of ours is built from the platform's own controls. Web views show only what is a web page already: the boat's web apps, plugins' own settings screens, and plugin READMEs.
+- **Native, not a wrapper.** Every screen of ours is built from the platform's own controls. Web views show only what is a web page already: the boat's web apps, plugins' own settings screens, and plugin READMEs. The web UI's Settings open in one too, until the apps have theirs.
 - **Any Signal K server, and several of them.** One app holds every boat someone uses. The apps talk to the server, not to this plugin. Without the plugin there are no Home photos, and no alerts away from the boat.
 - **Phone and tablet from the start.** The web UI's order is tablet, phone, laptop, helm display.
 

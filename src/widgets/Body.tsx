@@ -3,8 +3,9 @@ import { cn } from 'cn'
 import { withinTurn } from '@/data/angles'
 import type { Size } from '@/home/model'
 import { Sided } from '@/components/Sided'
+import { useFitting } from './fit'
 import { WIDGET_ICONS } from './icons'
-import { shareOf, zoneShares, type SlotData, type State } from './slots'
+import { saidOf, severityOf, shareOf, zoneShares, type SlotData, type State } from './slots'
 import { isPart, roleFor, slotsIn, textOf, type Part, type Role, type Scope } from './tree'
 
 /** The color each role is drawn in. A widget names a role and never a color, so it follows light, dark and night. */
@@ -32,8 +33,12 @@ export interface Drawing extends Scope {
 /** The slot a part shows, when it names one that the widget has. */
 const slotOf = (part: Part, { slots }: Scope) => (typeof part.value === 'string' ? slots[part.value] : undefined)
 
+/** The slot a part's value is a share of, such as a tank's capacity. */
+const wholeOf = (part: Part, { slots, absent }: Drawing) =>
+  typeof part.of === 'string' && !absent.has(part.of) ? slots[part.of] : undefined
+
 // The parts that are drawn to fill what room there is. Words and marks take only what they need.
-const GROWS = new Set(['stack', 'value', 'readings', 'bar', 'gauge'])
+const GROWS = new Set(['stack', 'value', 'readings', 'equals', 'bar', 'gauge'])
 /** How a part shares a stack's room with its siblings. */
 const room = (part: Part): CSSProperties => {
   const grow = typeof part.grow === 'number' && part.grow >= 0 ? part.grow : GROWS.has(part.is) ? 1 : 0
@@ -57,12 +62,15 @@ export function PartView({ part, drawing }: { part: unknown; drawing: Drawing })
  * inside it does. A battery that reports no temperature so has no gap where the temperature would be.
  */
 function isLeftOut(part: Part, drawing: Drawing): boolean {
-  if (part.is === 'stack' || part.is === 'readings') {
+  if (part.is === 'stack' || part.is === 'readings' || part.is === 'equals') {
     // Words written into the body, such as "Oil" before a pressure, go when what they are about goes.
     const drawn = (Array.isArray(part.children) ? part.children : []).filter((child) => slotsIn(child).length > 0)
     return drawn.length > 0 && drawn.every((child) => !isPart(child) || isLeftOut(child, drawing))
   }
-  return slotsIn(part).some((slot) => drawing.absent.has(slot))
+  const isAbsent = (slot: unknown) => typeof slot === 'string' && drawing.absent.has(slot)
+  // A part of something is shown without its whole, and a portion can show the whole alone.
+  if (part.of !== undefined) return isAbsent(part.value) || (part.value === undefined && isAbsent(part.of))
+  return slotsIn(part).some(isAbsent)
 }
 
 /** Whether a body has a part this version can't draw, so the tile can say it needs a newer one. */
@@ -115,12 +123,8 @@ export const roomOf = ({ text, side, widest = text }: Pick<SlotData, 'text' | 's
  * As large as fits the width for its length, and no taller than a share of its box. Anything up to four digits is
  * sized alike, so a speed passing 10 doesn't change size.
  */
-const fit = (
-  slot: Pick<SlotData, 'text' | 'side' | 'widest'>,
-  widthShare: number,
-  heightShare: number
-): CSSProperties => ({
-  fontSize: `min(${(widthShare / Math.max(roomOf(slot), 4 * DIGIT)).toFixed(1)}cqw, ${heightShare}cqh)`
+const fit = (width: number, widthShare: number, heightShare: number): CSSProperties => ({
+  fontSize: `min(${(widthShare / Math.max(width, 4 * DIGIT)).toFixed(1)}cqw, ${heightShare}cqh)`
 })
 
 function Figure({ slot, style }: { slot: SlotData; style?: CSSProperties }) {
@@ -150,21 +154,27 @@ function value(part: Part, drawing: Drawing) {
   const align = part.align === 'start' || part.align === 'end' ? part.align : 'center'
   // The box is measured, so the number is sized to the room this part has and not to the whole tile.
   const box = { ...room(part), containerType: 'size' } as CSSProperties
+  const whole = wholeOf(part, drawing)
   if (unit === 'below')
     return (
-      <span style={box} className={cn(MEASURED, 'flex flex-col justify-center gap-[5cqh]', ITEMS[align])}>
-        <Figure slot={shown} style={fit(shown, 100, 64)} />
-        {/* Kept even when empty, so the number sits at the same height in every tile. */}
-        <span className="h-4 flex-none text-xs leading-4 text-muted-foreground">
-          {[part.label === undefined ? '' : textOf(part.label, drawing), shown.unit].filter(Boolean).join(' ')}
-        </span>
-      </span>
+      <Stacked
+        slot={shown}
+        note={noteOf(
+          part.label === undefined ? '' : textOf(part.label, drawing),
+          // The whole says the unit of both, unless they differ.
+          whole && whole.unit === shown.unit ? '' : shown.unit,
+          whole && `of ${saidOf(whole)}`
+        )}
+        align={align}
+        noteState={whole?.state}
+        style={room(part)}
+      />
     )
   return (
     <span style={box} className={cn(MEASURED, 'flex items-center', JUSTIFY[align])}>
       <Inline
         slot={shown}
-        style={fit(shown, shown.unit && unit === 'inline' ? 72 : 88, 72)}
+        style={fit(roomOf(shown), shown.unit && unit === 'inline' ? 72 : 88, 72)}
         hasUnit={unit === 'inline'}
       />
     </span>
@@ -182,13 +192,43 @@ const SMALLEST = 0.875
 /** Numbers up to this wide are sized alike, so one that gains a digit or a sign doesn't change the size of them all. */
 export const USUAL = widthOf('-88.8')
 
-/** Several values that matter alike, in one or two columns, each with its word when it has one, in numbers of one size. */
-function Readings({ part, drawing }: { part: Part; drawing: Drawing }) {
-  const box = useRef<HTMLSpanElement>(null)
-  const shown = (Array.isArray(part.children) ? part.children : []).flatMap((child) => {
+/** The values inside a part that the boat reports, each with its word when it has one. */
+const shownIn = (part: Part, drawing: Drawing) =>
+  (Array.isArray(part.children) ? part.children : []).flatMap((child) => {
     const slot = isPart(child) && !isLeftOut(child, drawing) && slotOf(child, drawing)
     return slot ? [{ child, slot, word: child.label === undefined ? '' : textOf(child.label, drawing) }] : []
   })
+const widestOf = (shown: { slot: SlotData }[]) => Math.max(USUAL, ...shown.map(({ slot }) => roomOf(slot)))
+
+/** Between numbers centered in columns of their own, in rem. */
+const CENTERED_GAP = 1
+
+/** Several values that matter alike, side by side in numbers of one size, each over its word and unit. */
+function equals(part: Part, drawing: Drawing) {
+  const shown = shownIn(part, drawing)
+  const widest = widestOf(shown)
+  return (
+    <span
+      style={{
+        ...room(part),
+        columnGap: `${CENTERED_GAP}rem`,
+        rowGap: `${ROW_GAP}rem`,
+        gridTemplateColumns: `repeat(${part.columns === 2 ? 2 : 1}, minmax(0, 1fr))`,
+        gridAutoRows: 'minmax(0, 1fr)'
+      }}
+      className={cn(MEASURED, 'grid')}
+    >
+      {shown.map(({ slot, word }, index) => (
+        <Stacked key={index} slot={slot} note={noteOf(word, slot.unit)} widest={widest} />
+      ))}
+    </span>
+  )
+}
+
+/** Several values that matter alike, in one or two columns, each with its word when it has one, in numbers of one size. */
+function Readings({ part, drawing }: { part: Part; drawing: Drawing }) {
+  const box = useRef<HTMLSpanElement>(null)
+  const shown = shownIn(part, drawing)
   const count = part.columns === 2 ? 2 : 1
   // What each column gives its longest word, and all of them their longest unit. The rest is the numbers', in equal parts.
   const words = Array.from({ length: count }, (_, column) =>
@@ -196,7 +236,7 @@ function Readings({ part, drawing }: { part: Part; drawing: Drawing }) {
   )
   const taken = words.reduce((a, b) => a + b, 0) + COLUMN_GAP * (count - 1)
   const unit = Math.max(0, ...shown.map(({ slot }) => smallWidth(slot.unit ?? '', 0.25)))
-  const widest = Math.max(USUAL, ...shown.map(({ slot }) => roomOf(slot)))
+  const widest = widestOf(shown)
   const hasWords = words.some(Boolean)
   // The narrowest it can be with words beside the numbers.
   const needed = taken + count * (unit + SMALLEST * widest)
@@ -267,6 +307,39 @@ function Readings({ part, drawing }: { part: Part; drawing: Drawing }) {
   )
 }
 
+const noteOf = (...words: (string | false | undefined)[]) => words.filter(Boolean).join(' ')
+
+interface StackedProps {
+  slot: SlotData
+  /** The small text under it. */
+  note: string
+  /** The state of what the small text says, which colors it when something is wrong. */
+  noteState?: State
+  align?: keyof typeof ITEMS
+  /** The room of the longest number it is one of, so that they all come out one size. */
+  widest?: number
+  style?: CSSProperties
+}
+
+/** A number with its unit under it, as large as fits its box. */
+function Stacked({ slot, note, noteState = 'normal', align = 'center', widest = roomOf(slot), style }: StackedProps) {
+  return (
+    <span
+      style={{ ...style, containerType: 'size' }}
+      className={cn(MEASURED, 'flex flex-col justify-center gap-[5cqh]', ITEMS[align])}
+    >
+      <Figure slot={slot} style={fit(widest, 100, 64)} />
+      {/* Kept even when empty, so the number sits at the same height in every tile. */}
+      <span
+        style={{ color: isOff(noteState) ? COLORS[noteState] : undefined }}
+        className="h-4 max-w-full flex-none truncate text-xs leading-4 text-muted-foreground"
+      >
+        {note}
+      </span>
+    </span>
+  )
+}
+
 /** A number with its unit after it. */
 function Inline({ slot, style, hasUnit = true }: { slot: SlotData; style: CSSProperties; hasUnit?: boolean }) {
   return (
@@ -291,6 +364,43 @@ function label(part: Part, drawing: Drawing) {
       {textOf(part.text, drawing)}
     </span>
   )
+}
+
+/** How much there is of a whole, as small text on one line: "124 L of 200 L", or as much of that as fits. */
+function Portion({ part, drawing }: { part: Part; drawing: Drawing }) {
+  const slot = slotOf(part, drawing)
+  const whole = wholeOf(part, drawing)
+  const word = part.label === undefined ? '' : textOf(part.label, drawing)
+  const { box, wording } = useFitting(wordingsOf(slot, whole, word))
+  const worst = [slot, whole].reduce((a, b) => (severityOf(b?.state) > severityOf(a?.state) ? b : a))
+  const state = worst?.state ?? 'normal'
+  return (
+    <span
+      ref={box}
+      style={{ ...room(part), color: isOff(state) ? COLORS[state] : undefined }}
+      className={cn(
+        'min-w-0 truncate text-xs leading-tight text-muted-foreground tabular-nums',
+        part.align === 'center' && 'text-center',
+        part.align === 'end' && 'text-end'
+      )}
+    >
+      {wording}
+    </span>
+  )
+}
+
+/** The ways to say a portion, longest first. */
+function wordingsOf(slot: SlotData | undefined, whole: SlotData | undefined, word: string) {
+  const ofWhole = whole && `of ${saidOf(whole)}`
+  // On its own, a whole can't be left as a number that reads as how much there is.
+  if (!slot) return ofWhole ? [`${word} ${saidOf(whole)}`.trim(), ofWhole] : []
+  const own = saidOf(slot)
+  // The shortest keeps the one that is in an alarm zone, which the line is colored for.
+  const shortest = ofWhole && severityOf(whole.state) > severityOf(slot.state) ? ofWhole : own
+  const all = ofWhole
+    ? [`${own} ${ofWhole}`, ...(slot.unit === whole.unit ? [`${slot.text} ${ofWhole}`] : []), shortest]
+    : [own]
+  return word ? [`${word} ${all[0]}`, ...all] : all
 }
 
 function icon(part: Part, drawing: Drawing) {
@@ -445,7 +555,14 @@ function gauge(part: Part, drawing: Drawing) {
       <span
         className={cn('absolute inset-0 flex flex-col items-center justify-center gap-[3cqh]', !isAngle && 'pt-[7cqh]')}
       >
-        <Figure slot={slot} style={fit(slot, isAngle ? 60 : 46, isSmall ? 30 : 26)} />
+        <Figure
+          slot={slot}
+          // A long number in a phone's smallest tile comes closer to the dial instead of being too small to read, and
+          // shrinks further only when it is wider than the tile.
+          style={{
+            fontSize: `max(min(0.75rem, ${(100 / roomOf(slot)).toFixed(1)}cqw), ${fit(roomOf(slot), isAngle ? 60 : 46, isSmall ? 30 : 26).fontSize})`
+          }}
+        />
         {(slot.unit || !isAngle) && <span className="text-xs leading-none text-muted-foreground">{slot.unit}</span>}
       </span>
     </span>
@@ -471,7 +588,9 @@ const PARTS: Record<string, (part: Part, drawing: Drawing) => ReactNode> = {
   stack,
   value,
   readings: (part, drawing) => <Readings part={part} drawing={drawing} />,
+  equals,
   label,
+  portion: (part, drawing) => <Portion part={part} drawing={drawing} />,
   icon,
   bar,
   gauge,
