@@ -47,6 +47,15 @@ describe('connections', () => {
     const save = (changes: Record<string, unknown>, original: Connection) =>
       toServer({ ...toForm(original), ...changes }, original).options
 
+    it.each([
+      ['NMEA2000', { kind: 'ngt-1-canboatjs' }, { useCanName: true }],
+      ['NMEA2000', { kind: 'ydwg02-canboatjs' }, { useCanName: true, createDevice: true }],
+      ['NMEA0183', { kind: 'tcp' }, { mxpgnBusOrder: false }],
+      ['FileStream', {}, { useCanName: true }]
+    ])('sets them on a new %s connection: %o', (type, form, options) => {
+      expect(toServer({ id: 'new', type, ...form }).options).toMatchObject(options)
+    })
+
     it('leaves a saved connection without them as it is', () => {
       expect(save({ host: '10.0.0.6' }, gateway)).toEqual({ ...gateway.options, host: '10.0.0.6' })
     })
@@ -60,6 +69,21 @@ describe('connections', () => {
         useCanName: true,
         createDevice: false
       })
+    })
+
+    it('sets one that its old way of connecting never had', () => {
+      const actisense = { ...gateway, options: { type: 'ngt-1-canboatjs', device: '/dev/ttyUSB0' } }
+      expect(save({ kind: 'ydwg02-canboatjs', host: 'a', port: 1457 }, actisense)).toEqual({
+        type: 'ydwg02-canboatjs',
+        host: 'a',
+        port: 1457,
+        createDevice: true
+      })
+    })
+
+    it('keeps a byte order saved under its older name', () => {
+      const older = { ...nmea, options: { ...nmea.options, littleEndianMXPGN: true } }
+      expect(save({ kind: 'udp', port: 10110 }, older)).toEqual({ type: 'udp', port: 10110, littleEndianMXPGN: true })
     })
 
     it('drops one that only its old way of connecting had', () => {

@@ -99,6 +99,9 @@ const HIDDEN: Record<string, Record<string, unknown>> = {
   NMEA0183: { mxpgnBusOrder: false }
 }
 
+/** Older names the server still reads for these. */
+const OLDER: Record<string, string[]> = { NMEA0183: ['littleEndianMXPGN'] }
+
 const FILE_TYPES = [
   { const: 'NMEA0183', title: 'NMEA 0183' },
   { const: 'NMEA2000JS', title: 'NMEA 2000, canboat JSON' },
@@ -283,12 +286,20 @@ function shownFields(type?: string, kind?: string): string[] {
   return KINDS[type ?? '']?.kinds[kind ?? '']?.fields ?? []
 }
 
-/** What to save besides the fields. A connection that only changes how it connects still has the same devices. */
+/**
+ * What to save besides the fields. A connection that only changes how it connects still has the same devices, so it
+ * keeps what it has, set or not. What its old way of connecting never had starts as it does for a new connection.
+ */
 function hiddenOptions(type: string, kind?: string, original?: Connection): Record<string, unknown> {
   const ofKind = KINDS[type]?.kinds[kind ?? '']?.hidden
   if (original?.type !== type) return { ...HIDDEN[type], ...ofKind }
-  const names = Object.keys({ ...HIDDEN[type], ...ofKind })
-  return Object.fromEntries(Object.entries(original.options ?? {}).filter(([name]) => names.includes(name)))
+  const before = original.options ?? {}
+  const had = KINDS[type]?.kinds[String(before.type)]?.hidden ?? {}
+  const names = [...Object.keys({ ...HIDDEN[type], ...ofKind }), ...(OLDER[type] ?? [])]
+  return {
+    ...Object.fromEntries(Object.entries(ofKind ?? {}).filter(([name]) => !(name in had))),
+    ...Object.fromEntries(Object.entries(before).filter(([name]) => names.includes(name)))
+  }
 }
 
 /**

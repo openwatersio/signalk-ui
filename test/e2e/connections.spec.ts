@@ -87,7 +87,7 @@ async function takeBoth(page: Page) {
   return Promise.all(
     ['here', 'there'].map(async (name) => {
       const { id, ...saved } = list.find((c) => c.id === name)!
-      await page.request.delete(`/skServer/providers/${id}`)
+      expect((await page.request.delete(`/skServer/providers/${id}`)).ok()).toBe(true)
       return saved
     })
   )
