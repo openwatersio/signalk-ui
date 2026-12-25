@@ -9,7 +9,7 @@ import { Loaded, Loading, Message } from '@/components/Message'
 import { Lead } from '@/components/Lead'
 import { Page } from '@/components/Page'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
-import { queries, useDeleteDevice, useUpdateDevice } from '@/server/queries'
+import { queries, useDeleteDevice, useIsTurningOff, useUpdateDevice } from '@/server/queries'
 import type { Permission } from '@/server/types'
 import { SAVED } from '@/settings/saved'
 import { accessUntil, deviceName, deviceSchema, permissionTitle } from '@/settings/security'
@@ -57,6 +57,7 @@ export function DevicePage() {
   const remove = useDeleteDevice()
   const navigate = useNavigate()
   const [isRemoving, setIsRemoving] = useState(false)
+  const isTurningOff = useIsTurningOff()
   const device = devices.data?.find((d) => d.clientId === id)
   const name = device ? deviceName(device) : 'Device'
   return (
@@ -64,7 +65,8 @@ export function DevicePage() {
       title={name}
       back="/settings/devices"
       menu={
-        device && (
+        device &&
+        !isTurningOff && (
           <DropdownMenuItem variant="destructive" onClick={() => setIsRemoving(true)}>
             <Trash2 /> Remove device
           </DropdownMenuItem>

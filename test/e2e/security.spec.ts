@@ -86,6 +86,7 @@ test('turns security off, and back on with the same people', async ({ page, brow
     for (const where of ['users', 'users/new', 'devices']) {
       await page.goto(`#/settings/${where}`)
       await expect(waiting).toBeVisible()
+      await expect(page.getByRole('link', { name: 'Add user' })).toHaveCount(0)
     }
 
     await page.goto('#/settings/security')
