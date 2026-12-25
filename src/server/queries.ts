@@ -395,7 +395,7 @@ export function useRequestAccount() {
     mutationFn: async ({ before, ...body }: { userId: string; password: string; before?: string }) => {
       // A second one would wait forever, since the server answers the first.
       if (before) {
-        const answer = await client.fetchQuery({ ...accountRequest(before), staleTime: 0 }).catch(() => 'pending')
+        const answer = await client.fetchQuery({ ...accountRequest(before), staleTime: 0 })
         if (answer === 'pending') throw new Error('You already asked for that username with another password.')
       }
       const { requestId } = await request<{ requestId?: string }>('/signalk/v1/access/requests', {

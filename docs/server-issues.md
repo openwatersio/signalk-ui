@@ -281,7 +281,7 @@ These would help other clients the most:
 - **Where:** `src/tokensecurity.ts`, `requestAccess` and `setAccessRequestStatus`. A device's second request is refused while its first is waiting. A person's isn't, and approving one doesn't check whether the username has been taken since.
 - **What happens:** two people can ask for the same username, each with their own password. An admin sees two requests that look the same, and an answer goes by username, so it lands on the older one whichever was pressed. Approving both keeps two accounts under one name. Deleting that user removes one of them, and the other can still sign in.
 - **Evidence:** reproduced on 2.38.2. Two requests for `sam` were both answered 202 and both approved, `/skServer/security/users` listed `sam` twice, and one was left after `DELETE /skServer/security/users/sam`.
-- **In this UI:** the sign-in page doesn't ask again for a username that is still waiting. Two people still can, and so can someone who reloads the page or leaves it. The list then shows both requests, and Users shows both accounts.
+- **In this UI:** the sign-in page doesn't ask again for the username it last asked for while that is still waiting. Two people still can, and so can someone who reloads the page, leaves it, or asks for another username in between. The list then shows both requests, and Users shows both accounts.
 - **What would need to change:** refuse a request for a username that is already waiting, as for a device, check again on approval, and answer by the request's own ID.
 - **Status:** not reported upstream.
 
