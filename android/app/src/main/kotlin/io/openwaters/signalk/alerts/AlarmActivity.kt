@@ -57,6 +57,11 @@ class AlarmActivity : ComponentActivity() {
             } }
             finish()
         }
+        // Another raised in its place comes up by itself, and only its own can stop its sound.
+        lifecycleScope.launch {
+            AlertService.up.first { it[tag] != intent.getLongExtra(SINCE, 0) }
+            finish()
+        }
         setContent {
             // Whoever it wakes at night should still be able to see outside.
             SignalKTheme(Look.NIGHT) {

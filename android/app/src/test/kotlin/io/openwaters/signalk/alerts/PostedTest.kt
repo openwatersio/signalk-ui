@@ -38,4 +38,13 @@ class PostedTest {
         assertTrue(posted.dropped(emptyMap(), now = 200).isEmpty())
         assertTrue(posted.isEmpty)
     }
+
+    @Test fun givingItsSoundBackDoesNotStartOver() {
+        posted.add("fire", "silent", at = 100)
+        repeat(Posted.MOST_TRIES - 1) {
+            assertEquals(1, posted.dropped(emptyMap(), now = 200).size)
+            posted.again("fire", "loud", at = 300)
+        }
+        assertTrue(posted.dropped(emptyMap(), now = 400).isEmpty())
+    }
 }

@@ -36,14 +36,23 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** How one is up on this phone. A warning without sound shares its level with one that has a soft one. */
-private data class Shown(val level: AlertLevel, val priority: UrgentLevel, val isSilent: Boolean = false)
+private data class Shown(val level: AlertLevel, val priority: UrgentLevel, val isSilent: Boolean = false) : Comparable<Shown> {
+    override fun compareTo(other: Shown) = compareValuesBy(this, other, { it.priority }, { it.level }, { !it.isSilent })
+}
+
+/** One as it goes to Android before its turn to sound, and as it does then, when it is to sound at all. */
+private class Notice(val silent: Notification, val loud: Notification?)
 
 /** Keeps the app connected to every boat with the phone locked, and turns what they raise into Android notifications. */
 class AlertService : Service() {
@@ -60,13 +69,20 @@ class AlertService : Service() {
     private val said = mutableMapOf<String, String>()
     /** The last of each, to tell when another was raised in its place. */
     private val last = mutableMapOf<String, BoatNotification>()
-    /** When each went up, which tells it from the next one with its tag. */
-    private val since = mutableMapOf<String, Long>()
     private val sounding = Sounding()
     /** What to post for each that may have to sound again. */
     private val loud = mutableMapOf<String, Notification>()
+    /** Those that went up without the sound they should have. */
+    private val muted = mutableSetOf<String>()
+    private val room = Room<Shown>(MOST_UP)
+    /** Raises each again, once there is room for it. */
+    private val again = mutableMapOf<String, () -> Unit>()
+    /** When each last got new words, by the phone's time since it started. */
+    private val saidAt = mutableMapOf<String, Long>()
+    /** Those with new words that wait until the sound has had time. */
+    private val rewording = mutableMapOf<String, Job>()
     private var soundingAgain: Job? = null
-    private val posted = Posted<Notification>()
+    private val posted = Posted<Notice>()
     private var checking: Job? = null
     private var listening = "Connecting…"
 
@@ -81,9 +97,10 @@ class AlertService : Service() {
         for (left in manager.activeNotifications) if (left.tag != null)
             AlertLevel.entries.find { it.channel == left.notification.channelId }?.let {
                 shown[left.tag] = Shown(it, UrgentLevel.entries[left.notification.extras.getInt(PRIORITY)])
-                since[left.tag] = left.notification.extras.getLong(SINCE)
+                _up.update { it + (left.tag to left.notification.extras.getLong(SINCE)) }
                 // What it says now is still to be heard.
                 said[left.tag] = ""
+                if (left.tag != TEST) room.enter(left.tag, shown.getValue(left.tag))
             }
         scope.launch {
             // The demo's are nobody's to answer.
@@ -136,7 +153,8 @@ class AlertService : Service() {
 
     private fun show(session: Session, state: SessionState, now: Long) {
         val wanted = state.notifications.ordered.filter { !it.isAcknowledged }.associateBy { tagOf(session, it) }
-        shown.keys.filter { it.startsWith("${session.id} ") && it !in wanted && it != lostTag(session) }.forEach(::end)
+        // One left up by the last run ends only once the boat has said everything.
+        if (!state.isCatchingUp) shown.keys.filter { it.startsWith("${session.id} ") && it !in wanted && it != lostTag(session) }.forEach(::end)
         for ((tag, notification) in wanted) {
             if (notification.waitsForWords && notification.subject in state.learning) continue
             // It may have been answered while the boat was out of reach, so it gets no louder until it's heard again.
@@ -171,12 +189,13 @@ class AlertService : Service() {
     private fun stop(tag: String, priority: UrgentLevel, wentUp: Long) {
         val up = shown[tag]
         // The one they put away has ended, and another took its place before word of it got here.
-        if (up != null && since[tag] != wentUp) return
+        if (up != null && _up.value[tag] != wentUp) return
         // It got worse while they were putting it away, and they haven't seen that yet.
         if (up != null && up.priority > priority) return
         // One that has ended by now says nothing about the next.
         if (up != null) stopped.stop(tag, up.priority)
         takeDown(tag)
+        leaveRoom(tag)
         if (!(application as SignalKApp).alerts.isOn) stopSelf()
     }
 
@@ -186,11 +205,25 @@ class AlertService : Service() {
         // Android keeps an alert's first channel, so one that rises or is silenced has to start over.
         if (before != null && before != now) takeDown(tag)
         shown[tag] = now
-        val wentUp = since.getOrPut(tag) { System.currentTimeMillis() }
+        val wentUp = _up.value[tag] ?: System.currentTimeMillis()
+        _up.update { it + (tag to wentUp) }
+        if (session != null) again[tag] = { raise(tag, session, now, title, text, icon) }
         if (stopped.staysStopped(tag, now.priority)) return
         // Android stops the sound of one that is only posted again.
         if (session != null && before == now && said[tag] == "$title\n$text") return
-        if (session != null && !makeRoomFor(tag, now.priority)) return
+        // New words end the sound, and an anchor alarm that counts the distance has some every second.
+        val isRinging = level.isAlarm && !now.isSilent && before == now
+        val left = Sounding.RING - (SystemClock.elapsedRealtime() - (saidAt[tag] ?: 0))
+        if (isRinging && tag in saidAt && left > 0) {
+            if (rewording[tag]?.isActive != true) rewording[tag] = scope.launch {
+                delay(left.milliseconds)
+                rewording.remove(tag)
+                again[tag]?.invoke()
+            }
+            return
+        }
+        if (session != null && !room.enter(tag, now, isAlwaysIn = tag == lostTag(session), ::takeDown)) return
+        saidAt[tag] = SystemClock.elapsedRealtime()
         val isUp = said.put(tag, "$title\n$text") != null
         val insists = level == AlertLevel.REACHING_OUT
         // New words alone make no sound, and a test is always heard.
@@ -206,32 +239,26 @@ class AlertService : Service() {
             .setCategory(if (level.isAlarm) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_STATUS)
             .setPriority(if (level.isAlarm) NotificationCompat.PRIORITY_MAX else NotificationCompat.PRIORITY_DEFAULT)
             // The same one again, such as after the connection was lost for a moment, makes no sound.
-            .setOnlyAlertOnce(!insists).setSilent(!maySound).setAutoCancel(session == null)
+            .setOnlyAlertOnce(!insists).setAutoCancel(session == null)
             .addExtras(Bundle().apply { putInt(PRIORITY, now.priority.ordinal); putLong(SINCE, wentUp) })
             .apply {
                 if (session == null) setTimeoutAfter(TEST_LENGTH.inWholeMilliseconds)
                 else setDeleteIntent(PendingIntent.getService(this@AlertService, tag.hashCode(), stopping(this@AlertService, tag, now.priority, wentUp), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             }
             .apply { if (insists) setFullScreenIntent(AlarmActivity.over(this@AlertService, tag, now.priority, wentUp, session, title, text, icon), true) }
-        val notification = insistently(builder.build(), insists)
-        post(tag, notification)
-        if (insists || !maySound || tag in loud) loud[tag] = insistently(builder.setSilent(false).setOnlyAlertOnce(false).build(), insists)
+        // New words go on one that may be sounding, which a silent one would end.
+        val silent = insistently(builder.setSilent(isNews || now.isSilent).build(), insists)
+        if (!now.isSilent) loud[tag] = insistently(builder.setSilent(false).setOnlyAlertOnce(false).build(), insists)
+        val notice = Notice(silent, loud[tag].takeIf { isNews })
+        posted.add(tag, notice, System.currentTimeMillis())
+        post(tag, notice, maySound)
         if (session == null) sounding.interrupted(SystemClock.elapsedRealtime())
         if (isNews || session == null) giveSoundBack(isAfterSound = maySound)
     }
 
-    /** Android takes only so many from one app. Says whether there is room, after one less urgent has made way for it. */
-    private fun makeRoomFor(tag: String, priority: UrgentLevel): Boolean {
-        if (tag in said || said.size < MOST_UP) return true
-        val least = said.keys.filter { it != TEST }.minByOrNull { shown.getValue(it).priority } ?: return false
-        if (shown.getValue(least).priority >= priority) return false
-        takeDown(least)
-        return true
-    }
-
-    private fun post(tag: String, notification: Notification) {
-        posted.add(tag, notification, System.currentTimeMillis())
-        manager.notify(tag, ID, notification)
+    private fun post(tag: String, notice: Notice, withSound: Boolean) {
+        if (!withSound && notice.loud != null) muted += tag else muted -= tag
+        manager.notify(tag, ID, if (withSound) notice.loud ?: notice.silent else notice.silent)
         if (checking?.isActive != true) checking = scope.launch {
             while (!posted.isEmpty) {
                 delay(CHECK_AFTER)
@@ -243,11 +270,12 @@ class AlertService : Service() {
     /** The most urgent go first, since Android takes only a few at once. */
     private fun postDropped() {
         val dropped = posted.dropped(manager.activeNotifications.filter { it.tag != null }.associate { it.tag to it.postTime }, System.currentTimeMillis())
-        if (dropped.isEmpty()) return
-        for ((tag, notification) in dropped.entries.sortedByDescending { shown[it.key]?.priority }) manager.notify(tag, ID, notification)
-        // Any of them can have ended the sound of one that should go on.
-        sounding.interrupted(SystemClock.elapsedRealtime())
-        giveSoundBack(isAfterSound = true)
+        for ((tag, notice) in dropped.entries.sortedByDescending { shown[it.key] }) {
+            val now = shown[tag] ?: continue
+            val maySound = notice.loud != null && sounding.wants(tag, now.priority, now.level, SystemClock.elapsedRealtime())
+            post(tag, notice, maySound)
+            giveSoundBack(isAfterSound = maySound)
+        }
     }
 
     private fun takeDown(tag: String) {
@@ -255,8 +283,23 @@ class AlertService : Service() {
         manager.cancel(tag, ID)
         said.remove(tag)
         loud.remove(tag)
+        muted.remove(tag)
+        saidAt.remove(tag)
+        rewording.remove(tag)?.cancel()
         sounding.ended(tag)
         giveSoundBack(isAfterSound = false)
+    }
+
+    /** Others that wait for room go up once whatever else ends now has. */
+    private fun leaveRoom(tag: String) {
+        room.leave(tag)
+        scope.launch {
+            while (true) {
+                val next = room.next() ?: return@launch
+                again[next]?.invoke()
+                if (next == room.next()) room.leave(next)
+            }
+        }
     }
 
     /** Android repeats the sound until someone touches it. */
@@ -270,7 +313,11 @@ class AlertService : Service() {
         soundingAgain = scope.launch {
             delay(Sounding.GAP.milliseconds)
             val tag = sounding.giveBack(SystemClock.elapsedRealtime()) ?: return@launch
-            post(tag, loud[tag] ?: return@launch)
+            val notice = Notice(loud[tag] ?: return@launch, loud[tag])
+            // Android opens the alarm's screen, or pops one up, only for one that is new.
+            if (tag in muted) manager.cancel(tag, ID)
+            posted.again(tag, notice, System.currentTimeMillis())
+            post(tag, notice, withSound = true)
         }
     }
 
@@ -278,8 +325,10 @@ class AlertService : Service() {
         shown.remove(tag)
         stopped.forget(tag)
         last.remove(tag)
-        since.remove(tag)
+        _up.update { it - tag }
+        again.remove(tag)
         takeDown(tag)
+        leaveRoom(tag)
     }
 
     private suspend fun sayWhoIsListening(sessions: List<Session>) =
@@ -300,6 +349,10 @@ class AlertService : Service() {
     }
 
     companion object {
+        private val _up = MutableStateFlow(emptyMap<String, Long>())
+        /** When each went up, by tag, which tells it from the next one with its tag. */
+        val up: StateFlow<Map<String, Long>> = _up.asStateFlow()
+
         const val TEST = "test"
         private const val STOP = "stop"
         private const val TAG = "tag"

@@ -21,6 +21,9 @@ class SoundingTest {
         assertTrue(emergency("fire"))
         assertEquals("fire", giveBack())
         later()
+        assertFalse(warning("bilge"))
+        assertEquals("fire", giveBack())
+        later(by = Sounding.HOLD)
         assertTrue(warning("bilge"))
         repeat(5) { assertFalse(warning("depth $it")) }
         assertEquals("fire", giveBack())
@@ -30,7 +33,7 @@ class SoundingTest {
     @Test fun othersSoundOnceTheEmergencyHadItsTurn() {
         emergency("fire")
         giveBack()
-        later()
+        later(by = Sounding.HOLD)
         assertTrue(warning("bilge"))
         assertTrue(sounding.isOwed)
     }
@@ -110,6 +113,17 @@ class SoundingTest {
         sounding.ended("anchor")
         assertTrue(sounding.isOwed)
         assertEquals("depth", giveBack())
+    }
+
+    @Test fun anAlarmHeldBackSoundsAfterTheEmergency() {
+        emergency("fire")
+        later(by = 300)
+        assertFalse(alarm("anchor"))
+        assertEquals("fire", giveBack())
+        later()
+        sounding.ended("fire")
+        assertTrue(sounding.isOwed)
+        assertEquals("anchor", giveBack())
     }
 
     @Test fun anotherAlarmSoundsOverTheLast() {

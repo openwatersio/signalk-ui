@@ -625,7 +625,10 @@ class ServersTest {
         until { boat.socket !== last }
         delay(3.seconds)
         boat.say("notifications.navigation.anchor", alarm)
-        delay(200.milliseconds)
+        session.until { it.isCatchingUp && it.heardAgain.isNotEmpty() }
+        boat.sayDone!!()
+        assertEquals(1, session.until { !it.isCatchingUp }.notifications.ordered.size)
+        yield()
         watching.cancel()
         assertFalse("It went away", 0 in counts)
     }

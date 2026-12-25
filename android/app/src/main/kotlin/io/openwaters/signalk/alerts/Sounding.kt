@@ -20,6 +20,8 @@ class Sounding {
     /** The alarm that sounded last, until when nothing less urgent may end its sound. */
     private var ringing: Triple<String, One, Long>? = null
     private var soundedAt: Long? = null
+    /** When one that insists last got the sound. */
+    private var insistedAt: Long? = null
 
     /** Someone has to sound soon, by posting what [giveBack] says. */
     var isOwed = false
@@ -30,22 +32,22 @@ class Sounding {
         val one = One(priority, level)
         val insists = level == AlertLevel.REACHING_OUT
         val isTooSoon = soundedAt?.let { now - it < GAP } == true
-        // Someone may have looked at one that insists, which ends its sound, so another may sound once before it's back.
-        val isBehind = isOwed && insisting.any { it.key != tag && it.value >= one }
+        // Someone may have looked at one that insists, which ends its sound without a word, so now and then another may sound.
+        val isBehind = (isOwed || insistedAt?.let { now - it < HOLD } == true) && insisting.any { it.key != tag && it.value >= one }
         val isUnderAlarm = isUnderAlarm(tag, one, now)
         val may = !isTooSoon && !isBehind && !isUnderAlarm
         if (insists) insisting[tag] = one
         if (!may && !insists) quiet[tag] = one
         if (may) sounded(tag, one, now)
-        // One that comes up silently doesn't end the sound of another.
-        if (if (insisting.isEmpty()) isTooSoon && !isUnderAlarm else may || insists) isOwed = true
+        // One that insists sounds again after any other, which also tells whoever ended its sound that there is more.
+        if (insisting.isNotEmpty() || isTooSoon && !isUnderAlarm) isOwed = true
         return may
     }
 
     /** It ended, or someone stopped it. */
     fun ended(tag: String) {
         quiet.remove(tag)
-        if (insisting.remove(tag) != null) isOwed = true
+        if (insisting.remove(tag) != null && (insisting.isNotEmpty() || quiet.isNotEmpty())) isOwed = true
         if (ringing?.first == tag) {
             ringing = null
             if (quiet.isNotEmpty()) isOwed = true
@@ -64,7 +66,8 @@ class Sounding {
         val (tag, one) = insisting.ifEmpty { quiet }.entries.sortedBy { it.value }.lastOrNull() ?: return null
         if (isUnderAlarm(tag, one, now)) return null
         sounded(tag, one, now)
-        quiet.clear()
+        // The rest stay quiet, unless this one goes on until someone answers. They were never heard then, so they come after it.
+        if (insisting.isEmpty()) quiet.clear()
         return tag
     }
 
@@ -74,12 +77,15 @@ class Sounding {
     private fun sounded(tag: String, one: One, now: Long) {
         quiet.remove(tag)
         soundedAt = now
+        if (one.level == AlertLevel.REACHING_OUT) insistedAt = now
         ringing = if (one.level == AlertLevel.SOUNDING) Triple(tag, one, now + RING) else null
     }
 
     companion object {
         /** Android mutes a sound that comes within a second of the app's last one. */
         const val GAP = 1200L
+        /** How long one that insists sounds before another may end it for a moment. */
+        const val HOLD = 10_000L
         /** Long enough to be woken by. One that nobody answers insists after a minute. */
         const val RING = 30_000L
     }

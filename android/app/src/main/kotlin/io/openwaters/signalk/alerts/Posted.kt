@@ -15,6 +15,11 @@ class Posted<T> {
         waiting[tag] = One(what, at, tries = 1)
     }
 
+    /** One is about to be posted once more as it was, which gives it no more tries. */
+    fun again(tag: String, what: T, at: Long) {
+        waiting[tag] = One(what, at, waiting[tag]?.tries ?: 1)
+    }
+
     /** It ended, or someone stopped it. */
     fun ended(tag: String) {
         waiting.remove(tag)
