@@ -404,7 +404,7 @@ These would help other clients the most:
   - `createDevice` is on for new Yacht Devices connections. See [the next entry](#a-yacht-devices-connection-without-createdevice-never-sends).
   - `mxpgnBusOrder` is off for new NMEA 0183 connections. Without it, NMEA 2000 data in `$MXPGN` sentences is read with its bytes the other way around.
 - **Evidence:** the missing settings were reproduced on 2.38.2, by adding the same connection in both UIs. What the first and last one change was read in `n2k-signalk.ts` and `nmea0183-signalk.ts`.
-- **In this UI:** a new connection is saved with the same settings, and a browser test compares the two for the NMEA 2000 and NMEA 0183 types and playback from a file.
+- **In this UI:** a new connection is saved with the same settings, and a browser test compares the two for the NMEA 2000 and NMEA 0183 types, Signal K over a serial port, and playback from a file.
 - **What would need to change:** the server would fill in what is missing when a connection is added with `POST`. Saved connections would stay as they are.
 - **Status:** not reported upstream.
 
@@ -415,6 +415,33 @@ These would help other clients the most:
 - **Evidence:** reproduced with canboatjs 3.20.0, which comes with 2.38.2, by giving its stream the same message to send with each value. It sent the message with `true` and `false`, and nothing without the setting. Not tried with a gateway.
 - **In this UI:** new connections are saved with it on. Saved ones aren't changed, except that one switched to a Yacht Devices gateway from something else gets it too. It may not be enough over UDP, where the server's own notes say the gateway doesn't pass on what it is sent.
 - **What would need to change:** treating a missing `createDevice` as `false` would let these connections send.
+- **Status:** not reported upstream.
+
+## A Maretron gateway's password can end up in the log
+
+- **Where:** `maretron-ipg.js` in `@canboat/canboatjs`, which passes the whole message it signs in with to its debug log.
+- **What happens:** with debug logging on for `canboatjs:n2k-out`, the server log has the gateway's password in plain text.
+- **Evidence:** read in canboatjs 3.20.0, which comes with 2.38.2.
+- **In this UI:** the password is hidden in its field. The log shows whatever the server writes.
+- **What would need to change:** the driver would leave the password out of what it logs.
+- **Status:** not reported upstream.
+
+## A Maretron gateway's password with a quotation mark stops it without an error
+
+- **Where:** `buildConnectMessage` in `maretron-ipg.js` in `@canboat/canboatjs`.
+- **What happens:** it throws for a password with a double quote, a tab or a line break, after the connection has said it is connected. The server only logs it, and the connection stays "Connected" without any data.
+- **Evidence:** read in canboatjs 3.20.0 and in the server's `index.js`.
+- **In this UI:** the form doesn't save a password like that.
+- **What would need to change:** the driver would report it as the connection's error.
+- **Status:** not reported upstream.
+
+## The server says canboat is installed when only part of it is
+
+- **Where:** `src/serverroutes.ts`, `hasAnalyzer`, which looks for `analyzer` alone.
+- **What happens:** the connections that canboat reads also need `actisense-serial`, or `candump` and `candump2analyzer`. Without those they can be added, and then fail.
+- **Evidence:** read in 2.38.2, in `serverroutes.js` and in `simple.js` of `@signalk/streams`.
+- **In this UI:** they are choices when the server finds `analyzer`, as in the admin UI.
+- **What would need to change:** the server would say which kinds of connection it can run.
 - **Status:** not reported upstream.
 
 ## A removed Yacht Devices connection keeps sending

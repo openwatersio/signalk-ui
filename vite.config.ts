@@ -61,10 +61,11 @@ export default defineConfig(({ command, mode }) => {
       outDir: 'dist',
       license: { fileName: LICENSES },
       target: ['chrome111', 'safari16.4', 'firefox128'],
+      // gallery.html is only for working on this UI, so it isn't built.
       rollupOptions: { input: { main: 'index.html', panel: 'panel.html' } }
     },
     // Found up front, so opening a page for the first time doesn't reload it.
-    optimizeDeps: { entries: ['index.html', 'panel.html'] },
+    optimizeDeps: { entries: ['index.html', 'panel.html', 'gallery.html'] },
     server: {
       port: 5173,
       watch: { ignored: ['**/.signalk/**', '**/docs/research/**'] },
@@ -90,7 +91,7 @@ export default defineConfig(({ command, mode }) => {
       }
     },
     test: {
-      include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.mjs', 'test/**/*.test.mjs'],
+      include: ['{src,gallery}/**/*.test.{ts,tsx}', 'scripts/**/*.test.mjs', 'test/**/*.test.mjs'],
       environment: 'jsdom',
       setupFiles: ['src/test/setup.ts']
     }

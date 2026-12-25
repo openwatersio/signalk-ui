@@ -2,7 +2,8 @@ import { Card } from '@/components/Card'
 import { Section } from '@/components/Page'
 import { SelectRow } from '@/components/SelectRow'
 import type { Theme } from './theme'
-import { LOOKS, setTheme, useLook, useTheme } from './theme'
+import { LOOKS } from './look'
+import { setTheme, useLook, useTheme } from './theme'
 
 /** Chooses the colors, on the Preferences page. The choice is kept on this device, since each screen has its own light. */
 export function AppearanceSettings() {
