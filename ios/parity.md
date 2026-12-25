@@ -9,7 +9,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | Address | Page | State |
 | --- | --- | --- |
 | `/` | Home | Behind. Opens apps and finds any of them, and can't add, remove or move them. No readings and no photo |
-| `apps/:id` | An open web app | Behind. Apps open full screen and signed in. A download goes nowhere |
+| `apps/:id` | An open web app | Behind. Apps open full screen and signed in. One can save a file and be given one, but can't fill the screen with anything except a video |
 | `data` | Data | Behind. One level at a time, with no search and no other vessels |
 | `data/*` | A level, value or other vessel | Behind. Shows levels and values, without a value's limits, and can't change anything. Sources go by their raw names |
 | `preferences` | Preferences | Behind |

@@ -573,6 +573,8 @@ class ServersTest {
         until { boat.socket != null }
         boat.say("notifications.navigation.anchor", """{"state":"alarm","message":"Anchor dragging","method":["sound"]}""")
         assertEquals("Anchor dragging", session.until { it.notifications.ordered.isNotEmpty() }.notifications.mostUrgent?.title)
+        // This connection may not have asked yet, and its answer would go nowhere once it is closed.
+        until { boat.sayDone != null }
         boat.saysWhenDone = false
         boat.sayDone = null
         boat.socket!!.close(1000, null)
@@ -581,6 +583,25 @@ class ServersTest {
         assertEquals(1, session.state.value.notifications.ordered.size)
         boat.sayDone!!()
         withTimeout(5.seconds) { session.state.first { it.notifications.ordered.isEmpty() } }
+    }
+
+    @Test fun looksForABoatTwiceBeforeItIsGone() = runBlocking<Unit> {
+        val boat = boat(isLocked = false)
+        val session = add(boat.url)
+        session.until { it.connection == Connection.OPEN }
+        var hasLooked = false
+        session.stop()
+        val looking = launch { session.lookTwice(); hasLooked = true }
+        yield()
+        boat.instead["/signalk"] = { boat.json("", 503) }
+        session.start()
+        session.until { it.connection == Connection.LOST }
+        assertFalse("Gave up after one try", hasLooked)
+        // The second fails about two seconds later, and that is too soon.
+        delay(3.seconds)
+        assertFalse("Gave up too soon", hasLooked)
+        until { hasLooked }
+        looking.join()
     }
 
     @Test fun climbsByTheBoatsClock() = runBlocking<Unit> {
