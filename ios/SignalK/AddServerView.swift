@@ -16,6 +16,7 @@ struct AddServerView: View {
     @State private var hasSearchedForLong = false
     @State private var text = ""
     @State private var isTrying = false
+    @State private var attempts: Task<Void, Never>?
     @State private var trying: Nearby.Boat.ID?
     @State private var problem: String?
     @State private var question: Question?
@@ -23,6 +24,7 @@ struct AddServerView: View {
     @State private var last: Session?
     @State private var isDone = false
     @FocusState private var isTyping: Bool
+    private static var notAllowed: String { "Signal K isn’t allowed to use your network." }
 
     private enum Step: Hashable {
         case choose, address
@@ -45,7 +47,7 @@ struct AddServerView: View {
                     switch step {
                     case .choose: choose
                     case .address: address
-                    case .join(let session): JoinView(session: session, isNew: true) { finish(session) }
+                    case .join(let session): JoinView(session: session, isNew: true, canClose: !isFirst) { finish(session) }
                     }
                 }
         }
@@ -62,11 +64,14 @@ struct AddServerView: View {
         .onAppear { if isFirst, hasLooked, path.isEmpty { path = [.choose] } }
         .onDisappear {
             nearby.stop()
+            attempts?.cancel()
             // Closing the sheet keeps the boat. An alert that opened another one closes it too, and goes first.
             if !isFirst, !isDone, case .join(let session) = path.last, servers.open === last { servers.open(session, at: .home) }
         }
         .onChange(of: path) { before, now in
             problem = nil
+            // Whoever left the page has given up on the boat they chose there.
+            attempts?.cancel()
             // Going back from a boat is choosing another, so it isn't kept.
             guard !isDone, case .join(let session) = before.last, !now.contains(.join(session)) else { return }
             servers.remove(session)
@@ -101,7 +106,7 @@ struct AddServerView: View {
                         ForEach(nearby.boats) { boat in
                             Button { connect(to: boat) } label: { row(boat) }.disabled(isTrying)
                         }
-                    } footer: { if let problem { Text(problem).foregroundStyle(.wrong) } }
+                    } footer: { trouble }
                 }
             } else if nearby.isNotAllowed {
                 CenteredPage {
@@ -109,7 +114,7 @@ struct AddServerView: View {
                         PageTitle("Can’t look for boats")
                         Text("Turn on Local Network for Signal K in Settings.").foregroundStyle(.secondary)
                     }
-                    Button { URL(string: UIApplication.openSettingsURLString).map { openURL($0) } } label: { WideLabel("Open Settings") }
+                    Button(action: openSettings) { WideLabel("Open Settings") }
                         .mainButton()
                 }
             } else if hasSearchedForLong {
@@ -181,7 +186,7 @@ struct AddServerView: View {
                     .focused($isTyping)
                     .onSubmit(connect)
                     .accessibilityLabel("Address")
-            } footer: { if let problem { Text(problem).foregroundStyle(.wrong) } }
+            } footer: { trouble }
             Section {
                 Button(action: connect) { WideLabel("Connect", isBusy: isTrying) }
                     .mainButton()
@@ -193,7 +198,23 @@ struct AddServerView: View {
         }
         .navigationTitle("Enter an address")
         .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            if !isFirst { ToolbarItem(placement: .topBarTrailing) { Button("Cancel") { dismiss() } } }
+        }
         .onAppear { isTyping = true }
+    }
+
+    @ViewBuilder private var trouble: some View {
+        if let problem {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(problem).foregroundStyle(.wrong)
+                if problem == Self.notAllowed { Button("Open Settings", action: openSettings).font(.body) }
+            }
+        }
+    }
+
+    private func openSettings() {
+        URL(string: UIApplication.openSettingsURLString).map { openURL($0) }
     }
 
     private var demo: some View {
@@ -211,11 +232,12 @@ struct AddServerView: View {
         problem = nil
         isTrying = true
         trying = boat.id
-        Task {
-            guard let address = await Nearby.address(of: boat) else {
+        attempts = Task {
+            let address = await Nearby.address(of: boat)
+            guard let address, !Task.isCancelled else {
                 isTrying = false
                 trying = nil
-                problem = "Can’t reach \(boat.name). Check that you’re on the boat’s Wi-Fi."
+                if !Task.isCancelled { problem = "Can’t reach \(boat.name). Check that you’re on the boat’s Wi-Fi." }
                 return
             }
             attempt([address], name: boat.name)
@@ -235,7 +257,7 @@ struct AddServerView: View {
     private func attempt(_ addresses: [String], name: String?, certificates: [String: String] = [:]) {
         problem = nil
         isTrying = true
-        Task {
+        attempts = Task {
             await look(addresses, name: name, certificates: certificates)
             isTrying = false
             trying = nil
@@ -245,6 +267,7 @@ struct AddServerView: View {
     private func look(_ addresses: [String], name: String?, certificates: [String: String]) async {
         do throws(ReachError) {
             let arrival = try await reach(addresses, certificates: certificates)
+            if Task.isCancelled { return }
             let host = URL(string: arrival.address)?.host() ?? arrival.address
             do throws(UsesHTTPS) {
                 let isKnown = servers.sessions.contains { $0.server.matches(arrival) }
@@ -255,13 +278,15 @@ struct AddServerView: View {
             } catch {
                 problem = "\(error.name) uses https at this address. To use plain http instead, remove the boat and add it again."
             }
+        } catch _ where Task.isCancelled {
+            return
         } catch .unknownCertificate(let certificate, let address), .changedCertificate(let certificate, let address) {
             if servers.knows(certificate, at: address), certificates[address] == nil {
                 return await look(addresses, name: name, certificates: [address: certificate.fingerprint])
             }
             question = Question(certificate: certificate, address: address, addresses: addresses, name: name)
         } catch .notAllowed {
-            problem = "Signal K isn’t allowed to use your network. You can change that in Settings."
+            problem = Self.notAllowed
         } catch {
             let tried = name ?? text.trimmingCharacters(in: .whitespaces)
             problem = "Can’t reach \(tried). Check that you’re on the boat’s Wi-Fi."
