@@ -1,9 +1,8 @@
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query'
 import { createHashRouter, Navigate, Outlet, RouterProvider, useLocation } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Loading, Message } from '@/components/Message'
-import { usePublishedHeight } from '@/components/usePublishedHeight'
 import { AddPage, AllPage, CategoryPage } from '@/pages/AddPage'
 import { AboutPage } from '@/pages/AboutPage'
 import { AppPage } from '@/pages/AppPage'
@@ -37,7 +36,6 @@ import { NewUserPage, UserPage, UsersPage } from '@/pages/UsersPage'
 import { UpdatesPage } from '@/pages/UpdatesPage'
 import { FailingAddons } from '@/addons/FailingAddons'
 import { Toasts } from '@/notifications/Toasts'
-import { SoundBar } from '@/notifications/SoundBar'
 import { sounder } from '@/notifications/sounder'
 import { connection } from '@/server/connection'
 import { ServerError } from '@/server/http'
@@ -215,27 +213,12 @@ function SignInPage() {
   const { from } = (useLocation().state ?? {}) as { from?: string }
   return login?.authenticationRequired && login.status !== 'loggedIn' ? (
     <div className="flex h-full flex-col">
-      <SignInBars />
       <div className="min-h-0 flex-1 overflow-y-auto">
         <SignIn />
       </div>
     </div>
   ) : (
     <Navigate to={from ?? '/'} replace />
-  )
-}
-
-/** They can hear the boat's alarms here too, so they can quiet them. */
-function SignInBars() {
-  const box = useRef<HTMLDivElement>(null)
-  usePublishedHeight(box, '--bars')
-  return (
-    <div
-      ref={box}
-      className="flex-none has-[button]:pt-[env(safe-area-inset-top)] has-[p]:pt-[env(safe-area-inset-top)]"
-    >
-      <SoundBar />
-    </div>
   )
 }
 

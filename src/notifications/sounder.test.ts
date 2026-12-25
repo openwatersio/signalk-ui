@@ -37,7 +37,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   stop()
-  sounder.soundAgain()
+  for (const key of sounder.snoozes.keys()) sounder.wake({ key })
   sounder.change({ isOn: true })
   Object.assign(connection, { state: 'connecting' })
   localStorage.clear()
@@ -60,14 +60,41 @@ it('goes on while a connection that came back is sending everything again', () =
   expect(sounder.state).toBeUndefined()
 })
 
-it('is quiet for a minute in an emergency, and then sounds by itself', () => {
+it('snoozes an emergency for a minute, and then sounds by itself', () => {
   hears({ hasNotifications: true, isUpToDate: true, notifications: [raised('emergency', [])] })
-  sounder.quietDevice()
-  expect(sounder.state).toEqual({ is: 'quiet', until: START + 60_000 })
+  sounder.snooze(raised('emergency'))
+  expect(sounder.state).toBeUndefined()
   vi.advanceTimersByTime(59_000)
-  expect(sounder.state?.is).toBe('quiet')
+  expect(sounder.state).toBeUndefined()
   vi.advanceTimersByTime(2000)
   expect(sounder.state).toEqual({ is: 'sounding', level: 'emergency' })
+  expect(sounder.snoozes.size).toBe(0)
+})
+
+it('snoozes an alarm for 5 minutes, or for as long as someone picks', () => {
+  hears({ hasNotifications: true, isUpToDate: true, notifications: [raised('alarm')] })
+  sounder.snooze(raised('alarm'))
+  vi.advanceTimersByTime(299_000)
+  expect(sounder.state).toBeUndefined()
+  vi.advanceTimersByTime(2000)
+  expect(sounder.state?.is).toBe('sounding')
+  sounder.snooze(raised('alarm'), 'untilItEnds')
+  vi.advanceTimersByTime(24 * 3600_000)
+  expect(sounder.state).toBeUndefined()
+  hears({ notifications: [] })
+  hears({ notifications: [raised('alarm')] })
+  expect(sounder.state?.is).toBe('sounding')
+})
+
+it('keeps a snooze when the page opens again, before the boat has said what there is', () => {
+  hears({ hasNotifications: true, isUpToDate: true, notifications: [raised('alarm')] })
+  sounder.snooze(raised('alarm'), 'untilItEnds')
+  stop()
+  Object.assign(connection, { hasNotifications: false, isUpToDate: false, notifications: [] })
+  stop = sounder.start()
+  hears({})
+  hears({ hasNotifications: true, isUpToDate: true, notifications: [raised('alarm')] })
+  expect(sounder.state).toBeUndefined()
 })
 
 it('sounds by itself for a warning nobody has answered for five minutes', () => {
@@ -124,15 +151,6 @@ it('gets no louder while the boat is out of reach', () => {
   expect(sounder.state).toEqual({ is: 'sounding', level: 'warn' })
 })
 
-it('still says that it is quiet once what was quieted is answered', () => {
-  hears({ hasNotifications: true, isUpToDate: true, notifications: [raised('alarm')] })
-  sounder.quietDevice()
-  hears({ notifications: [] })
-  expect(sounder.state).toEqual({ is: 'quiet', until: START + 300_000 })
-  vi.advanceTimersByTime(301_000)
-  expect(sounder.state).toBeUndefined()
-})
-
 it('leaves a chime to the tab that has just made it', async () => {
   vi.useRealTimers()
   listens()
@@ -146,11 +164,10 @@ it('leaves a chime to the tab that has just made it', async () => {
   expect(chime).not.toHaveBeenCalled()
 })
 
-it('is quiet for five minutes for anything but an emergency, after one is answered', () => {
-  hears({ hasNotifications: true, isUpToDate: true, notifications: [raised('emergency')] })
-  sounder.quietDevice()
-  hears({ notifications: [] })
-  expect(sounder.state).toEqual({ is: 'quiet', until: START + 300_000 })
+it('lets sound through for a touch on nothing in particular, which an iPhone sends no click for', () => {
+  const resume = vi.spyOn(Player.prototype, 'resume')
+  document.body.dispatchEvent(new Event('touchend', { bubbles: true }))
+  expect(resume).toHaveBeenCalledOnce()
 })
 
 it('starts from the settings another tab saved meanwhile', () => {

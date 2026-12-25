@@ -5,7 +5,6 @@ import { Section } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
-import { BUILD } from './ladder'
 import { LOWEST_VOLUME, sounder, useIsTestingSound, useSoundSettings } from './sounder'
 
 /** Whether this device makes sound for notifications and how loud, on the Preferences page. */
@@ -43,7 +42,7 @@ export function SoundSettings() {
         {isOn && (
           <Row
             title="Test alarm"
-            line={`Gets louder for ${BUILD.seconds} seconds.`}
+            line="Builds until someone answers."
             end={
               <Button variant="secondary" size="sm" onClick={() => sounder.test(!isTesting)}>
                 {isTesting ? 'Stop' : 'Test'}

@@ -1,10 +1,10 @@
 /* Sounds for the boat's notifications while the page is open, and keeps this device's own sound settings. */
 import { useSyncExternalStore } from 'react'
 import { connection } from '@/server/connection'
-import { BUILD, keepTime, UNSTARTED } from './ladder'
+import { keepTime, SNOOZE_MS, UNSTARTED } from './ladder'
 import { URGENT_LEVELS, type BoatNotification, type UrgentLevel } from './model'
 import { Player } from './player'
-import { hear, quietUntil, type Hearing, type Heard, type Quiet } from './sound'
+import { hear, snoozeOf, stillSnoozed, type Hearing, type Heard, type Snooze, type Snoozes } from './sound'
 import { ANSWER_MS, Tabs } from './tabs'
 
 export interface SoundSettings {
@@ -14,19 +14,19 @@ export interface SoundSettings {
 }
 
 const SETTINGS = 'signalk-ui.sound'
-const QUIET = 'signalk-ui.quiet'
+const SNOOZED = 'signalk-ui.snoozed'
 /** The switch turns sound off, so the slider never does. */
 export const LOWEST_VOLUME = 10
-const DEFAULTS: SoundSettings = { isOn: true, volume: 60 }
+const DEFAULTS: SoundSettings = { isOn: true, volume: 75 }
 const TICK_MS = 1000
 const ECHO_MS = 2000
 /** Long enough to hear it reach full volume. */
-const TEST_MS = (BUILD.seconds + 3) * 1000
+const TEST_MS = 13_000
 
 /** What the page says about sound on this device. */
 export type SoundState =
   /** The browser won't play any until someone touches the page. */
-  { is: 'blocked' } | { is: 'sounding'; level: UrgentLevel } | { is: 'quiet'; until: number } | undefined
+  { is: 'blocked' } | { is: 'sounding'; level: UrgentLevel } | undefined
 
 function saved(key: string): Record<string, unknown> {
   try {
@@ -44,10 +44,14 @@ function readSettings(): SoundSettings {
   }
 }
 
-function readQuiet(): Quiet | undefined {
-  const { at, level } = saved(QUIET)
-  const known = URGENT_LEVELS.find((l) => l === level)
-  return typeof at === 'number' && known ? { at, level: known } : undefined
+function readSnoozes(): Snoozes {
+  const isSnooze = (s: unknown): s is Snooze => {
+    const { at, until, level } = (s ?? {}) as Partial<Snooze>
+    return (
+      typeof at === 'number' && ['number', 'undefined'].includes(typeof until) && URGENT_LEVELS.some((l) => l === level)
+    )
+  }
+  return new Map(Object.entries(saved(SNOOZED)).filter((one): one is [string, Snooze] => isSnooze(one[1])))
 }
 
 /** From 1 for an alert, and 0 for nothing. */
@@ -57,7 +61,9 @@ class Sounder {
   settings = readSettings()
   state: SoundState
   isTesting = false
-  private quiet = readQuiet()
+  snoozes = readSnoozes()
+  /** What has climbed as far as an alarm sound on this device, snoozed or not. */
+  alarming: readonly string[] = []
   private listeners = new Set<() => void>()
   private player = new Player(() => this.update())
   private tabs = new Tabs(
@@ -83,7 +89,7 @@ class Sounder {
   start() {
     // Another tab may have changed them while nobody was listening here.
     this.settings = readSettings()
-    this.quiet = readQuiet()
+    this.snoozes = readSnoozes()
     this.listed = []
     this.clock = UNSTARTED
     this.heard = undefined
@@ -101,15 +107,17 @@ class Sounder {
     const left = () => this.tabs.close()
     const returned = ({ persisted }: PageTransitionEvent) => persisted && this.tabs.open()
     const changed = ({ key }: StorageEvent) => {
-      if (key !== null && key !== SETTINGS && key !== QUIET) return
+      if (key !== null && key !== SETTINGS && key !== SNOOZED) return
       this.settings = readSettings()
       if (!this.settings.isOn) this.test(false)
-      this.quiet = readQuiet()
+      this.snoozes = readSnoozes()
       this.update()
       this.notify()
     }
-    // Not when the finger goes down, since the line this takes away would move what is under it.
     addEventListener('click', touched, true)
+    // An iPhone sends no click for a touch on anything that isn't a link or a button. Not when the finger goes down,
+    // which Safari doesn't count.
+    addEventListener('touchend', touched, true)
     addEventListener('keydown', touched, true)
     document.addEventListener('visibilitychange', looked)
     addEventListener('pagehide', left)
@@ -120,6 +128,7 @@ class Sounder {
       this.isOpen = false
       stopListening()
       removeEventListener('click', touched, true)
+      removeEventListener('touchend', touched, true)
       removeEventListener('keydown', touched, true)
       document.removeEventListener('visibilitychange', looked)
       removeEventListener('pagehide', left)
@@ -132,6 +141,7 @@ class Sounder {
       this.chime = undefined
       this.player.close()
       this.tabs.close()
+      this.setAlarming([])
       this.setState(undefined)
     }
   }
@@ -145,14 +155,14 @@ class Sounder {
     localStorage.setItem(SETTINGS, JSON.stringify(this.settings))
   }
 
-  /** Stops the sound on this device for a while, up to the priority that is sounding. Nobody else is told. */
-  quietDevice() {
-    if (this.state?.is !== 'sounding') return
-    this.setQuiet({ at: Date.now(), level: this.state.level })
+  /** Hides one on this device and stops its sound here, until it gets more urgent. Nobody else is told. */
+  snooze({ key, level }: BoatNotification, ms: number | 'untilItEnds' = SNOOZE_MS[level]) {
+    const at = Date.now()
+    this.setSnoozes(new Map(this.snoozes).set(key, { at, level, ...(ms !== 'untilItEnds' && { until: at + ms }) }))
   }
 
-  soundAgain() {
-    this.setQuiet(undefined)
+  wake({ key }: Pick<BoatNotification, 'key'>) {
+    this.setSnoozes(new Map([...this.snoozes].filter(([other]) => other !== key)))
   }
 
   /** Plays an alarm on this device, as it builds. */
@@ -170,11 +180,13 @@ class Sounder {
     return () => this.listeners.delete(notify)
   }
 
-  private setQuiet(quiet: Quiet | undefined) {
-    this.quiet = quiet
+  private setSnoozes(snoozes: Snoozes) {
+    this.snoozes = snoozes
     this.update()
-    if (quiet) localStorage.setItem(QUIET, JSON.stringify(quiet))
-    else localStorage.removeItem(QUIET)
+    this.notify()
+    // Last, since a browser can refuse to keep it.
+    if (snoozes.size) localStorage.setItem(SNOOZED, JSON.stringify(Object.fromEntries(snoozes)))
+    else localStorage.removeItem(SNOOZED)
   }
 
   /** Someone can touch an app inside the page, which the page isn't told about but the browser counts. */
@@ -203,8 +215,9 @@ class Sounder {
     const now = Date.now()
     this.keepUp(now)
     const { isOn, volume } = this.settings
-    const hearing = hear(this.heard, this.listed, this.clock, this.quiet, now, this.awaySince)
+    const hearing = hear(this.heard, this.listed, this.clock, this.snoozes, now, this.awaySince)
     const loudest = isOn ? hearing.loudest : undefined
+    this.setAlarming(isOn ? hearing.alarming : [])
     if (connection.hasNotifications && !this.awaySince) {
       this.heard = hearing.heard
       if (hearing.chime && urgencyOf(hearing.chime) > urgencyOf(this.chime) && !this.isEcho(hearing.chime.key))
@@ -213,7 +226,7 @@ class Sounder {
     // It can end, be answered or be quieted while the other tabs are asked.
     const cause = this.chime && this.listed.find(({ key }) => key === this.chime!.key)
     const isOver = !cause?.hasSound || cause.isSilenced || cause.isAcknowledged || !!this.awaySince
-    if (!isOn || loudest || isOver || quietUntil(this.quiet, cause.level, now)) this.chime = undefined
+    if (!isOn || loudest || isOver || snoozeOf(this.snoozes, cause, now)) this.chime = undefined
 
     const wants = urgencyOf(loudest) || urgencyOf(this.chime)
     const clock = performance.now()
@@ -244,18 +257,8 @@ class Sounder {
     }
 
     const isBlocked = isOn && this.player.isBlocked && !this.tabs.canAnotherPlay()
-    // It goes on after what was quieted is answered, and holds back whatever comes next.
-    const quietEnds = hearing.quietUntil ?? quietUntil(this.quiet, 'alert', now)
-    this.setState(
-      isBlocked
-        ? { is: 'blocked' }
-        : loudest
-          ? { is: 'sounding', level: loudest.level }
-          : isOn && quietEnds
-            ? { is: 'quiet', until: quietEnds }
-            : undefined
-    )
-    const needsTicks = isBlocked || !!quietEnds || this.isTesting || this.listed.some((n) => !n.isAcknowledged)
+    this.setState(isBlocked ? { is: 'blocked' } : loudest ? { is: 'sounding', level: loudest.level } : undefined)
+    const needsTicks = isBlocked || this.isTesting || this.listed.some((n) => !n.isAcknowledged)
     if (needsTicks) this.ticking ??= setInterval(() => this.tick(), TICK_MS)
     else {
       clearInterval(this.ticking)
@@ -279,6 +282,17 @@ class Sounder {
     if (!isUpToDate) return
     this.listed = notifications
     this.clock = keepTime(this.clock, notifications, at)
+    const snoozes = stillSnoozed(this.snoozes, notifications, now)
+    if (snoozes === this.snoozes) return
+    this.snoozes = snoozes
+    this.notify()
+    localStorage.setItem(SNOOZED, JSON.stringify(Object.fromEntries(snoozes)))
+  }
+
+  private setAlarming(alarming: readonly string[]) {
+    if (alarming.join('\n') === this.alarming.join('\n')) return
+    this.alarming = alarming
+    this.notify()
   }
 
   private setState(state: SoundState) {
@@ -294,5 +308,7 @@ class Sounder {
 
 export const sounder = new Sounder()
 export const useSound = () => useSyncExternalStore(sounder.subscribe, () => sounder.state)
+export const useSnoozes = () => useSyncExternalStore(sounder.subscribe, () => sounder.snoozes)
+export const useAlarming = () => useSyncExternalStore(sounder.subscribe, () => sounder.alarming)
 export const useSoundSettings = () => useSyncExternalStore(sounder.subscribe, () => sounder.settings)
 export const useIsTestingSound = () => useSyncExternalStore(sounder.subscribe, () => sounder.isTesting)

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { keepTime, UNSTARTED } from './ladder'
 import type { UrgentLevel } from './model'
-import { hear, type Heard, type Quiet } from './sound'
+import { hear, snoozeOf, stillSnoozed, type Heard, type Snoozes } from './sound'
 
 const START = Date.parse('2026-01-01T00:00:00Z')
 
@@ -25,11 +25,11 @@ const one = ({ key = 'a', level, hasSound = true, isSilenced = false, isAcknowle
 function page(wasOpen = true) {
   let heard: Heard | undefined = wasOpen ? new Map() : undefined
   let clock = UNSTARTED
-  return (at: number, given: Given[], quiet?: Quiet) => {
+  return (at: number, given: Given[], snoozes: Snoozes = new Map()) => {
     const now = START + at * 1000
     const listed = given.map(one)
     clock = keepTime(clock, listed, { now, opens: 1, boatAhead: 0 })
-    const hearing = hear(heard, listed, clock, quiet, now)
+    const hearing = hear(heard, listed, clock, snoozes, now)
     heard = hearing.heard
     return hearing
   }
@@ -99,28 +99,43 @@ it('doesn’t chime again for a value that hovers at its limit', () => {
   expect(listen(80, [{ level: 'warn' }]).chime?.chime).toBe('warning')
 })
 
-it('quiets an alarm for 5 minutes and an emergency for 1', () => {
-  const quiet: Quiet = { at: START, level: 'emergency' }
-  const both: Given[] = [
-    { key: 'a', level: 'alarm' },
-    { key: 'b', level: 'emergency' }
-  ]
+const MINUTE = 60_000
+
+it('sounds a snoozed one again when its time is up, and any other meanwhile', () => {
   const listen = page()
-  expect(listen(0, both, quiet)).toMatchObject({ loudest: undefined, quietUntil: START + 60_000 })
-  expect(listen(59, both, quiet).loudest).toBeUndefined()
-  expect(listen(60, both, quiet).loudest?.level).toBe('emergency')
-  expect(listen(299, [both[0]!], quiet).loudest).toBeUndefined()
-  expect(listen(300, [both[0]!], quiet).loudest?.level).toBe('alarm')
+  const snoozes: Snoozes = new Map([['a', { at: START, until: START + 5 * MINUTE, level: 'alarm' }]])
+  const alarm: Given = { key: 'a', level: 'alarm' }
+  expect(listen(0, [alarm], snoozes)).toMatchObject({ loudest: undefined, alarming: ['a'] })
+  expect(listen(100, [alarm, { key: 'b', level: 'alarm' }], snoozes).loudest?.level).toBe('alarm')
+  expect(listen(299, [alarm], snoozes).loudest).toBeUndefined()
+  expect(listen(300, [alarm], snoozes).loudest?.level).toBe('alarm')
 })
 
-it('sounds for something more urgent than what was quieted', () => {
-  const quiet: Quiet = { at: START, level: 'alarm' }
-  expect(page()(1, [{ level: 'emergency' }], quiet).loudest?.level).toBe('emergency')
-  expect(page()(1, [{ level: 'warn' }], quiet).chime).toBeUndefined()
+it('doesn’t chime for a snoozed warning', () => {
+  const listen = page()
+  const snoozes: Snoozes = new Map([['a', { at: START, level: 'warn' }]])
+  listen(0, [{ level: 'warn' }], snoozes)
+  expect(listen(60, [{ level: 'warn' }], snoozes).chime).toBeUndefined()
 })
 
-it('says nothing new for an alarm that becomes less urgent', () => {
-  const listen = page()
-  listen(0, [{ level: 'alarm' }])
-  expect(listen(5, [{ level: 'warn' }]).chime).toBeUndefined()
+it('stops snoozing one that gets more urgent', () => {
+  const snoozes: Snoozes = new Map([['a', { at: START, level: 'alarm' }]])
+  expect(page()(1, [{ level: 'emergency' }], snoozes).loudest?.level).toBe('emergency')
+  expect(page()(1, [{ level: 'alarm' }], snoozes).loudest).toBeUndefined()
+})
+
+it('forgets a snooze that is over, and one until it ends once it has ended', () => {
+  const snoozes: Snoozes = new Map([
+    ['hour', { at: START, until: START + 60 * MINUTE, level: 'alarm' }],
+    ['ends', { at: START, level: 'alarm' }]
+  ])
+  expect(stillSnoozed(snoozes, [{ key: 'ends' }], START + 1)).toBe(snoozes)
+  // A value that hovers at its limit ends and starts over, and an hour was asked for.
+  expect([...stillSnoozed(snoozes, [], START + 1).keys()]).toEqual(['hour'])
+  expect([...stillSnoozed(snoozes, [{ key: 'ends' }], START + 60 * MINUTE).keys()]).toEqual(['ends'])
+})
+
+it('ignores a snooze from after the device’s clock was set back', () => {
+  const snoozes: Snoozes = new Map([['a', { at: START, until: START + 5 * MINUTE, level: 'alarm' }]])
+  expect(snoozeOf(snoozes, { key: 'a', level: 'alarm' }, START - 1)).toBeUndefined()
 })

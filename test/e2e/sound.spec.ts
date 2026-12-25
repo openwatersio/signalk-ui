@@ -20,45 +20,50 @@ async function raise(state: 'warn' | 'alarm' | 'emergency', methods: string[] = 
   expect(set.ok()).toBe(true)
 }
 
-/** Counts the tones a page starts, by the shape of their wave: square for alarms, and triangle for chimes. */
+/** Counts the tones a page starts. A note is three of them. */
 const listen = (page: Page) =>
   page.addInitScript(() => {
-    const tones: Record<string, number> = { square: 0, triangle: 0 }
-    Object.assign(window, { tones })
+    Object.assign(window, { tones: 0 })
     const start = OscillatorNode.prototype.start
     OscillatorNode.prototype.start = function (when) {
-      tones[this.type] = (tones[this.type] ?? 0) + 1
+      ;(window as unknown as { tones: number }).tones++
       start.call(this, when)
     }
   })
-const tones = (page: Page) => page.evaluate(() => (window as unknown as { tones: Record<string, number> }).tones)
+const tones = (page: Page) => page.evaluate(() => (window as unknown as { tones: number }).tones)
 
-test('an alarm sounds until this device is quieted, and again when asked', async ({ page }) => {
+test('an alarm sounds until it is snoozed on this device, and again when asked', async ({ page }) => {
   await listen(page)
   await raise('alarm')
   await page.goto('./')
-  await expect(page.getByText('An alarm is sounding')).toBeVisible()
-  await expect.poll(async () => (await tones(page)).square).toBeGreaterThan(5)
-  await page.getByRole('button', { name: 'Quiet this device' }).click()
-  await expect(page.getByText('Quiet on this device for 5 min')).toBeVisible()
-  const { square } = await tones(page)
+  const toast = page.getByRole('group', { name: 'Going too fast' })
+  await expect.poll(() => tones(page)).toBeGreaterThan(5)
+  await toast.getByRole('button', { name: 'Snooze' }).click()
+  // It is quiet already, and stays in view while someone picks how long.
+  const before = await tones(page)
   await page.waitForTimeout(2500)
-  expect((await tones(page)).square).toBe(square)
-  await page.getByRole('button', { name: 'Sound again' }).click()
-  await expect.poll(async () => (await tones(page)).square).toBeGreaterThan(square!)
-  // An answer ends it for every device.
-  await page.getByRole('button', { name: 'Acknowledge' }).click()
-  await expect(page.getByRole('button', { name: 'Quiet this device' })).toHaveCount(0)
+  expect(await tones(page)).toBe(before)
+  await expect(toast).toBeVisible()
+  await page.getByRole('menuitem', { name: 'For 1 hour' }).click()
+  await expect(toast).toHaveCount(0)
+  await page.goto('#/notifications')
+  const row = page.getByRole('listitem').filter({ hasText: 'Going too fast' })
+  await expect(row).toContainText('Snoozed for 60 min')
+  await row.getByRole('button', { name: 'Snooze' }).click()
+  await page.getByRole('menuitem', { name: 'Stop snoozing' }).click()
+  await expect.poll(() => tones(page)).toBeGreaterThan(before)
 })
 
-test('an emergency sounds with its sound turned off, and is quieted for a minute', async ({ page }) => {
+test('an emergency sounds with its sound turned off, and is snoozed for a minute', async ({ page }) => {
   await listen(page)
   await raise('emergency', ['visual'])
   await page.goto('./')
-  await expect(page.getByText('An emergency is sounding')).toBeVisible()
-  await expect.poll(async () => (await tones(page)).square).toBeGreaterThan(3)
-  await page.getByRole('button', { name: 'Quiet this device' }).click()
-  await expect(page.getByText('Quiet on this device for 1 min')).toBeVisible()
+  const toast = page.getByRole('group', { name: 'Going too fast' })
+  await expect.poll(() => tones(page)).toBeGreaterThan(3)
+  await toast.getByRole('button', { name: 'Snooze' }).click()
+  await expect(toast).toHaveCount(0)
+  await page.goto('#/notifications')
+  await expect(page.getByText('Snoozed for 1 min')).toBeVisible()
 })
 
 test('a warning chimes once when it arrives', async ({ page }) => {
@@ -66,10 +71,10 @@ test('a warning chimes once when it arrives', async ({ page }) => {
   await page.goto('#/notifications')
   await expect(page.getByText('Nothing needs your attention')).toBeVisible()
   await raise('warn')
-  // It has two notes.
-  await expect.poll(async () => await tones(page)).toEqual({ square: 0, triangle: 2 })
+  // It has three notes.
+  await expect.poll(() => tones(page)).toBe(9)
   await page.waitForTimeout(2500)
-  expect(await tones(page)).toEqual({ square: 0, triangle: 2 })
+  expect(await tones(page)).toBe(9)
 })
 
 test('an alarm whose sound is turned off makes none', async ({ page }) => {
@@ -79,7 +84,7 @@ test('an alarm whose sound is turned off makes none', async ({ page }) => {
   await raise('alarm', ['visual'])
   await expect(page.getByText('Going too fast')).toBeVisible()
   await page.waitForTimeout(1500)
-  expect(await tones(page)).toEqual({ square: 0, triangle: 0 })
+  expect(await tones(page)).toBe(0)
 })
 
 test('one of two tabs sounds, and the other when it closes', async ({ page, context }) => {
@@ -90,38 +95,39 @@ test('one of two tabs sounds, and the other when it closes', async ({ page, cont
     await expect(tab.getByRole('link', { name: 'Notifications' })).toBeVisible()
   }
   await raise('alarm')
-  for (const tab of [page, other]) await expect(tab.getByText('An alarm is sounding')).toBeVisible()
-  const counts = async () => [(await tones(page)).square!, (await tones(other)).square!]
+  for (const tab of [page, other]) await expect(tab.getByText('Going too fast')).toBeVisible()
+  const counts = async () => [await tones(page), await tones(other)]
   await expect.poll(async () => Math.max(...(await counts()))).toBeGreaterThan(5)
   expect(Math.min(...(await counts()))).toBe(0)
   const [quiet, loud] = (await counts())[0] === 0 ? [page, other] : [other, page]
   await loud!.close()
-  await expect.poll(async () => (await tones(quiet!)).square).toBeGreaterThan(2)
+  await expect.poll(() => tones(quiet!)).toBeGreaterThan(2)
 })
 
 test('Preferences turns sound off, sets its volume and tests it', async ({ page }) => {
   await listen(page)
   await page.goto('#/preferences')
   const volume = page.getByRole('slider', { name: 'Volume' })
-  await expect(volume).toHaveValue('60')
+  await expect(volume).toHaveValue('75')
   await volume.fill('80')
   await page.getByRole('button', { name: 'Test' }).click()
-  await expect.poll(async () => (await tones(page)).square).toBeGreaterThan(2)
+  await expect.poll(() => tones(page)).toBeGreaterThan(2)
   await page.getByRole('button', { name: 'Stop' }).click()
   await expect(page.getByRole('button', { name: 'Test' })).toBeVisible()
   await page.getByRole('switch', { name: 'Sound' }).click()
   await expect(volume).toHaveCount(0)
   await raise('alarm')
   await expect(page.getByText('Going too fast')).toBeVisible()
-  await page.waitForTimeout(1000)
-  await expect(page.getByText('An alarm is sounding')).toHaveCount(0)
+  const before = await tones(page)
+  await page.waitForTimeout(1500)
+  expect(await tones(page)).toBe(before)
   await page.reload()
   await page.getByRole('switch', { name: 'Sound' }).click()
   await expect(volume).toHaveValue('80')
-  await expect(page.getByText('An alarm is sounding')).toBeVisible()
+  await expect.poll(() => tones(page)).toBeGreaterThan(2)
 })
 
-test('says that sound is off only until the page is touched', async ({ page }) => {
+test('an alarm says to touch the page for sound, until someone does', async ({ page }) => {
   await listen(page)
   // Playwright counts as someone touching the page, so this holds sound back the way a browser does for a person.
   await page.addInitScript(() => {
@@ -139,14 +145,12 @@ test('says that sound is off only until the page is touched', async ({ page }) =
     }
   })
   await page.goto('./')
-  const line = page.getByText('Sound is off until you touch the screen')
-  await expect(line).toBeVisible()
+  const line = page.getByText('Alarm · touch for sound')
   await raise('alarm')
   await expect(page.getByText('Going too fast')).toBeVisible()
   await expect(line).toBeVisible()
   await page.getByRole('main').click({ position: { x: 5, y: 300 } })
   await expect(line).toHaveCount(0)
-  await expect(page.getByText('An alarm is sounding')).toBeVisible()
 })
 
 test('a limit’s row says that it makes no sound', async ({ page }) => {
@@ -160,22 +164,29 @@ test('a limit’s row says that it makes no sound', async ({ page }) => {
   await expect(row).not.toContainText('No sound')
 })
 
-test('can be quieted from the sign-in page that covers unsaved changes', async ({ page, context }) => {
+test('can be snoozed from the sign-in page that covers unsaved changes', async ({ page, context }) => {
   await listen(page)
   await raise('alarm')
   await page.goto('#/settings/priority')
-  await expect(page.getByText('An alarm is sounding')).toBeVisible()
+  await expect(page.getByText('Going too fast')).toBeVisible()
   await page.getByLabel('Delay (seconds)').fill('30')
   await context.clearCookies()
   await page.getByRole('button', { name: 'Save' }).click()
   const signIn = page.getByRole('dialog', { name: 'Sign in to save your changes' })
-  await signIn.getByRole('button', { name: 'Quiet this device' }).click()
-  const { square } = await tones(page)
+  await expect(signIn).toBeVisible()
+  // Anyone may be looking, so it doesn't say what is wrong.
+  const toast = page.getByRole('group', { name: 'An alarm is sounding' })
+  await expect(page.getByText('Going too fast')).toHaveCount(0)
+  await expect(toast.getByRole('button')).toHaveCount(1)
+  await toast.getByRole('button', { name: 'Snooze' }).click()
+  await page.getByRole('menuitem', { name: 'For 5 minutes' }).click()
+  await expect(toast).toHaveCount(0)
+  const before = await tones(page)
   await page.waitForTimeout(2500)
-  expect((await tones(page)).square).toBe(square)
+  expect(await tones(page)).toBe(before)
   // Still quiet once they are back.
   await signIn.getByLabel('Password').fill('admin')
   await signIn.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByLabel('Delay (seconds)')).toHaveValue('30')
-  await expect(page.getByRole('button', { name: 'Sound again' })).toBeVisible()
+  await expect(page.getByText('Going too fast')).toHaveCount(0)
 })

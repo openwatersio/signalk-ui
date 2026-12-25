@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Card } from '@/components/Card'
-import { SoundBar } from '@/notifications/SoundBar'
 import { Logo } from './Logo'
 import { Spinner } from '@/components/Message'
 import { queries, useLogin, useSignIn } from '@/server/queries'
@@ -40,10 +39,6 @@ export function SignInAgain({ username, onLeave }: SignInAgainProps) {
     <Dialog.Root open>
       <Dialog.Portal>
         <Dialog.Popup aria-label={title} className="fixed inset-0 z-50 flex flex-col bg-background outline-none">
-          {/* The boat's alarms go on sounding, and this covers the bar that quiets them. */}
-          <div className="flex-none has-[button]:pt-[env(safe-area-inset-top)] has-[p]:pt-[env(safe-area-inset-top)]">
-            <SoundBar isAlone />
-          </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
             <SignInForm title={title} username={username}>
               <Button variant="link" onClick={onLeave}>
