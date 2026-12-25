@@ -10,7 +10,15 @@ interface Kind {
   fields: Field[]
   /** Defaults for a new connection of this kind. */
   defaults?: Record<string, unknown>
+  /** What a new connection of this kind is saved with that isn't on the form. */
+  hidden?: Record<string, unknown>
 }
+
+/**
+ * Makes Signal K a device on the bus. A Yacht Devices connection with this unset only receives: the server's driver sends
+ * nothing until it is either true or false.
+ */
+const AS_DEVICE = { createDevice: true }
 
 /** How each type of connection can reach its data, and what that needs. These follow what the server's streams accept. */
 const KINDS: Record<string, { title: string; kinds: Record<string, Kind> }> = {
@@ -23,9 +31,21 @@ const KINDS: Record<string, { title: string; kinds: Record<string, Kind> }> = {
         defaults: { baudrate: 115200 }
       },
       'ikonvert-canboatjs': { title: 'Digital Yacht iKonvert, over USB', fields: ['device'] },
-      'ydwg02-usb-canboatjs': { title: 'Yacht Devices YDNU-02 or YDWG-02, over USB', fields: ['device'] },
-      'ydwg02-canboatjs': { title: 'Yacht Devices YDWG-02 or YDEN-02, over TCP', fields: ['host', 'port'] },
-      'ydwg02-udp-canboatjs': { title: 'Yacht Devices YDWG-02 or YDEN-02, over UDP', fields: ['host', 'port'] },
+      'ydwg02-usb-canboatjs': {
+        title: 'Yacht Devices YDNU-02 or YDWG-02, over USB',
+        fields: ['device'],
+        hidden: AS_DEVICE
+      },
+      'ydwg02-canboatjs': {
+        title: 'Yacht Devices YDWG-02 or YDEN-02, over TCP',
+        fields: ['host', 'port'],
+        hidden: AS_DEVICE
+      },
+      'ydwg02-udp-canboatjs': {
+        title: 'Yacht Devices YDWG-02 or YDEN-02, over UDP',
+        fields: ['host', 'port'],
+        hidden: AS_DEVICE
+      },
       'navlink2-tcp-canboatjs': { title: 'Digital Yacht NavLink 2, over TCP', fields: ['host', 'port'] },
       'w2k-1-n2k-ascii-canboatjs': { title: 'Actisense W2K-1, N2K ASCII', fields: ['host', 'port'] },
       'w2k-1-n2k-actisense-canboatjs': { title: 'Actisense W2K-1, Actisense format', fields: ['host', 'port'] },
@@ -66,6 +86,21 @@ const KINDS: Record<string, { title: string; kinds: Record<string, Kind> }> = {
     }
   }
 }
+
+/**
+ * What a new connection of each type is saved with that isn't on the form, as the standard admin UI saves it. The server
+ * does something else without them, and a saved connection keeps what it has.
+ */
+const HIDDEN: Record<string, Record<string, unknown>> = {
+  // Tells devices apart by the name each one keeps, rather than its address on the bus, which can change.
+  NMEA2000: { useCanName: true },
+  FileStream: { useCanName: true },
+  // The byte order that ShipModul multiplexers send NMEA 2000 in.
+  NMEA0183: { mxpgnBusOrder: false }
+}
+
+/** Older names the server still reads for these. */
+const OLDER: Record<string, string[]> = { NMEA0183: ['littleEndianMXPGN'] }
 
 const FILE_TYPES = [
   { const: 'NMEA0183', title: 'NMEA 0183' },
@@ -252,6 +287,22 @@ function shownFields(type?: string, kind?: string): string[] {
 }
 
 /**
+ * What to save besides the fields. A connection that only changes how it connects still has the same devices, so it
+ * keeps what it has, set or not. What its old way of connecting never had starts as it does for a new connection.
+ */
+function hiddenOptions(type: string, kind?: string, original?: Connection): Record<string, unknown> {
+  const ofKind = KINDS[type]?.kinds[kind ?? '']?.hidden
+  if (original?.type !== type) return { ...HIDDEN[type], ...ofKind }
+  const before = original.options ?? {}
+  const had = KINDS[type]?.kinds[String(before.type)]?.hidden ?? {}
+  const names = [...Object.keys({ ...HIDDEN[type], ...ofKind }), ...(OLDER[type] ?? [])]
+  return {
+    ...Object.fromEntries(Object.entries(ofKind ?? {}).filter(([name]) => !(name in had))),
+    ...Object.fromEntries(Object.entries(before).filter(([name]) => names.includes(name)))
+  }
+}
+
+/**
  * The server merges options into what it has, and drops all of them when the kind changes. Lists it keeps whole, such as
  * talker groups, go back as they were.
  */
@@ -268,7 +319,7 @@ export function toServer(form: ConnectionForm, original?: Connection): Connectio
     logging,
     type,
     options: {
-      ...(sameKind ? original.options : {}),
+      ...(sameKind ? original.options : hiddenOptions(type, kind, original)),
       ...(kind !== undefined && { type: kind }),
       ...shown
     },

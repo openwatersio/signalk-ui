@@ -25,18 +25,18 @@ Stages 2 and 3 are outlines. What testers say about each stage shapes the next.
 
 ## Where it stands
 
-- **Built:** Add-ons, most of Settings, Data for one vessel at a time, the Notifications page, and Home with its apps, widgets and pages. Every "must" in the [parity table](#parity) works, except custom units, one path across every vessel, and plugins' own settings screens made for React 16, which open in the stock UI.
+- **Built:** Add-ons, most of Settings, Data for one vessel at a time, the Notifications page, and Home with its apps, widgets and pages. Every "must" in the [parity table](#parity) is built, at least in part. What remains is parts of connections, source priority and security, custom units, one path across every vessel, and plugins' own settings screens made for React 16, which open in the stock UI.
 - **Prototype:** the [iOS](../ios/parity.md) and [Android](../android/parity.md) apps, which do much less than the web UI.
-- **Not there:** alarm sounds in the web UI, notifications while it's closed, widgets made by people or plugins, which wait for the [widget format](specs/widgets.md), NMEA 2000 instances, Bluetooth, single sign-on settings and developer tools.
+- **Not there:** alarm sounds in the web UI, notifications while it's closed, widgets made by people or plugins, which wait for the [widget format](specs/widgets.md), NMEA 2000 instances, Bluetooth, single sign-on settings, a page of how busy the server is and developer tools.
 
 ### By area
 
 | Area | Built | Still to do |
 | --- | --- | --- |
-| **Add-ons** | The installed list, each add-on's page with its settings, status, log and about, on and off, the catalog by category, install, update, uninstall, choosing a version, the install log, what an add-on needs, its release notes, the registry's checks and the author's test results, full-screen screenshots, and plugins' own settings screens in a frame | Plugins' settings screens that need React 16 link to the stock UI |
-| **Settings** | Boat, GPS antennas, users, devices, security and the first admin, connections with their health and the devices behind them, naming those devices, source priority, data timeouts, network settings, server features, server update, logs with debug switches, data logs, the history provider, backups and restore | NMEA 2000 instances and conflicts, Bluetooth, single sign-on settings, developer tools, and a list of every alert under Settings > Data |
+| **Add-ons** | The installed list, each add-on's page with its settings, status, log and about, on and off, the catalog by category, install, update, uninstall, choosing a version, the install log, what an add-on needs, its release notes, the registry's checks and the author's test results, full-screen screenshots, and plugins' own settings screens in a frame | Plugins' settings screens that need React 16 link to the stock UI, and apps made to live inside it need to open without the rest of it around them |
+| **Settings** | Boat, GPS antennas, users, devices, security and the first admin, connections with their health and the devices behind them, naming those devices, source priority, data timeouts, network settings, server features, server update, logs with debug switches, data logs, the history provider, backups and restore | New NMEA 2000 connections that know devices by their permanent ID, connections found on the network, signing in to another Signal K server, the remaining kinds of connection and their less common options, an order of sources for one value, removing a source that is gone, turning security off and on again with the same users, asking for an account from the sign-in page, one page with the server's updates, clients and uptime beside each connection and add-on, NMEA 2000 instances and conflicts, Bluetooth, single sign-on settings, developer tools, and a list of every alert under Settings > Data |
 | **Data** | Browsing by path in columns, search and a source filter that narrow the tree, live values in the preferred units, sources for each value, timed-out values, a value's settings (names, units, gauge range, updates, timeout), alarm limits with how each one alerts, each person's choice of units with a default for the boat, and presets that admins change, import, export and delete under Settings, the data of other vessels and everything else on AIS, and pausing the values | Custom units, seeing one path across every vessel |
-| **Notifications** | Notifications in the main menu for everyone, with what the boat's data raises, most urgent first, and acknowledge and silence shared by every device. Admins also get add-on updates, a Signal K update, access requests to approve or deny, a failing add-on, and a history add-on that isn't running. Values with a notification are marked in Data, and a toast says what has just arrived | Sound, and getting louder when nobody answers. See [what is built](features/notifications.md) and [the design](specs/notifications.md) |
+| **Notifications** | Notifications in the main menu for everyone, with what the boat's data raises, most urgent first, and acknowledge and silence shared by every device. Admins also get add-on updates, a Signal K update, access requests to approve or deny, a failing add-on, and a history add-on that isn't running. Values with a notification are marked in Data, and a toast says what has just arrived | Sound, getting louder when nobody answers, and telling admins about setup that is waiting, such as an antenna without a position, sources nobody has put in order, or NMEA 2000 instance conflicts. See [what is built](features/notifications.md) and [the design](specs/notifications.md) |
 | **Home** | The installed apps and widgets for the boat's data, which people can arrange on several pages, and a launcher that finds any of them. Widgets for one value are a number, a level and a gauge, and those for a device are a battery, a tank, an engine, a solar charger, a charger and an alternator. Ready-made pages for Electrical, Tanks, Engines and Sailing fill themselves from what the boat reports. A background, plain or a photo | Pages arranged freely on a grid, apps shown beside widgets, pages that come pre-installed, a layout for each screen, switches and graphs, a wind instrument, and widgets made by people and add-ons |
 | **Search** | Search within Data, within Settings down to single settings, and within Add-ons | Search across the whole app. See [structure.md](structure.md#search) |
 | **Restart** | A bar over every page with a Restart button for admins, shared by every change that needs one and kept through a reload | Settings that wait are kept in each browser, so another device doesn't see them |
@@ -54,11 +54,11 @@ The [parity table](research/01-admin-ui.md#parity), row by row, with every "must
 
 | Feature | Level | State |
 | --- | --- | --- |
-| Sign in, sign out, anonymous read-only | must | Done |
-| Enable security, create first admin | must | Done |
+| Sign in, sign out, anonymous read-only | must | Done. Asking for an account from the sign-in page is still to do |
+| Enable security, create first admin | must | Done. Turning security off, and back on with the same users and devices, is still to do |
 | Users, devices, access requests | must | Done. Access requests are answered in Notifications |
-| Connections: list, add, edit, disable, delete | must | Done |
-| Connection health and errors | must | Done, in the connection list |
+| Connections: list, add, edit, disable, delete | must | Done for the common kinds. New NMEA 2000 connections know devices by an address that can change, not yet by their permanent ID. Still to do: connections found on the network, access to another Signal K server, the less common kinds of NMEA 2000 and 0183 connection, and options such as checksums and filters. Saved options that aren't shown are kept |
+| Connection health and errors | must | Done, in the connection list. One page with the whole server, its connections and its add-ons is still to do |
 | Store: search, install, update, remove | must | Done |
 | Plugin configuration from JSON Schema | must | Done |
 | Plugin-supplied configuration panels | must | Done for React 19. Older ones link to the stock UI |
@@ -67,7 +67,7 @@ The [parity table](research/01-admin-ui.md#parity), row by row, with every "must
 | Restart and restart-required state | must | Done, with the limits under Restart above |
 | Vessel identity and dimensions | must | Done |
 | Units | must | Each value's unit, each person's preset and the boat's, and custom presets with import, export and delete. Custom units are still to do |
-| Priorities | must | Done |
+| Priorities | must | Done for groups of sources and the delay before switching. Still to do: an order for one value, which only the stock UI can set, showing which source is in use, and removing one that is gone |
 | Logs with debug switches | must | Done |
 | NMEA 2000 devices and instance conflicts | should | Not started |
 | Metadata and zones | should | Done, as a value's settings and its alarm limits |
@@ -75,7 +75,7 @@ The [parity table](research/01-admin-ui.md#parity), row by row, with every "must
 | Server update | should | Done |
 | GNSS antenna positions | should | Done |
 | BLE gateways and devices | should | Not started |
-| Embedded webapps and addons | should | Not started |
+| Embedded webapps and addons | should | Apps made to live inside the stock UI open with all of it around them. Opening them alone, and showing panels from add-ons, are still to do |
 | Webapp ordering | should | Done, on Home |
 | OIDC | should | Signing in works. Its settings are in the stock UI |
 | Default history provider | should | Done |
@@ -90,6 +90,7 @@ The [parity table](research/01-admin-ui.md#parity), row by row, with every "must
 - **Other vessels are read-only.** Signal K's settings, alarm limits and source priority are for your own boat's data.
 - **The list of other vessels drops one an hour after it last arrived in the browser.** The server doesn't say when it lets go of a vessel, so one can stay listed a while after that, or go early on a server set to keep them longer. Opening Data again brings back what the server still has.
 - **The server shows up as an add-on** in the installed list.
+- **A saved connection keeps the settings it was added with.** An NMEA 2000 connection saved without `useCanName` names its devices by their address on the bus, which can change, and a Yacht Devices one saved without `createDevice` can't send to the bus over TCP or USB. Removing it and adding it again fixes both. Its devices then get new names in Signal K, and the server moves saved names and source priorities from each address to whatever device has it by then, so they are worth checking afterward. See [server-issues.md](server-issues.md#a-connections-defaults-are-in-the-admin-ui).
 - **A user or connection named "new"** can't be opened, because `new` is the address for adding one.
 - **The account menu's Restart** doesn't first check that the server can restart itself, or wait for add-ons that are still installing.
 - **Units stick for other apps on older servers.** This UI's request for the boat's data sets off a server bug that pins display units in REST responses. Data takes units from the live connection, so it isn't affected. See [server-issues.md](server-issues.md#display-units-stick-in-the-rest-tree).
