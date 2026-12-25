@@ -28,15 +28,6 @@ const CHIMES: readonly (readonly [seconds: number, every: number])[] = [
 ]
 export const chimesEvery = (seconds: number) => CHIMES.findLast(([after]) => seconds >= after)?.[1] ?? CHIMES[0]![1]
 
-const MINUTE = 60_000
-/** How long a notification of each priority is snoozed for, until someone picks another length. */
-export const SNOOZE_MS: Record<UrgentLevel, number> = {
-  alert: 5 * MINUTE,
-  warn: 5 * MINUTE,
-  alarm: 5 * MINUTE,
-  emergency: MINUTE
-}
-
 type Status = Pick<BoatNotification, 'level' | 'isSilenced' | 'isAcknowledged'>
 
 /** Signal K never lets an emergency be silenced, whatever an instrument's own status says. */

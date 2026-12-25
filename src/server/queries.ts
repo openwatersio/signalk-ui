@@ -593,11 +593,11 @@ export const useRememberDebug = () =>
     mutationFn: (value: boolean) => request('/skServer/rememberDebug', { method: 'POST', body: { value } })
   })
 
-/** Acknowledges a notification for every device. The change comes back through the connection. */
-export const useAcknowledge = () =>
+/** Silences or acknowledges a notification for every device. The change comes back through the connection. */
+export const useAnswer = (answer: 'silence' | 'acknowledge') =>
   useMutation({
     mutationFn: (id: string) =>
-      request(`/signalk/v2/api/notifications/${encodeURIComponent(id)}/acknowledge`, { method: 'POST' })
+      request(`/signalk/v2/api/notifications/${encodeURIComponent(id)}/${answer}`, { method: 'POST' })
   })
 
 export const useClearLog = () => useMutation({ mutationFn: () => request('/skServer/log', { method: 'DELETE' }) })

@@ -398,3 +398,31 @@ These would help other clients the most:
 - **In this UI:** nothing. The admin UI's connections do the same.
 - **What would need to change:** `end` would stop the device, and each connection would have an event of its own.
 - **Status:** not reported upstream.
+
+## An emergency can't be silenced
+
+- **Where:** `src/api/notifications/alarm.ts`, `silence()`. Also `notificationManager.ts`, which sets `canSilence` to false for an emergency raised through the API.
+- **What happens:** `POST /signalk/v2/api/notifications/:id/silence` answers 400, "Cannot silence Emergency Alarm!". The only way to stop the sound is to acknowledge it, which also says that someone has seen to it. A crew dealing with a man overboard can't quiet the siren to talk and keep the emergency waiting. An emergency that arrives in a delta, such as from an instrument or a limit, still says `canSilence: true`, so a client has to know the rule.
+- **Evidence:** tried on 2.38.2, with an emergency that arrived in a delta. What the API sets is from reading the code.
+- **In this UI:** an emergency has only Acknowledge, whatever `canSilence` says.
+- **What would need to change:** let one be silenced for a short time. The proposed Alerts API ([#3439](https://github.com/SignalK/signalk-server/pull/3439)) uses 30 seconds. Until then, `canSilence` should be false for every emergency.
+
+## A silenced alarm stays silent
+
+- **Where:** `src/api/notifications/alarm.ts`, `silence()` and `syncFromNotificationUpdate()`.
+- **What happens:** silence is for every client, with no end and no call to undo it. A second one answers 400, "Alarm already silenced or acknowledged!". So nobody can quiet an alarm for a while, and one that is silenced and forgotten never sounds again while it lasts. What the alarm does next decides whether it stays silenced:
+  - The same alarm sent again stays silenced.
+  - One that rises, such as from alarm to emergency, sounds again.
+  - One that falls to a warning stays silenced, and sounds again if it then rises to an alarm.
+  - One that ends and comes back sounds again, so a value that hovers at its limit sounds each time it crosses.
+- **Evidence:** each of these tried on 2.38.2, with notifications that arrived in deltas.
+- **In this UI:** Silence is offered as Signal K has it, and a silenced alarm stays over the page until someone acknowledges it.
+- **What would need to change:** a time on the silence, after which the sound comes back, or a call that ends it. The proposed Alerts API ([#3439](https://github.com/SignalK/signalk-server/pull/3439)) uses 2 minutes.
+
+## A screen that isn't signed in can't silence an alarm
+
+- **Where:** `src/api/notifications/index.ts`, which lets only those who may write to the boat silence or acknowledge.
+- **What happens:** on a boat that visitors can view without signing in, a visitor's `POST /signalk/v2/api/notifications/:id/silence` answers 401. A display at the helm that isn't signed in can sound an alarm and can't stop it. By the code, an account that can only view is refused too, with 403.
+- **Evidence:** the 401 tried on 2.38.2. The 403 is from reading the code.
+- **In this UI:** someone who can't write has no answers. They can turn sound off for their own device.
+- **Status:** asked for in [#2528](https://github.com/SignalK/signalk-server/issues/2528).
