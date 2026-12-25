@@ -568,12 +568,13 @@ public final class Session: Identifiable {
         let body = JSON.object(["username": .string(name), "password": .string(password), "rememberMe": true])
         let link = try await confirmed(at: address)
         let answer = try await link.json("/signalk/v1/auth/login", method: "POST", body: body)
+        guard !isDiscarded else { return }
         guard let token = answer["token"]?.string else { throw ServerError(status: nil, message: "Couldn’t sign in.") }
         take(token, from: link.address)
     }
 
     private func take(_ token: String, from address: String) {
-        takes += 1
+        era += 1
         secrets.setToken(token, for: id, at: address)
         server.asked = nil
         refusal = nil
@@ -584,6 +585,7 @@ public final class Session: Identifiable {
 
     /// Forgets the sign-in at every address.
     public func signOut() {
+        era += 1
         secrets.forget(id)
         forgetBoat()
         onSignOut(true)
@@ -594,8 +596,16 @@ public final class Session: Identifiable {
 
     /// A request for access is on its way to the server.
     public private(set) var isAsking = false
-    /// How many times someone was let in.
-    @ObservationIgnored private var takes = 0
+    /// Counts the times that who is let in here changed. An answer to what was sent before the last one is too late.
+    @ObservationIgnored private var era = 0
+    @ObservationIgnored private var isDiscarded = false
+
+    /// Stops for good, for a boat that is removed. Whatever is still on its way changes nothing.
+    public func discard() {
+        isDiscarded = true
+        era += 1
+        stop()
+    }
 
     /// Asks an admin to let this device in, with no password. It does nothing while another request is waiting.
     ///
@@ -605,7 +615,7 @@ public final class Session: Identifiable {
         isAsking = true
         defer { isAsking = false }
         refusal = nil
-        let before = takes
+        let before = era
         // A new ID each time: the server refuses a second request from one it is still thinking about.
         let body = JSON.object(["clientId": .string(UUID().uuidString.lowercased()), "description": .string(device), "permissions": "readwrite"])
         let link = try await confirmed(at: address)
@@ -613,8 +623,7 @@ public final class Session: Identifiable {
         guard let href = answer["href"]?.string, href.hasPrefix("/") else {
             throw ServerError(status: nil, message: "The server didn’t take the request.")
         }
-        // Someone signed in while it was on its way, and an answer to it would take the place of that.
-        guard takes == before else { return }
+        guard era == before else { return }
         server.asked = AskedAccess(address: link.address, href: href, device: device)
         followRequest()
     }
@@ -668,6 +677,7 @@ public final class Session: Identifiable {
     /// Whoever holds another certificate may be another server, so someone has to sign in to it again. It could also read
     /// what the web apps kept for that address, or answer a request for access.
     private func distrust(_ address: String) {
+        era += 1
         secrets.setToken(nil, for: id, at: address)
         if server.asked?.address == address { server.asked = nil }
         onSignOut(true)

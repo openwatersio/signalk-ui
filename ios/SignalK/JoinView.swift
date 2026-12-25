@@ -13,7 +13,7 @@ enum Joining: String, Identifiable {
     var id: Self { self }
 }
 
-/// Asks how to go on with a boat: request access, sign in, or only look. Also where someone waits for an admin.
+/// The ways into a boat: request access, sign in, or only look. Also where someone waits for an admin.
 struct JoinView: View {
     let session: Session
     /// Right after the boat was added, when only looking is one of the choices.
@@ -32,30 +32,34 @@ struct JoinView: View {
         onDone()
     }
 
-    private var canLook: Bool { isNew && session.access?.canRead == true }
+    private var canLook: Bool { session.access?.canRead == true }
     private var needsNothing: Bool { session.access.map { $0.isOpen || $0.isSignedIn } ?? false }
+
+    /// Whoever came to see how a request stands only looks at it, and leaves it as it is.
+    private var isStatus: Bool { !isNew && !asksAtOnce }
+
+    /// Going back from here stops the wait, so another way in can be chosen.
+    private var isWaiting: Binding<Bool> {
+        Binding { session.server.asked != nil && !isStatus && (hasAnswered || !isNew) } set: { if !$0, !isDone { session.stopAsking() } }
+    }
 
     var body: some View {
         Group {
             if isNew, !hasAnswered {
-                ProgressView("Connecting…")
-            } else if let asked = session.server.asked {
-                waiting(asked)
+                ProgressView("Connecting…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color(.systemGroupedBackground), ignoresSafeAreaEdges: .all)
+            } else if isStatus, session.server.asked != nil {
+                waiting
             } else {
                 choices
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(.systemGroupedBackground), ignoresSafeAreaEdges: .all)
-        .navigationTitle(session.server.name)
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden()
-        .toolbar {
-            if !canLook { ToolbarItem(placement: .cancellationAction) { Button(isNew ? "Not now" : "Close", action: leave) } }
-        }
+        .toolbar { if !isNew { ToolbarItem(placement: .cancellationAction) { Button("Close", action: leave) } } }
+        .navigationDestination(isPresented: isWaiting) { waiting }
         .task {
             if isNew { await answer() }
-            // This runs again when someone comes back from the page for a password.
+            // This runs again when someone comes back from another page.
             if asksAtOnce, !hasAsked {
                 hasAsked = true
                 if session.server.asked == nil { ask() }
@@ -82,60 +86,31 @@ struct JoinView: View {
     }
 
     private var choices: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("How do you want to continue?").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                    if let refusal = session.refusal { Text(refusal.text).foregroundStyle(.wrong) }
-                    if let problem { Label(problem, systemImage: "exclamationmark.circle").foregroundStyle(.wrong) }
-                }
+        CenteredPage {
+            PageTitle("Connect to \(session.server.name)")
+            if let problem = problem ?? session.refusal?.text { Text(problem).foregroundStyle(.wrong) }
+            VStack(spacing: 12) {
                 if session.access?.canAsk == true {
-                    choice("An admin approves this \(UIDevice.current.model) in Signal K. You don’t need a password.") {
-                        Button(action: ask) { wide("Request access", isBusy: session.isAsking) }.buttonStyle(.borderedProminent).disabled(session.isAsking)
-                    }
+                    Button(action: ask) { WideLabel("Request access", isBusy: session.isAsking) }.disabled(session.isAsking)
                 }
-                choice(session.access.flatMap(\.singleSignOnNote)) {
-                    let link = NavigationLink { SignInView(session: session, onDone: leave) } label: { wide("Sign in with a password") }
-                    if session.access?.canAsk == true { link.buttonStyle(.bordered) } else { link.buttonStyle(.borderedProminent) }
-                }
-                if canLook {
-                    choice("You can see what the boat shows everyone, and can’t change anything. Account has the other choices later.") {
-                        Button(action: look) { wide("Continue without signing in") }.buttonStyle(.bordered)
-                    }
-                }
+                NavigationLink { SignInView(session: session, onDone: leave) } label: { WideLabel("Sign in with a password") }
             }
-            .controlSize(.large)
-            .frame(maxWidth: 480)
-            .padding(24)
-            .frame(maxWidth: .infinity)
+            .mainButton()
+            if isNew, canLook { Button("Continue without signing in", action: look) }
         }
     }
 
-    private func choice(_ note: String?, @ViewBuilder button: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            button()
-            if let note { Text(note).font(.subheadline).foregroundStyle(.secondary) }
+    private var waiting: some View {
+        CenteredPage {
+            PageTitle("Waiting for approval")
+            VStack(spacing: 8) {
+                Text("Open Signal K on \(session.server.name) and approve").foregroundStyle(.secondary)
+                Text(session.server.asked?.device ?? "").font(.title2.bold())
+            }
+            if canLook { Button(action: leave) { WideLabel("Continue while you wait") }.mainButton() }
+            if isStatus { Button("Cancel request", action: session.stopAsking) }
         }
-    }
-
-    private func wide(_ title: String, isBusy: Bool = false) -> some View {
-        HStack {
-            Text(title)
-            if isBusy { ProgressView() }
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private func waiting(_ asked: AskedAccess) -> some View {
-        ContentUnavailableView {
-            ProgressView().controlSize(.large)
-            Text("Waiting for an admin").font(.title2.bold())
-        } description: {
-            Text("An admin can approve “\(asked.device)” under Notifications in Signal K. If you stop waiting, they may still see it there.")
-        } actions: {
-            if canLook { Button("Continue while you wait", action: leave).buttonStyle(.borderedProminent) }
-            Button("Stop waiting", role: .destructive) { session.stopAsking() }
-        }
+        .toolbar { if asksAtOnce, !canLook { ToolbarItem(placement: .confirmationAction) { Button("Close", action: leave) } } }
     }
 
     private func look() {
@@ -148,7 +123,7 @@ struct JoinView: View {
         problem = nil
         Task {
             do {
-                try await session.ask(as: "Signal K on \(UIDevice.current.name) (\(UUID().uuidString.prefix(4)))")
+                try await session.ask(as: "\(UIDevice.current.name) \(UUID().uuidString.prefix(4))")
             } catch { problem = (error as? ServerError)?.message ?? "Couldn’t send the request." }
         }
     }

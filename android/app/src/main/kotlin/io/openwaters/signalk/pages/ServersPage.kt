@@ -36,7 +36,7 @@ fun ServersPage(servers: Servers, onBack: () -> Unit, onAdd: () -> Unit, onOpen:
     ListPage("Servers", onBack, floatingButton = {
         ExtendedFloatingActionButton(
             // A screen reader is told the icon's words, and never the label's.
-            { Text("Add a server") }, { Icon(painterResource(R.drawable.ic_add), contentDescription = "Add a server") }, onAdd,
+            { Text("Add a boat") }, { Icon(painterResource(R.drawable.ic_add), contentDescription = "Add a boat") }, onAdd,
         )
     }) {
         group(all, key = { it.id }) { session, index ->

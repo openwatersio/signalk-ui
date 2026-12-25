@@ -160,9 +160,15 @@ private fun Destination(
             onServer(it)
             navigator.go(Place.HOME)
         }
-        Screen.AddServer -> AddServerPage(servers, back, navigator::arrive)
+        Screen.AddServer -> AddServerPage(servers, back, onAdded = navigator::arrive)
         Screen.SignIn -> SignInPage(session, back)
-        is Screen.Join -> JoinPage(session, screen.how, back)
+        is Screen.Join -> JoinPage(session, screen.how, back, onBack = {
+            // Going back from a boat is choosing another, so it isn't kept.
+            val last = servers.all.value.find { it.id == navigator.last }
+            servers.remove(session)
+            last?.let(servers::open)
+            navigator.chooseAgain(servers.open.value?.id)
+        }.takeIf { screen.how == Joining.ADDED })
         Screen.Alerts -> AlertsPage(alerts, back)
     }
 }

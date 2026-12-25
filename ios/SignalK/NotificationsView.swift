@@ -32,7 +32,7 @@ struct NotificationsView: View {
 
     /// This device's own request for access, and what it needs.
     private var request: (title: String, line: String)? {
-        if let asked = session.server.asked { return ("Waiting for an admin", "To approve “\(asked.device)”") }
+        if let asked = session.server.asked { return ("Waiting for approval", "To approve “\(asked.device)”") }
         return session.refusal.map { ($0.text, "You can request access again.") }
     }
 

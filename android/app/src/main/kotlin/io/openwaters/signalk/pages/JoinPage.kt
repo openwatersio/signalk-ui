@@ -2,18 +2,9 @@ package io.openwaters.signalk.pages
 
 import android.os.Build
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,18 +16,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.openwaters.signalk.FORM_WIDTH
+import io.openwaters.signalk.CenteredPage
 import io.openwaters.signalk.Loading
-import io.openwaters.signalk.Message
+import io.openwaters.signalk.MainButton
 import io.openwaters.signalk.Page
-import io.openwaters.signalk.deviceName
 import io.openwaters.signalk.server.Refusal
 import io.openwaters.signalk.server.Session
 import kotlinx.coroutines.flow.first
@@ -57,12 +44,13 @@ enum class Joining {
 }
 
 /**
- * Asks how to go on with a boat: request access, sign in, or only look. Also where someone waits for an admin.
+ * The ways into a boat: request access, sign in, or only look. Also where someone waits for an admin.
  *
- * @param onDone leaves the page. Null where it stands in for the boat's own pages.
+ * @param onDone goes on to the boat. Null where it stands in for the boat's own pages.
+ * @param onBack goes back to choosing a boat, for one that was just added.
  */
 @Composable
-fun JoinPage(session: Session, joining: Joining, onDone: (() -> Unit)?) {
+fun JoinPage(session: Session, joining: Joining, onDone: (() -> Unit)?, onBack: (() -> Unit)? = null) {
     var isDone by remember { mutableStateOf(false) }
     // More than one thing here can notice that someone is in, and only the first may leave.
     val onDone = onDone?.let { leave -> { if (!isDone) { isDone = true; leave() } } }
@@ -78,7 +66,7 @@ fun JoinPage(session: Session, joining: Joining, onDone: (() -> Unit)?) {
         scope.launch {
             try {
                 // Two phones can be the same model, so a code tells an admin which one is asking.
-                session.askForAccess("Signal K on ${Build.MODEL} (${UUID.randomUUID().toString().take(4).uppercase()})")
+                session.askForAccess("${Build.MODEL} ${UUID.randomUUID().toString().take(4).uppercase()}")
             } catch (refusal: IOException) {
                 error = refusal.message
             }
@@ -103,42 +91,27 @@ fun JoinPage(session: Session, joining: Joining, onDone: (() -> Unit)?) {
         BackHandler { isSigningIn = false }
         return SignInPage(session, onBack = { isSigningIn = false })
     }
+    val request = saved.request
     // Someone who has read how the request ended doesn't need its row in Notifications any more.
     val leave = onDone?.let { { if (joining != Joining.ADDED) session.forgetRefusal(); it() } }
-    BackHandler(leave != null) { leave?.invoke() }
-    val canLook = joining == Joining.ADDED && state.access?.canRead == true
-    val request = saved.request
-    Page({ Text(saved.name) }, leave) { inside ->
-        val modifier = Modifier.padding(inside)
-        if (!hasAnswered || needsNothing) Loading(modifier)
-        else if (request != null) Message(
-            "Waiting for an admin",
-            "An admin can approve “${request.description}” under Notifications in Signal K. If you stop waiting, they may still see it there.", modifier,
-        ) {
-            CircularProgressIndicator(Modifier.padding(8.dp))
-            if (canLook && onDone != null) Button(onDone) { Text("Continue while you wait") }
-            TextButton(session::stopWaiting) { Text("Stop waiting", color = MaterialTheme.colorScheme.error) }
-        } else Column(
-            modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)
-                .wrapContentWidth(Alignment.Start).widthIn(max = FORM_WIDTH),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            val canAsk = state.access?.canAsk == true
-            Text("How do you want to continue?", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-            (error ?: state.refusal?.text)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            val wide = Modifier.fillMaxWidth().padding(top = 16.dp)
-            if (canAsk) {
-                Button(::ask, wide, enabled = !state.isAsking) { Text("Request access") }
-                Explanation("An admin approves this ${LocalConfiguration.current.deviceName} in Signal K. You don’t need a password.")
-            }
-            val signIn = { isSigningIn = true }
-            if (canAsk) FilledTonalButton(signIn, wide) { Text(WITH_PASSWORD) } else Button(signIn, wide) { Text(WITH_PASSWORD) }
-            state.singleSignOn?.let { Explanation("This app can’t use $it yet.") }
-            if (canLook && onDone != null) {
-                FilledTonalButton({ session.forgetRefusal(); onDone() }, wide) { Text("Continue without signing in") }
-                Explanation("You can see what the boat shows everyone, and can’t change anything. Account has the other choices later.")
-            }
+    // Whoever just asked goes back to choose another way in, and whoever came to look at the request only leaves.
+    val back = if (request != null && joining != Joining.CLOSED) session::stopWaiting else onBack ?: leave
+    BackHandler(back != null) { back?.invoke() }
+    val canRead = state.access?.canRead == true
+    if (!hasAnswered || needsNothing) Page({ Text("Connect to ${saved.name}") }, back) { Loading(Modifier.padding(it)) }
+    else if (request != null) CenteredPage("Waiting for approval", "Open Signal K on ${saved.name} and approve", back) {
+        Text(request.description, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(24.dp))
+        if (canRead && leave != null) MainButton("Continue while you wait", leave)
+        if (joining == Joining.CLOSED) TextButton(session::stopWaiting) { Text("Cancel request") }
+    } else CenteredPage("Connect to ${saved.name}", onBack = back) {
+        (error ?: state.refusal?.text)?.let { Text(it, Modifier.padding(bottom = 16.dp), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
+        if (state.access?.canAsk == true) {
+            MainButton("Request access", ::ask, isBusy = state.isAsking)
+            Spacer(Modifier.height(8.dp))
         }
+        MainButton(WITH_PASSWORD, { isSigningIn = true })
+        if (joining == Joining.ADDED && canRead && onDone != null) TextButton({ session.forgetRefusal(); onDone() }) { Text("Continue without signing in") }
     }
 }
 
@@ -150,7 +123,3 @@ val Refusal.text get() = when (this) {
 
 const val WITH_PASSWORD = "Sign in with a password"
 private val ANSWER_LIMIT = 30.seconds
-
-@Composable
-private fun Explanation(text: String) =
-    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)

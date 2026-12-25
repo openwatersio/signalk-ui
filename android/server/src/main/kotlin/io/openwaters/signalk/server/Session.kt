@@ -573,7 +573,11 @@ class Session(
         signedIn(answer["token"].string ?: throw IOException("Signal K didn’t answer the sign-in."), user, http.url)
     }
 
+    /** Counts the times that who is let in here changed. An answer to a request made before the last one is too late. */
+    @Volatile private var era = 0
+
     private fun signedIn(token: String, user: String, url: String) {
+        era++
         save { it.copy(signIns = it.signIns + (url to SignIn(token, user)), request = null) }
         startOver()
     }
@@ -601,6 +605,7 @@ class Session(
     }
 
     suspend fun signOut() = withContext(line) {
+        era++
         save { it.copy(signIns = emptyMap(), request = null) }
         startOver()
         _signOuts.tryEmit(SignOut.CHOSEN)
@@ -621,7 +626,7 @@ class Session(
     }.await()
 
     private suspend fun send(description: String) {
-        val signIns = saved.value.signIns
+        val before = era
         val clientId = UUID.randomUUID().toString()
         val http = verified(state.value.url ?: throw IOException(UNREACHABLE))
         val answer = http.ask(
@@ -629,8 +634,7 @@ class Session(
             JsonObject(mapOf("clientId" to clientId, "description" to description, "permissions" to "readwrite").mapValues { JsonPrimitive(it.value) }),
         )
         val href = answer["href"].string?.takeIf { it.startsWith("/") } ?: throw IOException("Signal K didn’t take the request.")
-        // Someone signed in while it was on its way, and an answer to it would take the place of that.
-        if (saved.value.signIns != signIns) return
+        if (era != before) return
         _state.update { it.copy(refusal = null) }
         save { it.copy(request = PendingRequest(http.url, href, clientId, description)) }
     }
@@ -683,8 +687,10 @@ class Session(
         val before = _saved.value
         save(how)
         val after = _saved.value
-        if (before.addresses.any { it in after.addresses && before.certificates[it] != after.certificates[it] }) _signOuts.tryEmit(SignOut.REPLACED)
-        else if (!after.signIns.keys.containsAll(before.signIns.keys)) _signOuts.tryEmit(SignOut.REFUSED)
+        if (before.addresses.any { it in after.addresses && before.certificates[it] != after.certificates[it] }) {
+            era++
+            _signOuts.tryEmit(SignOut.REPLACED)
+        } else if (!after.signIns.keys.containsAll(before.signIns.keys)) _signOuts.tryEmit(SignOut.REFUSED)
         restartLater()
     }
 

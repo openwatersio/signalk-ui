@@ -12,6 +12,16 @@ class NavigatorTest {
         open(Screen.Data("navigation.speedOverGround"))
     }
 
+    @Test fun goingBackFromANewBoatChoosesAgain() {
+        val navigator = Navigator()
+        navigator.show("aurora")
+        navigator.arrive("wren", last = "aurora", asks = true)
+        navigator.chooseAgain(navigator.last)
+        assertEquals(Screen.AddServer, navigator.current)
+        navigator.show("aurora")
+        assertEquals("The boat behind it is open again", Screen.AddServer, navigator.current)
+    }
+
     @Test fun everyPlaceLeadsBackToHome() {
         assertEquals(
             listOf(Screen.Home, Screen.Data(""), Screen.Data("navigation"), Screen.Data("navigation.speedOverGround")),
@@ -54,11 +64,13 @@ class NavigatorTest {
 
     @Test fun aBoatThatWasAddedAsksHowToGoOn() {
         val navigator = Navigator().apply { show("aurora"); go(Place.ACCOUNT); open(Screen.Servers); open(Screen.AddServer) }
-        navigator.arrive("wren", asks = true)
+        navigator.arrive("wren", last = "aurora", asks = true)
         assertEquals(listOf(Screen.Home, Screen.Join(Joining.ADDED)), navigator.behind)
         val kept = with(Navigator.Saver) { SaverScope { true }.save(navigator) }
-        assertEquals(navigator.behind, Navigator.Saver.restore(kept!!)!!.behind)
-        navigator.arrive("demo", asks = false)
+        val restored = Navigator.Saver.restore(kept!!)!!
+        assertEquals(navigator.behind, restored.behind)
+        assertEquals("aurora", restored.last)
+        navigator.arrive("demo", last = null, asks = false)
         assertEquals(listOf<Screen>(Screen.Home), navigator.behind)
     }
 

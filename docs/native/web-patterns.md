@@ -19,13 +19,13 @@ The ones at the top matter most.
 | **Back goes up a level** | Android's Back returns to where you were, which can be somewhere else, and the arrow in its bar does the same | Each place in the menu keeps its own history | Tell "up" from "back" on the web: the page's button goes up, and the browser's Back goes back |
 | **A preview pinned above the form** that configures it | With the keyboard open, large text, or a phone on its side, the preview leaves no room for the form | Nothing yet. An iPhone would show the form in a half-height sheet over the real thing | Let the preview shrink, then scroll away, when the window is short |
 | **A sign-in page with only a password** | A phone is used by one person, and typing a password on it is the slow way in | One page after a boat is added: Request access, Sign in with a password, or Continue without signing in | Offer the same three on the sign-in page, with the same words, so a tablet at the helm needs no password either |
-| **No sign of a request that is waiting** | The app can be closed for hours before an admin answers | A row in Notifications that opens the request, where someone can stop waiting for it | Show the browser's own request there too, once the web can send one |
+| **No sign of a request that is waiting** | The app can be closed for hours before an admin answers | A row in Notifications that opens the request, where someone can cancel it | Show the browser's own request there too, once the web can send one |
 
 ## Worth settling once for all three
 
 | Pattern | Why it fights native | What the apps do | What to settle |
 | --- | --- | --- | --- |
-| **Boat and server for the same thing** | The apps hold several, so the word is on many more screens than on the web | "Add a server", then "Is this your boat?" | One word. "Boat" is what a person would say, with "server" kept for the software |
+| **Boat and server for the same thing** | The apps hold several, so the word is on many more screens than on the web | "Add a boat" on the pages that add one, and "Servers" in Account | One word. "Boat" is what a person would say, with "server" kept for the software |
 | **Alert, alarm and notification** | Phones already have notifications and alarms of their own, and "Alert" is also the mildest of our levels | "Alerts" for the setting, "Notifications" for the page | One word for what reaches a locked phone. "Alarms" fits, with "Notifications" kept for the page |
 | **Web apps at night** | Reddening a white chart gives a bright red one, on the web too | The same red filter over the web view, after asking the page for its dark colors | Tell web apps which look is on. A setting in the address or a value they can read would let a chart draw its own night |
 | **Dim text at Night** | Second lines and help are about 3:1 against their background. Both platforms expect 4.5:1 for small text, and their accessibility checks say so | The same token as the web | Lighten the muted Night color, or keep it for text that is large or repeats something. One token changes all three |
@@ -61,7 +61,7 @@ Someone who moves from one to the other should find the same things in the same 
 | **What Account shows** | Appearance is a row that opens | Every appearance is on the page | A row that opens |
 | **The name of the setting** | Alerts | Alerts on this phone | The same words on both |
 | **The boats** | The first row of Account opens the list | The first row switches, and a second row opens the list | The first row opens the list, where touching one opens it |
-| **Signing in** | A message with a button, then a sheet | The form takes the place of the page | The form at once |
+| **A boat that needs a sign-in** | A message with a button, then a sheet | The ways in take the place of the page | The ways in at once |
 | **An empty page** | An icon over the words | Words alone | The icon on both |
 | **An emergency's icon** | A flashing light | A star | One shape by meaning, in the [icon table](design-system.md#icons) |
 

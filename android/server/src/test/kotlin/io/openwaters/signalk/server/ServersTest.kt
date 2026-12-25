@@ -364,6 +364,19 @@ class ServersTest {
         assertEquals("skipper", session.saved.value.signIns[boat.url]?.user)
     }
 
+    @Test fun aLateRequestDoesNotOutliveASignOut() = runBlocking<Unit> {
+        val boat = boat()
+        val session = add(boat.url)
+        session.until { it.connection == Connection.LOCKED }
+        boat.instead["/signalk/v1/access/requests"] = { Thread.sleep(1500); boat.json("""{"href":"/signalk/v1/requests/7"}""", 202) }
+        val request = launch { session.askForAccess("Phone") }
+        session.until { it.isAsking }
+        session.signIn(boat.url, "skipper", "right")
+        session.signOut()
+        request.join()
+        assertNull(session.saved.value.request)
+    }
+
     @Test fun asksToSignInAgain() = runBlocking<Unit> {
         val boat = boat()
         val session = add(boat.url).signedIn()

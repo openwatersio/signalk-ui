@@ -41,7 +41,7 @@ struct AccountView: View {
     private var who: String {
         guard let access = session.access else { return session.status }
         if access.isOpen { return "Security is off, so nobody signs in" }
-        guard access.isSignedIn else { return session.server.asked == nil ? "Not signed in" : "Waiting for an admin" }
+        guard access.isSignedIn else { return session.server.asked == nil ? "Not signed in" : "Waiting for approval" }
         // An approved device is known to the server by an ID, which says nothing to anyone.
         guard let name = access.name, UUID(uuidString: name) == nil else { return "Approved by an admin" }
         return "Signed in as \(name)"
