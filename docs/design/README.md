@@ -33,7 +33,7 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 - **Things that matter equally are the same size.** Numbers side by side share one size, the largest that fits all of them, so a longer word or unit beside one doesn't make it look less important. Only the thing meant to be seen first is larger.
 - **One rule decides what every instance shows.** Where the same kind of thing appears several times on a screen, what each shows follows from one rule a person could guess, such as "the longest name that fits". Two neighbors never differ for a reason that can't be seen.
 - **A label is plainly nearer what it names than anything else.** Between two columns of labels and values, the gap is wide enough that no label looks like it belongs to the value before it.
-- **Words on one line stand on one line.** A label, its number and its unit share a baseline, whatever their sizes.
+- **Words on one line stand on one line.** A label, its number and its unit share a baseline, whatever their sizes. Where they don't fit on one line, the label and unit go under the number together.
 - **Space is as even as the things it separates.** Nothing touches the edge of the screen, the menu, or the thing beside it. The gap on one side of a control matches the gap on the other, and controls of a kind keep the same gap wherever they appear. Gaps come from the spacing scale, not from a number chosen for one spot.
 
 ## Words
@@ -125,7 +125,7 @@ Check every button, menu item, field and page name against these.
 - **Its buttons are icons at the end of the message** when there is no room for words, each with its name for a screen reader and on hover. An icon is one people know from elsewhere, such as a bell with a slash.
 - **A sound says how much it wants, and is one people would like to hear.** More urgent means more music: more notes, less rest, a low part. It is never harsh, since whoever hears it may have enough to deal with.
 - **Several at once share a toast.** It shows the most urgent and how many more there are. There are two at most, one that stays and one that leaves, so toasts never cover the page.
-- **What the interface knows to be urgent is never covered.** An alarm sits over dialogs and over passing messages such as "Couldn't save", and can be answered from there. An app that fills the screen leaves full screen when an alarm or emergency arrives. Where the interface can no longer know, as when someone is signed out of a boat that isn't open to everyone, the page says that alarms don't show there. Silence would look as if all were well.
+- **What the interface knows to be urgent is never covered.** An alarm sits over dialogs and over passing messages such as "Couldn't save", and can be answered from there. Over a sign-in page, where anyone may be looking, it says only that there is an alarm, unless the boat is open to everyone, and has only the answers that work without signing in. An app that fills the screen leaves full screen when an alarm or emergency arrives. Someone who is signed out of a boat that isn't open to everyone sees no alarms, since Signal K sends them none.
 
 ## What the whole server waits for
 

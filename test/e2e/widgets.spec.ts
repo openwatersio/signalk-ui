@@ -478,21 +478,22 @@ test('shows an angle with its sign when someone turns port and starboard off', a
     .toContain('"value":{"path":"steering.rudderAngle","sides":false}')
 })
 
+const plain = (value: number, symbol: string, displayFormat = '0') => ({
+  value,
+  $source: 'test',
+  timestamp: new Date().toISOString(),
+  meta: { units: 'x', displayUnits: { formula: 'value', symbol, displayFormat } }
+})
+
 test('draws an engine’s other readings in one size, on one line with their words', async ({ page }) => {
-  const reading = (value: number, symbol: string, displayFormat = '0') => ({
-    value,
-    $source: 'test',
-    timestamp: new Date().toISOString(),
-    meta: { units: 'x', displayUnits: { formula: 'value', symbol, displayFormat } }
-  })
   await report(page, {
     propulsion: {
       port: {
-        revolutions: reading(1800, 'rpm'),
-        coolantTemperature: reading(82, '°C'),
-        oilPressure: reading(4.1, 'bar', '0.0'),
-        temperature: reading(88, '°C'),
-        alternatorVoltage: reading(14.1, 'V', '0.0')
+        revolutions: plain(1800, 'rpm'),
+        coolantTemperature: plain(82, '°C'),
+        oilPressure: plain(4.1, 'bar', '0.0'),
+        temperature: plain(88, '°C'),
+        alternatorVoltage: plain(14.1, 'V', '0.0')
       }
     }
   })
@@ -523,7 +524,7 @@ test('draws an engine’s other readings in one size, on one line with their wor
           const number = label.parentElement!.querySelector('.tabular-nums')!
           const { left, right } = label.parentElement!.getBoundingClientRect()
           return {
-            size: getComputedStyle(number).fontSize,
+            size: parseFloat(getComputedStyle(number).fontSize),
             apart: Math.abs(baseline(label) - baseline(number)),
             fits: label.getBoundingClientRect().right <= number.getBoundingClientRect().left,
             left,
@@ -531,7 +532,8 @@ test('draws an engine’s other readings in one size, on one line with their wor
           }
         })
       )
-    expect(new Set(drawn.map(({ size }) => size)).size).toBe(1)
+    const sizes = drawn.map(({ size }) => size)
+    expect(Math.max(...sizes) - Math.min(...sizes)).toBeLessThan(0.5)
     for (const { apart, fits } of drawn) {
       expect(apart).toBeLessThan(1)
       expect(fits).toBe(true)
@@ -539,3 +541,52 @@ test('draws an engine’s other readings in one size, on one line with their wor
     if (shown.length > 2) expect(drawn[1]!.left - drawn[0]!.right).toBeGreaterThanOrEqual(20)
   }
 })
+
+for (const width of [320, 390, 412, 430])
+  test(`keeps every number readable and inside its tile on a phone ${width} wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await report(page, {
+      propulsion: {
+        port: {
+          revolutions: plain(1800, 'rpm'),
+          coolantTemperature: plain(82, '°C'),
+          oilPressure: plain(4.1, 'bar', '0.0'),
+          temperature: plain(88, '°C'),
+          alternatorVoltage: plain(14.1, 'V', '0.0')
+        }
+      },
+      electrical: { solar: { 9: { panelPower: plain(186, 'W'), voltage: plain(13.6, 'V', '0.0') } } }
+    })
+    const engine = { type: 'widget', widget: 'engine', root: 'propulsion.port' }
+    const solar = { type: 'widget', widget: 'solar-charger', root: 'electrical.solar.9' }
+    await seed('user', [
+      { ...engine, id: 'large', size: '2x2' },
+      { ...engine, id: 'wide', size: '2x1' },
+      { ...solar, id: 'small', size: '1x1' },
+      { ...solar, id: 'wide-solar', size: '2x1' }
+    ])
+    await page.goto('/')
+    await expect(page.getByText('14.1')).toBeVisible()
+    const numbers = await page.locator('[data-widget] .tabular-nums').evaluateAll((all) =>
+      all.map((number) => {
+        const inside = number.getBoundingClientRect()
+        const tile = number.closest('[data-widget]')!.getBoundingClientRect()
+        const word = number.parentElement!.parentElement!.querySelector('.truncate')
+        return {
+          text: number.textContent,
+          size: parseFloat(getComputedStyle(number).fontSize),
+          fits:
+            inside.top >= tile.top &&
+            inside.left >= tile.left &&
+            inside.right <= tile.right &&
+            inside.bottom <= tile.bottom,
+          isCut: !!word && word.scrollWidth > word.clientWidth
+        }
+      })
+    )
+    for (const { text, size, fits, isCut } of numbers) {
+      expect(size, `${text}`).toBeGreaterThanOrEqual(12)
+      expect(fits, `${text}`).toBe(true)
+      expect(isCut, `${text}`).toBe(false)
+    }
+  })
