@@ -115,7 +115,7 @@ it.each([
     { type: 'admin' },
     ['Enter a username', 'Enter a password']
   ],
-  ['no more than that it’s required in an add-on’s', schema, undefined, {}, ['Required']],
+  ['no more than that it’s required in a plugin’s', schema, undefined, {}, ['Required']],
   [
     'only what is wrong when a choice brings up more settings',
     connectionSchema([]),

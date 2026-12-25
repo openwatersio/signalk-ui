@@ -29,15 +29,15 @@ export function AddonPage() {
   if (!e) {
     if (isPending || catalog.isPending)
       return (
-        <Page wide back="/addons">
+        <Page wide back="/plugins">
           <Loading />
         </Page>
       )
     return (
-      <Page wide back="/addons">
-        <Message title="Can’t find this add-on">
+      <Page wide back="/plugins">
+        <Message title="Not found">
           {catalog.isOffline
-            ? 'It isn’t installed, and the add-on store can’t be loaded without the internet.'
+            ? 'It isn’t installed, and the plugin store can’t be loaded without the internet.'
             : `There’s nothing called ${id}.`}
         </Message>
       </Page>
@@ -55,19 +55,19 @@ function Details({ addon: e }: { addon: Addon }) {
       wide={!e.installed}
       title={e.name}
       heading={<Heading addon={e} />}
-      back={e.installed ? '/addons' : '/addons/add'}
+      back={e.installed ? '/plugins' : '/plugins/add'}
       menu={menu}
     >
       {e.change && <ChangeNotice addon={e} change={e.change} />}
       {e.installed?.cantRun && (
         <Notice>
-          This add-on can’t run, because WebAssembly is turned off on this server.{' '}
-          <Link className="font-medium text-primary" to="/settings/features?setting=addons_wasm">
+          This plugin can’t run, because WebAssembly is turned off on this server.{' '}
+          <Link className="font-medium text-primary" to="/settings/features?setting=plugins_wasm">
             Open Server features
           </Link>
         </Notice>
       )}
-      {e.deprecated && <Notice>This add-on is no longer maintained. {e.deprecated !== true && e.deprecated}</Notice>}
+      {e.deprecated && <Notice>No longer maintained. {e.deprecated !== true && e.deprecated}</Notice>}
       {e.installed ? <Installed addon={e} /> : <About addon={e} />}
       {isRemoving && <Uninstall addon={e} onClose={() => setIsRemoving(false)} />}
     </Page>
@@ -227,7 +227,7 @@ function Installed({ addon: e }: { addon: Addon }) {
         {plugin ? (
           <PluginSettings key={plugin.id} plugin={plugin} />
         ) : (
-          <p className="px-1 text-muted-foreground">This add-on has no settings.</p>
+          <p className="px-1 text-muted-foreground">No settings</p>
         )}
       </div>
     </>

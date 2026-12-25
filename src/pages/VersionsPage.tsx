@@ -28,7 +28,7 @@ export function VersionsPage() {
       ) : addon ? (
         <Versions addon={addon} />
       ) : (
-        <Message title="Can’t find this add-on" />
+        <Message title="Not found" />
       )}
     </Page>
   )

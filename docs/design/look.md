@@ -19,12 +19,12 @@ Home Assistant, [Homey](https://homey.app) and Apple Home are the references. Wh
 
 ## Choosing a design system
 
-**We're using [shadcn](https://ui.shadcn.com).** It's not a strong preference over MUI, since both reach the look. shadcn seems to have the most momentum, and its [Blocks](https://ui.shadcn.com/blocks) are good inspiration for people building add-ons.
+**We're using [shadcn](https://ui.shadcn.com).** It's not a strong preference over MUI, since both reach the look. shadcn seems to have the most momentum, and its [Blocks](https://ui.shadcn.com/blocks) are good inspiration for people building plugins.
 
 What comes with that choice:
 
 - There's no bottom bar or tree view, so we build or find those.
-- It only works with React. Add-ons built with other tools need another way to match, such as shared colors and spacing.
+- It only works with React. Plugins built with other tools need another way to match, such as shared colors and spacing.
 - The components are copied into the project, so we pull in fixes ourselves.
 
 What we judged them on, most important first, with the comparison in [the research](../research/09-design-systems.md):
@@ -32,7 +32,7 @@ What we judged them on, most important first, with the comparison in [the resear
 1. **Good on phones and tablets first.** Touch-sized controls, a bottom bar, panels that slide up.
 2. **Has the familiar pieces we need.** Lists, settings forms, context menus, search, a tree view.
 3. **Easy to theme.** Colors, corners, spacing and type change in one place, including for a night mode.
-4. **Add-ons can use it too**, even if they're built with different tools.
+4. **Plugins can use it too**, even if they're built with different tools.
 5. **It will last.** Actively maintained, with a license that works for an open source project.
 6. **Light enough** for a Raspberry Pi and an old tablet.
 7. **Can look like our own thing.**

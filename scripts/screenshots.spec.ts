@@ -129,7 +129,7 @@ for (const look of ['light', 'dark', 'night'] as const)
     await shoot(page, `colors-${look}`)
   })
 
-const CATALOG = './#/addons/add'
+const CATALOG = './#/plugins/add'
 const inCatalog = (page: Page) => expect(page.getByRole('heading', { name: 'Categories' })).toBeVisible()
 
 for (const [name, viewport] of Object.entries({
@@ -198,16 +198,16 @@ test('Data: an alarm limit', async ({ page }) => {
   await shoot(page, 'data-alarm-limit')
 })
 
-test('Add-ons: one add-on', async ({ page }) => {
-  await open(page, 'dark', './#/addons/signalk-to-nmea2000')
+test('Plugins: one plugin', async ({ page }) => {
+  await open(page, 'dark', './#/plugins/signalk-to-nmea2000')
   await expect(page.getByRole('button', { name: 'Save and turn on' })).toBeVisible()
-  await shoot(page, 'addon')
+  await shoot(page, 'plugin')
 })
 
-test('Add-ons: finding one', async ({ page }) => {
+test('Plugins: finding one', async ({ page }) => {
   await open(page, 'dark', CATALOG)
   await inCatalog(page)
-  await shoot(page, 'addons-catalog')
+  await shoot(page, 'plugins-catalog')
 })
 
 test('Settings: the first page', async ({ page }) => {

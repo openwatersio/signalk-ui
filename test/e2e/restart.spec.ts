@@ -54,7 +54,7 @@ test('knows that Signal K restarted with live data off', async ({ page }) => {
 
 test('says so when the request to restart never reaches Signal K', async ({ page }) => {
   await page.route('**/skServer/restart', (route) => route.abort())
-  await page.goto('#/addons')
+  await page.goto('#/plugins')
   await page.getByRole('button', { name: 'Account' }).click()
   await page.getByRole('menuitem', { name: 'Restart Signal K' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Restart' }).click()
@@ -66,7 +66,7 @@ test('offers no restart that Signal K would refuse, with security off', async ({
   await page.route('**/skServer/loginStatus', (route) =>
     route.fulfill({ json: { status: 'notLoggedIn', authenticationRequired: false } })
   )
-  await page.goto('#/addons')
+  await page.goto('#/plugins')
   await page.getByRole('button', { name: 'Account' }).click()
   await expect(page.getByRole('menuitem', { name: 'Preferences' })).toBeVisible()
   await expect(page.getByRole('menuitem', { name: 'Restart Signal K' })).toHaveCount(0)

@@ -17,7 +17,7 @@ import { useAddons } from '@/addons/useAddons'
 import { useUpdates } from '@/addons/useUpdates'
 
 const FILTERS = {
-  all: { label: 'All add-ons', empty: '', matches: () => true },
+  all: { label: 'All plugins', empty: '', matches: () => true },
   // An add-on with nothing to turn on is always working.
   on: {
     label: 'Turned on',
@@ -58,10 +58,10 @@ export function AddonsPage() {
   return (
     <Page
       wide
-      title="Add-ons"
+      title="Plugins"
       actions={
-        <ButtonLink aria-label="Add an add-on" to="/addons/add">
-          <Plus className="size-5" /> Add
+        <ButtonLink aria-label="Install a plugin" to="/plugins/add">
+          <Plus className="size-5" /> Install
         </ButtonLink>
       }
       aside={<UpdatesChip />}
@@ -69,7 +69,7 @@ export function AddonsPage() {
     >
       <div className="flex gap-2">
         <div className="min-w-0 flex-1">
-          <SearchField label="Search installed add-ons" value={query} onChange={(q) => narrow(q, filter)} />
+          <SearchField label="Search installed plugins" value={query} onChange={(q) => narrow(q, filter)} />
         </div>
         <Select
           items={Object.fromEntries(Object.entries(FILTERS).map(([value, { label }]) => [value, label]))}
@@ -89,7 +89,7 @@ export function AddonsPage() {
         </Select>
       </div>
       {isPending && <Loading />}
-      {error && !installed.length && <Message title="Couldn’t load your add-ons">{error.message}</Message>}
+      {error && !installed.length && <Message title="Couldn’t load your plugins">{error.message}</Message>}
       {groups.map(({ title, addons, line }) =>
         addons.length ? (
           <Section key={title} title={title}>
@@ -109,10 +109,10 @@ export function AddonsPage() {
       )}
       {!isPending && !error && !found.length && filter === 'all' && (
         <Message
-          title={query ? `Nothing installed matches “${query.trim()}”` : 'No add-ons yet'}
+          title={query ? `Nothing installed matches “${query.trim()}”` : 'No plugins yet'}
           action={
-            <ButtonLink to={`/addons/add${query ? `?q=${encodeURIComponent(query)}` : ''}`}>
-              {query ? 'Search all add-ons' : 'Add an add-on'}
+            <ButtonLink to={`/plugins/add${query ? `?q=${encodeURIComponent(query)}` : ''}`}>
+              {query ? 'Search all plugins' : 'Install a plugin'}
             </ButtonLink>
           }
         />
@@ -155,7 +155,7 @@ function UpdatesChip() {
   const words = count === 1 ? '1 update available' : `${count} updates available`
   return (
     <Link
-      to="/addons/updates"
+      to="/plugins/updates"
       aria-label={words}
       className="flex h-9 flex-none items-center gap-1.5 rounded-full bg-card px-3 text-sm font-medium text-primary shadow-card outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
     >

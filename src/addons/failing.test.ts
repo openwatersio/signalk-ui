@@ -49,7 +49,7 @@ describe('failing', () => {
     expect(after([ERROR, 2 * MIN], [FINE, 2 * MIN], [ERROR, 30 * S]).ids).toEqual([])
   })
 
-  it('leaves out one that is turned off, and what isn’t an add-on', () => {
+  it('leaves out one that is turned off, and what isn’t a plugin', () => {
     const { watched, now } = after([ERROR, 2 * MIN])
     expect(failing(watch(watched, ERROR, () => false, now))).toEqual([])
     const connection = [{ ...ERROR[0]!, statusType: 'provider' }]
@@ -95,7 +95,7 @@ describe('isOver', () => {
   const addon = (more: object) => [{ id: 'tides', ...more } as Addon]
   const installed = { plugin: { id: 'tides-plugin' } }
 
-  it('ends an error when the add-on has recovered or is uninstalled, whatever it says', () => {
+  it('ends an error when the plugin has recovered or is uninstalled, whatever it says', () => {
     const failed = addon({ installed: { ...installed, status: { type: 'error', message: 'Try 7' } } })
     expect(isOver('error tides', failed, [], true)).toBe(false)
     expect(isOver('error tides', addon({ installed }), [], true)).toBe(false)
@@ -104,7 +104,7 @@ describe('isOver', () => {
     expect(isOver('error tides', [], [], true)).toBe(true)
   })
 
-  it('keeps one about an add-on that the store can’t speak for yet', () => {
+  it('keeps one about a plugin that the store can’t speak for yet', () => {
     expect(isOver('change tides', [], [], false)).toBe(false)
     expect(isOver('change tides', addon({ installed }), [], false)).toBe(false)
     expect(isOver('change tides', [], [], true)).toBe(true)

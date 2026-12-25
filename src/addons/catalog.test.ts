@@ -58,7 +58,7 @@ describe('starter-set.md', () => {
   it('keeps short lines short', () => {
     expect([...STARTER_ENTRIES.values()].filter((e) => e.line.length > 50)).toEqual([])
   })
-  it('ignores rows that are not add-ons', () => {
-    expect(parseStarterSet('## A\n| Add-on | Name | Short line |\n| --- | --- | --- |').entries.size).toBe(0)
+  it('ignores rows that are not plugins', () => {
+    expect(parseStarterSet('## A\n| Plugin | Name | Short line |\n| --- | --- | --- |').entries.size).toBe(0)
   })
 })

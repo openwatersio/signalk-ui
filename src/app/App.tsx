@@ -72,7 +72,7 @@ const router = createHashRouter([
           { path: 'preferences', element: <PreferencesPage />, errorElement: <ErrorPage /> },
           { path: 'notifications', element: <NotificationsPage />, errorElement: <ErrorPage /> },
           {
-            path: 'addons',
+            path: 'plugins',
             element: <AdminsOnly />,
             errorElement: <ErrorPage />,
             children: [
@@ -218,7 +218,7 @@ function SignInPage() {
   )
 }
 
-/** Add-ons and Settings are for admins. */
+/** Plugins and Settings are for admins. */
 function AdminsOnly() {
   const { data: login } = useLogin()
   const isAdmin = useIsAdmin()

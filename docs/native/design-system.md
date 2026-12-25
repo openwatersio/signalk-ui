@@ -92,7 +92,7 @@ Night protects night vision, so the test is whether anything on the screen is wh
 | Pages, rows and text | The system's dark colors through the filter: white becomes the Night `foreground`, and black stays black | The Night scheme |
 | Bars | The same filter. A color set on the glass menu's labels is ignored, so nothing less works | The Night scheme |
 | Pictures | Grayscale, then multiplied by red | A color matrix |
-| Web apps and add-on screens | The same treatment over the web view | The same |
+| Web apps and plugin screens | The same treatment over the web view | The same |
 | Not ours to color | Status bar, keyboard, system alerts, share sheet | Status bar icons, keyboard, permission prompts |
 
 - **On iOS, any other color is set for the filter.** `Color(rgb:through:)` gives the color that comes out as the token. Sheets are drawn outside the filter, so each one needs it too. Menus are as well, and can't have it, so at night a sheet takes the place of one.
@@ -177,7 +177,7 @@ With Reduce Transparency on, iOS makes the glass solid. The apps check that Home
 
 **A phone on its side has little height.** On Android the menu moves to the side there, as a rail, and titles are small. While someone types, the title bar goes too, so the field stays in view above the keyboard.
 
-The items match the web's: Home, Data, Add-ons, Notifications and Account. Notifications shows a badge and is for everyone, since it holds the boat's alarms. Add-ons is for admins, and joins when it's built, [last](PLAN.md#stages).
+The items match the web's: Home, Data, Plugins, Notifications and Account. Notifications shows a badge and is for everyone, since it holds the boat's alarms. Plugins is for admins, and joins when it's built, [last](PLAN.md#stages).
 
 **Account is a screen in the apps.** On the web it opens a menu, but a tab has to lead somewhere. It lists the server that is open and who is signed in, a way to [switch](#servers), Appearance, Preferences, Settings, Help, and Sign out. On a tablet, Settings has its own place in the menu, as on the web.
 
@@ -217,7 +217,7 @@ iOS has no menu on a large title, and one drawn by hand is missing from VoiceOve
 | Data's columns side by side | One level at a time in a `NavigationStack`. The tablet layout is [not settled](PLAN.md#stages) | One level at a time. The same |
 | Cards in two or more columns on a wide screen | One list, with the detail beside it | The same |
 
-The last row is a real difference. The web lays add-ons out in a grid of cards on a tablet. A list with its detail beside it is what tablets do, and it saves going back and forth.
+The last row is a real difference. The web lays plugins out in a grid of cards on a tablet. A list with its detail beside it is what tablets do, and it saves going back and forth.
 
 ### Editing
 
@@ -295,7 +295,7 @@ Everything a drag does also has a menu item and an accessibility action, as on t
 
 Material's `LoadingIndicator` is still experimental in 1.5, so Android uses the standard spinner.
 
-### Add-on settings forms
+### Plugin settings forms
 
 The web's rules for turning a schema into a form carry over as they are: single settings are rows, groups are sections, and more than six groups start closed. A search box appears past 20 settings. The controls are the native ones above. Rules and limits are shared through the contract cases, not reinvented.
 
@@ -307,7 +307,7 @@ Icons match by meaning, not by shape. iOS uses SF Symbols, which scale with text
 | --- | --- | --- | --- |
 | Home | `House` | `house` | `home` |
 | Data | `Database` | `cylinder.split.1x2` | `database` |
-| Add-ons | `Puzzle` | `puzzlepiece.extension` | `extension` |
+| Plugins | `Puzzle` | `puzzlepiece.extension` | `extension` |
 | Notifications | `Bell` | `bell` | `notifications` |
 | Account | `User` | `person.crop.circle` | `account_circle` |
 | Settings | `Settings` | `gearshape` | `settings` |

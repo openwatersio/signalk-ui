@@ -1,6 +1,6 @@
 import { expect, SIGNED_IN, stubPhotos, test, type APIRequestContext, type Browser } from '../fixtures'
 
-const MENU = ['Home', 'Data', 'Add-ons', 'Settings', /^Notifications/]
+const MENU = ['Home', 'Data', 'Plugins', 'Settings', /^Notifications/]
 
 /** A visitor with no session, as on a tablet that has never signed in. */
 const stranger = async (browser: Browser) => {
@@ -52,7 +52,7 @@ test('keeps Settings, notifications and the account in the menu, at every size',
 
   // A phone's bar has no room for Settings, so the account menu leads there.
   await page.setViewportSize({ width: 390, height: 760 })
-  await expect(menu.getByRole('link')).toHaveText(['Home', 'Data', 'Add-ons', /^Notifications/])
+  await expect(menu.getByRole('link')).toHaveText(['Home', 'Data', 'Plugins', /^Notifications/])
   await menu.getByRole('button', { name: 'Account' }).click()
   await page.getByRole('menuitem', { name: 'Settings' }).click()
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
