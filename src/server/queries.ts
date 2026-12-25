@@ -512,7 +512,13 @@ export function useAnswerRequest() {
       // A denial goes to the first with the name too. All of them are denied, or the one meant could be the one left.
       const waiting = client.getQueryData(queries.accessRequests.queryKey) ?? []
       const same = waiting.filter((r) => r.accessIdentifier === accessIdentifier).length
-      for (let left = Math.max(same, 1); left > 0; left--) await answer('denied')
+      await answer('denied')
+      try {
+        for (let left = same - 1; left > 0; left--) await answer('denied')
+      } catch (problem) {
+        // Signal K drops one after an hour without saying so, and answers with a 500 when none is left.
+        if (!(problem instanceof ServerError && problem.status === 500)) throw problem
+      }
     },
     // One that was refused may be gone from the server's list, and nothing else says so. Not waited for, so the reason
     // shows at once.

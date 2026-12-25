@@ -203,6 +203,24 @@ test.describe('access requests', () => {
     await stranger.dispose()
   })
 
+  test('denies one whose namesake has already gone', async ({ page, playwright }) => {
+    const device = await playwright.request.newContext({ baseURL: SERVER_URL })
+    const clientId = `${ASKING}${Date.now()}`
+    await device.post('/signalk/v1/access/requests', { data: { clientId, description: 'Lone tablet' } })
+    await page.route('**/skServer/security/access/requests', async (route) => {
+      const all = await (await route.fetch()).json()
+      const gone = { requestId: 'gone', accessIdentifier: clientId, accessDescription: 'Gone tablet' }
+      await route.fulfill({ json: [...all, gone] })
+    })
+    await page.goto('#/notifications')
+    const card = page.getByRole('group', { name: 'Lone tablet wants access' })
+    await expect(page.getByRole('group', { name: 'Gone tablet wants access' })).toBeVisible()
+    await card.getByRole('button', { name: 'Deny' }).click()
+    await expect(card).toHaveCount(0)
+    await expect(page.getByText('Couldn’t answer it')).toHaveCount(0)
+    await device.dispose()
+  })
+
   test('approves nothing when the request on the page is gone', async ({ page, playwright }) => {
     const device = await playwright.request.newContext({ baseURL: SERVER_URL })
     const clientId = `${ASKING}${Date.now()}`
