@@ -206,6 +206,20 @@ iOS has no menu on a large title, and one drawn by hand is missing from VoiceOve
 
 **A web app whose boat is out of reach says so.** On iOS that is after 20 seconds without a connection, with a button to try again, and the app opens by itself once the boat is back. Reload and Try again look for the boat first while it's out of reach, so the sign-in never goes to another boat at the same address.
 
+**A web app's files go through the system's own screens.** The apps have no list of downloads and no file browser of their own, and ask for no permission to read files.
+
+| | iOS | Android |
+| --- | --- | --- |
+| Saving one | The share sheet, once the file has arrived. It saves to Files or hands the file to another app | The system's screen for choosing a place. The file goes there once all of it has arrived |
+| While it's on its way | A spinner beside Reload | The line under the title, as for a page |
+| Once it's there | The sheet shows it | "Saved" and the name someone gave it |
+| When it fails | "Couldn’t save the file" in an alert | The same in a snackbar. Half a file is deleted, and one it was to replace is left alone until all of the new one is here |
+| Choosing one | The system's menu: Photos, the camera or Files | The system's file chooser, or its photo picker when the web app wants only pictures |
+
+**Choosing a file doesn't cost someone their page.** Android's chooser is another app, and Android takes the network from the one behind it after a few seconds. A web app keeps its page and its sign-in through that. It loads again only when the device changed networks or was turned meanwhile.
+
+**A web app can't watch or listen.** On iOS it can be given a picture or a video that someone takes for it. Asking for the camera or microphone itself is refused on both.
+
 ### Pages
 
 | Web | iOS | Android |
