@@ -22,10 +22,10 @@ const bell = (page: Page) =>
 async function open(page: Page, address = './#/data') {
   await page.goto(address)
   await expect(bell(page)).toBeVisible()
-  // What each list already held loads behind the page, and nothing shows when it has.
-  await page.waitForTimeout(1500)
-  // They take longer on a busy computer, and what comes before a list has loaded isn't new.
-  await page.waitForLoadState('networkidle')
+  // What each list already held loads behind the page, and nothing shows when it has. On a busy computer the store takes
+  // seconds, and the page a while longer to take it in. What comes over the WebSocket has only the fixed time.
+  await Promise.all([page.waitForLoadState('networkidle'), page.waitForTimeout(1500)])
+  await page.evaluate(() => new Promise((done) => requestIdleCallback(done)))
 }
 
 /** Reports from a page of its own, which a test can't disturb. */
