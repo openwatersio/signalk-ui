@@ -266,7 +266,7 @@ The loop is a job on the Mac and not an open Claude session, because a session's
 | Android SDK and an emulator on the Mac Studio | Installed |
 | GitHub's macOS machines | In use. They are free for a public repository |
 | The app's permanent ID | `io.openwaters.signalk`, on both stores |
-| The app's name | "Signal K", to be agreed with the project before anyone outside the team tests it |
+| The app's name | "Signal K", to be agreed with the project before the [store releases](releasing.md#the-name) |
 | Critical alerts and Local Push entitlements | Requested in stage 3 from the Apple developer account |
 | Real phones, and Wi-Fi without internet | Needed in stage 1. A simulator can't show whether an alarm wakes anyone |
 | App Store Connect and Play Console entries, and the secrets for the nights | Needed for the [nightly builds](releasing.md) |

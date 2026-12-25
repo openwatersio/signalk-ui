@@ -6,6 +6,7 @@ Each one is meant to become an issue or pull request on [SignalK/signalk-server]
 
 These would help other clients the most:
 
+- [A connection's defaults are in the admin UI](#a-connections-defaults-are-in-the-admin-ui), so one added by anything else can name devices by an address that changes, or never send to the bus.
 - [Nothing says that saved settings wait for a restart](#nothing-says-that-saved-settings-wait-for-a-restart), so each browser has to remember it.
 - [The message for a limit without one is in stored units](#the-message-for-a-limit-without-one-is-in-stored-units), so the text of an alarm can be in radians or kelvin.
 - [Standard paths have no gauge range](#standard-paths-have-no-gauge-range) and [no short name](#standard-paths-have-no-short-name), so each app makes up its own.
@@ -367,3 +368,33 @@ These would help other clients the most:
 - **Evidence:** read in 2.38.2, and seen when a session ends during a save.
 - **In this UI:** the three texts are replaced by plain ones, and any 401 asks who is signed in again.
 - **Status:** not reported.
+
+## A connection's defaults are in the admin UI
+
+- **Where:** `src/interfaces/providers.ts`, `applyProviderSettings`, which saves a new connection as it was sent. The defaults are in the admin UI's `ProvidersConfiguration.tsx`.
+- **What happens:** a connection added by anything else goes without them, and a missing one doesn't mean what a new connection gets:
+  - `useCanName` is on for new connections. Without it, NMEA 2000 devices are named by their address on the bus, which can change, so a saved source priority or name can end up on another device.
+  - `createDevice` is on for new Yacht Devices connections. See [the next entry](#a-yacht-devices-connection-without-createdevice-never-sends).
+  - `mxpgnBusOrder` is off for new NMEA 0183 connections. Without it, NMEA 2000 data in `$MXPGN` sentences is read with its bytes the other way around.
+- **Evidence:** the missing settings were reproduced on 2.38.2, by adding the same connection in both UIs. What the first and last one change was read in `n2k-signalk.ts` and `nmea0183-signalk.ts`.
+- **In this UI:** a new connection is saved with the same settings, and a browser test compares the two for the NMEA 2000 and NMEA 0183 types and playback from a file.
+- **What would need to change:** the server would fill in what is missing when a connection is added with `POST`. Saved connections would stay as they are.
+- **Status:** not reported upstream.
+
+## A Yacht Devices connection without createDevice never sends
+
+- **Where:** `ydgw02.js` in `@canboat/canboatjs`, `cansend` and `_transform`. It is ready to send when `createDevice` is `false`, or once its device has an address when it is `true`.
+- **What happens:** when `createDevice` isn't set, neither is ever the case. Data arrives as usual, and what Signal K and its add-ons send to the bus is dropped without an error, such as AIS targets, an autopilot's commands and the requests that ask devices who they are. The admin UI shows the setting as off, the same as `false`.
+- **Evidence:** reproduced with canboatjs 3.20.0, which comes with 2.38.2, by giving its stream the same message to send with each value. It sent the message with `true` and `false`, and nothing without the setting. Not tried with a gateway.
+- **In this UI:** new connections are saved with it on. Saved ones aren't changed, except that one switched to a Yacht Devices gateway from something else gets it too. It may not be enough over UDP, where the server's own notes say the gateway doesn't pass on what it is sent.
+- **What would need to change:** treating a missing `createDevice` as `false` would let these connections send.
+- **Status:** not reported upstream.
+
+## A removed Yacht Devices connection keeps sending
+
+- **Where:** `ydgw02.js` in `@canboat/canboatjs`, whose `end` does nothing, and `simple.js` in `@signalk/streams`, which has every Yacht Devices connection send through the same `ydwg02-out` event.
+- **What happens:** with `createDevice` on, a connection's device goes on sending its heartbeat after the connection is removed or turned off, until the server restarts. With another Yacht Devices connection open, its gateway sends them on. Two such connections at once also send each other's messages, so a boat with two buses gets both on each.
+- **Evidence:** reproduced with canboatjs 3.20.0 by ending its stream and listening for the event. That both connections listen to it was read in `simple.js`. Not tried with gateways.
+- **In this UI:** nothing. The admin UI's connections do the same.
+- **What would need to change:** `end` would stop the device, and each connection would have an event of its own.
+- **Status:** not reported upstream.
