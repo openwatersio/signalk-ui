@@ -194,7 +194,7 @@ These would help other clients the most:
 - **Where:** the metadata of any standard path, such as `/signalk/v1/api/vessels/self/navigation/speedOverGround/meta`.
 - **What happens:** the specification gives metadata a `shortName`, and the server fills none in. The usual abbreviation appears only inside the description, as "Commonly abbreviated SOG." The schema package ships `dist/i18n/en.json` with a `shortName` for about 200 paths, which the server doesn't serve, and which mixes abbreviations (`SOG`, `DBT`) with full words (`Angle Apparent`) and gives the true wind speed's `TWS` to `environment.wind.speedOverGround`.
 - **Evidence:** read from a dev server on signalk-server 2.38.2, where `navigation.speedOverGround`, `environment.wind.angleApparent` and `environment.depth.belowTransducer` each have a description, units and display units, and no names.
-- **In this UI:** [src/data/abbreviations.ts](../src/data/abbreviations.ts) lists the abbreviations sailors know on sight, and reads one from the description for a path it doesn't list. A `shortName` set on the value wins over both.
+- **In this UI:** [src/data/abbreviations.json](../src/data/abbreviations.json) lists the abbreviations sailors know on sight, and the UI reads one from the description for a path it doesn't list. A `shortName` set on the value wins over both.
 - **Status:** not reported upstream.
 
 ## Standard paths have no gauge range

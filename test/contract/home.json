@@ -1,5 +1,5 @@
 {
-  "about": "Home: the apps an answer from /skServer/webapps gives, and the ones on its pages, from first to last, once someone has arranged them. An expected app lists its id, name, icon and address; no icon means the app has none.",
+  "about": "Home: the apps an answer from /skServer/webapps gives, and the ones on its pages, from first to last, once someone has arranged them. An expected app lists its id, name, icon and address; no icon means the app has none. `starters` has the values a Home nobody has arranged starts with, from the paths the boat reports. `grid` has the size of each thing on a page, columns by rows, and the column and row its top left cell takes, counted from 0. `widgets` has one widget and what the boat reports, and what it says: its name, a shorter one where there is one, and its main number, or the one in the worst alarm zone. `note` is what it says in place of a number, `word` says which value it is where its unit doesn’t, `called` is which of the two names someone asked for, and `opens` is the value a touch opens.",
   "apps": [
     {
       "name": "uses the name we wrote, then the app’s own, then one made from the package name",
@@ -619,6 +619,2080 @@
         ]
       },
       "expected": ["a"]
+    }
+  ],
+  "starters": [
+    {
+      "name": "takes the first of each kind that the boat reports",
+      "paths": [
+        "environment.depth.belowKeel",
+        "navigation.headingMagnetic",
+        "navigation.speedThroughWater",
+        "navigation.speedOverGround",
+        "environment.wind.speedTrue"
+      ],
+      "expected": [
+        "navigation.speedOverGround",
+        "navigation.headingMagnetic",
+        "environment.wind.speedTrue",
+        "environment.depth.belowKeel"
+      ]
+    },
+    {
+      "name": "leaves out a kind that the boat doesn’t report",
+      "paths": ["environment.depth.belowTransducer", "tanks.fuel.0.currentLevel"],
+      "expected": ["environment.depth.belowTransducer"]
+    },
+    {
+      "name": "has none for a boat that reports nothing",
+      "paths": [],
+      "expected": []
+    }
+  ],
+  "grid": [
+    {
+      "name": "fills a row from the left, then the next",
+      "columns": 4,
+      "sizes": ["1x1", "1x1", "1x1", "1x1", "1x1"],
+      "expected": [
+        [0, 0],
+        [1, 0],
+        [2, 0],
+        [3, 0],
+        [0, 1]
+      ]
+    },
+    {
+      "name": "moves a later one up into a gap it fits",
+      "columns": 4,
+      "sizes": ["1x1", "2x1", "2x1", "1x1"],
+      "expected": [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+        [3, 0]
+      ]
+    },
+    {
+      "name": "goes around a large one",
+      "columns": 4,
+      "sizes": ["2x2", "1x1", "1x1", "1x1", "1x1", "1x1"],
+      "expected": [
+        [0, 0],
+        [2, 0],
+        [3, 0],
+        [2, 1],
+        [3, 1],
+        [0, 2]
+      ]
+    },
+    {
+      "name": "goes around a tall one",
+      "columns": 4,
+      "sizes": ["1x1", "1x2", "2x1", "2x1", "1x1"],
+      "expected": [
+        [0, 0],
+        [1, 0],
+        [2, 0],
+        [2, 1],
+        [0, 1]
+      ]
+    },
+    {
+      "name": "skips a gap that is too low",
+      "columns": 4,
+      "sizes": ["1x1", "1x1", "1x2", "1x1", "2x2", "1x1", "1x1"],
+      "expected": [
+        [0, 0],
+        [1, 0],
+        [2, 0],
+        [3, 0],
+        [0, 1],
+        [3, 1],
+        [2, 2]
+      ]
+    },
+    {
+      "name": "leaves a gap that nothing fits",
+      "columns": 4,
+      "sizes": ["1x1", "2x2", "2x2"],
+      "expected": [
+        [0, 0],
+        [1, 0],
+        [0, 2]
+      ]
+    }
+  ],
+  "widgets": [
+    {
+      "name": "shows a value in the units the boat’s owner chose",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "number",
+        "paths": {
+          "value": {
+            "path": "navigation.speedOverGround"
+          }
+        }
+      },
+      "tree": {
+        "navigation": {
+          "speedOverGround": {
+            "value": 3.2,
+            "meta": {
+              "units": "m/s",
+              "displayUnits": {
+                "targetUnit": "kn",
+                "formula": "value * 1.943844",
+                "symbol": "kn",
+                "displayFormat": "0.0"
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "1x1",
+        "title": "Speed over ground",
+        "short": "SOG",
+        "text": "6.2",
+        "unit": "kn",
+        "opens": "navigation.speedOverGround"
+      }
+    },
+    {
+      "name": "uses the short name set for the value",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "number",
+        "paths": {
+          "value": {
+            "path": "navigation.speedOverGround"
+          }
+        }
+      },
+      "tree": {
+        "navigation": {
+          "speedOverGround": {
+            "value": 3.2,
+            "meta": {
+              "units": "m/s",
+              "displayUnits": {
+                "targetUnit": "kn",
+                "formula": "value * 1.943844",
+                "symbol": "kn",
+                "displayFormat": "0.0"
+              },
+              "shortName": "Speed",
+              "displayName": "Speed"
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "1x1",
+        "title": "Speed",
+        "short": "Speed",
+        "text": "6.2",
+        "unit": "kn",
+        "opens": "navigation.speedOverGround"
+      }
+    },
+    {
+      "name": "reads a short name from the description",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "number",
+        "paths": {
+          "value": {
+            "path": "environment.something"
+          }
+        }
+      },
+      "tree": {
+        "environment": {
+          "something": {
+            "value": 4,
+            "meta": {
+              "units": "m",
+              "description": "Something measured. Commonly abbreviated XYZ."
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "1x1",
+        "title": "Something",
+        "short": "XYZ",
+        "text": "4",
+        "unit": "m",
+        "opens": "environment.something"
+      }
+    },
+    {
+      "name": "says which engine a short name is for",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "number",
+        "paths": {
+          "value": {
+            "path": "propulsion.port.revolutions"
+          }
+        }
+      },
+      "tree": {
+        "propulsion": {
+          "port": {
+            "revolutions": {
+              "value": 40,
+              "meta": {
+                "units": "Hz",
+                "displayUnits": {
+                  "targetUnit": "rpm",
+                  "formula": "value * 60",
+                  "symbol": "rpm",
+                  "displayFormat": "0"
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "1x1",
+        "title": "Port revolutions",
+        "short": "Port RPM",
+        "text": "2400",
+        "unit": "rpm",
+        "opens": "propulsion.port.revolutions"
+      }
+    },
+    {
+      "name": "is called what someone named it, which has no shorter form",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "number",
+        "paths": {
+          "value": {
+            "path": "navigation.speedOverGround"
+          }
+        },
+        "options": {
+          "label": "Over ground",
+          "decimals": 2
+        }
+      },
+      "tree": {
+        "navigation": {
+          "speedOverGround": {
+            "value": 3.2,
+            "meta": {
+              "units": "m/s",
+              "displayUnits": {
+                "targetUnit": "kn",
+                "formula": "value * 1.943844",
+                "symbol": "kn",
+                "displayFormat": "0.0"
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "1x1",
+        "title": "Over ground",
+        "text": "6.22",
+        "unit": "kn",
+        "opens": "navigation.speedOverGround"
+      }
+    },
+    {
+      "name": "keeps its short name where someone asked for it",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "number",
+        "paths": {
+          "value": {
+            "path": "navigation.speedOverGround"
+          }
+        },
+        "size": "2x1",
+        "options": {
+          "name": "short"
+        }
+      },
+      "tree": {
+        "navigation": {
+          "speedOverGround": {
+            "value": 3.2,
+            "meta": {
+              "units": "m/s",
+              "displayUnits": {
+                "targetUnit": "kn",
+                "formula": "value * 1.943844",
+                "symbol": "kn",
+                "displayFormat": "0.0"
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "2x1",
+        "title": "Speed over ground",
+        "short": "SOG",
+        "called": "short",
+        "text": "6.2",
+        "unit": "kn",
+        "opens": "navigation.speedOverGround"
+      }
+    },
+    {
+      "name": "keeps its whole name where someone asked for that",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "number",
+        "paths": {
+          "value": {
+            "path": "navigation.speedOverGround"
+          }
+        },
+        "options": {
+          "name": "full"
+        }
+      },
+      "tree": {
+        "navigation": {
+          "speedOverGround": {
+            "value": 3.2,
+            "meta": {
+              "units": "m/s",
+              "displayUnits": {
+                "targetUnit": "kn",
+                "formula": "value * 1.943844",
+                "symbol": "kn",
+                "displayFormat": "0.0"
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "1x1",
+        "title": "Speed over ground",
+        "short": "SOG",
+        "called": "full",
+        "text": "6.2",
+        "unit": "kn",
+        "opens": "navigation.speedOverGround"
+      }
+    },
+    {
+      "name": "passes over settings with the wrong shape",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "number",
+        "paths": {
+          "value": {
+            "path": "navigation.speedOverGround",
+            "unit": 4,
+            "source": 7,
+            "sides": "yes"
+          }
+        },
+        "size": "9x9",
+        "options": {
+          "label": 3,
+          "name": "long",
+          "decimals": 12
+        }
+      },
+      "tree": {
+        "navigation": {
+          "speedOverGround": {
+            "value": 3.2,
+            "meta": {
+              "units": "m/s",
+              "displayUnits": {
+                "targetUnit": "kn",
+                "formula": "value * 1.943844",
+                "symbol": "kn",
+                "displayFormat": "0.0"
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "1x1",
+        "title": "Speed over ground",
+        "short": "SOG",
+        "text": "6.2",
+        "unit": "kn",
+        "opens": "navigation.speedOverGround"
+      }
+    },
+    {
+      "name": "shows a value in the unit someone picked for it",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "number",
+        "paths": {
+          "value": {
+            "path": "navigation.speedOverGround",
+            "unit": "km/h"
+          }
+        }
+      },
+      "tree": {
+        "navigation": {
+          "speedOverGround": {
+            "value": 3.2,
+            "meta": {
+              "units": "m/s",
+              "displayUnits": {
+                "targetUnit": "kn",
+                "formula": "value * 1.943844",
+                "symbol": "kn",
+                "displayFormat": "0.0"
+              }
+            }
+          }
+        }
+      },
+      "definitions": {
+        "m/s": {
+          "conversions": {
+            "kn": {
+              "formula": "value * 1.943844",
+              "symbol": "kn"
+            },
+            "km/h": {
+              "formula": "value * 3.6",
+              "symbol": "km/h"
+            }
+          }
+        },
+        "K": {
+          "conversions": {
+            "F": {
+              "formula": "value * 1.8 - 459.67",
+              "symbol": "°F"
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "1x1",
+        "title": "Speed over ground",
+        "short": "SOG",
+        "text": "11.5",
+        "unit": "km/h",
+        "opens": "navigation.speedOverGround"
+      }
+    },
+    {
+      "name": "keeps the preferred unit when the picked one isn’t known",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "number",
+        "paths": {
+          "value": {
+            "path": "navigation.speedOverGround",
+            "unit": "parsec"
+          }
+        }
+      },
+      "tree": {
+        "navigation": {
+          "speedOverGround": {
+            "value": 3.2,
+            "meta": {
+              "units": "m/s",
+              "displayUnits": {
+                "targetUnit": "kn",
+                "formula": "value * 1.943844",
+                "symbol": "kn",
+                "displayFormat": "0.0"
+              }
+            }
+          }
+        }
+      },
+      "definitions": {
+        "m/s": {
+          "conversions": {
+            "kn": {
+              "formula": "value * 1.943844",
+              "symbol": "kn"
+            },
+            "km/h": {
+              "formula": "value * 3.6",
+              "symbol": "km/h"
+            }
+          }
+        },
+        "K": {
+          "conversions": {
+            "F": {
+              "formula": "value * 1.8 - 459.67",
+              "symbol": "°F"
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "1x1",
+        "title": "Speed over ground",
+        "short": "SOG",
+        "text": "6.2",
+        "unit": "kn",
+        "opens": "navigation.speedOverGround"
+      }
+    },
+    {
+      "name": "keeps the stored decimals in the unit it has anyway",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "number",
+        "paths": {
+          "value": {
+            "path": "navigation.speedOverGround",
+            "unit": "kn"
+          }
+        }
+      },
+      "tree": {
+        "navigation": {
+          "speedOverGround": {
+            "value": 3.2,
+            "meta": {
+              "units": "m/s",
+              "displayUnits": {
+                "targetUnit": "kn",
+                "formula": "value * 1.943844",
+                "symbol": "kn",
+                "displayFormat": "0.00"
+              }
+            }
+          }
+        }
+      },
+      "definitions": {
+        "m/s": {
+          "conversions": {
+            "kn": {
+              "formula": "value * 1.943844",
+              "symbol": "kn"
+            },
+            "km/h": {
+              "formula": "value * 3.6",
+              "symbol": "km/h"
+            }
+          }
+        },
+        "K": {
+          "conversions": {
+            "F": {
+              "formula": "value * 1.8 - 459.67",
+              "symbol": "°F"
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "1x1",
+        "title": "Speed over ground",
+        "short": "SOG",
+        "text": "6.22",
+        "unit": "kn",
+        "opens": "navigation.speedOverGround"
+      }
+    },
+    {
+      "name": "keeps a degree sign with the number, and a course in whole degrees",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "number",
+        "paths": {
+          "value": {
+            "path": "navigation.courseOverGroundTrue"
+          }
+        }
+      },
+      "tree": {
+        "navigation": {
+          "courseOverGroundTrue": {
+            "value": 1.234,
+            "meta": {
+              "units": "rad",
+              "displayUnits": {
+                "targetUnit": "degree",
+                "formula": "value * 180 / 3.141592653589793",
+                "symbol": "°",
+                "displayFormat": "0.0",
+                "override": {}
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "1x1",
+        "title": "True course over ground",
+        "short": "COG",
+        "text": "71°",
+        "opens": "navigation.courseOverGroundTrue"
+      }
+    },
+    {
+      "name": "shows an angle from the bow with its side",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "number",
+        "paths": {
+          "value": {
+            "path": "environment.wind.angleApparent"
+          }
+        }
+      },
+      "tree": {
+        "environment": {
+          "wind": {
+            "angleApparent": {
+              "value": -0.7,
+              "meta": {
+                "units": "rad",
+                "displayUnits": {
+                  "targetUnit": "degree",
+                  "formula": "value * 180 / 3.141592653589793",
+                  "symbol": "°",
+                  "displayFormat": "0.0",
+                  "override": {}
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "1x1",
+        "title": "Apparent wind angle",
+        "short": "AWA",
+        "text": "40°",
+        "side": "port",
+        "opens": "environment.wind.angleApparent"
+      }
+    },
+    {
+      "name": "has no side dead ahead",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "number",
+        "paths": {
+          "value": {
+            "path": "environment.wind.angleApparent"
+          }
+        }
+      },
+      "tree": {
+        "environment": {
+          "wind": {
+            "angleApparent": {
+              "value": 0,
+              "meta": {
+                "units": "rad",
+                "displayUnits": {
+                  "targetUnit": "degree",
+                  "formula": "value * 180 / 3.141592653589793",
+                  "symbol": "°",
+                  "displayFormat": "0.0",
+                  "override": {}
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "1x1",
+        "title": "Apparent wind angle",
+        "short": "AWA",
+        "text": "0°",
+        "side": null,
+        "opens": "environment.wind.angleApparent"
+      }
+    },
+    {
+      "name": "shows an angle without sides when someone turned them off",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "number",
+        "paths": {
+          "value": {
+            "path": "environment.wind.angleApparent",
+            "sides": false
+          }
+        }
+      },
+      "tree": {
+        "environment": {
+          "wind": {
+            "angleApparent": {
+              "value": -0.7,
+              "meta": {
+                "units": "rad",
+                "displayUnits": {
+                  "targetUnit": "degree",
+                  "formula": "value * 180 / 3.141592653589793",
+                  "symbol": "°",
+                  "displayFormat": "0.0",
+                  "override": {}
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "1x1",
+        "title": "Apparent wind angle",
+        "short": "AWA",
+        "text": "-40.1°",
+        "opens": "environment.wind.angleApparent"
+      }
+    },
+    {
+      "name": "shows an angle with sides when someone turned them on",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "number",
+        "paths": {
+          "value": {
+            "path": "navigation.leewayAngle",
+            "sides": true
+          }
+        }
+      },
+      "tree": {
+        "navigation": {
+          "leewayAngle": {
+            "value": 0.1,
+            "meta": {
+              "units": "rad",
+              "displayUnits": {
+                "targetUnit": "degree",
+                "formula": "value * 180 / 3.141592653589793",
+                "symbol": "°",
+                "displayFormat": "0.0",
+                "override": {}
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "1x1",
+        "title": "Leeway angle",
+        "text": "6°",
+        "side": "starboard",
+        "opens": "navigation.leewayAngle"
+      }
+    },
+    {
+      "name": "shows decimals someone asked for, on an angle too",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "number",
+        "paths": {
+          "value": {
+            "path": "environment.wind.angleApparent"
+          }
+        },
+        "options": {
+          "decimals": 1
+        }
+      },
+      "tree": {
+        "environment": {
+          "wind": {
+            "angleApparent": {
+              "value": -0.7,
+              "meta": {
+                "units": "rad",
+                "displayUnits": {
+                  "targetUnit": "degree",
+                  "formula": "value * 180 / 3.141592653589793",
+                  "symbol": "°",
+                  "displayFormat": "0.0",
+                  "override": {}
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "1x1",
+        "title": "Apparent wind angle",
+        "short": "AWA",
+        "text": "40.1°",
+        "side": "port",
+        "opens": "environment.wind.angleApparent"
+      }
+    },
+    {
+      "name": "follows the one source someone chose",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "number",
+        "paths": {
+          "value": {
+            "path": "navigation.speedOverGround",
+            "source": "b"
+          }
+        }
+      },
+      "tree": {
+        "navigation": {
+          "speedOverGround": {
+            "value": 3.2,
+            "meta": {
+              "units": "m/s",
+              "displayUnits": {
+                "targetUnit": "kn",
+                "formula": "value * 1.943844",
+                "symbol": "kn",
+                "displayFormat": "0.0"
+              }
+            },
+            "$source": "a",
+            "values": {
+              "a": {
+                "value": 3.2
+              },
+              "b": {
+                "value": 5
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "1x1",
+        "title": "Speed over ground",
+        "short": "SOG",
+        "text": "9.7",
+        "unit": "kn",
+        "opens": "navigation.speedOverGround"
+      }
+    },
+    {
+      "name": "has no number for a source that doesn’t report it",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "number",
+        "paths": {
+          "value": {
+            "path": "navigation.speedOverGround",
+            "source": "c"
+          }
+        }
+      },
+      "tree": {
+        "navigation": {
+          "speedOverGround": {
+            "value": 3.2,
+            "meta": {
+              "units": "m/s",
+              "displayUnits": {
+                "targetUnit": "kn",
+                "formula": "value * 1.943844",
+                "symbol": "kn",
+                "displayFormat": "0.0"
+              }
+            },
+            "$source": "a",
+            "values": {
+              "a": {
+                "value": 3.2
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "1x1",
+        "title": "Speed over ground",
+        "short": "SOG",
+        "text": "—",
+        "unit": "kn",
+        "opens": "navigation.speedOverGround"
+      }
+    },
+    {
+      "name": "names a value the boat doesn’t report",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "number",
+        "paths": {
+          "value": {
+            "path": "environment.depth.belowTransducer"
+          }
+        }
+      },
+      "tree": {},
+      "expected": {
+        "size": "1x1",
+        "title": "Depth below transducer",
+        "short": "DBT",
+        "text": "—",
+        "opens": "environment.depth.belowTransducer"
+      }
+    },
+    {
+      "name": "keeps the unit of a value that is missing",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "number",
+        "paths": {
+          "value": {
+            "path": "navigation.speedOverGround"
+          }
+        }
+      },
+      "tree": {
+        "navigation": {
+          "speedOverGround": {
+            "value": null,
+            "meta": {
+              "units": "m/s",
+              "displayUnits": {
+                "targetUnit": "kn",
+                "formula": "value * 1.943844",
+                "symbol": "kn",
+                "displayFormat": "0.0"
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "1x1",
+        "title": "Speed over ground",
+        "short": "SOG",
+        "text": "—",
+        "unit": "kn",
+        "opens": "navigation.speedOverGround"
+      }
+    },
+    {
+      "name": "has no number for a value that isn’t one",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "number",
+        "paths": {
+          "value": {
+            "path": "navigation.state"
+          }
+        }
+      },
+      "tree": {
+        "navigation": {
+          "state": {
+            "value": "sailing"
+          }
+        }
+      },
+      "expected": {
+        "size": "1x1",
+        "title": "State",
+        "text": "—",
+        "opens": "navigation.state"
+      }
+    },
+    {
+      "name": "says when the boat stopped hearing it",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "number",
+        "paths": {
+          "value": {
+            "path": "navigation.speedOverGround"
+          }
+        }
+      },
+      "tree": {
+        "navigation": {
+          "speedOverGround": {
+            "value": null,
+            "meta": {
+              "units": "m/s",
+              "displayUnits": {
+                "targetUnit": "kn",
+                "formula": "value * 1.943844",
+                "symbol": "kn",
+                "displayFormat": "0.0"
+              }
+            },
+            "$source": "a",
+            "state": {
+              "timedOut": true
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "1x1",
+        "title": "Speed over ground",
+        "short": "SOG",
+        "text": "—",
+        "unit": "kn",
+        "isStale": true,
+        "opens": "navigation.speedOverGround"
+      }
+    },
+    {
+      "name": "is in the state of the zone its value is in",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "number",
+        "paths": {
+          "value": {
+            "path": "environment.depth.belowTransducer"
+          }
+        }
+      },
+      "tree": {
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 2.5,
+              "meta": {
+                "units": "m",
+                "zones": [
+                  {
+                    "upper": 3,
+                    "state": "alarm",
+                    "message": "Shallow"
+                  },
+                  {
+                    "lower": 3,
+                    "upper": 6,
+                    "state": "warn"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "1x1",
+        "title": "Depth below transducer",
+        "short": "DBT",
+        "text": "2.5",
+        "unit": "m",
+        "state": "alarm",
+        "message": "Shallow",
+        "opens": "environment.depth.belowTransducer"
+      }
+    },
+    {
+      "name": "takes the top of a zone for the next one",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "number",
+        "paths": {
+          "value": {
+            "path": "environment.depth.belowTransducer"
+          }
+        }
+      },
+      "tree": {
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 3,
+              "meta": {
+                "units": "m",
+                "zones": [
+                  {
+                    "upper": 3,
+                    "state": "alarm",
+                    "message": "Shallow"
+                  },
+                  {
+                    "lower": 3,
+                    "upper": 6,
+                    "state": "warn"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "1x1",
+        "title": "Depth below transducer",
+        "short": "DBT",
+        "text": "3",
+        "unit": "m",
+        "state": "warn",
+        "opens": "environment.depth.belowTransducer"
+      }
+    },
+    {
+      "name": "is in a zone at its top when no other holds it",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "number",
+        "paths": {
+          "value": {
+            "path": "environment.depth.belowTransducer"
+          }
+        }
+      },
+      "tree": {
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 6,
+              "meta": {
+                "units": "m",
+                "zones": [
+                  {
+                    "upper": 3,
+                    "state": "alarm",
+                    "message": "Shallow"
+                  },
+                  {
+                    "lower": 3,
+                    "upper": 6,
+                    "state": "warn"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "1x1",
+        "title": "Depth below transducer",
+        "short": "DBT",
+        "text": "6",
+        "unit": "m",
+        "state": "warn",
+        "opens": "environment.depth.belowTransducer"
+      }
+    },
+    {
+      "name": "is in the worst of zones that overlap",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "number",
+        "paths": {
+          "value": {
+            "path": "environment.depth.belowTransducer"
+          }
+        }
+      },
+      "tree": {
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 1,
+              "meta": {
+                "units": "m",
+                "zones": [
+                  {
+                    "upper": 5,
+                    "state": "alert"
+                  },
+                  {
+                    "upper": 2,
+                    "state": "emergency",
+                    "message": "Aground"
+                  },
+                  {
+                    "upper": 4,
+                    "state": "warn"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "1x1",
+        "title": "Depth below transducer",
+        "short": "DBT",
+        "text": "1",
+        "unit": "m",
+        "state": "emergency",
+        "message": "Aground",
+        "opens": "environment.depth.belowTransducer"
+      }
+    },
+    {
+      "name": "is normal outside every zone, in a normal one and in a nominal one",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "number",
+        "paths": {
+          "value": {
+            "path": "environment.depth.belowTransducer"
+          }
+        }
+      },
+      "tree": {
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 20,
+              "meta": {
+                "units": "m",
+                "zones": [
+                  {
+                    "upper": 3,
+                    "state": "alarm",
+                    "message": "Shallow"
+                  },
+                  {
+                    "lower": 3,
+                    "upper": 6,
+                    "state": "warn"
+                  },
+                  {
+                    "lower": 10,
+                    "upper": 30,
+                    "state": "nominal"
+                  },
+                  {
+                    "lower": 10,
+                    "state": "normal"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "1x1",
+        "title": "Depth below transducer",
+        "short": "DBT",
+        "text": "20",
+        "unit": "m",
+        "opens": "environment.depth.belowTransducer"
+      }
+    },
+    {
+      "name": "takes a state it doesn’t know for an alert",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "number",
+        "paths": {
+          "value": {
+            "path": "environment.depth.belowTransducer"
+          }
+        }
+      },
+      "tree": {
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 2,
+              "meta": {
+                "units": "m",
+                "zones": [
+                  {
+                    "upper": 5,
+                    "state": "odd"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "1x1",
+        "title": "Depth below transducer",
+        "short": "DBT",
+        "text": "2",
+        "unit": "m",
+        "state": "alert",
+        "opens": "environment.depth.belowTransducer"
+      }
+    },
+    {
+      "name": "takes an end stored as null for an open one",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "number",
+        "paths": {
+          "value": {
+            "path": "environment.depth.belowTransducer"
+          }
+        }
+      },
+      "tree": {
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 2,
+              "meta": {
+                "units": "m",
+                "zones": [
+                  {
+                    "lower": null,
+                    "upper": 5,
+                    "state": "warn"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "1x1",
+        "title": "Depth below transducer",
+        "short": "DBT",
+        "text": "2",
+        "unit": "m",
+        "state": "warn",
+        "opens": "environment.depth.belowTransducer"
+      }
+    },
+    {
+      "name": "ignores zones when someone asked it to",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "number",
+        "paths": {
+          "value": {
+            "path": "environment.depth.belowTransducer",
+            "ignoreZones": true
+          }
+        }
+      },
+      "tree": {
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 2,
+              "meta": {
+                "units": "m",
+                "zones": [
+                  {
+                    "upper": 3,
+                    "state": "alarm",
+                    "message": "Shallow"
+                  },
+                  {
+                    "lower": 3,
+                    "upper": 6,
+                    "state": "warn"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "1x1",
+        "title": "Depth below transducer",
+        "short": "DBT",
+        "text": "2",
+        "unit": "m",
+        "opens": "environment.depth.belowTransducer"
+      }
+    },
+    {
+      "name": "asks for a value when none is chosen",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "number"
+      },
+      "tree": {},
+      "expected": {
+        "size": "1x1",
+        "title": "Number",
+        "note": "Choose a value"
+      }
+    },
+    {
+      "name": "is at its kind’s own size without one",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "gauge",
+        "paths": {
+          "value": {
+            "path": "navigation.speedOverGround"
+          }
+        }
+      },
+      "tree": {
+        "navigation": {
+          "speedOverGround": {
+            "value": 3.2,
+            "meta": {
+              "units": "m/s",
+              "displayUnits": {
+                "targetUnit": "kn",
+                "formula": "value * 1.943844",
+                "symbol": "kn",
+                "displayFormat": "0.0"
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "2x2",
+        "title": "Speed over ground",
+        "short": "SOG",
+        "text": "6.2",
+        "unit": "kn",
+        "opens": "navigation.speedOverGround"
+      }
+    },
+    {
+      "name": "is at its kind’s own size when it doesn’t come in the one saved",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "bar",
+        "size": "2x2",
+        "paths": {
+          "value": {
+            "path": "tanks.fuel.0.currentLevel"
+          }
+        }
+      },
+      "tree": {
+        "tanks": {
+          "fuel": {
+            "0": {
+              "currentLevel": {
+                "value": 0.62,
+                "meta": {
+                  "units": "ratio",
+                  "displayUnits": {
+                    "targetUnit": "percent",
+                    "formula": "value * 100",
+                    "symbol": "%",
+                    "displayFormat": "0"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "2x1",
+        "title": "Fuel 0 current level",
+        "text": "62%",
+        "opens": "tanks.fuel.0.currentLevel"
+      }
+    },
+    {
+      "name": "shows a battery’s charge, by the battery’s place",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "battery",
+        "root": "electrical.batteries.house"
+      },
+      "tree": {
+        "electrical": {
+          "batteries": {
+            "house": {
+              "voltage": {
+                "value": 12.8,
+                "meta": {
+                  "units": "V"
+                }
+              },
+              "capacity": {
+                "stateOfCharge": {
+                  "value": 0.82,
+                  "meta": {
+                    "units": "ratio",
+                    "displayUnits": {
+                      "targetUnit": "percent",
+                      "formula": "value * 100",
+                      "symbol": "%",
+                      "displayFormat": "0"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "2x1",
+        "title": "House battery",
+        "short": "House",
+        "text": "82%",
+        "opens": "electrical.batteries.house.capacity.stateOfCharge"
+      }
+    },
+    {
+      "name": "shows a battery’s voltage when it reports no charge, by the name it reports",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "battery",
+        "root": "electrical.batteries.1",
+        "size": "1x1"
+      },
+      "tree": {
+        "electrical": {
+          "batteries": {
+            "1": {
+              "name": {
+                "value": " Starter "
+              },
+              "voltage": {
+                "value": 12.6,
+                "meta": {
+                  "units": "V"
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "1x1",
+        "title": "Starter",
+        "text": "12.6",
+        "unit": "V",
+        "opens": "electrical.batteries.1.voltage"
+      }
+    },
+    {
+      "name": "numbers a tank only beside others of its kind",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "tank",
+        "root": "tanks.freshWater.1"
+      },
+      "tree": {
+        "tanks": {
+          "freshWater": {
+            "0": {
+              "currentLevel": {
+                "value": 0.9,
+                "meta": {
+                  "units": "ratio",
+                  "displayUnits": {
+                    "targetUnit": "percent",
+                    "formula": "value * 100",
+                    "symbol": "%",
+                    "displayFormat": "0"
+                  }
+                }
+              }
+            },
+            "1": {
+              "currentLevel": {
+                "value": 0.12,
+                "meta": {
+                  "units": "ratio",
+                  "displayUnits": {
+                    "targetUnit": "percent",
+                    "formula": "value * 100",
+                    "symbol": "%",
+                    "displayFormat": "0"
+                  },
+                  "zones": [
+                    {
+                      "upper": 0.2,
+                      "state": "warn",
+                      "message": "Low water"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "1x2",
+        "title": "Fresh water tank 2",
+        "short": "Fresh water 2",
+        "text": "12%",
+        "state": "warn",
+        "message": "Low water",
+        "opens": "tanks.freshWater.1.currentLevel"
+      }
+    },
+    {
+      "name": "has no number for the only tank of its kind",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "tank",
+        "root": "tanks.fuel.0"
+      },
+      "tree": {
+        "tanks": {
+          "fuel": {
+            "0": {
+              "capacity": {
+                "value": 0.2,
+                "meta": {
+                  "units": "m3"
+                }
+              }
+            }
+          },
+          "freshWater": {
+            "1": {
+              "currentLevel": {
+                "value": 0.12,
+                "meta": {
+                  "units": "ratio",
+                  "displayUnits": {
+                    "targetUnit": "percent",
+                    "formula": "value * 100",
+                    "symbol": "%",
+                    "displayFormat": "0"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "1x2",
+        "title": "Fuel tank",
+        "short": "Fuel",
+        "word": "Capacity",
+        "text": "0.2",
+        "unit": "m3",
+        "opens": "tanks.fuel.0.capacity"
+      }
+    },
+    {
+      "name": "shows an engine’s revolutions while nothing is wrong",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "engine",
+        "root": "propulsion.port"
+      },
+      "tree": {
+        "propulsion": {
+          "port": {
+            "revolutions": {
+              "value": 40,
+              "meta": {
+                "units": "Hz",
+                "displayUnits": {
+                  "targetUnit": "rpm",
+                  "formula": "value * 60",
+                  "symbol": "rpm",
+                  "displayFormat": "0"
+                }
+              }
+            },
+            "coolantTemperature": {
+              "value": 355.15,
+              "meta": {
+                "units": "K",
+                "displayUnits": {
+                  "targetUnit": "C",
+                  "formula": "value - 273.15",
+                  "symbol": "°C",
+                  "displayFormat": "0"
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "2x2",
+        "title": "Port engine",
+        "short": "Port",
+        "text": "2400",
+        "unit": "rpm",
+        "opens": "propulsion.port.revolutions"
+      }
+    },
+    {
+      "name": "shows the reading in an alarm zone in place of the main one",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "engine",
+        "root": "propulsion.port"
+      },
+      "tree": {
+        "propulsion": {
+          "port": {
+            "revolutions": {
+              "value": 40,
+              "meta": {
+                "units": "Hz",
+                "displayUnits": {
+                  "targetUnit": "rpm",
+                  "formula": "value * 60",
+                  "symbol": "rpm",
+                  "displayFormat": "0"
+                }
+              }
+            },
+            "coolantTemperature": {
+              "value": 380,
+              "meta": {
+                "units": "K",
+                "displayUnits": {
+                  "targetUnit": "C",
+                  "formula": "value - 273.15",
+                  "symbol": "°C",
+                  "displayFormat": "0"
+                },
+                "zones": [
+                  {
+                    "lower": 373.15,
+                    "state": "alarm",
+                    "message": "Too hot"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "2x2",
+        "title": "Port engine",
+        "short": "Port",
+        "word": "Coolant",
+        "text": "107",
+        "unit": "°C",
+        "state": "alarm",
+        "message": "Too hot",
+        "opens": "propulsion.port.coolantTemperature"
+      }
+    },
+    {
+      "name": "shows the reading in the worst zone",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "engine",
+        "root": "propulsion.port"
+      },
+      "tree": {
+        "propulsion": {
+          "port": {
+            "revolutions": {
+              "value": 40,
+              "meta": {
+                "units": "Hz",
+                "displayUnits": {
+                  "targetUnit": "rpm",
+                  "formula": "value * 60",
+                  "symbol": "rpm",
+                  "displayFormat": "0"
+                }
+              }
+            },
+            "coolantTemperature": {
+              "value": 380,
+              "meta": {
+                "units": "K",
+                "displayUnits": {
+                  "targetUnit": "C",
+                  "formula": "value - 273.15",
+                  "symbol": "°C",
+                  "displayFormat": "0"
+                },
+                "zones": [
+                  {
+                    "lower": 373.15,
+                    "state": "alarm"
+                  }
+                ]
+              }
+            },
+            "oilPressure": {
+              "value": 1000,
+              "meta": {
+                "units": "Pa",
+                "zones": [
+                  {
+                    "upper": 2000,
+                    "state": "emergency"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "2x2",
+        "title": "Port engine",
+        "short": "Port",
+        "word": "Oil",
+        "text": "1000",
+        "unit": "Pa",
+        "state": "emergency",
+        "opens": "propulsion.port.oilPressure"
+      }
+    },
+    {
+      "name": "uses the path someone chose for one of a device’s values",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "battery",
+        "root": "electrical.batteries.house",
+        "paths": {
+          "charge": {
+            "path": "electrical.batteries.bank.capacity.stateOfCharge"
+          }
+        }
+      },
+      "tree": {
+        "electrical": {
+          "batteries": {
+            "bank": {
+              "capacity": {
+                "stateOfCharge": {
+                  "value": 0.5,
+                  "meta": {
+                    "units": "ratio",
+                    "displayUnits": {
+                      "targetUnit": "percent",
+                      "formula": "value * 100",
+                      "symbol": "%",
+                      "displayFormat": "0"
+                    }
+                  }
+                }
+              }
+            },
+            "house": {
+              "voltage": {
+                "value": 12.8,
+                "meta": {
+                  "units": "V"
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "2x1",
+        "title": "House battery",
+        "short": "House",
+        "text": "50%",
+        "opens": "electrical.batteries.bank.capacity.stateOfCharge"
+      }
+    },
+    {
+      "name": "shows what a solar charger’s panels make",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "solar-charger",
+        "root": "electrical.solar.1"
+      },
+      "tree": {
+        "electrical": {
+          "solar": {
+            "1": {
+              "voltage": {
+                "value": 13.6,
+                "meta": {
+                  "units": "V"
+                }
+              },
+              "panelPower": {
+                "value": 186,
+                "meta": {
+                  "units": "W"
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "2x1",
+        "title": "Solar",
+        "text": "186",
+        "unit": "W",
+        "opens": "electrical.solar.1.panelPower"
+      }
+    },
+    {
+      "name": "shows a charger’s voltage",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "charger",
+        "root": "electrical.chargers.shore"
+      },
+      "tree": {
+        "electrical": {
+          "chargers": {
+            "shore": {
+              "current": {
+                "value": 22,
+                "meta": {
+                  "units": "A"
+                }
+              },
+              "voltage": {
+                "value": 14.4,
+                "meta": {
+                  "units": "V"
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "2x1",
+        "title": "Shore charger",
+        "short": "Shore",
+        "text": "14.4",
+        "unit": "V",
+        "opens": "electrical.chargers.shore.voltage"
+      }
+    },
+    {
+      "name": "shows an alternator’s current when it reports no voltage",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "alternator",
+        "root": "electrical.alternators.port"
+      },
+      "tree": {
+        "electrical": {
+          "alternators": {
+            "port": {
+              "current": {
+                "value": 38,
+                "meta": {
+                  "units": "A"
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "2x1",
+        "title": "Port alternator",
+        "short": "Port",
+        "text": "38",
+        "unit": "A",
+        "opens": "electrical.alternators.port.current"
+      }
+    },
+    {
+      "name": "says when the boat reports nothing about a device",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "battery",
+        "root": "electrical.batteries.house"
+      },
+      "tree": {},
+      "expected": {
+        "size": "2x1",
+        "title": "House battery",
+        "note": "Not reported right now"
+      }
+    },
+    {
+      "name": "asks for a device when none is chosen",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "tank",
+        "size": "2x1"
+      },
+      "tree": {},
+      "expected": {
+        "size": "2x1",
+        "title": "Tank",
+        "note": "Choose a tank"
+      }
+    },
+    {
+      "name": "names a kind it doesn’t have",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "rose",
+        "options": {
+          "label": "Wind"
+        }
+      },
+      "tree": {},
+      "expected": {
+        "size": "1x1",
+        "title": "Wind",
+        "note": "“rose” isn’t available here."
+      }
     }
   ]
 }
