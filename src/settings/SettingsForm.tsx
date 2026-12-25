@@ -131,7 +131,7 @@ export default function SettingsForm({
           onCancel={isChanged && !saveLabel ? () => setData(basis) : undefined}
         />
       )}
-      <LeaveGuard when={isChanged && !isSaving} />
+      <LeaveGuard when={isChanged} isSaving={isSaving} />
     </div>
   )
 }

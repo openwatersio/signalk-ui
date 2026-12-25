@@ -292,6 +292,18 @@ class Connection {
     }
   }
 
+  /**
+   * Connects again, for someone who signed in again without leaving the page. The server goes on treating a connection
+   * as whoever opened it. Pages keep what they show, since the server was never away.
+   */
+  reopen() {
+    const { socket } = this
+    if (!socket) return
+    clearTimeout(this.retry)
+    this.open()
+    socket.close()
+  }
+
   private open() {
     const url = new URL(
       `${STREAM}?subscribe=none&serverevents=all&sendMeta=all&displayUnitsOverride=true`,

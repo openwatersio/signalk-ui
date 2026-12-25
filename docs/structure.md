@@ -1,6 +1,6 @@
 # Where things live
 
-This is how the UI is organized. Developer tools, the search for the whole app and a list of every alert are not built yet. The [roadmap](plans/roadmap.md) has what remains.
+This is how the UI is organized. Developer tools, the search for the whole app and a list of every alert are not built yet. The [roadmap](ROADMAP.md) has what remains.
 
 ## Goal
 
@@ -9,7 +9,7 @@ Two needs come first:
 1. **It's a pleasure to look at.**
 2. **I can find what I'm looking for.**
 
-This document covers the second: what the sections are, what they're called, and where each thing goes. The first is in [how it looks](look.md).
+This document covers the second: what the sections are, what they're called, and where each thing goes. The first is in [how it looks](design/look.md).
 
 ## Outline
 
@@ -93,6 +93,8 @@ The goal is one place for everything on the boat that needs the crew's attention
 | Security on, public viewing allowed | Home, without signing in. The current user link says "Sign in" |
 | Security on, no public viewing | The sign-in page first |
 | Security off | No sign-in page. Settings says that anyone can change anything, on the row that leads to Security |
+
+A sign-in can end while someone is changing settings. The sign-in page then covers the page they were on, and what they entered is still there once they sign in again.
 
 When a person or device requests access, an admin answers it in Notifications.
 

@@ -35,7 +35,12 @@ Names, descriptions and categories for well-known add-ons come from [src/addons/
 
 ## Docs
 
-[docs/README.md](docs/README.md) lists them, and says what goes where: the core docs come first, and features, specs, plans and research each have a folder.
+[docs/README.md](docs/README.md) lists them. The core docs come first, and the rest have a folder for each kind:
+
+- [features](docs/features) says how something built works, and is true of the UI today.
+- [specs](docs/specs) says what something should do, and how much of it is built.
+- [native](docs/native) has the plan for the iOS and Android apps, and how the design becomes native.
+- [research](docs/research) is what we found out before deciding. It is a snapshot from its date, and isn't kept up to date.
 
 Many people have built Signal K and its apps, and they read these docs. Say what a better experience looks like and why. Where a shortcoming matters, state it as a fact with its evidence, and leave out judgments of the work or the people behind it.
 
@@ -81,7 +86,17 @@ CI runs `npm run check`, `npm test`, `npm run build` and `npm pack --dry-run` in
 
 ## Previews
 
-Every push to `main`, and every pull request from a branch of this repository, is published to [pkg.pr.new](https://pkg.pr.new) so it can be installed on a Signal K server before it's released. The install command is in a comment on the pull request and in the Preview workflow's log. Pull requests from forks get no preview.
+Every push to `main`, and every pull request from a branch of this repository, is published to [pkg.pr.new](https://pkg.pr.new) so it can be installed on a Signal K server before it's released. Pull requests from forks get no preview.
+
+To install the latest from `main`, run this in your Signal K configuration folder (usually `~/.signalk`) and restart the server:
+
+```sh
+npm install https://pkg.pr.new/signalk-ui@main
+```
+
+To try a pull request, put its number in place of `main`, such as `signalk-ui@123`. A comment on the pull request has the command for its latest commit.
+
+To go back to the released version, run `npm install signalk-ui@latest` in the same folder and restart.
 
 ## Pull requests
 

@@ -14,6 +14,11 @@ export const stubPhotos = (context: BrowserContext) =>
 
 /** `test` on the worker's own server, with the background photos answered for in every page it opens. */
 export const test = base.extend<{ photos: void }>({
+  // A request that is still being answered as the test ends would otherwise fail it.
+  page: async ({ page }, runTest) => {
+    await runTest(page)
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+  },
   photos: [
     async ({ context }, use) => {
       await stubPhotos(context)
