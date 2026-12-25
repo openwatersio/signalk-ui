@@ -16,6 +16,10 @@ const sample = (name: string, value: number, units: string, more: Sample['meta']
   meta: { units, ...more }
 })
 
+const NUMBER: Field[] = [{ id: 'value', show: 'number', required: true }]
+
+const GAUGE: Field[] = [{ id: 'value', show: 'gauge', required: true }]
+
 const BATTERY: Field[] = [
   { id: 'charge', show: 'level', path: 'capacity.stateOfCharge', title: 'Charge', kind: 'ratio', main: true },
   { id: 'voltage', show: 'number', path: 'voltage' },
@@ -69,8 +73,8 @@ export const TYPES: WidgetType[] = [
     category: 'Basics',
     sizes: ['1x1', '2x1'],
     defaultSize: '1x1',
-    slots: { value: { title: 'Value', kind: 'number', required: true } },
-    body: { is: 'value', value: 'value' },
+    fields: NUMBER,
+    slots: slotsOf(NUMBER),
     options,
     preview: { value: { name: 'Depth', value: 12.4, meta: { units: 'm' } } }
   },
@@ -112,8 +116,8 @@ export const TYPES: WidgetType[] = [
     category: 'Basics',
     sizes: ['2x2', '1x1'],
     defaultSize: '2x2',
-    slots: { value: { title: 'Value', kind: 'number', required: true, scaled: true, dial: true } },
-    body: { is: 'gauge', value: 'value' },
+    fields: GAUGE,
+    slots: slotsOf(GAUGE),
     options,
     preview: {
       value: {

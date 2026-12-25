@@ -14,8 +14,8 @@ export interface Field {
    * main field, and any other is text.
    */
   show: 'number' | 'level' | 'gauge'
-  /** Where its value is, below the widget's device. */
-  path: string
+  /** Where its value is, below the widget's device. Left out, the person picks it. */
+  path?: string
   /** What to call it, where a name made from its path won't do. */
   title?: string
   /**
@@ -24,6 +24,10 @@ export interface Field {
    */
   label?: string
   kind?: Kind
+  /** Paths offered first, where `*` stands for one part of a path. */
+  suggest?: string | string[]
+  /** Without it the widget shows as not set up. */
+  required?: boolean
   /** The one thing to see at a glance. Without one it is the first. */
   main?: boolean
 }
@@ -35,12 +39,14 @@ export interface Field {
 export const slotsOf = (fields: readonly Field[]): Record<string, SlotDef> =>
   Object.fromEntries(
     [...fields.filter(({ main }) => main), ...fields.filter(({ main }) => !main)].map(
-      ({ id, show, path, title, kind = 'number' }) => [
+      ({ id, show, path, title, kind = 'number', suggest, required }) => [
         id,
         {
-          title: title ?? pathName(path),
+          title: title ?? pathName(path ?? id),
           kind,
-          under: path,
+          ...(path && { under: path }),
+          ...(suggest && { suggest }),
+          ...(required && { required }),
           ...(show !== 'number' && { scaled: true }),
           ...(show === 'gauge' && { dial: true })
         }

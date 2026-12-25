@@ -57,6 +57,13 @@ describe('layOut', () => {
     expect(slotsIn(layOut(unmarked, '1x1', all))).toEqual(['voltage', 'charge'])
   })
 
+  it('draws a lone dial at every size, and a lone number', () => {
+    for (const size of typeOf('gauge')!.sizes)
+      expect(layOut(typeOf('gauge')!.fields!, size, all)?.children).toEqual([{ is: 'gauge', value: 'value', grow: 1 }])
+    for (const size of typeOf('number')!.sizes)
+      expect(layOut(typeOf('number')!.fields!, size, all)?.children).toEqual([{ is: 'value', value: 'value', grow: 1 }])
+  })
+
   it('draws a level’s bar where there is room beside the numbers', () => {
     expect(hasBar(layOut(FIELDS, '2x1', all))).toBe(true)
     expect(hasBar(layOut(FIELDS, '2x2', all))).toBe(true)
@@ -118,6 +125,19 @@ describe('slotsOf', () => {
 
   it('puts the main field first, so a tap opens what the widget leads with', () => {
     expect(Object.keys(slotsOf(FIELDS)).slice(0, 3)).toEqual(['charge', 'voltage', 'current'])
+  })
+
+  it('leaves the path of a field without one to the person', () => {
+    expect(typeOf('number')!.slots).toEqual({ value: { title: 'Value', kind: 'number', required: true } })
+    expect(typeOf('gauge')!.slots).toEqual({
+      value: { title: 'Value', kind: 'number', required: true, scaled: true, dial: true }
+    })
+    expect(slotsOf([{ id: 'level', show: 'level', suggest: 'tanks.*.*.currentLevel' }]).level).toEqual({
+      title: 'Level',
+      kind: 'number',
+      suggest: 'tanks.*.*.currentLevel',
+      scaled: true
+    })
   })
 
   it('keeps the names and paths that saved widgets use', () => {
