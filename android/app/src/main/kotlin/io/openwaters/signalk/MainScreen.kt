@@ -150,7 +150,8 @@ private fun Destination(
         Screen.Home -> HomePage(servers, session, pictures, onServer, onServers = { navigator.go(Place.ACCOUNT); navigator.open(Screen.Servers) }) {
             navigator.open(Screen.App(it.id))
         }
-        is Screen.App -> AppPage(session, screen.id, back)
+        is Screen.App -> AppPage(session, back) { home -> home.installed.find { it.id == screen.id } }
+        Screen.Settings -> AppPage(session, back) { it.settings }
         is Screen.Data -> WhileClosed(session, title = { Text("Data") }) {
             DataPage(session, screen.path, onBack = back.takeIf { screen.path.isNotEmpty() }, openData)
         }

@@ -12,6 +12,20 @@ public struct WebApp: Sendable, Equatable, Identifiable, Hashable {
 
     /// The web UI and the stock admin UI are apps to the server, but opening either from here leads nowhere new.
     private static let hidden: Set = ["signalk-ui", "@signalk/server-admin-ui"]
+    /// Where the web UI answers while it is on.
+    public static let webUI = "/ui/"
+
+    /// The web's Settings, which stand in until the app has its own. Without the web UI, they are in the stock one.
+    public static func settings(hasWebUI: Bool) -> WebApp {
+        WebApp(id: "settings", name: "Settings", icon: nil, open: hasWebUI ? webUI + "#/settings" : "/admin/")
+    }
+
+    private init(id: String, name: String, icon: String?, open: String) {
+        self.id = id
+        self.name = name
+        self.icon = icon
+        self.open = open
+    }
 
     /// Every app in the server's list, by name.
     public static func all(_ webapps: JSON) -> [WebApp] {

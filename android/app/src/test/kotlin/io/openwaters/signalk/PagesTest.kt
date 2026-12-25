@@ -41,6 +41,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.core.app.ApplicationProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.openwaters.signalk.alerts.Alerts
 import io.openwaters.signalk.core.Look
 import io.openwaters.signalk.core.Side
@@ -62,6 +66,7 @@ import kotlin.math.absoluteValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -189,7 +194,7 @@ class PagesTest {
 
     @Test @Config(qualifiers = TABLET)
     fun aFormStaysNarrowOnATablet() {
-        show { AddServerPage(remember { boats(0) }, onBack = {}, nearby = { flowOf(emptyList()) }, onAdded = { _, _, _ -> }) }
+        show { AddServerPage(remember { boats(0) }, onBack = {}, nearby = { flowOf(Nearby()) }, onAdded = { _, _, _ -> }) }
         compose.onNodeWithText("Enter an address").performClick()
         assertForm("Connect", title = "Enter an address")
     }
@@ -201,7 +206,7 @@ class PagesTest {
 
     @Test fun boatsGoByTheirNamesUnlessTwoShareOne() {
         fun boat(name: String, host: String) = NearbyBoat(name, null, listOf("http://$host:3000"))
-        show { AddServerPage(remember { boats(0) }, onBack = {}, nearby = { flowOf(listOf(boat("Wren", "wren.local"), boat("Aurora", "a.local"), boat("Aurora", "b.local"))) }) { _, _, _ -> } }
+        show { AddServerPage(remember { boats(0) }, onBack = {}, nearby = { flowOf(Nearby(listOf(boat("Wren", "wren.local"), boat("Aurora", "a.local"), boat("Aurora", "b.local")))) }) { _, _, _ -> } }
         text("Wren").assertIsDisplayed()
         text("wren.local:3000").assertDoesNotExist()
         text("a.local:3000").assertIsDisplayed()
@@ -211,7 +216,7 @@ class PagesTest {
     @Test fun onlyTheBoatBeingConnectedToSpinsWhileItsAddressesChange() {
         fun boat(self: String, vararg hosts: String) = NearbyBoat("Aurora", self, hosts.map { "http://$it:3000" })
         // Nothing answers there, and it takes a while to find out.
-        val found = MutableStateFlow(listOf(boat("a", "192.0.2.1"), boat("b", "192.0.2.2")))
+        val found = MutableStateFlow(Nearby(listOf(boat("a", "192.0.2.1"), boat("b", "192.0.2.2"))))
         show { AddServerPage(remember { boats(0) }, onBack = {}, nearby = { found }) { _, _, _ -> } }
         val spinners = compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate), useUnmergedTree = true)
         spinners.assertCountEquals(0)
@@ -219,13 +224,58 @@ class PagesTest {
         text("192.0.2.1:3000").performClick()
         compose.mainClock.advanceTimeByFrame()
         spinners.assertCountEquals(1)
-        found.value = listOf(boat("a", "192.0.2.1", "192.0.2.3"), boat("b", "192.0.2.2"))
+        found.value = Nearby(listOf(boat("a", "192.0.2.1", "192.0.2.3"), boat("b", "192.0.2.2")))
         compose.mainClock.advanceTimeBy(100)
         spinners.assertCountEquals(1)
     }
 
+    @Test fun aBoatBeingLookedUpGetsLongerBeforeNoneAreFound() {
+        val found = MutableStateFlow(Nearby(isLookingUp = true))
+        compose.mainClock.autoAdvance = false
+        show { AddServerPage(remember { boats(0) }, onBack = {}, nearby = { found }) { _, _, _ -> } }
+        compose.mainClock.advanceTimeBy(15_000)
+        text("Looking for boats…").assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(6_000)
+        text("Try again").assertIsDisplayed()
+        found.value = Nearby(listOf(NearbyBoat("Aurora", null, listOf("http://a.local:3000"))))
+        compose.mainClock.advanceTimeBy(100)
+        text("Aurora").assertIsDisplayed()
+    }
+
+    @Test fun noneAreFoundSoonWhenNoBoatIsBeingLookedUp() {
+        val found = MutableStateFlow(Nearby(isLookingUp = true))
+        compose.mainClock.autoAdvance = false
+        show { AddServerPage(remember { boats(0) }, onBack = {}, nearby = { found }) { _, _, _ -> } }
+        compose.mainClock.advanceTimeBy(7_000)
+        text("No boats found").assertDoesNotExist()
+        found.value = Nearby()
+        compose.mainClock.advanceTimeBy(100)
+        text("No boats found").assertIsDisplayed()
+    }
+
+    @Test fun comingBackLooksAgainFromTheStart() {
+        var searches = 0
+        val phone = object : LifecycleOwner { override val lifecycle = LifecycleRegistry(this) }
+        phone.lifecycle.currentState = Lifecycle.State.RESUMED
+        val aurora = NearbyBoat("Aurora", null, listOf("http://a.local:3000"))
+        compose.mainClock.autoAdvance = false
+        show {
+            CompositionLocalProvider(LocalLifecycleOwner provides phone) {
+                AddServerPage(remember { boats(0) }, onBack = {}, nearby = { if (++searches == 1) flowOf(Nearby(listOf(aurora))) else emptyFlow() }) { _, _, _ -> }
+            }
+        }
+        compose.mainClock.advanceTimeBy(10_000)
+        text("Aurora").assertIsDisplayed()
+        for (state in listOf(Lifecycle.State.CREATED, Lifecycle.State.RESUMED)) compose.runOnUiThread { phone.lifecycle.currentState = state }
+        compose.mainClock.advanceTimeBy(1_000)
+        text("Aurora").assertDoesNotExist()
+        text("Looking for boats…").assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(6_000)
+        text("No boats found").assertIsDisplayed()
+    }
+
     @Test fun goingBackGivesUpOnTheAddress(): Unit = ServerSocket(0).use { silent ->
-        show { AddServerPage(remember { boats(0) }, onBack = {}, nearby = { flowOf(emptyList()) }) { _, _, _ -> } }
+        show { AddServerPage(remember { boats(0) }, onBack = {}, nearby = { flowOf(Nearby()) }) { _, _, _ -> } }
         text("Enter an address").performClick()
         compose.onNode(hasSetTextAction()).performTextInput("127.0.0.1:${silent.localPort}")
         text("Connect").performClick()
@@ -246,7 +296,7 @@ class PagesTest {
         val servers = boats(1)
         val own = servers.open.value
         var added: List<Any?>? = null
-        show { AddServerPage(servers, onBack = {}, nearby = { flowOf(emptyList()) }) { boat, last, asks -> added = listOf(boat, last, asks) } }
+        show { AddServerPage(servers, onBack = {}, nearby = { flowOf(Nearby()) }) { boat, last, asks -> added = listOf(boat, last, asks) } }
         text("Try the demo").performClick()
         val demo = servers.all.value.single { it.saved.value.isDemo }
         assertEquals(demo, servers.open.value)

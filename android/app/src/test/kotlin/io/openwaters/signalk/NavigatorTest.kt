@@ -49,6 +49,15 @@ class NavigatorTest {
         assertEquals(Screen.Home, inData.current)
     }
 
+    @Test fun signingOutLeavesSettings() {
+        inData.go(Place.ACCOUNT)
+        inData.open(Screen.Settings)
+        val restored = Navigator.Saver.restore(with(Navigator.Saver) { SaverScope { true }.save(inData) }!!)!!
+        assertEquals(Screen.Settings, restored.current)
+        restored.closeApps()
+        assertEquals(Screen.Account, restored.current)
+    }
+
     @Test fun anotherBoatStartsOver() {
         val kept = with(Navigator.Saver) { SaverScope { true }.save(inData.apply { show("aurora") }) }
         val restored = Navigator.Saver.restore(kept!!)!!
