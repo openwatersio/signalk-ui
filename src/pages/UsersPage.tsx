@@ -10,7 +10,7 @@ import { Loaded, Loading, Message } from '@/components/Message'
 import { Lead } from '@/components/Lead'
 import { Page } from '@/components/Page'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
-import { queries, useAddUser, useDeleteUser, useLogin, useUpdateUser } from '@/server/queries'
+import { queries, useAddUser, useDeleteUser, useIsTurningOff, useLogin, useUpdateUser } from '@/server/queries'
 import type { Permission } from '@/server/types'
 import { SAVED } from '@/settings/saved'
 import { explainErrors, newUserSchema, permissionTitle, userSchema, whyKeep } from '@/settings/security'
@@ -21,9 +21,15 @@ const PASSWORD = { 'ui:widget': 'password', 'ui:options': { autocomplete: 'new-p
 const userPath = (id: string) => `/settings/users/${encodeURIComponent(id)}`
 const failed = (what: string) => (problem: Error) => toast.error(`Couldn’t ${what}`, { description: problem.message })
 
+/** Until the restart, the server has no users to show or change. */
+export const TurningOff = () => <Message title="Security turns off when Signal K restarts" />
+
 /** Users only exist with security on. Without it, these pages say so and lead to turning it on. */
 export function SecurityOn({ children }: { children: ReactNode }) {
   const { data: login } = useLogin()
+  const isTurningOff = useIsTurningOff()
+  if (isTurningOff === undefined) return <Loading />
+  if (isTurningOff) return <TurningOff />
   if (login?.authenticationRequired) return children
   return (
     <Message

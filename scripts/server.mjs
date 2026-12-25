@@ -69,6 +69,8 @@ function start() {
     stdio: 'inherit',
     env: { ...process.env, PORT: port, EXTERNALPORT: port }
   })
+  // For restarting it by hand, which security being off takes: `kill $(cat .signalk/server.pid)`.
+  fs.writeFileSync(path.join(home, 'server.pid'), String(child.pid))
   child.on('exit', (code) => {
     if (stopping) process.exit(0)
     if (code && Date.now() - started < 3000) {

@@ -9,6 +9,8 @@ export interface LoginStatus {
   username?: string
   userLevel?: 'readonly' | 'readwrite' | 'admin' | string
   noUsers?: boolean
+  /** Security was turned on since Signal K started, and starts when it next does. */
+  securityWasEnabled?: boolean
   oidcEnabled?: boolean
   oidcLoginUrl?: string
   oidcProviderName?: string

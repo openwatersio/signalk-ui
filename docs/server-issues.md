@@ -334,6 +334,24 @@ These would help other clients the most:
 - **What would need to change:** an HTTP answer, such as `/skServer/loginStatus`, would give the time the server started.
 - **Status:** not reported upstream.
 
+## Saving a security setting after turning security off stops the server
+
+- **Where:** `src/serverroutes.ts`, `POST /skServer/disableSecurity` and `PUT /skServer/security/config`, and `setConfig` in `src/tokensecurity.ts`.
+- **What happens:** turning security off moves `security.json` aside, and the running server keeps the old users until it restarts. Until then, saving a security setting reads the missing file and replaces the users in memory with nothing. Signal K then answers every request from someone signed in with an error, refuses to sign anyone in and won't restart itself. Someone has to restart it by hand.
+- **Evidence:** reproduced on 2.38.2. After `disableSecurity` and then `PUT /skServer/security/config`, `loginStatus` answered 500, signing in 502 and `/skServer/restart` 401.
+- **In this UI:** once security is turned off, the Security, Users and Devices pages say that Signal K has to restart, and offer nothing to save. A page that was already open looks at the users before it saves.
+- **What would need to change:** `disableSecurity` could restart the server itself, or changes to security could be refused until it restarts. A flag in `loginStatus` would tell a client that security is about to go off. Today it can only tell from an empty list of users beside a backup.
+- **Status:** not reported upstream.
+
+## An admin's password can be guessed without limit with security off
+
+- **Where:** `src/serverroutes.ts`, `POST /skServer/enableSecurity` with `restore`. Signing in is limited to a number of tries, and this isn't.
+- **What happens:** with security off, anyone on the network can try passwords for an earlier admin as fast as the server answers. The same password works once security is back on.
+- **Evidence:** reproduced on 2.38.2. 150 wrong passwords in a row each answered 401.
+- **In this UI:** nothing.
+- **What would need to change:** the limit that signing in has.
+- **Status:** not reported upstream.
+
 ## The server won't restart itself with security off
 
 - **Where:** `src/dummysecurity.ts`, `allowRestart`, which always returns false.

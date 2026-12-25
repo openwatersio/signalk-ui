@@ -92,7 +92,7 @@ The goal is one place for everything on the boat that needs the crew's attention
 | --- | --- |
 | Security on, public viewing allowed | Home, without signing in. The current user link says "Sign in" |
 | Security on, no public viewing | The sign-in page first |
-| Security off | No sign-in page. Settings says that anyone can change anything, on the row that leads to Security |
+| Security off | No sign-in page. Settings says that anyone can change anything, on the row that leads to Security, where an earlier admin can turn it back on |
 
 A sign-in can end while someone is changing settings. The sign-in page then covers the page they were on, and what they entered is still there once they sign in again.
 
