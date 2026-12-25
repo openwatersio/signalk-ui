@@ -76,15 +76,7 @@ The apps read the web's own definitions and pass the same tests, as they do for 
 | Short names such as SOG, and the usual range of a value | Written, in [abbreviations.ts](../../../src/data/abbreviations.ts) and [metadata.json](../../../src/data/metadata.json). The apps don't copy them yet |
 | What the ready-made pages look for | Written, in [presets.ts](../../../src/home/presets.ts), as code |
 
-Three of the nine kinds of widget are made from fields: battery, engine and solar charger. The other six have layouts made by hand:
-
-| Kind | From fields |
-| --- | --- |
-| Number, level and gauge | Easy. Each is one field |
-| Charger and alternator | Easy. Each is two or three numbers |
-| Tank | Harder. A level that stands up, with its volume beside it. The drawings here show it as the web does |
-
-5. **What does a phone show for a widget it can't draw yet?** Its name and main number, so nothing on Home goes missing.
+On main, three of the nine kinds of widget are made from fields: battery, engine and solar charger. The number, level, gauge, tank, charger and alternator have layouts made by hand, which a phone can't draw from their definitions. [Making those six from fields](https://github.com/openwatersio/signalk-ui/pull/105) is in review.
 
 ## Stages
 
@@ -92,12 +84,11 @@ Each is a pull request that works on its own.
 
 | | What it adds | Needs from the web first | Size |
 | --- | --- | --- | --- |
-| **1** | Numbers among the apps, in four columns, with alarms. This completes a Home nobody has arranged | Short names, and the tests for a page | Medium |
-| **2** | Battery, engine and solar charger, and a level or gauge of any value | The definitions, their schema and their tests | Large |
+| **1** | Numbers among the apps, in four columns, with alarms. This completes a Home nobody has arranged. Any other widget shows its name and main number | Short names, and the tests for a page | Medium |
+| **2** | Every kind of widget, at each of its sizes | All nine made from fields, with the definitions as a file, their schema and their tests | Large |
 | **3** | Pages, with the ready-made ones | What the ready-made pages look for, as data | Medium |
-| **4** | Tank, charger and alternator | Each of them made from fields | Small |
 
-The web's part of stages 1 and 2 is small, and can start now.
+The web's part of stage 1 is small, and can start now.
 
 ## What it leaves out
 
