@@ -308,7 +308,7 @@ final class AppTests: XCTestCase {
         }
     }
 
-    /// A new install has the demo to look at, and it can be removed for good.
+    /// A new install has the demo to look at. Removing it takes it out of the list, and the way back to it stays.
     @MainActor func testDemoBoat() {
         launch()
         see(app.buttons["Try the demo"])
@@ -324,8 +324,40 @@ final class AppTests: XCTestCase {
         see(app.alerts.buttons["Remove"]).tap()
         see(app.buttons["Find my boat"])
         launch(isFresh: false)
-        see(app.buttons["Find my boat"])
-        XCTAssertFalse(app.buttons["Try the demo"].exists, "The demo came back")
+        see(app.buttons["Try the demo"]).tap()
+        see(app.staticTexts["Demo boat"].firstMatch)
+        launch(isFresh: false)
+        see(app.staticTexts["Demo boat"].firstMatch)
+    }
+
+    /// Without the demo, the saved list is the same as one from before the app had it.
+    @MainActor func testDemoBoatBesideYourOwn() {
+        launch()
+        connect(to: servers[0])
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        see(app.navigationBars["Aurora"])
+        go(to: "Account")
+        see(labeled("Aurora,")).tap()
+        see(app.buttons["More for Demo boat"]).tap()
+        see(app.buttons["Remove"]).tap()
+        see(app.alerts.buttons["Remove"]).tap()
+        XCTAssertTrue(app.buttons["More for Demo boat"].waitForNonExistence(timeout: 5))
+        launch(isFresh: false)
+        go(to: "Account")
+        see(labeled("Aurora")).tap()
+        see(app.buttons["Add a boat"]).tap()
+        see(app.buttons["Try the demo"])
+        picture("1 Adding a boat", after: 1)
+        app.buttons["Try the demo"].tap()
+        see(app.navigationBars["Demo boat"])
+        // Account still has the list open.
+        go(to: "Account")
+        see(app.buttons["More for Demo boat"])
+        see(labeled("Aurora, "))
+        picture("2 Both boats", after: 1)
+        labeled("Aurora, ").tap()
+        see(app.navigationBars["Aurora"])
     }
 
     /// A boat that goes quiet can keep a connection open without ever answering on it.

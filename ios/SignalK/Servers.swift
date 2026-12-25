@@ -36,7 +36,7 @@ final class Servers {
         sessions = saved.map(session)
         openID = defaults.string(forKey: Self.openKey).flatMap(UUID.init)
         if open == nil { openID = own.first?.id }
-        // From now on this isn't a new install, so a demo that is removed stays removed.
+        // From now on this isn't a new install, so a demo that is removed stays out of the list until someone asks for it.
         if kept == nil { save() }
         // What belongs to one this version can't read waits for a version that can.
         guard unread.isEmpty else { return }
@@ -103,10 +103,21 @@ final class Servers {
         save()
     }
 
+    /// Opens the demo, and puts it in the list when it isn't there: someone can have removed it, or have saved their list before
+    /// there was one.
+    func openDemo() {
+        if let demo = sessions.first(where: \.server.isDemo) { return open(demo, at: .home) }
+        let demo = session(.demo)
+        sessions.append(demo)
+        open(demo, at: .home)
+    }
+
     /// Adds a boat, which stays closed until someone is through the ways into it. One that is already here opens, and learns another
     /// address, unless that would undo its https.
     func add(_ arrival: Arrival, name: String, certificate: String?) throws(UsesHTTPS) -> Session {
-        if let known = sessions.first(where: { $0.server.matches(arrival) }) {
+        // The demo matches only at its own address, and is the better answer there.
+        let matching = sessions.filter { $0.server.matches(arrival) }
+        if let known = matching.first(where: \.server.isDemo) ?? matching.first {
             guard known.add(arrival, certificate: certificate) else { throw UsesHTTPS(name: known.server.name) }
             open(known, at: .home)
             return known

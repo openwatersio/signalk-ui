@@ -1,9 +1,12 @@
 package io.openwaters.signalk.server
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import java.util.UUID
 
 /** Where the device keeps its servers. */
@@ -22,6 +25,8 @@ interface ServerStore {
 class Servers(private val store: ServerStore, private val clients: Clients, private val scope: CoroutineScope) {
     private val _all: MutableStateFlow<List<Session>> = MutableStateFlow((store.load() ?: listOf(SavedServer.demo()).also(store::save)).map(::session))
     val all: StateFlow<List<Session>> = _all.asStateFlow()
+    /** Every boat but the demo. The demo coming or going says nothing new about them. */
+    val own: Flow<List<Session>> = _all.map { all -> all.filter { !it.saved.value.isDemo } }.distinctUntilChanged()
     private val _open = MutableStateFlow(_all.value.find { it.id == store.openId } ?: ownBoat())
     val open: StateFlow<Session?> = _open.asStateFlow()
 
@@ -59,10 +64,10 @@ class Servers(private val store: ServerStore, private val clients: Clients, priv
     }
 
     /** The boat in the list that is the one that answered. */
-    fun known(boat: Reached.Boat) = _all.value.find {
-        val saved = it.saved.value
-        // A boat of someone's own can have the demo's ID, and its alarms matter.
-        saved.self == boat.self && (!saved.isDemo || boat.url in saved.addresses)
+    fun known(boat: Reached.Boat): Session? {
+        val same = _all.value.filter { it.saved.value.self == boat.self }
+        // A boat of someone's own can have the demo's ID, and its alarms matter. So the demo is only what answers at its address.
+        return same.find { it.saved.value.isDemo && boat.url in it.saved.value.addresses } ?: same.find { !it.saved.value.isDemo }
     }
 
     /**
@@ -92,6 +97,16 @@ class Servers(private val store: ServerStore, private val clients: Clients, priv
         _open.value = session
         store.openId = session.id
         if (isRunning) session.start()
+    }
+
+    /** Opens the demo, and puts it in the list when it isn't there: someone can have removed it, or have saved their list before there was one. */
+    fun openDemo(): Session {
+        val demo = _all.value.find { it.saved.value.isDemo } ?: session(SavedServer.demo()).also {
+            _all.value += it
+            save()
+        }
+        open(demo)
+        return demo
     }
 
     fun remove(session: Session) {
