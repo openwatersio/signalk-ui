@@ -15,7 +15,8 @@ export type Arrangement = 'side' | 'stacked' | 'panel'
 export function arrangementFor(width: number, height: number): Arrangement {
   // Narrower than this, a third of it is too little for a widget, as on a phone whose keyboard is open.
   if (width > height && width >= 560) return 'side'
-  return width >= 700 ? 'stacked' : 'panel'
+  // Down to the smallest tablets held upright, beside the menu.
+  return width >= 600 ? 'stacked' : 'panel'
 }
 
 /** The arrangement for the room beside the menu, which `box` is in. */
@@ -35,7 +36,7 @@ export function useArrangement(box: RefObject<HTMLElement | null>) {
 
 /** How the widgets the page found are laid out, when nothing has been added to them. */
 export const READINGS_GRID: Record<Arrangement, string> = {
-  // Always in quarters, so a reading that arrives late moves nothing.
+  // In quarters even while there are fewer, so another that arrives changes the size of none.
   side: 'grid h-full grid-rows-[repeat(4,minmax(7rem,1fr))] gap-1',
   stacked: 'grid auto-rows-[9rem] grid-cols-4 gap-1',
   panel: 'grid auto-rows-[7.75rem] grid-cols-2 gap-1'
@@ -88,17 +89,22 @@ export function ChartPage({
     return () => observer.disconnect()
   }, [isShown])
   return (
-    <div className={isShown ? 'h-full' : 'invisible h-0 overflow-hidden'}>
+    <div
+      className={cn(
+        'flex flex-col motion-reduce:animate-none',
+        isShown ? 'h-full' : 'invisible h-0 overflow-hidden',
+        isShown && enter
+      )}
+    >
+      {above}
       <div
         className={cn(
-          'flex h-full motion-reduce:animate-none',
+          'flex min-h-0 flex-1',
           arrangement !== 'side' && 'flex-col',
           !isPanel && 'gap-2 pb-4 md:pb-6',
-          isPanel && '-mx-4 md:-mx-8',
-          isShown && enter
+          isPanel && '-mx-4 md:-mx-8'
         )}
       >
-        {above}
         <div
           ref={box}
           style={isShown ? undefined : { ...size, flex: 'none' }}
@@ -114,7 +120,7 @@ export function ChartPage({
         </div>
         {isShown &&
           (isPanel ? (
-            <Panel summary={summary} context={context} isEditing={isEditing} foot={foot}>
+            <Panel chart={box} summary={summary} context={context} isEditing={isEditing} foot={foot}>
               {children}
             </Panel>
           ) : (

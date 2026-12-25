@@ -63,20 +63,30 @@ const openPage = async (page: Page) => {
   await page.goto('./#/?page=underway')
   await hasLoaded(page)
 }
-/** A finger moved in steps, as real touches, so the page sees every event it would from a screen. */
-const drag = async (page: Page, from: [number, number], to: [number, number]) => {
+type Point = [number, number]
+/** Fingers as real touches, so the page sees every event it would from a screen. Each call says where all of them are. */
+const fingers = async (page: Page) => {
   const client = await page.context().newCDPSession(page)
-  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: [number, number]) =>
-    client.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at[0], y: at[1] }] : [] })
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...at: Point[]) =>
+    client.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) })
+  return { touch, detach: () => client.detach() }
+}
+/** A finger moved in steps. */
+const drag = async (page: Page, from: Point, to: Point) => {
+  const { touch, detach } = await fingers(page)
   await touch('touchStart', from)
   for (let step = 1; step <= 8; step++) {
     const share = step / 8
     await touch('touchMove', [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share])
   }
   await touch('touchEnd')
-  await client.detach()
+  await detach()
 }
-const middle = async (of: Locator): Promise<[number, number]> => {
+const editHome = async (page: Page) => {
+  await page.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: 'Edit Home' }).click()
+}
+const middle = async (of: Locator): Promise<Point> => {
   const box = (await of.boundingBox())!
   return [box.x + box.width / 2, box.y + box.height / 2]
 }
@@ -88,8 +98,7 @@ test.describe('on a tablet', () => {
     await seed([{ items: [FREEBOARD] }])
     await standIn(page)
     await page.goto('./')
-    await page.getByRole('button', { name: 'More' }).click()
-    await page.getByRole('menuitem', { name: 'Edit Home' }).click()
+    await editHome(page)
     await pages(page).getByRole('button', { name: 'Add page' }).click()
     await page
       .getByRole('dialog', { name: 'Add a page' })
@@ -160,14 +169,20 @@ test.describe('on a tablet', () => {
     await expect(chart(page)).toBeVisible()
     expect(await isMarked(page)).toBe(true)
 
-    await page.setViewportSize({ width: 820, height: 1180 })
-    // The page follows the new size a moment after it has it.
-    await expect
-      .poll(async () => {
-        const [frame, first] = [(await chart(page).boundingBox())!, (await widgets(page).first().boundingBox())!]
-        return first.y - (frame.y + frame.height)
-      })
-      .toBeGreaterThan(0)
+    // The smaller ones have no room for tabs, and still have the widgets in sight under the chart.
+    for (const width of [820, 768, 744]) {
+      await page.setViewportSize({ width, height: 1024 })
+      // The page follows the new size a moment after it has it.
+      await expect
+        .poll(async () => {
+          const [frame, first] = [(await chart(page).boundingBox())!, (await widgets(page).first().boundingBox())!]
+          return first.y - (frame.y + frame.height)
+        })
+        .toBeGreaterThan(0)
+      await expect(handle(page)).toHaveCount(0)
+      await expect(widgets(page).last()).toBeInViewport({ ratio: 1 })
+      await expect(pages(page).getByRole('button', { name: 'Home' })).toBeVisible()
+    }
     await page.setViewportSize(PHONE)
     await expect(handle(page)).toBeVisible()
     expect(await isMarked(page)).toBe(true)
@@ -218,16 +233,16 @@ test.describe('on a tablet', () => {
     const config = await (await admin.get('/skServer/security/config')).json()
     const allow = (allow_readonly: boolean) =>
       admin.put('/skServer/security/config', { data: { ...config, allow_readonly } })
-    expect((await allow(true)).ok()).toBe(true)
-    expect((await admin.post(`${APP_DATA}/global/${HOME}/pages`, { data: TWO })).ok()).toBe(true)
-    const context = await browser.newContext({ baseURL, viewport: TABLET, storageState: { cookies: [], origins: [] } })
     try {
-      const visitor = await context.newPage()
+      expect((await allow(true)).ok()).toBe(true)
+      expect((await admin.post(`${APP_DATA}/global/${HOME}/pages`, { data: TWO })).ok()).toBe(true)
+      // Closed with the browser, so nothing about it stands in the way of putting the server back.
+      const visitor = await browser.newPage({ baseURL, viewport: TABLET, storageState: { cookies: [], origins: [] } })
       await openPage(visitor)
       await expect(visitor.frameLocator('iframe').locator('fb-map-toolbar').first()).toBeAttached()
       await expect(widgets(visitor)).toHaveCount(4)
+      await visitor.close()
     } finally {
-      await context.close()
       expect((await allow(config.allow_readonly)).ok()).toBe(true)
     }
   })
@@ -247,6 +262,65 @@ test.describe('on a tablet', () => {
       await page.getByRole('button', { name: 'Try again' }).click()
       await hasLoaded(page)
     })
+
+  test('leaves the chart be when it leads to another site', async ({ page, baseURL }) => {
+    await seed(TWO)
+    await standIn(page)
+    await openPage(page)
+    const elsewhere = baseURL!.replace('localhost', '127.0.0.1')
+    expect(elsewhere).not.toBe(baseURL)
+    await page.route(`${elsewhere}/help`, (route) => route.fulfill({ contentType: 'text/html', body: 'Help' }))
+    await (await inside(page)).evaluate((to) => void (location.href = to), `${elsewhere}/help`)
+    await expect(page.frameLocator('iframe').getByText('Help')).toBeVisible()
+    await expect(page.getByText('Freeboard-SK didn’t load')).toHaveCount(0)
+  })
+
+  test('keeps the chart running when the server fails to say again what there is', async ({ page }) => {
+    await seed(TWO)
+    await standIn(page)
+    await page.clock.install()
+    await openPage(page)
+    await mark(page)
+    let failed = 0
+    for (const each of ['**/skServer/webapps', `**${APP_DATA}/**`])
+      await page.route(each, (route) => (failed++, route.fulfill({ status: 500, body: 'Broken' })))
+    // Long enough for what was read to be read again when the page is looked at.
+    await page.clock.fastForward(60_000)
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })))
+    await expect.poll(() => failed).toBeGreaterThanOrEqual(3)
+    await page.clock.fastForward(30_000)
+    await expect(widgets(page)).toHaveCount(4)
+    expect(await isMarked(page)).toBe(true)
+  })
+
+  test('is the chart opened last, even when that can’t be read at first', async ({ page }) => {
+    await seed(TWO)
+    await admin.post(`${APP_DATA}/user/${HOME}/lastUsed`, { data: { 'signalk-binnacle': 5 } })
+    await standIn(page)
+    await page.route('**/skServer/webapps', (route) =>
+      route.fulfill({ json: [{ name: '@signalk/freeboard-sk' }, { name: 'signalk-binnacle' }] })
+    )
+    const own = `**${APP_DATA}/user/**`
+    await page.route(own, (route) => route.fulfill({ status: 500, body: 'Broken' }))
+    await page.goto('./#/?page=underway')
+    await expect(page.getByText('Couldn’t load Home')).toBeVisible()
+    await page.unroute(own)
+    await page.getByRole('button', { name: 'Try again' }).click()
+    await expect(page.locator('iframe[title="Binnacle"]')).toBeAttached()
+    await expect(chart(page)).toHaveCount(0)
+  })
+
+  test('counts a chart opened from its plugin page as opened', async ({ page }) => {
+    await seed(TWO)
+    await standIn(page)
+    await page.goto(`./#/plugins/${encodeURIComponent(FREEBOARD.id)}`)
+    const open = page.getByRole('link', { name: 'Open' })
+    await expect(open).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    await open.click()
+    await expect(page).toHaveURL(/\/@signalk\/freeboard-sk\/$/)
+    await expect.poll(async () => (await stored()).lastUsed).toEqual({ [FREEBOARD.id]: expect.any(Number) })
+  })
 
   test('says so when the chart takes too long, and shows it if it comes', async ({ page }) => {
     await seed(TWO)
@@ -325,6 +399,117 @@ test.describe('on a phone', () => {
     await expect(chart(page)).toBeHidden()
   })
 
+  test('a second finger leaves the panel to the first', async ({ page }) => {
+    await seed(TWO)
+    await standIn(page)
+    await openPage(page)
+    await expect(summary(page).getByRole('listitem')).toHaveCount(4)
+    const [x, y] = await middle(summary(page))
+    const top = async () => (await handle(page).boundingBox())!.y
+    const closed = await top()
+    const { touch, detach } = await fingers(page)
+    await touch('touchStart', [x, y])
+    for (const up of [20, 40, 60, 80]) await touch('touchMove', [x, y - up])
+    await expect.poll(top).toBeLessThan(closed - 40)
+    await touch('touchStart', [x, y - 80], [x + 80, y])
+    await touch('touchMove', [x, y - 20], [x + 80, y])
+    await touch('touchEnd')
+    await detach()
+    await expect.poll(top).toBe(closed)
+    await handle(page).click()
+    await expect(handle(page)).toHaveAttribute('aria-expanded', 'true')
+    await expect.poll(top).toBeLessThan(closed - 100)
+  })
+
+  test('an open panel leaves its handle and some of the chart in sight on a short screen', async ({ page }) => {
+    const added = ['a', 'b', 'c', 'd'].map((id) => ({
+      type: 'widget',
+      id,
+      widget: 'number',
+      paths: { value: { path: 'navigation.speedThroughWater' } }
+    }))
+    await seed([TWO[0]!, { ...UNDERWAY, items: added }])
+    await page.setViewportSize({ width: 390, height: 340 })
+    await standIn(page)
+    await openPage(page)
+    await editHome(page)
+    await expect(page.getByRole('textbox', { name: 'Page name' })).toBeVisible()
+    await handle(page).click()
+    await expect(handle(page)).toHaveAttribute('aria-expanded', 'true')
+    const [frame, grip] = [(await chart(page).boundingBox())!, (await handle(page).boundingBox())!]
+    expect(grip.y - frame.y).toBeGreaterThan(10)
+    // A click lands on what is in front.
+    await handle(page).click()
+    await expect(handle(page)).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  test('on its side, the field that names the page is over the chart', async ({ page }) => {
+    await seed(TWO)
+    await page.setViewportSize({ width: 667, height: 375 })
+    await standIn(page)
+    await openPage(page)
+    await editHome(page)
+    const field = (await page.getByRole('textbox', { name: 'Page name' }).boundingBox())!
+    const frame = (await chart(page).boundingBox())!
+    expect(field.y + field.height).toBeLessThanOrEqual(frame.y)
+    expect(frame.width).toBeGreaterThan(380)
+  })
+
+  test('says who took the photo while the panel is closed', async ({ page }) => {
+    const home = { pages: TWO, background: { kind: 'auto' } }
+    expect((await admin.post(`${APP_DATA}/user/${HOME}`, { data: home })).ok()).toBe(true)
+    await standIn(page)
+    await openPage(page)
+    await expect(handle(page)).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.getByText('Photo by')).toHaveCount(1)
+    await expect(page.getByText('Photo by')).toBeInViewport({ ratio: 1 })
+  })
+
+  for (const width of [320, 390])
+    test(`long numbers are readable and apart from each other ${width} wide`, async ({ page }) => {
+      const long = (value: number, symbol: string, displayFormat: string) => ({
+        value,
+        $source: 'test',
+        timestamp: new Date().toISOString(),
+        meta: { units: 'x', displayUnits: { formula: 'value', symbol, displayFormat } }
+      })
+      // Nothing new arrives, so these stay.
+      await page.routeWebSocket('**/signalk/v1/stream**', () => {})
+      await report(page, {
+        navigation: { speedOverGround: long(123.456, 'kn', '0.000'), courseOverGroundTrue: long(-123.4, '°', '0.0') },
+        environment: {
+          depth: { belowTransducer: long(12345.6, 'ft', '0.0') },
+          wind: { speedApparent: long(123.456, 'km/h', '0.000') }
+        }
+      })
+      await seed(TWO)
+      await page.setViewportSize({ width, height: 700 })
+      await standIn(page)
+      await openPage(page)
+      await expect(summary(page)).toContainText('12345.6')
+      const shown = await summary(page)
+        .getByRole('listitem')
+        .evaluateAll((all) =>
+          all.map((item) => {
+            const number = item.querySelector('.tabular-nums')!
+            const words = document.createRange()
+            words.selectNodeContents(number.parentElement!)
+            const [share, drawn] = [item.getBoundingClientRect(), words.getBoundingClientRect()]
+            return {
+              text: number.textContent,
+              size: parseFloat(getComputedStyle(number).fontSize),
+              fits: drawn.left >= share.left && drawn.right <= share.right && drawn.bottom <= share.bottom
+            }
+          })
+        )
+      expect(shown).toHaveLength(4)
+      for (const { text, size, fits } of shown) {
+        expect(size, `${text}`).toBeGreaterThanOrEqual(12)
+        expect(fits, `${text}`).toBe(true)
+      }
+      if (process.env.PICTURES) await page.screenshot({ path: `${process.env.PICTURES}/long-numbers-${width}.png` })
+    })
+
   test('nothing runs off the side, down to the narrowest phone', async ({ page }) => {
     await seed(TWO)
     await standIn(page)
@@ -341,8 +526,7 @@ test.describe('on a phone', () => {
     await standIn(page)
     await openPage(page)
     await mark(page)
-    await page.getByRole('button', { name: 'More' }).click()
-    await page.getByRole('menuitem', { name: 'Edit Home' }).click()
+    await editHome(page)
     await page.getByRole('textbox', { name: 'Page name' }).fill('Passage')
     await expect(page.getByRole('heading', { level: 1, name: 'Passage' })).toBeAttached()
     await page.getByRole('button', { name: 'Cancel' }).click()

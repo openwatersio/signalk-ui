@@ -28,6 +28,7 @@ describe('fitting a page with a chart to the screen', () => {
   it.each([
     ['a tablet', 940, 820, 'side'],
     ['a tablet held upright', 724, 1180, 'stacked'],
+    ['a small tablet held upright', 648, 1133, 'stacked'],
     ['a phone', 390, 786, 'panel'],
     ['a phone on its side', 748, 390, 'side'],
     ['a phone with its keyboard open', 390, 340, 'panel']

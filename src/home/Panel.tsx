@@ -4,22 +4,25 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type CSSProperties,
   type PointerEvent,
   type RefObject,
   type ReactNode
 } from 'react'
 import { cn } from 'cn'
 import { Sided } from '@/components/Sided'
+import { roomOf, smallWidth, USUAL } from '@/widgets/Body'
 import { typeOf } from '@/widgets/catalog'
-import { readWidget, type Context, type State } from '@/widgets/slots'
+import { readWidget, type Context, type Reading, type State } from '@/widgets/slots'
 import { describe } from '@/widgets/Widget'
 import type { WidgetItem } from './model'
 
 // As many as fit across a phone, in numbers large enough to read at arm's length.
 const SHOWN = 4
-// What has to stay of the chart above an open panel.
-const COVERS = 0.65
+// How much of the chart an open panel can cover. Some of it always shows, and the handle is never pushed off the top.
+const COVERS = 0.75
+// In rem: the handle, and what shows under it while the panel is closed.
+const HANDLE = 1.5
+const CLOSED = 3.5
 // A finger that has moved this far is dragging, and one that moves this fast is flicking.
 const SLIP_PX = 6
 const FLICK_PX_MS = 0.4
@@ -28,6 +31,8 @@ const FLICK_PX_MS = 0.4
 export const settles = (open: number, speed: number) => (Math.abs(speed) > FLICK_PX_MS ? speed > 0 : open > 0.5)
 
 interface PanelProps {
+  /** What it opens over. */
+  chart: RefObject<HTMLElement | null>
   /** The widgets whose main values show while it is closed. */
   summary: WidgetItem[]
   context: Context
@@ -42,30 +47,33 @@ interface PanelProps {
  * The widgets of a page whose chart fills a phone. Closed, it shows the main value of the first few. It is pulled up,
  * touched or opened with its handle to show them all. It opens over the chart, which keeps its size.
  */
-export function Panel({ summary, context, isEditing, foot, children }: PanelProps) {
+export function Panel({ chart, summary, context, isEditing, foot, children }: PanelProps) {
   const [isOpen, setIsOpen] = useState(false)
   // How far open it is while a finger has it, from 0 to 1.
   const [held, setHeld] = useState<number>()
   const open = held ?? (isOpen ? 1 : 0)
   const id = useId()
   const box = useRef<HTMLElement>(null)
-  const stage = useRef<HTMLDivElement>(null)
   const body = useRef<HTMLDivElement>(null)
-  const { height, scrolls } = useOpenHeight(box, body)
+  const { height, scrolls } = useOpenHeight(chart, body)
 
-  const drag = useRef<{ x: number; y: number; from: number; at: number; time: number; speed: number }>(undefined)
+  const drag = useRef<{ id: number; x: number; y: number; from: number; at: number; time: number; speed: number }>(
+    undefined
+  )
   // Until the next press, so the click and the swipe that end a drag are known for what they are.
   const wasDragged = useRef(false)
   const onPointerDown = (event: PointerEvent) => {
+    // Another finger, or a mouse meanwhile, leaves the drag to the one that began it.
+    if (!event.isPrimary || event.button !== 0 || held !== undefined) return
     wasDragged.current = false
     drag.current = undefined
-    if (!event.isPrimary || event.button !== 0) return
     const isInside = isOpen && !!body.current?.contains(event.target as Node)
     if (isInside && (isEditing || scrolls)) return
     // Holds on to a mouse that goes over the chart, whose frame would otherwise take the rest of the drag. What was
     // pressed is what holds it, so letting go is still a click there.
     ;(event.target as Element).setPointerCapture(event.pointerId)
     drag.current = {
+      id: event.pointerId,
       x: event.clientX,
       y: event.clientY,
       from: isOpen ? 1 : 0,
@@ -76,7 +84,7 @@ export function Panel({ summary, context, isEditing, foot, children }: PanelProp
   }
   const onPointerMove = (event: PointerEvent) => {
     const began = drag.current
-    if (!began) return
+    if (began?.id !== event.pointerId) return
     const [across, up] = [event.clientX - began.x, began.y - event.clientY]
     if (held === undefined) {
       if (Math.hypot(across, up) < SLIP_PX) return
@@ -93,13 +101,25 @@ export function Panel({ summary, context, isEditing, foot, children }: PanelProp
   }
   const onPointerEnd = (event: PointerEvent) => {
     const began = drag.current
+    if (began?.id !== event.pointerId) return
     drag.current = undefined
-    if (!began || held === undefined) return
+    if (held === undefined) return
     // A finger that stopped before it let go isn't flicking.
     const speed = event.timeStamp - began.time > 80 ? 0 : began.speed
     setIsOpen(event.type === 'pointercancel' ? began.from === 1 : settles(held, speed))
     setHeld(undefined)
   }
+  // A value can be drawn anew under the finger that holds the panel by it. The browser then lets go of it, and says so to
+  // the document alone.
+  useEffect(() => {
+    const onLost = (event: globalThis.PointerEvent) => {
+      if (drag.current?.id !== event.pointerId) return
+      drag.current = undefined
+      setHeld(undefined)
+    }
+    document.addEventListener('lostpointercapture', onLost)
+    return () => document.removeEventListener('lostpointercapture', onLost)
+  }, [])
   // Heard before Home, which turns the page when a finger has gone far enough sideways.
   useEffect(() => {
     const element = box.current!
@@ -113,9 +133,7 @@ export function Panel({ summary, context, isEditing, foot, children }: PanelProp
     <section
       ref={box}
       aria-label="Widgets"
-      // As tall as the panel is closed, so opening it changes nothing about the chart.
-      style={{ '--foot': foot ? '2.5rem' : '0.5rem' } as CSSProperties}
-      className="relative z-10 h-[calc(5rem+var(--foot))] flex-none"
+      className="relative z-10 flex-none"
       onKeyDown={(event) => {
         // A menu opened from inside hears its own keys here too, though it is drawn elsewhere.
         const isHere = event.currentTarget.contains(event.target as Node)
@@ -137,54 +155,58 @@ export function Panel({ summary, context, isEditing, foot, children }: PanelProp
           event.preventDefault()
           event.stopPropagation()
         }}
-        className="absolute inset-x-0 bottom-0 rounded-t-2xl bg-(--solid) shadow-[0_-2px_12px_rgb(0_0_0/0.18)]"
       >
-        <button
-          type="button"
-          aria-label="All widgets"
-          aria-expanded={isOpen}
-          aria-controls={id}
-          onClick={() => setIsOpen(!isOpen)}
-          className="flex h-6 w-full touch-none items-center justify-center rounded-t-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
-        >
-          <span className="h-1 w-9 rounded-full bg-foreground/30" />
-        </button>
-        <div
-          ref={stage}
-          style={{ height: `calc(3.5rem + ${open} * (${height.open}px - 3.5rem))` }}
-          className={cn(
-            'relative overflow-hidden',
-            held === undefined && 'transition-[height] duration-300 ease-out motion-reduce:transition-none'
-          )}
-        >
-          <Summary
-            items={summary.slice(0, SHOWN)}
-            context={context}
-            isHidden={open === 1}
-            // It has gone before the widgets that repeat it have come.
-            opacity={1 - open * 3}
-            onOpen={() => setIsOpen(true)}
-          />
-          <div
-            id={id}
-            inert={open === 0}
-            style={{ opacity: open * 1.5 - 0.5, height: height.open }}
-            className={cn(
-              'absolute inset-x-0 top-0',
-              scrolls ? 'touch-pan-y overflow-y-auto overscroll-contain' : 'touch-none overflow-hidden',
-              // Out of sight and out of reach, and only once it has finished closing.
-              open === 0 && 'invisible',
-              held === undefined && 'transition-[opacity,visibility] duration-300 motion-reduce:transition-none'
-            )}
-          >
-            {/* Glass takes its color from a photo behind it. Here there is only the panel, so a widget is a lighter part of it. */}
-            <div ref={body} className="px-3 pt-2 pb-2 in-data-photo:[--card:rgb(255_255_255/0.08)]">
-              {children}
+        {/* As tall as the panel is closed, so opening it changes nothing about the chart. */}
+        <div className="relative" style={{ height: `${HANDLE + CLOSED}rem` }}>
+          <div className="absolute inset-x-0 bottom-0 rounded-t-2xl bg-(--solid) shadow-[0_-2px_12px_rgb(0_0_0/0.18)]">
+            <button
+              type="button"
+              aria-label="All widgets"
+              aria-expanded={isOpen}
+              aria-controls={id}
+              onClick={() => setIsOpen(!isOpen)}
+              style={{ height: `${HANDLE}rem` }}
+              className="flex w-full touch-none items-center justify-center rounded-t-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+            >
+              <span className="h-1 w-9 rounded-full bg-foreground/30" />
+            </button>
+            <div
+              style={{ height: `calc(${CLOSED}rem + ${open} * (${height.open}px - ${CLOSED}rem))` }}
+              className={cn(
+                'relative overflow-hidden',
+                held === undefined && 'transition-[height] duration-300 ease-out motion-reduce:transition-none'
+              )}
+            >
+              <Summary
+                items={summary.slice(0, SHOWN)}
+                context={context}
+                isHidden={open === 1}
+                // It has gone before the widgets that repeat it have come.
+                opacity={1 - open * 3}
+                onOpen={() => setIsOpen(true)}
+              />
+              <div
+                id={id}
+                inert={open === 0}
+                style={{ opacity: open * 1.5 - 0.5, height: height.open }}
+                className={cn(
+                  'absolute inset-x-0 top-0',
+                  scrolls ? 'touch-pan-y overflow-y-auto overscroll-contain' : 'touch-none overflow-hidden',
+                  // Out of sight and out of reach, and only once it has finished closing.
+                  open === 0 && 'invisible',
+                  held === undefined && 'transition-[opacity,visibility] duration-300 motion-reduce:transition-none'
+                )}
+              >
+                {/* Glass takes its color from a photo behind it. Here there is only the panel, so a widget is a lighter part of it. */}
+                <div ref={body} className="px-3 pt-2 pb-2 in-data-photo:[--card:rgb(255_255_255/0.08)]">
+                  {children}
+                </div>
+              </div>
             </div>
           </div>
         </div>
         {/* The dots stand on the panel, so they need no surface of their own. */}
-        <div className="flex h-(--foot) justify-center [&_nav]:bg-transparent! [&_nav]:shadow-none [&_nav]:backdrop-filter-none!">
+        <div className="relative flex min-h-2 flex-col items-center bg-(--solid) [&_nav]:mb-2 [&_nav]:bg-transparent! [&_nav]:shadow-none [&_nav]:backdrop-filter-none!">
           {foot}
         </div>
       </div>
@@ -192,23 +214,21 @@ export function Panel({ summary, context, isEditing, foot, children }: PanelProp
   )
 }
 
-/** How tall what is inside is when open, held to a share of the page, and whether it then scrolls. */
-function useOpenHeight(box: RefObject<HTMLElement | null>, body: RefObject<HTMLElement | null>) {
+/** How tall what is inside is when open, held to a share of the chart, and whether it then scrolls. */
+function useOpenHeight(chart: RefObject<HTMLElement | null>, body: RefObject<HTMLElement | null>) {
   const [size, setSize] = useState({ content: 0, room: 0, closed: 0 })
   useLayoutEffect(() => {
-    const main = box.current!.closest('main') ?? document.body
-    const measure = () =>
-      setSize({
-        content: body.current!.offsetHeight,
-        room: main.clientHeight * COVERS,
-        closed: 3.5 * parseFloat(getComputedStyle(document.documentElement).fontSize)
-      })
+    const over = chart.current!
+    const measure = () => {
+      const closed = CLOSED * parseFloat(getComputedStyle(document.documentElement).fontSize)
+      setSize({ content: body.current!.offsetHeight, room: closed + over.clientHeight * COVERS, closed })
+    }
     measure()
     const observer = new ResizeObserver(measure)
-    observer.observe(main)
+    observer.observe(over)
     observer.observe(body.current!)
     return () => observer.disconnect()
-  }, [box, body])
+  }, [chart, body])
   const { content, room, closed } = size
   return { height: { open: Math.max(closed, Math.min(content, room)), closed }, scrolls: content > room }
 }
@@ -229,20 +249,38 @@ interface SummaryProps {
   onOpen: () => void
 }
 
+// In rem, between two of the values.
+const GAP = 0.5
+/** The size at which every number fits its share of the row with its unit after it. */
+function sizeFor(numbers: Reading['main'][]) {
+  const share = `(100cqw - ${GAP * (numbers.length - 1)}rem) / ${numbers.length}`
+  const fits = numbers.map(
+    (number) =>
+      `(${share} - ${smallWidth(number?.unit ?? '', 0.25)}rem) / ${Math.max(USUAL, number ? roomOf(number) : 0).toFixed(2)}`
+  )
+  // Under the smallest that can be read, the units go under the numbers instead.
+  return `max(0.75rem, min(1.75rem, ${fits.join(', ')}))`
+}
+
 /** The main value of each widget, in one row and at one size. */
 function Summary({ items, context, isHidden, opacity, onOpen }: SummaryProps) {
+  const readings = items.map((item) => ({ item, reading: readWidget(item, typeOf(item.widget), context) }))
+  const fontSize = sizeFor(readings.map(({ reading }) => reading.main))
   return (
     // The handle above does the same for a keyboard and a screen reader. This is a larger place to touch.
     <div
       role="presentation"
       onClick={onOpen}
-      className="h-14 touch-none"
-      style={{ opacity }}
+      className="touch-none"
+      style={{ opacity, height: `${CLOSED}rem` }}
       aria-hidden={isHidden || undefined}
     >
-      <ul aria-label="Main values" className="@container flex h-full gap-2 px-4 font-widget font-medium select-none">
-        {items.map((item) => {
-          const reading = readWidget(item, typeOf(item.widget), context)
+      <ul
+        aria-label="Main values"
+        style={{ gap: `${GAP}rem` }}
+        className="@container flex h-full px-4 font-widget font-medium select-none"
+      >
+        {readings.map(({ item, reading }) => {
           const said = describe(item, context)
           const { main } = reading
           return (
@@ -250,14 +288,16 @@ function Summary({ items, context, isHidden, opacity, onOpen }: SummaryProps) {
               <span className="sr-only">
                 {said.name}: {said.text}
               </span>
-              <span aria-hidden className="flex h-full flex-col justify-center gap-1">
+              {/* From the top, so the names stay in line when only some of the units are under their numbers. */}
+              <span aria-hidden className="flex h-full flex-col gap-1 pt-1">
                 <span className="truncate text-xs leading-tight text-muted-foreground">
                   {reading.short ?? reading.name}
                 </span>
-                <span className="flex items-baseline justify-center gap-0.5">
+                <span className="flex flex-wrap items-baseline justify-center gap-x-0.5">
                   <span
+                    style={{ fontSize }}
                     className={cn(
-                      'text-[min(1.75rem,7.5cqw)] leading-none font-semibold tracking-tight whitespace-nowrap tabular-nums',
+                      'leading-none font-semibold tracking-tight whitespace-nowrap tabular-nums',
                       STATE_COLORS[reading.state]
                     )}
                   >
@@ -267,7 +307,7 @@ function Summary({ items, context, isHidden, opacity, onOpen }: SummaryProps) {
                       <Sided side={main.side ?? undefined}>{main.text}</Sided>
                     )}
                   </span>
-                  <span className="text-xs text-muted-foreground">{main?.unit}</span>
+                  {main?.unit && <span className="text-xs leading-tight text-muted-foreground">{main.unit}</span>}
                 </span>
               </span>
             </li>

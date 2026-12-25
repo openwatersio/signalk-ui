@@ -264,8 +264,8 @@ export function HomePage() {
               onChange={draft ? (change) => setDraft(changePage(draft, current, change)) : undefined}
             />
           ) : (
-            // Beside a chart on a phone on its side, the bar is the one place with room for them.
-            isChart && arrangement === 'side' && dots
+            // Without a panel to stand on, the bar is the one place on a page with a chart that has room for them.
+            isChart && arrangement !== 'panel' && dots
           )
         }
         heading={
@@ -420,6 +420,12 @@ export function HomePage() {
               </>
             )
             const ids = pageIds(pages)
+            const credit = background && (
+              <Credit
+                photo={background}
+                className={arrangement === 'panel' ? 'px-4 pb-1.5' : 'px-1 pt-2 pb-0 md:px-1'}
+              />
+            )
             return (
               <>
                 {charts.map((id) => {
@@ -433,14 +439,19 @@ export function HomePage() {
                       app={chart}
                       arrangement={arrangement}
                       enter={enter}
-                      above={isShown && draft && !isWide && <div className="flex-none px-4 pb-3">{heading}</div>}
+                      above={isShown && draft && !isWide && <div className="flex-none pb-3">{heading}</div>}
                       summary={isShown ? sectionsOf(preset, items, page).flatMap((section) => section.widgets) : []}
                       context={context}
                       isEditing={!!draft}
-                      foot={dots}
+                      foot={
+                        <>
+                          {dots}
+                          {credit}
+                        </>
+                      }
                     >
                       {isShown && content}
-                      {isShown && background && <Credit photo={background} className="px-1 pt-2 pb-0 md:px-1" />}
+                      {isShown && arrangement !== 'panel' && credit}
                     </ChartPage>
                   )
                 })}
