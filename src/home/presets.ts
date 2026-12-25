@@ -1,5 +1,5 @@
 import type { Item } from '@/data/model'
-import type { LayoutPage, Size, WidgetItem } from '@/home/model'
+import { ESSENTIALS, type App, type LayoutPage, type Size, type WidgetItem } from '@/home/model'
 import { typeOf } from '@/widgets/catalog'
 import { devicesOf, newWidget, rootOf } from '@/widgets/slots'
 
@@ -9,8 +9,11 @@ import { devicesOf, newWidget, rootOf } from '@/widgets/slots'
  */
 export interface Rule {
   title: string
-  /** A path, where `*` stands for one part of it. A list looks in several places. */
-  each: string | string[]
+  /**
+   * A path, where `*` stands for one part of it. A list looks in several places. With `slot`, a list inside the list
+   * is several paths for one thing, which is shown from the first the boat reports.
+   */
+  each: string | (string | string[])[]
   widget: string
   size?: Size
   slot?: string
@@ -23,10 +26,27 @@ export interface Preset {
   icon: string
   /** What it shows, where pages are chosen from. */
   description: string
+  /** The page is led by a chart, with what it finds beside it in a fixed arrangement. */
+  hasChart?: boolean
   sections: Rule[]
 }
 
 export const PRESETS: Preset[] = [
+  {
+    preset: 'underway',
+    name: 'Underway',
+    icon: 'sailboat',
+    description: 'A chart, with speed, depth, wind and course beside it.',
+    hasChart: true,
+    sections: [
+      {
+        title: 'Readings',
+        each: [ESSENTIALS.speed, ESSENTIALS.depth, ESSENTIALS.wind, ESSENTIALS.course],
+        widget: 'number',
+        slot: 'value'
+      }
+    ]
+  },
   {
     preset: 'electrical',
     name: 'Electrical',
@@ -129,10 +149,10 @@ export interface Section {
 function findFor(rule: Rule, items: readonly Item[]): string[] {
   const type = typeOf(rule.widget)
   if (!type) return []
-  if (!rule.slot) return devicesOf(type, items, rule.each)
+  if (!rule.slot) return devicesOf(type, items, [rule.each].flat(2))
   // A value stands for itself, and is shown in the order the rule names it.
   const known = new Set(items.map((item) => item.path))
-  return [rule.each].flat().filter((path) => known.has(path))
+  return [rule.each].flat().flatMap((paths) => [paths].flat().find((path) => known.has(path)) ?? [])
 }
 
 /** The widget a rule makes for one thing it found. */
@@ -175,8 +195,8 @@ export function sectionsOf(preset: Preset, items: readonly Item[], page: LayoutP
 }
 
 /** How many things a ready-made page would show on this boat. One that would show nothing isn't offered. */
-export const countFor = (preset: Preset, items: readonly Item[]) =>
-  sectionsOf(preset, items).reduce((count, section) => count + section.widgets.length, 0)
+export const countFor = (preset: Preset, items: readonly Item[], chart?: App) =>
+  sectionsOf(preset, items).reduce((count, section) => count + section.widgets.length, preset.hasChart && chart ? 1 : 0)
 
 /**
  * The page as an ordinary one, with its widgets as they stand and what was added to it after them. It then stops

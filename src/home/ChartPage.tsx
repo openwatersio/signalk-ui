@@ -1,0 +1,134 @@
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { cn } from 'cn'
+import type { Context } from '@/widgets/slots'
+import { ChartFrame } from './ChartFrame'
+import type { App, WidgetItem } from './model'
+import { Panel } from './Panel'
+
+/**
+ * How a page led by a chart is fitted to the screen: `side` has the widgets beside the chart, `stacked` has them under
+ * it, and `panel` has them in a panel that is pulled up over it.
+ */
+export type Arrangement = 'side' | 'stacked' | 'panel'
+
+/** The arrangement for a screen with this much room for a page. */
+export function arrangementFor(width: number, height: number): Arrangement {
+  // Narrower than this, a third of it is too little for a widget, as on a phone whose keyboard is open.
+  if (width > height && width >= 560) return 'side'
+  return width >= 700 ? 'stacked' : 'panel'
+}
+
+/** The arrangement for the room beside the menu, which `box` is in. */
+export function useArrangement(box: RefObject<HTMLElement | null>) {
+  const [arrangement, setArrangement] = useState(() => arrangementFor(innerWidth, innerHeight))
+  useLayoutEffect(() => {
+    const main = box.current?.closest('main')
+    if (!main) return
+    const measure = () => setArrangement(arrangementFor(main.clientWidth, main.clientHeight))
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(main)
+    return () => observer.disconnect()
+  }, [box])
+  return arrangement
+}
+
+/** How the widgets the page found are laid out, when nothing has been added to them. */
+export const READINGS_GRID: Record<Arrangement, string> = {
+  // Always in quarters, so a reading that arrives late moves nothing.
+  side: 'grid h-full grid-rows-[repeat(4,minmax(7rem,1fr))] gap-1',
+  stacked: 'grid auto-rows-[9rem] grid-cols-4 gap-1',
+  panel: 'grid auto-rows-[7.75rem] grid-cols-2 gap-1'
+}
+
+interface ChartPageProps {
+  /** Hidden, the chart keeps running, so coming back to it is instant. */
+  isShown: boolean
+  app?: App
+  arrangement: Arrangement
+  /** Which side the page comes in from. */
+  enter?: string
+  /** Shown over the chart, such as the field that names the page. */
+  above?: ReactNode
+  /** The widgets whose main values show while the panel is closed. */
+  summary: WidgetItem[]
+  context: Context
+  isEditing: boolean
+  /** What stays under the panel, open or closed. */
+  foot?: ReactNode
+  /** Everything beside the chart. */
+  children: ReactNode
+}
+
+/**
+ * A page led by a chart, in an arrangement that suits the screen. The chart is an app running in a frame, and a frame
+ * that is moved in the document starts over, so it is the same element in every arrangement and while hidden.
+ */
+export function ChartPage({
+  isShown,
+  app,
+  arrangement,
+  enter,
+  above,
+  summary,
+  context,
+  isEditing,
+  foot,
+  children
+}: ChartPageProps) {
+  const isPanel = arrangement === 'panel'
+  // Hidden, it keeps the size it had. A chart that was given no room at all would come back somewhere else.
+  const box = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState<{ width: number; height: number }>()
+  useLayoutEffect(() => {
+    if (!isShown) return
+    const element = box.current!
+    const observer = new ResizeObserver(() => setSize({ width: element.offsetWidth, height: element.offsetHeight }))
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [isShown])
+  return (
+    <div className={isShown ? 'h-full' : 'invisible h-0 overflow-hidden'}>
+      <div
+        className={cn(
+          'flex h-full motion-reduce:animate-none',
+          arrangement !== 'side' && 'flex-col',
+          !isPanel && 'gap-2 pb-4 md:pb-6',
+          isPanel && '-mx-4 md:-mx-8',
+          isShown && enter
+        )}
+      >
+        {above}
+        <div
+          ref={box}
+          style={isShown ? undefined : { ...size, flex: 'none' }}
+          className={cn(
+            'min-h-0 min-w-0',
+            // Twelve columns, of which the chart has eight.
+            arrangement === 'side' ? 'flex-[2]' : 'flex-1',
+            // Set in as far as the widgets are in their places, so their edges line up.
+            !isPanel && 'm-1 overflow-hidden rounded-xl shadow-card'
+          )}
+        >
+          <ChartFrame app={app} />
+        </div>
+        {isShown &&
+          (isPanel ? (
+            <Panel summary={summary} context={context} isEditing={isEditing} foot={foot}>
+              {children}
+            </Panel>
+          ) : (
+            <div
+              className={cn(
+                // Room around the widgets for what hangs over their corners while editing.
+                '-m-2 flex min-w-0 flex-col overflow-y-auto p-2',
+                arrangement === 'side' ? 'flex-1' : 'max-h-[45%] flex-none'
+              )}
+            >
+              {children}
+            </div>
+          ))}
+      </div>
+    </div>
+  )
+}

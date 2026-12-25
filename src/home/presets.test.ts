@@ -87,6 +87,19 @@ describe('ready-made pages', () => {
     })
   })
 
+  it('shows a value once, from the first of its paths the boat reports', () => {
+    const underway = presetOf('underway')!
+    const both = [item('environment.depth.belowKeel'), item('environment.depth.belowTransducer'), ...BOAT]
+    expect(founds(sectionsOf(underway, both))).toEqual([
+      ['Readings', 'navigation.speedOverGround', 'environment.depth.belowTransducer', 'environment.wind.speedApparent']
+    ])
+    // A chart is something to show, so the page is offered on a boat that reports nothing yet.
+    const chart = { id: 'chart', name: 'Chart', open: '/chart/' }
+    expect(countFor(underway, [])).toBe(0)
+    expect(countFor(underway, [], chart)).toBe(1)
+    expect(countFor(electrical, [], chart)).toBe(0)
+  })
+
   it('hides what someone hid, and shows it all again', () => {
     const page = hideFound({ items: [], preset: 'tanks' }, 'tanks.freshWater.0')
     expect(founds(sectionsOf(tanks, BOAT, page))).toEqual([

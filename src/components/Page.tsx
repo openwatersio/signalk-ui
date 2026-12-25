@@ -23,6 +23,12 @@ interface PageProps {
   isBusy?: boolean
   /** Fills the screen without scrolling, for children that scroll on their own. */
   fill?: boolean
+  /**
+   * Puts the heading in the bar and gives the children all the room under it, for a page whose content needs the
+   * height. Give it as true or false on a page that changes between the two: the children then stay the same
+   * elements, so an app running in one of them isn't started over.
+   */
+  compact?: boolean
   /** Shown in the middle of the bar, such as tabs between the parts of the page. */
   center?: ReactNode
   /** Uses the whole width, for grids and columns. Without it, a wide screen gets wider margins around the rows. */
@@ -44,36 +50,44 @@ export function Page({
   actions,
   menu,
   isBusy,
-  fill,
+  fill: isFilled,
+  compact,
   center,
   wide,
   children
 }: PageProps) {
   const bar = useRef<HTMLDivElement>(null)
   const large = useRef<HTMLDivElement>(null)
-  const isScrolledAway = useIsUnder(bar, large, title)
+  const isScrolledAway = useIsUnder(bar, large, title, compact)
+  const fill = isFilled || compact
   return (
     <div className={cn('@container px-4 md:px-8', fill ? 'flex h-full flex-col' : 'pb-8')}>
       <div
         ref={bar}
         className={cn(
-          'page-bar sticky top-0 z-20 -mx-4 min-h-16 items-center gap-3 px-4 pt-4 pb-1 md:-mx-8 md:px-8',
+          'sticky top-0 z-20 -mx-4 min-h-16 items-center gap-3 px-4 pt-4 md:-mx-8 md:px-8',
+          // Nothing scrolls under a compact page's bar, so it has no fade, which would cover the top of what is there.
+          compact ? 'pb-3' : 'page-bar pb-1',
           // The middle stays in the middle while there is room, and takes the title's room before the buttons'.
           center ? 'grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(max-content,1fr)]' : 'flex'
         )}
       >
         <div className="flex min-w-0 flex-1 items-center gap-3">
           {back && <BackButton to={back} up={backGoesUp} />}
-          <div
-            aria-hidden
-            data-slot="bar-title"
-            className={cn(
-              'min-w-0 flex-1 truncate px-1 text-lg font-semibold transition duration-200 motion-reduce:transition-none',
-              !isScrolledAway && 'translate-y-2 opacity-0'
-            )}
-          >
-            {title}
-          </div>
+          {compact ? (
+            <div className="min-w-0 flex-1">{heading}</div>
+          ) : (
+            <div
+              aria-hidden
+              data-slot="bar-title"
+              className={cn(
+                'min-w-0 flex-1 truncate px-1 text-lg font-semibold transition duration-200 motion-reduce:transition-none',
+                !isScrolledAway && 'translate-y-2 opacity-0'
+              )}
+            >
+              {title}
+            </div>
+          )}
         </div>
         {center && <div className="flex min-w-0 justify-center">{center}</div>}
         <div className="flex flex-none items-center justify-end gap-2">
@@ -82,23 +96,30 @@ export function Page({
         </div>
       </div>
       <div className={fill || wide ? 'contents' : '@3xl:px-[8cqw]'}>
-        <div ref={large} className="flex items-center gap-3 pt-4 pb-4">
-          {heading ??
-            (title && (
-              <h1 className="min-w-0 flex-1 px-1 text-[26px] leading-tight font-bold tracking-tight break-words @2xl:text-3xl">
-                {title}
-              </h1>
-            ))}
-          {aside}
-        </div>
-        {fill ? <div className="min-h-0 flex-1">{children}</div> : children}
+        {!compact && (
+          <div ref={large} className="flex items-center gap-3 pt-4 pb-4">
+            {heading ??
+              (title && (
+                <h1 className="min-w-0 flex-1 px-1 text-[26px] leading-tight font-bold tracking-tight break-words @2xl:text-3xl">
+                  {title}
+                </h1>
+              ))}
+            {aside}
+          </div>
+        )}
+        {fill || compact !== undefined ? <div className={cn(fill && 'min-h-0 flex-1')}>{children}</div> : children}
       </div>
     </div>
   )
 }
 
 /** Whether the heading has scrolled out of sight behind the bar. */
-function useIsUnder(bar: RefObject<HTMLElement | null>, large: RefObject<HTMLElement | null>, title?: string) {
+function useIsUnder(
+  bar: RefObject<HTMLElement | null>,
+  large: RefObject<HTMLElement | null>,
+  title?: string,
+  compact?: boolean
+) {
   const [isUnder, setIsUnder] = useState(false)
   useEffect(() => {
     const heading = large.current?.querySelector('h1')
@@ -110,7 +131,7 @@ function useIsUnder(bar: RefObject<HTMLElement | null>, large: RefObject<HTMLEle
     })
     observer.observe(heading)
     return () => observer.disconnect()
-  }, [bar, large, title])
+  }, [bar, large, title, compact])
   return isUnder
 }
 

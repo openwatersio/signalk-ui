@@ -33,7 +33,7 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { Item } from '@/data/model'
 import { pageIds, pageName } from './layout'
-import type { LayoutPage } from './model'
+import type { App, LayoutPage } from './model'
 import { countFor, PRESETS, type Preset } from './presets'
 
 /** The icons a page can have, by the name saved with it. */
@@ -526,6 +526,8 @@ interface AddPageProps {
   onOpenChange: (open: boolean) => void
   pages: LayoutPage[]
   items: readonly Item[]
+  /** The chart app a page with a chart would show. */
+  chart?: App
   /** Adds an empty page, or a ready-made one. */
   onAdd: (preset?: Preset) => void
 }
@@ -534,9 +536,9 @@ interface AddPageProps {
  * The pages there are to add: an empty one to arrange by hand, and the ready-made ones that would have something to
  * show on this boat and aren't on Home already.
  */
-export function AddPage({ open, onOpenChange, pages, items, onAdd }: AddPageProps) {
+export function AddPage({ open, onOpenChange, pages, items, chart, onAdd }: AddPageProps) {
   const has = new Set(pages.map((page) => page.preset))
-  const offered = PRESETS.map((preset) => ({ preset, count: countFor(preset, items) })).filter(
+  const offered = PRESETS.map((preset) => ({ preset, count: countFor(preset, items, chart) })).filter(
     ({ preset, count }) => count > 0 && !has.has(preset.preset)
   )
   const row =

@@ -10,6 +10,7 @@ import {
   Check,
   CircleMinus,
   CornerUpRight,
+  Maximize2,
   Minus,
   Pencil,
   Plus,
@@ -54,8 +55,10 @@ import { appPath, starterPaths, type App, type LayoutPage as Pages, type Size, t
 import { isFocusTaken } from '@/home/menuFocus'
 import { AddPage, PageDots, PageField, PageIcon, PageTabs, useIsWide, useSwipe } from '@/home/Pages'
 import { Found } from '@/home/Found'
+import { useChart } from '@/home/chart'
+import { ChartPage, READINGS_GRID, useArrangement } from '@/home/ChartPage'
 import { GRID, SPANS } from '@/home/grid'
-import { ownPage, presetOf, type Preset } from '@/home/presets'
+import { ownPage, presetOf, sectionsOf, type Preset } from '@/home/presets'
 import { useApps } from '@/home/useApps'
 import { useLayout } from '@/home/useLayout'
 import { AddonIcon } from '@/addons/AddonIcon'
@@ -125,6 +128,7 @@ export function HomePage() {
   useSwipe(box, (by) => show(current + by), !!draft, pages.length < 2)
   // With room for them, the pages are tabs in the bar. Without, they are dots under the page.
   const isWide = useIsWide(box)
+  const arrangement = useArrangement(box)
   // The keys are listened for once, and turn from whichever page is showing when one is pressed.
   // That is set before a page is painted, so a key pressed right then doesn't count from the page before.
   const turn = useRef<(by: 1 | -1) => void>(() => {})
@@ -215,15 +219,42 @@ export function HomePage() {
   const name = pageName(page, current)
   // A ready-made page, which shows what it finds on the boat in place of what someone put there.
   const preset = presetOf(page?.preset)
+  const isChart = !!preset?.hasChart
+  const chart = useChart(apps.data, layout.lastUsed, !layout.isPending)
+  // Pages with a chart that have been shown, in that order. Each keeps its chart running while Home is open.
+  const [charts, setCharts] = useState<string[]>([])
+  const pageId = pageIds(pages)[current]
+  if (isChart && pageId && !charts.includes(pageId)) setCharts([...charts, pageId])
+  const enter = cn(turned === 1 && 'animate-page-next', turned === -1 && 'animate-page-previous')
+  const heading = (
+    <PageHeading
+      page={page}
+      name={name}
+      index={current}
+      onChange={draft ? (change) => setDraft(changePage(draft, current, change)) : undefined}
+    />
+  )
+  const dots = (pages.length > 1 || draft) && (
+    <PageDots
+      pages={pages}
+      current={current}
+      onGo={show}
+      onAdd={draft ? () => setIsAddingPage(true) : undefined}
+      onEarlier={draft && current > 0 ? () => carryPage(current, current - 1) : undefined}
+      onLater={draft && current < pages.length - 1 ? () => carryPage(current, current + 1) : undefined}
+      isArranging={!!draft && pages.length > 1}
+    />
+  )
   const changePreset = (next: Pages) => draft && setDraft(setPage(draft, current, next))
   return (
-    <div ref={box} className="relative flex min-h-full flex-col">
+    <div ref={box} className={cn('relative flex flex-col', isChart ? 'h-full' : 'min-h-full')}>
       <Page
         wide
+        compact={isChart}
         // The first page is the boat's own. The others are known by their names, which their tabs already show.
         title={current === 0 ? (boat ?? 'Home') : isWide ? undefined : name}
         center={
-          isWide && (
+          isWide ? (
             <PageTabs
               pages={pages}
               current={current}
@@ -232,20 +263,26 @@ export function HomePage() {
               onMove={draft ? carryPage : undefined}
               onChange={draft ? (change) => setDraft(changePage(draft, current, change)) : undefined}
             />
+          ) : (
+            // Beside a chart on a phone on its side, the bar is the one place with room for them.
+            isChart && arrangement === 'side' && dots
           )
         }
         heading={
-          current === 0 ? (
+          current === 0 && !isChart ? (
             <Header />
           ) : isWide ? (
             <h1 className="sr-only">{name}</h1>
+          ) : isChart ? (
+            // While editing the bar is full of buttons, and the field that names the page is under it.
+            !draft && (
+              <h1 className="flex min-w-0 items-center gap-2 px-1 text-lg font-semibold">
+                <PageIcon page={page} index={current} className="size-5 flex-none text-muted-foreground" />
+                <span className="truncate">{name}</span>
+              </h1>
+            )
           ) : (
-            <PageHeading
-              page={page}
-              name={name}
-              index={current}
-              onChange={draft ? (change) => setDraft(changePage(draft, current, change)) : undefined}
-            />
+            heading
           )
         }
         isBusy={!!draft}
@@ -295,9 +332,23 @@ export function HomePage() {
               )}
             </>
           ) : (
-            <Button variant="raised" size="icon" aria-label="Find an app" onClick={() => setIsFinding(true)}>
-              <Search />
-            </Button>
+            <>
+              {/* Here and not on the chart, whose own buttons reach every corner of it on a small screen. */}
+              {isChart && chart && (
+                <ButtonLink
+                  to={appPath(chart.id)}
+                  variant="raised"
+                  size="icon"
+                  aria-label={`Open ${chart.name}`}
+                  title={`Open ${chart.name}`}
+                >
+                  <Maximize2 />
+                </ButtonLink>
+              )}
+              <Button variant="raised" size="icon" aria-label="Find an app" onClick={() => setIsFinding(true)}>
+                <Search />
+              </Button>
+            </>
           )
         }
         menu={
@@ -323,58 +374,85 @@ export function HomePage() {
                 </Message>
               )
             const shown = shownOn(pages, found, current)
-            if (!found.length && !shown.length && !draft && pages.length < 2) return <NoApps />
+            if (!found.length && !shown.length && !draft && !preset && pages.length < 2) return <NoApps />
             // Outside editing a change is saved as it is made.
             const change = draft ? setDraft : isReady ? layout.setPages : undefined
             const nothing = pages.length > 1 ? 'Nothing on this page' : 'Nothing on Home'
+            const content = (
+              <>
+                {preset && page && (
+                  <Found
+                    preset={preset}
+                    page={page}
+                    items={items}
+                    context={context}
+                    isEditing={!!draft}
+                    // What was added by hand follows, so the page is never called empty for want of what it finds.
+                    isAlone={!shown.length}
+                    grid={isChart ? (shown.length ? GRID : READINGS_GRID[arrangement]) : undefined}
+                    onChange={changePreset}
+                    onOwn={() => changePreset(ownPage(preset, items, page))}
+                  />
+                )}
+                {shown.length ? (
+                  // Set apart from what a ready-made page found, which comes first.
+                  <div className={cn(preset && 'pt-6')}>
+                    <Grid
+                      shown={shown}
+                      pages={pages}
+                      on={current}
+                      context={context}
+                      onSettings={change && ((item) => setSetting({ item }))}
+                      isEditing={!!draft}
+                      onEdit={isReady ? edit : undefined}
+                      onChange={setDraft}
+                    />
+                  </div>
+                ) : preset ? null : draft ? (
+                  <Message title={nothing} action={<Button onClick={() => find()}>Add</Button>}>
+                    Apps and widgets go here.
+                  </Message>
+                ) : (
+                  <Message title={nothing} action={<Button onClick={() => find()}>Add</Button>}>
+                    Apps and widgets go here. Every app is still a search away.
+                  </Message>
+                )}
+              </>
+            )
+            const ids = pageIds(pages)
             return (
               <>
-                <div
-                  // Made anew for each page, so each comes in from the side it was turned to from.
-                  key={pageIds(pages)[current]}
-                  className={cn(
-                    'motion-reduce:animate-none',
-                    turned === 1 && 'animate-page-next',
-                    turned === -1 && 'animate-page-previous'
-                  )}
-                >
-                  {preset && page && (
-                    <Found
-                      preset={preset}
-                      page={page}
-                      items={items}
+                {charts.map((id) => {
+                  const isShown = isChart && id === pageId
+                  // One whose page was removed, or is an ordinary page now, stops.
+                  if (!presetOf(pages[ids.indexOf(id)]?.preset)?.hasChart) return null
+                  return (
+                    <ChartPage
+                      key={id}
+                      isShown={isShown}
+                      app={chart}
+                      arrangement={arrangement}
+                      enter={enter}
+                      above={isShown && draft && !isWide && <div className="flex-none px-4 pb-3">{heading}</div>}
+                      summary={isShown ? sectionsOf(preset, items, page).flatMap((section) => section.widgets) : []}
                       context={context}
                       isEditing={!!draft}
-                      // What was added by hand follows, so the page is never called empty for want of what it finds.
-                      isAlone={!shown.length}
-                      onChange={changePreset}
-                      onOwn={() => changePreset(ownPage(preset, items, page))}
-                    />
-                  )}
-                  {shown.length ? (
-                    // Set apart from what a ready-made page found, which comes first.
-                    <div className={cn(preset && 'pt-6')}>
-                      <Grid
-                        shown={shown}
-                        pages={pages}
-                        on={current}
-                        context={context}
-                        onSettings={change && ((item) => setSetting({ item }))}
-                        isEditing={!!draft}
-                        onEdit={isReady ? edit : undefined}
-                        onChange={setDraft}
-                      />
-                    </div>
-                  ) : preset ? null : draft ? (
-                    <Message title={nothing} action={<Button onClick={() => find()}>Add</Button>}>
-                      Apps and widgets go here.
-                    </Message>
-                  ) : (
-                    <Message title={nothing} action={<Button onClick={() => find()}>Add</Button>}>
-                      Apps and widgets go here. Every app is still a search away.
-                    </Message>
-                  )}
-                </div>
+                      foot={dots}
+                    >
+                      {isShown && content}
+                      {isShown && background && <Credit photo={background} className="px-1 pt-2 pb-0 md:px-1" />}
+                    </ChartPage>
+                  )
+                })}
+                {!isChart && (
+                  <div
+                    // Made anew for each page, so each comes in from the side it was turned to from.
+                    key={pageId}
+                    className={cn('motion-reduce:animate-none', enter)}
+                  >
+                    {content}
+                  </div>
+                )}
                 {/* Turning a page of Home takes the changes along. */}
                 <LeaveGuard when={isChanged} stays={(next) => next.pathname === '/'}>
                   Your changes to Home will be lost.
@@ -423,6 +501,7 @@ export function HomePage() {
                   onOpenChange={setIsAddingPage}
                   pages={pages}
                   items={items}
+                  chart={chart}
                   onAdd={addPage}
                 />
                 <Confirm
@@ -440,23 +519,18 @@ export function HomePage() {
           }}
         </Loaded>
       </Page>
-      {/* Above whatever the page scrolls under them, and at the bottom of a page too short to scroll. */}
-      {/* Keeps the photo's credit at the bottom of a page too short to scroll, as the dots do. */}
-      {isWide && <div className="mt-auto" />}
-      {!isWide && (
-        <div className="pointer-events-none sticky bottom-3 z-10 mt-auto flex justify-center pt-3">
-          <PageDots
-            pages={pages}
-            current={current}
-            onGo={show}
-            onAdd={draft ? () => setIsAddingPage(true) : undefined}
-            onEarlier={draft && current > 0 ? () => carryPage(current, current - 1) : undefined}
-            onLater={draft && current < pages.length - 1 ? () => carryPage(current, current + 1) : undefined}
-            isArranging={!!draft && pages.length > 1}
-          />
-        </div>
+      {/* A page with a chart has the dots and the photo's credit among its widgets, so the chart gets the height. */}
+      {!isChart && (
+        <>
+          {/* Above whatever the page scrolls under them, and at the bottom of a page too short to scroll. */}
+          {/* Keeps the photo's credit at the bottom of a page too short to scroll, as the dots do. */}
+          {isWide && <div className="mt-auto" />}
+          {!isWide && (
+            <div className="pointer-events-none sticky bottom-3 z-10 mt-auto flex justify-center pt-3">{dots}</div>
+          )}
+          {background && <Credit photo={background} />}
+        </>
       )}
-      {background && <Credit photo={background} />}
     </div>
   )
 }
@@ -491,9 +565,18 @@ function PageHeading({ page, name, index, onChange }: PageHeadingProps) {
 }
 
 /** Who took the photo behind Home, which Pexels asks to be shown with it. */
-function Credit({ photo }: { photo: NonNullable<ReturnType<typeof useShownBackground>> }) {
+function Credit({
+  photo,
+  className
+}: {
+  photo: NonNullable<ReturnType<typeof useShownBackground>>
+  className?: string
+}) {
   return (
-    <p data-credit className="flex items-center justify-end gap-1 px-5 pb-3 text-xs text-foreground/55 md:px-9">
+    <p
+      data-credit
+      className={cn('flex items-center justify-end gap-1 px-5 pb-3 text-xs text-foreground/55 md:px-9', className)}
+    >
       <span>
         Photo by {/* The name leads to the photo's page on Pexels, which is the link Pexels asks for. */}
         <a href={photo.url} target="_blank" rel="noreferrer" className="hover:text-foreground hover:underline">

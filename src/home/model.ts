@@ -99,19 +99,21 @@ export function buildApps(webapps: Webapp[] = []): App[] {
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
 }
 
-// What most boats report and most people look for first. Each line is one widget, from the first of its paths the
-// boat reports.
-const STARTERS = [
-  ['navigation.speedOverGround', 'navigation.speedThroughWater'],
-  ['navigation.courseOverGroundTrue', 'navigation.headingTrue', 'navigation.headingMagnetic'],
-  ['environment.wind.speedApparent', 'environment.wind.speedTrue'],
-  ['environment.depth.belowTransducer', 'environment.depth.belowKeel', 'environment.depth.belowSurface']
-]
+/**
+ * What most boats report and most people look for first. Each is one widget, from the first of its paths the boat
+ * reports.
+ */
+export const ESSENTIALS = {
+  speed: ['navigation.speedOverGround', 'navigation.speedThroughWater'],
+  course: ['navigation.courseOverGroundTrue', 'navigation.headingTrue', 'navigation.headingMagnetic'],
+  wind: ['environment.wind.speedApparent', 'environment.wind.speedTrue'],
+  depth: ['environment.depth.belowTransducer', 'environment.depth.belowKeel', 'environment.depth.belowSurface']
+}
 
 /** The paths of the widgets a new Home starts with, from what the boat reports. */
 export const starterPaths = (reported: Iterable<string>): string[] => {
   const has = new Set(reported)
-  return STARTERS.flatMap((paths) => paths.find((path) => has.has(path)) ?? [])
+  return Object.values(ESSENTIALS).flatMap((paths) => paths.find((path) => has.has(path)) ?? [])
 }
 
 /**

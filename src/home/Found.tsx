@@ -24,6 +24,11 @@ interface FoundProps {
   isEditing: boolean
   /** Nothing else is on the page, so when nothing is found either, this says so. */
   isAlone: boolean
+  /**
+   * The classes of the page's own grid, on a page whose arrangement is fixed. What it found can then be hidden, but
+   * not resized, moved or made someone's own.
+   */
+  grid?: string
   onChange: (page: LayoutPage) => void
   /** Turns the page into an ordinary one, with what it found as widgets of its own. */
   onOwn: () => void
@@ -33,7 +38,7 @@ interface FoundProps {
  * What a ready-made page finds: a widget for everything of its kind on the boat, under a heading for each kind.
  * Nothing here is placed by hand, so nothing is dragged. While editing, a widget can be resized, moved among its kind, or hidden.
  */
-export function Found({ preset, page, items, context, isEditing, isAlone, onChange, onOwn }: FoundProps) {
+export function Found({ preset, page, items, context, isEditing, isAlone, grid, onChange, onOwn }: FoundProps) {
   const sections = sectionsOf(preset, items, page)
   // Counted from what the boat has now. Something hidden that has since left the boat can't be shown again.
   const hidden = sections.reduce((count, section) => count + section.hidden, 0)
@@ -50,20 +55,21 @@ export function Found({ preset, page, items, context, isEditing, isAlone, onChan
       {sections.map(
         (section) =>
           section.widgets.length > 0 && (
-            <section key={section.title} aria-label={section.title} className="pt-3 first:pt-0">
+            <section key={section.title} aria-label={section.title} className={cn('pt-3 first:pt-0', grid && 'flex-1')}>
               {/* One kind needs no heading: the page's name already says it. */}
               {sections.length > 1 && (
                 <h2 className="px-1 pt-2 text-sm font-semibold text-muted-foreground in-data-photo:text-foreground/75">
                   {section.title}
                 </h2>
               )}
-              <ul className={GRID}>
+              <ul className={grid ?? GRID}>
                 {section.widgets.map((widget, index) => (
                   <FoundTile
                     key={widget.id}
                     item={widget}
                     context={context}
                     isEditing={isEditing}
+                    isFixed={!!grid}
                     onResize={(size) => onChange(resizeFound(page, foundAt(widget), size))}
                     onHide={() => onChange(hideFound(page, foundAt(widget)))}
                     onEarlier={
@@ -81,14 +87,14 @@ export function Found({ preset, page, items, context, isEditing, isAlone, onChan
           )
       )}
       {/* What is done to everything the page found, said under it. */}
-      {isEditing && (
+      {isEditing && (hidden > 0 || !grid) && (
         <div className="flex flex-wrap gap-2 px-1 pt-4">
           {hidden > 0 && (
             <Button variant="raised" size="sm" onClick={() => onChange(hideFound(page))}>
               <Eye /> Show {hidden} hidden
             </Button>
           )}
-          {!isEmpty && (
+          {!isEmpty && !grid && (
             <Button
               variant="raised"
               size="sm"
@@ -108,13 +114,15 @@ interface FoundTileProps {
   item: WidgetItem
   context: Context
   isEditing: boolean
+  /** It fills its place in a fixed arrangement, whatever its size. */
+  isFixed: boolean
   onResize: (size: Size) => void
   onHide: () => void
   onEarlier?: () => void
   onLater?: () => void
 }
 
-function FoundTile({ item, context, isEditing, onResize, onHide, onEarlier, onLater }: FoundTileProps) {
+function FoundTile({ item, context, isEditing, isFixed, onResize, onHide, onEarlier, onLater }: FoundTileProps) {
   const [isOpen, setIsOpen] = useState(false)
   // A menu left open when editing ends would open by itself the next time.
   if (!isEditing && isOpen) setIsOpen(false)
@@ -125,7 +133,7 @@ function FoundTile({ item, context, isEditing, onResize, onHide, onEarlier, onLa
   const said = describe(item, context)
   const opens = said.opens
   return (
-    <li className={cn('relative flex min-w-0', SPANS[size])}>
+    <li className={cn('relative flex min-w-0', !isFixed && SPANS[size])}>
       {/* The same link in both modes, as an arranged tile is. While editing it is the button for the menu. */}
       <Link
         ref={link}
@@ -166,7 +174,8 @@ function FoundTile({ item, context, isEditing, onResize, onHide, onEarlier, onLa
           finalFocus={() => !isFocusTaken(menu.current) && link.current}
           aria-label={`Arrange ${said.name}`}
         >
-          {type &&
+          {!isFixed &&
+            type &&
             type.sizes.length > 1 &&
             type.sizes.map((each) => (
               <DropdownMenuItem key={each} onClick={() => onResize(each)}>
@@ -174,12 +183,16 @@ function FoundTile({ item, context, isEditing, onResize, onHide, onEarlier, onLa
                 {each === size && <Check className="ml-auto" />}
               </DropdownMenuItem>
             ))}
-          <DropdownMenuItem disabled={!onEarlier} onClick={onEarlier}>
-            <ArrowLeft /> Move earlier
-          </DropdownMenuItem>
-          <DropdownMenuItem disabled={!onLater} onClick={onLater}>
-            <ArrowRight /> Move later
-          </DropdownMenuItem>
+          {!isFixed && (
+            <>
+              <DropdownMenuItem disabled={!onEarlier} onClick={onEarlier}>
+                <ArrowLeft /> Move earlier
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={!onLater} onClick={onLater}>
+                <ArrowRight /> Move later
+              </DropdownMenuItem>
+            </>
+          )}
           <DropdownMenuItem onClick={onHide}>
             <EyeOff /> Hide
           </DropdownMenuItem>
