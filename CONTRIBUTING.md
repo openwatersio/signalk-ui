@@ -92,7 +92,7 @@ The address holds what is shown: `?widget=battery&look=night` is one widget in t
 
 ## Checks
 
-CI runs `npm run check`, `npm test`, `npm run build` and `npm pack --dry-run` in one job, and `npm run test:e2e` in another. The [native apps' tests](.github/workflows/native.yml) run when a change can affect them. It also checks that `package-lock.json` matches `package.json` and only names packages from npm, that workflow actions match their lockfile, and runs Signal K's shared [plugin CI](.github/workflows/plugin-ci.yml), which installs, builds and tests the plugin on Linux x64 and arm64. A pull request that changes only the native apps, their tools or the docs skips the browser tests and the plugin CI. [affects-web.sh](scripts/affects-web.sh) decides. Everything for the web UI runs on every push to `main`.
+CI runs `npm run check`, `npm test`, `npm run build` and `npm pack --dry-run` in one job, and `npm run test:e2e` in another. The [native apps' tests](.github/workflows/native.yml) run on a pull request or a push to `main` that can affect them, which [affects-native.sh](scripts/affects-native.sh) decides: an app's `parity.md` or README alone doesn't run them. It also checks that `package-lock.json` matches `package.json` and only names packages from npm, that workflow actions match their lockfile, and runs Signal K's shared [plugin CI](.github/workflows/plugin-ci.yml), which installs, builds and tests the plugin on Linux x64 and arm64. A pull request that changes only the native apps, their tools or the docs skips the browser tests and the plugin CI. [affects-web.sh](scripts/affects-web.sh) decides. Everything for the web UI runs on every push to `main`.
 
 ## Previews
 
