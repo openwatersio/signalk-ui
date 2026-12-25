@@ -305,7 +305,7 @@ For an add-on to rely on this, it has to do what theirs does today.
 
 | Stage | Delivers | State |
 | --- | --- | --- |
-| **1. See them** | The Notifications page with the boat's notifications for everyone, the bell showing the most urgent, a mark on values in Data and on the levels that lead to them, the notification on its value's page, acknowledge and silence. No sound | Built |
+| **1. See them** | The Notifications page with the boat's notifications for everyone, the bell showing the most urgent, a mark on values in Data and on the levels that lead to them, the notification on its value's page, and acknowledge. No sound | Built |
 | **2. The ladder** | [Toasts](#toasts), the banner's first version, are built. The ladder and its clock are written. The web and the native apps sound by them. Next are the toast that grows at Sounding, taking over the screen at Reaching out, and what ended since the page opened | Started |
 | **3. Asleep and away** | The wired sounder, then notifications from the installed web app and the native app | Not started |
 | **Later** | Raising man overboard from the shell, and the library, web component, actions and links for add-ons | Not started |
