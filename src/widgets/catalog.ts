@@ -1,3 +1,4 @@
+import { slotsOf, type Field } from './fields'
 import type { Part } from './tree'
 import { MAX_DECIMALS, type Sample, type WidgetType } from './types'
 
@@ -19,6 +20,14 @@ const sample = (name: string, value: number, units: string, more: Sample['meta']
   value,
   meta: { units, ...more }
 })
+
+const BATTERY: Field[] = [
+  { id: 'charge', show: 'level', path: 'capacity.stateOfCharge', title: 'Charge', kind: 'ratio', main: true },
+  { id: 'voltage', show: 'number', path: 'voltage' },
+  { id: 'current', show: 'number', path: 'current' },
+  { id: 'power', show: 'number', path: 'power' },
+  { id: 'temperature', show: 'number', path: 'temperature' }
+]
 
 /** What a charger and an alternator both report, drawn the same way. */
 const charging = {
@@ -120,38 +129,8 @@ export const TYPES: WidgetType[] = [
     sizes: ['2x1', '1x1', '2x2'],
     defaultSize: '2x1',
     device: { title: 'Battery', each: 'electrical.batteries.*', noun: 'battery', sample: 'House battery' },
-    slots: {
-      charge: { title: 'Charge', kind: 'ratio', scaled: true, under: 'capacity.stateOfCharge' },
-      voltage: { title: 'Voltage', kind: 'number', under: 'voltage' },
-      current: { title: 'Current', kind: 'number', under: 'current' },
-      power: { title: 'Power', kind: 'number', under: 'power' },
-      temperature: { title: 'Temperature', kind: 'number', under: 'temperature' }
-    },
-    body: [
-      {
-        sizes: ['1x1'],
-        ...column(
-          { is: 'value', value: 'charge', unit: 'none', grow: 3 },
-          { is: 'value', value: 'voltage', unit: 'inline', grow: 2 }
-        )
-      },
-      {
-        sizes: ['2x1'],
-        ...row(
-          {
-            ...column({ is: 'value', value: 'charge', unit: 'none', align: 'start' }, { is: 'bar', value: 'charge' }),
-            grow: 3
-          },
-          { ...column(reading('voltage'), reading('current')), grow: 2 }
-        )
-      },
-      column(
-        { is: 'value', value: 'charge', unit: 'none', grow: 3 },
-        { is: 'bar', value: 'charge' },
-        { ...row(reading('voltage'), reading('current')), grow: 1 },
-        { ...row(reading('power'), reading('temperature')), grow: 1 }
-      )
-    ],
+    fields: BATTERY,
+    slots: slotsOf(BATTERY),
     preview: {
       charge: sample('Charge', 0.82, 'ratio', percent),
       voltage: sample('Voltage', 12.8, 'V'),

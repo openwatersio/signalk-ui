@@ -156,7 +156,7 @@ function value(part: Part, drawing: Drawing) {
     <span style={box} className={cn(MEASURED, 'flex items-center', JUSTIFY[align])}>
       <span className="flex items-baseline gap-1">
         <Figure slot={shown} style={fit(shown, shown.unit && unit === 'inline' ? 72 : 88, 72)} />
-        {unit === 'inline' && <span className="text-xs text-muted-foreground">{shown.unit}</span>}
+        {unit === 'inline' && shown.unit && <span className="text-xs text-muted-foreground">{shown.unit}</span>}
       </span>
     </span>
   )
@@ -194,6 +194,8 @@ function bar(part: Part, drawing: Drawing) {
   if (!slot) return null
   const isUp = part.direction === 'up'
   const share = shareOf(slot)
+  // With no range to draw against, an empty track would read as an empty tank.
+  if (!slot.scale) return null
   const marks = bands(slot)
   const track = (
     <span

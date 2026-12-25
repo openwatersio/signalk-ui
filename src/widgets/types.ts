@@ -1,5 +1,6 @@
 import type { Meta } from '@/data/model'
 import type { Size } from '@/home/model'
+import type { Field } from './fields'
 import type { Body } from './tree'
 
 /** What a slot measures, which narrows the paths offered for it. */
@@ -60,8 +61,10 @@ export interface WidgetType {
   /** Set for a widget about one device, whose slots are paths under it. */
   device?: DeviceDef
   slots: Record<string, SlotDef>
-  /** How it is drawn, as a tree of parts. */
-  body: Body
+  /** What it shows, for the host to lay out at each size. */
+  fields?: Field[]
+  /** How it is drawn, as a tree of parts, for a type that isn't made of fields. */
+  body?: Body
   options?: { type: 'object'; properties: Record<string, OptionDef> }
   /** A made-up value for each slot, which the type is drawn with where it is offered. */
   preview: Record<string, Sample>
