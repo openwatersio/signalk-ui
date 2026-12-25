@@ -247,7 +247,7 @@ describe('waiting', () => {
       if (url.includes('/jobs?')) return Response.json({ jobs: [job, ...(url.includes('/51/') ? more : [])] })
       return Response.json({ workflow_runs: url.endsWith('=queued') ? [older] : [push, strangers] })
     })
-    return (await new GitHub(DEFAULTS, 'token').waiting(new Map(tried), new Set(stopped))).map((one) => one.label)
+    return (await new GitHub(DEFAULTS, 'token').waiting(new Map(tried), new Map(stopped))).map((one) => one.label)
   }
   const asking = { name: 'Find a Mac', status: 'in_progress' }
   const promised = { name: 'iOS app on our Mac / Test', status: 'queued' }
@@ -258,12 +258,20 @@ describe('waiting', () => {
     expect(await waiting({ ...asking, status: 'completed' })).toEqual([])
   })
 
+  it('keeps a run in line when it had to stop before saying that it was ready', async () => {
+    const stopped = [['ci-mac-40-2', false]]
+    expect(await waiting(asking, [['ci-mac-40-2', 1]], [], stopped)).toEqual(['ci-mac-40-2', 'ci-mac-51-2'])
+    expect(await waiting(asking, [['ci-mac-40-2', 2]], [], stopped)).toEqual(['ci-mac-51-2'])
+  })
+
   it('gives a second try to a job it stopped itself', async () => {
     const again = { name: 'Find a Mac again', status: 'in_progress' }
     const first = (conclusion) => ({ name: 'iOS app on our Mac / Test', status: 'completed', steps: [{ conclusion }] })
     const tried = [['ci-mac-51-2', 1]]
-    const stopped = ['ci-mac-51-2']
+    const stopped = [['ci-mac-51-2', true]]
     expect(await waiting(again, tried, [first('cancelled')], stopped)).toEqual(['ci-mac-51-2-again'])
+    // Stopped before the job began, so what ran it was another Mac.
+    expect(await waiting(again, tried, [first('cancelled')], [['ci-mac-51-2', false]])).toEqual([])
     // It ran out of time, or a test had failed by then.
     expect(await waiting(again, tried, [first('cancelled')])).toEqual([])
     expect(await waiting(again, tried, [first('failure')], stopped)).toEqual([])

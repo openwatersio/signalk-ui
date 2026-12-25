@@ -15,6 +15,8 @@ If no Mac answers, the job runs on GitHub's.
 
 If our Mac runs low on memory during a test job, the program stops the job, and it can take GitHub ten minutes to notice. **Find a Mac again** then waits up to 45 minutes for the same Mac, and the job starts over there. The Mac doesn't answer if a step had already failed, if the job ran out of time, or if the program has restarted since. Without an answer, or if the second try is stopped too, the job runs on GitHub's. An upload isn't tried again on ours, and goes to GitHub's.
 
+If memory runs low before the job has begun, the run stays in line, and our Mac takes it once more when there is room.
+
 The alarm tests usually fail on GitHub's Macs with "Alerts are not on", because the push service in the simulator there keeps reconnecting. So a run that ends up there can fail with nothing wrong in the app. The second try can go once those tests pass there.
 
 A test that fails on ours fails the run. To try it again, run all jobs again, not only the failed ones.

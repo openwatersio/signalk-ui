@@ -402,9 +402,10 @@ export class GitHub {
 
   /**
    * What needs a Mac: uploads first, then the oldest. `tries` counts how often this one has tried each, and `stopped`
-   * has the labels of the jobs it stopped itself. Only those get a second try: one that ran out of time would again.
+   * has the labels whose last try it stopped itself, with whether the job had begun. Only those get another: one that
+   * ran out of time would again.
    */
-  async waiting(tries, stopped = new Set()) {
+  async waiting(tries, stopped = new Map()) {
     const path = `repos/${this.config.repo}/actions/runs?per_page=100&status=`
     const pages = [await this.call('GET', `${path}in_progress`), await this.call('GET', `${path}queued`)]
     const runs = pages.flatMap((page) => page.workflow_runs).filter((each) => isOurs(each, this.config.repo))
@@ -415,8 +416,10 @@ export class GitHub {
       for (const work of Object.keys(WORK)) {
         const label = labelFor(each, work)
         const tried = tries.get(label) ?? 0
-        const allowed = work !== 'again' || (stopped.has(labelFor(each)) && !hasFailed(jobs))
-        if (tried < 3 && (isPromised(jobs, work) || (isAsking(jobs, work) && !tried && allowed)))
+        const allowed = work !== 'again' || (stopped.get(labelFor(each)) && !hasFailed(jobs))
+        // Stopped before it could promise anything, so the run is still asking. That leaves a try for keeping a promise.
+        const unanswered = !tried || (tried < 2 && stopped.has(label))
+        if (tried < 3 && (isPromised(jobs, work) || (isAsking(jobs, work) && unanswered && allowed)))
           found.push({ each, work, label })
       }
     }
@@ -485,6 +488,7 @@ async function takeJob(config, github, one, stopped) {
   const copy = new Copy(config, label)
   let runner
   let started = false
+  stopped.delete(label)
   try {
     await copy.start()
     const network = await checkNetwork(copy)
@@ -526,8 +530,7 @@ async function takeJob(config, github, one, stopped) {
     log(`${label} ended (${outcome}). Memory in use peaked at ${copy.peakMB} MB.`)
     await saveDiagnostics(copy, label)
   } finally {
-    // Not one that was stopped before its job began: that takes the same label again, and can still run out of time.
-    if (copy.stopped && started) stopped.add(label)
+    if (copy.stopped) stopped.set(label, started)
     if (runner) await github.unregister(runner.id)
     await copy.delete()
   }
@@ -586,7 +589,7 @@ async function serve(config) {
   log(`Waiting for iOS jobs from ${config.repo}.`)
   const line = new Line(github)
   const tries = new Map()
-  const stopped = new Set()
+  const stopped = new Map()
   /** The label of what this Mac is doing, and whether it is still busy with it. */
   let taken
   let busy = false
