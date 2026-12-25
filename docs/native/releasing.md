@@ -33,7 +33,7 @@ The newest build isn't always the one in the public test. To change the text the
 
 ## Privacy
 
-Both stores link to [the privacy policy](../../PRIVACY.md) and ask what the apps collect. When an app starts to send, keep or ask for something new, change the policy in the same pull request, then check the answers in both stores and in [PrivacyInfo.xcprivacy](../../ios/SignalK/PrivacyInfo.xcprivacy).
+Both stores and the last row of Account in the apps link to [the privacy policy](../../PRIVACY.md). The stores also ask what the apps collect. When an app starts to send, keep or ask for something new, change the policy in the same pull request, then check the answers in both stores and in [PrivacyInfo.xcprivacy](../../ios/SignalK/PrivacyInfo.xcprivacy).
 
 ## Switching it on
 
@@ -163,7 +163,6 @@ It will be Google Play's open testing, which anyone can join from a link. Before
 
 - every declaration under **App content** has to be filled in, including both in step 5 of [Google Play](#google-play). The one left is for the `connectedDevice` foreground service, which needs its video
 - the store listing needs its text and pictures
-- the app needs a link to the [privacy policy](../../PRIVACY.md) inside it, which Google asks of every app
 - Google has to review the release
 
 When it opens, write to the group, and put the test's link in the README in place of the group's.

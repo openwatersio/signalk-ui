@@ -148,6 +148,9 @@ final class AppTests: XCTestCase {
         go(to: "Account")
         see(app.staticTexts["Signed in as admin"])
         picture("9 Account")
+        see(app.links["Privacy policy"].firstMatch).tap()
+        XCTAssertTrue(XCUIApplication(bundleIdentifier: "com.apple.mobilesafari").wait(for: .runningForeground, timeout: 15 * patience), "The privacy policy didn’t open")
+        app.activate()
 
         go(to: "Home")
         see(app.staticTexts["Freeboard-SK"]).tap()
