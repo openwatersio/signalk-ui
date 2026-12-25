@@ -284,29 +284,34 @@ test('an alarm that makes no sound shows over a sign-in page that covers unsaved
   await expect(toasts(page).getByRole('group', { name: 'The anchor is dragging' })).toBeVisible()
 })
 
-test('an alarm over that page is named on a boat open to everyone, and leads nowhere', async ({ page, context }) => {
+test('that page doesn’t name an alarm that the boat hides from visitors', async ({ page, context, browser }) => {
   const config = (await (await boat.page.request.get(CONFIG)).json()) as object
+  const allow = (subject: string, path: string) => ({
+    paths: [path],
+    permissions: [{ subject, permission: 'write' }]
+  })
+  const acls = [{ context: 'vessels.self', resources: [allow('admin', FAST), allow('any', '*')] }]
+  const stranger = await browser.newContext({ storageState: { cookies: [], origins: [] } })
   try {
-    const saved = await boat.page.request.put(CONFIG, { data: { ...config, allow_readonly: true } })
+    const saved = await boat.page.request.put(CONFIG, { data: { ...config, allow_readonly: true, acls } })
     expect(saved.ok()).toBe(true)
     await open(page, './#/settings/priority')
     await page.getByLabel('Delay (seconds)').fill('30')
     await context.clearCookies()
     await page.getByRole('button', { name: 'Save' }).click()
     await expect(page.getByRole('dialog', { name: 'Sign in to save your changes' })).toBeVisible()
-    await says({ [FAST]: DRAGGING })
-    const toast = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
-    await expect(toast.getByRole('button', { name: 'Snooze' })).toBeVisible()
-    // The server would refuse it, and the page it leads to is covered.
-    await expect(toast.getByRole('button')).toHaveCount(1)
-    await expect(toast.getByRole('link')).toHaveCount(0)
-    // However much it says, the way to sign in stays in reach.
-    await page.setViewportSize({ width: 390, height: 844 })
-    await says({ [FAST]: { ...DRAGGING, message: 'The anchor is dragging. '.repeat(150) } })
-    await expect(toasts(page).getByText('dragging. The anchor')).toBeVisible()
-    await page.getByLabel('Password').click({ timeout: 5000 })
+    const visitor = await stranger.newPage()
+    await open(visitor)
+    await says({ [FAST]: { ...DRAGGING, method: ['visual'] }, [LOW]: LOW_FUEL })
+    await expect(toasts(page).getByRole('group', { name: 'An alarm needs an answer' })).toBeVisible()
+    await expect(toasts(visitor).getByText('Fuel is under a quarter')).toBeVisible()
+    for (const screen of [page, visitor])
+      await expect(toasts(screen).getByText('The anchor is dragging')).toHaveCount(0)
+    // Nor one that visitors can see, since the page can't tell which those are.
+    await expect(toasts(page).getByText('Fuel is under a quarter')).toHaveCount(0)
   } finally {
-    expect((await boat.page.request.put(CONFIG, { data: config })).ok()).toBe(true)
+    await stranger.close()
+    expect((await boat.page.request.put(CONFIG, { data: { acls: [], ...config } })).ok()).toBe(true)
   }
 })
 
