@@ -34,7 +34,8 @@ export interface Drawing extends Scope {
 const slotOf = (part: Part, { slots }: Scope) => (typeof part.value === 'string' ? slots[part.value] : undefined)
 
 /** The slot a part's value is a share of, such as a tank's capacity. */
-const wholeOf = (part: Part, { slots }: Scope) => (typeof part.of === 'string' ? slots[part.of] : undefined)
+const wholeOf = (part: Part, { slots, absent }: Drawing) =>
+  typeof part.of === 'string' && !absent.has(part.of) ? slots[part.of] : undefined
 
 // The parts that are drawn to fill what room there is. Words and marks take only what they need.
 const GROWS = new Set(['stack', 'value', 'readings', 'equals', 'bar', 'gauge'])
@@ -66,7 +67,10 @@ function isLeftOut(part: Part, drawing: Drawing): boolean {
     const drawn = (Array.isArray(part.children) ? part.children : []).filter((child) => slotsIn(child).length > 0)
     return drawn.length > 0 && drawn.every((child) => !isPart(child) || isLeftOut(child, drawing))
   }
-  return slotsIn(part).some((slot) => drawing.absent.has(slot))
+  const isAbsent = (slot: unknown) => typeof slot === 'string' && drawing.absent.has(slot)
+  // A part of something is shown without its whole, and a portion can show the whole alone.
+  if (part.of !== undefined) return isAbsent(part.value) || (part.value === undefined && isAbsent(part.of))
+  return slotsIn(part).some(isAbsent)
 }
 
 /** Whether a body has a part this version can't draw, so the tile can say it needs a newer one. */
@@ -162,6 +166,7 @@ function value(part: Part, drawing: Drawing) {
           whole && `of ${saidOf(whole)}`
         )}
         align={align}
+        noteState={whole?.state}
         style={room(part)}
       />
     )
@@ -308,6 +313,8 @@ interface StackedProps {
   slot: SlotData
   /** The small text under it. */
   note: string
+  /** The state of what the small text says, which colors it when something is wrong. */
+  noteState?: State
   align?: keyof typeof ITEMS
   /** The room of the longest number it is one of, so that they all come out one size. */
   widest?: number
@@ -315,7 +322,7 @@ interface StackedProps {
 }
 
 /** A number with its unit under it, as large as fits its box. */
-function Stacked({ slot, note, align = 'center', widest = roomOf(slot), style }: StackedProps) {
+function Stacked({ slot, note, noteState = 'normal', align = 'center', widest = roomOf(slot), style }: StackedProps) {
   return (
     <span
       style={{ ...style, containerType: 'size' }}
@@ -323,7 +330,12 @@ function Stacked({ slot, note, align = 'center', widest = roomOf(slot), style }:
     >
       <Figure slot={slot} style={fit(widest, 100, 64)} />
       {/* Kept even when empty, so the number sits at the same height in every tile. */}
-      <span className="h-4 flex-none text-xs leading-4 text-muted-foreground">{note}</span>
+      <span
+        style={{ color: isOff(noteState) ? COLORS[noteState] : undefined }}
+        className="h-4 max-w-full flex-none truncate text-xs leading-4 text-muted-foreground"
+      >
+        {note}
+      </span>
     </span>
   )
 }
@@ -383,8 +395,10 @@ function wordingsOf(slot: SlotData | undefined, whole: SlotData | undefined, wor
   // On its own, a whole can't be left as a number that reads as how much there is.
   if (!slot) return ofWhole ? [`${word} ${saidOf(whole)}`.trim(), ofWhole] : []
   const own = saidOf(slot)
+  // The shortest keeps the one that is in an alarm zone, which the line is colored for.
+  const shortest = ofWhole && severityOf(whole.state) > severityOf(slot.state) ? ofWhole : own
   const all = ofWhole
-    ? [`${own} ${ofWhole}`, ...(slot.unit === whole.unit ? [`${slot.text} ${ofWhole}`] : []), own]
+    ? [`${own} ${ofWhole}`, ...(slot.unit === whole.unit ? [`${slot.text} ${ofWhole}`] : []), shortest]
     : [own]
   return word ? [`${word} ${all[0]}`, ...all] : all
 }
@@ -543,8 +557,11 @@ function gauge(part: Part, drawing: Drawing) {
       >
         <Figure
           slot={slot}
-          // A long number in a phone's smallest tile comes closer to the dial instead of being too small to read.
-          style={{ fontSize: `max(0.75rem, ${fit(roomOf(slot), isAngle ? 60 : 46, isSmall ? 30 : 26).fontSize})` }}
+          // A long number in a phone's smallest tile comes closer to the dial instead of being too small to read, and
+          // shrinks further only when it is wider than the tile.
+          style={{
+            fontSize: `max(min(0.75rem, ${(100 / roomOf(slot)).toFixed(1)}cqw), ${fit(roomOf(slot), isAngle ? 60 : 46, isSmall ? 30 : 26).fontSize})`
+          }}
         />
         {(slot.unit || !isAngle) && <span className="text-xs leading-none text-muted-foreground">{slot.unit}</span>}
       </span>

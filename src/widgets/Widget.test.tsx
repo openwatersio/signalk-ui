@@ -87,6 +87,13 @@ describe('a charger', () => {
     screen.getByText('370')
     expect(screen.queryByText('-112.4')).toBeNull()
   })
+
+  it('opens a reading it draws when an alarm takes the first one’s place', () => {
+    const high = { ...CURRENT, meta: { units: 'A', zones: [{ upper: -100, state: 'warn' }] } }
+    const item = { type: 'widget', id: 'c', widget: 'charger', root: at, size: '2x1' } as const
+    expect(say(item, contextOf(VOLTAGE, CURRENT)).opens?.path).toBe(VOLTAGE.path)
+    expect(say(item, contextOf(VOLTAGE, high, HOT)).opens?.path).toBe(CURRENT.path)
+  })
 })
 
 describe('a solar charger that reports more than fits', () => {
@@ -159,5 +166,12 @@ describe('a tank', () => {
     const low = liters('currentVolume', 0.024, { zones: [{ upper: 0.03, state: 'alarm' }] })
     render(<Widget item={tank} context={contextOf(level, low, capacity)} />)
     expect(screen.getByText('24 L of 200 L').style.color).toBe('var(--destructive)')
+  })
+
+  it('colors its capacity in an alarm zone, under a volume that is fine', () => {
+    const wrong = liters('capacity', 0.2, { zones: [{ lower: 0.19, state: 'alarm' }] })
+    render(<Widget item={tank} context={contextOf(volume, wrong)} />)
+    expect(screen.getByText('of 200 L').style.color).toBe('var(--destructive)')
+    expect(screen.getByText('124').style.color).not.toBe('var(--destructive)')
   })
 })
