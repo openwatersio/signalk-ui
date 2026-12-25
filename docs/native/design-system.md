@@ -243,7 +243,7 @@ The last row is a real difference. The web lays plugins out in a grid of cards o
 | --- | --- | --- | --- |
 | A single switch or choice | Saves at once | The same | The same |
 | A form | On the page, with a bar at the bottom while something is unsaved | A sheet with Cancel and Save at the top | A full screen with Close and Save in the bar |
-| Something to answer, with choices, such as an access request | One group in the list, with the choices and then the buttons, and no lines inside it | A `Section` for each: a `Picker` in the `.menu` style for each choice, then two `.bordered` buttons in the last row. `.listRowSeparator(.hidden)` inside | A `Card` for each: an exposed dropdown menu for each choice, then an `OutlinedButton` and a `FilledTonalButton` |
+| Something to answer, with choices, such as an access request | One group in the list, with the choices and then the buttons, and no lines inside it | A row that opens its own page: a `Picker` for each choice, then the yes in `.borderedProminent` and the no in `.bordered` under it | A row that opens its own page: an exposed dropdown menu for each choice, then a `Button` for the yes and a `FilledTonalButton` for the no |
 | A single name, such as renaming a boat | A dialog | A sheet at half height | A dialog |
 | Leaving with changes | Asks | Swiping the sheet away asks | Going back asks |
 | Reading, then doing something small | A popover | A sheet on a phone, a popover on a tablet | A bottom sheet, or a menu |
@@ -263,7 +263,9 @@ The five levels are the web's. Each platform already has its own idea of urgency
 | **Reaching out** | Critical, repeated | The same, repeated, over the lock screen where allowed |
 
 - **Title, then what's wrong, then the boat.** "Anchor dragging", "42 m from the anchor, limit 30 m", "Aurora". The boat's name shows only with more than one server.
-- **Actions are Acknowledge and Silence,** as in the app, and an emergency has only Acknowledge. If the answer can't reach the boat, the notification says so and stays.
+- **Touching an alert opens that alarm's page.** The page has what's wrong, the value as it is now, how long it has lasted, and one full-width Acknowledge. A heading for several, or an alert about a lost connection, opens Notifications.
+- **Acknowledge is in three places:** the alarm's page, a swipe on its row in Notifications, and Android's full-screen alarm. It answers for everyone, so a swipe only shows the button and never sends the answer by itself. If the answer doesn't reach the boat, the reason shows beside the button, which stays.
+- **Someone who isn't signed in is only told.** They have nothing to answer, so an alarm is one notification at the level Shown. It doesn't repeat, get louder or fill the screen, and touching it opens the value it's about. A phone whose access the boat ended keeps its alarms, since someone counted on them.
 - **Notifications group by boat,** and one that is answered or over disappears from every device. On Android the group has a silent heading with the boat's name. Without one Android adds its own, with a sound.
 - **On Android, the most urgent keeps the sound.** Android plays one of an app's sounds at a time, so the next would end it. A less urgent alert that comes in the first 30 seconds of an alarm goes up silently, and can sound if it is still up when the alarm ends. An emergency sounds until someone answers it or stops it on the phone. Others break into it for about a second, at most every 10 seconds, since opening the shade ends its sound without telling the app. Android also takes only so many alerts from one app, so the least urgent make way. On an iPhone the system decides what plays when several come together.
 - **The sounds are the web's patterns,** rendered to files, since both platforms play an alert's sound from a file.

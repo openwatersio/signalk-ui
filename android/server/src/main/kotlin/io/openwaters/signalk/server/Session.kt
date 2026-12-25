@@ -1,6 +1,7 @@
 package io.openwaters.signalk.server
 
 import io.openwaters.signalk.core.Access
+import io.openwaters.signalk.core.AccessRequest
 import io.openwaters.signalk.core.BoatApp
 import io.openwaters.signalk.core.BoatData
 import io.openwaters.signalk.core.BoatNotification
@@ -8,7 +9,9 @@ import io.openwaters.signalk.core.BoatNotifications
 import io.openwaters.signalk.core.Climbs
 import io.openwaters.signalk.core.Conditions
 import io.openwaters.signalk.core.Delta
+import io.openwaters.signalk.core.Expiration
 import io.openwaters.signalk.core.Meta
+import io.openwaters.signalk.core.Permission
 import io.openwaters.signalk.core.array
 import io.openwaters.signalk.core.bool
 import io.openwaters.signalk.core.get
@@ -96,9 +99,28 @@ data class SessionState(
     val isCatchingUp: Boolean = false,
     /** The keys of those it has said again so far, while it is. */
     val heardAgain: Set<String> = emptySet(),
+    /** Everyone and everything asking for access, once an admin's phone has heard. */
+    val requests: List<AccessRequest>? = null,
+    /** Why it couldn't hear of any. */
+    val requestsError: String? = null,
 ) {
     fun titleOf(notification: BoatNotification) = notification.title(about[notification.subject])
     fun subjectNameOf(notification: BoatNotification) = notification.subjectName(about[notification.subject])
+
+    /** Whether this phone hears of requests for access at all. */
+    val answersRequests get() = access?.let { it.isAdmin && !it.isOpen } == true
+
+    /** The server refuses an answer from anyone who may only look. */
+    fun canAcknowledge(notification: BoatNotification) = access?.canWrite == true && notification.canAcknowledge
+
+    /**
+     * Someone who isn't signed in where they could be, so they have nothing to answer. Whoever the server put out still counts
+     * on this phone, and hears alarms as before.
+     */
+    val isVisitor get() = access?.canSignIn == true && !wasSignedOut
+
+    /** How hard to try about a notification on this phone. */
+    fun attempt(notification: BoatNotification, now: Long) = climbs.attempt(notification, now).let { if (isVisitor) it.plain else it }
 
     /** The boat shows nothing until someone does something about it. A connection that is only lost comes back by itself. */
     val isClosed get() = trouble != null || connection == Connection.LOCKED
@@ -171,6 +193,7 @@ class Session(
     private var heard = BoatNotifications()
     private var hasHeardAll = false
     private var readingPartUnits: Job? = null
+    private var readingRequests: Job? = null
     /** How far the boat's clock is ahead of this phone's, in milliseconds. */
     private var boatAhead = 0L
     /** What has been asked about on this connection, with the time each limit was passed. */
@@ -308,6 +331,12 @@ class Session(
                 launch { askForConditions(http, stream) }
                 launch { loadHome(http, login) }
                 launch { readName(http) }
+                launch {
+                    while (true) {
+                        readRequestsNow(http)
+                        delay(REREAD_REQUESTS_MS.milliseconds)
+                    }
+                }
                 follow()
                 for (message in stream.messages) receive(message)
             } finally {
@@ -354,6 +383,7 @@ class Session(
                 learning = state.learning + (toLearn - state.about.keys),
             )
         }
+        if (delta.updates.any { update -> update.values.any { AccessRequest.isAbout(it.path) } }) readRequestsSoon()
         feed.keepMeta(delta)
         for (path in toLearn) listening?.launch {
             val reading = launch { readMeta(path) }
@@ -383,7 +413,7 @@ class Session(
 
     private suspend fun readMeta(path: String) {
         val url = state.value.url ?: return
-        val address = path.split('.').joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+        val address = path.split('.').joinToString("/", transform = ::part)
         var fields: JsonObject
         do {
             val changes = feed.metaChanges(path)
@@ -411,7 +441,7 @@ class Session(
                 null
             }
             val own = read("/signalk/v1/applicationData/user/unitpreferences/1.0.0")["activePreset"].string
-                ?.let { read("$UNITS_API/presets/${URLEncoder.encode(it, "UTF-8").replace("+", "%20")}") }
+                ?.let { read("$UNITS_API/presets/${part(it)}") }
             val preset = own ?: read("$UNITS_API/active") ?: return@launch
             val units = BoatData.partUnitsFrom(preset, read("$UNITS_API/categories"), read("$UNITS_API/definitions"), read("$UNITS_API/primary-categories"))
             feed.prefer(units)
@@ -426,6 +456,64 @@ class Session(
             _state.update { it.copy(notifications = it.notifications.close(notification)) }
         }
     }
+
+    // Answering
+
+    /** Says for everyone that someone has seen it. The change comes back from the boat, as it does to every other device. */
+    suspend fun acknowledge(notification: BoatNotification) {
+        val id = notification.id ?: return
+        // It goes on when whoever answered has left the page.
+        scope.async(line) { reachable().ask("/signalk/v2/api/notifications/${part(id)}/acknowledge", method = "POST") }.await()
+    }
+
+    suspend fun answer(request: AccessRequest, approves: Boolean, permission: Permission, expiration: Expiration) {
+        scope.async(line) {
+            val http = reachable()
+            http.ask(
+                "$REQUESTS/${part(request.identifier)}/${if (approves) "approved" else "denied"}",
+                JsonObject(mapOf("permissions" to JsonPrimitive(permission.id), "expiration" to JsonPrimitive(expiration.id))), "PUT",
+            )
+            readRequestsNow(http)
+        }.await()
+    }
+
+    /** Asks again who wants access, such as after it couldn't be read. */
+    fun reloadRequests() {
+        scope.launch(line) { state.value.url?.let { readRequestsNow(http(it)) } }
+    }
+
+    private fun reachable() = http(state.value.url ?: throw IOException(UNREACHABLE))
+
+    /** The server announces an answer a moment before it takes the request off its list. */
+    private fun readRequestsSoon() {
+        val url = state.value.url ?: return
+        readingRequests?.cancel()
+        readingRequests = listening?.launch {
+            delay(ANNOUNCED_EARLY_MS.milliseconds)
+            readRequestsNow(http(url))
+        }
+    }
+
+    /** Counts the times the requests were asked for, since only the last answer is current. */
+    private var requestReads = 0
+
+    private suspend fun readRequestsNow(http: Http) {
+        val read = ++requestReads
+        val before = era
+        fun show(change: (SessionState) -> SessionState) {
+            if (read == requestReads && era == before && state.value.url == http.url) _state.update(change)
+        }
+        if (!state.value.answersRequests) return show { it.copy(requests = null, requestsError = null) }
+        try {
+            val found = AccessRequest.all(http.ask(REQUESTS))
+            show { it.copy(requests = found, requestsError = null) }
+        } catch (error: IOException) {
+            // Those already here can still be answered.
+            show { if (it.requests == null) it.copy(requestsError = wordsFor(error)) else it }
+        }
+    }
+
+    private fun part(text: String) = URLEncoder.encode(text, "UTF-8").replace("+", "%20")
 
     private suspend fun readName(http: Http) {
         val name = try {
@@ -632,7 +720,7 @@ class Session(
         heard = BoatNotifications()
         _data.value = DataState()
         _home.value = HomeState()
-        _state.update { it.copy(access = null, conditions = null, notifications = BoatNotifications(), climbs = Climbs(), about = emptyMap()) }
+        _state.update { it.copy(access = null, conditions = null, notifications = BoatNotifications(), climbs = Climbs(), about = emptyMap(), requests = null, requestsError = null) }
     }
 
     /** Restarting ends whatever runs inside the connection, which may be what asked for it. */
@@ -760,6 +848,10 @@ class Session(
     companion object {
         private const val SELF_API = "/signalk/v1/api/vessels/self"
         private const val NOTIFICATIONS = "notifications.*"
+        private const val REQUESTS = "/skServer/security/access/requests"
+        private const val ANNOUNCED_EARLY_MS = 1000L
+        /** The server drops a request after an hour, and doesn't say so. */
+        private const val REREAD_REQUESTS_MS = 5 * 60_000L
         private const val UNREACHABLE = "Can’t reach Signal K."
         private const val RETRY_MS = 2000L
         /** Someone may turn security off, or let everyone look. */

@@ -90,6 +90,18 @@ class NavigatorTest {
         assertEquals(Screen.Account, navigator.current)
     }
 
+    /** The alert can be another boat's, and its pages start over when it opens. */
+    @Test fun anAlertOpensItsAlarm() {
+        val navigator = Navigator().apply { show("aurora"); go(Place.NOTIFICATIONS); open(Screen.Request("1")) }
+        navigator.showNotifications("wren", "notifications.mob gps.1 2")
+        navigator.show("wren")
+        assertEquals(listOf(Screen.Home, Screen.Notifications, Screen.Alarm("notifications.mob gps.1 2")), navigator.behind)
+        val kept = with(Navigator.Saver) { SaverScope { true }.save(navigator) }
+        assertEquals(navigator.behind, Navigator.Saver.restore(kept!!)!!.behind)
+        navigator.showNotifications("wren")
+        assertEquals(Screen.Notifications, navigator.current)
+    }
+
     @Test fun comesBackAsItWas() {
         inData.go(Place.HOME)
         inData.open(Screen.App("@signalk/freeboard-sk"))

@@ -51,7 +51,7 @@ private class Standing(val session: Session, val boat: String, val title: String
  */
 @Composable
 @Suppress("ComposableNaming") // It draws, and says whether it did.
-fun Notices(servers: Servers, open: Session, isFullScreen: Boolean, onAlarm: (Session) -> Unit): Boolean {
+fun Notices(servers: Servers, open: Session, isFullScreen: Boolean, onAlarm: (Session, BoatNotification) -> Unit): Boolean {
     val sessions by servers.all.collectAsStateWithLifecycle()
     val alarms = sessions.flatMap { session ->
         val state by session.state.collectAsStateWithLifecycle()
@@ -72,7 +72,7 @@ fun Notices(servers: Servers, open: Session, isFullScreen: Boolean, onAlarm: (Se
                 val level = alarm.notification.level
                 Notice(
                     "${alarm.boat}: ${alarm.title}", scheme.error, scheme.onError, more = alarms.size - 1,
-                    onClick = { onAlarm(alarm.session) },
+                    onClick = { onAlarm(alarm.session, alarm.notification) },
                     // One at a time, so an alarm that hasn't been read isn't closed with the one that has.
                     onClose = { alarm.session.close(alarm.notification) },
                 ) { Icon(painterResource(level.icon), level.label) }

@@ -5,19 +5,24 @@ import SwiftUI
 /// What on the boat needs someone, most urgent first.
 struct NotificationsView: View {
     @Environment(Session.self) private var session
+    @Environment(Servers.self) private var servers
     @Environment(\.joining) @Binding private var joining
+    @State private var path = NavigationPath()
 
     var body: some View {
-        NavigationStack {
-            BoatContent(hasContent: session.state == .open || !session.notifications.isEmpty || request != nil) {
-                if session.notifications.isEmpty, request == nil {
+        NavigationStack(path: $path) {
+            BoatContent(hasContent: hasContent) {
+                if session.notifications.isEmpty, request == nil, waiting.isEmpty, failure == nil {
                     ContentUnavailableView(
                         "Nothing needs your attention", systemImage: "bell",
                         description: Text("Notifications show up here when something does."))
                 } else {
                     TimelineView(.periodic(from: .now, by: 1)) { timeline in
                         List {
-                            if !session.notifications.isEmpty { Section { ForEach(session.notifications) { row($0, now: timeline.date) } } }
+                            if !session.notifications.isEmpty {
+                                Section { ForEach(session.notifications) { AlarmRow(notification: $0, now: timeline.date) } }
+                            }
+                            if !waiting.isEmpty || failure != nil { requests }
                             if let request { Section { requestRow(request) } }
                         }
                     }
@@ -27,7 +32,52 @@ struct NotificationsView: View {
             .background(Color(.systemGroupedBackground), ignoresSafeAreaEdges: .all)
             .navigationTitle("Notifications")
             .navigationDestination(for: DataStep.self, destination: DataPage.init)
+            .navigationDestination(for: NotificationStep.self) { step in
+                switch step {
+                case .alarm(let id): AlarmPage(id: id)
+                case .request(let request): RequestPage(request: request)
+                }
+            }
         }
+        // The one someone touched, wherever they were.
+        .onChange(of: servers.touched, initial: true) {
+            guard let touched = servers.touched, touched.boat == session.id else { return }
+            path = NavigationPath([NotificationStep.alarm(touched.id)])
+            servers.touched = nil
+        }
+    }
+
+    /// It only says that nothing needs anyone once it can tell.
+    private var hasContent: Bool {
+        if !session.notifications.isEmpty || request != nil { return true }
+        if case .waiting = session.requests, session.answersRequests { return false }
+        return session.state == .open
+    }
+
+    private var waiting: [AccessRequest] { session.requests.value ?? [] }
+    private var failure: String? { if case .failed(let why) = session.requests { why } else { nil } }
+
+    private var requests: some View {
+        Section {
+            if let failure {
+                LabeledContent {
+                    Button("Try again") { Task { await session.loadRequests() } }
+                } label: {
+                    Text("Couldn’t load access requests")
+                    Text(failure)
+                }
+            }
+            ForEach(waiting) { request in
+                NavigationLink(value: NotificationStep.request(request)) {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(request.title)
+                            Text(request.line).font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    } icon: { Image(systemName: request.systemImage).foregroundStyle(.tint) }
+                }
+            }
+        } header: { if !session.notifications.isEmpty { Text("Access requests") } }
     }
 
     /// This device's own request for access, and what it needs.
@@ -46,12 +96,28 @@ struct NotificationsView: View {
             } icon: { Image(systemName: "person.badge.key").foregroundStyle(Color.secondary) }
         }
     }
+}
 
-    private func row(_ notification: BoatNotification, now: Date) -> some View {
-        NavigationLink(value: DataStep.value(notification.subject)) {
-            NotificationLabel(notification: notification, now: now)
+/// One of the boat's, which a swipe answers too. The swipe only shows the button, since the answer is for everyone.
+private struct AlarmRow: View {
+    @Environment(Session.self) private var session
+    let notification: BoatNotification
+    let now: Date
+    @State private var answer = Acknowledging()
+
+    var body: some View {
+        NavigationLink(value: NotificationStep.alarm(notification.id)) {
+            VStack(alignment: .leading, spacing: 4) {
+                NotificationLabel(notification: notification, now: now)
+                if let problem = answer.problem, session.canAcknowledge(notification) { Text(problem).font(.subheadline).foregroundStyle(.wrong) }
+            }
         }
         .opacity(notification.isAcknowledged ? 0.6 : 1)
+        .swipeActions(allowsFullSwipe: false) {
+            if session.canAcknowledge(notification) {
+                Button("Acknowledge", systemImage: "checkmark") { Acknowledging.answer(notification, on: session, $answer) }.tint(.accentColor)
+            }
+        }
     }
 }
 

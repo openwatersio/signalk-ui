@@ -227,10 +227,44 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         try await raise("alarm")
         session.start()
         await until("shows one raised while away") { session.notifications.contains { $0.path == path } && !isClosed() }
+        let raised = try #require(session.notifications.first { $0.path == path })
+        #expect(session.canAcknowledge(raised))
+        try await session.acknowledge(raised)
+        await until("hears that someone has seen it") { session.notifications.first { $0.path == path }?.isAcknowledged == true }
         try await raise("normal")
         await until("hears it end") { !session.notifications.contains { $0.path == path } }
         socket.cancel()
         session.stop()
+    }
+
+    @Test func answersARequestForAccess() async throws {
+        let (admin, device) = (try await session(), try await session())
+        admin.start()
+        device.start()
+        await until("asks for a sign-in") { admin.state == .needsSignIn && device.state == .needsSignIn }
+        try await admin.signIn(name: "admin", password: "admin")
+        await until("knows who is asking") { admin.requests.value != nil }
+        #expect(!device.answersRequests)
+        let name = "Test \(UUID().uuidString.prefix(6))"
+        func request() -> AccessRequest? { admin.requests.value?.first { $0.title == "\(name) wants access" } }
+
+        try await device.ask(as: name)
+        await until("hears of it") { request() != nil }
+        try await admin.answer(try #require(request()), approves: false, permission: .readwrite, expiration: .never)
+        #expect(request() == nil)
+        await until("hears the no") { device.refusal == .denied }
+
+        try await device.ask(as: name)
+        await until("hears of the next") { request() != nil }
+        #expect(request()?.wanted == .readwrite)
+        // Less than it asked for.
+        try await admin.answer(try #require(request()), approves: true, permission: .readonly, expiration: .day)
+        await until("gets in") { device.access?.isSignedIn == true && device.state == .open }
+        #expect(device.access?.canWrite == false)
+        admin.signOut()
+        guard case .waiting = admin.requests else { return #expect(Bool(false), "Still says who asked") }
+        admin.stop()
+        device.stop()
     }
 
     @Test(.timeLimit(.minutes(1))) func hearsTheBoatAnswer() async throws {

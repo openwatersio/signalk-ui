@@ -267,13 +267,13 @@ val TextStyle.steady get() = copy(fontFeatureSettings = "tnum")
 
 /** What a page says when it has nothing else to show. */
 @Composable
-fun Message(title: String, text: String, modifier: Modifier = Modifier, actions: @Composable () -> Unit = {}) = Column(
+fun Message(title: String, text: String?, modifier: Modifier = Modifier, actions: @Composable () -> Unit = {}) = Column(
     modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp).wrapContentSize(Alignment.Center).widthIn(max = 420.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {
     Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-    Text(text, Modifier.padding(bottom = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+    if (text != null) Text(text, Modifier.padding(bottom = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     actions()
 }
 

@@ -13,17 +13,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,12 +36,15 @@ import androidx.core.content.getSystemService
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import io.openwaters.signalk.MainActivity
+import io.openwaters.signalk.MainButton
 import io.openwaters.signalk.R
 import io.openwaters.signalk.SignalKApp
 import io.openwaters.signalk.SignalKTheme
 import io.openwaters.signalk.core.Attention
+import io.openwaters.signalk.core.BoatNotification
 import io.openwaters.signalk.core.UrgentLevel
 import io.openwaters.signalk.core.Look
+import io.openwaters.signalk.pages.rememberAcknowledging
 import io.openwaters.signalk.server.Session
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -55,7 +60,7 @@ class AlarmActivity : ComponentActivity() {
         if (session != null) lifecycleScope.launch {
             // Silencing an alarm takes it down too.
             session.state.first { state -> state.notifications.ordered.none {
-                AlertService.tagOf(session, it) == tag && state.climbs.attempt(it, System.currentTimeMillis()).attention == Attention.REACHING_OUT
+                AlertService.tagOf(session, it) == tag && state.attempt(it, System.currentTimeMillis()).attention == Attention.REACHING_OUT
             } }
             finish()
         }
@@ -89,12 +94,25 @@ class AlarmActivity : ComponentActivity() {
                                 Text(said?.text ?: intent.getStringExtra(TEXT).orEmpty(), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
                             }
                         }
-                        Button({ open(priority) }, Modifier.fillMaxWidth()) { Text("Open") }
+                        val one = session?.let { notificationOn(it, tag) }
+                        if (session != null && one != null) {
+                            val answer = rememberAcknowledging(session)
+                            answer.problem?.let { Text(it, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
+                            MainButton("Acknowledge", { answer.send(one) }, answer.isBusy)
+                            FilledTonalButton({ open(priority) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Open") }
+                        } else MainButton("Open", { open(priority) })
                         TextButton({ quiet(priority) }, Modifier.fillMaxWidth()) { Text("Stop the sound here") }
                     }
                 }
             }
         }
+    }
+
+    /** The one this shows, when whoever holds the phone may answer it. */
+    @Composable
+    private fun notificationOn(session: Session, tag: String): BoatNotification? {
+        val state by session.state.collectAsStateWithLifecycle()
+        return state.notifications.ordered.find { AlertService.tagOf(session, it) == tag }?.takeIf(state::canAcknowledge)
     }
 
     /** Another one takes the place of the one it shows. */
@@ -106,7 +124,7 @@ class AlarmActivity : ComponentActivity() {
 
     private fun open(seen: UrgentLevel) {
         quiet(seen)
-        startActivity(MainActivity.notificationsOf(this, intent.getStringExtra(SERVER).orEmpty()))
+        startActivity(MainActivity.notificationsOf(this, intent.getStringExtra(SERVER).orEmpty(), intent.getStringExtra(TAG)?.substringAfter(' ')))
         getSystemService<KeyguardManager>()?.requestDismissKeyguard(this, null)
     }
 

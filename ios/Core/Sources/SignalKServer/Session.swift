@@ -60,6 +60,8 @@ public final class Session: Identifiable {
     public private(set) var installed: [WebApp] = []
     /// Where an admin changes the boat's settings, once it is known which page has them.
     public private(set) var settings: WebApp?
+    /// Everyone and everything asking for access. Only an admin of a boat with security on hears of any.
+    public private(set) var requests: Loading<[AccessRequest]> = .waiting
     /// Where the boat is now, for what else has to reach it, such as a web app.
     public private(set) var link: Connection?
     /// Whether the boat has been checked since the device last could have changed networks.
@@ -84,6 +86,9 @@ public final class Session: Identifiable {
     @ObservationIgnored private var redraw: Task<Void, Never>?
     @ObservationIgnored private var loading: Task<Void, Never>?
     @ObservationIgnored private var readingPartUnits: Task<Void, Never>?
+    @ObservationIgnored private var readingRequests: Task<Void, Never>?
+    /// Counts the times the requests were asked for, since only the last answer is current.
+    @ObservationIgnored private var requestReads = 0
 
     private static let allNotified = "all-notified"
     /// How long an alert waits to learn how to say what it is about.
@@ -94,6 +99,9 @@ public final class Session: Identifiable {
     /// Live data redraws at most this often, however fast it arrives.
     private static let redrawEvery = Duration.milliseconds(500)
     private static let selfContext = "vessels.self"
+    private static let requestsPath = "/skServer/security/access/requests"
+    /// The server drops a request after an hour, and doesn't say so.
+    private static let rereadRequests = Duration.seconds(5 * 60)
 
     /// - Parameter onSignOut: What else has to forget the sign-in. Whether it forgets all that was kept too: when someone
     ///   chose to, or when another server may be there now, but not when the server only refused it.
@@ -236,6 +244,7 @@ public final class Session: Identifiable {
         isFollowing = false
         loading?.cancel()
         loading = nil
+        readingRequests?.cancel()
         feed.stopLoading()
     }
 
@@ -246,6 +255,7 @@ public final class Session: Identifiable {
         apps = .waiting
         installed = []
         settings = nil
+        requests = .waiting
         conditions = nil
         raised = BoatNotifications()
         climbs = Climbs()
@@ -295,8 +305,15 @@ public final class Session: Identifiable {
             await readName(link)
         }
         let checking = Task { try await keepAlive(socket) }
+        let requesting = Task {
+            while !Task.isCancelled {
+                await loadRequests()
+                try await Task.sleep(for: Self.rereadRequests)
+            }
+        }
         defer {
             asking.cancel()
+            requesting.cancel()
             checking.cancel()
             catchingUp.cancel()
             // Nothing more is coming that an alert should wait for.
@@ -345,6 +362,7 @@ public final class Session: Identifiable {
             learn()
             if !isCatchingUp { showNotifications() }
         }
+        if delta.updates.contains(where: { $0.values.contains { AccessRequest.isAbout($0.path) } }) { loadRequestsSoon() }
         feed.keepMeta(delta)
         for update in delta.updates {
             for (path, fields) in update.meta { if let known = about[path] { about[path] = Meta(fields, from: update.source, after: known) } }
@@ -380,7 +398,7 @@ public final class Session: Identifiable {
 
     private func readMeta(_ path: String) async {
         guard let link else { return }
-        let address = path.split(separator: ".").map(String.init).map { $0.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? $0 }.joined(separator: "/")
+        let address = path.split(separator: ".").map { String($0).asPathPart }.joined(separator: "/")
         var fields: JSON.Object
         var changes: Int
         repeat {
@@ -403,7 +421,7 @@ public final class Session: Identifiable {
             let base = "/signalk/v1/unitpreferences"
             var preset: JSON?
             if let name = try? await link.json("/signalk/v1/applicationData/user/unitpreferences/1.0.0")["activePreset"]?.string {
-                preset = try? await link.json("\(base)/presets/\(name.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? name)")
+                preset = try? await link.json("\(base)/presets/\(name.asPathPart)")
             }
             if preset == nil { preset = try? await link.json("\(base)/active") }
             guard let preset else { return }
@@ -435,6 +453,56 @@ public final class Session: Identifiable {
     public func close(_ notification: BoatNotification) {
         raised.close(notification)
         if raised.closedIDs.contains(notification.id) { closedIDs.insert(notification.id) }
+    }
+
+    // MARK: - Answering
+
+    /// The server refuses an answer from anyone who may only look.
+    public func canAcknowledge(_ notification: BoatNotification) -> Bool { access?.canWrite == true && notification.canAcknowledge }
+
+    /// Says for everyone that someone has seen it. The change comes back from the boat, as it does to every other device.
+    public func acknowledge(_ notification: BoatNotification) async throws {
+        guard let id = notification.serverID else { return }
+        _ = try await reachable().data("/signalk/v2/api/notifications/\(id.asPathPart)/acknowledge", method: "POST")
+    }
+
+    /// Whether this device hears of requests for access at all.
+    public var answersRequests: Bool { access.map { $0.isAdmin && !$0.isOpen } ?? false }
+
+    public func loadRequests() async {
+        guard let link, answersRequests else { return requests = .waiting }
+        requestReads += 1
+        let read = requestReads
+        let answer: Loading<[AccessRequest]>
+        do {
+            answer = .loaded(AccessRequest.all(try await link.json(Self.requestsPath)))
+        } catch {
+            // Those already here can still be answered.
+            guard !(error is CancellationError), requests.value == nil else { return }
+            answer = .failed((error as? ServerError)?.message ?? "Can’t reach the server.")
+        }
+        if self.link === link, read == requestReads { requests = answer }
+    }
+
+    /// The server announces an answer a moment before it takes the request off its list.
+    private func loadRequestsSoon() {
+        readingRequests?.cancel()
+        readingRequests = Task {
+            do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            await loadRequests()
+        }
+    }
+
+    public func answer(_ request: AccessRequest, approves: Bool, permission: Permission, expiration: Expiration) async throws {
+        let body = JSON.object(["permissions": .string(permission.rawValue), "expiration": .string(expiration.rawValue)])
+        let path = "\(Self.requestsPath)/\(request.identifier.asPathPart)/\(approves ? "approved" : "denied")"
+        _ = try await reachable().json(path, method: "PUT", body: body)
+        await loadRequests()
+    }
+
+    private func reachable() throws -> Connection {
+        guard let link else { throw ServerError(status: nil, message: "Can’t reach the server.") }
+        return link
     }
 
     // MARK: - What the boat says
@@ -723,5 +791,10 @@ public final class Session: Identifiable {
         restart()
         return true
     }
+}
+
+private extension String {
+    /// Itself as one part of an address, whatever it holds.
+    var asPathPart: String { addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? self }
 }
 #endif

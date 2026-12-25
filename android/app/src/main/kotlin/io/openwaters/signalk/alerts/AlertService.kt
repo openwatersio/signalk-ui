@@ -115,7 +115,7 @@ class AlertService : Service() {
                 coroutineScope {
                     launch { sayWhoIsListening(sessions) }
                     for (session in sessions) {
-                        launch { session.state.map { it.copy(conditions = null, access = null) }.distinctUntilChanged().collectLatest { state ->
+                        launch { session.state.map { it.copy(conditions = null, requests = null, requestsError = null) }.distinctUntilChanged().collectLatest { state ->
                             // A boat that hasn't answered yet says nothing about what it raised before.
                             if (state.connection == Connection.OPEN || state.notifications.ordered.isNotEmpty()) climb(session, state)
                         } }
@@ -169,7 +169,7 @@ class AlertService : Service() {
             if (last[tag]?.let(notification::isAnother) == true) end(tag)
             last[tag] = notification
             val name = session.saved.value.name.takeIf { servers.all.value.count { !it.saved.value.isDemo } > 1 }
-            val attempt = state.climbs.attempt(notification, now)
+            val attempt = state.attempt(notification, now)
             val level = AlertLevel.of(attempt.attention) ?: continue
             raise(tag, session, Shown(level, notification.level, !attempt.makesSound), state.titleOf(notification), listOfNotNull(about(notification, state), name).joinToString(" · "), notification.level.icon)
         }
@@ -186,8 +186,9 @@ class AlertService : Service() {
             delay(SILENCE_LIMIT)
             val name = session.saved.value.name
             val isLocked = session.state.value.connection == Connection.LOCKED
+            val level = if (session.state.value.isVisitor) AlertLevel.SHOWN else AlertLevel.SOUNDING
             raise(
-                lostTag(session), session, Shown(AlertLevel.SOUNDING, UrgentLevel.ALARM), if (isLocked) "Sign in to $name again" else "Lost $name",
+                lostTag(session), session, Shown(level, UrgentLevel.ALARM), if (isLocked) "Sign in to $name again" else "Lost $name",
                 "Alarms can’t reach this ${resources.configuration.deviceName} until it’s connected again.", R.drawable.ic_warning,
             )
         }
@@ -249,7 +250,7 @@ class AlertService : Service() {
         val isWaiting = tag in muted && !isNews
         val maySound = !now.isSilent && !isWaiting && (!isNews || sounding.wants(tag, now.priority, level, SystemClock.elapsedRealtime()))
         val open = PendingIntent.getActivity(
-            this, tag.hashCode(), MainActivity.notificationsOf(this, session?.id.orEmpty()),
+            this, tag.hashCode(), MainActivity.notificationsOf(this, session?.id.orEmpty(), last[tag]?.key),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val builder = NotificationCompat.Builder(this, level.channel).setSmallIcon(icon).setContentTitle(title).setContentText(text)

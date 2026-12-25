@@ -21,6 +21,7 @@ final class Alerts: NSObject {
     @ObservationIgnored private var latest: [String: Raised] = [:]
 
     private static let boat = "boat"
+    private static let notification = "notification"
     private static let isReworded = "isReworded"
     /// Early test builds kept another scale of loudness under "told".
     private static let toldKey = "announced"
@@ -68,7 +69,8 @@ final class Alerts: NSObject {
         // One from before the boat was last out of reach may have been answered since, so it gets no louder until it is heard again.
         for one in all.raised where !all.behind.contains(one.server) && !one.isUnworded {
             if told.tell(one.id, loudness: one.loudness, serverID: one.serverID, createdAt: one.createdAt) {
-                post(id: one.id, title: one.title, boat: one.boat, server: one.server, level: one.level, attempt: one.attempt)
+                post(
+                    id: one.id, title: one.title, boat: one.boat, server: one.server, notification: one.notification, level: one.level, attempt: one.attempt)
             } else if latest[one.id].map({ $0.title != one.title || $0.level != one.level }) ?? true {
                 // The one that is up can also be from before the app was last closed.
                 reword(one)
@@ -92,7 +94,7 @@ final class Alerts: NSObject {
             // It can have ended, or changed again, in the meantime.
             guard isOn, let one = latest[id], one.title == now.title, one.level == now.level, up.title != one.title || up.body != Self.body(one.level, boat: one.boat) else { return }
             post(
-                id: id, title: one.title, boat: one.boat, server: one.server, level: one.level,
+                id: id, title: one.title, boat: one.boat, server: one.server, notification: one.notification, level: one.level,
                 attempt: Attempt(one.attempt.attention, makesSound: false), isReworded: true)
         }
     }
@@ -100,7 +102,7 @@ final class Alerts: NSObject {
     private static func body(_ level: UrgentLevel, boat: String?) -> String { [level.name, boat].compactMap(\.self).joined(separator: " · ") }
 
     private func post(
-        id: String, title: String, boat: String?, server: UUID?, level: UrgentLevel, attempt: Attempt, after delay: Double? = nil, isReworded: Bool = false
+        id: String, title: String, boat: String?, server: UUID?, notification: String? = nil, level: UrgentLevel, attempt: Attempt, after delay: Double? = nil, isReworded: Bool = false
     ) {
         let content = UNMutableNotificationContent()
         content.title = title
@@ -115,6 +117,8 @@ final class Alerts: NSObject {
         if let server {
             content.threadIdentifier = server.uuidString
             content.userInfo = [Self.boat: server.uuidString, Self.isReworded: isReworded]
+            // The test is about nothing on the boat.
+            if let notification { content.userInfo[Self.notification] = notification }
         }
         let trigger = delay.map { UNTimeIntervalNotificationTrigger(timeInterval: $0, repeats: false) }
         let request = UNNotificationRequest(identifier: id, content: content, trigger: trigger)
@@ -136,6 +140,8 @@ final class Alerts: NSObject {
         let isUnworded: Bool
         let boat: String?
         let server: UUID
+        /// Its id on the boat, where `id` also says which boat.
+        let notification: String
         let level: UrgentLevel
         let attempt: Attempt
         let serverID: String?
@@ -162,13 +168,14 @@ extension Alerts: UNUserNotificationCenterDelegate {
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        let server = (response.notification.request.content.userInfo["boat"] as? String).flatMap(UUID.init)
-        await open(server)
+        let content = response.notification.request.content.userInfo
+        let server = (content["boat"] as? String).flatMap(UUID.init)
+        await open(server, content["notification"] as? String)
     }
 
-    private func open(_ server: UUID?) {
+    private func open(_ server: UUID?, _ notification: String?) {
         guard let servers, let session = servers.sessions.first(where: { $0.id == server }) else { return }
-        servers.open(session, at: .notifications)
+        if let notification { servers.open(session, showing: notification) } else { servers.open(session, at: .notifications) }
     }
 }
 
@@ -211,11 +218,14 @@ struct Alerting: ViewModifier {
 
     private func raised(at now: Date) -> [Alerts.Raised] {
         servers.own.flatMap { session in
-            session.notifications.filter { !$0.isAcknowledged }.map {
-                Alerts.Raised(
+            // Whoever isn't signed in can't answer, so nothing insists that they do. One whose access ended counted on the alarms.
+            let isPlain = session.access?.canSignIn == true && !session.isSignedOut
+            return session.notifications.filter { !$0.isAcknowledged }.map {
+                let attempt = session.climbs.attempt($0, at: now)
+                return Alerts.Raised(
                     id: "\(session.id) \($0.id)", title: session.title(of: $0), isUnworded: $0.waitsForWords && session.learning.contains($0.subject),
                     boat: servers.own.count > 1 ? session.server.name : nil,
-                    server: session.id, level: $0.level, attempt: session.climbs.attempt($0, at: now),
+                    server: session.id, notification: $0.id, level: $0.level, attempt: isPlain ? attempt.plain : attempt,
                     serverID: $0.serverID, createdAt: $0.createdAt)
             }
         }
