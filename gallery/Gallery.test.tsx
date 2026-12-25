@@ -12,6 +12,17 @@ it.each(TYPES.map((type) => [type.id, type] as const))('draws a value in the %s 
   for (const tile of tiles) expect(tile.textContent).toMatch(/\d/)
 })
 
+it.each(TYPES.map((type) => [type.id, type] as const))('shows %s in every state it says it is in', (id, type) => {
+  const { container } = render(<Gallery only={id} />)
+  expect(screen.queryByRole('alert')).toBeNull()
+  const statesIn = (row: string) =>
+    [...container.querySelectorAll(`#${row} [data-state]`)].map((tile) => (tile as HTMLElement).dataset.state)
+  for (const state of statesOf(type)) {
+    const shown = state.id.startsWith('alarm') ? 'alarm' : state.id === 'warning' ? 'warn' : undefined
+    if (shown) expect(new Set(statesIn(`${id}-${state.id}`)), state.name).toEqual(new Set([shown]))
+  }
+})
+
 it('has a state of its own for each reading in an alarm zone', () => {
   const battery = TYPES.find(({ id }) => id === 'battery')!
   const alarms = statesOf(battery).filter(({ id }) => id.startsWith('alarm-'))

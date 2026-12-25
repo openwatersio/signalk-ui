@@ -28,19 +28,18 @@ function samplesOf(type: WidgetType): Record<string, Sample> {
   )
 }
 
-/** The stored value that reads as a number in the unit it is shown in. */
+/** The stored value that reads as a number in the unit it is shown in, for a unit that is a straight line from the stored one. */
 function valueReading(shown: number, meta?: Meta) {
   const formula = meta?.displayUnits?.formula
   const read = (value: number) => (formula ? convert(value, formula) : undefined) ?? value
   return (shown - read(0)) / (read(1) - read(0))
 }
 
-/** With its value in its own alarm zone, or in one made to start at the value. */
-function inAlarm(item: Item): Item {
-  const zones = item.meta?.zones ?? []
-  const alarm = zones.find(({ state }) => state === 'alarm')
-  if (alarm) return { ...item, value: alarm.lower ?? alarm.upper }
-  return { ...item, meta: { ...item.meta, zones: [...zones, { lower: item.value as number, state: 'alarm' }] } }
+/** With its value where its own zone of a state starts, or in one made to start at the value. */
+function inZone(item: Item, state: 'warn' | 'alarm'): Item {
+  const own = item.meta?.zones?.find((zone) => zone.state === state)
+  if (own?.lower !== undefined) return { ...item, value: own.lower }
+  return { ...item, meta: { ...item.meta, zones: [{ lower: item.value as number, state }] } }
 }
 
 const noValue = (item: Item): Item => ({ ...item, value: null })
@@ -51,6 +50,11 @@ const reading = (shown: number, ratio: number) => (item: Item) => ({
   ...item,
   value: valueReading(item.meta?.units === 'ratio' ? ratio : shown, item.meta)
 })
+
+const rudder: Meta = {
+  units: 'rad',
+  displayScale: { lower: -0.6, upper: 0.6, zero: 'bottom' }
+}
 
 /** Every state a type can be in, worked out from its slots and its preview. */
 export function statesOf(type: WidgetType): State[] {
@@ -83,17 +87,29 @@ export function statesOf(type: WidgetType): State[] {
       state(
         `alarm-${slot}`,
         slots.length > 1 ? `Alarm: ${titleOf(slot)}` : 'Alarm',
-        (item, each) => (each === slot ? inAlarm(item) : item),
+        (item, each) => (each === slot ? inZone(item, 'alarm') : item),
         { reported: slots.filter((each) => each === slot || previewed.includes(each)) }
       )
+    ),
+    state('warning', isMany ? `Warning: ${titleOf(first!)}` : 'Warning', (item, each) =>
+      each === first ? inZone(item, 'warn') : item
     ),
     ...(isMany
       ? [
           ...previewed.map((slot) =>
             state(`without-${slot}`, `Without ${titleOf(slot)}`, (item, each) => (each === slot ? undefined : item))
           ),
-          state('one', `Only ${titleOf(first!)}`, (item, each) => (each === first ? item : undefined)),
+          ...slots.map((slot) => state(`only-${slot}`, `Only ${titleOf(slot)}`, undefined, { reported: [slot] })),
           state('one-value', `No value but ${titleOf(first!)}`, (item, each) => (each === first ? item : noValue(item)))
+        ]
+      : []),
+    ...(slots.some((slot) => type.slots[slot]!.scaled)
+      ? [
+          state('no-range', 'No range', (item, slot) =>
+            type.slots[slot]!.scaled
+              ? { ...item, meta: { ...item.meta, units: undefined, displayScale: undefined } }
+              : item
+          )
         ]
       : []),
     state('no-value', 'No value', noValue),
@@ -114,7 +130,10 @@ export function statesOf(type: WidgetType): State[] {
               meta: { units: 'rad', displayScale: { lower: -Math.PI, upper: Math.PI } }
             }),
             { widget: { options: { label: 'Wind angle' } } }
-          )
+          ),
+          state('rudder', 'Angle from the stern', (item) => ({ ...item, value: 0.3, meta: rudder }), {
+            widget: { options: { label: 'Rudder' } }
+          })
         ]),
     state('long-name', 'Long name', undefined, { widget: { options: { label: LONG_NAME } } }),
     state(

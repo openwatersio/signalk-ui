@@ -3,7 +3,7 @@
 //
 //   npm run gallery
 //   npm run gallery -- battery tank --look all --out screens/before
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve, sep } from 'node:path'
 import { parseArgs } from 'node:util'
 import { chromium } from '@playwright/test'
@@ -43,6 +43,7 @@ try {
   // Twice as sharp, so small words can be read.
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 })
   const errors = []
+  const pictures = []
   page.on('pageerror', (error) => errors.push(error.message))
   for (const look of looks) {
     await page.goto(new URL(`gallery.html?look=${look}`, server.resolvedUrls.local[0]).href)
@@ -51,15 +52,20 @@ try {
     const ids = await page.locator('[data-type]').evaluateAll((all) => all.map(({ dataset }) => dataset.type))
     const unknown = asked.filter((id) => !ids.includes(id))
     if (unknown.length) throw new Error(`No widget is called ${unknown.join(' or ')}. There are ${ids.join(', ')}.`)
-    mkdirSync(out, { recursive: true })
     for (const id of asked.length ? asked : ids) {
-      const path = `${out}/${id}.${look}.png`
-      await page.locator(`[data-type="${id}"]`).screenshot({ path, animations: 'disabled', style: UNSTUCK })
-      console.log(path)
+      const widget = page.locator(`[data-type="${id}"]`)
+      for (const alert of await widget.getByRole('alert').allTextContents()) errors.push(`${id} threw: ${alert}`)
+      const picture = await widget.screenshot({ animations: 'disabled', style: UNSTUCK })
+      pictures.push([`${out}/${id}.${look}.png`, picture])
     }
-    for (const alert of await page.getByRole('alert').allTextContents()) errors.push(`A widget threw: ${alert}`)
   }
+  // Written only when all of them are good, so a failure doesn't replace the pictures from before a change.
   if (errors.length) throw new Error([...new Set(errors)].join('\n'))
+  mkdirSync(out, { recursive: true })
+  for (const [path, picture] of pictures) {
+    writeFileSync(path, picture)
+    console.log(path)
+  }
 } catch (error) {
   console.error(error.message)
   process.exitCode = 1

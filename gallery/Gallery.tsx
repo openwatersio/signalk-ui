@@ -11,7 +11,7 @@ import { statesOf, type State } from './states'
 /** The screens tiles are drawn for, and how wide Home's grid is on each: the screen without the menu and the page's edges. */
 const SCREENS = {
   tablet: { name: 'Tablet', width: 1180, grid: 1180 - 240 - 2 * 32 },
-  // On a phone about this wide the columns are at their narrowest. One less would have wider ones.
+  // Near the narrowest that has four columns, which are smaller here than on a narrower phone with three.
   phone: { name: 'Phone', width: 412, grid: 412 - 2 * 16 }
 }
 type Screen = keyof typeof SCREENS

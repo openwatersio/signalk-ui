@@ -6,7 +6,7 @@ import './gallery.css'
 
 const params = new URLSearchParams(location.search)
 const asked = params.get('look') ?? ''
-const look = asked in LOOKS ? (asked as Look) : 'light'
+const look = Object.hasOwn(LOOKS, asked) ? (asked as Look) : 'light'
 
 // Not the app's setTheme, which would save the choice for the app at the same address.
 showLook(look)
