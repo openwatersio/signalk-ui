@@ -34,7 +34,7 @@ The battery, the engine and the solar charger, at every size the web offers them
 | --- | --- |
 | <img src="widgets/iphone-sizes.png" alt="A battery, an engine and a solar charger on an iPhone, each at its sizes" width="260"> | <img src="widgets/android-sizes.png" alt="A battery, an engine and a solar charger on Android, each at its sizes" width="260"> |
 
-1. **Do widgets on the phones use Barlow, as in [the web's change](https://github.com/openwatersio/signalk-ui/pull/103)?** Yes, and the rest of each app keeps the phone's own typeface.
+1. **Do widgets on the phones use Barlow, as they do on the web?** Yes, and the rest of each app keeps the phone's own typeface.
 
 ### Fitting a page to a phone
 
