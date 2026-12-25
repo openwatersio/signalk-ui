@@ -15,16 +15,31 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLEngine
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509ExtendedTrustManager
+import javax.security.auth.x500.X500Principal
 
 /** A certificate that nobody the device trusts vouches for. */
 class UntrustedCertificate(
     val sha256: String,
+    val name: String,
     /** Another one was trusted at this address before. */
     val isChanged: Boolean,
 ) : CertificateException("The certificate isn't trusted.")
 
 fun X509Certificate.sha256(): String =
     MessageDigest.getInstance("SHA-256").digest(encoded).joinToString("") { "%02x".format(it) }
+
+/** A fingerprint in pairs, as people compare them. */
+fun readable(sha256: String) = sha256.chunked(2).joinToString(" ").uppercase()
+
+/** Who it says it is for. A server that made its own can put anything here. */
+val X509Certificate.subject get() = nameIn(subjectX500Principal.getName(X500Principal.RFC2253))
+
+/** The common name in one written as RFC 2253 has it, or the organization. A comma inside a value has a backslash before it. */
+internal fun nameIn(subject: String): String {
+    val parts = Regex("([^=,+]+)=((?:\\\\.|[^,+\\\\])*)").findAll(subject)
+        .map { it.groupValues[1] to it.groupValues[2].replace(Regex("\\\\(.)"), "$1") }.filter { it.second.isNotBlank() }.toList()
+    return listOf("CN", "O").firstNotNullOfOrNull { key -> parts.find { it.first == key }?.second } ?: subject
+}
 
 /** Makes the client for each server. All of them share one pool of connections. */
 class Clients(private val base: OkHttpClient = usualClient) {
@@ -81,7 +96,7 @@ private class RememberingTrust(private val remembered: String?, usual: HostnameV
         try {
             bySystem()
         } catch (_: CertificateException) {
-            throw UntrustedCertificate(sha256, isChanged = remembered != null)
+            throw UntrustedCertificate(sha256, chain.first().subject, isChanged = remembered != null)
         }
     }
 

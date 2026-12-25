@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import okhttp3.tls.HeldCertificate
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -21,6 +22,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.milliseconds
@@ -215,9 +217,10 @@ class ServersTest {
         val found = servers.reach(listOf(first.url), mapOf(first.url to reached.sha256)) as Reached.Boat
         val session = servers.add(found, "boat")!!.signedIn()
         first.close()
-        val second = boat(certificate = HeldCertificate.Builder().build(), port = first.port)
+        val second = boat(certificate = HeldCertificate.Builder().commonName("Wren, at sea").build(), port = first.port)
         val trouble = session.until { it.trouble != null }.trouble as Trouble.Certificate
         assertTrue(trouble.isChanged)
+        assertEquals("Wren, at sea", trouble.name)
         assertEquals(emptyList<String>(), second.secrets.toList())
         val told = async { withTimeout(5.seconds) { session.signOuts.first() } }
         delay(100.milliseconds)
@@ -226,6 +229,12 @@ class ServersTest {
         session.until { it.connection == Connection.LOCKED }
         assertEquals(emptyList<String>(), second.secrets.toList())
         assertNull(session.saved.value.tokenFor(first.url))
+    }
+
+    @Test fun namesACertificateForAnotherHost() = runBlocking<Unit> {
+        val certificate = HeldCertificate.Builder().commonName("boat.example.com").addSubjectAlternativeName("boat.example.com").build()
+        val reached = servers.reach(listOf(boat(certificate = certificate).url)) as Reached.NewCertificate
+        assertEquals("boat.example.com" to certificate.certificate.sha256(), reached.name to reached.sha256)
     }
 
     @Test fun anotherCertificateEndsTheSignInAtItsAddressAlone() {
@@ -542,12 +551,14 @@ class ServersTest {
         until { boat.socket != null }
         boat.say("notifications.navigation.anchor", """{"state":"alarm","message":"Anchor dragging","method":["sound"]}""")
         assertEquals("Anchor dragging", session.until { it.notifications.ordered.isNotEmpty() }.notifications.mostUrgent?.title)
+        boat.saysWhenDone = false
+        boat.sayDone = null
         boat.socket!!.close(1000, null)
-        session.until { it.connection == Connection.LOST }
-        session.until { it.connection == Connection.OPEN }
-        // It may still be coming, so it stays until the server has had time to send it.
+        until { boat.sayDone != null }
+        // It may still be coming, so it stays until the server says it has sent them all.
         assertEquals(1, session.state.value.notifications.ordered.size)
-        session.until { it.notifications.ordered.isEmpty() }
+        boat.sayDone!!()
+        withTimeout(5.seconds) { session.state.first { it.notifications.ordered.isEmpty() } }
     }
 
     @Test fun climbsByTheBoatsClock() = runBlocking<Unit> {
@@ -587,6 +598,7 @@ class ServersTest {
 
     @Test fun waitsForNothingOnceTheConnectionIsLost() = runBlocking<Unit> {
         val boat = boat(isLocked = false)
+        boat.saysWhenDone = false
         boat.instead["/signalk/v1/api/vessels/self/tanks/fuel/meta"] = { boat.json("{}").newBuilder().headersDelay(20, TimeUnit.SECONDS).build() }
         val session = add(boat.url)
         session.until { it.isCatchingUp }
@@ -642,6 +654,46 @@ class ServersTest {
         reader.cancel()
     }
 
+    /** A boat with much to say can take a while, and an alarm that seems to end would sound again as it comes back. */
+    @Test fun keepsAnAlarmUpUntilTheBoatHasSaidThemAll() = runBlocking<Unit> {
+        val boat = boat(isLocked = false)
+        val session = add(boat.url)
+        until { boat.socket != null }
+        val alarm = """{"state":"alarm","message":"Anchor dragging","method":["sound"]}"""
+        boat.say("notifications.navigation.anchor", alarm)
+        session.until { it.notifications.ordered.size == 1 }
+        boat.saysWhenDone = false
+        val counts = CopyOnWriteArrayList<Int>()
+        val watching = launch { session.state.collect { counts += it.notifications.ordered.size } }
+        yield()
+        val last = boat.socket!!
+        counts.clear()
+        last.close(1000, null)
+        until { boat.socket !== last }
+        delay(3.seconds)
+        boat.say("notifications.navigation.anchor", alarm)
+        session.until { it.isCatchingUp && it.heardAgain.isNotEmpty() }
+        boat.sayDone!!()
+        assertEquals(1, session.until { !it.isCatchingUp }.notifications.ordered.size)
+        yield()
+        watching.cancel()
+        assertFalse("It went away", 0 in counts)
+    }
+
+    @Test fun knowsWhichItHasHeardAgain() = runBlocking<Unit> {
+        val boat = boat(isLocked = false)
+        boat.saysWhenDone = false
+        val session = add(boat.url)
+        until { boat.socket != null }
+        boat.say("notifications.tanks.fuel", """{"state":"emergency","message":"","method":["sound"]}""")
+        val state = session.until { it.heardAgain.isNotEmpty() }
+        assertTrue(state.isCatchingUp)
+        assertEquals(state.notifications.ordered.map { it.key }.toSet(), state.heardAgain)
+        until { boat.sayDone != null }
+        boat.sayDone!!()
+        assertTrue(session.until { !it.isCatchingUp }.heardAgain.isEmpty())
+    }
+
     @Test fun keepsOneClosedUntilItIsRaisedAgain() = runBlocking<Unit> {
         val boat = boat(isLocked = false)
         val session = add(boat.url)
@@ -656,12 +708,13 @@ class ServersTest {
         boat.say("notifications.navigation.anchor", alarm)
         session.close(hear(isClosed = false).notifications.ordered.first())
         hear(isClosed = true)
+        boat.raised += boat.message("notifications.navigation.anchor", alarm)
         comeBack()
-        boat.say("notifications.navigation.anchor", alarm)
-        delay(2500.milliseconds)
+        session.until { it.connection == Connection.OPEN && !it.isCatchingUp }
         hear(isClosed = true)
+        boat.raised.clear()
+        boat.raised += boat.message("notifications.navigation.anchor", alarm, at = "2026-06-01T10:05:00Z")
         comeBack()
-        boat.say("notifications.navigation.anchor", alarm, at = "2026-06-01T10:05:00Z")
         hear(isClosed = false)
     }
 

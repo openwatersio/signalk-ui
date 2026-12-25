@@ -24,7 +24,10 @@ data class NearbyBoat(
     val self: String?,
     /** Where it can be, the address most likely to last first. */
     val urls: List<String>,
-)
+) {
+    /** Tells it from the others, also from one with its name. More addresses can turn up later. */
+    val id get() = self ?: urls.first()
+}
 
 /** The boats on this network, as they come and go. */
 fun nearbyBoats(context: Context): Flow<List<NearbyBoat>> = callbackFlow {
@@ -33,7 +36,7 @@ fun nearbyBoats(context: Context): Flow<List<NearbyBoat>> = callbackFlow {
     val found = mutableMapOf<String, NearbyBoat>()
     fun tell() {
         trySend(
-            found.entries.sortedBy { it.key }.map { it.value }.groupBy { it.self ?: it.urls.first() }.values.map { same ->
+            found.entries.sortedBy { it.key }.map { it.value }.groupBy { it.id }.values.map { same ->
                 same.first().copy(urls = same.flatMap { it.urls }.distinct())
             },
         )

@@ -162,6 +162,20 @@ final class AppTests: XCTestCase {
         go(to: "Home")
         see(app.buttons["Sign in with a password"])
         XCTAssertFalse(app.webViews.firstMatch.exists)
+        picture("10 Signed out", after: 1)
+    }
+
+    /// A boat that answers after someone went back isn't added.
+    @MainActor func testGoingBackWhileConnecting() async throws {
+        let way = try await Way(to: servers[1])
+        way.isOpen = false
+        launch()
+        connect(to: way.address)
+        try await Task.sleep(for: .seconds(1))
+        goBack()
+        see(app.buttons["Enter an address"])
+        way.answerLate()
+        XCTAssertFalse(app.buttons["Request access"].waitForExistence(timeout: 4), "It was added")
     }
 
     /// A boat that shows nothing to strangers: ask, wait, be turned down, and be let in.
@@ -399,11 +413,20 @@ final class AppTests: XCTestCase {
         see(app.buttons["Switch boats"]).tap()
         see(app.buttons["Edit servers"]).tap()
         see(app.buttons["Add a boat"]).tap()
+        // It can be closed from any step.
+        openAddress()
+        picture("1 Second address", after: 1)
+        see(app.navigationBars["Enter an address"].buttons["Cancel"]).tap()
+        XCTAssertTrue(app.textFields["Address"].waitForNonExistence(timeout: 5 * patience), "Still there")
+        see(app.buttons["Add a boat"]).tap()
         connect(to: servers[1])
         see(app.buttons["Request access"])
-        picture("1 Second boat")
+        see(app.buttons["Close"])
+        picture("1a Second boat", after: 1)
         // The boat behind the sheet has this button too.
         app.buttons.matching(identifier: "Sign in with a password").allElementsBoundByIndex.first(where: \.isHittable)?.tap()
+        see(app.textFields["User name"])
+        picture("1b Second sign-in", after: 1)
         signIn()
         see(app.navigationBars["Wren"])
         go(to: "Home")
@@ -554,9 +577,15 @@ final class AppTests: XCTestCase {
         let alert = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Anchor dragging'")).firstMatch
         let isHeard = alert.waitForExistence(timeout: 15 * patience)
         picture("3 From the boat while locked")
+        // It calms down, and what is up says so.
+        try await raise("navigation.anchor", "warn", "Anchor dragging")
+        let calmer = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Anchor dragging' AND label CONTAINS 'Warning'")).firstMatch
+        let isLowered = calmer.waitForExistence(timeout: 10 * patience)
+        picture("4 Calmer")
         try await raise("mob", "normal", "")
         try await raise("navigation.anchor", "normal", "")
         XCTAssertTrue(isHeard)
+        XCTAssertTrue(isLowered, "Still up as an alarm")
     }
 }
 
@@ -599,10 +628,22 @@ private final class Way: @unchecked Sendable {
 
     deinit { listener.cancel() }
 
+    /// Lets through what has been waiting too.
+    func answerLate() {
+        queue.sync {
+            lets = true
+            let waiting = connections
+            waiting.forEach(lead)
+        }
+    }
+
     private func accept(_ connection: NWConnection) {
         connections.append(connection)
         connection.start(queue: queue)
-        guard lets else { return }
+        if lets { lead(connection) }
+    }
+
+    private func lead(_ connection: NWConnection) {
         let onward = NWConnection(to: server, using: .tcp)
         connections.append(onward)
         onward.start(queue: queue)

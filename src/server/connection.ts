@@ -4,6 +4,7 @@ import { CONDITION_PATHS, readConditions, type Conditions } from '@/app/look'
 import { cameBackWithoutLive, cameLive, needsRestartFor, wentAway, willRestart } from '@/app/waiting'
 import { applyDelta, flatten, updateMeta, type Delta, type Item, type Meta } from '@/data/model'
 import { forgetSilent, LISTED_PATHS, SELF, updateVessels, type Vessel } from '@/data/vessels'
+import { timeOf } from '@/notifications/ladder'
 import {
   applyNotifications,
   inOrder,
@@ -32,6 +33,8 @@ interface ServerMessage extends Delta {
   data?: unknown
   /** Your own boat's context, in the first message of a connection. */
   self?: string
+  /** The boat's time, in the same message. */
+  timestamp?: string
   /** What an answer is to. */
   requestId?: string
 }
@@ -239,6 +242,8 @@ class Connection {
   private missing?: { since: number; wentDown: boolean; wasHere: boolean }
   private isLooking = false
   private self?: string
+  /** How far the boat's clock was ahead of this device's when the connection opened, in ms. */
+  boatAhead = 0
   private feeds = new Map<string, Feed>()
   /** What this connection has asked to follow: contexts, and the list. */
   private followed = new Set<string>()
@@ -320,12 +325,13 @@ class Connection {
       const wasLost = this.state === 'lost'
       this.missing = undefined
       cameLive()
+      // The server sends every one it has when asked, so any it dropped while away go too. Before anyone hears that it
+      // is open, or what was listed when it was lost would pass for what the boat says now.
+      this.opens++
+      this.isUpToDate = false
       this.set('open')
       if (wasLost) void this.refresh(() => this.socket === socket && this.state === 'open')
       void this.askForConditions(socket)
-      // The server sends every one it has when asked, so any it dropped while away go too.
-      this.opens++
-      this.isUpToDate = false
       this.setNotified(new Map())
       this.subscribeToNotifications()
       // The server answers in order, so its answer to this comes after the last one it had. It changes nothing there.
@@ -399,7 +405,10 @@ class Connection {
   private receive(message: ServerMessage) {
     // The server also sends warnings as plain text.
     if (typeof message !== 'object' || message === null) return
-    if (typeof message.self === 'string') this.self = message.self
+    if (typeof message.self === 'string') {
+      this.self = message.self
+      this.boatAhead = timeOf(message.timestamp) - Date.now() || 0
+    }
     if ('updates' in message) {
       this.receiveDelta(message)
       return

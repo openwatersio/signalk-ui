@@ -36,6 +36,7 @@ import { NewUserPage, UserPage, UsersPage } from '@/pages/UsersPage'
 import { UpdatesPage } from '@/pages/UpdatesPage'
 import { FailingAddons } from '@/addons/FailingAddons'
 import { Toasts } from '@/notifications/Toasts'
+import { sounder } from '@/notifications/sounder'
 import { connection } from '@/server/connection'
 import { ServerError } from '@/server/http'
 import { createQueryClient, forgetPerson, queries, useIsAdmin, useLogin, useSignOut } from '@/server/queries'
@@ -194,8 +195,15 @@ function Everywhere() {
     <FailingAddons>
       <Outlet />
       <Toasts />
+      <Sound />
     </FailingAddons>
   )
+}
+
+/** Sounds for as long as someone who can see the boat has the page open. */
+function Sound() {
+  useEffect(() => sounder.start(), [])
+  return null
 }
 
 /** For someone browsing without an account who wants to sign in. */
