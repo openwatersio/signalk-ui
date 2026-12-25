@@ -143,7 +143,7 @@ export const queries = {
   /** What the server knows about each connection and the devices behind it. */
   sources: queryOptions({ queryKey: ['sources'], queryFn: () => request<SourcesTree>('/signalk/v1/api/sources') }),
   connections: queryOptions({ queryKey: ['connections'], queryFn: () => request<Connection[]>('/skServer/providers') }),
-  /** Whether canboat's own programs are on Signal K's computer. */
+  /** Whether canboat's `analyzer` is on Signal K's computer. The server looks for none of its other programs. */
   hasCanboat: queryOptions({ queryKey: ['hasCanboat'], queryFn: () => request<boolean>('/skServer/hasAnalyzer') }),
   serialPorts: queryOptions({
     queryKey: ['serialPorts'],

@@ -24,6 +24,7 @@ describe('connections', () => {
     expect(offers([])).toEqual([])
     expect(offers([], undefined, true)).toEqual(['ngt-1', 'canbus'])
     expect(offers([], canboat)).toEqual(['canbus'])
+    expect(offers([], { ...canboat, options: { type: 'mystery' } })).toEqual([])
     const file: Connection = { id: 'f', type: 'FileStream', options: { dataType: 'NMEA2000', filename: '/x.log' } }
     const readsFiles = (...args: Parameters<typeof connectionSchema>) =>
       JSON.stringify(connectionSchema(...args)).includes('"title":"NMEA 2000, read by canboat"')
@@ -41,6 +42,9 @@ describe('connections', () => {
     const save = (password?: string) => toServer({ ...toForm(gateway), password }, gateway).options!.password
     expect(save()).toBe('')
     expect(save('other')).toBe('other')
+    // One the form doesn't show stays.
+    const other = { ...gateway, options: { type: 'mystery', password: 'secret' } }
+    expect(toServer(toForm(other), other).options!.password).toBe('secret')
     expect(toServer({ id: 'new', type: 'NMEA2000', kind: 'maretron-ipg-canboatjs' }).options).toEqual({
       type: 'maretron-ipg-canboatjs',
       host: 'ipg100',
@@ -162,8 +166,8 @@ describe('connections', () => {
 
   it('lets a connection named elsewhere keep its name', () => {
     const named = { ...nmea, id: 'nav.plotter' }
-    expect(JSON.stringify(connectionSchema([], named))).not.toContain('pattern')
-    expect(JSON.stringify(connectionSchema([], nmea))).toContain('pattern')
+    expect(connectionSchema([], named).properties!.id).not.toHaveProperty('pattern')
+    expect(connectionSchema([], nmea).properties!.id).toHaveProperty('pattern')
   })
 
   it('reads a playback file', () => {

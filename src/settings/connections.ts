@@ -23,7 +23,7 @@ interface Kind {
   defaults?: Record<string, unknown>
   /** What a new connection of this kind is saved with that isn't on the form. */
   hidden?: Record<string, unknown>
-  /** Signal K runs canboat's own programs for it, which don't come with Signal K. */
+  /** Signal K runs canboat's own programs for it, which don't come with it. */
   needsCanboat?: boolean
 }
 
@@ -102,7 +102,7 @@ const KINDS: Record<string, { title: string; kinds: Record<string, Kind> }> = {
     kinds: {
       serial: { title: 'Serial port or USB', fields: ['device', 'baudrate'], defaults: { baudrate: 4800 } },
       tcp: { title: 'TCP, from another device', fields: ['host', 'port'], defaults: { port: 10110 } },
-      tcpserver: { title: 'TCP, sent to port 10110 on Signal K', fields: [] },
+      tcpserver: { title: 'TCP, sent to Signal K, usually on port 10110', fields: [] },
       udp: { title: 'UDP', fields: ['port'], defaults: { port: 10110 } },
       gpsd: { title: 'gpsd', fields: ['host', 'port'], defaults: { host: 'localhost', port: 2947 } }
     }
@@ -118,7 +118,7 @@ const KINDS: Record<string, { title: string; kinds: Record<string, Kind> }> = {
       },
       tcp: { title: 'TCP', fields: ['host', 'port', 'selfHandling'], defaults: { port: 8375 } },
       udp: { title: 'UDP', fields: ['port', 'selfHandling'] },
-      serial: { title: 'Serial port or USB', fields: ['device', 'baudrate'], defaults: { baudrate: 4800 } }
+      serial: { title: 'Serial port or USB', fields: ['device', 'baudrate'] }
     }
   },
   Seatalk: {
@@ -186,7 +186,7 @@ const fieldSchemas = (ports: string[], current?: Connection): Record<Field, RJSF
     ...(ports.length && { examples: ports }),
     description: 'Such as /dev/ttyUSB0. Names under /dev/serial/by-id stay the same after a restart.'
   },
-  baudrate: { type: 'integer', title: 'Baud rate' },
+  baudrate: { type: 'integer', title: 'Baud rate', minimum: 1 },
   host: { type: 'string', title: 'Address', description: 'Its IP address or name on the network.' },
   port: { type: 'integer', title: 'Network port', minimum: 1, maximum: 65535 },
   inputPort: {
@@ -197,7 +197,14 @@ const fieldSchemas = (ports: string[], current?: Connection): Record<Field, RJSF
     maximum: 65535
   },
   format: { type: 'string', title: 'Format', oneOf: withCurrent(FORMATS, current?.options?.format) },
-  password: { type: 'string', format: 'password', title: 'Password', description: 'Only if the gateway has one.' },
+  password: {
+    type: 'string',
+    format: 'password',
+    title: 'Password',
+    description: 'Only if the gateway has one.',
+    // The server's driver stops without an error on any other.
+    pattern: '^[^"\\t\\r\\n\\0]*$'
+  },
   interface: { type: 'string', title: 'Interface', description: 'Such as can0.' },
   selfHandling: {
     type: 'string',
@@ -220,10 +227,14 @@ function withCurrent(choices: { const: string; title: string }[], value: unknown
 /** Dots would split its data's source, and "new" is the address of the page that adds one. */
 const ID_PATTERN = '^(?!new$)[^.\\s]+$'
 export const explainErrors = explain(
-  { '.id': 'Use a name other than “new”, without spaces or dots' },
+  {
+    '.id': 'Use a name other than “new”, without spaces or dots',
+    '.password': 'Signal K can’t use a password with quotation marks or tabs'
+  },
   {
     id: 'Enter a name',
     device: 'Enter a port',
+    baudrate: 'Enter a baud rate',
     host: 'Enter an address',
     interface: 'Enter an interface',
     gpio: 'Enter a pin',
@@ -255,9 +266,9 @@ export function connectionSchema(ports: string[], current?: Connection, hasCanbo
     !(String(current.options.type) in KINDS[current.type]!.kinds)
   )
     known[current.type] = {
-      ...KINDS[current.type]!,
+      ...known[current.type]!,
       kinds: {
-        ...KINDS[current.type]!.kinds,
+        ...known[current.type]!.kinds,
         [String(current.options.type)]: { title: String(current.options.type), fields: [] }
       }
     }
@@ -311,7 +322,9 @@ export function connectionSchema(ports: string[], current?: Connection, hasCanbo
                     )
                   },
                   required: kind.fields.filter(
-                    (f) => f === 'device' || f === 'host' || f === 'interface' || f === 'gpio'
+                    (f) =>
+                      ['device', 'host', 'interface', 'gpio'].includes(f) ||
+                      (f === 'baudrate' && !kind.defaults?.baudrate)
                   )
                 }))
               }
@@ -396,7 +409,7 @@ export function toServer(form: ConnectionForm, original?: Connection): Connectio
   const defaults = KINDS[type]?.kinds[kind ?? '']?.defaults ?? {}
   const shown = Object.fromEntries(shownFields(type, kind).map((f) => [f, form[f] ?? defaults[f]]))
   // The server keeps what it has for anything left out.
-  if (sameKind && original.options?.password && !shown.password) shown.password = ''
+  if ('password' in shown && sameKind && original.options?.password && !shown.password) shown.password = ''
   // Set by hand means the boat it names, which the form doesn't show.
   if (shown.selfHandling === 'manualSelf' && form.remoteSelf !== undefined) shown.remoteSelf = form.remoteSelf
   return {

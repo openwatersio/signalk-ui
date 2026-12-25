@@ -46,7 +46,7 @@ const KINDS: Record<string, { type: string; kinds: Record<string, string> }> = {
     kinds: {
       'Serial port or USB': 'serial',
       'TCP, from another device': 'tcp',
-      'TCP, sent to port 10110 on Signal K': 'tcpserver',
+      'TCP, sent to Signal K, usually on port 10110': 'tcpserver',
       UDP: 'udp',
       gpsd: 'gpsd'
     }
@@ -218,6 +218,9 @@ test('changes one that the standard admin UI saved', async ({ page }) => {
 
   await page.goto('#/settings/connections/here')
   await expect(page.getByLabel(/^Password/)).toHaveAttribute('type', 'password')
+  await page.getByLabel(/^Password/).fill('a"b')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Signal K can’t use a password with quotation marks or tabs')).toBeVisible()
   await page.getByLabel(/^Password/).fill('')
   await page.getByLabel(/^Address/).fill('ipg.local')
   await page.getByRole('button', { name: 'Save' }).click()
