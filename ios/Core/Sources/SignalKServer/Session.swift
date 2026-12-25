@@ -58,6 +58,8 @@ public final class Session: Identifiable {
     public private(set) var apps: Loading<[WebApp]> = .waiting
     /// Every app the server has, whether or not Home shows it.
     public private(set) var installed: [WebApp] = []
+    /// Where an admin changes the boat's settings, once it is known which page has them.
+    public private(set) var settings: WebApp?
     /// Where the boat is now, for what else has to reach it, such as a web app.
     public private(set) var link: Connection?
     /// Whether the boat has been checked since the device last could have changed networks.
@@ -243,6 +245,7 @@ public final class Session: Identifiable {
         data = .waiting
         apps = .waiting
         installed = []
+        settings = nil
         conditions = nil
         raised = BoatNotifications()
         climbs = Climbs()
@@ -469,6 +472,26 @@ public final class Session: Identifiable {
     /// The apps, and how this person or the boat arranged them.
     public func loadApps() async {
         guard let link, let access, access.canRead else { return }
+        // It needs none of what Home does, and may be how someone fixes that.
+        async let hasSettings: Void = findSettings(link, access)
+        await arrangeApps(link, access)
+        await hasSettings
+    }
+
+    /// The server lists the web UI even while it is off, so only its own address can tell.
+    private func findSettings(_ link: Connection, _ access: Access) async {
+        guard access.isAdmin else { return }
+        let hasWebUI: Bool
+        do {
+            _ = try await link.data(WebApp.webUI)
+            hasWebUI = true
+        } catch let error as ServerError where error.status != nil {
+            hasWebUI = false
+        } catch { return }
+        if !Task.isCancelled, self.link === link { settings = .settings(hasWebUI: hasWebUI) }
+    }
+
+    private func arrangeApps(_ link: Connection, _ access: Access) async {
         do {
             async let webapps = link.json("/skServer/webapps")
             // The server keeps an arrangement only with security on, and one for each person who may change things.

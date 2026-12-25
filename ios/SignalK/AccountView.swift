@@ -1,3 +1,4 @@
+import SignalKCore
 import SignalKServer
 import SwiftUI
 
@@ -10,11 +11,17 @@ struct AccountView: View {
     /// The boat to sign out of, which stays the one asked about if another opens meanwhile.
     @State private var signingOut: Session?
 
+    /// The web's Settings, on the boat they were opened on.
+    @State private var path: [WebApp] = []
+
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 Section {
                     NavigationLink { ServersView() } label: { ServerLabel(session: session, line: who) }
+                    if session.access?.isAdmin == true, session.link != nil, let settings = session.settings {
+                        NavigationLink("Settings", value: settings)
+                    }
                     if session.access?.isSignedIn == true {
                         Button("Sign out", role: .destructive) { signingOut = session }
                     } else if session.server.asked != nil {
@@ -30,12 +37,21 @@ struct AccountView: View {
                 }
             }
             .navigationTitle("Account")
+            .navigationDestination(for: WebApp.self) { WebAppView(app: $0) }
             .confirm(
                 "Sign out of \(signingOut?.server.name ?? "")?",
                 isPresented: Binding { signingOut != nil } set: { if !$0 { signingOut = nil } },
                 message: "The boat stays in your list. What its web apps saved on this \(UIDevice.current.model) goes too.", action: "Sign out"
             ) { [signingOut] in signingOut?.signOut() }
         }
+        // An open page would go on talking to whoever is at the address now.
+        .onChange(of: session.state) {
+            switch session.state {
+            case .needsSignIn, .otherBoat, .certificate: path = []
+            default: break
+            }
+        }
+        .onChange(of: session.id) { path = [] }
     }
 
     private var who: String {

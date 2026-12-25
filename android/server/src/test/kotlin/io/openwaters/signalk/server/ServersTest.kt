@@ -456,6 +456,28 @@ class ServersTest {
         assertEquals(listOf("dock", "kip"), home.shown.map { it.id })
     }
 
+    @Test fun opensSettingsWithoutHome() = runBlocking<Unit> {
+        val boat = boat()
+        boat.instead["/skServer/webapps"] = { boat.json("", 500) }
+        boat.instead["/ui/"] = { boat.json("<!doctype html>") }
+        val session = add(boat.url).signedIn()
+        assertEquals("/ui/#/settings", withTimeout(5.seconds) { session.home.first { it.settings != null } }.settings?.open)
+        // Turned off, it is still in the server's list, and answers nothing.
+        boat.instead.clear()
+        session.reloadHome()
+        assertEquals("/admin/", session.home.value.settings?.open)
+        assertEquals(listOf("kip"), session.home.value.shown.map { it.id })
+    }
+
+    @Test fun onlyAnAdminHasSettings() = runBlocking<Unit> {
+        val boat = boat()
+        boat.level = "readwrite"
+        val session = add(boat.url).signedIn()
+        // Reading it again ends once everything has been asked.
+        session.reloadHome()
+        assertNull(session.home.value.settings)
+    }
+
     @Test fun onlySomeoneWhoMayWriteHasAHomeOfTheirOwn() = runBlocking<Unit> {
         val boat = boat()
         boat.own = """{"home":{"pages":[{"items":[{"type":"app","id":"dock"}]}]}}"""

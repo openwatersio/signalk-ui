@@ -47,6 +47,7 @@ fun AccountPage(
     val all by servers.all.collectAsStateWithLifecycle()
     val saved by session.saved.collectAsStateWithLifecycle()
     val state by session.state.collectAsStateWithLifecycle()
+    val home by session.home.collectAsStateWithLifecycle()
     val isAlerting by alerts.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     // The boat asked about stays the same if another opens meanwhile.
@@ -61,7 +62,8 @@ fun AccountPage(
     ListPage("Account") {
         val isWaiting = canSignIn && saved.request != null
         val canAsk = canSignIn && !isWaiting && access?.canAsk == true
-        val rows = 2 + (if (canSignIn || hasSession) 1 else 0) + if (canAsk) 1 else 0
+        val hasSettings = access?.isAdmin == true && state.url != null && home.settings != null
+        val rows = 2 + (if (hasSettings) 1 else 0) + (if (canSignIn || hasSession) 1 else 0) + if (canAsk) 1 else 0
         single {
             Row(
                 saved.name, count = rows, onClick = { isSwitching = true }.takeIf { all.size > 1 }, icon = R.drawable.ic_design,
@@ -80,12 +82,13 @@ fun AccountPage(
             )
         }
         item { Row("Servers", 1, rows, { onOpen(Screen.Servers) }, R.drawable.ic_providers) }
+        if (hasSettings) item { Row("Settings", 2, rows, { onOpen(Screen.Settings) }, R.drawable.ic_settings) }
         if (isWaiting) item { Row("See the request", 2, rows, { onOpen(Screen.Join(Joining.CLOSED)) }, R.drawable.ic_account) }
         else if (canSignIn) {
             if (canAsk) item { Row("Request access", 2, rows, { onOpen(Screen.Join(Joining.ASKED)) }, R.drawable.ic_account) }
             item { Row(WITH_PASSWORD, rows - 1, rows, { onOpen(Screen.SignIn) }, R.drawable.ic_key) }
         }
-        if (hasSession) item { Row("Sign out", 2, rows, { signingOut = session }, R.drawable.ic_account) }
+        if (hasSession) item { Row("Sign out", rows - 1, rows, { signingOut = session }, R.drawable.ic_account) }
         single(title = "This device") {
             Row(
                 "Alerts on this ${LocalConfiguration.current.deviceName}", onClick = { onOpen(Screen.Alerts) }, icon = R.drawable.ic_alerts,

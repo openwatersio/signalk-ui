@@ -20,7 +20,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 
 | Address | Page | State |
 | --- | --- | --- |
-| `settings` | Settings | Behind |
+| `settings` | Settings | Behind. An admin opens the web's from Account, already signed in |
 | `settings/boat` | The boat | Behind |
 | `settings/antennas` | Antennas | Behind |
 | `settings/users` | Users | Behind |
@@ -78,4 +78,7 @@ Built last, after the web's own redesign.
 | Finding boats on the network | Different on purpose. A browser can't look for them |
 | Trying harder when nobody answers | Behind. It gets louder while the app is open. At its loudest it sounds once, and is meant to repeat |
 | Alarms while the app is closed | Behind. They arrive for about half a minute after the app leaves the screen. More needs Local Push, which Apple has to allow |
+| Signal K's own notices for admins: a plugin that fails, updates, and a restart that is waiting | Behind. None are shown |
+| A mark in Data on a value with a notification, and on the levels that lead to it | Behind. Only the value's own page shows it |
+| Pausing Data to read a value | Behind |
 | Nothing bright at Night | Behind. The system draws the clock and battery in white, and an app can only hide them |

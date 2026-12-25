@@ -91,7 +91,7 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(see(app.buttons["Send a test"]).wait(for: \.isEnabled, toEqual: true, timeout: 15 * patience), "Alerts are not on")
     }
 
-    @MainActor func testFirstBoatFromAddressToLiveValue() {
+    @MainActor func testFirstBoatFromAddressToLiveValue() async throws {
         launch()
         see(app.buttons["Find my boat"])
         picture("1 Find your boat", after: 1)
@@ -148,6 +148,15 @@ final class AppTests: XCTestCase {
         go(to: "Account")
         see(app.staticTexts["Signed in as admin"])
         picture("9 Account")
+        see(app.buttons["Settings"].firstMatch).tap()
+        see(app.navigationBars["Settings"])
+        // Only an admin sees either page, so it has the sign-in. A checkout that hasn't been built has no web UI to show.
+        let (_, answer) = try await URLSession.shared.data(from: URL(string: servers[0] + "/ui/")!)
+        let hasWebUI = (answer as? HTTPURLResponse)?.statusCode == 200
+        see(app.webViews.staticTexts[hasWebUI ? "GPS antennas" : "Connections activity"].firstMatch)
+        picture("9b Settings", after: 1)
+        app.navigationBars.buttons.firstMatch.tap()
+        see(app.staticTexts["Signed in as admin"])
 
         go(to: "Home")
         see(app.staticTexts["Freeboard-SK"]).tap()

@@ -26,16 +26,21 @@ sealed class Screen(val address: String) {
     /** The ways into a boat. */
     data class Join(val how: Joining) : Screen("join ${how.name}")
     data object Alerts : Screen("alerts")
+    /** The web's Settings, on the boat. */
+    data object Settings : Screen("settings")
+
+    /** Whether it is a page from the boat. */
+    val isWeb get() = this is App || this == Settings
 
     /** Whether the main menu makes room for it. */
-    val isFullScreen get() = this is App || this == AddServer || this == Join(Joining.ADDED)
+    val isFullScreen get() = isWeb || this == AddServer || this == Join(Joining.ADDED)
 
     companion object {
         fun at(address: String): Screen = when (address.substringBefore(' ')) {
             "app" -> App(address.substringAfter(' '))
             "data" -> Data(address.substringAfter(' ', ""))
             "join" -> Join(Joining.valueOf(address.substringAfter(' ')))
-            else -> listOf(Home, Notifications, Account, Servers, AddServer, SignIn, Alerts).first { it.address == address }
+            else -> listOf(Home, Notifications, Account, Servers, AddServer, SignIn, Alerts, Settings).first { it.address == address }
         }
     }
 }
@@ -81,7 +86,7 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
     }
 
     /** Leaves any web app, wherever someone is now. */
-    fun closeApps() = stacks.values.forEach { stack -> stack.removeAll { it is Screen.App } }
+    fun closeApps() = stacks.values.forEach { stack -> stack.removeAll { it.isWeb } }
 
     /** Leaving the ways into a boat closes them, or coming back would send the request for access again. */
     private fun closeJoin() = stacks.getValue(place).removeAll { it is Screen.Join }
