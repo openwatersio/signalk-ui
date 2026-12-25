@@ -100,6 +100,7 @@ export function ConnectionPage() {
   const isNew = id === undefined
   const connections = useQuery(queries.connections)
   const ports = useQuery(queries.serialPorts).data ?? []
+  const hasCanboat = useQuery(queries.hasCanboat).data
   const save = useSaveConnection()
   const remove = useDeleteConnection()
   const navigate = useNavigate()
@@ -140,7 +141,7 @@ export function ConnectionPage() {
                 </div>
               )}
               <SettingsForm
-                schema={connectionSchema(ports, connection)}
+                schema={connectionSchema(ports, connection, hasCanboat)}
                 configuration={connection ? toForm(connection) : { enabled: true, logging: false }}
                 isSaving={save.isPending}
                 isFirstTime={false}
