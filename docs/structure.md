@@ -96,7 +96,9 @@ The goal is one place for everything on the boat that needs the crew's attention
 
 A sign-in can end while someone is changing settings. The sign-in page then covers the page they were on, and what they entered is still there once they sign in again.
 
-When a person or device requests access, an admin answers it in Notifications.
+Where Security lets people request accounts, the sign-in page has **Request an account**. It asks for a username and password, waits until an admin answers in Notifications, and then signs them in. A no says so and offers to ask again. Someone who closes the page can sign in once they are approved. **Cancel** stops the wait, and the request stays with the admins, because [Signal K can't take one back](server-issues.md#an-access-request-cant-be-taken-back).
+
+A device's request is answered in Notifications too.
 
 ## Where each page goes
 

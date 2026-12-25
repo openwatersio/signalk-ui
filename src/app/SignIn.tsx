@@ -3,19 +3,26 @@ import { focusManager, useQueryClient } from '@tanstack/react-query'
 import { Dialog } from '@base-ui/react/dialog'
 import { ButtonLink } from '@/components/ButtonLink'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Card } from '@/components/Card'
-import { Logo } from './Logo'
 import { Spinner } from '@/components/Message'
 import { queries, useLogin, useSignIn } from '@/server/queries'
+import { Entry, Field, Username } from './Entry'
+import { RequestAccount } from './RequestAccount'
 
 export function SignIn() {
   const { data: login } = useLogin()
+  const [isAsking, setIsAsking] = useState(false)
+  if (isAsking) return <RequestAccount onLeave={() => setIsAsking(false)} />
   return (
     <SignInForm title="Sign in to Signal K">
+      {login?.allowNewUserRegistration && (
+        <Button variant="link" onClick={() => setIsAsking(true)}>
+          Request an account
+        </Button>
+      )}
       {login?.readOnlyAccess && (
-        <a className="text-primary" href="#/">
+        <a className="font-medium text-primary" href="#/">
           Continue without signing in
         </a>
       )}
@@ -73,56 +80,43 @@ function SignInForm({ title, username, children }: { title: string; username?: s
     signIn.mutate({ username: String(form.get('username')), password: String(form.get('password')), rememberMe })
   }
   return (
-    <main className="grid min-h-full place-items-center px-4 pt-[calc(2rem+env(safe-area-inset-top))] pb-8">
-      <div className="w-full max-w-sm">
-        <Logo className="mx-auto h-16" />
-        <h1 className="mt-4 mb-6 text-center text-[26px] font-bold tracking-tight">{title}</h1>
-        <Card>
-          <form onSubmit={submit} className="space-y-4 p-5">
-            <label className="block space-y-1.5">
-              <span className="font-medium">Username</span>
-              <Input
-                name="username"
-                autoComplete="username"
-                autoCapitalize="none"
-                autoCorrect="off"
-                defaultValue={username}
-                readOnly={!!username}
-                autoFocus={!username}
-                required
-              />
-            </label>
-            <label className="block space-y-1.5">
-              <span className="font-medium">Password</span>
-              <Input name="password" type="password" autoComplete="current-password" autoFocus={!!username} required />
-            </label>
-            <div className="flex min-h-11 items-center justify-between gap-4">
-              <label htmlFor="remember">Stay signed in</label>
-              <Switch id="remember" checked={rememberMe} onCheckedChange={setRememberMe} />
-            </div>
-            {signIn.isError && (
-              <p role="alert" className="text-destructive">
-                {signIn.error.message || 'Couldn’t sign in.'}
-              </p>
-            )}
-            <Button type="submit" className="w-full" disabled={signIn.isPending}>
-              {signIn.isPending && <Spinner className="text-current" />} Sign in
-            </Button>
-            {login?.oidcEnabled && login.oidcLoginUrl && (
-              <ButtonLink
-                variant="secondary"
-                className="w-full"
-                href={login.oidcLoginUrl}
-                // Leaving this tab would lose the changes.
-                target={username && '_blank'}
-              >
-                Sign in with {login.oidcProviderName ?? 'single sign-on'}
-              </ButtonLink>
-            )}
-          </form>
-        </Card>
-        {children && <div className="mt-5 text-center">{children}</div>}
-      </div>
-    </main>
+    <Entry title={title}>
+      <Card>
+        <form onSubmit={submit} className="space-y-4 p-5">
+          <Username defaultValue={username} readOnly={!!username} autoFocus={!username} />
+          <Field
+            label="Password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            autoFocus={!!username}
+          />
+          <div className="flex min-h-11 items-center justify-between gap-4">
+            <label htmlFor="remember">Stay signed in</label>
+            <Switch id="remember" checked={rememberMe} onCheckedChange={setRememberMe} />
+          </div>
+          {signIn.isError && (
+            <p role="alert" className="text-destructive">
+              {signIn.error.message || 'Couldn’t sign in.'}
+            </p>
+          )}
+          <Button type="submit" className="w-full" disabled={signIn.isPending}>
+            {signIn.isPending && <Spinner className="text-current" />} Sign in
+          </Button>
+          {login?.oidcEnabled && login.oidcLoginUrl && (
+            <ButtonLink
+              variant="secondary"
+              className="w-full"
+              href={login.oidcLoginUrl}
+              // Leaving this tab would lose the changes.
+              target={username && '_blank'}
+            >
+              Sign in with {login.oidcProviderName ?? 'single sign-on'}
+            </ButtonLink>
+          )}
+        </form>
+      </Card>
+      {children && <div className="mt-5 flex flex-col items-center gap-3">{children}</div>}
+    </Entry>
   )
 }

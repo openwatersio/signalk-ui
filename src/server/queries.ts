@@ -362,6 +362,36 @@ export function useSignIn() {
   })
 }
 
+/** Asks the admins for an account. Whoever answers picks its permission. */
+export const useRequestAccount = () =>
+  useMutation({
+    mutationFn: (body: { userId: string; password: string }) =>
+      request<{ requestId: string }>('/signalk/v1/access/requests', { method: 'POST', body })
+  })
+
+type Answer = 'pending' | 'approved' | 'denied' | 'expired'
+
+/** How a request for an account stands, asked every few seconds, since the server tells nobody who isn't signed in. */
+export const useAccountRequest = (id: string) =>
+  useQuery({
+    queryKey: ['accountRequest', id],
+    queryFn: async (): Promise<Answer> => {
+      try {
+        const { state, accessRequest } = await request<{ state: string; accessRequest?: { permission?: string } }>(
+          `/signalk/v1/requests/${encodeURIComponent(id)}`
+        )
+        if (state !== 'COMPLETED') return 'pending'
+        return accessRequest?.permission === 'APPROVED' ? 'approved' : 'denied'
+      } catch (error) {
+        // It forgets a request after an hour or more, and when it restarts.
+        if (error instanceof ServerError && error.message.endsWith('not found')) return 'expired'
+        throw error
+      }
+    },
+    retry: false,
+    refetchInterval: ({ state }) => (!state.data || state.data === 'pending' ? 3000 : false)
+  })
+
 export function useSignOut() {
   const client = useQueryClient()
   return useMutation({

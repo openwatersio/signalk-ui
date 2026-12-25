@@ -272,8 +272,17 @@ These would help other clients the most:
 - **Where:** `src/requestResponse.ts` and `src/tokensecurity.ts`. A request has an address to read how it stands, and none to withdraw it.
 - **What happens:** someone who stops waiting, or chooses to sign in with a password instead, leaves the request in the admin's list until the server forgets it, an hour or more later. Asking again adds a second one for the same phone. Approving the first lets nobody in, since the phone no longer asks about it.
 - **Evidence:** reproduced on 2.38.2 with the native apps. After going back from a request, it was still listed at `/skServer/security/access/requests`.
-- **In this UI:** the native apps stop asking about it and forget it. Each request ends in a short code, so an admin can match it to the one on the phone's screen.
+- **In this UI:** the native apps stop asking about it and forget it. Each request ends in a short code, so an admin can match it to the one on the phone's screen. On the web, someone who cancels a request for an account and asks again for the same one goes back to waiting for the first.
 - **What would need to change:** `DELETE` on the request's address, from whoever knows it, would withdraw it and send `ACCESS_REQUEST`.
+- **Status:** not reported upstream.
+
+## Two requests for one username make two accounts
+
+- **Where:** `src/tokensecurity.ts`, `requestAccess` and `setAccessRequestStatus`. A device's second request is refused while its first is waiting. A person's isn't, and approving one doesn't check whether the username has been taken since.
+- **What happens:** two people can ask for the same username, each with their own password. An admin sees two requests that look the same, and an answer goes by username, so it lands on the older one whichever was pressed. Approving both keeps two accounts under one name. Deleting that user removes one of them, and the other can still sign in.
+- **Evidence:** reproduced on 2.38.2. Two requests for `sam` were both answered 202 and both approved, `/skServer/security/users` listed `sam` twice, and one was left after `DELETE /skServer/security/users/sam`.
+- **In this UI:** nothing. The list shows both requests, and Users shows both accounts.
+- **What would need to change:** refuse a request for a username that is already waiting, as for a device, check again on approval, and answer by the request's own ID.
 - **Status:** not reported upstream.
 
 ## An access request expires without telling anyone

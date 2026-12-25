@@ -54,7 +54,7 @@ The [parity table](research/01-admin-ui.md#parity), row by row, with every "must
 
 | Feature | Level | State |
 | --- | --- | --- |
-| Sign in, sign out, anonymous read-only | must | Done. Asking for an account from the sign-in page is still to do |
+| Sign in, sign out, anonymous read-only | must | Done, with requests for an account from the sign-in page |
 | Enable security, create first admin | must | Done. Turning security off, and back on with the same users and devices, is still to do |
 | Users, devices, access requests | must | Done. Access requests are answered in Notifications |
 | Connections: list, add, edit, disable, delete | must | Done for the common kinds. Still to do: connections found on the network, access to another Signal K server, the less common kinds of NMEA 2000 and 0183 connection, and options such as checksums and filters. Saved options that aren't shown are kept |
