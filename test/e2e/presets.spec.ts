@@ -193,10 +193,17 @@ test('starts with a page for each kind of equipment, which can be changed and re
 })
 
 test('can’t be changed while what the boat has couldn’t be read', async ({ page }) => {
-  await page.route('**/signalk/v1/api/vessels/self?*', (route) => route.fulfill({ status: 500, body: 'Broken' }))
+  let asked = 0
+  await page.route('**/signalk/v1/api/vessels/self?*', (route) => {
+    asked++
+    return route.fulfill({ status: 500, body: 'Broken' })
+  })
   await page.goto('./')
+  // Until the last try has failed it waits for the answer anyway.
+  await expect.poll(() => asked).toBe(3)
   await expect(page.getByRole('link', { name: 'Freeboard-SK' })).toBeVisible()
   await page.getByRole('button', { name: 'More' }).click()
+  await page.waitForTimeout(500)
   await expect(page.getByRole('menuitem', { name: 'Edit Home' })).toBeDisabled()
 })
 

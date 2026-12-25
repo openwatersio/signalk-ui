@@ -108,7 +108,7 @@ export function HomePage() {
     () =>
       layout.isDefault
         ? [...layout.pages, ...startPages(items, chart)]
-        : layout.pages.map((page) => asOrdinary(page, items)),
+        : layout.pages.map((page, index) => asOrdinary(page, items, pageIds(layout.pages)[index])),
     [layout.pages, layout.isDefault, items, chart]
   )
   const pages = draft ?? saved

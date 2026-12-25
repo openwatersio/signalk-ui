@@ -209,14 +209,14 @@ export const itemsFor = (preset: Preset, items: readonly Item[], chart?: App): L
  * A page saved by its preset's name, as the ordinary page it stands for on this boat: what the preset finds, then what
  * was added to it. Any other page is already one.
  */
-export function asOrdinary(page: LayoutPage, items: readonly Item[]): LayoutPage {
+export function asOrdinary(page: LayoutPage, items: readonly Item[], pageId = page.id): LayoutPage {
   const found = presetOf(page.preset)
   if (!found) return page
   const { preset: _, hidden: __, order: ___, sizes: ____, ...rest } = page
   // Named for the page as well, since a page made from the same preset can have the same widgets.
   const widgets = widgetsFor(found, items, page).map((widget) => ({
     ...widget,
-    id: `${page.id ?? 'page'}:${widget.id}`
+    id: `${pageId}:${widget.id}`
   }))
   return { ...rest, items: [...widgets, ...page.items] }
 }

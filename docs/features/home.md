@@ -24,7 +24,7 @@ The widgets are the ones that come with the UI. A plugin can't add its own yet. 
 
 ## Pages
 
-Home can have several pages, to swipe between or choose by name. Home starts with a page called Underway, and with Electrical, Tanks and Engines when the boat reports them. They are pages like any other: rename them, change or remove anything on them, or remove the whole page. A page you add can be empty, or start from what the boat reports, as Underway, Electrical, Tanks, Engines or Sailing. Until you first change Home, its pages follow what the boat has. After that they stay as you left them, and you add new equipment yourself.
+Home can have several pages, to swipe between or choose by name. Home starts with a page called Underway, and with Electrical, Tanks and Engines when the boat reports them. They are pages like any other: rename them, change or remove anything on them, or remove the whole page. A page you add can be empty, or start from what the boat reports, as Underway, Electrical, Tanks, Engines or Sailing. Until you first change Home, its pages follow what the boat has. After that they stay as you left them, and you add new equipment yourself. A page you added in version 0.1 follows the boat until you change that page.
 
 <img src="../screenshots/home-electrical.png" alt="The Electrical page, with batteries, solar and a charger" width="800">
 

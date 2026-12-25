@@ -69,8 +69,10 @@ test.describe('an app on its own', () => {
     )
     await page.goto(PAGE)
     await expect(page.frameLocator('iframe').getByText('Instruments')).toBeAttached()
+    await expect(page.getByRole('status', { name: 'Loading KIP' })).toBeVisible()
     await page.clock.runFor(21_000)
-    await expect(page.getByText('KIP is taking a long time')).toBeVisible()
+    await expect(page.getByRole('status', { name: 'Loading KIP' })).toHaveCount(0)
+    await expect(page.getByText('KIP is taking a long time')).toHaveCount(0)
   })
 
   test('can be on another site', async ({ page }) => {

@@ -50,7 +50,10 @@ function Attempt({ app, onRetry }: { app: App; onRetry: () => void }) {
   const [isSlow, setIsSlow] = useState(false)
 
   const hasFailed = answer === 'no' || (answer === 'none' && page !== 'app')
-  const isReady = !hasFailed && (page === 'app' || (page === 'closed' && answer === 'yes'))
+  const isReady =
+    !hasFailed &&
+    (page === 'app' || // A server that never says is taken for one that would have said yes, since something did load.
+      (page === 'closed' && (answer === 'yes' || isSlow)))
 
   useEffect(() => {
     const asking = new AbortController()
