@@ -2,6 +2,7 @@ package io.openwaters.signalk.pages
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -72,8 +73,10 @@ fun rememberWebAppFiles(origin: String, say: (String) -> Unit): WebAppFiles {
         return try {
             launch()
             true
-        } catch (_: RuntimeException) {
-            // There is no such screen, or it isn't for other apps.
+        } catch (_: ActivityNotFoundException) {
+            files.back()
+            false
+        } catch (_: SecurityException) {
             files.back()
             false
         }

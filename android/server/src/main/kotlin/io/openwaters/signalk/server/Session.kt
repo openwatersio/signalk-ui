@@ -270,11 +270,12 @@ class Session(
     private val tries = MutableStateFlow(0)
 
     /**
-     * Returns once the boat has been looked for twice from now without being found. Just after the app comes back, the first
-     * try can fail only because Android hasn't given the network back. Cancel it when the boat is found.
+     * Returns once the boat has been looked for twice from now, and for a while, without being found. Just after the app
+     * comes back, tries fail at once until Android gives the network back. Cancel it when the boat is found.
      */
     suspend fun lookTwice() {
         val enough = tries.value + 2
+        delay(ATTEMPT_LIMIT_MS.milliseconds)
         tries.first { it >= enough }
     }
 

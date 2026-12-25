@@ -563,6 +563,9 @@ class ServersTest {
         session.start()
         session.until { it.connection == Connection.LOST }
         assertFalse("Gave up after one try", hasLooked)
+        // The second fails about two seconds later, and that is too soon.
+        delay(3.seconds)
+        assertFalse("Gave up too soon", hasLooked)
         until { hasLooked }
         looking.join()
     }
