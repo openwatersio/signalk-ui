@@ -33,7 +33,7 @@ The Save button leaves once everything is saved. If something couldn't be saved,
 
 An admin turns security off at the end of Settings > Security, with their password. It goes off when Signal K restarts, which the bar at the top offers. Until then the Security, Users and Devices pages say so and can't be changed, and it can't be undone.
 
-While it is off, anyone on the boat's network can change anything, and the page is titled "Security is off". Signal K keeps the users and devices, and one of the earlier admins brings them all back with their username and password. **Start over with a new admin** begins without them. Either way, Signal K then has to be restarted by hand, since it doesn't restart itself with security off.
+While it is off, anyone on the boat's network can change anything, or [copy what it takes to sign in later](../server-issues.md#the-key-behind-every-sign-in-can-be-downloaded-with-security-off). The page is titled "Security is off". Signal K keeps the users and devices, and one of the earlier admins brings them all back with their username and password. **Start over with a new admin** begins without them, and nobody's earlier sign-in works any more. Either way, Signal K then has to be restarted by hand, since it doesn't restart itself with security off.
 
 The button is left out for an admin who signs in through another site, because Signal K asks for a password that they don't have.
 

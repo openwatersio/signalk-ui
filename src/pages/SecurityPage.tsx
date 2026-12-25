@@ -43,6 +43,7 @@ export function SecurityPage() {
 function SecurityOff() {
   const { data: login } = useLogin()
   const backup = useQuery(queries.securityBackup)
+  const enable = useEnableSecurity()
   const [admin, setAdmin] = useState<string>()
   const [isStartingOver, setIsStartingOver] = useState(false)
   if (login?.securityWasEnabled || admin)
@@ -54,22 +55,29 @@ function SecurityOff() {
         </Message>
       </Page>
     )
-  const turnedOn = (username: string) => {
-    needsRestartFor('Security')
-    setAdmin(username)
+  // One for both forms, so that neither can be sent while the other hasn't been answered.
+  const send = (username: string, body: Parameters<typeof enable.mutateAsync>[0]) =>
+    // Awaited, because the callbacks of mutate are dropped when someone leaves the page before it has answered.
+    enable.mutateAsync(body).then(() => {
+      needsRestartFor('Security')
+      setAdmin(username)
+    })
+  const choose = (startOver: boolean) => {
+    enable.reset()
+    setIsStartingOver(startOver)
   }
   return (
     <Page title={backup.data ? 'Security is off' : 'Security'} back="/settings">
       <Loaded query={backup} what="the security settings">
         {(hasBackup) =>
           hasBackup && !isStartingOver ? (
-            <TurnBackOn onDone={turnedOn} onStartOver={() => setIsStartingOver(true)} />
+            <TurnBackOn enable={enable} send={send} onStartOver={() => choose(true)} />
           ) : (
             <>
-              <TurnOn onDone={turnedOn} />
+              <TurnOn isSaving={enable.isPending} send={send} />
               {hasBackup && (
                 <div className="mt-6 text-center">
-                  <Button variant="link" onClick={() => setIsStartingOver(false)}>
+                  <Button variant="link" disabled={enable.isPending} onClick={() => choose(false)}>
                     Use an earlier admin
                   </Button>
                 </div>
@@ -82,17 +90,24 @@ function SecurityOff() {
   )
 }
 
-function TurnBackOn({ onDone, onStartOver }: { onDone: (username: string) => void; onStartOver: () => void }) {
-  const enable = useEnableSecurity()
+type Send = (
+  username: string,
+  body: Parameters<ReturnType<typeof useEnableSecurity>['mutateAsync']>[0]
+) => Promise<void>
+
+interface TurnBackOnProps {
+  enable: ReturnType<typeof useEnableSecurity>
+  send: Send
+  onStartOver: () => void
+}
+
+function TurnBackOn({ enable, send, onStartOver }: TurnBackOnProps) {
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     const username = String(form.get('username')).trim()
-    // Awaited, because the callbacks of mutate are dropped when someone leaves the page before it has answered.
-    void enable.mutateAsync({ restore: true, username, password: String(form.get('password')) }).then(
-      () => onDone(username),
-      () => {}
-    )
+    // The form shows what went wrong.
+    send(username, { restore: true, username, password: String(form.get('password')) }).catch(() => {})
   }
   return (
     <>
@@ -117,7 +132,7 @@ function TurnBackOn({ onDone, onStartOver }: { onDone: (username: string) => voi
         </form>
       </Card>
       <div className="mt-5 text-center">
-        <Button variant="link" onClick={onStartOver}>
+        <Button variant="link" disabled={enable.isPending} onClick={onStartOver}>
           Start over with a new admin
         </Button>
       </div>
@@ -141,8 +156,7 @@ const firstAdminSchema: RJSFSchema = {
 }
 
 /** Security starts with one admin, and takes effect when Signal K next starts. */
-function TurnOn({ onDone }: { onDone: (username: string) => void }) {
-  const enable = useEnableSecurity()
+function TurnOn({ isSaving, send }: { isSaving: boolean; send: Send }) {
   return (
     <>
       <Card className="mb-6 p-4">
@@ -157,17 +171,15 @@ function TurnOn({ onDone }: { onDone: (username: string) => void }) {
           schema={firstAdminSchema}
           uiSchema={{ password: { 'ui:widget': 'password', 'ui:options': { autocomplete: 'new-password' } } }}
           configuration={{}}
-          isSaving={enable.isPending}
+          isSaving={isSaving}
           isFirstTime={false}
           saveLabel="Turn on security"
           saveStatus="Not turned on yet"
           transformErrors={explainErrors}
           onSave={(form) => {
             const body = form as { userId: string; password: string; allow_readonly: boolean }
-            // Awaited, because the callbacks of mutate are dropped when someone leaves the page before it has answered.
-            void enable.mutateAsync(body).then(
-              () => onDone(body.userId),
-              (problem: Error) => toast.error('Couldn’t turn on security', { description: problem.message })
+            send(body.userId, body).catch((problem: Error) =>
+              toast.error('Couldn’t turn on security', { description: problem.message })
             )
           }}
         />
@@ -181,6 +193,7 @@ function SecuritySettings() {
   const save = useSaveSecurity()
   const users = useQuery(queries.users)
   const isTurningOff = useIsTurningOff()
+  const backup = useQuery(queries.securityBackup)
   const { data: login } = useLogin()
   // The server asks for a password, which someone who signs in through another site doesn't have.
   const me = users.data?.find((u) => u.userId === login?.username && u.type === 'admin' && !u.isOIDC)
@@ -210,7 +223,7 @@ function SecuritySettings() {
                 )
               }
             />
-            {me && <TurnOff username={me.userId} isSaving={save.isPending} />}
+            {me && typeof backup.data === 'boolean' && <TurnOff username={me.userId} isSaving={save.isPending} />}
           </Suspense>
         )
       }

@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { expect, request, test, type Page } from '../fixtures'
-import { SETTINGS } from '../signalk'
+import { SETTINGS, SIGNED_IN } from '../signalk'
 import { SERVER_URL } from '../ports'
 
 const heading = (page: Page, name: string) => page.getByRole('heading', { name, level: 1 })
@@ -39,11 +39,24 @@ test('turns security off, and back on with the same people', async ({ page, brow
   test.setTimeout(180_000)
   const crew = '/skServer/security/users/crew'
   expect(await page.request.post(crew, { data: { type: 'readonly', password: 'crew-password' } })).toBeOK()
+  const ask = (clientId: string, description: string) =>
+    page.request.post('/signalk/v1/access/requests', { data: { clientId, description, permissions: 'readonly' } })
+  await ask('helm', 'Helm display')
+  const approve = '/skServer/security/access/requests/helm/approved'
+  expect(await page.request.put(approve, { data: { permissions: 'readonly', expiration: 'NEVER' } })).toBeOK()
+  await ask('late', 'Late display')
   try {
-    // Another admin has the page open, and has yet to hear of it.
-    const other = await page.context().newPage()
-    await other.goto('./#/settings/security')
-    await other.getByLabel('Allowed websites').fill('https://example.com')
+    // Other admins have pages open, and have yet to hear of it.
+    const others = await Promise.all([1, 2, 3].map(() => page.context().newPage()))
+    const [saving, adding, denying] = others as [Page, Page, Page]
+    await saving.goto('./#/settings/security')
+    await saving.getByLabel('Allowed websites').fill('https://example.com')
+    await adding.goto('./#/settings/users/new')
+    await adding.getByLabel('Username').fill('late')
+    await adding.getByLabel('Password').fill('a-password')
+    await denying.goto('./#/notifications')
+    const deny = denying.getByRole('group', { name: 'Late display wants access' }).getByRole('button', { name: 'Deny' })
+    await expect(deny).toBeVisible()
 
     await page.goto('#/settings/security')
     await turnOff(page).click()
@@ -57,10 +70,15 @@ test('turns security off, and back on with the same people', async ({ page, brow
     const waiting = page.getByText('Security turns off when Signal K restarts')
     await expect(waiting).toBeVisible()
     await expect(dialog(page)).toHaveCount(0)
-    await other.getByRole('button', { name: 'Save' }).click()
-    await expect(other.getByText('Signal K has to restart first.')).toBeVisible()
-    await expect(other.getByText('Security turns off when Signal K restarts')).toBeVisible()
-    await other.close()
+    await saving.getByRole('button', { name: 'Save' }).click()
+    await adding.getByRole('button', { name: 'Add user' }).last().click()
+    await deny.click()
+    for (const other of others) {
+      await expect(other.getByText('Signal K has to restart first.')).toBeVisible()
+      await other.close()
+    }
+    // It still knows them.
+    expect((await page.request.get('/skServer/loginStatus')).status()).toBe(200)
     // From the server, so it's the same after a reload and for another admin.
     await page.reload()
     await expect(waiting).toBeVisible()
@@ -110,6 +128,8 @@ test('turns security off, and back on with the same people', async ({ page, brow
     await page.goto('#/settings/users')
     await expect(page.getByRole('link', { name: /^admin \(you\)/ })).toBeVisible()
     await expect(page.getByRole('link', { name: /^crew/ })).toBeVisible()
+    await page.goto('#/settings/devices')
+    await expect(page.getByRole('link', { name: /^Helm display/ })).toBeVisible()
   } finally {
     // Whether or not the test got that far, the next one needs security on.
     const users = async () => {
@@ -128,7 +148,56 @@ test('turns security off, and back on with the same people', async ({ page, brow
       await restartByHand(true)
     }
     await page.request.delete(crew)
+    await page.request.delete('/skServer/security/devices/helm')
   }
+})
+
+test('starts over without them', async ({ page, baseURL }) => {
+  test.setTimeout(180_000)
+  const admin = { username: 'admin', password: 'admin' }
+  const crew = '/skServer/security/users/crew'
+  expect(await page.request.post(crew, { data: { type: 'readonly', password: 'crew-password' } })).toBeOK()
+  const before = await page.context().storageState()
+  try {
+    expect(await page.request.post('/skServer/disableSecurity', { data: admin })).toBeOK()
+    await restartByHand(false)
+    await page.goto('#/settings/security')
+    await page.getByRole('button', { name: 'Start over with a new admin' }).click()
+    await page.getByLabel('Username').fill(admin.username)
+    await page.getByLabel('Password').fill(admin.password)
+    await page.getByRole('switch', { name: 'Allow anyone to view data' }).click()
+    await page.getByRole('button', { name: 'Turn on security' }).click()
+    await expect(page.getByText('Security turns on when Signal K restarts')).toBeVisible()
+  } finally {
+    await expect.poll(isOn, { timeout: 60_000 }).toBeDefined()
+    if (!(await isOn()) && !(await login())?.securityWasEnabled)
+      await page.request.post('/skServer/enableSecurity', { data: { restore: true, ...admin } })
+    await restartByHand(true)
+    // The server names a session after the address it was asked at, so this one is the UI's.
+    const fresh = await request.newContext({ baseURL })
+    expect(await fresh.post('/signalk/v1/auth/login', { data: admin })).toBeOK()
+    // Sessions from before are no use any more, and the next tests need one.
+    await fresh.storageState({ path: SIGNED_IN })
+    await fresh.dispose()
+  }
+  const earlier = await request.newContext({ baseURL, storageState: before })
+  expect(await (await earlier.get('/skServer/loginStatus')).json()).toMatchObject({ status: 'notLoggedIn' })
+  await earlier.dispose()
+  const now = await request.newContext({ baseURL, storageState: SIGNED_IN })
+  expect(await (await now.get('/skServer/security/users')).json()).toMatchObject([{ userId: 'admin' }])
+  await now.dispose()
+})
+
+test('starts with a first admin on a server that can’t turn security off', async ({ page }) => {
+  await page.route('**/skServer/security/hasBackup', (route) => route.fulfill({ status: 404, body: 'Cannot GET' }))
+  await page.goto('#/settings/security')
+  await expect(page.getByRole('switch', { name: 'Allow anyone to view data' })).toBeVisible()
+  await expect(turnOff(page)).toHaveCount(0)
+  await page.route('**/skServer/loginStatus', (route) =>
+    route.fulfill({ json: { status: 'notLoggedIn', authenticationRequired: false } })
+  )
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Turn on security' })).toBeVisible()
 })
 
 test('leaves the button out for an admin who has no password', async ({ page }) => {

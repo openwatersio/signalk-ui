@@ -83,7 +83,8 @@ function start() {
 }
 start()
 
-if (security && !fs.existsSync(path.join(configDir, 'security.json'))) {
+// A server whose security was turned off stays that way, with its users kept.
+if (security && !['security.json', 'security.json.disabled'].some((f) => fs.existsSync(path.join(configDir, f)))) {
   const url = `http://localhost:${port}/skServer`
   while (!(await fetch(`${url}/loginStatus`).catch(() => null))?.ok) await new Promise((r) => setTimeout(r, 500))
   const res = await fetch(`${url}/enableSecurity`, {

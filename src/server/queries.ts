@@ -65,6 +65,15 @@ export function createQueryClient() {
 
 const readLogin = () => request<LoginStatus>('/skServer/loginStatus')
 
+async function readBackup() {
+  try {
+    return (await request<{ hasBackup: boolean }>('/skServer/security/hasBackup')).hasBackup
+  } catch (error) {
+    if (error instanceof ServerError && error.status === 404) return null
+    throw error
+  }
+}
+
 export const queries = {
   login: queryOptions({
     queryKey: ['login'],
@@ -96,11 +105,8 @@ export const queries = {
       return [...new Set([...Object.keys(position.values ?? {}), ...(position.$source ? [position.$source] : [])])]
     }
   }),
-  /** Whether the server kept the users and devices from before security was turned off. */
-  securityBackup: queryOptions({
-    queryKey: ['securityBackup'],
-    queryFn: async () => (await request<{ hasBackup: boolean }>('/skServer/security/hasBackup')).hasBackup
-  }),
+  /** Whether the server kept the users and devices from before security was turned off. Null from one older than 2.25, which can't turn it off. */
+  securityBackup: queryOptions({ queryKey: ['securityBackup'], queryFn: readBackup }),
   users: queryOptions({ queryKey: ['users'], queryFn: () => request<User[]>('/skServer/security/users') }),
   devices: queryOptions({ queryKey: ['devices'], queryFn: () => request<Device[]>('/skServer/security/devices') }),
   /** Kept current by server events once read. */
@@ -443,10 +449,29 @@ export function useSaveAntennas() {
 const user = (id: string) => `/skServer/security/users/${encodeURIComponent(id)}`
 const device = (id: string) => `/skServer/security/devices/${encodeURIComponent(id)}`
 
+/**
+ * Throws when security was turned off and Signal K has yet to restart, which a page that was already open may not know.
+ * A change to security would then stop Signal K from answering anyone. See docs/server-issues.md.
+ */
+async function checkStillOn(client: QueryClient) {
+  // Not the query, which could give an answer to something asked before.
+  const users = await request<User[]>('/skServer/security/users')
+  if (users.length || !(await readBackup())) return
+  client.setQueryData(queries.users.queryKey, users)
+  client.setQueryData(queries.securityBackup.queryKey, true)
+  throw new Error('Signal K has to restart first.')
+}
+
 /** Every change to security comes back as plain text, and the lists are read again. */
-function useSecurityChange<T>(key: readonly unknown[], mutationFn: (input: T) => Promise<unknown>) {
+function useSecurityChange<T>(key: readonly unknown[], change: (input: T) => Promise<unknown>) {
   const client = useQueryClient()
-  return useMutation({ mutationFn, onSuccess: () => client.invalidateQueries({ queryKey: key }) })
+  return useMutation({
+    mutationFn: async (input: T) => {
+      await checkStillOn(client)
+      return change(input)
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: key })
+  })
 }
 
 export const useAddUser = () =>
@@ -480,7 +505,7 @@ export const useDeleteDevice = () =>
 export function useAnswerRequest() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       id,
       approve,
       ...body
@@ -489,11 +514,13 @@ export function useAnswerRequest() {
       approve: boolean
       permissions: Permission
       expiration: string
-    }) =>
-      request(`/skServer/security/access/requests/${encodeURIComponent(id)}/${approve ? 'approved' : 'denied'}`, {
-        method: 'PUT',
-        body
-      }),
+    }) => {
+      await checkStillOn(client)
+      return request(
+        `/skServer/security/access/requests/${encodeURIComponent(id)}/${approve ? 'approved' : 'denied'}`,
+        { method: 'PUT', body }
+      )
+    },
     onSuccess: () =>
       Promise.all([
         client.invalidateQueries({ queryKey: queries.accessRequests.queryKey }),
@@ -504,15 +531,10 @@ export function useAnswerRequest() {
 }
 
 /** The server replaces the whole file with what it is sent, so start from all of what it gave. */
-export function useSaveSecurity() {
-  const client = useQueryClient()
-  return useSecurityChange(queries.security.queryKey, async (config: SecurityConfig) => {
-    // Someone else may have turned security off since this page opened. Saving would then stop Signal K from answering.
-    const users = await client.fetchQuery({ ...queries.users, staleTime: 0 })
-    if (!users.length) throw new Error('Signal K has to restart first.')
-    return request('/skServer/security/config', { method: 'PUT', body: config })
-  })
-}
+export const useSaveSecurity = () =>
+  useSecurityChange(queries.security.queryKey, (config: SecurityConfig) =>
+    request('/skServer/security/config', { method: 'PUT', body: config })
+  )
 
 type FirstAdmin = { userId: string; password: string; allow_readonly: boolean }
 /** Brings back everyone there was before security was turned off, for one of the admins among them. */
@@ -531,8 +553,10 @@ export function useEnableSecurity() {
 export function useDisableSecurity() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (body: { username: string; password: string }) =>
-      request('/skServer/disableSecurity', { method: 'POST', body }),
+    mutationFn: async (body: { username: string; password: string }) => {
+      await checkStillOn(client)
+      return request('/skServer/disableSecurity', { method: 'POST', body })
+    },
     onSuccess: () =>
       Promise.all(
         [queries.users, queries.devices, queries.security, queries.securityBackup].map(({ queryKey }) =>
@@ -553,7 +577,8 @@ export function useIsTurningOff() {
   const users = useQuery({ ...queries.users, enabled: canAsk })
   const isEmpty = users.data?.length === 0
   const backup = useQuery({ ...queries.securityBackup, enabled: isEmpty })
-  if (canAsk && (users.isPending || (isEmpty && backup.isPending))) return undefined
+  if (!canAsk) return false
+  if (users.isPending || (isEmpty && backup.isPending)) return undefined
   return isEmpty && !!backup.data
 }
 

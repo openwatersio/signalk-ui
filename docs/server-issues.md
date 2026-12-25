@@ -334,12 +334,12 @@ These would help other clients the most:
 - **What would need to change:** an HTTP answer, such as `/skServer/loginStatus`, would give the time the server started.
 - **Status:** not reported upstream.
 
-## Saving a security setting after turning security off stops the server
+## Changing anything about security after turning it off stops the server
 
-- **Where:** `src/serverroutes.ts`, `POST /skServer/disableSecurity` and `PUT /skServer/security/config`, and `setConfig` in `src/tokensecurity.ts`.
-- **What happens:** turning security off moves `security.json` aside, and the running server keeps the old users until it restarts. Until then, saving a security setting reads the missing file and replaces the users in memory with nothing. Signal K then answers every request from someone signed in with an error, refuses to sign anyone in and won't restart itself. Someone has to restart it by hand.
-- **Evidence:** reproduced on 2.38.2. After `disableSecurity` and then `PUT /skServer/security/config`, `loginStatus` answered 500, signing in 502 and `/skServer/restart` 401.
-- **In this UI:** once security is turned off, the Security, Users and Devices pages say that Signal K has to restart, and offer nothing to save. A page that was already open looks at the users before it saves.
+- **Where:** `src/serverroutes.ts`, `POST /skServer/disableSecurity`, and what changes security after it: `PUT /skServer/security/config`, adding a user, and denying a request for access.
+- **What happens:** turning security off moves `security.json` aside, and the running server keeps the old users until it restarts. Until then, a change reads the missing file and replaces the users in memory with nothing, or with only the user it added. Signal K then answers every request from someone signed in with an error, refuses to sign anyone in and won't restart itself. Someone has to restart it by hand.
+- **Evidence:** reproduced on 2.38.2. After `disableSecurity` and then `PUT /skServer/security/config`, `loginStatus` answered 500, signing in 502 and `/skServer/restart` 401. The other two are read in the code.
+- **In this UI:** once security is turned off, the Security, Users and Devices pages say that Signal K has to restart, and offer nothing to save. A page that was already open looks at the users before it sends any change to security. Someone who turns security off in the moment between that look and the change still causes it.
 - **What would need to change:** `disableSecurity` could restart the server itself, or changes to security could be refused until it restarts. A flag in `loginStatus` would tell a client that security is about to go off. Today it can only tell from an empty list of users beside a backup.
 - **Status:** not reported upstream.
 
@@ -350,6 +350,15 @@ These would help other clients the most:
 - **Evidence:** reproduced on 2.38.2. 150 wrong passwords in a row each answered 401.
 - **In this UI:** nothing.
 - **What would need to change:** the limit that signing in has.
+- **Status:** not reported upstream.
+
+## The key behind every sign-in can be downloaded with security off
+
+- **Where:** `src/serverroutes.ts`, `GET /skServer/backup`. With security off it answers anyone, and the backup has the whole configuration folder in it.
+- **What happens:** the backup holds `security.json.disabled`, with the users' password hashes, and `security-secret.key`, which signs every session. Turning security back on with the same users keeps the same key. Whoever took a copy can then sign in as anyone.
+- **Evidence:** reproduced on 2.38.2. A backup taken with security off, by someone who never signed in, had both files in it. That the key is enough to sign in as anyone is read in the code.
+- **In this UI:** nothing prevents it. The feature page says that anyone could have copied the accounts. **Start over with a new admin** makes a new key.
+- **What would need to change:** leave both files out of a backup made with security off, and make a new key when security is turned back on. People and devices would then sign in again.
 - **Status:** not reported upstream.
 
 ## The server won't restart itself with security off
