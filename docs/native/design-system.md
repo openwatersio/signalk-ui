@@ -246,8 +246,8 @@ The five levels are the web's. Each platform already has its own idea of urgency
 
 - **Title, then what's wrong, then the boat.** "Anchor dragging", "42 m from the anchor, limit 30 m", "Aurora". The boat's name shows only with more than one server.
 - **Actions are Acknowledge and Silence,** as in the app, and an emergency has only Acknowledge. If the answer can't reach the boat, the notification says so and stays.
-- **Notifications group by boat,** and one that is answered or over disappears from every device.
-- **The most urgent keeps the sound.** A less urgent one that comes along goes up silently, and gets its turn once the other is answered. Android takes only so many alerts from one app, so there the least urgent make way.
+- **Notifications group by boat,** and one that is answered or over disappears from every device. On Android the group has a silent heading with the boat's name. Without one Android adds its own, with a sound.
+- **On Android, the most urgent keeps the sound.** Android plays one of an app's sounds at a time, so the next would end it. A less urgent alert that comes in the first 30 seconds of an alarm goes up silently, and can sound if it is still up when the alarm ends. An emergency sounds until someone answers it or stops it on the phone. Others break into it for about a second, at most every 10 seconds, since opening the shade ends its sound without telling the app. Android also takes only so many alerts from one app, so the least urgent make way. On an iPhone the system decides what plays when several come together.
 - **The sounds are the web's patterns,** rendered to files, since both platforms play an alert's sound from a file.
 - **Critical alerts are asked for on their own screen,** after the first server is added, with what they will do. A volume and a test button sit beside the switch.
 - **While the app is open** it shows the web's banner and full-screen alarm in place of the system's notification.

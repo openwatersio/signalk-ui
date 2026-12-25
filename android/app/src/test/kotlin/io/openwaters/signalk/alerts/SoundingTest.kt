@@ -29,6 +29,22 @@ class SoundingTest {
         assertEquals("fire", giveBack())
     }
 
+    /** New words posted right after the sound came back would be silent, and end it. */
+    @Test fun newWordsWaitForASoundThatJustCameBack() {
+        emergency("fire")
+        val worded = now
+        assertEquals(Sounding.RING, sounding.untilNewWords(worded, now))
+        assertEquals("fire", giveBack())
+        later(by = Sounding.RING - Sounding.GAP - 1300)
+        assertTrue(warning("bilge"))
+        assertEquals("fire", giveBack())
+        later(by = 100)
+        assertEquals(Sounding.GAP - 100, sounding.untilNewWords(worded, now))
+        later(by = Sounding.GAP - 100)
+        assertEquals(0L, sounding.untilNewWords(worded, now).coerceAtLeast(0))
+        assertTrue(emergency("fire"))
+    }
+
     /** Opening the shade ends an emergency's sound without a word to the app, so it can't hold back others for long. */
     @Test fun othersSoundOnceTheEmergencyHadItsTurn() {
         emergency("fire")

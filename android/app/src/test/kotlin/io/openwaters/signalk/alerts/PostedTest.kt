@@ -1,6 +1,7 @@
 package io.openwaters.signalk.alerts
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -46,5 +47,23 @@ class PostedTest {
             posted.again("fire", "loud", at = 300)
         }
         assertTrue(posted.dropped(emptyMap(), now = 400).isEmpty())
+    }
+
+    @Test fun oneIsInDoubtOnlyOnceItShouldBeUp() {
+        assertFalse(posted.isInDoubt("bilge", 0))
+        posted.add("bilge", "Bilge", 1000)
+        assertFalse(posted.isInDoubt("bilge", 1200))
+        assertTrue(posted.isInDoubt("bilge", 1000 + Posted.USUAL_WAIT))
+        posted.dropped(mapOf("bilge" to 1100), 3000)
+        assertFalse(posted.isInDoubt("bilge", 3500))
+    }
+
+    @Test fun oneThatAndroidNeverTookStaysInDoubt() {
+        posted.add("bilge", "Bilge", 0)
+        repeat(Posted.MOST_TRIES) { posted.dropped(emptyMap(), 2000L * (it + 1)) }
+        assertTrue(posted.isEmpty)
+        assertTrue(posted.isInDoubt("bilge", 60_000))
+        posted.add("bilge", "Bilge", 60_000)
+        assertFalse(posted.isInDoubt("bilge", 60_100))
     }
 }

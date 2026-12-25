@@ -24,12 +24,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.getSystemService
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import io.openwaters.signalk.MainActivity
 import io.openwaters.signalk.R
@@ -59,10 +61,14 @@ class AlarmActivity : ComponentActivity() {
         }
         // Another raised in its place comes up by itself, and only its own can stop its sound.
         lifecycleScope.launch {
-            AlertService.up.first { it[tag] != intent.getLongExtra(SINCE, 0) }
+            AlertService.up.first { it[tag]?.since != intent.getLongExtra(SINCE, 0) }
             finish()
         }
         setContent {
+            val up by AlertService.up.collectAsStateWithLifecycle()
+            // The screen stays open while the words change, such as a distance, or while an alarm becomes an emergency.
+            val said = up[tag]
+            val priority = said?.priority ?: UrgentLevel.entries[intent.getIntExtra(PRIORITY, 0)]
             // Whoever it wakes at night should still be able to see outside.
             SignalKTheme(Look.NIGHT) {
                 Surface(Modifier.fillMaxSize()) {
@@ -78,13 +84,13 @@ class AlarmActivity : ComponentActivity() {
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(16.dp),
                             ) {
-                                Icon(painterResource(intent.getIntExtra(ICON, R.drawable.ic_emergency)), null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.error)
-                                Text(intent.getStringExtra(TITLE).orEmpty(), style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
-                                Text(intent.getStringExtra(TEXT).orEmpty(), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+                                Icon(painterResource(said?.icon ?: intent.getIntExtra(ICON, R.drawable.ic_emergency)), null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.error)
+                                Text(said?.title ?: intent.getStringExtra(TITLE).orEmpty(), style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
+                                Text(said?.text ?: intent.getStringExtra(TEXT).orEmpty(), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
                             }
                         }
-                        Button(::open, Modifier.fillMaxWidth()) { Text("Open") }
-                        TextButton(::quiet, Modifier.fillMaxWidth()) { Text("Stop the sound here") }
+                        Button({ open(priority) }, Modifier.fillMaxWidth()) { Text("Open") }
+                        TextButton({ quiet(priority) }, Modifier.fillMaxWidth()) { Text("Stop the sound here") }
                     }
                 }
             }
@@ -98,15 +104,19 @@ class AlarmActivity : ComponentActivity() {
         recreate()
     }
 
-    private fun open() {
-        quiet()
+    private fun open(seen: UrgentLevel) {
+        quiet(seen)
         startActivity(MainActivity.notificationsOf(this, intent.getStringExtra(SERVER).orEmpty()))
         getSystemService<KeyguardManager>()?.requestDismissKeyguard(this, null)
     }
 
-    /** Only this phone goes quiet. The boat's alarm goes on until someone answers it. */
-    private fun quiet() {
-        startService(AlertService.stopping(this, intent.getStringExtra(TAG).orEmpty(), UrgentLevel.entries[intent.getIntExtra(PRIORITY, 0)], intent.getLongExtra(SINCE, 0)))
+    /**
+     * Only this phone goes quiet. The boat's alarm goes on until someone answers it.
+     *
+     * @param seen how urgent it was on the screen, since one that got worse since then goes on.
+     */
+    private fun quiet(seen: UrgentLevel) {
+        startService(AlertService.stopping(this, intent.getStringExtra(TAG).orEmpty(), seen, intent.getLongExtra(SINCE, 0)))
         finish()
     }
 

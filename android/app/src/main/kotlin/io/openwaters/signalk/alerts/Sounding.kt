@@ -44,6 +44,12 @@ class Sounding {
         return may
     }
 
+    /**
+     * How long new words of one that insists have to wait, since posting them starts its sound over. It has until [RING] after
+     * its last new words, and never comes so soon after a sound that Android would mute it.
+     */
+    fun untilNewWords(wordedAt: Long, now: Long) = maxOf(wordedAt + RING, (soundedAt ?: 0) + GAP) - now
+
     /** It ended, or someone stopped it. */
     fun ended(tag: String) {
         quiet.remove(tag)
