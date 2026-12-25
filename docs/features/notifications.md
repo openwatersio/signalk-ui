@@ -49,6 +49,7 @@ Every device with the UI open sounds for the boat's notifications, and tries har
 One notification sounds at a time, the most urgent, and in a browser with several tabs open one tab does. An alert or warning that was already there when the page opened doesn't chime for having been there.
 
 - **Acknowledging it on any device** stops the sound on all of them, and [snoozing](#answering) stops it on one.
+- **A state Signal K has no name for,** such as `warning` or `critical`, counts as a warning. Only `normal` and `nominal` mean that nothing is wrong.
 - **A limit with its sound turned off** makes none, and neither does one nobody has set a sound for. Its row on the value's page says "No sound". An emergency sounds either way.
 - **Preferences** has a switch for sound, its volume, and a test. They belong to the device. Sound is on to begin with.
 - **"Touch for sound"** is on an alarm, wherever it shows, while the browser is holding sound back, which most do until someone touches the page.

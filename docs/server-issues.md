@@ -292,6 +292,24 @@ These would help other clients the most:
 - **In this UI:** the page and the phone apps ask about a request that doesn't exist right after subscribing, and what comes before the 404 was already there. On a boat with very many notifications and a slow link, one that comes after it looks new.
 - **Status:** not reported upstream.
 
+## A notification can have a state Signal K doesn't have
+
+- **Where:** the server passes on whatever state it is given. Two of its own neighbors send `warning`, where Signal K's name is `warn`: [signalk-venus-plugin](https://github.com/sbender9/signalk-venus-plugin) up to 2.4.1, in `convertAlarmToNotification`, and `@signalk/n2k-signalk` 4.7.0 for Simrad alarms, in `simrad/130850`.
+- **What happens:** an app that goes by the names Signal K has shows nothing. Every warning from a Victron system is missing from it, such as two devices with the same name on a VE.Can network. The server also ranks an unknown state as low as `normal`, so one that was acknowledged, ended and came back can arrive already acknowledged.
+- **Evidence:** seen on a boat with 2.37.0, at `notifications.electrical.vecan.vecan0.sameUniqueNameUsed`. The ranking is `syncFromNotificationUpdate` in `src/api/notifications/alarm.ts`, read in 2.38.2.
+- **In this UI:** a state it doesn't know counts as a warning. Only `normal`, `nominal` and a missing state show nothing.
+- **What would need to change:** n2k-signalk would send `warn`, and the server would refuse, log or rank a state that isn't one of its own.
+- **Status:** fixed in signalk-venus-plugin by [#205](https://github.com/sbender9/signalk-venus-plugin/pull/205), in the 2.5.0 beta. The rest isn't reported upstream.
+
+## An answered Victron warning keeps its alarm silent
+
+- **Where:** signalk-venus-plugin, `convertAlarmToNotification`. It copies the `method` of the notification that is already there, and the server empties `method` when someone acknowledges one, and takes `sound` out when someone silences one.
+- **What happens:** someone answers a warning, and then it gets worse. The alarm arrives with nothing acknowledged and no sound, so no app sounds it.
+- **Evidence:** read in the plugin's 2.4.1 and its main branch, and reproduced by running the server's own `Alarm` from 2.38.2 with the values the plugin sends.
+- **In this UI:** the alarm shows, without a sound.
+- **What would need to change:** the plugin would send its own `method` each time.
+- **Status:** not reported upstream.
+
 ## A plugin's error has no start time
 
 - **Where:** `src/index.ts`, `doSetProviderStatus`.
