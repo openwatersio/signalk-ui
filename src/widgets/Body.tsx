@@ -115,12 +115,8 @@ const roomOf = ({ text, side, widest = text }: Pick<SlotData, 'text' | 'side' | 
  * As large as fits the width for its length, and no taller than a share of its box. Anything up to four digits is
  * sized alike, so a speed passing 10 doesn't change size.
  */
-const fit = (
-  slot: Pick<SlotData, 'text' | 'side' | 'widest'>,
-  widthShare: number,
-  heightShare: number
-): CSSProperties => ({
-  fontSize: `min(${(widthShare / Math.max(roomOf(slot), 4 * DIGIT)).toFixed(1)}cqw, ${heightShare}cqh)`
+const fit = (width: number, widthShare: number, heightShare: number): CSSProperties => ({
+  fontSize: `min(${(widthShare / Math.max(width, 4 * DIGIT)).toFixed(1)}cqw, ${heightShare}cqh)`
 })
 
 function Figure({ slot, style }: { slot: SlotData; style?: CSSProperties }) {
@@ -152,19 +148,18 @@ function value(part: Part, drawing: Drawing) {
   const box = { ...room(part), containerType: 'size' } as CSSProperties
   if (unit === 'below')
     return (
-      <span style={box} className={cn(MEASURED, 'flex flex-col justify-center gap-[5cqh]', ITEMS[align])}>
-        <Figure slot={shown} style={fit(shown, 100, 64)} />
-        {/* Kept even when empty, so the number sits at the same height in every tile. */}
-        <span className="h-4 flex-none text-xs leading-4 text-muted-foreground">
-          {[part.label === undefined ? '' : textOf(part.label, drawing), shown.unit].filter(Boolean).join(' ')}
-        </span>
-      </span>
+      <Stacked
+        slot={shown}
+        word={part.label === undefined ? '' : textOf(part.label, drawing)}
+        align={align}
+        style={room(part)}
+      />
     )
   return (
     <span style={box} className={cn(MEASURED, 'flex items-center', JUSTIFY[align])}>
       <Inline
         slot={shown}
-        style={fit(shown, shown.unit && unit === 'inline' ? 72 : 88, 72)}
+        style={fit(roomOf(shown), shown.unit && unit === 'inline' ? 72 : 88, 72)}
         hasUnit={unit === 'inline'}
       />
     </span>
@@ -177,10 +172,12 @@ const smallWidth = (text: string, gap: number) => (text ? Math.ceil(text.length 
 /** Between two columns of readings, so a word is plainly nearer its own number than the one before it. */
 const COLUMN_GAP = 24
 const ROW_GAP = 8
+/** Between columns with their units below, where each number is centered in its own. */
+const CENTERED_GAP = 16
 
 /**
  * Several values that matter alike, in one or more columns, each after its word when it has one. Their numbers have
- * equal room and so one size, whatever words and units are beside them.
+ * equal room and so one size, whatever words and units are beside them, or below them with `unit: 'below'`.
  */
 function readings(part: Part, drawing: Drawing) {
   const shown = (Array.isArray(part.children) ? part.children : []).flatMap((child) => {
@@ -188,13 +185,30 @@ function readings(part: Part, drawing: Drawing) {
     return slot ? [{ child, slot, word: child.label === undefined ? '' : textOf(child.label, drawing) }] : []
   })
   const count = typeof part.columns === 'number' && part.columns > 1 ? Math.floor(part.columns) : 1
+  const widest = Math.max(widthOf('88.8'), ...shown.map(({ slot }) => roomOf(slot)))
+  if (part.unit === 'below')
+    return (
+      <span
+        style={{
+          ...room(part),
+          columnGap: CENTERED_GAP,
+          rowGap: ROW_GAP,
+          gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))`,
+          gridAutoRows: 'minmax(0, 1fr)'
+        }}
+        className={cn(MEASURED, 'grid')}
+      >
+        {shown.map(({ slot, word }, index) => (
+          <Stacked key={index} slot={slot} word={word} widest={widest} />
+        ))}
+      </span>
+    )
   // What each column gives its longest word, and all of them their longest unit. The rest is the numbers', in equal parts.
   const words = Array.from({ length: count }, (_, column) =>
     Math.max(0, ...shown.filter((_, index) => index % count === column).map(({ word }) => smallWidth(word, 8)))
   )
   const taken = words.reduce((a, b) => a + b, 0) + COLUMN_GAP * (count - 1)
   const unit = Math.max(0, ...shown.map(({ slot }) => smallWidth(slot.unit ?? '', 4)))
-  const widest = Math.max(widthOf('88.8'), ...shown.map(({ slot }) => roomOf(slot)))
   // The gaps between rows are on top of its share of the room, as they are between the parts of a stack.
   const gaps = ROW_GAP * (Math.ceil(shown.length / count) - 1)
   return (
@@ -228,6 +242,32 @@ function readings(part: Part, drawing: Drawing) {
           </span>
         </span>
       ))}
+    </span>
+  )
+}
+
+interface StackedProps {
+  slot: SlotData
+  /** Said before the unit. */
+  word: string
+  align?: keyof typeof ITEMS
+  /** The room of the longest number it is one of, so that they all come out one size. */
+  widest?: number
+  style?: CSSProperties
+}
+
+/** A number with its word and unit under it, as large as fits its box. */
+function Stacked({ slot, word, align = 'center', widest = roomOf(slot), style }: StackedProps) {
+  return (
+    <span
+      style={{ ...style, containerType: 'size' }}
+      className={cn(MEASURED, 'flex flex-col justify-center gap-[5cqh]', ITEMS[align])}
+    >
+      <Figure slot={slot} style={fit(widest, 100, 64)} />
+      {/* Kept even when empty, so the number sits at the same height in every tile. */}
+      <span className="h-4 flex-none text-xs leading-4 text-muted-foreground">
+        {[word, slot.unit].filter(Boolean).join(' ')}
+      </span>
     </span>
   )
 }
@@ -410,7 +450,7 @@ function gauge(part: Part, drawing: Drawing) {
       <span
         className={cn('absolute inset-0 flex flex-col items-center justify-center gap-[3cqh]', !isAngle && 'pt-[7cqh]')}
       >
-        <Figure slot={slot} style={fit(slot, isAngle ? 60 : 46, isSmall ? 30 : 26)} />
+        <Figure slot={slot} style={fit(roomOf(slot), isAngle ? 60 : 46, isSmall ? 30 : 26)} />
         {(slot.unit || !isAngle) && <span className="text-xs leading-none text-muted-foreground">{slot.unit}</span>}
       </span>
     </span>

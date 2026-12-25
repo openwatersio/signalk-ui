@@ -57,6 +57,38 @@ it('names the unit and the reading under a number that takes the main one’s pl
   screen.getByText('Coolant K')
 })
 
+describe('a charger', () => {
+  const at = 'electrical.chargers.shore'
+  const charger = (size: '1x1' | '2x1', ...items: object[]) =>
+    render(
+      <Widget item={{ type: 'widget', id: 'c', widget: 'charger', root: at, size }} context={contextOf(...items)} />
+    )
+  const VOLTAGE = { path: `${at}.voltage`, value: 14.4, meta: { units: 'V' } }
+  const CURRENT = { path: `${at}.current`, value: -112.4, meta: { units: 'A' } }
+  const HOT = {
+    path: `${at}.temperature`,
+    value: 370,
+    meta: { units: 'K', zones: [{ lower: 360, state: 'alarm' }] }
+  }
+
+  it('shows voltage and current in numbers of one size, whatever their lengths', () => {
+    for (const size of ['1x1', '2x1'] as const) {
+      const { unmount } = charger(size, VOLTAGE, CURRENT)
+      const sizeOf = (text: string) => screen.getByText(text).style.fontSize
+      expect(sizeOf('14.4')).not.toBe('')
+      expect(sizeOf('14.4')).toBe(sizeOf('-112.4'))
+      unmount()
+    }
+  })
+
+  it('shows a temperature in an alarm zone', () => {
+    charger('2x1', VOLTAGE, CURRENT, HOT)
+    screen.getByText('14.4')
+    screen.getByText('370')
+    expect(screen.queryByText('-112.4')).toBeNull()
+  })
+})
+
 describe('a solar charger that reports more than fits', () => {
   const solar = {
     type: 'widget',

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { Size } from '@/home/model'
 import { typeOf } from './catalog'
 import { layOut, slotsOf, type Field } from './fields'
 import { slotsIn, type Part } from './tree'
@@ -55,6 +56,29 @@ describe('layOut', () => {
     expect(slotsIn(layOut(FIELDS, '2x1', without('charge')))).toEqual(['voltage', 'current', 'power'])
     const unmarked = FIELDS.map((field) => ({ ...field, main: undefined }))
     expect(slotsIn(layOut(unmarked, '1x1', all))).toEqual(['voltage', 'charge'])
+  })
+
+  it('gives numbers equal room when none is the main one', () => {
+    const { fields } = typeOf('charger')!
+    const drawn = (size: Size, absent = all) => layOut(fields!, size, absent)!.children as Part[]
+    expect(drawn('2x1')).toMatchObject([{ is: 'readings', unit: 'below', columns: 2 }])
+    expect(drawn('1x1')).toMatchObject([{ is: 'readings', columns: 1 }])
+    expect(slotsIn(drawn('2x1'))).toEqual(['voltage', 'current'])
+    expect(slotsIn(drawn('2x1', without('voltage')))).toEqual(['current', 'temperature'])
+    expect(slotsIn(drawn('2x2'))).toEqual(['voltage', 'current', 'temperature'])
+    expect(drawn('2x1', without('voltage', 'temperature'))).toEqual([{ is: 'value', value: 'current', grow: 1 }])
+  })
+
+  it('gives an equal in an alarm zone the place of one that is fine', () => {
+    const { fields } = typeOf('charger')!
+    const severity = (id: string) => (id === 'temperature' ? 3 : 0)
+    for (const size of ['1x1', '2x1'] as const)
+      expect(slotsIn(layOut(fields!, size, all, severity))).toEqual(['voltage', 'temperature'])
+  })
+
+  it('has equals only where no field is the main one, whatever the boat reports', () => {
+    const { fields } = typeOf('solar-charger')!
+    expect(JSON.stringify(layOut(fields!, '2x1', without('power')))).not.toContain('"unit":"below"')
   })
 
   it('draws a lone dial at every size, and a lone number', () => {
@@ -151,6 +175,8 @@ describe('slotsOf', () => {
       oil: 'oilPressure',
       alternator: 'alternatorVoltage'
     })
+    for (const id of ['charger', 'alternator'])
+      expect(pathsOf(id)).toEqual({ voltage: 'voltage', current: 'current', temperature: 'temperature' })
     expect(pathsOf('solar-charger')).toEqual({
       power: 'panelPower',
       panel: 'panelVoltage',
