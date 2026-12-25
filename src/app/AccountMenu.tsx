@@ -3,7 +3,6 @@ import { cn } from 'cn'
 import { CircleHelp, LogIn, LogOut, MonitorCog, RotateCw, SlidersHorizontal, User } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
 import { Confirm } from '@/components/Confirm'
-import { hasUnsaved } from '@/components/LeaveGuard'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,6 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
+import { hasUnsaved } from '@/lib/unsaved'
 import { useIsAdmin, useLogin, useSignOut } from '@/server/queries'
 import { menuIcon, menuItem, SETTINGS, useIsBeside } from './navigation'
 import { useCanRestart, useRestart } from './Restart'

@@ -250,7 +250,7 @@ export function Editor({
         )
       }}
     >
-      <LeaveGuard when={isChanged && !save.isPending} />
+      <LeaveGuard when={isChanged} isSaving={save.isPending} />
       <Fields
         name={name}
         onName={setName}
@@ -349,7 +349,7 @@ function CopyEditor({
         </>
       }
     >
-      <LeaveGuard when={isChanged && !save.isPending} />
+      <LeaveGuard when={isChanged} isSaving={save.isPending} />
       <UnitsWarning />
       {preset.description && <Lead>{preset.description}</Lead>}
       <Fields
