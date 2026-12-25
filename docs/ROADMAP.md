@@ -57,7 +57,7 @@ The [parity table](research/01-admin-ui.md#parity), row by row, with every "must
 | Sign in, sign out, anonymous read-only | must | Done. Asking for an account from the sign-in page is still to do |
 | Enable security, create first admin | must | Done. Turning security off, and back on with the same users and devices, is still to do |
 | Users, devices, access requests | must | Done. Access requests are answered in Notifications |
-| Connections: list, add, edit, disable, delete | must | Done for the common kinds. New NMEA 2000 connections know devices by an address that can change, not yet by their permanent ID. Still to do: connections found on the network, access to another Signal K server, the less common kinds of NMEA 2000 and 0183 connection, and options such as checksums and filters. Saved options that aren't shown are kept |
+| Connections: list, add, edit, disable, delete | must | Done for every kind the stock UI adds. New NMEA 2000 connections know devices by an address that can change, not yet by their permanent ID. Still to do: connections found on the network, access to another Signal K server, and options such as checksums and filters. Saved options that aren't shown are kept |
 | Connection health and errors | must | Done, in the connection list. One page with the whole server, its connections and its plugins is still to do |
 | Store: search, install, update, remove | must | Done |
 | Plugin configuration from JSON Schema | must | Done |

@@ -3,7 +3,18 @@ import type { Connection } from '@/server/types'
 import { explain } from './schema'
 
 type Field =
-  'device' | 'baudrate' | 'host' | 'port' | 'interface' | 'selfHandling' | 'selfsignedcert' | 'gpio' | 'gpioInvert'
+  | 'device'
+  | 'baudrate'
+  | 'host'
+  | 'port'
+  | 'inputPort'
+  | 'format'
+  | 'password'
+  | 'interface'
+  | 'selfHandling'
+  | 'selfsignedcert'
+  | 'gpio'
+  | 'gpioInvert'
 
 interface Kind {
   title: string
@@ -12,6 +23,8 @@ interface Kind {
   defaults?: Record<string, unknown>
   /** What a new connection of this kind is saved with that isn't on the form. */
   hidden?: Record<string, unknown>
+  /** Signal K runs canboat's own programs for it, which don't come with Signal K. */
+  needsCanboat?: boolean
 }
 
 /**
@@ -53,6 +66,34 @@ const KINDS: Record<string, { title: string; kinds: Record<string, Kind> }> = {
         title: 'CAN bus on Signal K’s computer (SocketCAN)',
         fields: ['interface'],
         defaults: { interface: 'can0' }
+      },
+      'maretron-ipg-canboatjs': {
+        title: 'Maretron IPG100, over TCP',
+        fields: ['host', 'port', 'password'],
+        // The name it gives itself on the network.
+        defaults: { host: 'ipg100', port: 6543 }
+      },
+      'n2k-ip-gateway-canboatjs': {
+        title: 'Another gateway, over TCP',
+        fields: ['host', 'port', 'format'],
+        defaults: { port: 2599, format: 'candump3' }
+      },
+      'canboat-csv-canboatjs': {
+        title: 'canboat-pipeline, over TCP',
+        fields: ['host', 'port', 'inputPort'],
+        defaults: { port: 2603, inputPort: 2600 }
+      },
+      'ngt-1': {
+        title: 'Actisense NGT-1, over USB, read by canboat',
+        fields: ['device', 'baudrate'],
+        defaults: { baudrate: 115200 },
+        needsCanboat: true
+      },
+      canbus: {
+        title: 'CAN bus on Signal K’s computer, read by canboat',
+        fields: ['interface'],
+        defaults: { interface: 'can0' },
+        needsCanboat: true
       }
     }
   },
@@ -61,6 +102,7 @@ const KINDS: Record<string, { title: string; kinds: Record<string, Kind> }> = {
     kinds: {
       serial: { title: 'Serial port or USB', fields: ['device', 'baudrate'], defaults: { baudrate: 4800 } },
       tcp: { title: 'TCP, from another device', fields: ['host', 'port'], defaults: { port: 10110 } },
+      tcpserver: { title: 'TCP, sent to port 10110 on Signal K', fields: [] },
       udp: { title: 'UDP', fields: ['port'], defaults: { port: 10110 } },
       gpsd: { title: 'gpsd', fields: ['host', 'port'], defaults: { host: 'localhost', port: 2947 } }
     }
@@ -75,7 +117,8 @@ const KINDS: Record<string, { title: string; kinds: Record<string, Kind> }> = {
         defaults: { port: 3443 }
       },
       tcp: { title: 'TCP', fields: ['host', 'port', 'selfHandling'], defaults: { port: 8375 } },
-      udp: { title: 'UDP', fields: ['port', 'selfHandling'] }
+      udp: { title: 'UDP', fields: ['port', 'selfHandling'] },
+      serial: { title: 'Serial port or USB', fields: ['device', 'baudrate'], defaults: { baudrate: 4800 } }
     }
   },
   Seatalk: {
@@ -110,6 +153,8 @@ const FILE_TYPES = [
   { const: 'SignalK', title: 'Signal K' },
   { const: 'Multiplexed', title: 'Multiplexed' }
 ]
+/** Signal K reads it with canboat's own program, like the ways of connecting that need canboat. */
+const CANBOAT_FILE = { const: 'NMEA2000', title: 'NMEA 2000, read by canboat' }
 
 export const typeTitle = (c: Pick<Connection, 'type' | 'options'>) => {
   if (c.type === 'FileStream') return 'Playback from a file'
@@ -117,6 +162,17 @@ export const typeTitle = (c: Pick<Connection, 'type' | 'options'>) => {
   const kind = type?.kinds[String(c.options?.type)]
   return [type?.title ?? c.type, kind?.title].filter(Boolean).join(' · ')
 }
+
+/** What another gateway can send, by the names canboat gives them. */
+const FORMATS = [
+  { const: 'candump3', title: 'candump3' },
+  { const: 'candump2', title: 'candump2' },
+  { const: 'candump1', title: 'candump1' },
+  { const: 'ydraw', title: 'Yacht Devices RAW' },
+  { const: 'actisense', title: 'Actisense, separated by commas' },
+  { const: 'actisense-n2k-ascii', title: 'Actisense N2K ASCII' },
+  { const: 'pcdin', title: 'PCDIN' }
+]
 
 const SELF_HANDLING = [
   { const: 'useRemoteSelf', title: 'Same as this boat' },
@@ -133,6 +189,15 @@ const fieldSchemas = (ports: string[], current?: Connection): Record<Field, RJSF
   baudrate: { type: 'integer', title: 'Baud rate' },
   host: { type: 'string', title: 'Address', description: 'Its IP address or name on the network.' },
   port: { type: 'integer', title: 'Network port', minimum: 1, maximum: 65535 },
+  inputPort: {
+    type: 'integer',
+    title: 'Sending port',
+    description: 'The network port that takes what Signal K sends.',
+    minimum: 1,
+    maximum: 65535
+  },
+  format: { type: 'string', title: 'Format', oneOf: withCurrent(FORMATS, current?.options?.format) },
+  password: { type: 'string', format: 'password', title: 'Password', description: 'Only if the gateway has one.' },
   interface: { type: 'string', title: 'Interface', description: 'Such as can0.' },
   selfHandling: {
     type: 'string',
@@ -168,11 +233,21 @@ export const explainErrors = explain(
 
 /**
  * One form for every type: choosing a type, then how it connects, brings up the fields that need. A current setting this
- * form doesn't know stays a choice, so opening and saving changes nothing.
+ * form doesn't know stays a choice, so opening and saving changes nothing. So does one that needs canboat without it.
  */
-export function connectionSchema(ports: string[], current?: Connection): RJSFSchema {
+export function connectionSchema(ports: string[], current?: Connection, hasCanboat = false): RJSFSchema {
   const fields = fieldSchemas(ports, current)
-  const known = { ...KINDS }
+  const isOffered = (type: string, [name, kind]: [string, Kind]) =>
+    !kind.needsCanboat || hasCanboat || (current?.type === type && current.options?.type === name)
+  const fileTypes = withCurrent(hasCanboat ? [...FILE_TYPES, CANBOAT_FILE] : FILE_TYPES, current?.options?.dataType, {
+    NMEA2000: CANBOAT_FILE.title
+  })
+  const known = Object.fromEntries(
+    Object.entries(KINDS).map(([type, t]) => [
+      type,
+      { ...t, kinds: Object.fromEntries(Object.entries(t.kinds).filter((kind) => isOffered(type, kind))) }
+    ])
+  )
   if (
     current &&
     current.type in KINDS &&
@@ -245,7 +320,7 @@ export function connectionSchema(ports: string[], current?: Connection): RJSFSch
           {
             properties: {
               type: { const: 'FileStream' },
-              dataType: { type: 'string', title: 'Format', default: 'NMEA0183', oneOf: FILE_TYPES },
+              dataType: { type: 'string', title: 'Format', default: 'NMEA0183', oneOf: fileTypes },
               filename: {
                 type: 'string',
                 title: 'File',
@@ -268,10 +343,19 @@ export type ConnectionForm = {
   kind?: string
 } & Record<string, unknown>
 
+/** Settings that are whole numbers. The standard admin UI saves some of them as text, which is empty when cleared. */
+const NUMBERS = ['baudrate', 'port', 'inputPort']
+
 export function toForm(c: Connection): ConnectionForm {
   const { type: kind, ...options } = c.options ?? {}
   return {
     ...options,
+    ...Object.fromEntries(
+      NUMBERS.filter((name) => /^\s*\d*\s*$/.test(String(options[name]))).map((name) => [
+        name,
+        String(options[name]).trim() ? Number(options[name]) : undefined
+      ])
+    ),
     id: c.id,
     enabled: c.enabled,
     logging: c.logging,
@@ -311,6 +395,8 @@ export function toServer(form: ConnectionForm, original?: Connection): Connectio
   const sameKind = original && original.type === type && original.options?.type === kind
   const defaults = KINDS[type]?.kinds[kind ?? '']?.defaults ?? {}
   const shown = Object.fromEntries(shownFields(type, kind).map((f) => [f, form[f] ?? defaults[f]]))
+  // The server keeps what it has for anything left out.
+  if (sameKind && original.options?.password && !shown.password) shown.password = ''
   // Set by hand means the boat it names, which the form doesn't show.
   if (shown.selfHandling === 'manualSelf' && form.remoteSelf !== undefined) shown.remoteSelf = form.remoteSelf
   return {
