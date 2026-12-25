@@ -40,7 +40,9 @@ export function standing(notification: BoatNotification, now: number, snooze?: S
     return `${level} · acknowledged${when ? ` ${when}` : ''}`
   }
   // Its icon says which level, and a phone hasn't room for both.
-  if (snooze) return snooze.until ? `Snoozed for ${minutesLeft(snooze.until, now)}` : 'Snoozed until it ends'
+  // The page can have last drawn itself a little before the snooze.
+  if (snooze?.until) return `Snoozed for ${minutesLeft(snooze.until, Math.max(now, snooze.at))}`
+  if (snooze) return 'Snoozed until it ends'
   if (notification.isSilenced) return `${level} · silenced`
   const when = ago(notification.createdAt ?? notification.timestamp, now)
   return when ? `${level} · ${when}` : level
