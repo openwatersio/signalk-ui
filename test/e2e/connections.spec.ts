@@ -200,6 +200,36 @@ test('offers what needs canboat only where it is installed, and keeps a connecti
   await expect(page.getByLabel(/^Interface/)).toHaveValue('can3')
 })
 
+// The app can't ask before it leaves for an address typed by hand.
+test('leaves behind what was typed when the address changes by hand', async ({ page }) => {
+  const options = { type: 'tcp', host: 'plotter', port: 10110 }
+  await add(page, { id: 'here', enabled: false, logging: false, type: 'NMEA0183', options })
+  await startHere(page, 'NMEA 2000')
+  await page.getByLabel(/^Name/).fill('half')
+  await choose(page, 'Connection method', 'Another gateway, over TCP')
+  await page.getByLabel(/^Address/).fill('elsewhere')
+  await page.goto('#/settings/connections/here')
+  await expect(page.getByRole('heading', { name: 'here' })).toBeVisible()
+  await expect(page.getByLabel(/^Address/)).toHaveValue('plotter')
+  await expect(page.getByLabel(/^Name/)).toHaveValue('here')
+  await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0)
+
+  const users = '/skServer/security/users'
+  try {
+    for (const name of ['mate', 'cook'])
+      expect((await page.request.post(`${users}/${name}`, { data: { type: 'readonly', password: 'x' } })).ok()).toBe(
+        true
+      )
+    await page.goto('#/settings/users/mate')
+    await page.getByLabel(/^New password/).fill('for the mate')
+    await page.goto('#/settings/users/cook')
+    await expect(page.getByRole('heading', { name: 'cook' })).toBeVisible()
+    await expect(page.getByLabel(/^New password/)).toHaveValue('')
+  } finally {
+    for (const name of ['mate', 'cook']) await page.request.delete(`${users}/${name}`)
+  }
+})
+
 test('changes one that the standard admin UI saved', async ({ page }) => {
   // It saves ports as text, and nothing for a format left at its default.
   const options = { type: 'maretron-ipg-canboatjs', host: 'ipg', port: '6500', password: 'secret', deviceInstance: 3 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useLocation, useSearchParams } from 'react-router'
 import Form from '@rjsf/core'
 import {
   deepEquals,
@@ -42,7 +42,15 @@ interface SettingsFormProps {
   canSearch?: boolean
 }
 
-export default function SettingsForm({
+/**
+ * Starts over on each page. One page can follow another with the same form, and what was typed for one connection or user
+ * would then be saved to the next. Leaving asks first, except for an address typed by hand, which the router can't stop.
+ */
+export default function SettingsForm(props: SettingsFormProps) {
+  return <PageForm key={useLocation().pathname} {...props} />
+}
+
+function PageForm({
   schema: given,
   uiSchema,
   configuration,
