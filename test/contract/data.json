@@ -1607,7 +1607,7 @@
     {
       "path": "environment.wind.speedApparent",
       "itemName": "Apparent wind speed",
-      "leafName": "Speed apparent",
+      "leafName": "Apparent wind speed",
       "levelName": "Speed apparent"
     },
     {
@@ -1638,19 +1638,19 @@
       "path": "x.speedApparent",
       "displayName": "",
       "itemName": "Apparent speed",
-      "leafName": "Speed apparent",
+      "leafName": "Apparent speed",
       "levelName": "Speed apparent"
     },
     {
       "path": "environment.wind.directionTrue",
       "itemName": "True wind direction",
-      "leafName": "Direction true",
+      "leafName": "True wind direction",
       "levelName": "Direction true"
     },
     {
       "path": "navigation.headingMagnetic",
       "itemName": "Magnetic heading",
-      "leafName": "Heading magnetic",
+      "leafName": "Magnetic heading",
       "levelName": "Heading magnetic"
     },
     {
@@ -1718,6 +1718,18 @@
       "itemName": "Depth below keel",
       "leafName": "Depth below keel",
       "levelName": "Depth below keel"
+    },
+    {
+      "path": "environment.wind.angleApparent",
+      "itemName": "Apparent wind angle",
+      "leafName": "Apparent wind angle",
+      "levelName": "Angle apparent"
+    },
+    {
+      "path": "navigation.courseRhumbline.nextPoint.bearingTrue",
+      "itemName": "True course rhumbline next point bearing",
+      "leafName": "True bearing",
+      "levelName": "Bearing true"
     }
   ],
   "values": [

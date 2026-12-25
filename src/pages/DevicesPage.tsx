@@ -93,7 +93,6 @@ export function DevicePage() {
                           description: form.description as string | undefined
                         },
                         {
-                          onSuccess: () => toast.success('Saved'),
                           onError: (problem) => toast.error('Couldn’t save', { description: problem.message })
                         }
                       )
@@ -114,10 +113,7 @@ export function DevicePage() {
         destructive
         onConfirm={() =>
           remove.mutate(id, {
-            onSuccess: () => {
-              toast.success(`Removed ${name}`)
-              void navigate('/settings/devices', { replace: true, state: SAVED })
-            },
+            onSuccess: () => void navigate('/settings/devices', { replace: true, state: SAVED }),
             onError: (problem) => toast.error('Couldn’t remove it', { description: problem.message })
           })
         }

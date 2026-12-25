@@ -127,7 +127,7 @@ This is new work, beyond what the stock admin UI does.
 
 ### Notifications
 
-The goal is **one place for everything on the boat that needs the crew's attention**. The page is built: it lists what the boat's data, add-ons and Signal K raise, and an answer on one device reaches them all. A toast says what has just arrived. See [how it works](../features/notifications.md).
+The goal is **one place for everything on the boat that needs the crew's attention**. The page is built: it lists what the boat's data, add-ons and Signal K raise, and an answer on one device reaches them all. A toast says what needs an answer or has just arrived. See [how it works](../features/notifications.md).
 
 Next are sound that starts gently and getting louder when nobody answers. After that comes reaching people who aren't at a screen. The [design](../specs/notifications.md#stages) has the stages.
 

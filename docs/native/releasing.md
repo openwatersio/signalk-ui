@@ -8,7 +8,7 @@ It runs at 10:47 UTC on the latest commit on `main`.
 
 1. **Chooses.** An app goes up if its folder changed since its last upload, and if it is switched on in the `NIGHTLY_APPS` variable. One whose last upload failed goes up too, because the store may have taken that build. An app that hasn't changed goes up again after about a month, because TestFlight builds stop working after 90 days.
 2. **Tests** each app it is about to upload, the same way a pull request does. An app that fails isn't uploaded.
-3. **Uploads** each app on its own, so a problem with one doesn't hold back the other. Only one run goes at a time. The next one waits, and a newer one takes its place. Testers see the titles of the pull requests merged since the last build. The iOS app is built and signed on [our own Mac](ci-mac.md), or on GitHub's when ours doesn't answer. If ours goes away in the middle, GitHub's build may be refused because Apple has that number already. Start a new run then.
+3. **Uploads** each app on its own, so a problem with one doesn't hold back the other. Only one run goes at a time. The next one waits, and a newer one takes its place. Testers see [the text for that app](#what-testers-read), and under it the titles of the pull requests merged since the last build. The iOS app is built and signed on [our own Mac](ci-mac.md), or on GitHub's when ours doesn't answer. If ours goes away in the middle, GitHub's build may be refused because Apple has that number already. Start a new run then.
 
 Both apps get the same build number: the date and the quarter hour, in UTC. 26122343 is December 23, 2026, at 10:45. It only goes up. The version people see is `MARKETING_VERSION` in the Xcode project and `versionName` in [build.gradle.kts](../../android/app/build.gradle.kts), and both change by hand.
 
@@ -19,6 +19,19 @@ gh workflow run nightly.yml --ref main -f app=both
 ```
 
 `app` is `ios`, `android` or `both`. If a run fails, start a new one. Running an old one again is refused, because it would upload its old commit. GitHub stops scheduled workflows after 60 days without activity in the repository, and says so on the Actions tab.
+
+## What testers read
+
+Each build comes with a text for people who have never seen the app. TestFlight shows it as **What to Test**, and Google Play as the release notes. Edit it in a pull request:
+
+- [ios.txt](testers/ios.txt), up to 4,000 characters. Keep it to what fits on a phone's screen.
+- [android.txt](testers/android.txt), up to about 400 characters. Google Play takes 500, and the titles need the rest.
+
+When a change to ios.txt is merged, the [Tester notes workflow](../../.github/workflows/tester-notes.yml) also puts it on the newest TestFlight build, and keeps the list of changes under it. Android testers see it with the next upload, and a changed text alone doesn't start one.
+
+## Privacy
+
+Both stores link to [the privacy policy](../../PRIVACY.md) and ask what the apps collect. When an app starts to send, keep or ask for something new, change the policy in the same pull request, then check the answers in both stores and in [PrivacyInfo.xcprivacy](../../ios/SignalK/PrivacyInfo.xcprivacy).
 
 ## Switching it on
 

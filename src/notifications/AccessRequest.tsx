@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Check, MonitorSmartphone, UserPlus, X } from 'lucide-react'
+import { useLocation } from 'react-router'
 import { toast } from 'sonner'
 import { Choice, Field } from '@/components/Field'
 import { Button } from '@/components/ui/button'
@@ -28,7 +29,12 @@ export const requestTitle = (r: AccessRequest) => `${requesterName(r)} wants ${i
 /** Everyone and everything asking for access. Only an admin can ask the server, and only with security on. */
 export function useAccessRequests() {
   const isOn = !!useLogin().data?.authenticationRequired
-  const { data, error, isLoading, refetch } = useQuery({ ...queries.accessRequests, enabled: isOn })
+  const { data, error, isLoading, refetch } = useQuery({
+    ...queries.accessRequests,
+    enabled: isOn,
+    // Signal K drops one after an hour, and doesn't say so.
+    refetchInterval: 5 * 60_000
+  })
   // Told apart from having none, since nowhere else shows them.
   const failed = isOn && !data && error ? { why: error.message, retry: refetch } : undefined
   return { requests: data ?? [], isLoading, failed, isKnown: !isOn || !!data }
@@ -37,13 +43,18 @@ export function useAccessRequests() {
 /** One request in the list: who is asking, what to allow, and the answer. */
 export function AccessRequestRow({ request: r }: { request: AccessRequest }) {
   const answer = useAnswerRequest()
+  const card = useRef<HTMLDivElement>(null)
+  // Its toast leads here, and there can be a lot above it.
+  const isAskedFor = (useLocation().state as { request?: string } | null)?.request === r.accessIdentifier
+  useEffect(() => {
+    if (isAskedFor) card.current?.scrollIntoView({ block: 'center' })
+  }, [isAskedFor])
   const [permissions, setPermissions] = useState<Permission>(r.permissions ?? 'readonly')
   const [expiration, setExpiration] = useState('NEVER')
   // Awaited, because the callbacks of mutate are dropped once the card is gone, and answering removes it.
   const reply = async (approve: boolean) => {
     try {
       await answer.mutateAsync({ id: r.accessIdentifier, approve, permissions, expiration })
-      toast.success(`${approve ? 'Approved' : 'Denied'} ${requesterName(r)}`)
     } catch (problem) {
       toast.error('Couldn’t answer it', { description: (problem as Error).message })
     }
@@ -51,7 +62,7 @@ export function AccessRequestRow({ request: r }: { request: AccessRequest }) {
   const when = r.date && new Date(r.date).toLocaleTimeString(undefined, { timeStyle: 'short' })
   const Icon = isPerson(r) ? UserPlus : MonitorSmartphone
   return (
-    <div role="group" aria-label={requestTitle(r)} className="py-2">
+    <div ref={card} role="group" aria-label={requestTitle(r)} className="py-2">
       <div className="flex items-center gap-3 px-4 py-2">
         <Icon className="size-6 flex-none text-primary" />
         <div className="min-w-0 flex-1">

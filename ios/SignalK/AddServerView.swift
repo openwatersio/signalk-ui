@@ -2,7 +2,7 @@ import SignalKCore
 import SignalKServer
 import SwiftUI
 
-/// Finds a boat: those nearby first, then any address. Also what a new install opens with.
+/// Finds a boat: those nearby first, then any address. Also what a new install opens with, along with the demo.
 struct AddServerView: View {
     var isFirst = false
     @Environment(Servers.self) private var servers
@@ -39,6 +39,14 @@ struct AddServerView: View {
                         Spacer()
                         ProgressView()
                     }
+                }
+            }
+            if isFirst {
+                ForEach(servers.sessions) { session in
+                    Section {
+                        Button { servers.open(session, at: .home) } label: { ServerLabel(session: session, line: session.status) }
+                            .disabled(isTrying)
+                    } header: { Text("No boat at hand?") } footer: { Text("A boat on the internet that anyone can look at.") }
                 }
             }
             Section {

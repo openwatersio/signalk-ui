@@ -40,7 +40,8 @@ import {
   levelOf,
   matches,
   trailTo,
-  type Item
+  type Item,
+  type Zone
 } from '@/data/model'
 import { formatNumber } from '@/data/units'
 import { Reading } from '@/components/Reading'
@@ -585,6 +586,11 @@ function ItemDetail({
   // An angle's limits keep their sign here, since that is how they are typed, and a default that rounds would misstate
   // when the alarm sounds.
   const limit = (value: number) => formatNumber(value, item.meta?.displayUnits, item.meta?.units)
+  // In words, since a dash in front of a number reads as a minus.
+  const rangeOf = ({ lower, upper }: Zone) => {
+    if (upper == null) return lower == null ? undefined : `At or above ${limit(lower)}`
+    return lower == null ? `At or below ${limit(upper)}` : `${limit(lower)} to ${limit(upper)}`
+  }
   const others = all ? Object.keys(all.values).length - 1 : 0
   return (
     <>
@@ -614,7 +620,7 @@ function ItemDetail({
                   to={isAdmin ? limitTo(i) : undefined}
                   title={zone.message || level || 'Limit'}
                   line={zone.message ? level : undefined}
-                  end={`${zone.lower === undefined || zone.lower === null ? '' : limit(zone.lower)} – ${zone.upper === undefined || zone.upper === null ? '' : limit(zone.upper)}`}
+                  end={rangeOf(zone)}
                 />
               )
             })}

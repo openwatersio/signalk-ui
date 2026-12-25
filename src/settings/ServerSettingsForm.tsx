@@ -32,10 +32,7 @@ export function ServerSettingsForm({ form, name, ask }: ServerSettingsFormProps)
   // Awaited, because the callbacks of mutate are dropped when someone leaves the page before it has answered.
   const send = (values: Record<string, unknown>) =>
     void save.mutateAsync(form.toServer(values)).then(
-      () => {
-        needsRestartFor(name)
-        toast.success('Saved')
-      },
+      () => needsRestartFor(name),
       (problem: Error) => toast.error('Couldn’t save', { description: problem.message })
     )
   return (

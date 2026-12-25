@@ -1,5 +1,5 @@
 {
-  "about": "The boat’s data: reading the server’s tree, following changes, finding a way through it, and putting it in words. An expected item lists only the fields that matter to the case, except that its `values` name every source. Null means there is no such item.",
+  "about": "The boat’s data: reading the server’s tree, following changes, finding a way through it, and putting it in words. An angle from the bow or the centerline is read as its size and side, with negative to port. An angle is one of those when its `displayScale` runs either side of zero, in its own metadata or in the defaults in `src/data/metadata.json`. Any other angle stays as it is. An expected item lists only the fields that matter to the case, except that its `values` name every source. Null means there is no such item.",
   "flatten": [
     {
       "name": "finds every piece of data, with its sources",
@@ -811,7 +811,157 @@
       }
     },
     {
-      "name": "adds to the metadata it has",
+      "name": "adds what an add-on says to the metadata it has",
+      "tree": {
+        "uuid": "urn:mrn:signalk:uuid:x",
+        "name": "Wren",
+        "navigation": {
+          "speedOverGround": {
+            "meta": {
+              "units": "m/s",
+              "description": "Speed over ground"
+            },
+            "value": 2,
+            "$source": "gps.GP",
+            "timestamp": "2026-06-01T00:00:00Z",
+            "values": {
+              "gps.GP": {
+                "value": 2,
+                "timestamp": "2026-06-01T00:00:00Z"
+              },
+              "plotter.GP": {
+                "value": 2.1,
+                "timestamp": "2026-06-01T00:00:00Z"
+              }
+            }
+          },
+          "position": {
+            "value": {
+              "latitude": 52.5,
+              "longitude": -4.25
+            },
+            "$source": "gps.GP"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 3.4,
+              "$source": "sounder.II",
+              "meta": {
+                "units": "m"
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "now": 1000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "an-addon",
+                "meta": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": {
+                      "displayName": "Speed"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "navigation.speedOverGround": {
+          "meta": {
+            "units": "m/s",
+            "displayName": "Speed"
+          }
+        }
+      }
+    },
+    {
+      "name": "forgets what the server leaves out, since it sends all of a value’s metadata",
+      "tree": {
+        "uuid": "urn:mrn:signalk:uuid:x",
+        "name": "Wren",
+        "navigation": {
+          "speedOverGround": {
+            "meta": {
+              "units": "m/s",
+              "description": "Speed over ground"
+            },
+            "value": 2,
+            "$source": "gps.GP",
+            "timestamp": "2026-06-01T00:00:00Z",
+            "values": {
+              "gps.GP": {
+                "value": 2,
+                "timestamp": "2026-06-01T00:00:00Z"
+              },
+              "plotter.GP": {
+                "value": 2.1,
+                "timestamp": "2026-06-01T00:00:00Z"
+              }
+            }
+          },
+          "position": {
+            "value": {
+              "latitude": 52.5,
+              "longitude": -4.25
+            },
+            "$source": "gps.GP"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 3.4,
+              "$source": "sounder.II",
+              "meta": {
+                "units": "m"
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "now": 1000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "defaults",
+                "meta": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": {
+                      "units": "m/s",
+                      "displayName": "Speed"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "navigation.speedOverGround": {
+          "meta": {
+            "units": "m/s",
+            "displayName": "Speed",
+            "description": null
+          }
+        }
+      }
+    },
+    {
+      "name": "takes metadata without a source as all of it",
       "tree": {
         "uuid": "urn:mrn:signalk:uuid:x",
         "name": "Wren",
@@ -865,7 +1015,7 @@
                   {
                     "path": "navigation.speedOverGround",
                     "value": {
-                      "displayName": "Speed"
+                      "units": "m/s"
                     }
                   }
                 ]
@@ -878,7 +1028,302 @@
         "navigation.speedOverGround": {
           "meta": {
             "units": "m/s",
-            "displayName": "Speed"
+            "description": null
+          }
+        }
+      }
+    },
+    {
+      "name": "keeps the preset’s display units when the server leaves them out",
+      "tree": {
+        "uuid": "urn:mrn:signalk:uuid:x",
+        "name": "Wren",
+        "navigation": {
+          "speedOverGround": {
+            "meta": {
+              "units": "m/s",
+              "description": "Speed over ground"
+            },
+            "value": 2,
+            "$source": "gps.GP",
+            "timestamp": "2026-06-01T00:00:00Z",
+            "values": {
+              "gps.GP": {
+                "value": 2,
+                "timestamp": "2026-06-01T00:00:00Z"
+              },
+              "plotter.GP": {
+                "value": 2.1,
+                "timestamp": "2026-06-01T00:00:00Z"
+              }
+            }
+          },
+          "position": {
+            "value": {
+              "latitude": 52.5,
+              "longitude": -4.25
+            },
+            "$source": "gps.GP"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 3.4,
+              "$source": "sounder.II",
+              "meta": {
+                "units": "m"
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "now": 1000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "an-addon",
+                "meta": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": {
+                      "displayUnits": {
+                        "targetUnit": "kn",
+                        "formula": "value * 1.943844",
+                        "symbol": "kn"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "now": 1000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "defaults",
+                "meta": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": {
+                      "units": "m/s",
+                      "displayName": "Speed"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "navigation.speedOverGround": {
+          "meta": {
+            "displayUnits": {
+              "targetUnit": "kn",
+              "formula": "value * 1.943844",
+              "symbol": "kn"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "forgets the display units stored for a value when the server leaves them out",
+      "tree": {
+        "uuid": "urn:mrn:signalk:uuid:x",
+        "name": "Wren",
+        "navigation": {
+          "speedOverGround": {
+            "meta": {
+              "units": "m/s",
+              "description": "Speed over ground"
+            },
+            "value": 2,
+            "$source": "gps.GP",
+            "timestamp": "2026-06-01T00:00:00Z",
+            "values": {
+              "gps.GP": {
+                "value": 2,
+                "timestamp": "2026-06-01T00:00:00Z"
+              },
+              "plotter.GP": {
+                "value": 2.1,
+                "timestamp": "2026-06-01T00:00:00Z"
+              }
+            }
+          },
+          "position": {
+            "value": {
+              "latitude": 52.5,
+              "longitude": -4.25
+            },
+            "$source": "gps.GP"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 3.4,
+              "$source": "sounder.II",
+              "meta": {
+                "units": "m"
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "now": 1000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "an-addon",
+                "meta": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": {
+                      "displayUnits": {
+                        "targetUnit": "kn",
+                        "formula": "value * 1.943844",
+                        "symbol": "kn",
+                        "override": {
+                          "targetUnit": "kn"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "now": 1000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "defaults",
+                "meta": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": {
+                      "units": "m/s",
+                      "displayName": "Speed"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "navigation.speedOverGround": {
+          "meta": {
+            "displayUnits": null
+          }
+        }
+      }
+    },
+    {
+      "name": "forgets the display units of another stored unit",
+      "tree": {
+        "uuid": "urn:mrn:signalk:uuid:x",
+        "name": "Wren",
+        "navigation": {
+          "speedOverGround": {
+            "meta": {
+              "units": "m/s",
+              "description": "Speed over ground"
+            },
+            "value": 2,
+            "$source": "gps.GP",
+            "timestamp": "2026-06-01T00:00:00Z",
+            "values": {
+              "gps.GP": {
+                "value": 2,
+                "timestamp": "2026-06-01T00:00:00Z"
+              },
+              "plotter.GP": {
+                "value": 2.1,
+                "timestamp": "2026-06-01T00:00:00Z"
+              }
+            }
+          },
+          "position": {
+            "value": {
+              "latitude": 52.5,
+              "longitude": -4.25
+            },
+            "$source": "gps.GP"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 3.4,
+              "$source": "sounder.II",
+              "meta": {
+                "units": "m"
+              }
+            }
+          }
+        }
+      },
+      "steps": [
+        {
+          "now": 1000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "an-addon",
+                "meta": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": {
+                      "displayUnits": {
+                        "targetUnit": "kn",
+                        "formula": "value * 1.943844",
+                        "symbol": "kn"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "now": 1000,
+          "delta": {
+            "updates": [
+              {
+                "$source": "defaults",
+                "meta": [
+                  {
+                    "path": "navigation.speedOverGround",
+                    "value": {
+                      "units": "km/h"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "navigation.speedOverGround": {
+          "meta": {
+            "units": "km/h",
+            "displayUnits": null
           }
         }
       }
@@ -1148,7 +1593,7 @@
   "names": [
     {
       "path": "environment.depth.belowTransducer",
-      "itemName": "Depth › Below transducer",
+      "itemName": "Depth below transducer",
       "leafName": "Below transducer",
       "levelName": "Below transducer"
     },
@@ -1161,8 +1606,8 @@
     },
     {
       "path": "environment.wind.speedApparent",
-      "itemName": "Wind › Speed apparent",
-      "leafName": "Speed apparent",
+      "itemName": "Apparent wind speed",
+      "leafName": "Apparent wind speed",
       "levelName": "Speed apparent"
     },
     {
@@ -1192,9 +1637,99 @@
     {
       "path": "x.speedApparent",
       "displayName": "",
-      "itemName": "Speed apparent",
-      "leafName": "Speed apparent",
+      "itemName": "Apparent speed",
+      "leafName": "Apparent speed",
       "levelName": "Speed apparent"
+    },
+    {
+      "path": "environment.wind.directionTrue",
+      "itemName": "True wind direction",
+      "leafName": "True wind direction",
+      "levelName": "Direction true"
+    },
+    {
+      "path": "navigation.headingMagnetic",
+      "itemName": "Magnetic heading",
+      "leafName": "Magnetic heading",
+      "levelName": "Heading magnetic"
+    },
+    {
+      "path": "navigation.speedOverGround",
+      "itemName": "Speed over ground",
+      "leafName": "Speed over ground",
+      "levelName": "Speed over ground"
+    },
+    {
+      "path": "propulsion.port.oilPressure",
+      "itemName": "Port oil pressure",
+      "leafName": "Oil pressure",
+      "levelName": "Oil pressure"
+    },
+    {
+      "path": "electrical.batteries.house.voltage",
+      "itemName": "House voltage",
+      "leafName": "Voltage",
+      "levelName": "Voltage"
+    },
+    {
+      "path": "electrical.batteries.house.capacity.stateOfCharge",
+      "itemName": "House state of charge",
+      "leafName": "State of charge",
+      "levelName": "State of charge"
+    },
+    {
+      "path": "electrical.batteries.0.voltage",
+      "itemName": "Batteries 0 voltage",
+      "leafName": "Voltage",
+      "levelName": "Voltage"
+    },
+    {
+      "path": "electrical.solar.0.voltage",
+      "itemName": "Solar 0 voltage",
+      "leafName": "Voltage",
+      "levelName": "Voltage"
+    },
+    {
+      "path": "electrical.chargers.house.voltage",
+      "itemName": "Chargers house voltage",
+      "leafName": "Voltage",
+      "levelName": "Voltage"
+    },
+    {
+      "path": "electrical.batteries.house.capacity.nominal",
+      "itemName": "House capacity nominal",
+      "leafName": "Nominal",
+      "levelName": "Nominal"
+    },
+    {
+      "path": "navigation.course.calcValues.crossTrackError",
+      "itemName": "Course cross track error",
+      "leafName": "Cross track error",
+      "levelName": "Cross track error"
+    },
+    {
+      "path": "tanks.fuel.0.currentLevel",
+      "itemName": "Fuel 0 current level",
+      "leafName": "Current level",
+      "levelName": "Current level"
+    },
+    {
+      "path": "environment.depth.depthBelowKeel",
+      "itemName": "Depth below keel",
+      "leafName": "Depth below keel",
+      "levelName": "Depth below keel"
+    },
+    {
+      "path": "environment.wind.angleApparent",
+      "itemName": "Apparent wind angle",
+      "leafName": "Apparent wind angle",
+      "levelName": "Angle apparent"
+    },
+    {
+      "path": "navigation.courseRhumbline.nextPoint.bearingTrue",
+      "itemName": "True course rhumbline next point bearing",
+      "leafName": "True bearing",
+      "levelName": "Bearing true"
     }
   ],
   "values": [
@@ -1303,6 +1838,44 @@
         "longitude": 181
       },
       "expected": "Latitude 10, Longitude 181"
+    },
+    {
+      "name": "the stored unit of a part",
+      "value": {
+        "drift": 1.5433,
+        "setTrue": 1.0472
+      },
+      "meta": {
+        "properties": {
+          "drift": {
+            "units": "m/s"
+          },
+          "setTrue": {
+            "units": "rad"
+          }
+        }
+      },
+      "expected": "Drift 1.5433 m/s, Set true 60°"
+    },
+    {
+      "name": "a part’s own display units",
+      "value": {
+        "drift": 1.5433
+      },
+      "meta": {
+        "properties": {
+          "drift": {
+            "units": "m/s",
+            "displayUnits": {
+              "targetUnit": "kn",
+              "formula": "value * 1.943844",
+              "symbol": "kn",
+              "displayFormat": "0.0"
+            }
+          }
+        }
+      },
+      "expected": "Drift 3.0 kn"
     }
   ],
   "matches": [
@@ -1545,6 +2118,156 @@
         }
       },
       "expected": true
+    },
+    {
+      "query": "FWD1",
+      "path": "navigation.speedOverGround",
+      "tree": {
+        "uuid": "urn:mrn:signalk:uuid:x",
+        "name": "Wren",
+        "navigation": {
+          "speedOverGround": {
+            "meta": {
+              "units": "m/s",
+              "description": "Speed over ground",
+              "shortName": "FWD1",
+              "longName": "Forward fresh water"
+            },
+            "value": 2,
+            "$source": "gps.GP",
+            "timestamp": "2026-06-01T00:00:00Z",
+            "values": {
+              "gps.GP": {
+                "value": 2,
+                "timestamp": "2026-06-01T00:00:00Z"
+              },
+              "plotter.GP": {
+                "value": 2.1,
+                "timestamp": "2026-06-01T00:00:00Z"
+              }
+            }
+          },
+          "position": {
+            "value": {
+              "latitude": 52.5,
+              "longitude": -4.25
+            },
+            "$source": "gps.GP"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 3.4,
+              "$source": "sounder.II",
+              "meta": {
+                "units": "m"
+              }
+            }
+          }
+        }
+      },
+      "expected": true
+    },
+    {
+      "query": "forward fresh",
+      "path": "navigation.speedOverGround",
+      "tree": {
+        "uuid": "urn:mrn:signalk:uuid:x",
+        "name": "Wren",
+        "navigation": {
+          "speedOverGround": {
+            "meta": {
+              "units": "m/s",
+              "description": "Speed over ground",
+              "shortName": "FWD1",
+              "longName": "Forward fresh water"
+            },
+            "value": 2,
+            "$source": "gps.GP",
+            "timestamp": "2026-06-01T00:00:00Z",
+            "values": {
+              "gps.GP": {
+                "value": 2,
+                "timestamp": "2026-06-01T00:00:00Z"
+              },
+              "plotter.GP": {
+                "value": 2.1,
+                "timestamp": "2026-06-01T00:00:00Z"
+              }
+            }
+          },
+          "position": {
+            "value": {
+              "latitude": 52.5,
+              "longitude": -4.25
+            },
+            "$source": "gps.GP"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 3.4,
+              "$source": "sounder.II",
+              "meta": {
+                "units": "m"
+              }
+            }
+          }
+        }
+      },
+      "expected": true
+    },
+    {
+      "query": "aft",
+      "path": "navigation.speedOverGround",
+      "tree": {
+        "uuid": "urn:mrn:signalk:uuid:x",
+        "name": "Wren",
+        "navigation": {
+          "speedOverGround": {
+            "meta": {
+              "units": "m/s",
+              "description": "Speed over ground",
+              "shortName": "FWD1",
+              "longName": "Forward fresh water"
+            },
+            "value": 2,
+            "$source": "gps.GP",
+            "timestamp": "2026-06-01T00:00:00Z",
+            "values": {
+              "gps.GP": {
+                "value": 2,
+                "timestamp": "2026-06-01T00:00:00Z"
+              },
+              "plotter.GP": {
+                "value": 2.1,
+                "timestamp": "2026-06-01T00:00:00Z"
+              }
+            }
+          },
+          "position": {
+            "value": {
+              "latitude": 52.5,
+              "longitude": -4.25
+            },
+            "$source": "gps.GP"
+          }
+        },
+        "environment": {
+          "depth": {
+            "belowTransducer": {
+              "value": 3.4,
+              "$source": "sounder.II",
+              "meta": {
+                "units": "m"
+              }
+            }
+          }
+        }
+      },
+      "expected": false
     }
   ],
   "ago": [
@@ -1759,6 +2482,418 @@
         "levels": ["", "navigation"],
         "value": "navigation.nothingHere"
       }
+    }
+  ],
+  "sides": [
+    {
+      "name": "an angle to port",
+      "path": "environment.wind.angleApparent",
+      "meta": {
+        "units": "rad",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0",
+          "override": {}
+        }
+      },
+      "value": -0.0873,
+      "expected": "5° port"
+    },
+    {
+      "name": "an angle to starboard",
+      "path": "environment.wind.angleApparent",
+      "meta": {
+        "units": "rad",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0",
+          "override": {}
+        }
+      },
+      "value": 0.0873,
+      "expected": "5° starboard"
+    },
+    {
+      "name": "dead ahead without a side",
+      "path": "environment.wind.angleApparent",
+      "meta": {
+        "units": "rad",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0",
+          "override": {}
+        }
+      },
+      "value": 0,
+      "expected": "0°"
+    },
+    {
+      "name": "less than half a degree without a side",
+      "path": "environment.wind.angleApparent",
+      "meta": {
+        "units": "rad",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0",
+          "override": {}
+        }
+      },
+      "value": -0.005,
+      "expected": "0°"
+    },
+    {
+      "name": "dead astern without a side",
+      "path": "environment.wind.angleApparent",
+      "meta": {
+        "units": "rad",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0",
+          "override": {}
+        }
+      },
+      "value": -3.1416,
+      "expected": "180°"
+    },
+    {
+      "name": "almost dead astern with its side",
+      "path": "environment.wind.angleApparent",
+      "meta": {
+        "units": "rad",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0",
+          "override": {}
+        }
+      },
+      "value": -3.124,
+      "expected": "179° port"
+    },
+    {
+      "name": "an angle all the way around as the side it is on",
+      "path": "environment.wind.angleApparent",
+      "meta": {
+        "units": "rad",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0",
+          "override": {}
+        }
+      },
+      "value": 6.1087,
+      "expected": "10° port"
+    },
+    {
+      "name": "an angle in degrees when no unit is preferred",
+      "path": "environment.wind.angleApparent",
+      "meta": {
+        "units": "rad"
+      },
+      "value": -0.5236,
+      "expected": "30° port"
+    },
+    {
+      "name": "an angle in the unit someone prefers",
+      "path": "environment.wind.angleApparent",
+      "meta": {
+        "units": "rad",
+        "displayUnits": {
+          "formula": "value * 1",
+          "symbol": "rad",
+          "displayFormat": "0.00"
+        }
+      },
+      "value": -0.5236,
+      "expected": "0.52 rad port"
+    },
+    {
+      "name": "an angle with the decimals someone chose",
+      "path": "environment.wind.angleApparent",
+      "meta": {
+        "units": "rad",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.00"
+        }
+      },
+      "value": -0.0873,
+      "expected": "5.00° port"
+    },
+    {
+      "name": "an angle in degrees when its formula can’t be read",
+      "path": "environment.wind.angleApparent",
+      "meta": {
+        "units": "rad",
+        "displayUnits": {
+          "formula": "nope()",
+          "symbol": "°",
+          "displayFormat": "0.0",
+          "override": {}
+        }
+      },
+      "value": -0.0873,
+      "expected": "5° port"
+    },
+    {
+      "name": "a rudder",
+      "path": "steering.rudderAngle",
+      "meta": {
+        "units": "rad",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0",
+          "override": {}
+        }
+      },
+      "value": 0.1745,
+      "expected": "10° starboard"
+    },
+    {
+      "name": "a canting keel",
+      "path": "design.keel.angle",
+      "meta": {
+        "units": "rad",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0",
+          "override": {}
+        }
+      },
+      "value": -0.5236,
+      "expected": "30° port"
+    },
+    {
+      "name": "an autopilot’s wind angle",
+      "path": "steering.autopilot.target.windAngleApparent",
+      "meta": {
+        "units": "rad",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0",
+          "override": {}
+        }
+      },
+      "value": -0.5236,
+      "expected": "30° port"
+    },
+    {
+      "name": "a number as it is when nothing says what its sign means",
+      "path": "navigation.leewayAngle",
+      "meta": {
+        "units": "rad",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0",
+          "override": {}
+        }
+      },
+      "value": -0.0873,
+      "expected": "-5.0°"
+    },
+    {
+      "name": "an angle from a polar as it is",
+      "path": "performance.targetAngle",
+      "meta": {
+        "units": "rad",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0",
+          "override": {}
+        }
+      },
+      "value": 0.7854,
+      "expected": "45.0°"
+    },
+    {
+      "name": "a compass direction as it is",
+      "path": "environment.wind.directionTrue",
+      "meta": {
+        "units": "rad",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0",
+          "override": {}
+        }
+      },
+      "value": 0.7854,
+      "expected": "45.0°"
+    },
+    {
+      "name": "a rate of turn as it is",
+      "path": "navigation.rateOfTurn",
+      "meta": {
+        "units": "rad/s",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°/s",
+          "displayFormat": "0.0",
+          "override": {}
+        }
+      },
+      "value": -0.0175,
+      "expected": "-1.0 °/s"
+    },
+    {
+      "name": "a temperature below zero as it is",
+      "path": "environment.outside.temperature",
+      "meta": {
+        "units": "K",
+        "displayUnits": {
+          "formula": "value - 273.15",
+          "symbol": "°C",
+          "displayFormat": "0"
+        }
+      },
+      "value": 268.15,
+      "expected": "-5 °C"
+    },
+    {
+      "name": "heel inside an attitude",
+      "path": "navigation.attitude",
+      "meta": {
+        "properties": {
+          "roll": {
+            "units": "rad",
+            "description": "Vessel roll, +ve is list to starboard"
+          },
+          "pitch": {
+            "units": "rad",
+            "description": "Pitch, +ve is bow up"
+          },
+          "yaw": {
+            "units": "rad",
+            "description": "Yaw, +ve is heading change to starboard"
+          }
+        }
+      },
+      "value": {
+        "roll": -0.2094,
+        "pitch": -0.0349,
+        "yaw": 0.0524
+      },
+      "expected": "Roll 12° port, Pitch -2°, Yaw 3°"
+    },
+    {
+      "name": "a custom angle as it is when nothing says what its sign means",
+      "path": "sensors.wind.angleOffset",
+      "meta": {
+        "units": "rad",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0",
+          "override": {}
+        }
+      },
+      "value": -0.2,
+      "expected": "-11.5°"
+    },
+    {
+      "name": "an unknown angle with a range either side of zero",
+      "path": "sensors.boom.angle",
+      "meta": {
+        "units": "rad",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0",
+          "override": {}
+        },
+        "displayScale": {
+          "lower": -1.5708,
+          "upper": 1.5708
+        }
+      },
+      "value": -0.5236,
+      "expected": "30° port"
+    },
+    {
+      "name": "an unknown angle with a range from zero as it is",
+      "path": "sensors.crane.angle",
+      "meta": {
+        "units": "rad",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0",
+          "override": {}
+        },
+        "displayScale": {
+          "lower": 0,
+          "upper": 1.5708
+        }
+      },
+      "value": 0.5236,
+      "expected": "30.0°"
+    },
+    {
+      "name": "a drive’s angle, whichever engine it is",
+      "path": "propulsion.port.drive.thrustAngle",
+      "meta": {
+        "units": "rad",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0",
+          "override": {}
+        }
+      },
+      "value": -0.0873,
+      "expected": "5° port"
+    },
+    {
+      "name": "an angle whose range someone set to one side",
+      "path": "steering.rudderAngle",
+      "meta": {
+        "units": "rad",
+        "displayUnits": {
+          "formula": "value * 57.2958",
+          "symbol": "°",
+          "displayFormat": "0.0"
+        },
+        "displayScale": {
+          "lower": 0
+        }
+      },
+      "value": 0.1745,
+      "expected": "10.0°"
+    },
+    {
+      "name": "pitch a hair under level",
+      "path": "navigation.attitude",
+      "meta": {
+        "properties": {
+          "roll": {
+            "units": "rad"
+          },
+          "pitch": {
+            "units": "rad"
+          },
+          "yaw": {
+            "units": "rad"
+          }
+        }
+      },
+      "value": {
+        "roll": -0.001,
+        "pitch": -0.001,
+        "yaw": 0.001
+      },
+      "expected": "Roll 0°, Pitch 0°, Yaw 0°"
     }
   ]
 }

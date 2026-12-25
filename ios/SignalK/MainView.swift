@@ -6,8 +6,8 @@ enum Place: String {
     case home, data, notifications, account
 }
 
-/// The main menu: a glass bar on a phone, and a bar or a sidebar on a tablet. Without a server there is only one thing to
-/// do, so it's the whole screen.
+/// The main menu: a glass bar on a phone, and a bar or a sidebar on a tablet. Until a boat is open there is only one thing
+/// to do, so it's the whole screen.
 struct MainView: View {
     @Environment(Servers.self) private var servers
     @SceneStorage("place") private var place = Place.home
@@ -81,7 +81,7 @@ struct AlarmLine: View {
     @Environment(Servers.self) private var servers
 
     var body: some View {
-        let text = "\(alarm.session.server.name): \(alarm.notification.title)"
+        let text = "\(alarm.session.server.name): \(alarm.session.title(of: alarm.notification))"
         HStack(spacing: 0) {
             Button { servers.open(alarm.session, at: .notifications) } label: {
                 StatusLine(text: text, more: more, systemImage: alarm.notification.level.systemImage, color: .red)

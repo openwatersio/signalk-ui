@@ -3,6 +3,8 @@ import { pause } from '../pause'
 import { report } from '../report'
 
 test('browses the boat’s data side by side, live', async ({ page }) => {
+  let drops = 0
+  page.on('websocket', (socket) => socket.on('close', () => drops++))
   await page.goto('#/addons')
   await page.getByRole('link', { name: 'Data' }).first().click()
   // A tablet has room for the first group's values from the start.
@@ -43,11 +45,13 @@ test('browses the boat’s data side by side, live', async ({ page }) => {
   // Leaving the list stops its updates without dropping the connection.
   await page.getByRole('link', { name: 'Settings' }).first().click()
   await page.waitForTimeout(1500)
-  await expect(page.getByText('Signal K is back')).toHaveCount(0)
+  expect(drops).toBe(0)
 })
 
 test('Back steps up the path, however you got there', async ({ page }) => {
   await page.goto('#/data/environment/wind/speedApparent')
+  // The list and the value's own page call it the same.
+  await expect(page.getByRole('link', { name: /^Apparent wind speed/ })).toHaveAttribute('aria-current', 'page')
   // Jump sideways to another level first, as you might by scrolling back and picking something else.
   await page.getByRole('link', { name: /^Depth/ }).click()
   await page.getByRole('link', { name: /^Below transducer/ }).click()
@@ -106,12 +110,11 @@ test('adds, changes and removes an alarm limit, one at a time', async ({ page })
   await expect(value.getByRole('checkbox', { name: 'Sound' })).toBeChecked()
   await expect(value.getByRole('checkbox', { name: 'On screen' })).toBeChecked()
   await page.getByRole('button', { name: 'Add', exact: true }).click()
-  await expect(page.getByText('Added', { exact: true })).toBeVisible()
   await expect(page).not.toHaveURL(/limit/)
   // Adding is always the last row.
   await expect(limits.getByRole('link').last()).toHaveText(/Add alarm limit/)
   const shallow = limits.getByRole('link', { name: /Shallow water/ })
-  await expect(shallow).toContainText(/– 3\.0 m/)
+  await expect(shallow).toContainText('At or below 3.0 m')
   const saved = await page.request.get(DEPTH_META)
   expect(await saved.json()).toMatchObject({ alarmMethod: ['sound', 'visual'] })
 
@@ -125,7 +128,6 @@ test('adds, changes and removes an alarm limit, one at a time', async ({ page })
 
   await limits.getByRole('link', { name: /Very shallow/ }).click()
   await page.getByRole('button', { name: 'Remove alarm limit' }).click()
-  await expect(page.getByText('Removed', { exact: true })).toBeVisible()
   await expect(limits.getByRole('link')).toHaveCount(1)
 })
 
@@ -149,7 +151,7 @@ test('a limit whose save failed halfway is saved in full the next time', async (
   await page.unroute('**/meta/zones')
   await sound.click()
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0)
   expect(await (await page.request.get(DEPTH_META)).json()).toMatchObject({
     alarmMethod: ['visual'],
     zones: [{ upper: 0.2 }]
@@ -235,7 +237,6 @@ test('shows what one source sends, and names it in Settings', async ({ page }) =
   await expect(page.getByText('nmea0183-sample-data.II')).toBeVisible()
   await page.getByLabel('Name', { exact: true }).fill('Wind and speed')
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { level: 1, name: 'Wind and speed' })).toBeVisible()
   // Its connection lists it under the new name. Clearing it goes back to what Signal K calls it.
   await page.getByRole('button', { name: 'Back' }).click()

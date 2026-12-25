@@ -197,7 +197,7 @@ The web UI belongs to one server. The apps hold several, so this part has no web
 | Adding one | A sheet with the servers found nearby first, then a field for an address | A full screen, the same |
 | An alarm on another boat | Its name and the most urgent alarm in the slot above the tab bar, which opens it, with how many more there are and a button that closes it | The same, in a bar above the content |
 
-With one server, nothing mentions switching. First run is the same screen as adding a server.
+With one server saved, nothing mentions switching. First run is the same screen as adding a server, with the demo boat between the nearby ones and the address. The demo is a saved server like the others, except that it connects only while it is open and never alerts the phone.
 
 iOS has no menu on a large title, and one drawn by hand is missing from VoiceOver. So the button beside it is the system's own.
 
@@ -237,8 +237,8 @@ The five levels are the web's. Each platform already has its own idea of urgency
 
 | Level | iOS | Android |
 | --- | --- | --- |
-| **Listed** | `.passive`: in the list, no sound | A channel with low importance |
-| **Shown** | `.active`: a banner and a soft sound | Default importance |
+| **Listed** | Only in the app | Only in the app |
+| **Shown** | `.active`: a banner and a soft sound, or none when the sound is off or silenced | Default importance, silent when the sound is off or silenced |
 | **Asking** | `.timeSensitive`: gets through Focus | High importance: pops up |
 | **Sounding** | `.critical`: sounds through silent and Focus | An alarm channel that uses the alarm volume |
 | **Reaching out** | Critical, repeated | The same, repeated, over the lock screen where allowed |

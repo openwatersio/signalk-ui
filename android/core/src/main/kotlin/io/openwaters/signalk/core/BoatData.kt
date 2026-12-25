@@ -12,8 +12,22 @@ import kotlin.math.floor
 data class Meta(val fields: JsonObject) {
     val description get() = fields["description"].string
     val units get() = fields["units"].string
+    val shortName get() = fields["shortName"].string
+    val longName get() = fields["longName"].string
     val displayName get() = fields["displayName"].string?.ifEmpty { null }
     val displayUnits get() = fields["displayUnits"]?.let(DisplayUnits::from)
+
+    /**
+     * What is known once an update from a source has said something. The server's own updates hold all of it, so what they
+     * leave out has been removed. An add-on's holds only what it sets.
+     */
+    fun updated(said: JsonObject, source: String): Meta {
+        if (source.isNotEmpty() && source != "defaults") return Meta(JsonObject(fields + said))
+        // Servers before 2.36 leave out units that come from the preset. Any stored for the value itself have been removed.
+        val shown = fields["displayUnits"]
+        val isFromPreset = shown != null && shown["override"]["targetUnit"].string == null && shown["override"]["displayFormat"].string == null
+        return Meta(if ("displayUnits" !in said && isFromPreset && units == said["units"].string) JsonObject(said + ("displayUnits" to shown)) else said)
+    }
 }
 
 /** One reading from one source. */
@@ -38,26 +52,27 @@ data class Item(
     val meta: Meta? = null,
     /** Every source that reports it, including the one in use. */
     val values: Map<String, Reading> = emptyMap(),
+    /** How to show the parts of its value, which have no display units of their own, by the unit they're stored in. */
+    val partUnits: Map<String, DisplayUnits> = emptyMap(),
 ) {
     val value get() = reading.value
 
-    /** The path below its group, in words: environment.depth.belowTransducer is "Depth › Below transducer". */
-    val name: String
-        get() = meta?.displayName ?: path.split('.').drop(1).ifEmpty { listOf(path) }.joinToString(" › ", transform = ::pathName)
+    /** Its name as someone would say it: environment.wind.speedApparent is "Apparent wind speed". */
+    val name get() = meta?.displayName ?: spokenName(path)
 
-    /** Its name within its level: environment.wind.speedApparent is "Speed apparent". */
-    val leafName get() = meta?.displayName ?: pathName(path)
+    /** Its name within its level, which says the rest: electrical.batteries.house.voltage is "Voltage". */
+    val leafName get() = meta?.displayName ?: spokenLeafName(path)
 
     /** The value as people read it: in the units they prefer, a position in degrees and minutes, an angle from the bow with its side. */
-    val text get() = BoatData.text(value, meta, path)
+    val text get() = BoatData.text(partsOf(reading))
 
     /** One of its readings for showing, in as many parts as it has. */
-    fun partsOf(reading: Reading) = BoatData.partsOf(reading.value, meta, path)
+    fun partsOf(reading: Reading) = BoatData.partsOf(reading.value, meta, path, partUnits)
 
     /** Searches names, paths, descriptions and sources. Every word has to match somewhere. */
     fun matches(query: String): Boolean {
         val group = BoatData.groupName(BoatData.groupOf(path))
-        val text = (listOf(path, name, group, meta?.description.orEmpty()) + values.keys).joinToString(" ").lowercase()
+        val text = (listOf(path, name, group, meta?.shortName.orEmpty(), meta?.longName.orEmpty(), meta?.description.orEmpty()) + values.keys).joinToString(" ").lowercase()
         return query.lowercase().split(Regex("\\s+")).all { it in text }
     }
 }
@@ -69,8 +84,14 @@ data class Level(val path: String, val own: Item?, val values: List<Item>, val l
 data class Trail(val levels: List<String>, val value: String?)
 
 /** One vessel's data, by path. */
-class BoatData private constructor(val items: Map<String, Item>) {
+class BoatData private constructor(val items: Map<String, Item>, private val partUnits: Map<String, DisplayUnits> = emptyMap()) {
     constructor() : this(emptyMap())
+
+    /** The same data, with the parts of values in the units a person's preferences pick. */
+    fun prefer(units: Map<String, DisplayUnits>) = BoatData(items.mapValues { it.value.copy(partUnits = units) }, units)
+
+    /** The same data, with all the server has about a path in place of what was here. */
+    fun withMeta(path: String, meta: Meta) = items[path]?.let { BoatData(items + (path to it.copy(meta = meta)), partUnits) } ?: this
 
     /**
      * The data after a delta, or the same object when nothing changed. The newest reading becomes the value; which source
@@ -109,14 +130,14 @@ class BoatData private constructor(val items: Map<String, Item>) {
                 val isInUse = item.source == null || item.source == source || newestWins && !value.isTimedOut
                 if (isInUse) item = item.copy(reading = readAfter(item.reading), source = source ?: item.source)
                 if (source != null) item = item.copy(values = item.values + (source to readAfter(item.values[source])))
-                items[value.path] = item
+                items[value.path] = item.copy(partUnits = partUnits)
             }
             for ((path, fields) in update.meta) {
                 val item = items[path] ?: continue
-                items[path] = item.copy(meta = Meta(JsonObject(item.meta?.fields.orEmpty() + fields)))
+                items[path] = item.copy(meta = (item.meta ?: Meta(JsonObject(emptyMap()))).updated(fields, update.source))
             }
         }
-        return BoatData(items)
+        return BoatData(items, partUnits)
     }
 
     /** The level at `path`. An empty path is the top. */
@@ -208,35 +229,66 @@ class BoatData private constructor(val items: Map<String, Item>) {
                 if (inner is JsonObject) identityIn(inner, path) else if (isIdentity(path)) listOf(path to inner) else emptyList()
             }
 
+        /**
+         * How a preset shows each stored unit, for the parts of values, which the server gives no display units. Where
+         * several kinds of value share a unit, `primary` says which is meant, and without it the first the server lists is.
+         */
+        fun partUnitsFrom(preset: JsonElement, categories: JsonElement?, definitions: JsonElement?, primary: JsonElement?): Map<String, DisplayUnits> {
+            val kinds = categories?.get("categoryToBaseUnit").fields.entries.groupBy({ it.value.string }, { it.key })
+            return kinds.entries.mapNotNull { (stored, sharing) ->
+                val preference = preset["categories"][primary?.get("effectivePrimary")?.get(stored.orEmpty()).string ?: sharing.first()]
+                val target = preference["targetUnit"].string ?: return@mapNotNull null
+                val conversion = definitions?.get(stored.orEmpty())?.get("conversions")?.get(target)
+                val formula = if (target == stored) "value" else conversion["formula"].string ?: return@mapNotNull null
+                // Nothing can be stored for a part, so the decimals are only ever the preset's.
+                val shown = preference.fields + mapOf(
+                    "formula" to JsonPrimitive(formula), "symbol" to JsonPrimitive(conversion["symbol"].string ?: target), "override" to JsonObject(emptyMap()),
+                )
+                stored!! to DisplayUnits.from(JsonObject(shown))
+            }.toMap()
+        }
+
         /** A value in words. */
         fun text(value: JsonElement, meta: Meta? = null, path: String = "") = text(partsOf(value, meta, path))
+
+        /**
+         * One end of a limit, as the value itself is shown. It leaves out our default of whole degrees, which would misstate
+         * when the alarm sounds.
+         */
+        internal fun limitText(end: Double, meta: Meta, path: String): String {
+            if (!Angles.hasSides(meta, path)) return Units.format(end, meta.displayUnits, meta.units)
+            val units = meta.displayUnits?.takeIf { it.formula != null && Units.convert(end, it.formula) != null } ?: Angles.DEGREES
+            return text(listOf(Angles.part(end, units.copy(displayFormat = meta.displayUnits?.displayFormat ?: "0.0", isFormatChosen = true))))
+        }
 
         fun text(parts: List<ValuePart>) =
             parts.joinToString { listOfNotNull(it.name, it.text, it.side?.name?.lowercase()).joinToString(" ") }
 
         /** A value for showing, in as many parts as it has. */
-        fun partsOf(value: JsonElement, meta: Meta?, path: String): List<ValuePart> {
+        fun partsOf(value: JsonElement, meta: Meta?, path: String, partUnits: Map<String, DisplayUnits> = emptyMap()): List<ValuePart> {
             val number = value.number
-            if (number != null && number.isFinite() && Angles.hasSides(meta, path)) return listOf(Angles.part(number, meta?.displayUnits))
-            return named(value, meta, path) ?: listOf(ValuePart(text = plainText(value, meta)))
+            if (number != null && number.isFinite() && Angles.hasSides(meta, path)) return listOf(Angles.part(number, meta?.displayUnitsAt(path)))
+            return named(value, meta, path, partUnits) ?: listOf(ValuePart(text = plainText(value, meta, path)))
         }
 
         /** The parts of a value that has a few with names, such as an attitude. */
-        private fun named(value: JsonElement, meta: Meta?, path: String): List<ValuePart>? {
+        private fun named(value: JsonElement, meta: Meta?, path: String, partUnits: Map<String, DisplayUnits>): List<ValuePart>? {
             if (value !is JsonObject || positionIn(value) != null || value["message"].string != null) return null
             val named = value.filterValues { it is JsonPrimitive && it !is JsonNull }
             if (named.size !in 1..3) return null
             return named.map { (key, part) ->
                 val about = (meta?.fields?.get("properties")[key] as? JsonObject)?.let(::Meta)
                 val number = part.number
-                when {
-                    // The server has no unit preference for a part, and nobody reads radians.
-                    number == null || about?.units != "rad" -> ValuePart(pathName(key), part.string ?: part.text)
-                    number.isFinite() && Angles.hasSides(about, "$path.$key") -> Angles.part(number, Angles.DEGREES).copy(name = pathName(key))
-                    else -> ValuePart(pathName(key), Units.format(number, Angles.DEGREES).let { if (it == "-0°") "0°" else it })
-                }
+                val unit = about?.units
+                if (number == null || unit == null) return@map ValuePart(pathName(key), part.string ?: part.text)
+                val units = (about.displayUnits ?: partUnits[unit] ?: Angles.DEGREES.takeIf { unit == "rad" })?.withDefaultAt("$path.$key")
+                if (number.isFinite() && Angles.hasSides(about, "$path.$key")) Angles.part(number, units).copy(name = pathName(key))
+                else ValuePart(pathName(key), Units.format(number, units, unit).replace(ROUNDED_ZERO, ""))
             }
         }
+
+        /** The sign of a number that rounds to zero. A duration that starts with a zero, such as -0d 01:00:00, keeps its own. */
+        private val ROUNDED_ZERO = Regex("""^-(?=0(\.0+)?(?![\d.:]|d .*[1-9]))""")
 
         private fun positionIn(value: JsonObject): String? {
             val latitude = value["latitude"].number ?: return null
@@ -245,11 +297,11 @@ class BoatData private constructor(val items: Map<String, Item>) {
             return "${degrees(latitude, "N", "S")}  ${degrees(longitude, "E", "W")}"
         }
 
-        private fun plainText(value: JsonElement, meta: Meta?): String = when (value) {
+        private fun plainText(value: JsonElement, meta: Meta?, path: String): String = when (value) {
             is JsonNull -> "—"
             is JsonArray -> value.text
             is JsonPrimitive ->
-                value.number?.let { Units.format(it, meta?.displayUnits, meta?.units) }
+                value.number?.let { Units.format(it, meta?.displayUnitsAt(path), meta?.units) }
                     ?: value.bool?.let { if (it) "Yes" else "No" }
                     ?: value.content
             is JsonObject -> positionIn(value) ?: value["message"].string ?: value.text

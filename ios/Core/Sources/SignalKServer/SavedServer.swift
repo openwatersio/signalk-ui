@@ -23,12 +23,29 @@ public struct SavedServer: Codable, Sendable, Equatable, Identifiable {
     /// Access this device has asked for and not heard about.
     public var asked: AskedAccess?
 
+    /// A new install came with it, so it isn't anyone's own boat.
+    public private(set) var isDemo = false
+
     public init(name: String, arrival: Arrival, certificate: String? = nil) {
         id = UUID()
         self.name = name
         vessel = arrival.vessel
         addresses = [arrival.address]
         certificates[arrival.address] = certificate
+    }
+
+    /// The Signal K project's public server, which a new install starts with. It keeps this name, so nobody takes it for
+    /// their own boat.
+    public static var demo: SavedServer {
+        var demo = SavedServer(name: "Demo boat", arrival: Arrival(address: "https://demo.signalk.org", vessel: "vessels.urn:mrn:imo:mmsi:244999000"))
+        demo.isRenamed = true
+        demo.isDemo = true
+        return demo
+    }
+
+    /// Whether the boat that answered is this one. A boat of someone's own can have the demo's ID, and its alarms matter.
+    public func matches(_ arrival: Arrival) -> Bool {
+        vessel == arrival.vessel && (!isDemo || addresses.contains(arrival.address))
     }
 
     /// Reads what an older version of the app saved too, which can lack some of this.
@@ -39,6 +56,7 @@ public struct SavedServer: Codable, Sendable, Equatable, Identifiable {
         addresses = try saved.decode([String].self, forKey: .addresses)
         name = try saved.decodeIfPresent(String.self, forKey: .name) ?? "Boat"
         isRenamed = try saved.decodeIfPresent(Bool.self, forKey: .isRenamed) ?? false
+        isDemo = try saved.decodeIfPresent(Bool.self, forKey: .isDemo) ?? false
         certificates = try saved.decodeIfPresent([String: String].self, forKey: .certificates) ?? [:]
         asked = try? saved.decodeIfPresent(AskedAccess.self, forKey: .asked)
     }

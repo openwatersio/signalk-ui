@@ -2,7 +2,7 @@ import { expect, test, type Page } from '../fixtures'
 
 const restartBar = (page: Page) => page.getByRole('status').filter({ hasText: /^Restart Signal K/ })
 const save = (page: Page) => page.getByRole('button', { name: 'Save', exact: true }).click()
-/** Restarts Signal K from the bar, and waits until the page says it is back. */
+/** Restarts Signal K from the bar, and waits until it is back. */
 const restart = async (page: Page) => {
   await restartBar(page).getByRole('button', { name: 'Restart' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Restart' }).click()
@@ -21,7 +21,10 @@ test('knows that Signal K restarted with live data off', async ({ page }) => {
     await expect(restartBar(page)).toContainText('Server features')
     await restart(page)
     await expect(restartBar(page)).toHaveCount(0)
-    await expect(page.getByText('Signal K is back')).toBeVisible()
+    // The page showing again says that Signal K is back, so nothing pops up.
+    // Counted once, since a message leaves by itself before a retry would give up.
+    await page.waitForTimeout(500)
+    expect(await page.locator('[data-message]').count()).toBe(0)
     await page.reload()
 
     // Without live data from the start, too.

@@ -16,9 +16,9 @@ const wordsOf = ({ id, type, title, description }: Message) =>
   typeof title === 'string' ? JSON.stringify([type, title, description]) : String(id)
 
 /**
- * How what someone just did turned out, such as "Saved". Several share one toast, which shows the most urgent and how
- * many more there are, and then the rest in turn. Any page says one with `toast` from sonner, and this draws them in its place, since sonner
- * stacks them and lets a newer one hide an error.
+ * What someone wouldn’t expect of what they just did, such as "Couldn’t save". Several share one toast, which shows the
+ * most urgent and how many more there are, and then the rest in turn. Any page says one with `toast` from sonner, and
+ * this draws them in its place, since sonner stacks them and lets a newer one hide an error.
  */
 export function PassingMessages() {
   // The newest comes first, and sorting keeps that order among those as urgent.

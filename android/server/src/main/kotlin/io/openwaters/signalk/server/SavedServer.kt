@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import java.util.UUID
 
 /** A boat's server, as the device remembers it. */
 data class SavedServer(
@@ -26,6 +27,8 @@ data class SavedServer(
     /** By the address that gave it. Any server can claim to be this boat, so what one address gave never goes to another. */
     val signIns: Map<String, SignIn> = emptyMap(),
     val request: PendingRequest? = null,
+    /** A new install came with it, so it isn't anyone's own boat. */
+    val isDemo: Boolean = false,
 ) {
     val json: JsonElement
         get() = JsonObject(
@@ -35,6 +38,7 @@ data class SavedServer(
                 put("self", JsonPrimitive(self))
                 put("addresses", JsonArray(addresses.map(::JsonPrimitive)))
                 put("isRenamed", JsonPrimitive(isRenamed))
+                if (isDemo) put("isDemo", JsonPrimitive(true))
                 put("certificates", JsonObject(certificates.mapValues { JsonPrimitive(it.value) }))
                 // Without the tokens, since this isn't encrypted.
                 put("users", JsonObject(signIns.mapValues { JsonPrimitive(it.value.user) }))
@@ -80,6 +84,9 @@ data class SavedServer(
     override fun toString() = "SavedServer($id)"
 
     companion object {
+        /** The Signal K project's public server, which a new install starts with. It keeps this name, so nobody takes it for their own boat. */
+        fun demo() = SavedServer(UUID.randomUUID().toString(), "Demo boat", "urn:mrn:imo:mmsi:244999000", listOf("https://demo.signalk.org"), isRenamed = true, isDemo = true)
+
         /**
          * Reads one back. Nothing comes back when a part it can't do without is missing.
          *
@@ -93,6 +100,7 @@ data class SavedServer(
                 self = json["self"].string ?: return null,
                 addresses = json["addresses"].array.mapNotNull { it.string }.ifEmpty { return null },
                 isRenamed = json["isRenamed"].bool == true,
+                isDemo = json["isDemo"].bool == true,
                 certificates = json["certificates"].fields.mapNotNull { (url, hash) -> hash.string?.let { url to it } }.toMap(),
                 signIns = tokens.mapValues { (url, token) -> SignIn(token, json["users"][url].string.orEmpty()) },
                 request = request["href"].string?.let { href ->

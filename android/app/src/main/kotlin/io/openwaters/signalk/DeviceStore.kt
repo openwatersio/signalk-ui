@@ -34,8 +34,9 @@ class DeviceStore(context: Context) : ServerStore {
     /** Saved servers this version can't read. They can come from a newer one, so they are kept for it. */
     private var unread = emptyList<JsonElement>()
 
-    override fun load(): List<SavedServer> = try {
-        val saved = Json.parseToJsonElement(servers.getString("all", "[]")!!).array.map { json ->
+    override fun load(): List<SavedServer>? = try {
+        val text = servers.getString("all", null) ?: return null
+        val saved = Json.parseToJsonElement(text).array.map { json ->
             json to SavedServer.from(json, json["id"].string?.let { tokens.getString(it, null) }?.let(vault::open).orEmpty())
         }
         unread = saved.filter { it.second == null }.map { it.first }

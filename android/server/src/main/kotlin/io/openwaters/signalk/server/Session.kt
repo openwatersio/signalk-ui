@@ -5,12 +5,15 @@ import io.openwaters.signalk.core.BoatApp
 import io.openwaters.signalk.core.BoatData
 import io.openwaters.signalk.core.BoatNotification
 import io.openwaters.signalk.core.BoatNotifications
+import io.openwaters.signalk.core.Climbs
 import io.openwaters.signalk.core.Conditions
 import io.openwaters.signalk.core.Delta
+import io.openwaters.signalk.core.Meta
 import io.openwaters.signalk.core.array
 import io.openwaters.signalk.core.bool
 import io.openwaters.signalk.core.get
 import io.openwaters.signalk.core.string
+import io.openwaters.signalk.core.timeOf
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +48,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.OkHttpClient
 import java.io.IOException
+import java.net.URLEncoder
 import java.util.UUID
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -79,7 +83,18 @@ data class SessionState(
     /** What decides the colors when the boat chooses them. Missing until the boat has been asked. */
     val conditions: Conditions? = null,
     val notifications: BoatNotifications = BoatNotifications(),
+    /** How long each notification has gone unanswered, which says how hard to try. */
+    val climbs: Climbs = Climbs(),
+    /** What is known about each value that a notification is about. */
+    val about: Map<String, Meta> = emptyMap(),
+    /** The values just asked about, so an alert can wait a moment for its words. */
+    val learning: Set<String> = emptySet(),
+    /** It is about to say again what it raises, and some of what it raised before may have been answered since. */
+    val isCatchingUp: Boolean = false,
 ) {
+    fun titleOf(notification: BoatNotification) = notification.title(about[notification.subject])
+    fun subjectNameOf(notification: BoatNotification) = notification.subjectName(about[notification.subject])
+
     /** The boat shows nothing until someone does something about it. A connection that is only lost comes back by itself. */
     val isClosed get() = trouble != null || connection == Connection.LOCKED
 
@@ -148,6 +163,11 @@ class Session(
     /** Those heard on this connection. The server sends every one it has when asked, so any it dropped while away go. */
     private var heard = BoatNotifications()
     private var hasHeardAll = false
+    private var readingPartUnits: Job? = null
+    /** How far the boat's clock is ahead of this phone's, in milliseconds. */
+    private var boatAhead = 0L
+    /** What has been asked about on this connection, with the time each limit was passed. */
+    private val asked = mutableMapOf<String, String>()
 
     private val _signOuts = MutableSharedFlow<SignOut>(extraBufferCapacity = 8)
     /** Each time a sign-in ends. */
@@ -189,7 +209,7 @@ class Session(
     private suspend fun restart() {
         _state.update { it.away }
         running?.cancelAndJoin()
-        if (isWanted) start()
+        synchronized(this) { if (isWanted) start() }
     }
 
     private fun save(change: (SavedServer) -> SavedServer) {
@@ -242,22 +262,23 @@ class Session(
 
     private suspend fun listen(url: String, login: JsonElement) = coroutineScope {
         val http = http(url)
-        val opened = withTimeoutOrNull(ATTEMPT_LIMIT_MS) { http.stream("subscribe=none&sendMeta=all") } ?: return@coroutineScope
+        val opened = withTimeoutOrNull(ATTEMPT_LIMIT_MS) { http.stream("subscribe=none&sendMeta=all&displayUnitsOverride=true") } ?: return@coroutineScope
         opened.use { stream ->
             this@Session.stream = stream
             listening = this
             feed.forgetMeta()
+            asked.clear()
             followsConditions = false
             followsData = false
             heard = heard.startOver()
             hasHeardAll = false
             try {
-                _state.update { it.copy(connection = Connection.OPEN) }
+                _state.update { it.copy(connection = Connection.OPEN, climbs = climbed(it, cameBack = true), isCatchingUp = true) }
                 subscribe(stream, NOTIFICATIONS)
                 launch {
                     delay(SETTLE_MS.milliseconds)
                     hasHeardAll = true
-                    _state.update { it.copy(notifications = heard) }
+                    _state.update { it.copy(notifications = heard, isCatchingUp = false) }
                 }
                 launch { askForConditions(http, stream) }
                 launch { loadHome(http, login) }
@@ -267,29 +288,101 @@ class Session(
             } finally {
                 if (this@Session.stream === stream) this@Session.stream = null
                 coroutineContext[Job]?.children?.forEach { it.cancel() }
+                // Nothing more is coming that an alert should wait for.
+                _state.update { it.copy(learning = emptySet(), isCatchingUp = false) }
             }
         }
     }
 
+    private fun climbed(state: SessionState, cameBack: Boolean = false) =
+        state.climbs.follow(heard.ordered, System.currentTimeMillis(), boatAhead, cameBack)
+
     private fun receive(message: JsonElement) {
-        if (message["updates"] !is JsonArray) return
+        if (message["updates"] !is JsonArray) {
+            // Only the server's first message says who it is, and its time is the one to go by.
+            if (message["self"] != null) timeOf(message["timestamp"].string)?.let { boatAhead = it - System.currentTimeMillis() }
+            return
+        }
         val delta = Delta.from(message)
         val isOwn = delta.context == null || delta.context == "vessels.self" || vesselId(delta.context!!) == saved.value.self
         if (!isOwn) return
+        val before = heard
         heard = heard.apply(delta)
+        val toLearn = if (heard === before) emptyList() else unasked()
         _state.update { state ->
             state.copy(
                 conditions = state.conditions?.apply(delta),
                 // Until they have all come, one from before the connection was lost may only be late.
                 notifications = if (hasHeardAll) heard else state.notifications.apply(delta),
+                climbs = if (heard === before) state.climbs else climbed(state),
+                about = delta.updates.flatMap { update -> update.meta.map { (path, fields) -> Triple(path, fields, update.source) } }
+                    .fold(state.about) { about, (path, fields, source) -> about[path]?.let { about + (path to it.updated(fields, source)) } ?: about },
+                // Along with the notifications, so nobody shows one before its words are known.
+                learning = state.learning + (toLearn - state.about.keys),
             )
         }
         feed.keepMeta(delta)
+        for (path in toLearn) listening?.launch {
+            val reading = launch { readMeta(path) }
+            withTimeoutOrNull(WORDS_LIMIT_MS.milliseconds) { reading.join() }
+            _state.update { it.copy(learning = it.learning - path) }
+        }
+        // Changing the unit preferences sends every value's units at once.
+        if (delta.updates.any { it.meta.size > 1 }) readPartUnits()
         if (!followsData) return
         feed.add(delta)
+        redrawSoon()
+    }
+
+    private fun redrawSoon() {
         if (redraw?.isActive != true) redraw = scope.launch(line) {
             delay(DATA_REDRAW_MS.milliseconds)
-            if (feed.apply(System.currentTimeMillis())) _data.update { it.copy(data = feed.data) }
+            feed.apply(System.currentTimeMillis())
+            _data.update { it.copy(data = feed.data) }
+        }
+    }
+
+    /** The values to ask about, since something was raised about them. The limit it passed can be new since the last time. */
+    private fun unasked() = heard.ordered.filter { one ->
+        val passedAt = one.timestamp.takeIf { one.isFromLimit }.orEmpty()
+        !one.isKnown && asked.put(one.key, passedAt) != passedAt
+    }.map { it.subject }.distinct()
+
+    private suspend fun readMeta(path: String) {
+        val url = state.value.url ?: return
+        val address = path.split('.').joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+        var fields: JsonObject
+        do {
+            val changes = feed.metaChanges(path)
+            fields = try {
+                http(url).ask("$SELF_API/$address/meta?displayUnitsOverride=true") as? JsonObject
+            } catch (_: IOException) {
+                null
+            } ?: return
+            // Something newer may have come while it was on its way.
+        } while (feed.metaChanges(path) != changes)
+        _state.update { it.copy(about = it.about + (path to Meta(fields))) }
+        feed.setMeta(path, Meta(fields))
+        if (followsData) redrawSoon()
+    }
+
+    /** Your own unit preferences, or the boat's when you have none. */
+    private fun readPartUnits() {
+        val url = state.value.url ?: return
+        readingPartUnits?.cancel()
+        readingPartUnits = listening?.launch {
+            val http = http(url)
+            suspend fun read(path: String) = try {
+                http.ask(path)
+            } catch (_: IOException) {
+                null
+            }
+            val own = read("/signalk/v1/applicationData/user/unitpreferences/1.0.0")["activePreset"].string
+                ?.let { read("$UNITS_API/presets/${URLEncoder.encode(it, "UTF-8").replace("+", "%20")}") }
+            val preset = own ?: read("$UNITS_API/active") ?: return@launch
+            val units = BoatData.partUnitsFrom(preset, read("$UNITS_API/categories"), read("$UNITS_API/definitions"), read("$UNITS_API/primary-categories"))
+            feed.prefer(units)
+            if (followsData) redrawSoon()
         }
     }
 
@@ -378,9 +471,10 @@ class Session(
         // An older answer that comes later would take the place of a newer one.
         loading?.cancel()
         feed.startLoading()
+        readPartUnits()
         loading = listening?.launch {
             try {
-                val tree = http(url).ask(SELF_API)
+                val tree = http(url).ask("$SELF_API?displayUnitsOverride=true")
                 feed.load(tree, System.currentTimeMillis())
                 _data.value = DataState(feed.data, isLoading = false)
             } catch (error: IOException) {
@@ -484,7 +578,7 @@ class Session(
         heard = BoatNotifications()
         _data.value = DataState()
         _home.value = HomeState()
-        _state.update { it.copy(access = null, conditions = null, notifications = BoatNotifications()) }
+        _state.update { it.copy(access = null, conditions = null, notifications = BoatNotifications(), climbs = Climbs(), about = emptyMap()) }
     }
 
     /** Restarting ends whatever runs inside the connection, which may be what asked for it. */
@@ -596,6 +690,9 @@ class Session(
         /** Someone may turn security off, or let everyone look. */
         private const val LOCKED_RETRY_MS = 30_000L
         private const val ASK_EVERY_MS = 3000L
+        private const val UNITS_API = "/signalk/v1/unitpreferences"
+        /** How long an alert waits to learn how to say what it is about. */
+        private const val WORDS_LIMIT_MS = 1000L
         /** Live data redraws at most this often, however fast it arrives. */
         private const val DATA_REDRAW_MS = 500L
         private const val LINGER_MS = 2000L

@@ -50,8 +50,11 @@ fun ServerSwitcher(servers: Servers, open: Session, onServer: (Session) -> Unit,
 @Composable
 fun ServerStatus(session: Session) {
     val state by session.state.collectAsStateWithLifecycle()
+    val saved by session.saved.collectAsStateWithLifecycle()
     val urgent = state.notifications.mostUrgent
     val isWrong = state.trouble != null || state.connection == Connection.LOST || state.connection == Connection.LOCKED
+    // It connects only while it's open, and its alarms are nobody's to answer.
+    if (saved.isDemo && !isWrong) return Text(saved.addresses.first().substringAfter("://"))
     Text(
         when {
             state.trouble == Trouble.AnotherBoat -> "Another boat answered"
@@ -59,7 +62,7 @@ fun ServerStatus(session: Session) {
             state.connection == Connection.LOCKED -> if (state.wasSignedOut) "Sign in again" else "Sign in"
             state.connection == Connection.LOST -> "Can’t be reached"
             state.connection == Connection.CONNECTING -> "Connecting…"
-            else -> urgent?.title ?: "Connected"
+            else -> urgent?.let(state::titleOf) ?: "Connected"
         },
         color = if (isWrong) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
     )

@@ -11,7 +11,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `/` | Home | Behind. Opens apps and finds any installed one by name, and can't add, remove or move them |
 | `apps/:id` | An open web app | Behind. Apps open full screen and signed in, with an alarm on any boat in a bar above them. One can't pick a file, download, or fill the screen with a video |
 | `data` | Data | Behind. One level at a time, with no search and no other vessels |
-| `data/*` | A level, value or other vessel | Behind. Shows levels and values, and can't change anything |
+| `data/*` | A level, value or other vessel | Behind. Shows levels and values, without a value's limits, and can't change anything |
 | `preferences` | Preferences | Behind |
 | `notifications` | Notifications | Behind. Lists what is active, and can't silence, acknowledge or filter it |
 | `sign-in` | Signing in | Different on purpose. A device can ask for access too. Single sign-on needs a browser the server can send back from, so the app says to ask for access instead |
@@ -43,6 +43,8 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `settings/connections/:id` | One connection | Behind |
 | `settings/connections/:id/devices/:device` | A device on a connection | Behind |
 | `settings/history` | History | Behind |
+| `settings/units` | Units | Behind. Values follow the units and decimals the boat has, and only the web can change them |
+| `settings/units/:id` | One set of units | Behind |
 
 ## Add-ons
 
@@ -75,6 +77,7 @@ Built last, after the web's own redesign.
 | Signing out clears what the boat's web apps saved | Different on purpose. A browser keeps it. A sign-in that the server refuses clears only what was fetched with it |
 | Several boats, each with its own sign-in | Different on purpose. A browser has one boat at each address |
 | Reaching a boat over Wi-Fi without internet | Different on purpose. Android sends a browser over mobile data there. The app stays on the Wi-Fi, unless a VPN is on |
+| A demo boat to look at, saved on a new install | Different on purpose. A browser is already at a boat |
 | Finding boats on the network | Different on purpose. A browser can't look for them |
-| Alarms while the app is closed | Different on purpose. A web page can't stay connected with the screen locked. The app can, when someone turns it on, and a warning that nobody answers doesn't get louder yet. One stopped on the phone stays stopped there until it gets worse |
+| Alarms while the app is closed | Different on purpose. A web page can't stay connected with the screen locked. The app can, when someone turns it on. One that nobody answers gets louder. One stopped on the phone stays stopped there until its priority rises |
 | Nothing bright at Night | Behind. The system draws the clock and battery in white, and an app can only hide them |

@@ -1,10 +1,14 @@
 // The App Store Connect calls around an upload. testflight.sh gets the profile, and nightly.yml finishes.
 //   node scripts/release/testflight.mjs profile "Signal K App Store" <folder>
 //   node scripts/release/testflight.mjs finish <build number>
+// And one for the build that testers already have, for when only the text changes. tester-notes.yml runs it.
+//   node scripts/release/testflight.mjs text docs/native/testers/ios.txt
 import { createPrivateKey, sign } from 'node:crypto'
-import { writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
+import { withText } from './nightly.mjs'
 
 const APP = 'io.openwaters.signalk'
 
@@ -43,10 +47,54 @@ export async function profile(api, name) {
   return { id: match.attributes.uuid, content: Buffer.from(match.attributes.profileContent, 'base64') }
 }
 
-/** Waits until Apple has processed a build, which is when it reaches testers, then says what changed in it. */
-export async function finish(api, number, notes, { wait = () => sleep(30_000), tries = 120 } = {}) {
+async function findApp(api) {
   const app = (await api(`/apps?filter[bundleId]=${APP}`)).find((each) => each.attributes.bundleId === APP)
   if (!app) throw new Error(`App Store Connect has no app ${APP}.`)
+  return app
+}
+
+/** Sets What to Test. `notesFor` gets what is there now. */
+async function setNotes(api, build, notesFor) {
+  const languages = await api(`/builds/${build.id}/betaBuildLocalizations`)
+  if (!languages.length)
+    await api('/betaBuildLocalizations', 'POST', {
+      type: 'betaBuildLocalizations',
+      attributes: { locale: 'en-US', whatsNew: notesFor('') },
+      relationships: { build: { data: { type: 'builds', id: build.id } } }
+    })
+  for (const each of languages)
+    await api(`/betaBuildLocalizations/${each.id}`, 'PATCH', {
+      type: 'betaBuildLocalizations',
+      id: each.id,
+      attributes: { whatsNew: notesFor(each.attributes?.whatsNew ?? '') }
+    })
+}
+
+/** Puts a new text on the newest build, above what it says has changed. Gives the build's number. */
+export async function replaceText(api, text) {
+  const app = await findApp(api)
+  const query = `filter[app]=${app.id}&filter[processingState]=VALID&filter[expired]=false&sort=-uploadedDate&limit=1`
+  const [build] = await api(`/builds?${query}`)
+  if (!build) throw new Error('TestFlight has no build.')
+  await setNotes(api, build, (now) => withText(text, now, 4000))
+  return build.attributes.version
+}
+
+/** The notes with the text that is on main now, which may have changed while the build was made. */
+function newestText(notes) {
+  try {
+    execFileSync('git', ['fetch', '--quiet', '--depth=1', 'origin', 'main'], { timeout: 60_000 })
+    const text = execFileSync('git', ['show', 'FETCH_HEAD:docs/native/testers/ios.txt'], { encoding: 'utf8' })
+    return withText(text, notes, 4000)
+  } catch (error) {
+    console.log(`::warning::Used the text the build started with: ${error.message.split('\n')[0]}`)
+    return notes
+  }
+}
+
+/** Waits until Apple has processed a build, which is when it reaches testers, then says what changed in it. */
+export async function finish(api, number, notesFor, { wait = () => sleep(30_000), tries = 120 } = {}) {
+  const app = await findApp(api)
   for (let i = 0; i < tries; i++) {
     // The build is already up, so only a refusal ends the wait. No status means the request never got there.
     const [build] = await api(`/builds?filter[app]=${app.id}&filter[version]=${number}`).catch((error) => {
@@ -54,22 +102,7 @@ export async function finish(api, number, notes, { wait = () => sleep(30_000), t
       return []
     })
     const state = build?.attributes.processingState
-    if (state === 'VALID') {
-      const languages = await api(`/builds/${build.id}/betaBuildLocalizations`)
-      if (!languages.length)
-        await api('/betaBuildLocalizations', 'POST', {
-          type: 'betaBuildLocalizations',
-          attributes: { locale: 'en-US', whatsNew: notes },
-          relationships: { build: { data: { type: 'builds', id: build.id } } }
-        })
-      for (const each of languages)
-        await api(`/betaBuildLocalizations/${each.id}`, 'PATCH', {
-          type: 'betaBuildLocalizations',
-          id: each.id,
-          attributes: { whatsNew: notes }
-        })
-      return
-    }
+    if (state === 'VALID') return setNotes(api, build, notesFor)
     if (state && state !== 'PROCESSING') throw new Error(`Apple says build ${number} is ${state}.`)
     await wait()
   }
@@ -79,12 +112,15 @@ export async function finish(api, number, notes, { wait = () => sleep(30_000), t
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { env } = process
   const api = connect({ keyId: env.ASC_KEY_ID, issuer: env.ASC_ISSUER_ID, key: env.ASC_KEY })
-  const [command, first, folder] = process.argv.slice(2)
+  const [command, first, second] = process.argv.slice(2)
   if (command === 'profile') {
     const { id, content } = await profile(api, first)
-    writeFileSync(`${folder}/${id}.mobileprovision`, content)
+    writeFileSync(`${second}/${id}.mobileprovision`, content)
   } else if (command === 'finish') {
-    await finish(api, first, env.NOTES)
+    await finish(api, first, () => newestText(env.NOTES))
     console.log(`Build ${first} is on TestFlight.`)
+  } else if (command === 'text') {
+    const number = await replaceText(api, readFileSync(first, 'utf8'))
+    console.log(`Build ${number} has the new text.`)
   } else throw new Error(`Unknown command ${command}`)
 }

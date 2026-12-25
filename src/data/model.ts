@@ -332,9 +332,18 @@ export function levelName(path: string) {
   return pathName(path.slice(path.lastIndexOf('.') + 1))
 }
 
-/** A value's name within its level: environment.wind.speedApparent is "Speed apparent". */
-export const leafName = (item: Pick<Item, 'path' | 'meta'>) =>
-  item.meta?.displayName || pathName(item.path.slice(item.path.lastIndexOf('.') + 1))
+/**
+ * A value's name within its level, which says the rest: electrical.batteries.house.voltage is "Voltage". A name with a
+ * qualifier reads as speech only with its noun, so environment.wind.speedApparent is "Apparent wind speed" here too.
+ * Deeper down that would repeat the whole way there, and it is "True bearing".
+ */
+export function leafName(item: Pick<Item, 'path' | 'meta'>) {
+  const parts = item.path.split('.')
+  const leaf = parts.at(-1)!
+  if (item.meta?.displayName || !wordsOf(leaf).some((word) => QUALIFIERS.has(word)))
+    return item.meta?.displayName || pathName(leaf)
+  return itemName({ path: parts.length > 3 ? `${parts[0]}.${leaf}` : item.path })
+}
 
 /* Values */
 

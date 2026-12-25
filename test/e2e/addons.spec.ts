@@ -103,6 +103,7 @@ test('updates an add-on from Notifications', async ({ page }) => {
   expect(to).not.toBe(from)
   await page.getByRole('button', { name: `Update ${name}` }).click()
   await expect(page.getByRole('link', { name: new RegExp(`^${name}.*Needs restart`) })).toBeVisible({ timeout: 90_000 })
+  await expect(page.getByRole('link', { name: new RegExp(`^${name}`) })).toContainText(`${from} to ${to}`)
   await restart(page, name)
   await expect(page.getByRole('link', { name: new RegExp(`^${name}`) })).toBeHidden()
   await page.goto(address)

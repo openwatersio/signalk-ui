@@ -1,10 +1,17 @@
 import { useMemo, useSyncExternalStore } from 'react'
-import { useQueries, type QueryClient } from '@tanstack/react-query'
+import { useQueries, type QueryClient, type QueryKey } from '@tanstack/react-query'
 import { CONDITION_PATHS, readConditions, type Conditions } from '@/app/look'
 import { cameBackWithoutLive, cameLive, needsRestartFor, wentAway, willRestart } from '@/app/waiting'
 import { applyDelta, flatten, updateMeta, type Delta, type Item, type Meta } from '@/data/model'
 import { forgetSilent, LISTED_PATHS, SELF, updateVessels, type Vessel } from '@/data/vessels'
-import { applyNotifications, inOrder, needsName, subjectOf, type BoatNotification } from '@/notifications/model'
+import {
+  applyNotifications,
+  inOrder,
+  limitSentence,
+  needsMeta,
+  subjectOf,
+  type BoatNotification
+} from '@/notifications/model'
 import { request, ServerError } from './http'
 import { queries } from './queries'
 import type {
@@ -259,6 +266,8 @@ class Connection {
   notifications: readonly BoatNotification[] = []
   /** Whether everything the boat already had when this page first connected is among them. */
   hasNotifications = false
+  /** The same for the connection that is open now, which starts the list over. */
+  isUpToDate = false
 
   /** Open it after signing in: the server decides what a connection may see when it opens. */
   start(client: QueryClient) {
@@ -304,6 +313,7 @@ class Connection {
       void this.askForConditions(socket)
       // The server sends every one it has when asked, so any it dropped while away go too.
       this.opens++
+      this.isUpToDate = false
       this.setNotified(new Map())
       this.subscribeToNotifications()
       // The server answers in order, so its answer to this comes after the last one it had. It changes nothing there.
@@ -384,6 +394,7 @@ class Connection {
     }
     if (message.requestId === ALL_NOTIFIED) {
       this.hasNotifications = true
+      this.isUpToDate = true
       this.notify()
       return
     }
@@ -440,16 +451,25 @@ class Connection {
         this.conditions = conditions
         this.notify()
       }
-      // A notification may be showing a name that someone just changed.
+      // A notification may be showing a name or a limit that someone just changed.
       for (const { path } of delta.updates?.flatMap(({ meta }) => meta ?? []) ?? [])
-        if (this.client?.getQueryState(queries.valueName(path).queryKey))
-          void this.client.invalidateQueries({ queryKey: queries.valueName(path).queryKey })
+        this.refreshMeta(queries.valueMeta(path).queryKey)
       // Only your own boat's. Others' arrive too while their data is being read.
       this.setNotified(applyNotifications(this.notified, delta))
     } else if (this.followed.has(LIST) && updateVessels(this.listed, delta)) this.vessels.redrawSoon(LIST_REDRAW_MS)
     const feed = this.feeds.get(context)
     feed?.keepMeta(delta)
     if (this.followed.has(context)) feed?.apply(delta)
+  }
+
+  private refreshMeta(queryKey: QueryKey) {
+    const state = this.client?.getQueryState(queryKey)
+    if (!state) return
+    const refresh = () => this.client!.invalidateQueries({ queryKey })
+    // A first answer still on its way may be from before the change, and asking again would only wait for it.
+    if (state.data === undefined && state.fetchStatus === 'fetching')
+      void this.client!.cancelQueries({ queryKey }).then(refresh)
+    else void refresh()
   }
 
   /** The server sends its recent log, then each new line. It only does so while a page is showing it. */
@@ -611,19 +631,24 @@ export const useConnectionOpens = () => useSyncExternalStore(connection.subscrib
 /** False until the notifications the boat already had have come. */
 export const useHasBoatNotifications = () =>
   useSyncExternalStore(connection.subscribe, () => connection.hasNotifications)
-/** What on the boat needs someone. One whose message doesn't name its value has the name someone gave the value. */
+/** Whether the list has everything the boat has now. False again after the connection was lost, until it comes. */
+export const useIsBoatUpToDate = () => useSyncExternalStore(connection.subscribe, () => connection.isUpToDate)
+/** What on the boat needs someone, each with what its headline takes from the metadata of the value it's about. */
 export function useBoatNotifications() {
   const notifications = useSyncExternalStore(connection.subscribe, () => connection.notifications)
-  const subjects = useMemo(() => [...new Set(notifications.filter(needsName).map(subjectOf))], [notifications])
-  const names = useQueries({ queries: subjects.map(queries.valueName), combine: dataOf })
+  const subjects = useMemo(() => [...new Set(notifications.filter(needsMeta).map(subjectOf))], [notifications])
+  const metas = useQueries({ queries: subjects.map(queries.valueMeta), combine: dataOf })
   // The same list until something in it changes.
   return useMemo(() => {
-    if (!names.some(Boolean)) return notifications
-    const nameOf = new Map(subjects.map((subject, index) => [subject, names[index]]))
+    if (!metas.some(Boolean)) return notifications
+    const metaOf = new Map(subjects.map((subject, index) => [subject, metas[index]]))
     return notifications.map((n) => {
-      const name = needsName(n) && nameOf.get(subjectOf(n))
-      return name ? { ...n, name } : n
+      const meta = needsMeta(n) && metaOf.get(subjectOf(n))
+      if (!meta) return n
+      // Signal K stores whatever it is given.
+      const name = typeof meta.displayName === 'string' ? meta.displayName.trim() : ''
+      return { ...n, name: name || undefined, sentence: limitSentence(n, meta) }
     })
-  }, [notifications, subjects, names])
+  }, [notifications, subjects, metas])
 }
 const dataOf = <T>(results: { data: T }[]) => results.map(({ data }) => data)

@@ -30,10 +30,7 @@ export function PluginSettings({ plugin }: { plugin: Plugin }) {
           onSave={(configuration) =>
             save.mutate(
               { ...plugin.data, configuration, ...(isFirstTime && { enabled: true }) },
-              {
-                onSuccess: () => toast.success(isFirstTime ? 'Saved and turned on' : 'Saved'),
-                onError: (error) => toast.error('Couldn’t save', { description: error.message })
-              }
+              { onError: (error) => toast.error('Couldn’t save', { description: error.message }) }
             )
           }
         />
