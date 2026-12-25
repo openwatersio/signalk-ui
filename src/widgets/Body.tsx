@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { cn } from 'cn'
 import { withinTurn } from '@/data/angles'
 import type { Size } from '@/home/model'
@@ -57,7 +57,7 @@ export function PartView({ part, drawing }: { part: unknown; drawing: Drawing })
  * inside it does. A battery that reports no temperature so has no gap where the temperature would be.
  */
 function isLeftOut(part: Part, drawing: Drawing): boolean {
-  if (part.is === 'stack') {
+  if (part.is === 'stack' || part.is === 'readings') {
     // Words written into the body, such as "Oil" before a pressure, go when what they are about goes.
     const drawn = (Array.isArray(part.children) ? part.children : []).filter((child) => slotsIn(child).length > 0)
     return drawn.length > 0 && drawn.every((child) => !isPart(child) || isLeftOut(child, drawing))
@@ -171,63 +171,98 @@ function value(part: Part, drawing: Drawing) {
   )
 }
 
-/** About how many pixels a word or a unit takes, set small, with the gap beside it. */
-const smallWidth = (text: string, gap: number) => (text ? Math.ceil(text.length * 6.6) + gap : 0)
+/** About how wide a word or a unit is, set small, with the gap beside it. In rem, as the text is. */
+const smallWidth = (text: string, gap: number) => (text ? text.length * DIGIT * 0.75 + gap : 0)
 
 /** Between two columns of readings, so a word is plainly nearer its own number than the one before it. */
-const COLUMN_GAP = 24
-const ROW_GAP = 8
+const COLUMN_GAP = 1.25
+const ROW_GAP = 0.5
+/** The smallest a reading's number is drawn beside its word, in rem. With less room than that the word goes under it. */
+const SMALLEST = 0.875
+/** Numbers up to this wide are sized alike, so one that gains a digit or a sign doesn't change the size of them all. */
+const USUAL = widthOf('-88.8')
 
-/**
- * Several values that matter alike, in one or more columns, each after its word when it has one. Their numbers have
- * equal room and so one size, whatever words and units are beside them.
- */
-function readings(part: Part, drawing: Drawing) {
+/** Several values that matter alike, in one or two columns, each with its word when it has one, in numbers of one size. */
+function Readings({ part, drawing }: { part: Part; drawing: Drawing }) {
+  const box = useRef<HTMLSpanElement>(null)
   const shown = (Array.isArray(part.children) ? part.children : []).flatMap((child) => {
     const slot = isPart(child) && !isLeftOut(child, drawing) && slotOf(child, drawing)
     return slot ? [{ child, slot, word: child.label === undefined ? '' : textOf(child.label, drawing) }] : []
   })
-  const count = typeof part.columns === 'number' && part.columns > 1 ? Math.floor(part.columns) : 1
+  const count = part.columns === 2 ? 2 : 1
   // What each column gives its longest word, and all of them their longest unit. The rest is the numbers', in equal parts.
   const words = Array.from({ length: count }, (_, column) =>
-    Math.max(0, ...shown.filter((_, index) => index % count === column).map(({ word }) => smallWidth(word, 8)))
+    Math.max(0, ...shown.filter((_, index) => index % count === column).map(({ word }) => smallWidth(word, 0.5)))
   )
   const taken = words.reduce((a, b) => a + b, 0) + COLUMN_GAP * (count - 1)
-  const unit = Math.max(0, ...shown.map(({ slot }) => smallWidth(slot.unit ?? '', 4)))
-  const widest = Math.max(widthOf('88.8'), ...shown.map(({ slot }) => roomOf(slot)))
+  const unit = Math.max(0, ...shown.map(({ slot }) => smallWidth(slot.unit ?? '', 0.25)))
+  const widest = Math.max(USUAL, ...shown.map(({ slot }) => roomOf(slot)))
+  const hasWords = words.some(Boolean)
+  // The narrowest it can be with words beside the numbers.
+  const needed = taken + count * (unit + SMALLEST * widest)
+  const [isNarrow, setNarrow] = useState(false)
+  useLayoutEffect(() => {
+    const outer = box.current
+    if (!outer || !hasWords) return
+    const measure = () => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+      if (outer.clientWidth) setNarrow(outer.clientWidth < needed * rem)
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const watching = new ResizeObserver(measure)
+    watching.observe(outer)
+    return () => watching.disconnect()
+  }, [hasWords, needed])
+  const isUnder = hasWords && isNarrow
   // The gaps between rows are on top of its share of the room, as they are between the parts of a stack.
   const gaps = ROW_GAP * (Math.ceil(shown.length / count) - 1)
   return (
     <span
+      ref={box}
       style={{
-        flex: `${typeof part.grow === 'number' ? part.grow : 1} 1 ${gaps}px`,
-        columnGap: COLUMN_GAP,
-        rowGap: ROW_GAP,
-        gridTemplateColumns: words.map((word) => `calc(${word}px + (100% - ${taken}px) / ${count})`).join(' '),
+        flex: `${typeof part.grow === 'number' ? part.grow : 1} 1 ${gaps}rem`,
+        columnGap: `${isUnder ? ROW_GAP : COLUMN_GAP}rem`,
+        rowGap: `${isUnder ? ROW_GAP / 2 : ROW_GAP}rem`,
+        gridTemplateColumns: isUnder
+          ? `repeat(${count}, minmax(0, 1fr))`
+          : words.map((word) => `calc(${word}rem + (100% - ${taken}rem) / ${count})`).join(' '),
         gridAutoRows: 'minmax(0, 1fr)'
       }}
       className={cn(MEASURED, 'grid')}
     >
-      {shown.map(({ child, slot, word }, index) => (
-        <span key={index} style={{ containerType: 'size' }} className={cn(MEASURED, 'flex items-center')}>
-          <span
-            className={cn(
-              'flex min-w-0 flex-1 items-baseline',
-              word
-                ? 'justify-between gap-2'
-                : JUSTIFY[child.align === 'start' || child.align === 'end' ? child.align : 'center']
+      {shown.map(({ child, slot, word }, index) => {
+        const align = child.align === 'start' || child.align === 'end' ? child.align : 'center'
+        return (
+          <span key={index} style={{ containerType: 'size' }} className={cn(MEASURED, 'flex items-center')}>
+            {isUnder ? (
+              <span className={cn('flex min-w-0 flex-1 flex-col', ITEMS[align])}>
+                <Figure
+                  slot={slot}
+                  style={{ fontSize: `min(100cqw / ${widest.toFixed(2)}, 100cqh - 0.875rem, 1.5rem)` }}
+                />
+                <span className="max-w-full truncate text-xs leading-[0.875rem] text-muted-foreground">
+                  {word && <span>{word}</span>}
+                  {word && slot.unit && ' '}
+                  {slot.unit}
+                </span>
+              </span>
+            ) : (
+              <span
+                className={cn('flex min-w-0 flex-1 items-baseline', word ? 'justify-between gap-2' : JUSTIFY[align])}
+              >
+                {word && <span className="min-w-0 truncate text-xs leading-tight text-muted-foreground">{word}</span>}
+                <Inline
+                  slot={slot}
+                  style={{
+                    fontSize: `min((100cqw - ${words[index % count]! + unit}rem) / ${widest.toFixed(2)}, 72cqh)`
+                  }}
+                />
+              </span>
             )}
-          >
-            {word && <span className="min-w-0 truncate text-xs leading-tight text-muted-foreground">{word}</span>}
-            <Inline
-              slot={slot}
-              style={{
-                fontSize: `min((100cqw - ${words[index % count]! + unit}px) / ${widest.toFixed(2)}, 72cqh)`
-              }}
-            />
           </span>
-        </span>
-      ))}
+        )
+      })}
     </span>
   )
 }
@@ -435,7 +470,7 @@ function state(part: Part, drawing: Drawing) {
 const PARTS: Record<string, (part: Part, drawing: Drawing) => ReactNode> = {
   stack,
   value,
-  readings,
+  readings: (part, drawing) => <Readings part={part} drawing={drawing} />,
   label,
   icon,
   bar,
