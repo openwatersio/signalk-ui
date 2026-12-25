@@ -130,7 +130,7 @@ test('an admin sets what everyone starts from, and someone who can’t save keep
   await arrange(page, 'Instrument Panel', 'Remove from Home')
   await page.getByRole('button', { name: 'Done' }).click()
   await page.getByRole('menuitem', { name: 'Save for everyone' }).click()
-  await expect(page.getByText('Everyone starts from this layout now')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Done' })).toHaveCount(0)
   // The admin follows the boat's layout too, with nothing of their own over it.
   await page.getByRole('button', { name: 'More' }).click()
   await expect(page.getByRole('menuitem', { name: 'Undo my changes' })).toHaveCount(0)

@@ -80,12 +80,9 @@ function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: Ret
   // Signal K keeps how alerts sound for each level, not for each limit.
   const sharesLevel = zones.filter((z) => z.level === zone.level).length > 1
 
-  const saveForm = (next: MetaForm, done: string) =>
+  const saveForm = (next: MetaForm) =>
     save.mutate(changesBetween(saved, next, conversion, preference), {
-      onSuccess: () => {
-        toast.success(done)
-        onClose(true)
-      },
+      onSuccess: () => onClose(true),
       onError: (error) => toast.error('Couldn’t save', { description: error.message })
     })
 
@@ -181,7 +178,7 @@ function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: Ret
           variant="destructive"
           className="mt-6"
           disabled={save.isPending}
-          onClick={() => saveForm({ ...saved, zones: initial.zones.filter((_, i) => i !== limit) }, 'Removed')}
+          onClick={() => saveForm({ ...saved, zones: initial.zones.filter((_, i) => i !== limit) })}
         >
           Remove alarm limit
         </Button>
@@ -194,7 +191,7 @@ function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: Ret
           disabled={!!problem}
           onCancel={isNew ? undefined : () => (setZone(existing!), setChosen({}))}
           onSave={() => {
-            if (hasRange) return saveForm(form, isNew ? 'Added' : 'Saved')
+            if (hasRange) return saveForm(form)
             setWasRefused(true)
             lowest.current?.focus()
           }}

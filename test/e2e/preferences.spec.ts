@@ -34,7 +34,7 @@ test('chooses your own units, and makes them the default', async ({ page }) => {
   // An admin can make theirs the default, and going back to the default keeps it.
   await page.goto('#/preferences')
   await page.getByRole('button', { name: 'Make default' }).click()
-  await expect(page.getByText('Nautical Imperial (US) is the default')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Make default' })).toHaveCount(0)
   await choose(/^Default/)
   await expect(preset).toContainText('Default')
   await expect
@@ -74,7 +74,6 @@ test('edits a built-in preset as a new one, and changes the copy in place', asyn
   await expect(naming).toContainText('Another preset has this name')
   await naming.getByLabel('Name').fill('Feet below')
   await naming.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Saved Feet below')).toBeVisible()
   await expect(page).toHaveURL(/#\/settings\/units\/feet-below$/)
   await expect(page.getByLabel('Name')).toHaveValue('Feet below')
 
@@ -118,7 +117,6 @@ test('imports a preset, and replaces it with a file of the same name', async ({ 
   await page.goto('#/settings/units')
   await expect(page.getByRole('button', { name: 'Choose file' })).toBeEnabled()
   await page.getByLabel('Preset file').setInputFiles(file('nautical-metric.json', builtIn))
-  await expect(page.getByText('Imported Nautical (Metric) 2')).toBeVisible()
   await expect(page.getByRole('link', { name: /^Nautical \(Metric\) 2/ })).toBeVisible()
 
   // The same file name again replaces it, once asked.

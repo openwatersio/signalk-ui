@@ -104,7 +104,6 @@ function SecuritySettings() {
                   () => {
                     if ((form.allowedCorsOrigins ?? '') !== (current.allowedCorsOrigins ?? ''))
                       needsRestartFor('Security')
-                    toast.success('Saved')
                   },
                   (problem: Error) => toast.error('Couldn’t save', { description: problem.message })
                 )

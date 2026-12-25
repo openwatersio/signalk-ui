@@ -401,7 +401,6 @@ function DeviceName({ source, initial, fallback }: { source: string; initial: st
             rename.mutate(
               { ref: source, name },
               {
-                onSuccess: () => toast.success('Saved'),
                 onError: (error) => toast.error('Couldn’t save', { description: error.message })
               }
             )

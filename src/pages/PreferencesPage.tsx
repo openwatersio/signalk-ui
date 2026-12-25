@@ -79,12 +79,7 @@ export function PreferencesPage() {
                 <Button
                   variant="secondary"
                   disabled={isSaving}
-                  onClick={() =>
-                    setBoat.mutate(own, {
-                      onSuccess: () => toast.success(`${nameOf(own)} is the default`),
-                      onError: failed
-                    })
-                  }
+                  onClick={() => setBoat.mutate(own, { onError: failed })}
                 >
                   Make default
                 </Button>
