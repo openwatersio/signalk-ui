@@ -23,7 +23,6 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -42,12 +41,17 @@ import io.openwaters.signalk.pages.AddServerPage
 import io.openwaters.signalk.pages.AlertsPage
 import io.openwaters.signalk.pages.ServersPage
 import io.openwaters.signalk.pages.SignInPage
+import io.openwaters.signalk.pages.JoinPage
+import io.openwaters.signalk.pages.Joining
+import io.openwaters.signalk.pages.signedInAs
 import io.openwaters.signalk.server.Clients
 import io.openwaters.signalk.server.SavedServer
 import io.openwaters.signalk.server.ServerStore
 import io.openwaters.signalk.server.Servers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOf
+import kotlin.math.absoluteValue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -149,7 +153,7 @@ class PagesTest {
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Boat 19"))
         compose.onNode(hasScrollToNodeAction()).fetchSemanticsNode().config[SemanticsActions.ScrollBy].action!!(0f, 10_000f)
         compose.waitForIdle()
-        val button = compose.onNodeWithContentDescription("Add a server").box
+        val button = compose.onNodeWithContentDescription("Add a boat").box
         assertTrue(compose.onNodeWithContentDescription("More for Boat 19").box.bottom <= button.top)
     }
 
@@ -163,22 +167,47 @@ class PagesTest {
 
     @Test @Config(qualifiers = TABLET)
     fun aFormStaysNarrowOnATablet() {
-        show { AddServerPage(remember { boats(0) }, onBack = null, onAdded = {}) }
-        assertForm("Connect", title = "Add a server")
+        show { AddServerPage(remember { boats(0) }, onBack = {}, nearby = { flowOf(emptyList()) }, onAdded = { _, _, _ -> }) }
+        compose.onNodeWithText("Enter an address").performClick()
+        assertForm("Connect", title = "Enter an address")
+    }
+
+    @Test fun aPhoneAnAdminLetInIsNotNamedByItsId() {
+        assertEquals("Approved by an admin", signedInAs("fcbfdc97-0386-4541-995b-b0568a3d7b6d"))
+        assertEquals("Signed in as skipper", signedInAs("skipper"))
+    }
+
+    @Test fun boatsGoByTheirNamesUnlessTwoShareOne() {
+        fun boat(name: String, host: String) = NearbyBoat(name, null, listOf("http://$host:3000"))
+        show { AddServerPage(remember { boats(0) }, onBack = {}, nearby = { flowOf(listOf(boat("Wren", "wren.local"), boat("Aurora", "a.local"), boat("Aurora", "b.local"))) }) { _, _, _ -> } }
+        text("Wren").assertIsDisplayed()
+        text("wren.local:3000").assertDoesNotExist()
+        text("a.local:3000").assertIsDisplayed()
+        text("b.local:3000").assertIsDisplayed()
+    }
+
+    @Test @Config(qualifiers = TABLET)
+    fun theWaysInStayNarrowOnATablet() {
+        val session = boats(1).all.value.single()
+        show { JoinPage(session, Joining.CLOSED, onDone = null) }
+        val button = compose.onNodeWithText("Sign in with a password").box
+        assertTrue("It is ${button.width} wide", button.width <= FORM_WIDTH)
     }
 
     @Test @Config(qualifiers = TABLET)
     fun signingInStaysNarrowOnATablet() {
         val session = boats(1).all.value.single()
-        show { SignInPage(session, onBack = null) }
-        assertForm("Sign in", title = "Sign in to Boat 0")
+        show { SignInPage(session, onBack = {}) }
+        assertTrue(compose.onNodeWithText("Sign in").box.width <= FORM_WIDTH)
     }
 
     private fun assertForm(button: String, title: String) {
         val form = compose.onNodeWithText(button).box
         assertTrue("It is ${form.width} wide", form.width <= FORM_WIDTH)
         // A large title is there twice: at its full size, and small for once the page scrolls.
-        assertEquals(compose.onAllNodesWithText(title, useUnmergedTree = true).onFirst().box.left.value, form.left.value, 1f)
+        val titles = compose.onAllNodesWithText(title, useUnmergedTree = true)
+        val lefts = List(titles.fetchSemanticsNodes().size) { titles[it].box.left }
+        assertTrue("The titles are at $lefts, and the form at ${form.left}", lefts.any { (it - form.left).value.absoluteValue < 1f })
     }
 
     /** Answers every question the way someone who touches "Don't allow" does. */

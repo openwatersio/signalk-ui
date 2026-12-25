@@ -19,7 +19,7 @@ struct WebAppView: View {
                 ContentUnavailableView {
                     Label("Couldn’t open \(app.name)", systemImage: "exclamationmark.triangle")
                 } description: { Text(failure) } actions: {
-                    Button("Try again", action: reload).buttonStyle(.borderedProminent)
+                    Button("Try again", action: reload).mainButton()
                 }
             } else {
                 WebPageView(page: page).ignoresSafeArea(edges: [.horizontal, .bottom]).reddenedAtNight(isNight)

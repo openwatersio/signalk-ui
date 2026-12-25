@@ -13,8 +13,8 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `data` | Data | Behind. One level at a time, with no search and no other vessels |
 | `data/*` | A level, value or other vessel | Behind. Shows levels and values, without a value's limits, and can't change anything. Sources go by their raw names |
 | `preferences` | Preferences | Behind |
-| `notifications` | Notifications | Behind. Lists what is active, and can't silence, acknowledge or filter it |
-| `sign-in` | Signing in | Different on purpose. A sheet over the boat's page, and a device can ask for access too. Single sign-on ends in a browser the app can't read, so the app says to ask for access instead |
+| `notifications` | Notifications | Behind. Lists what is active and this device's own request for access, and can't silence, acknowledge or filter it |
+| `sign-in` | Signing in | Different on purpose. One page offers Request access, a password, or only looking where the boat allows it. Single sign-on ends in a browser the app can't read, so the app says it can't use it |
 
 ## Settings
 
@@ -74,6 +74,7 @@ Built last, after the web's own redesign.
 | A connection that comes back by itself, and says when it is gone | Done |
 | Several boats, each with its own sign-in | Different on purpose. A browser has one boat at each address |
 | A sign-in goes only to the addresses where someone signed in, and only once the boat there has been checked | Different on purpose. A browser sends it to whatever answers at the address |
+| A demo boat to look at, saved on a new install | Different on purpose. A browser is already at a boat |
 | Finding boats on the network | Different on purpose. A browser can't look for them |
 | Trying harder when nobody answers | Behind. It gets louder while the app is open. At its loudest it sounds once, and is meant to repeat |
 | Alarms while the app is closed | Behind. They arrive for about half a minute after the app leaves the screen. More needs Local Push, which Apple has to allow |

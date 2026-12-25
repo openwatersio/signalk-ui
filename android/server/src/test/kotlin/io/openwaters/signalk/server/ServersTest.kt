@@ -73,6 +73,57 @@ class ServersTest {
         assertFalse("good" in store.kept.single().json.toString() + store.kept.single())
     }
 
+    @Test fun aNewInstallHasTheDemoUntilItIsRemoved() {
+        val new = object : ServerStore {
+            var kept: List<SavedServer>? = null
+            override fun load() = kept
+            override fun save(servers: List<SavedServer>) { kept = servers }
+            override var openId: String? = null
+        }
+        val first = Servers(new, Clients(), scope)
+        assertEquals(listOf("Demo boat"), first.all.value.map { it.saved.value.name })
+        assertNull(first.open.value)
+
+        val second = Servers(new, Clients(), scope)
+        assertNull(second.open.value)
+        second.open(second.all.value.single())
+        assertEquals("Demo boat", second.open.value?.saved?.value?.name)
+        second.remove(second.all.value.single())
+        assertEquals(emptyList<Session>(), Servers(new, Clients(), scope).all.value)
+    }
+
+    @Test fun theDemoIsConnectedOnlyWhileOpen() = runBlocking<Unit> {
+        val example = boat("urn:mrn:imo:mmsi:244999000", isLocked = false)
+        store.save(listOf(SavedServer.demo().copy(addresses = listOf(example.url))))
+        val demo = servers.all.value.single()
+        assertNull(servers.open.value)
+        servers.open(demo)
+        demo.until { it.connection == Connection.OPEN }
+        val own = add(boat(isLocked = false).url)
+        demo.until { it.connection == Connection.CONNECTING }
+        own.until { it.connection == Connection.OPEN }
+        until { example.socket != null }
+        example.socket = null
+        servers.isRunning = false
+        servers.isRunning = true
+        own.until { it.connection == Connection.OPEN }
+        servers.reconnect()
+        delay(1.seconds)
+        assertNull(example.socket)
+        servers.remove(own)
+        assertNull(servers.open.value)
+        servers.open(demo)
+        demo.until { it.connection == Connection.OPEN }
+    }
+
+    @Test fun aBoatWithTheDemosIdIsSomeonesOwn() = runBlocking<Unit> {
+        store.save(listOf(SavedServer.from(SavedServer.demo().json, emptyMap())!!))
+        val own = add(boat("urn:mrn:imo:mmsi:244999000", isLocked = false).url)
+        assertEquals(listOf(true, false), servers.all.value.map { it.saved.value.isDemo })
+        assertEquals(own, servers.open.value)
+        assertEquals(own, add(own.saved.value.addresses.single()))
+    }
+
     /** Two boats often share an address on different networks. One boat's sign-in must not go to the other. */
     @Test fun keepsTheSignInFromAnotherBoat() = runBlocking<Unit> {
         val aurora = boat()
@@ -284,6 +335,44 @@ class ServersTest {
         session.signOut()
         assertEquals(SignOut.CHOSEN, told.await())
         assertEquals(emptyMap<String, SignIn>(), session.saved.value.signIns)
+    }
+
+    @Test fun aRequestOutlivesThePageThatAsked() = runBlocking<Unit> {
+        val boat = boat()
+        val session = add(boat.url)
+        session.until { it.connection == Connection.LOCKED }
+        boat.instead["/signalk/v1/access/requests"] = { Thread.sleep(500); boat.json("""{"href":"/signalk/v1/requests/7"}""", 202) }
+        val page = launch { session.askForAccess("Phone") }
+        session.until { it.isAsking }
+        page.cancel()
+        session.askForAccess("Again")
+        withTimeout(5.seconds) { assertEquals("Phone", session.saved.first { it.request != null }.request?.description) }
+    }
+
+    @Test fun aLateRequestDoesNotReplaceASignIn() = runBlocking<Unit> {
+        val boat = boat()
+        val session = add(boat.url)
+        session.until { it.connection == Connection.LOCKED }
+        boat.instead["/signalk/v1/access/requests"] = { Thread.sleep(1500); boat.json("""{"href":"/signalk/v1/requests/7"}""", 202) }
+        val request = launch { session.askForAccess("Phone") }
+        session.until { it.isAsking }
+        session.signIn(boat.url, "skipper", "right")
+        request.join()
+        assertNull(session.saved.value.request)
+        assertEquals("skipper", session.saved.value.signIns[boat.url]?.user)
+    }
+
+    @Test fun aLateRequestDoesNotOutliveASignOut() = runBlocking<Unit> {
+        val boat = boat()
+        val session = add(boat.url)
+        session.until { it.connection == Connection.LOCKED }
+        boat.instead["/signalk/v1/access/requests"] = { Thread.sleep(1500); boat.json("""{"href":"/signalk/v1/requests/7"}""", 202) }
+        val request = launch { session.askForAccess("Phone") }
+        session.until { it.isAsking }
+        session.signIn(boat.url, "skipper", "right")
+        session.signOut()
+        request.join()
+        assertNull(session.saved.value.request)
     }
 
     @Test fun asksToSignInAgain() = runBlocking<Unit> {

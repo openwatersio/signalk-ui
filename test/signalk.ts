@@ -18,6 +18,8 @@ const TEMPLATE = `${HOME}/template`
 export const BUILD = `${HOME}/build`
 /** The admin's session on this worker's server. */
 export const SIGNED_IN = `${HOME}/signed-in-${WORKER}.json`
+/** What this worker's server has saved of its settings. */
+export const SETTINGS = `${HOME}/${WORKER}/config/settings.json`
 
 /** Fails if any of these ports is taken, since whatever has it could be mistaken for a test server and changed by the tests. */
 export async function claim(ports: number[]) {

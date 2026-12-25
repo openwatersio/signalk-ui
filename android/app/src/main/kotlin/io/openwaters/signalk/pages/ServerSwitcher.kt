@@ -37,7 +37,7 @@ fun ServerSwitcher(servers: Servers, open: Session, onServer: (Session) -> Unit,
             all.forEachIndexed { index, session ->
                 val saved by session.saved.collectAsStateWithLifecycle()
                 Row(
-                    saved.name, index, all.size, { onClose(); onServer(session) }, line = { ServerStatus(session) },
+                    saved.name, index, all.size, { onClose(); onServer(session) }, line = { ServerStatus(session, all) },
                     leading = { RadioButton(session == open, onClick = null) }, isSelected = session == open,
                 )
             }
@@ -46,17 +46,30 @@ fun ServerSwitcher(servers: Servers, open: Session, onServer: (Session) -> Unit,
     }
 }
 
-/** Where a boat stands, in one line. */
+/**
+ * Where a boat stands, in one line.
+ *
+ * @param all the boats it's listed with. Two that go by the same name say their addresses too.
+ */
 @Composable
-fun ServerStatus(session: Session) {
+fun ServerStatus(session: Session, all: List<Session>) = Column {
+    val saved by session.saved.collectAsStateWithLifecycle()
+    val isShared = all.filter { it != session }.map { it.saved.collectAsStateWithLifecycle().value.name }.any { it.equals(saved.name, ignoreCase = true) }
     val state by session.state.collectAsStateWithLifecycle()
     val urgent = state.notifications.mostUrgent
     val isWrong = state.trouble != null || state.connection == Connection.LOST || state.connection == Connection.LOCKED
-    Text(
+    // The demo connects only while it's open, and its alarms are nobody's to answer.
+    val isResting = saved.isDemo && !isWrong
+    if (isShared || isResting) Text(saved.addresses.first().substringAfter("://"))
+    if (!isResting) Text(
         when {
             state.trouble == Trouble.AnotherBoat -> "Another boat answered"
             state.trouble != null -> "The certificate changed".takeIf { (state.trouble as Trouble.Certificate).isChanged } ?: "Can’t be reached"
-            state.connection == Connection.LOCKED -> if (state.wasSignedOut) "Sign in again" else "Sign in"
+            state.connection == Connection.LOCKED -> when {
+                saved.request != null -> "Waiting for approval"
+                state.wasSignedOut -> "Sign in again"
+                else -> "Not signed in"
+            }
             state.connection == Connection.LOST -> "Can’t be reached"
             state.connection == Connection.CONNECTING -> "Connecting…"
             else -> urgent?.let(state::titleOf) ?: "Connected"
