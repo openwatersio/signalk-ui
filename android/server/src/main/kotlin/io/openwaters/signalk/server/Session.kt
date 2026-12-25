@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
@@ -260,7 +261,22 @@ class Session(
     private suspend fun Http.loginStatus() =
         ask("/skServer/loginStatus").also { if (it["status"].string == null) throw IOException(UNREACHABLE) }
 
-    private fun lost(trouble: Trouble?) = _state.update { it.copy(connection = Connection.LOST, trouble = trouble, url = null) }
+    private fun lost(trouble: Trouble?) {
+        _state.update { it.copy(connection = Connection.LOST, trouble = trouble, url = null) }
+        tries.update { it + 1 }
+    }
+
+    /** How many times connecting has ended, whether or not it had worked. */
+    private val tries = MutableStateFlow(0)
+
+    /**
+     * Returns once the boat has been looked for twice from now without being found. Just after the app comes back, the first
+     * try can fail only because Android hasn't given the network back. Cancel it when the boat is found.
+     */
+    suspend fun lookTwice() {
+        val enough = tries.value + 2
+        tries.first { it >= enough }
+    }
 
     private suspend fun listen(url: String, login: JsonElement) = coroutineScope {
         val http = http(url)

@@ -67,22 +67,18 @@ import io.openwaters.signalk.BackButton
 import io.openwaters.signalk.Loading
 import io.openwaters.signalk.Message
 import io.openwaters.signalk.pictureFilter
-import io.openwaters.signalk.server.Connection
 import io.openwaters.signalk.server.Session
 import io.openwaters.signalk.server.sha256
 import java.io.ByteArrayInputStream
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
-import kotlin.time.Duration.Companion.milliseconds
 
 /** A web app from the boat, already signed in. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -141,11 +137,12 @@ private fun WebApp(session: Session, origin: String, path: String, files: WebApp
                 wasOut = true
                 return@collectLatest
             }
-            // Loading again would lose the file that was just chosen, so the boat has a chance to be found again. The first
-            // try can fail because Android hasn't given the network back, and a long one is still looking.
-            if (boat == Boat.AWAY && wasOut) {
-                delay(BACK_MS.milliseconds)
-                session.state.first { it.connection != Connection.CONNECTING }
+            // Loading again would lose the file that was just chosen, so the boat has a chance to be found again.
+            if (boat == Boat.AWAY && wasOut) try {
+                session.lookTwice()
+            } finally {
+                // The page can close meanwhile, and its sign-in doesn't wait for the next one.
+                if (session.state.value.url != origin && !files.isOut) signIn(session, origin)
             }
             wasOut = false
             signIn(session, origin)
@@ -284,9 +281,6 @@ private fun CookieManager.withhold(url: String, then: () -> Unit = {}) =
 
 /** Where a page's boat is. It can't be reached while one of the system's screens is in front of the app. */
 private enum class Boat { HERE, OUT_OF_REACH, AWAY }
-
-/** How long a page at least waits for its boat after one of the system's screens. */
-private const val BACK_MS = 5_000L
 
 /** Whether a web app can be asking for anything. Finding out from the browser itself would load all of it. */
 private var hasOpenedOne = false

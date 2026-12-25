@@ -78,7 +78,8 @@ class WebAppFilesTest {
         val (made, someones) = files()
         for (file in listOf(made, someones)) assertThrows(IOException::class.java) { context.fill(file.place, Broken()) }
         assertFalse(made.exists())
-        assertTrue(someones.exists())
+        // It can be damaged by then, and only its owner may remove it.
+        assertEquals("x".repeat(10), someones.readText())
     }
 
     @Test fun aDownloadReplacesAllOfAFile() {

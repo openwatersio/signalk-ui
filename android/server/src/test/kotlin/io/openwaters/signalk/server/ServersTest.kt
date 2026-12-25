@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import okhttp3.tls.HeldCertificate
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -548,6 +549,22 @@ class ServersTest {
         // It may still be coming, so it stays until the server has had time to send it.
         assertEquals(1, session.state.value.notifications.ordered.size)
         session.until { it.notifications.ordered.isEmpty() }
+    }
+
+    @Test fun looksForABoatTwiceBeforeItIsGone() = runBlocking<Unit> {
+        val boat = boat(isLocked = false)
+        val session = add(boat.url)
+        session.until { it.connection == Connection.OPEN }
+        var hasLooked = false
+        session.stop()
+        val looking = launch { session.lookTwice(); hasLooked = true }
+        yield()
+        boat.instead["/signalk"] = { boat.json("", 503) }
+        session.start()
+        session.until { it.connection == Connection.LOST }
+        assertFalse("Gave up after one try", hasLooked)
+        until { hasLooked }
+        looking.join()
     }
 
     @Test fun climbsByTheBoatsClock() = runBlocking<Unit> {
