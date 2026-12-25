@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.getSystemService
@@ -55,7 +56,7 @@ class AlertService : Service() {
     /** What is up, by tag, so a louder one can sound again. */
     private val shown = mutableMapOf<String, Shown>()
     private val stopped = StoppedAlerts()
-    /** The words each went up with. */
+    /** The words each that is up went up with. */
     private val said = mutableMapOf<String, String>()
     /** The last of each, to tell when another was raised in its place. */
     private val last = mutableMapOf<String, BoatNotification>()
@@ -81,6 +82,8 @@ class AlertService : Service() {
             AlertLevel.entries.find { it.channel == left.notification.channelId }?.let {
                 shown[left.tag] = Shown(it, UrgentLevel.entries[left.notification.extras.getInt(PRIORITY)])
                 since[left.tag] = left.notification.extras.getLong(SINCE)
+                // What it says now is still to be heard.
+                said[left.tag] = ""
             }
         scope.launch {
             // The demo's are nobody's to answer.
@@ -187,11 +190,12 @@ class AlertService : Service() {
         if (stopped.staysStopped(tag, now.priority)) return
         // Android stops the sound of one that is only posted again.
         if (session != null && before == now && said[tag] == "$title\n$text") return
-        said[tag] = "$title\n$text"
+        if (session != null && !makeRoomFor(tag, now.priority)) return
+        val isUp = said.put(tag, "$title\n$text") != null
         val insists = level == AlertLevel.REACHING_OUT
         // New words alone make no sound, and a test is always heard.
-        val isNews = session != null && (insists || before != now) && !now.isSilent
-        val maySound = !now.isSilent && (!isNews || sounding.wants(tag, now.priority, insists))
+        val isNews = session != null && (insists || before != now || !isUp) && !now.isSilent
+        val maySound = !now.isSilent && (!isNews || sounding.wants(tag, now.priority, level, SystemClock.elapsedRealtime()))
         val open = PendingIntent.getActivity(
             this, tag.hashCode(), MainActivity.notificationsOf(this, session?.id.orEmpty()),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -212,9 +216,17 @@ class AlertService : Service() {
         val notification = insistently(builder.build(), insists)
         post(tag, notification)
         if (insists || !maySound || tag in loud) loud[tag] = insistently(builder.setSilent(false).setOnlyAlertOnce(false).build(), insists)
-        if (session == null) sounding.interrupted()
-        // Android can have muted this one too, for coming too soon after another.
-        if (maySound && (isNews || session == null)) giveSoundBack(isAfterSound = true)
+        if (session == null) sounding.interrupted(SystemClock.elapsedRealtime())
+        if (isNews || session == null) giveSoundBack(isAfterSound = maySound)
+    }
+
+    /** Android takes only so many from one app. Says whether there is room, after one less urgent has made way for it. */
+    private fun makeRoomFor(tag: String, priority: UrgentLevel): Boolean {
+        if (tag in said || said.size < MOST_UP) return true
+        val least = said.keys.filter { it != TEST }.minByOrNull { shown.getValue(it).priority } ?: return false
+        if (shown.getValue(least).priority >= priority) return false
+        takeDown(least)
+        return true
     }
 
     private fun post(tag: String, notification: Notification) {
@@ -234,7 +246,7 @@ class AlertService : Service() {
         if (dropped.isEmpty()) return
         for ((tag, notification) in dropped.entries.sortedByDescending { shown[it.key]?.priority }) manager.notify(tag, ID, notification)
         // Any of them can have ended the sound of one that should go on.
-        sounding.interrupted()
+        sounding.interrupted(SystemClock.elapsedRealtime())
         giveSoundBack(isAfterSound = true)
     }
 
@@ -256,8 +268,8 @@ class AlertService : Service() {
         if (!sounding.isOwed || !isAfterSound && soundingAgain?.isActive == true) return
         soundingAgain?.cancel()
         soundingAgain = scope.launch {
-            delay(SOUND_GAP)
-            val tag = sounding.giveBack() ?: return@launch
+            delay(Sounding.GAP.milliseconds)
+            val tag = sounding.giveBack(SystemClock.elapsedRealtime()) ?: return@launch
             post(tag, loud[tag] ?: return@launch)
         }
     }
@@ -298,8 +310,8 @@ class AlertService : Service() {
         private val TEST_DELAY = 10.seconds
         private val TEST_LENGTH = 1.minutes
         private val SILENCE_LIMIT = 1.minutes
-        /** Android mutes a sound that comes within a second of the app's last one. */
-        private val SOUND_GAP = 1200.milliseconds
+        /** Android stops at 50, counting the groups it makes and the note that this is listening. */
+        private const val MOST_UP = 40
         /** By then Android has put up what it took, and counts fewer posts a second. */
         private val CHECK_AFTER = 2.seconds
 

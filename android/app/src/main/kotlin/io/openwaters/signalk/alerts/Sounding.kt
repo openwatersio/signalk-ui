@@ -3,27 +3,42 @@ package io.openwaters.signalk.alerts
 import io.openwaters.signalk.core.UrgentLevel
 
 /**
- * Whose turn it is to sound. Android plays one alert at a time, so any other ends the one that should go on until someone
- * answers, which then has to be posted again. Until it has been, others come up silently, or a steady run of them could keep
- * it quiet for good.
+ * Whose turn it is to sound. Android plays one alert at a time, so any other ends the sound of the one before it, and it
+ * mutes one that comes too soon after the last. Without turns, a warning could keep an alarm or an emergency quiet.
+ *
+ * Times are the phone's, in milliseconds since it started.
  */
 class Sounding {
-    /** Those that go on until someone answers, oldest first. */
-    private val insisting = linkedMapOf<String, UrgentLevel>()
-    /** Those that came up silently since the sound was last given back. */
-    private val quiet = linkedMapOf<String, UrgentLevel>()
+    private data class One(val priority: UrgentLevel, val level: AlertLevel) : Comparable<One> {
+        override fun compareTo(other: One) = compareValuesBy(this, other, { it.priority }, { it.level })
+    }
 
-    /** The sound has to be given back soon, by posting what [giveBack] says. */
+    /** Those that go on until someone answers, oldest first. */
+    private val insisting = linkedMapOf<String, One>()
+    /** Those that came up silently and may still get a turn. */
+    private val quiet = linkedMapOf<String, One>()
+    /** The alarm that sounded last, until when nothing less urgent may end its sound. */
+    private var ringing: Triple<String, One, Long>? = null
+    private var soundedAt: Long? = null
+
+    /** Someone has to sound soon, by posting what [giveBack] says. */
     var isOwed = false
         private set
 
     /** One wants to sound. Says whether it may. If not, it may get its turn in [giveBack]. */
-    fun wants(tag: String, priority: UrgentLevel, insists: Boolean): Boolean {
-        val most = insisting.filterKeys { it != tag }.values.maxOrNull()
-        val may = !isOwed || most == null || priority > most
-        if (insists) insisting[tag] = priority
-        if (may) quiet.remove(tag) else if (!insists) quiet[tag] = priority
-        if (insisting.isNotEmpty()) isOwed = true
+    fun wants(tag: String, priority: UrgentLevel, level: AlertLevel, now: Long): Boolean {
+        val one = One(priority, level)
+        val insists = level == AlertLevel.REACHING_OUT
+        val isTooSoon = soundedAt?.let { now - it < GAP } == true
+        // Someone may have looked at one that insists, which ends its sound, so another may sound once before it's back.
+        val isBehind = isOwed && insisting.any { it.key != tag && it.value >= one }
+        val isUnderAlarm = isUnderAlarm(tag, one, now)
+        val may = !isTooSoon && !isBehind && !isUnderAlarm
+        if (insists) insisting[tag] = one
+        if (!may && !insists) quiet[tag] = one
+        if (may) sounded(tag, one, now)
+        // One that comes up silently doesn't end the sound of another.
+        if (if (insisting.isEmpty()) isTooSoon && !isUnderAlarm else may || insists) isOwed = true
         return may
     }
 
@@ -31,18 +46,41 @@ class Sounding {
     fun ended(tag: String) {
         quiet.remove(tag)
         if (insisting.remove(tag) != null) isOwed = true
+        if (ringing?.first == tag) {
+            ringing = null
+            if (quiet.isNotEmpty()) isOwed = true
+        }
     }
 
     /** Something else made a sound. */
-    fun interrupted() {
+    fun interrupted(now: Long) {
+        soundedAt = now
         if (insisting.isNotEmpty()) isOwed = true
     }
 
     /** The one to post now: the newest of the most urgent that insist, or else of those that came up silently. */
-    fun giveBack(): String? {
+    fun giveBack(now: Long): String? {
         isOwed = false
-        val next = insisting.ifEmpty { quiet }.entries.sortedBy { it.value }.lastOrNull()?.key
+        val (tag, one) = insisting.ifEmpty { quiet }.entries.sortedBy { it.value }.lastOrNull() ?: return null
+        if (isUnderAlarm(tag, one, now)) return null
+        sounded(tag, one, now)
         quiet.clear()
-        return next
+        return tag
+    }
+
+    private fun isUnderAlarm(tag: String, one: One, now: Long) =
+        ringing?.let { (other, alarm, until) -> other != tag && now < until && alarm > one } == true
+
+    private fun sounded(tag: String, one: One, now: Long) {
+        quiet.remove(tag)
+        soundedAt = now
+        ringing = if (one.level == AlertLevel.SOUNDING) Triple(tag, one, now + RING) else null
+    }
+
+    companion object {
+        /** Android mutes a sound that comes within a second of the app's last one. */
+        const val GAP = 1200L
+        /** Long enough to be woken by. One that nobody answers insists after a minute. */
+        const val RING = 30_000L
     }
 }
