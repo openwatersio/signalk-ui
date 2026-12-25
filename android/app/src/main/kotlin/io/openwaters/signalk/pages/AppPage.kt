@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.View
+import android.view.ContextThemeWrapper
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
@@ -52,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,6 +68,8 @@ import io.openwaters.signalk.BackButton
 import io.openwaters.signalk.Loading
 import io.openwaters.signalk.Message
 import io.openwaters.signalk.pictureFilter
+import io.openwaters.signalk.core.BoatApp
+import io.openwaters.signalk.server.HomeState
 import io.openwaters.signalk.server.Session
 import io.openwaters.signalk.server.sha256
 import java.io.ByteArrayInputStream
@@ -83,10 +87,10 @@ import kotlin.coroutines.resume
 /** A web app from the boat, already signed in. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppPage(session: Session, id: String, onBack: () -> Unit) {
+fun AppPage(session: Session, onBack: () -> Unit, find: (HomeState) -> BoatApp?) {
     val home by session.home.collectAsStateWithLifecycle()
     val state by session.state.collectAsStateWithLifecycle()
-    val app = home.installed.find { it.id == id }
+    val app = find(home)
     // The app stays open while the boat is away, since loading it again would lose what someone was doing.
     var url by remember { mutableStateOf<String?>(null) }
     if (state.isClosed) url = null else if (state.url != null && url != state.url) url = state.url
@@ -122,6 +126,9 @@ private fun WebApp(session: Session, origin: String, path: String, files: WebApp
     var view by remember { mutableStateOf<WebView?>(null) }
     val page = MaterialTheme.colorScheme.background.toArgb()
     val filter = MaterialTheme.pictureFilter
+    // A page asks whether the device is dark, and the browser answers from its theme. The activity's is always dark.
+    val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    val base = if (isLight) android.R.style.Theme_Material_Light_NoActionBar else android.R.style.Theme_Material_NoActionBar
     val context = LocalContext.current
     // Not state, since nothing is drawn again while another app is in front.
     val end = remember { AtomicBoolean() }
@@ -175,7 +182,7 @@ private fun WebApp(session: Session, origin: String, path: String, files: WebApp
     Box(modifier) {
         AndroidView(
             factory = {
-                WebView(context).apply {
+                WebView(ContextThemeWrapper(context, base)).apply {
                     // Without this the page sees a window with no height, and an app that fills the window shows nothing.
                     layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                     keepApart(this, session)
@@ -202,6 +209,12 @@ private fun WebApp(session: Session, origin: String, path: String, files: WebApp
         ) { web ->
             // Until the app has drawn, the page's own color stands in for the browser's white.
             web.setBackgroundColor(page)
+            // The browser looks at its theme again when the device's configuration changes.
+            if (web.tag != base) {
+                web.tag = base
+                web.context.setTheme(base)
+                web.dispatchConfigurationChanged(web.resources.configuration)
+            }
             web.alpha = if (isDrawn) 1f else 0f
             web.setLayerType(
                 if (filter == null) View.LAYER_TYPE_NONE else View.LAYER_TYPE_HARDWARE,
