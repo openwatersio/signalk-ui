@@ -22,8 +22,10 @@ const bell = (page: Page) =>
 async function open(page: Page, address = './#/data') {
   await page.goto(address)
   await expect(bell(page)).toBeVisible()
-  // What each list already held loads behind the page, and nothing shows when it has.
-  await page.waitForTimeout(1500)
+  // What each list already held loads behind the page, and nothing shows when it has. On a busy computer the store takes
+  // seconds, and the page a while longer to take it in. What comes over the WebSocket has only the fixed time.
+  await Promise.all([page.waitForLoadState('networkidle'), page.waitForTimeout(1500)])
+  await page.evaluate(() => new Promise((done) => requestIdleCallback(done)))
 }
 
 /** Reports from a page of its own, which a test can't disturb. */
@@ -416,7 +418,7 @@ test.describe('a failing plugin', () => {
       send = (message) => socket.send(JSON.stringify(message))
     })
     const store = page.waitForResponse('**/skServer/appstore/available/')
-    await open(page)
+    await open(page, './#/plugins')
     const { installed, updates } = (await (await store).json()) as { installed: object[]; updates: object[] }
     const says = (state: object) =>
       send({
@@ -428,6 +430,8 @@ test.describe('a failing plugin', () => {
         }
       })
     says({ isInstalling: true })
+    // What the page first hears of as failed isn't news, so it has to have seen it working.
+    await expect(page.getByRole('main').getByRole('link', { name: /Needy.*Installing/ })).toBeVisible()
     says({ installFailed: true })
     const toast = toasts(page).getByRole('link', { name: 'Couldn’t install Needy' })
     await expect(toast).toBeVisible()
