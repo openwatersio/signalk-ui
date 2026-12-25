@@ -17,6 +17,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.openwaters.signalk.Appearance
 import io.openwaters.signalk.ListPage
@@ -50,6 +51,7 @@ fun AccountPage(
     val home by session.home.collectAsStateWithLifecycle()
     val isAlerting by alerts.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val browser = LocalUriHandler.current
     // The boat asked about stays the same if another opens meanwhile.
     var signingOut by remember { mutableStateOf<Session?>(null) }
     var isSwitching by remember { mutableStateOf(false) }
@@ -105,6 +107,13 @@ fun AccountPage(
                 }
             }
         }
+        single {
+            Row(
+                "Privacy policy", end = { RowIcon(R.drawable.ic_external, "Opens in the browser") },
+                // A device without a browser has nowhere to open it.
+                onClick = { try { browser.openUri(PRIVACY_POLICY) } catch (_: IllegalArgumentException) {} },
+            )
+        }
     }
     signingOut?.let { leaving ->
         val name = leaving.saved.collectAsStateWithLifecycle().value.name
@@ -123,6 +132,8 @@ fun AccountPage(
     }
     if (isSwitching) ServerSwitcher(servers, session, onServer, onServers = { onOpen(Screen.Servers) }) { isSwitching = false }
 }
+
+private const val PRIVACY_POLICY = "https://github.com/openwatersio/signalk-ui/blob/main/PRIVACY.md"
 
 /** An approved device is known to the server by an ID, which says nothing to anyone. */
 internal fun signedInAs(name: String) = if (runCatching { UUID.fromString(name) }.isSuccess) "Approved by an admin" else "Signed in as $name"

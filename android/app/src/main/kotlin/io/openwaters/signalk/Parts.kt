@@ -257,7 +257,7 @@ fun NotAllowed(why: String, setting: Intent) {
 const val LARGE_TEXT = 1.3f
 
 @Composable
-fun RowIcon(icon: Int) = Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+fun RowIcon(icon: Int, label: String? = null) = Icon(painterResource(icon), contentDescription = label, tint = MaterialTheme.colorScheme.onSurfaceVariant)
 
 /** What to call this device. */
 val Configuration.deviceName get() = if (smallestScreenWidthDp >= 600) "tablet" else "phone"

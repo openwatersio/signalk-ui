@@ -10,6 +10,7 @@ struct AccountView: View {
     @AppStorage("appearance") private var appearance = Appearance.automatic
     /// The boat to sign out of, which stays the one asked about if another opens meanwhile.
     @State private var signingOut: Session?
+    private static let privacyPolicy = URL(string: "https://github.com/openwatersio/signalk-ui/blob/main/PRIVACY.md")!
 
     /// The web's Settings, on the boat they were opened on.
     @State private var path: [WebApp] = []
@@ -34,6 +35,16 @@ struct AccountView: View {
                 Section("This \(UIDevice.current.model)") {
                     NavigationLink { AppearanceView() } label: { LabeledContent("Appearance", value: appearance.label) }
                     NavigationLink("Alerts") { AlertsView() }
+                }
+                Section {
+                    Link(destination: Self.privacyPolicy) {
+                        HStack {
+                            Text("Privacy policy")
+                            Spacer()
+                            Image(systemName: "arrow.up.right").foregroundStyle(.secondary).accessibilityHidden(true)
+                        }
+                    }
+                    .foregroundStyle(.primary)
                 }
             }
             .navigationTitle("Account")
