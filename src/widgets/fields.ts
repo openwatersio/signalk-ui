@@ -72,8 +72,8 @@ const readings = (fields: readonly Field[], align: Align, grow = 1, columns = 1)
   columns,
   grow,
   children: fields.map((field, index) => ({
-    // A second column ends at the tile's edge, as a number after a word does.
-    ...number(field, field.label || (columns > 1 && index % columns) ? 'end' : align),
+    // A second column ends at the tile's edge.
+    ...number(field, columns > 1 ? (index % columns ? 'end' : 'start') : align),
     ...(field.label && { label: field.label })
   }))
 })
@@ -92,7 +92,7 @@ function lead({ id, show, label }: Field, align: Align, grow = 1): Part[] {
 function alike(fields: readonly Field[], size: Size): Part {
   if (size === '1x1' || size === '1x2') return column(1, readings(fields, 'center'))
   const columns = size === '2x1' ? fields.length : fields.length > 2 ? 2 : 1
-  return column(1, { ...readings(fields, 'center', 1, columns), unit: 'below' })
+  return column(1, { ...readings(fields, 'center', 1, columns), is: 'equals' })
 }
 
 /** How many fields besides the main one stay readable at each size. */
@@ -142,7 +142,7 @@ export function layOut(
   if (size === '2x1') {
     // A dial is as wide as it is tall, so more of the width goes to words.
     const [first, second] = main.show === 'gauge' ? [2, 3] : hasWords ? [1, 1] : [3, 2]
-    return row(1, column(first, ...lead(main, 'start')), readings(rest, 'end', second))
+    return row(1, column(first, ...lead(main, 'start')), column(second, readings(rest, 'end')))
   }
 
   // One cell is too narrow for two numbers side by side.
@@ -153,6 +153,6 @@ export function layOut(
   return column(
     1,
     ...lead(main, 'center', main.show === 'gauge' ? 5 : 3),
-    readings(rest, columns > 1 ? 'start' : hasWords ? 'end' : 'center', Math.ceil(rest.length / columns), columns)
+    readings(rest, hasWords ? 'end' : 'center', Math.ceil(rest.length / columns), columns)
   )
 }

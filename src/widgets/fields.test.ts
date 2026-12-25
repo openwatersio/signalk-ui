@@ -61,7 +61,7 @@ describe('layOut', () => {
   it('gives numbers equal room when none is the main one', () => {
     const { fields } = typeOf('charger')!
     const drawn = (size: Size, absent = all) => layOut(fields!, size, absent)!.children as Part[]
-    expect(drawn('2x1')).toMatchObject([{ is: 'readings', unit: 'below', columns: 2 }])
+    expect(drawn('2x1')).toMatchObject([{ is: 'equals', columns: 2 }])
     expect(drawn('1x1')).toMatchObject([{ is: 'readings', columns: 1 }])
     expect(slotsIn(drawn('2x1'))).toEqual(['voltage', 'current'])
     expect(slotsIn(drawn('2x1', without('voltage')))).toEqual(['current', 'temperature'])
@@ -78,7 +78,7 @@ describe('layOut', () => {
 
   it('has equals only where no field is the main one, whatever the boat reports', () => {
     const { fields } = typeOf('solar-charger')!
-    expect(JSON.stringify(layOut(fields!, '2x1', without('power')))).not.toContain('"unit":"below"')
+    expect(JSON.stringify(layOut(fields!, '2x1', without('power')))).not.toContain('"is":"equals"')
   })
 
   it('draws a lone dial at every size, and a lone number', () => {
