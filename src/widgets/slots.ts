@@ -89,6 +89,9 @@ function zonesAt(value: number, zones: readonly Zone[]) {
 export const levelOf = (zone: Zone): State =>
   zone.state === 'normal' || LEVELS.includes(zone.state as Level) ? (zone.state as State) : 'alert'
 
+/** How serious a state is, and 0 when nothing is wrong. */
+export const severityOf = (state: State = 'normal') => Math.max(0, LEVELS.indexOf(state as Level))
+
 /** The most serious zone the value is in. */
 export function zoneOf(value: number | undefined, zones: readonly Zone[]): { state: State; message?: string } {
   if (value === undefined) return { state: 'normal' }
