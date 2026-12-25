@@ -69,34 +69,42 @@ final class Alerts: NSObject {
         for one in all.raised where !all.behind.contains(one.server) && !one.isUnworded {
             if told.tell(one.id, loudness: one.loudness, serverID: one.serverID, createdAt: one.createdAt) {
                 post(id: one.id, title: one.title, boat: one.boat, server: one.server, level: one.level, attempt: one.attempt)
-            } else if let last = latest[one.id], last.title != one.title {
-                reword(one.id, title: one.title)
+            } else if latest[one.id].map({ $0.title != one.title || $0.level != one.level }) ?? true {
+                // The one that is up can also be from before the app was last closed.
+                reword(one)
             }
             latest[one.id] = one
         }
         latest = latest.filter { ids.contains($0.key) }
     }
 
-    /// Puts better words on one that is still up, without another sound.
-    private func reword(_ id: String, title: String) {
+    /// Puts better words, or a lower level, on one that is still up, without another sound.
+    private func reword(_ now: Raised) {
+        let id = now.id
         Task {
-            // One that was only just posted isn't listed as delivered yet.
-            try? await Task.sleep(for: .seconds(1))
-            guard await center.deliveredNotifications().contains(where: { $0.request.identifier == id }) else { return }
+            // One that was only just posted isn't listed as delivered yet, and a busy device can take a while.
+            var found: UNNotificationContent?
+            for wait in [1, 2, 4, 8] where found == nil {
+                try? await Task.sleep(for: .seconds(wait))
+                found = await center.deliveredNotifications().first { $0.request.identifier == id }?.request.content
+            }
+            guard let up = found else { return }
             // It can have ended, or changed again, in the meantime.
-            guard isOn, let one = latest[id], one.title == title else { return }
+            guard isOn, let one = latest[id], one.title == now.title, one.level == now.level, up.title != one.title || up.body != Self.body(one.level, boat: one.boat) else { return }
             post(
-                id: id, title: title, boat: one.boat, server: one.server, level: one.level,
+                id: id, title: one.title, boat: one.boat, server: one.server, level: one.level,
                 attempt: Attempt(one.attempt.attention, makesSound: false), isReworded: true)
         }
     }
+
+    private static func body(_ level: UrgentLevel, boat: String?) -> String { [level.name, boat].compactMap(\.self).joined(separator: " · ") }
 
     private func post(
         id: String, title: String, boat: String?, server: UUID?, level: UrgentLevel, attempt: Attempt, after delay: Double? = nil, isReworded: Bool = false
     ) {
         let content = UNMutableNotificationContent()
         content.title = title
-        content.body = [level.name, boat].compactMap(\.self).joined(separator: " · ")
+        content.body = Self.body(level, boat: boat)
         content.interruptionLevel =
             switch attempt.attention {
             case .listed: .passive

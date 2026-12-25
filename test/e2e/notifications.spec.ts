@@ -44,9 +44,9 @@ test('lists what the boat needs, and an answer on one screen reaches the others'
   const card = other.getByRole('group', { name: 'Notification' })
   await expect(card.getByText('Going too fast')).toBeVisible()
 
-  await item.getByRole('button', { name: 'Silence' }).click()
+  // Another app can silence it, which isn't an answer.
+  expect((await admin.post('/signalk/v2/api/notifications/silenceAll')).ok()).toBe(true)
   await expect(item.getByText('Alarm · silenced')).toBeVisible()
-  await expect(item.getByRole('button', { name: 'Silence' })).toHaveCount(0)
   await expect(card.getByText('Alarm · silenced')).toBeVisible()
 
   await card.getByRole('button', { name: 'Acknowledge' }).click()
@@ -77,7 +77,7 @@ test('a limit without a message is told in the units its value is shown in', asy
   )
 })
 
-test('someone who can only look sees it, with nothing to answer', async ({ browser }) => {
+test('someone who can only look sees it, and can only snooze it', async ({ browser }) => {
   const made = await admin.post('/skServer/security/users/watch', {
     data: { type: 'readonly', password: 'watch-password' }
   })
@@ -91,6 +91,7 @@ test('someone who can only look sees it, with nothing to answer', async ({ brows
   await page.getByRole('link', { name: /^Notifications, 1 waiting/ }).click()
   const list = page.getByRole('main')
   await expect(list.getByText('Going too fast')).toBeVisible()
-  await expect(list.getByRole('list').getByRole('button')).toHaveCount(0)
+  // It can still be snoozed, which is for this device alone.
+  await expect(list.getByRole('list').getByRole('button')).toHaveAccessibleName('Snooze')
   await context.close()
 })

@@ -1,14 +1,18 @@
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { cn } from 'cn'
 import { BellOff, Check, Info, OctagonAlert, Siren, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Card } from '@/components/Card'
 import { LEVEL_NAMES } from '@/data/meta'
 import { ago } from '@/data/model'
+import { useNow } from '@/data/useBoatData'
 import { ServerError } from '@/server/http'
-import { useAnswerNotification, useCanWrite } from '@/server/queries'
+import { useAcknowledge, useCanWrite } from '@/server/queries'
 import { useSaysOnPage } from './inView'
+import { snoozeOf, type Snooze } from './sound'
+import { sounder, useAlarming, useSnoozes, useSound } from './sounder'
 import { titleOf, type BoatNotification, type UrgentLevel } from './model'
 
 /** Each level has its own shape as well as a color, so they can be told apart at night and without color. */
@@ -26,16 +30,35 @@ export function LevelIcon({ level, className }: { level: UrgentLevel; className?
   return <Icon role="img" aria-label={LEVEL_NAMES[level]} className={cn('size-6 flex-none', color, className)} />
 }
 
-/** Its level and where it stands: "Warning · 2 min ago", "Alarm · silenced", "Warning · acknowledged 5 min ago". */
-export function standing(notification: BoatNotification, now: number) {
+const minutesLeft = (until: number, now: number) => `${Math.max(1, Math.ceil((until - now) / 60_000))} min`
+
+/** Its level and where it stands: "Warning · 2 min ago", "Snoozed for 4 min", "Warning · acknowledged 5 min ago". */
+export function standing(notification: BoatNotification, now: number, snooze?: Snooze) {
   const level = LEVEL_NAMES[notification.level]
   if (notification.isAcknowledged) {
     const when = ago(notification.acknowledgedAt, now)
     return `${level} · acknowledged${when ? ` ${when}` : ''}`
   }
+  // Its icon says which level, and a phone hasn't room for both.
+  // The page can have last drawn itself a little before the snooze.
+  if (snooze?.until) return `Snoozed for ${minutesLeft(snooze.until, Math.max(now, snooze.at))}`
+  if (snooze) return 'Snoozed until it ends'
   if (notification.isSilenced) return `${level} · silenced`
   const when = ago(notification.createdAt ?? notification.timestamp, now)
   return when ? `${level} · ${when}` : level
+}
+
+/** Whether this one should sound here and can't: a browser makes no sound until someone has touched the page. */
+export const useIsUnheard = (key?: string) => {
+  const isBlocked = useSound()?.is === 'blocked'
+  return useAlarming().some((one) => one === key) && isBlocked
+}
+
+/** Where it stands, or how to hear it. */
+export function Standing({ notification, now }: { notification: BoatNotification; now: number }) {
+  const snooze = useSnooze(notification, now)
+  const isUnheard = useIsUnheard(notification.key) && !snooze
+  return isUnheard ? `${LEVEL_NAMES[notification.level]} · touch for sound` : standing(notification, now, snooze)
 }
 
 function whyNot(error: Error) {
@@ -45,62 +68,95 @@ function whyNot(error: Error) {
   return error.message
 }
 
-/**
- * Acknowledge and Silence, for whoever may use them. An answer goes to the server and comes back to every device, so
- * nothing changes here until it does. In a list they are icons alone, which the card on a value's page spells out.
- */
-export function Answers({
-  notification,
-  iconsOnly,
-  className
-}: {
+const LENGTHS = [
+  { words: 'For 5 minutes', ms: 5 * 60_000 },
+  { words: 'For 1 hour', ms: 60 * 60_000 },
+  { words: 'Until it ends', ms: 'untilItEnds' }
+] as const
+
+/** One that is snoozed on this device, if it still is. */
+const useSnooze = (notification: BoatNotification, now: number) => snoozeOf(useSnoozes(), notification, now)
+
+interface AnswersProps {
   notification: BoatNotification
-  iconsOnly?: boolean
+  /** Whether someone is picking how long to snooze it, which is a bad time to take it away. */
+  onPicking?: (isPicking: boolean) => void
+  /** Not where the session has ended, since the server would refuse it. */
+  canAnswer?: boolean
   className?: string
-}) {
-  const canWrite = useCanWrite()
-  const answer = useAnswerNotification()
-  const { id, canAcknowledge, canSilence } = notification
-  if (!canWrite || !id || (!canAcknowledge && !canSilence)) return null
-  const send = (which: 'silence' | 'acknowledge') =>
-    answer.mutate(
-      { id, answer: which },
-      {
-        onError: (error) =>
-          toast.error(which === 'silence' ? 'Couldn’t silence it' : 'Couldn’t acknowledge it', {
-            description: whyNot(error)
-          })
-      }
-    )
+}
+
+/** Snooze is for this device, and Acknowledge for everyone, from whoever may write to the server. */
+export function Answers({ notification, onPicking, canAnswer = true, className }: AnswersProps) {
+  if (notification.isAcknowledged) return null
   return (
-    <span className={cn('flex flex-none gap-2', className)}>
-      {canSilence && (
-        <Button
-          variant="outline"
-          size={iconsOnly ? 'icon' : 'sm'}
-          aria-label={iconsOnly ? 'Silence' : undefined}
-          title={iconsOnly ? 'Silence' : undefined}
-          disabled={answer.isPending}
-          onClick={() => send('silence')}
-        >
-          <BellOff className="size-5" />
-          {!iconsOnly && 'Silence'}
-        </Button>
-      )}
-      {canAcknowledge && (
-        <Button
-          variant="secondary"
-          size={iconsOnly ? 'icon' : 'sm'}
-          aria-label={iconsOnly ? 'Acknowledge' : undefined}
-          title={iconsOnly ? 'Acknowledge' : undefined}
-          disabled={answer.isPending}
-          onClick={() => send('acknowledge')}
-        >
-          <Check className="size-5" />
-          {!iconsOnly && 'Acknowledge'}
-        </Button>
-      )}
+    <span className={cn('flex flex-none gap-2 empty:hidden', className)}>
+      {/* An alert makes no sound to put off, and its toast leaves by itself. */}
+      {notification.level !== 'alert' && <SnoozeButton notification={notification} onPicking={onPicking} />}
+      {canAnswer && <Acknowledge notification={notification} />}
     </span>
+  )
+}
+
+/** Snoozes at once, so the sound stops at the first touch, and then offers how long. An emergency has one length. */
+function SnoozeButton({ notification, onPicking }: Pick<AnswersProps, 'notification' | 'onPicking'>) {
+  const [isOpen, setIsOpen] = useState(false)
+  const isSnoozed = !!useSnooze(notification, useNow())
+  const isEmergency = notification.level === 'emergency'
+  const pick = (open: boolean) => {
+    onPicking?.(open && !isEmergency)
+    if (open && !isSnoozed) sounder.snooze(notification)
+    setIsOpen(open && (!isEmergency || isSnoozed))
+  }
+  // It can end while someone is picking.
+  const stopPicking = useRef(onPicking)
+  useEffect(() => {
+    stopPicking.current = onPicking
+  })
+  useEffect(() => () => stopPicking.current?.(false), [])
+  return (
+    <DropdownMenu open={isOpen} onOpenChange={pick} modal={false}>
+      <DropdownMenuTrigger render={<Button variant="outline" size="icon" aria-label="Snooze" title="Snooze" />}>
+        <BellOff className="size-5" />
+      </DropdownMenuTrigger>
+      {/* Over the toasts, which are over everything else. */}
+      <DropdownMenuContent align="end" className="w-48" positionerClassName="z-[70]">
+        {!isEmergency &&
+          LENGTHS.map(({ words, ms }) => (
+            <DropdownMenuItem key={words} className="min-h-11 px-3" onClick={() => sounder.snooze(notification, ms)}>
+              {words}
+            </DropdownMenuItem>
+          ))}
+        {isSnoozed && !onPicking && (
+          <DropdownMenuItem className="min-h-11 px-3" onClick={() => sounder.wake(notification)}>
+            Stop snoozing
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+/** The answer goes to the server and comes back to every device, so nothing changes here until it does. */
+function Acknowledge({ notification: { id, canAcknowledge } }: { notification: BoatNotification }) {
+  const canWrite = useCanWrite()
+  const answer = useAcknowledge()
+  if (!canWrite || !id || !canAcknowledge) return null
+  return (
+    <Button
+      variant="secondary"
+      size="icon"
+      aria-label="Acknowledge"
+      title="Acknowledge"
+      disabled={answer.isPending}
+      onClick={() =>
+        answer.mutate(id, {
+          onError: (error) => toast.error('Couldn’t acknowledge it', { description: whyNot(error) })
+        })
+      }
+    >
+      <Check className="size-5" />
+    </Button>
   )
 }
 
@@ -114,7 +170,9 @@ export function NotificationCard({ notification, now }: { notification: BoatNoti
       {/* Wide enough to read, so the answers go underneath when there isn't room beside. */}
       <p className="min-w-44 flex-1">
         <span className="block leading-snug font-medium">{titleOf(notification)}</span>
-        <span className="block text-sm text-muted-foreground">{standing(notification, now)}</span>
+        <span className="block text-sm text-muted-foreground">
+          <Standing notification={notification} now={now} />
+        </span>
       </p>
       <Answers notification={notification} className="ml-auto" />
     </Card>

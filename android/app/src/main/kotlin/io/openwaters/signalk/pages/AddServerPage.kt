@@ -73,6 +73,7 @@ import io.openwaters.signalk.core.Address
 import io.openwaters.signalk.nearbyBoats
 import io.openwaters.signalk.server.Reached
 import io.openwaters.signalk.server.Servers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
@@ -96,20 +97,26 @@ fun AddServerPage(
     val isFirst = onBack == null
     val scope = rememberCoroutineScope()
     val network = rememberNetworkPermission()
-    val kept = LocalContext.current.getSharedPreferences("adding", Context.MODE_PRIVATE)
-    var step by rememberSaveable { mutableStateOf(if (isFirst && !kept.getBoolean(HAS_LOOKED, false)) Step.FIND else Step.CHOOSE) }
+    val context = LocalContext.current
+    val kept = context.getSharedPreferences("adding", Context.MODE_PRIVATE)
+    // Choosing a boat asks for the network at once, so without a yes it only comes after a tap.
+    var step by rememberSaveable { mutableStateOf(if (isFirst && !(network.isGranted && kept.getBoolean(HAS_LOOKED, false))) Step.FIND else Step.CHOOSE) }
     var text by rememberSaveable { mutableStateOf("") }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
-    /** What is being connected to. */
+    /** The boat being connected to, or the address someone entered. */
     var trying by remember { mutableStateOf<String?>(null) }
     var asking by remember { mutableStateOf<Asking?>(null) }
+    var attempt by remember { mutableStateOf<Job?>(null) }
 
-    /** @param trusted the certificate someone just agreed to, and where. */
-    fun connect(urls: List<String>, name: String?, tried: String, trusted: Pair<String, String>? = null) {
+    /**
+     * @param id tells a boat from another with its name.
+     * @param trusted the certificate someone just agreed to, and where.
+     */
+    fun connect(urls: List<String>, name: String?, tried: String, id: String = tried, trusted: Pair<String, String>? = null) {
         if (trying != null) return
-        trying = tried
+        trying = id
         error = null
-        scope.launch {
+        attempt = scope.launch {
             when (val reached = servers.reach(urls, listOfNotNull(trusted).toMap())) {
                 is Reached.Boat -> {
                     val isKnown = servers.known(reached) != null
@@ -120,9 +127,9 @@ fun AddServerPage(
                     else error = "${servers.known(reached)?.saved?.value?.name} uses https at this address. " +
                         "To use plain http instead, remove the boat and add it again."
                 }
-                is Reached.NewCertificate -> asking = Asking(reached.url, reached.sha256, urls, name, tried)
+                is Reached.NewCertificate -> asking = Asking(reached.url, reached.sha256, reached.name, urls, name, tried, id)
                 // It changed since someone agreed to it a moment ago.
-                is Reached.ChangedCertificate -> asking = Asking(reached.url, reached.sha256, urls, name, tried)
+                is Reached.ChangedCertificate -> asking = Asking(reached.url, reached.sha256, reached.name, urls, name, tried, id)
                 Reached.AnotherBoat, Reached.Nobody ->
                     error = "Can’t reach $tried. Check that you’re on the boat’s Wi-Fi."
             }
@@ -147,6 +154,9 @@ fun AddServerPage(
     var hasAskedToLook by rememberSaveable { mutableStateOf(false) }
     fun go(to: Step) {
         if (to == Step.FIND) hasAskedToLook = false
+        // Whoever leaves the page has given up on the boat they chose there.
+        attempt?.cancel()
+        trying = null
         error = null
         step = to
     }
@@ -178,7 +188,7 @@ fun AddServerPage(
             }
             Choose(
                 if (isFirst) "Choose your boat" else "Add a boat", network, nearby, back, trying, error,
-                onBoat = { connect(it.urls, it.name, tried = it.name) },
+                onBoat = { connect(it.urls, it.name, tried = it.name, id = it.id) },
             ) {
                 TextButton({ go(Step.ADDRESS) }) { Text("Enter an address") }
                 tryDemo()
@@ -198,6 +208,7 @@ fun AddServerPage(
                     keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, KeyboardType.Uri, ImeAction.Go),
                     keyboardActions = KeyboardActions(onGo = { if (text.isNotBlank()) connectToText() }),
                 )
+                if (error == NOT_ALLOWED) TextButton({ context.startActivity(appSettings(context)) }) { Text("Open settings") }
                 Button(::connectToText, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = text.isNotBlank() && trying == null) {
                     if (trying != null) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text("Connect")
                 }
@@ -208,12 +219,17 @@ fun AddServerPage(
         AlertDialog(
             onDismissRequest = { asking = null },
             title = { Text("Is this your boat?") },
-            text = { Text(NEW_CERTIFICATE) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(NEW_CERTIFICATE)
+                    CertificateDetails(question.certificate, question.sha256)
+                }
+            },
             confirmButton = {
                 TextButton({
                     asking = null
-                    connect(question.urls, question.name, question.tried, trusted = question.url to question.sha256)
-                }) { Text("Trust it") }
+                    connect(question.urls, question.name, question.tried, question.id, trusted = question.url to question.sha256)
+                }) { Text("Trust certificate") }
             },
             dismissButton = { TextButton({ asking = null }) { Text("Cancel") } },
         )
@@ -221,7 +237,7 @@ fun AddServerPage(
 }
 
 private class Asking(
-    val url: String, val sha256: String, val urls: List<String>, val name: String?, val tried: String,
+    val url: String, val sha256: String, val certificate: String, val urls: List<String>, val name: String?, val tried: String, val id: String,
 )
 
 /** The boats on this network, or why there are none. */
@@ -262,7 +278,7 @@ private fun Choose(
                         Row(
                             boat.name, index, boats.size, { onBoat(boat) },
                             line = if (isShared) { { Text(boat.urls.first().substringAfter("://")) } } else null,
-                            end = if (trying == boat.name) { { Spinner() } } else null,
+                            end = if (trying == boat.id) { { Spinner() } } else null,
                         )
                     }
                     if (error != null) Text(error, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error)
@@ -298,7 +314,8 @@ private fun rememberNetworkPermission(): NetworkPermission {
     val activity = LocalActivity.current!!
     fun check() = ContextCompat.checkSelfPermission(activity, Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
     var isGranted by remember { mutableStateOf(check()) }
-    var isRefused by rememberSaveable { mutableStateOf(false) }
+    var hasAsked by rememberSaveable { mutableStateOf(false) }
+    var isAsking by rememberSaveable { mutableStateOf(false) }
     var next by remember { mutableStateOf({}) }
     var instead by remember { mutableStateOf({}) }
     // It can be changed in the system's settings while the app waits.
@@ -308,13 +325,16 @@ private fun rememberNetworkPermission(): NetworkPermission {
     }
     val launcher = rememberLauncherForActivityResult(RequestPermission()) { isAllowed ->
         isGranted = isAllowed
-        isRefused = !isAllowed
+        isAsking = false
         if (isAllowed) next() else instead()
     }
-    return NetworkPermission(isGranted, isRefused && !isGranted) { orElse, andThen ->
+    // Someone can also take it back in the system's settings, without being asked here.
+    return NetworkPermission(isGranted, hasAsked && !isAsking && !isGranted) { orElse, andThen ->
+        hasAsked = true
         if (check()) andThen() else {
             next = andThen
             instead = orElse
+            isAsking = true
             launcher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
         }
     }

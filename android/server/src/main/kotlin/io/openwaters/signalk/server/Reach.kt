@@ -19,9 +19,9 @@ sealed interface Reached {
     /** @param certificate the one someone trusted for this address, when they did. */
     data class Boat(val url: String, val self: String, val certificate: String? = null) : Reached
     /** A server that made its own certificate. Someone has to say whether to trust it. */
-    data class NewCertificate(val url: String, val sha256: String) : Reached
+    data class NewCertificate(val url: String, val sha256: String, val name: String) : Reached
     /** The certificate isn't the one trusted at this address before. */
-    data class ChangedCertificate(val url: String, val sha256: String) : Reached
+    data class ChangedCertificate(val url: String, val sha256: String, val name: String) : Reached
     data object AnotherBoat : Reached
     data object Nobody : Reached
 }
@@ -79,8 +79,8 @@ internal suspend fun Clients.identify(url: String, certificate: String?): Reache
     val untrusted = untrusted(error)
     when {
         untrusted == null -> if (error is SSLPeerUnverifiedException) misnamed(url, certificate) else Reached.Nobody
-        untrusted.isChanged -> Reached.ChangedCertificate(url, untrusted.sha256)
-        else -> Reached.NewCertificate(url, untrusted.sha256)
+        untrusted.isChanged -> Reached.ChangedCertificate(url, untrusted.sha256, untrusted.name)
+        else -> Reached.NewCertificate(url, untrusted.sha256, untrusted.name)
     }
 }
 
@@ -90,14 +90,15 @@ private fun untrusted(error: Throwable): UntrustedCertificate? =
 
 /** The certificate is a real one, for some other name, which is common for a public certificate used aboard. */
 private suspend fun Clients.misnamed(url: String, certificate: String?): Reached = withContext(Dispatchers.IO) {
-    var found: String? = null
+    var found: X509Certificate? = null
     val client = ofStranger(url, certificate).newBuilder().hostnameVerifier { _, session ->
-        found = (session.peerCertificates.first() as X509Certificate).sha256()
+        found = session.peerCertificates.first() as X509Certificate
         false
     }.build()
     runCatching { client.newCall(Request.Builder().url(url).build()).execute().close() }
-    val sha256 = found ?: return@withContext Reached.Nobody
-    if (certificate == null) Reached.NewCertificate(url, sha256) else Reached.ChangedCertificate(url, sha256)
+    val other = found ?: return@withContext Reached.Nobody
+    if (certificate == null) Reached.NewCertificate(url, other.sha256(), other.subject)
+    else Reached.ChangedCertificate(url, other.sha256(), other.subject)
 }
 
 /** The server names a boat with "vessels." in front in some places and without it in others. */
