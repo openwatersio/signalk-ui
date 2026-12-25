@@ -142,6 +142,35 @@ test('a silenced alarm still waits on every screen, until it gets worse or someo
   for (const one of [toast, there]) await expect(one).toHaveCount(0)
 })
 
+test('the alarm that sounds comes before a newer one that was silenced', async ({ page }) => {
+  await open(page)
+  await says({ [FAST]: DRAGGING })
+  await expect(toasts(page).getByRole('group', { name: 'The anchor is dragging' })).toBeVisible()
+  await says({ [LOW]: { ...LOW_FUEL, state: 'alarm', method: ['visual', 'sound'] } })
+  const newer = toasts(page).getByRole('group', { name: 'Fuel is under a quarter' })
+  await newer.getByRole('button', { name: 'Silence' }).click()
+  const sounding = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
+  await expect(sounding).toContainText('and 1 more')
+  await sounding.getByRole('button', { name: 'Silence' }).click()
+  await expect(toasts(page).getByRole('group')).toContainText('Alarm · silenced')
+})
+
+test('says that an answer was refused, though its toast has gone', async ({ page }) => {
+  await open(page)
+  await says({ [FAST]: DRAGGING })
+  let refuse = () => {}
+  const waits = new Promise<void>((done) => (refuse = done))
+  await page.route('**/notifications/*/silence', async (route) => {
+    await waits
+    await route.fulfill({ status: 403, json: {} })
+  })
+  await toasts(page).getByRole('button', { name: 'Silence' }).click()
+  await bell(page).click()
+  await expect(toasts(page).getByRole('group')).toHaveCount(0)
+  refuse()
+  await expect(page.getByText('Couldn’t silence it')).toBeVisible()
+})
+
 test('an app leaves full screen for an alarm, and not for a warning', async ({ page }) => {
   const isFull = () => page.evaluate(() => !!document.fullscreenElement)
   await page.goto('./#/')
@@ -219,7 +248,6 @@ test('an alarm can be seen and answered over an open dialog, which stays open', 
   await toast.getByRole('button', { name: 'Silence' }).click()
   await expect(toast).toContainText('Alarm · silenced')
   await expect(dialog).toBeVisible()
-  await says({ [FAST]: { ...DRAGGING, state: 'emergency' } })
   await toast.getByRole('button', { name: 'Acknowledge' }).click()
   await expect(toast).toHaveCount(0)
   await expect(dialog).toBeVisible()

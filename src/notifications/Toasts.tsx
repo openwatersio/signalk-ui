@@ -86,6 +86,10 @@ function fromBoat(n: BoatNotification, onPage: readonly string[], alarming: read
   }
 }
 
+/** Of two as urgent, the one that sounds comes first, so what is heard isn't behind one that was silenced. */
+const byUrgency = (alarming: readonly string[]) => (a: Item, b: Item) =>
+  b.urgency - a.urgency || Number(alarming.includes(b.key)) - Number(alarming.includes(a.key))
+
 /** Says only that something is wrong, for a sign-in page that anyone may be looking at. */
 const unnamed = ({ notification }: Item, isHeard: boolean, isUnheard: boolean): Item & { id: string } => ({
   key: 'unnamed',
@@ -134,17 +138,15 @@ function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[
     )
   // Anyone may be looking at the sign-in page that covers an ended session, and what is known here came for whoever was
   // signed in. A boat open to everyone can still hide some of it from visitors, so nothing is named until they sign in.
-  // What is urgent still shows. Of two as urgent, the one that sounds comes first, since that is what the page then says.
-  const sounds = (n: Item) => Number(alarming.includes(n.key))
-  const urgent = (isCovered ? (lists.boat ?? []) : [])
+  // What is urgent still shows.
+  const [hidden, ...more] = (isCovered ? (lists.boat ?? []) : [])
     .filter((n) => n.stays && !n.isQuiet)
-    .sort((a, b) => b.urgency - a.urgency || sounds(b) - sounds(a))
-  const [hidden, ...more] = urgent
+    .sort(byUrgency(alarming))
   const isUnheard = useIsUnheard(hidden?.key)
   const isHeard = !!hidden && alarming.includes(hidden.key) && !isUnheard
   const staying = hidden
     ? [unnamed(hidden, isHeard, isUnheard), ...more.map((n) => ({ ...n, id: n.key }))]
-    : showing.filter((item) => item.stays)
+    : showing.filter((item) => item.stays).sort(byUrgency(alarming))
   const leaving = showing.filter((item) => !item.stays)
   const needsAnswer = staying.some((item) => item.notification)
   // An app that fills the screen covers the toast.

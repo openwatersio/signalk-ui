@@ -69,7 +69,7 @@ An emergency has only Acknowledge, because Signal K doesn't let one be silenced.
 
 The toast of an alarm or emergency has no way to close it but these two. Any other can be closed, which answers nothing: it stays in the list, and the toast is gone from that screen until the page is opened again, it becomes more urgent, or it is raised again, as it is when Signal K restarts.
 
-Answers go to Signal K and come back to every device. Someone who isn't signed in, or can only view, has none, and can turn sound off for their own device in Preferences.
+Answers go to Signal K and come back to every device. Someone who isn't signed in, or can only view, has none. They can turn all sound off for their own device in Preferences, emergencies included.
 
 ## What it doesn't do yet
 
@@ -77,6 +77,7 @@ Answers go to Signal K and come back to every device. Someone who isn't signed i
 - After Signal K stops answering, an alarm that was sounding goes on until this device's sound is turned off, since nothing says that it ended and no answer can get through. The same goes for one that sounds while Signal K's notification handling is turned off.
 - Nobody can quiet an alarm for a while. Silence has no end and can't be undone, so one that nobody acknowledges stays quiet until it ends or gets more urgent.
 - A value that hovers at its limit sounds again each time it comes back, even just after someone silenced it.
+- With the Anchor Alarm plugin's warning turned on, silencing or acknowledging the warning takes the sound off the alarm that follows when the anchor drags. The plugin copies the sound setting that the answer took away.
 - Over changes that weren't saved, the sign-in page has no answers and no way to Preferences. An alarm sounds there until someone signs in, leaves the page or answers on another device.
 - Sound settings are kept for each address. A device with the UI open at two addresses of the same boat sounds twice.
 - An app that makes its own alarm sound, such as KIP, sounds as well.

@@ -415,14 +415,24 @@ These would help other clients the most:
   - One that rises, such as from alarm to emergency, sounds again.
   - One that falls to a warning stays silenced, and sounds again if it then rises to an alarm.
   - One that ends and comes back sounds again, so a value that hovers at its limit sounds each time it crosses.
-- **Evidence:** each of these tried on 2.38.2, with notifications that arrived in deltas.
+  - One raised through the API sounds again whenever its level is changed, up or down.
+- **An answer names only the alarm.** The ID stays the same when it rises, or ends and comes back, so an answer that is slow to arrive can silence the worse one.
+- **Evidence:** what each alarm does was tried on 2.38.2, with notifications that arrived in deltas but for the last. The slow answer is from reading the code.
 - **In this UI:** Silence is offered as Signal K has it, and a silenced alarm stays over the page until someone acknowledges it.
 - **What would need to change:** a time on the silence, after which the sound comes back, or a call that ends it. The proposed Alerts API ([#3439](https://github.com/SignalK/signalk-server/pull/3439)) uses 2 minutes.
+
+## An answered warning can take the sound off the alarm after it
+
+- **Where:** `src/api/notifications/alarm.ts`, `alignAlarmMethod()`.
+- **What happens:** the server answers by taking `sound` out of the notification's own `method`, or everything when it is acknowledged. A plugin that raises the next level with the method it finds there then raises it without sound. The Anchor Alarm plugin does, in `getAnchorAlarmDelta`: with its warning turned on, silencing or acknowledging the warning means the alarm for a dragging anchor makes no sound. The server clears `silenced`, but nothing puts the sound back.
+- **Evidence:** a warning silenced on 2.38.2, then an alarm sent with the warning's method: it arrives with `method: ["visual"]` and `silenced: false`. What the plugin does is from reading its code.
+- **In this UI:** that alarm shows and makes no sound, because it looks the same as one an admin turned the sound off for.
+- **What would need to change:** leave `method` as it was sent and say what was answered in `status` alone, or keep the original method beside it. The plugin could also stop copying.
 
 ## A screen that isn't signed in can't silence an alarm
 
 - **Where:** `src/api/notifications/index.ts`, which lets only those who may write to the boat silence or acknowledge.
-- **What happens:** on a boat that visitors can view without signing in, a visitor's `POST /signalk/v2/api/notifications/:id/silence` answers 401. A display at the helm that isn't signed in can sound an alarm and can't stop it. By the code, an account that can only view is refused too, with 403.
-- **Evidence:** the 401 tried on 2.38.2. The 403 is from reading the code.
+- **What happens:** on a boat that visitors can view without signing in, a visitor's `POST /signalk/v2/api/notifications/:id/silence` answers 401. A display at the helm that isn't signed in can sound an alarm and can't stop it. By the code, an account that can only view is refused too.
+- **Evidence:** the 401 for a visitor was tried on 2.38.2. The rest is from reading the code.
 - **In this UI:** someone who can't write has no answers. They can turn sound off for their own device.
 - **Status:** asked for in [#2528](https://github.com/SignalK/signalk-server/issues/2528).

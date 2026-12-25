@@ -137,7 +137,7 @@ Two answers, both for everyone.
 - **One at a time.** Both are for one notification, since an answer that covers everything hides the one that arrived a moment before the tap.
 - **An emergency has only Acknowledge,** because Signal K refuses to silence one.
 - **An alert has only Acknowledge,** because it chimes once. So does a notification that makes no sound, or is already silenced.
-- **Only someone who may write to Signal K can answer.** Anyone else has no buttons, and can turn sound off for their own device in Preferences.
+- **Only someone who may write to Signal K can answer.** Anyone else has no buttons, and can turn all sound off for their own device in Preferences.
 
 ## Fewer notifications
 
@@ -201,7 +201,7 @@ Whatever needs an answer, or joins Notifications while the UI is open, is also a
 - **An alarm or emergency is answered on its toast.** An access request isn't, because it needs a permission, and a device's needs an expiration too. Its toast has no Approve or Deny.
 - **Touching one opens what its row opens.** The toast for an access request opens the request in Notifications, where its choices are in view.
 - **An app leaves full screen** when an alarm or emergency arrives, because an app that fills the screen covers the toast.
-- **Two at most:** one for those that stay and one for those that leave. Each shows the most urgent, and "and 2 more" leads to Notifications. An access request comes after any alarm.
+- **Two at most:** one for those that stay and one for those that leave. Each shows the most urgent, and of two as urgent the one that sounds, and "and 2 more" leads to Notifications. An access request comes after any alarm.
 - **Of those that leave, only what is new.** What was there when the page connected isn't, and neither is what the server sends again within 5 minutes of the connection coming back. One raised while the connection was away is. One that becomes more urgent is new again.
 - **A value that hovers at its limit** doesn't toast again within a minute, unless it's an alarm or an emergency.
 - **None while Notifications is the open page,** since everything is in view there. Opening it takes them away, and those that stay come back on leaving it, unless someone closed them first. Nothing gets one on the page it leads to either, such as an alarm on the page of its value while it can be seen there, or on another that shows the same, such as Updates for an update that failed. One that stays comes back once it can't be seen.
@@ -340,10 +340,10 @@ Most of the list is in the Alerts API, for notifications raised through it. The 
 - **A boat's clock that is set while a device is connected** throws off the start of whatever is raised after, since the device only hears the server's time when it connects. If the clock was fast, it can start at its loudest.
 - **A boat's clock that is set after a notification was raised** can make its climb start early, at its loudest, or late. The notification carries the old time, and the server says its own only when the connection opens.
 - **A created time can make a climb start early** on a device that opens after the priority rose, since it says only when the notification was first raised.
-- **An alarm can arrive without sound after a silenced warning,** from a plugin that copies the method of the notification it replaces, as an anchor alarm is known to. It looks the same as one an admin turned the sound off for, so it stops at Shown.
+- **An alarm can arrive without sound after [a warning that was silenced or acknowledged](../server-issues.md#an-answered-warning-can-take-the-sound-off-the-alarm-after-it),** from a plugin that copies the method of the notification it replaces, as the Anchor Alarm plugin does. It looks the same as one an admin turned the sound off for, so it stops at Shown.
 - **Silence has no end.** Until the server times it, a silenced notification stays quiet until it ends or gets more urgent, whether or not anyone acknowledges it.
 - **A value that hovers at its limit sounds again** each time it comes back, even just after someone silenced or acknowledged it, since Signal K takes it for a new notification.
-- **A device that can't answer can't stop one alarm.** Someone who isn't signed in, or can only view, can turn all sound off in Preferences. The sign-in page that covers unsaved changes doesn't lead there, so its sound lasts until someone signs in, leaves the page or answers elsewhere.
+- **A device that can't answer can't stop one alarm.** Someone who isn't signed in, or can only view, can turn all sound off in Preferences, emergencies included. Its toast can't be closed either. The sign-in page that covers unsaved changes doesn't lead there, so its sound lasts until someone signs in, leaves the page or answers elsewhere.
 - **A restart forgets every answer.** Notifications that were acknowledged sound again on every device.
 - **A browser can't be relied on to wake anyone.** A sleeping tablet or a phone on silent plays nothing. The wired sounder is the dependable route until push exists.
 - **Whether the sounds are heard over an engine, or wake anyone, is untested.** Both have to be tried on a boat.

@@ -594,8 +594,10 @@ export const useRememberDebug = () =>
   })
 
 /** Silences or acknowledges a notification for every device. The change comes back through the connection. */
-export const useAnswer = (answer: 'silence' | 'acknowledge') =>
+export const useAnswer = (answer: 'silence' | 'acknowledge', onError: (error: Error) => void) =>
   useMutation({
+    // Not given with each answer, since someone can leave the page before the server refuses it.
+    onError,
     mutationFn: (id: string) =>
       request(`/signalk/v2/api/notifications/${encodeURIComponent(id)}/${answer}`, { method: 'POST' })
   })

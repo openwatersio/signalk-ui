@@ -34,7 +34,8 @@ export function standing(notification: BoatNotification, now: number) {
     const when = ago(notification.acknowledgedAt, now)
     return `${level} · acknowledged${when ? ` ${when}` : ''}`
   }
-  if (notification.isSilenced) return `${level} · silenced`
+  // An emergency sounds whatever an instrument says of it.
+  if (notification.isSilenced && notification.level !== 'emergency') return `${level} · silenced`
   const when = ago(notification.createdAt ?? notification.timestamp, now)
   return when ? `${level} · ${when}` : level
 }
@@ -80,7 +81,7 @@ const ANSWERS = {
 /** The answer goes to the server and comes back to every device, so nothing changes here until it does. */
 function Answer({ id, answer }: { id: string; answer: keyof typeof ANSWERS }) {
   const { name, icon: Icon, variant } = ANSWERS[answer]
-  const send = useAnswer(answer)
+  const send = useAnswer(answer, (error) => toast.error(`Couldn’t ${answer} it`, { description: whyNot(error) }))
   return (
     <Button
       variant={variant}
@@ -88,11 +89,7 @@ function Answer({ id, answer }: { id: string; answer: keyof typeof ANSWERS }) {
       aria-label={name}
       title={name}
       disabled={send.isPending}
-      onClick={() =>
-        send.mutate(id, {
-          onError: (error) => toast.error(`Couldn’t ${answer} it`, { description: whyNot(error) })
-        })
-      }
+      onClick={() => send.mutate(id)}
     >
       <Icon className="size-5" />
     </Button>
