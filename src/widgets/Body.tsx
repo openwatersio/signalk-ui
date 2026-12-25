@@ -515,6 +515,8 @@ function gauge(part: Part, drawing: Drawing) {
   const isAngle = !!slot.zero
   const dial = dialOf(slot)
   const [x, y] = pointAt(RADIUS, dial, share ?? 0)
+  const width = roomOf(slot)
+  const { fontSize } = fit(width, isAngle ? 60 : 46, isSmall ? 30 : 26)
   return (
     <span style={{ ...room(part), containerType: 'size' }} className={cn(MEASURED, 'relative')}>
       <svg viewBox={isAngle ? '0 0 100 100' : '0 0 100 92'} className="absolute inset-0 size-full" aria-hidden>
@@ -541,8 +543,14 @@ function gauge(part: Part, drawing: Drawing) {
             strokeLinecap="round"
           />
         )}
-        {slot.scale && !isAngle && !isSmall && (
-          <g fill="var(--muted-foreground)" fontSize="7" textAnchor="middle">
+        {slot.scale && !isAngle && (
+          // Left out where the dial is too small for them to be read.
+          <g
+            className="[@container_(max-height:7.5rem)]:hidden [@container_(max-width:7.5rem)]:hidden"
+            fill="var(--muted-foreground)"
+            fontSize="7"
+            textAnchor="middle"
+          >
             <text x="22" y="90">
               {slot.shown(slot.scale.lower)}
             </text>
@@ -560,7 +568,8 @@ function gauge(part: Part, drawing: Drawing) {
           // A long number in a phone's smallest tile comes closer to the dial instead of being too small to read, and
           // shrinks further only when it is wider than the tile.
           style={{
-            fontSize: `max(min(0.75rem, ${(100 / roomOf(slot)).toFixed(1)}cqw), ${fit(roomOf(slot), isAngle ? 60 : 46, isSmall ? 30 : 26).fontSize})`
+            // The dial is as wide as the shorter side, which a long number has to fit within.
+            fontSize: `max(min(0.75rem, ${(100 / width).toFixed(1)}cqw), min(${fontSize}, ${(60 / width).toFixed(1)}cqmin))`
           }}
         />
         {(slot.unit || !isAngle) && <span className="text-xs leading-none text-muted-foreground">{slot.unit}</span>}

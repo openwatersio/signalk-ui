@@ -181,7 +181,8 @@ function arrange(main: Field, rest: readonly Field[], size: Size): Part {
     return column(
       1,
       ...(main.show === 'number' && (main.label || main.of) ? lead(main, 'center', 3) : [number(main, 'center', 3)]),
-      readings(rest, 'center', 2)
+      // A word can go under its number, which then needs as much height as the main one.
+      readings(rest, 'center', rest.some(({ label }) => label) ? 3 : 2)
     )
 
   const hasWords = rest.some((field) => field.label)

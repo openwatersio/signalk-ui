@@ -193,7 +193,7 @@ export function slotData(
   const zones = choice?.ignoreZones ? [] : (item?.meta?.zones ?? [])
   const read = (places = decimals) => {
     if (value !== undefined) return parts(value, places)
-    return { text: '—', unit: SIGNS.has(display?.symbol ?? '') ? undefined : display?.symbol }
+    return { text: '—', unit: parts(0, places).unit }
   }
   return {
     isSet: !!choice?.path,
