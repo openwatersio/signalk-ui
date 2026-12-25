@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { cn } from 'cn'
-import { Check, Plus, X } from 'lucide-react'
+import { AppWindow, Check, Plus, X } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { Row } from '@/components/Card'
 import { Message } from '@/components/Message'
@@ -8,7 +8,7 @@ import { SearchField } from '@/components/SearchField'
 import { Sheet, SheetClose } from '@/components/Sheet'
 import { Button } from '@/components/ui/button'
 import { AddonIcon } from '@/addons/AddonIcon'
-import { add, byLastUsed, isOn, remove } from './layout'
+import { add, addFrame, byLastUsed, frameOn, isOn, remove } from './layout'
 import { WidgetTypes } from '@/widgets/AddWidget'
 import type { WidgetType } from '@/widgets/types'
 import { appPath, type App, type LayoutPage } from './model'
@@ -135,16 +135,32 @@ export function Launcher({
                 title={app.name}
                 action={
                   onChange && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-pressed={isThere}
-                      aria-label={`${app.name} on Home`}
-                      title={isThere ? 'Remove from Home' : 'Add to Home'}
-                      onClick={() => onChange(isThere ? remove(pages, app.id) : add(pages, app.id, on))}
-                    >
-                      {isThere ? <Check className="text-primary" /> : <Plus />}
-                    </Button>
+                    <>
+                      {!frameOn(pages, on) && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Show ${app.name} on this page`}
+                          title="Show on this page"
+                          onClick={() => {
+                            onChange(addFrame(pages, app.id, on))
+                            onOpenChange(false)
+                          }}
+                        >
+                          <AppWindow />
+                        </Button>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-pressed={isThere}
+                        aria-label={`${app.name} on Home`}
+                        title={isThere ? 'Remove from Home' : 'Add to Home'}
+                        onClick={() => onChange(isThere ? remove(pages, app.id) : add(pages, app.id, on))}
+                      >
+                        {isThere ? <Check className="text-primary" /> : <Plus />}
+                      </Button>
+                    </>
                   )
                 }
               />

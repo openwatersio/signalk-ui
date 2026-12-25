@@ -5,7 +5,7 @@ import { shortName } from '@/data/abbreviations'
 import { angleParts, hasSides, isAngle, placeIn, turnOf, withinTurn, type Side, type Zero } from '@/data/angles'
 import { withDefaultFormat, withDefaults } from '@/data/metadata'
 import { convert, numberParts, withUnit, type DisplayUnits } from '@/data/units'
-import type { Size, SlotChoice, WidgetItem } from '@/home/model'
+import { newId, type Size, type SlotChoice, type WidgetItem } from '@/home/model'
 import type { UnitDefinition } from '@/server/types'
 import { MAX_DECIMALS, type DeviceDef, type Kind, type SlotDef, type WidgetType } from './types'
 
@@ -361,8 +361,7 @@ export const unitsFor = (item: Item | undefined, definitions?: Record<string, Un
 /** A new widget of a type, with nothing chosen yet. */
 export const newWidget = (type: WidgetType): WidgetItem => ({
   type: 'widget',
-  // A boat is mostly reached over plain HTTP, where the browser has no randomUUID.
-  id: Array.from(crypto.getRandomValues(new Uint8Array(6)), (byte) => byte.toString(16).padStart(2, '0')).join(''),
+  id: newId(),
   widget: type.id
 })
 

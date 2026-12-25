@@ -5,6 +5,7 @@ import { SortableContext, rectSortingStrategy, useSortable } from '@dnd-kit/sort
 import { CSS } from '@dnd-kit/utilities'
 import { cn } from 'cn'
 import {
+  AppWindow,
   ArrowLeft,
   ArrowRight,
   Check,
@@ -35,8 +36,11 @@ import { nextPhoto, useShownBackground } from '@/home/backgrounds'
 import { Header, useBoatName } from '@/home/Header'
 import { Launcher, type Kind } from '@/home/Launcher'
 import {
+  addFrame,
   addItem,
   changePage,
+  frameOn,
+  frameToIcon,
   isOn,
   move,
   movePage,
@@ -47,22 +51,22 @@ import {
   remove,
   removePage,
   replace,
-  setPage,
   shownOn,
   type Shown
 } from '@/home/layout'
 import { appPath, starterPaths, type App, type LayoutPage as Pages, type Size, type WidgetItem } from '@/home/model'
 import { isFocusTaken } from '@/home/menuFocus'
 import { AddPage, PageDots, PageField, PageIcon, PageTabs, useIsWide, useSwipe } from '@/home/Pages'
-import { Found } from '@/home/Found'
-import { useChart } from '@/home/chart'
+import { chartFor } from '@/home/chart'
 import { AppFrame, InPlace } from '@/home/AppFrame'
-import { FramePage, READINGS_GRID, useArrangement } from '@/home/FramePage'
+import { FrameControls } from '@/home/FrameControls'
+import { BESIDE, FramePage, useArrangement } from '@/home/FramePage'
 import { GRID, SPANS } from '@/home/grid'
-import { ownPage, presetOf, sectionsOf, type Preset } from '@/home/presets'
+import { asOrdinary, pagesToSave, startPages } from '@/home/presets'
 import { useApps } from '@/home/useApps'
 import { useLayout } from '@/home/useLayout'
 import { AddonIcon } from '@/addons/AddonIcon'
+import { nameOf } from '@/addons/model'
 import { useBoatData } from '@/data/useBoatData'
 import { queries, useIsAdmin } from '@/server/queries'
 import { typeOf } from '@/widgets/catalog'
@@ -78,7 +82,7 @@ export function HomePage() {
   const apps = useApps()
   const background = useShownBackground()
   const boat = useBoatName()
-  const { items, isRead } = useBoatData()
+  const { items, isRead, error: unread } = useBoatData()
   // As one string, so the layout is worked out again only when what the boat reports of these changes.
   const starters = starterPaths(new Map(items.map((item) => [item.path, item]))).join(' ')
   const layout = useLayout(apps.data, starters)
@@ -99,7 +103,15 @@ export function HomePage() {
     [items, definitions]
   )
   const { saveForBoat } = layout
-  const pages = draft ?? layout.pages
+  const chart = useMemo(() => chartFor(apps.data ?? [], layout.lastUsed), [apps.data, layout.lastUsed])
+  const saved = useMemo(
+    () =>
+      layout.isDefault
+        ? [...layout.pages, ...startPages(items, chart)]
+        : layout.pages.map((page) => asOrdinary(page, items)),
+    [layout.pages, layout.isDefault, items, chart]
+  )
+  const pages = draft ?? saved
   // The address holds the page that is showing, so it can be bookmarked. Without one it is the first.
   const [params, setParams] = useSearchParams()
   const current = Math.max(0, pageIds(pages).indexOf(params.get('page') ?? ''))
@@ -137,8 +149,8 @@ export function HomePage() {
     turn.current = (by) => show(current + by)
   })
   // Compared with what editing started from. What's saved can change underneath, from another device.
-  const [from, setFrom] = useState<Pages[]>()
-  const isChanged = !!draft && draft !== from
+  const [from, setFrom] = useState<{ pages: Pages[]; saved: Pages[] }>()
+  const isChanged = !!draft && draft !== from?.pages
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey)) {
@@ -169,22 +181,22 @@ export function HomePage() {
   }, [isChanged, setting, isAddingPage, isFinding, removing])
   // Editing what hasn't loaded would save an empty layout over the real one. A Home nobody has arranged starts with
   // widgets for what the boat reports, so it waits for the boat's data too.
-  const isReady = !!apps.data && !layout.isPending && !layout.error && !layout.isUnsure && isRead
+  // A page saved by the name of its preset is made of that data, so one that couldn't be read isn't changed.
+  const isKnown = isRead && !(unread && layout.pages.some((page) => page.preset))
+  const isReady = !!apps.data && !layout.isPending && !layout.error && !layout.isUnsure && isKnown
   const edit = () => {
     if (!isReady) return
     // Every page gets an id to be known by, so one keeps its address when the pages are moved around. Giving them
     // isn't a change by itself.
-    const ids = pageIds(layout.pages)
-    const identified = layout.pages.map((page, index) => (page.id === ids[index] ? page : { ...page, id: ids[index] }))
-    setFrom(identified)
+    const ids = pageIds(saved)
+    const identified = saved.map((page, index) => (page.id === ids[index] ? page : { ...page, id: ids[index] }))
+    setFrom({ pages: identified, saved: layout.pages })
     setDraft(identified)
   }
-  const addPage = (preset?: Preset) => {
+  const addPage = (made?: Partial<Pages>) => {
     setIsAddingPage(false)
     if (!draft) return
-    // A ready-made page starts with its own name and icon, which can be changed as any page's can.
-    const more = preset && { preset: preset.preset, name: preset.name, icon: preset.icon }
-    const next = [...draft, newPage(draft, more)]
+    const next = [...draft, newPage(draft, made)]
     setDraft(next)
     show(next.length - 1, next)
   }
@@ -201,13 +213,14 @@ export function HomePage() {
     setDraft(next)
     show(Math.min(current, next.length - 1), next)
   }
+  const toSave = (next: Pages[]) => (from ? pagesToSave(next, from.pages, from.saved) : next)
   const saveForMe = () => {
-    if (isChanged) layout.setPages(draft)
+    if (isChanged) layout.setPages(toSave(draft))
     setDraft(undefined)
   }
   const saveForEveryone = () => {
     if (!draft || !saveForBoat) return
-    saveForBoat(draft).then(
+    saveForBoat(toSave(draft)).then(
       () => {
         // An arrangement of my own would hide the one I just gave everyone.
         if (layout.isArranged) layout.reset()
@@ -218,10 +231,11 @@ export function HomePage() {
   }
   const page = pages[current]
   const name = pageName(page, current)
-  // A ready-made page, which shows what it finds on the boat in place of what someone put there.
-  const preset = presetOf(page?.preset)
-  const isFramed = !!preset?.hasChart
-  const chart = useChart(apps.data, layout.lastUsed, !layout.isPending && !layout.error)
+  // A page with an app frame is led by it. Anything else on the page is beside the frame.
+  const frame = frameOn(pages, current)
+  const isFramed = !!frame
+  const frameApp = apps.data?.find((each) => each.id === frame?.app)
+  const frameName = frameApp?.name ?? (frame ? nameOf(frame.app) : '')
   // Pages led by an app frame that have been shown, in that order. Each keeps its app running while Home is open.
   const [framed, setFramed] = useState<string[]>([])
   const pageId = pageIds(pages)[current]
@@ -246,7 +260,6 @@ export function HomePage() {
       isArranging={!!draft && pages.length > 1}
     />
   )
-  const changePreset = (next: Pages) => draft && setDraft(setPage(draft, current, next))
   return (
     <div ref={box} className={cn('relative flex flex-col', isFramed ? 'h-full' : 'min-h-full')}>
       <Page
@@ -305,7 +318,7 @@ export function HomePage() {
                   size="icon"
                   aria-label="Remove page"
                   title={`Remove ${name}`}
-                  // An empty page has nothing to lose, and what a ready-made one found is found again.
+                  // An empty page has nothing to lose.
                   onClick={() => (page?.items.length ? setRemoving(true) : dropPage())}
                 >
                   <Trash2 />
@@ -335,13 +348,13 @@ export function HomePage() {
           ) : (
             <>
               {/* Here and not on the app, whose own buttons reach every corner of it on a small screen. */}
-              {isFramed && chart && (
+              {frameApp && (
                 <ButtonLink
-                  to={appPath(chart.id)}
+                  to={appPath(frameApp.id)}
                   variant="raised"
                   size="icon"
-                  aria-label={`Open ${chart.name}`}
-                  title={`Open ${chart.name}`}
+                  aria-label={`Open ${frameApp.name}`}
+                  title={`Open ${frameApp.name}`}
                 >
                   <Maximize2 />
                 </ButtonLink>
@@ -375,50 +388,33 @@ export function HomePage() {
                 </Message>
               )
             const shown = shownOn(pages, found, current)
-            if (!found.length && !shown.length && !draft && !preset && pages.length < 2) return <NoApps />
+            if (!found.length && !shown.length && !draft && !isFramed && pages.length < 2) return <NoApps />
             // Outside editing a change is saved as it is made.
-            const change = draft ? setDraft : isReady ? layout.setPages : undefined
+            const change = draft
+              ? setDraft
+              : isReady
+                ? (next: Pages[]) => layout.setPages(pagesToSave(next, saved, layout.pages))
+                : undefined
             const nothing = pages.length > 1 ? 'Nothing on this page' : 'Nothing on Home'
-            const content = (
-              <>
-                {preset && page && (
-                  <Found
-                    preset={preset}
-                    page={page}
-                    items={items}
-                    context={context}
-                    isEditing={!!draft}
-                    // What was added by hand follows, so the page is never called empty for want of what it finds.
-                    isAlone={!shown.length}
-                    grid={isFramed ? READINGS_GRID[arrangement] : undefined}
-                    onChange={changePreset}
-                    onOwn={() => changePreset(ownPage(preset, items, page))}
-                  />
-                )}
-                {shown.length ? (
-                  // Set apart from what a ready-made page found, which comes first.
-                  <div className={cn(preset && 'pt-6')}>
-                    <Grid
-                      shown={shown}
-                      pages={pages}
-                      on={current}
-                      context={context}
-                      onSettings={change && ((item) => setSetting({ item }))}
-                      isEditing={!!draft}
-                      onEdit={isReady ? edit : undefined}
-                      onChange={setDraft}
-                    />
-                  </div>
-                ) : preset ? null : draft ? (
-                  <Message title={nothing} action={<Button onClick={() => find()}>Add</Button>}>
-                    Apps and widgets go here.
-                  </Message>
-                ) : (
-                  <Message title={nothing} action={<Button onClick={() => find()}>Add</Button>}>
-                    Apps and widgets go here. Every app is still a search away.
-                  </Message>
-                )}
-              </>
+            const content = shown.length ? (
+              <Grid
+                shown={shown}
+                pages={pages}
+                on={current}
+                context={context}
+                className={frame ? BESIDE[arrangement] : GRID}
+                onSettings={change && ((item) => setSetting({ item }))}
+                isEditing={!!draft}
+                onEdit={isReady ? edit : undefined}
+                onChange={setDraft}
+              />
+            ) : (
+              <Message
+                title={frame ? `Nothing beside ${frameName}` : nothing}
+                action={<Button onClick={() => find()}>Add</Button>}
+              >
+                {draft ? 'Apps and widgets go here.' : 'Apps and widgets go here. Every app is still a search away.'}
+              </Message>
             )
             const ids = pageIds(pages)
             const credit = background && (
@@ -430,29 +426,52 @@ export function HomePage() {
             return (
               <>
                 {framed.map((id) => {
-                  const isShown = isFramed && id === pageId
-                  // One whose page was removed, or is an ordinary page now, stops.
-                  if (!presetOf(pages[ids.indexOf(id)]?.preset)?.hasChart) return null
+                  const at = ids.indexOf(id)
+                  const its = frameOn(pages, at)
+                  // One whose page or frame was removed stops.
+                  if (!its) return null
+                  const isShown = at === current
+                  const app = found.find((each) => each.id === its.app)
+                  const hasMore = shown.length > 0 || !!draft
                   return (
                     <FramePage
                       key={id}
                       isShown={isShown}
-                      frame={chart ? <AppFrame app={chart} /> : <NoChart />}
+                      frame={app ? <AppFrame key={its.id} app={app} /> : <Gone id={its.app} />}
+                      controls={
+                        isShown &&
+                        draft && (
+                          <FrameControls
+                            name={app?.name ?? nameOf(its.app)}
+                            isToEdge={arrangement === 'panel'}
+                            onRemove={() => setDraft(remove(draft, its.id))}
+                            onIcon={app && !isOn(draft, app.id) ? () => setDraft(frameToIcon(draft, its)) : undefined}
+                            others={draft.flatMap((page, index) =>
+                              index === current || frameOn(draft, index) ? [] : [{ index, name: pageName(page, index) }]
+                            )}
+                            onCarry={(to) => setDraft(moveTo(draft, its.id, to))}
+                          />
+                        )
+                      }
                       arrangement={arrangement}
                       enter={enter}
                       above={isShown && draft && !isWide && <div className="flex-none pb-3">{heading}</div>}
-                      summary={isShown ? sectionsOf(preset, items, page).flatMap((section) => section.widgets) : []}
+                      summary={isShown ? shown.flatMap(({ item }) => (item.type === 'widget' ? [item] : [])) : []}
                       context={context}
                       isEditing={!!draft}
                       foot={
                         <>
-                          {dots}
+                          {arrangement === 'panel' && dots}
                           {credit}
                         </>
                       }
                     >
-                      {isShown && content}
-                      {isShown && arrangement !== 'panel' && credit}
+                      {isShown && hasMore && (
+                        <>
+                          {content}
+                          {arrangement !== 'panel' && credit}
+                        </>
+                      )}
                     </FramePage>
                   )
                 })}
@@ -511,7 +530,6 @@ export function HomePage() {
                 <AddPage
                   open={isAddingPage}
                   onOpenChange={setIsAddingPage}
-                  pages={pages}
                   items={items}
                   chart={chart}
                   onAdd={addPage}
@@ -630,6 +648,8 @@ interface GridProps {
   /** The page being shown. */
   on: number
   context: Context
+  /** How the tiles are laid out. */
+  className: string
   /** Opens a widget's settings. Missing while Home can't be changed. */
   onSettings?: (item: WidgetItem) => void
   isEditing: boolean
@@ -646,7 +666,7 @@ const SLIP_PX = 8
  * The apps and widgets on Home. Touching one opens it, and holding one picks it up and starts editing, in the same
  * press. While editing, one drags at once, and touching it offers the same moves without dragging.
  */
-function Grid({ shown, pages, on, context, isEditing, onEdit, onChange, onSettings }: GridProps) {
+function Grid({ shown, pages, on, context, className, isEditing, onEdit, onChange, onSettings }: GridProps) {
   // The press that started editing keeps the constraint it began with until it lets go.
   const [isFirstHold, setIsFirstHold] = useState(false)
   const isQuick = isEditing && !isFirstHold
@@ -690,7 +710,7 @@ function Grid({ shown, pages, on, context, isEditing, onEdit, onChange, onSettin
       }}
     >
       <SortableContext items={shown.map(({ item }) => item.id)} strategy={rectSortingStrategy}>
-        <ul className={GRID}>
+        <ul className={className}>
           {shown.map((one, index) => (
             <GridTile
               key={one.item.id}
@@ -703,6 +723,7 @@ function Grid({ shown, pages, on, context, isEditing, onEdit, onChange, onSettin
               onRemove={() => onChange(remove(pages, one.item.id))}
               onSettings={onSettings}
               onResize={(item, size) => onChange(replace(pages, { ...item, size }))}
+              onFrame={one.app && !frameOn(pages, on) ? () => onChange(addFrame(pages, one.item.id, on)) : undefined}
               others={others}
               onCarry={(to) => onChange(moveTo(pages, one.item.id, to))}
             />
@@ -766,6 +787,8 @@ interface GridTileProps {
   onRemove: () => void
   onSettings?: (item: WidgetItem) => void
   onResize: (item: WidgetItem, size: Size) => void
+  /** Shows an app on the page, running. Missing when the page shows one already. */
+  onFrame?: () => void
   /** The other pages, for carrying this to one of them. */
   others: { index: number; name: string }[]
   onCarry: (to: number) => void
@@ -781,6 +804,7 @@ function GridTile({
   onRemove,
   onSettings,
   onResize,
+  onFrame,
   others,
   onCarry
 }: GridTileProps) {
@@ -893,6 +917,11 @@ function GridTile({
                 {each === size && <Check className="ml-auto" />}
               </DropdownMenuItem>
             ))}
+          {onFrame && (
+            <DropdownMenuItem onClick={onFrame}>
+              <AppWindow /> Show on the page
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem disabled={!onEarlier} onClick={onEarlier}>
             <ArrowLeft /> Move earlier
           </DropdownMenuItem>
@@ -913,13 +942,11 @@ function GridTile({
   )
 }
 
-function NoChart() {
-  const isAdmin = useIsAdmin()
+/** What stands in the place of an app that isn't installed any more. */
+function Gone({ id }: { id: string }) {
   return (
     <InPlace>
-      <Message title="No chart app" action={isAdmin && <ButtonLink to="/plugins">See plugins</ButtonLink>}>
-        Freeboard-SK may have been turned off or uninstalled.
-      </Message>
+      <Message title={`${nameOf(id)} isn’t here`}>It may have been turned off or uninstalled.</Message>
     </InPlace>
   )
 }

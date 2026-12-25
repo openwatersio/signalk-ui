@@ -38,7 +38,7 @@ const number = (path: string) => ({
 })
 const device = (widget: string, root: string, size: string) => ({ type: 'widget', id: root, widget, root, size })
 
-/** Home as someone might arrange it, with the ready-made pages after it. */
+/** Home as someone might arrange it, with a page for each kind of equipment after it. */
 const PAGES = [
   {
     items: [
@@ -55,9 +55,35 @@ const PAGES = [
       app('@mxtommy/kip')
     ]
   },
-  { id: 'sailing', name: 'Sailing', icon: 'wind', preset: 'sailing', items: [] },
-  { id: 'electrical', name: 'Electrical', icon: 'battery', preset: 'electrical', items: [] },
-  { id: 'tanks', name: 'Tanks', icon: 'droplet', preset: 'tanks', items: [] }
+  {
+    id: 'sailing',
+    name: 'Sailing',
+    icon: 'wind',
+    items: ['environment.wind.speedApparent', 'navigation.speedOverGround'].map((path) => ({
+      ...number(path),
+      id: `sailing:${path}`
+    }))
+  },
+  {
+    id: 'electrical',
+    name: 'Electrical',
+    icon: 'battery',
+    items: [
+      device('battery', 'electrical.batteries.house', '2x1'),
+      device('battery', 'electrical.batteries.starter', '2x1'),
+      device('solar-charger', 'electrical.solar.1', '2x1'),
+      device('charger', 'electrical.chargers.shore', '1x1')
+    ].map((item) => ({ ...item, id: `electrical:${item.root}` }))
+  },
+  {
+    id: 'tanks',
+    name: 'Tanks',
+    icon: 'droplet',
+    items: ['tanks.fuel.0', 'tanks.freshWater.0'].map((root) => ({
+      ...device('tank', root, '1x2'),
+      id: `tanks:${root}`
+    }))
+  }
 ]
 
 /** A page with few enough widgets to show the photo behind them. */
@@ -167,14 +193,27 @@ test('Home: apps and widgets', async ({ page }) => {
   await shoot(page, 'home')
 })
 
-test('Home: a ready-made page', async ({ page }) => {
+test('Home: a page for the electrics', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 700 })
   await open(page, 'dark', './#/?page=electrical')
   await expect(page.getByText('House bank')).toBeVisible()
   await shoot(page, 'home-electrical')
 })
 
-const UNDERWAY_PAGE = { id: 'underway', name: 'Underway', icon: 'sailboat', preset: 'underway', items: [] }
+const UNDERWAY_PAGE = {
+  id: 'underway',
+  name: 'Underway',
+  icon: 'sailboat',
+  items: [
+    { type: 'frame', id: 'chart', app: '@signalk/freeboard-sk' },
+    ...[
+      'navigation.speedOverGround',
+      'environment.depth.belowTransducer',
+      'environment.wind.speedApparent',
+      'navigation.courseOverGroundTrue'
+    ].map((path) => ({ ...number(path), id: `underway:${path}`, size: '2x1' }))
+  ]
+}
 /** The chart draws its map from the internet, some time after it has loaded. */
 const underway = async (page: Page, look: Look) => {
   await save({ pages: [PAGES[0], UNDERWAY_PAGE], background: { kind: 'none' } })

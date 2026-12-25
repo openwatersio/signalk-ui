@@ -1,0 +1,74 @@
+import { useRef, useState } from 'react'
+import { CircleMinus, CornerUpRight, Minus, SquareDashed } from 'lucide-react'
+import { cn } from 'cn'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import { isFocusTaken } from './menuFocus'
+
+interface FrameControlsProps {
+  name: string
+  /** The frame goes to the edges of the screen, so nothing can hang over its corner. */
+  isToEdge: boolean
+  onRemove: () => void
+  /** Missing when the app's icon is already on Home. */
+  onIcon?: () => void
+  /** The other pages it could go to. */
+  others: { index: number; name: string }[]
+  onCarry: (to: number) => void
+}
+
+/** What lies over an app frame while Home is edited: a touch offers what can be done with it, as on any tile. */
+export function FrameControls({ name, isToEdge, onRemove, onIcon, others, onCarry }: FrameControlsProps) {
+  const [isOpen, setIsOpen] = useState(false)
+  const cover = useRef<HTMLButtonElement>(null)
+  // The frame is too large for a menu to open beside, so it opens at the corner.
+  const corner = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+  return (
+    <>
+      <button
+        ref={cover}
+        type="button"
+        aria-label={`Arrange ${name}`}
+        aria-haspopup="menu"
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen(true)}
+        className="absolute inset-0 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+      />
+      <button
+        ref={corner}
+        type="button"
+        aria-label={`Remove ${name}`}
+        onClick={onRemove}
+        className={cn(
+          'absolute flex size-7 items-center justify-center rounded-full bg-muted text-foreground shadow-sm ring-1 ring-border outline-none focus-visible:ring-3 focus-visible:ring-ring/50 in-data-photo:bg-black/55 in-data-photo:backdrop-blur-md',
+          isToEdge ? 'top-2 left-2' : '-top-2.5 -left-2.5'
+        )}
+      >
+        <Minus className="size-4" strokeWidth={3} />
+      </button>
+      <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
+        <DropdownMenuContent
+          align="start"
+          anchor={corner}
+          ref={menu}
+          finalFocus={() => !isFocusTaken(menu.current) && cover.current}
+          aria-label={`Arrange ${name}`}
+        >
+          {onIcon && (
+            <DropdownMenuItem onClick={onIcon}>
+              <SquareDashed /> Show as an icon
+            </DropdownMenuItem>
+          )}
+          {others.map((other) => (
+            <DropdownMenuItem key={other.index} onClick={() => onCarry(other.index)}>
+              <CornerUpRight /> Move to {other.name}
+            </DropdownMenuItem>
+          ))}
+          <DropdownMenuItem onClick={onRemove}>
+            <CircleMinus /> Remove from Home
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
+  )
+}

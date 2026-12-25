@@ -33,19 +33,21 @@ export function useArrangement(box: RefObject<HTMLElement | null>) {
   return arrangement
 }
 
-/** How the widgets the page found are laid out. What is added goes under them. */
-export const READINGS_GRID: Record<Arrangement, string> = {
-  // In quarters even while there are fewer, so another that arrives changes the size of none.
-  side: 'grid h-full grid-rows-[repeat(4,minmax(7rem,1fr))] gap-1',
-  stacked: 'grid auto-rows-[9rem] grid-cols-4 gap-1',
-  panel: 'grid auto-rows-[7.75rem] grid-cols-2 gap-1'
+/** The grid of what is beside the frame. Sizes count here as on any page. */
+export const BESIDE: Record<Arrangement, string> = {
+  // In quarters even while there are fewer, so another that is added changes the size of none until there are more.
+  side: 'grid min-h-full grid-flow-dense auto-rows-[minmax(7rem,calc((100cqh-0.75rem)/4))] grid-cols-2 gap-1',
+  stacked: 'grid grid-flow-dense auto-rows-[9rem] grid-cols-8 gap-1',
+  panel: 'grid grid-flow-dense auto-rows-[7.75rem] grid-cols-4 gap-1'
 }
 
 interface FramePageProps {
   /** Hidden, the app keeps running, so coming back to it is instant. */
   isShown: boolean
-  /** The frame that leads the page, or what stands in its place. */
+  /** The frame that leads the page. */
   frame: ReactNode
+  /** Drawn over the frame, for arranging it. */
+  controls?: ReactNode
   arrangement: Arrangement
   /** Which side the page comes in from. */
   enter?: string
@@ -55,10 +57,10 @@ interface FramePageProps {
   summary: WidgetItem[]
   context: Context
   isEditing: boolean
-  /** What stays under the panel, open or closed. */
+  /** What stays under the panel, open or closed, and under a frame with nothing beside it. */
   foot?: ReactNode
-  /** Everything beside the frame. */
-  children: ReactNode
+  /** Everything beside the frame. With nothing, the frame has the whole page. */
+  children?: ReactNode
 }
 
 /**
@@ -68,6 +70,7 @@ interface FramePageProps {
 export function FramePage({
   isShown,
   frame,
+  controls,
   arrangement,
   enter,
   above,
@@ -113,12 +116,14 @@ export function FramePage({
             // Twelve columns, of which the frame has eight.
             arrangement === 'side' ? 'flex-[2]' : 'flex-1',
             // Set in as far as the widgets are in their places, so their edges line up.
-            !isPanel && 'm-1 overflow-hidden rounded-xl shadow-card'
+            !isPanel && 'm-1'
           )}
         >
-          {frame}
+          <div className={cn('size-full', !isPanel && 'overflow-hidden rounded-xl shadow-card')}>{frame}</div>
+          {controls}
         </div>
         {isShown &&
+          !!children &&
           (isPanel ? (
             <Panel over={box} summary={summary} context={context} isEditing={isEditing} foot={foot}>
               {children}
@@ -128,13 +133,14 @@ export function FramePage({
               className={cn(
                 // Room around the widgets for what hangs over their corners while editing.
                 '-m-2 flex min-w-0 flex-col overflow-y-auto p-2',
-                arrangement === 'side' ? 'flex-1' : 'max-h-[45%] flex-none'
+                arrangement === 'side' ? '[container-type:size] flex-1' : 'max-h-[45%] flex-none'
               )}
             >
               {children}
             </div>
           ))}
       </div>
+      {isShown && !children && <div className="flex flex-none flex-col items-center">{foot}</div>}
     </div>
   )
 }

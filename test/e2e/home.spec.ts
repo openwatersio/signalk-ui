@@ -58,13 +58,14 @@ test.describe('an app on its own', () => {
     await expect(page.getByRole('status', { name: 'Loading KIP' })).toHaveCount(0)
   })
 
-  test('can be on another site', async ({ page, baseURL }) => {
-    // The same server by its other name, which a browser takes for another site.
-    const elsewhere = `${baseURL!.replace('localhost', '127.0.0.1')}/signalk`
-    expect(elsewhere).not.toContain('localhost')
-    await page.route(KIP, (route) => route.fulfill({ status: 302, headers: { location: elsewhere } }))
+  test('can be on another site', async ({ page }) => {
+    const ELSEWHERE = 'http://instruments.test/'
+    await page.route(ELSEWHERE, (route) => route.fulfill({ contentType: 'text/html', body: 'Instruments' }))
+    await page.route(KIP, (route) =>
+      route.fulfill({ contentType: 'text/html', body: `<script>location.replace('${ELSEWHERE}')</script>` })
+    )
     await page.goto(PAGE)
-    await expect(page.frameLocator('iframe').getByText('endpoints')).toBeVisible()
+    await expect(page.frameLocator('iframe').getByText('Instruments')).toBeVisible()
     await expect(page.getByRole('status', { name: 'Loading KIP' })).toHaveCount(0)
     await expect(page.getByText('KIP didn’t load')).toHaveCount(0)
   })

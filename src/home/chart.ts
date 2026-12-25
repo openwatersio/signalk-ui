@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { byLastUsed } from './layout'
 import type { App } from './model'
 
@@ -14,12 +13,3 @@ export const chartFor = (apps: App[], lastUsed?: Record<string, number>): App | 
     CHART_APPS.flatMap((id) => apps.find((app) => app.id === id) ?? []),
     lastUsed
   )[0]
-
-/** The chart for as long as Home is open: the one it started with, whichever app another device opens meanwhile. */
-export function useChart(apps: App[] = [], lastUsed?: Record<string, number>, isReady = true) {
-  const [id, setId] = useState<string>()
-  const app = apps.find((each) => each.id === id) ?? chartFor(apps, lastUsed)
-  // Until the layout has loaded, nothing is known of what was opened last.
-  if (isReady && app && app.id !== id) setId(app.id)
-  return app
-}

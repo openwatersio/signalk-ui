@@ -1,6 +1,6 @@
 # Home
 
-**Status: partly built.** Apps, arranging, the header, the background, several pages, a page led by a chart and nine kinds of widget are built. [Pages](#pages) and [Presets](#presets) say how each differs from what is built.
+**Status: partly built.** Apps, arranging, the header, the background, several pages, an app shown in place on a page, presets and nine kinds of widget are built. [Pages](#pages) and [Presets](#presets) say how each differs from what is built.
 
 Home is the landing page for everyday users. Eventually it's the interface to a boat and its data: from it you open apps and see how the boat's systems are doing.
 
@@ -185,7 +185,7 @@ Underway, on a tablet
 +---------------------------------+---------------+
 ```
 
-Moving between pages, adding, naming and ordering them are built. Items on a page are in one list, packed together from the top, and only app icons and widgets can be on it. The [Underway preset](#presets) shows a chart in a fixed arrangement, fitted to each kind of screen as in [On other screens](#on-other-screens), with one difference: the button that opens the app full screen is in the page bar, because on a phone Freeboard-SK's own buttons, man overboard among them, reach the corners of the frame. The rest of this section is not built.
+Moving between pages, adding, naming and ordering them are built. Items on a page are in one list, packed together from the top. Any app can be shown in place on any page, one to a page. It leads the page whatever else is there, with everything else beside it, under it or in the panel, as in [On other screens](#on-other-screens), and it can't be moved or resized. The button that opens the app full screen is in the page bar, because on a phone Freeboard-SK's own buttons, man overboard among them, reach the corners of the frame. The rest of this section is not built.
 
 ### The grid
 
@@ -332,7 +332,9 @@ A preset makes a page. It is code that looks at what the boat reports, picks wid
 - **Names come from the boat.** A device is called by the `name` it reports, and failing that by where it is: `electrical.batteries.house` is "House battery". A numbered one is called by its kind, with a number only when there is more than one: "Fuel tank", "Fresh water tank 2".
 - **More than a page holds** goes on a second page.
 
-What is built differs: Underway, Electrical, Tanks, Engines and Sailing are offered when adding a page, and a page made from one is worked out again each time it opens. It is saved as the name of its preset, with what someone hid, moved or resized, and the widgets and apps they added after what it found. It becomes an ordinary page, holding what it showed, only when someone chooses "Make this my own page" while editing. Underway has no such choice until the grid can hold a frame.
+What is built differs in three ways. "Add a page" gives each preset's name, what it shows and how much of it was found, without drawing it. Items have no places, so they are packed in the preset's order. Nothing goes on a second page, and a full one scrolls.
+
+Version 0.1 saved a page made from a preset by the preset's name, with what someone hid, moved, resized or added. Such a page is still worked out from what the boat reports each time it opens. It is saved as an ordinary page the first time someone changes it, and changing another page leaves it alone, so the engines of a boat at the dock aren't lost from it.
 
 ## Later
 

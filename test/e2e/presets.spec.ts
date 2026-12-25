@@ -42,10 +42,11 @@ const done = async (page: Page) => {
   expect((await saved).ok()).toBe(true)
 }
 const adding = (page: Page) => page.getByRole('dialog', { name: 'Add a page' })
-const kind = (page: Page, name: string) => page.getByRole('region', { name })
+const tiles = (page: Page, widget: string) => page.locator(`[data-widget="${widget}"]`)
+/** As 0.1 saved a page made from a preset. */
 const ELECTRICAL = { id: 'power', name: 'Electrical', icon: 'battery', preset: 'electrical', items: [] }
 
-test('offers the ready-made pages that have something to show, and adds one', async ({ page }) => {
+test('offers the presets that have something to show, and makes an ordinary page from one', async ({ page }) => {
   await seed([{ items: [FREEBOARD] }])
   await report(page)
   await page.goto('./')
@@ -60,21 +61,28 @@ test('offers the ready-made pages that have something to show, and adds one', as
 
   await expect(page.getByRole('heading', { level: 1, name: 'Electrical' })).toBeVisible()
   // A device is known by the name it reports, and one that reports less shows less.
-  await expect(kind(page, 'Batteries').getByRole('button', { name: 'Arrange House bank' })).toBeVisible()
-  await expect(kind(page, 'Batteries').locator('[data-widget="battery"]')).toHaveCount(2)
-  await expect(kind(page, 'Solar').locator('[data-widget="solar-charger"]')).toHaveCount(1)
-  await expect(kind(page, 'Chargers').getByText('Shore charger')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Arrange House bank' })).toBeVisible()
+  await expect(tiles(page, 'battery')).toHaveCount(2)
+  await expect(tiles(page, 'solar-charger')).toHaveCount(1)
+  await expect(tiles(page, 'charger')).toContainText('Shore charger')
   await done(page)
 
-  // What it found isn't saved: the page finds it again each time.
   const { pages } = await stored()
-  expect(pages[1]).toMatchObject({ preset: 'electrical', name: 'Electrical', icon: 'battery', items: [] })
-  const house = kind(page, 'Batteries').getByRole('link', { name: /^House bank: 82%, 12\.8 V, -4\.2 A/ })
-  await house.click()
+  expect(Object.keys(pages[1]).sort()).toEqual(['icon', 'id', 'items', 'name'])
+  expect(pages[1]).toMatchObject({ name: 'Electrical', icon: 'battery' })
+  // Each is a widget with an id no other widget on Home has.
+  expect(pages[1].items.every((item: { id: string }) => /^[0-9a-f]{12}$/.test(item.id))).toBe(true)
+  expect(pages[1].items.map((item: { root: string }) => item.root)).toEqual([
+    'electrical.batteries.house',
+    'electrical.batteries.starter',
+    'electrical.solar.1',
+    'electrical.chargers.shore'
+  ])
+  await page.getByRole('link', { name: /^House bank: 82%, 12\.8 V, -4\.2 A/ }).click()
   await expect(page).toHaveURL(/#\/data\/electrical\/batteries\/house\/capacity\/stateOfCharge$/)
 })
 
-test('renames a ready-made page that was just added', async ({ page }) => {
+test('renames a page made from a preset that was just added', async ({ page }) => {
   await page.goto('./')
   await edit(page)
   await page.getByRole('navigation', { name: 'Pages' }).getByRole('button', { name: 'Add page' }).click()
@@ -92,7 +100,7 @@ test('renames a ready-made page that was just added', async ({ page }) => {
   await naming.pressSequentially('Under way')
   await expect(page.getByRole('heading', { name: 'Under way' })).toBeVisible()
   await done(page)
-  expect((await stored()).pages.at(-1)).toMatchObject({ name: 'Under way', preset: 'sailing' })
+  expect((await stored()).pages.at(-1)).toMatchObject({ name: 'Under way' })
   // And again once it is saved, from a fresh load.
   await page.reload()
   await edit(page)
@@ -100,104 +108,88 @@ test('renames a ready-made page that was just added', async ({ page }) => {
   await naming.fill('Sail')
   await expect(page.getByRole('heading', { name: 'Sail', exact: true })).toBeVisible()
   await done(page)
-  expect((await stored()).pages.at(-1)).toMatchObject({ name: 'Sail', preset: 'sailing' })
+  expect((await stored()).pages.at(-1)).toMatchObject({ name: 'Sail' })
 })
 
-test('doesn’t offer a page with nothing to show, or one already on Home', async ({ page }) => {
+test('doesn’t offer a page with nothing to show, and offers one again that was added before', async ({ page }) => {
   await seed([{ items: [FREEBOARD] }, { ...ELECTRICAL }])
-  await report(page, { tanks: { fuel: { 0: { currentLevel: { value: 0.5, meta: { units: 'ratio' } } } } } })
+  await report(page, {
+    tanks: { fuel: { 0: { currentLevel: { value: 0.5, meta: { units: 'ratio' } } } } },
+    electrical: { batteries: { house: { voltage: { value: 12.8, meta: { units: 'V' } } } } }
+  })
   await page.goto('./')
   await edit(page)
   await page.getByRole('navigation', { name: 'Pages' }).getByRole('button', { name: 'Add page' }).click()
   await expect(adding(page).getByRole('button', { name: /^Tanks.*1 found$/ })).toBeVisible()
   await expect(adding(page).getByRole('button', { name: /^Empty page/ })).toBeVisible()
   await expect(adding(page).getByRole('button', { name: /^Engines/ })).toHaveCount(0)
-  await expect(adding(page).getByRole('button', { name: /^Electrical/ })).toHaveCount(0)
+  await expect(adding(page).getByRole('button', { name: /^Electrical.*1 found$/ })).toBeVisible()
 })
 
-test('says so when a ready-made page finds nothing', async ({ page }) => {
-  await seed([{ items: [FREEBOARD] }, { ...ELECTRICAL }])
-  await page.goto('./#/?page=power')
-  await expect(page.getByText('Nothing to show yet')).toBeVisible()
-})
-
-test('hides, resizes and moves what a page found, and shows it again', async ({ page }) => {
-  await seed([{ items: [FREEBOARD] }, { ...ELECTRICAL }])
-  await report(page)
-  await page.goto('./#/?page=power')
-  const batteries = kind(page, 'Batteries').locator('[data-widget="battery"]')
-  await expect(batteries).toHaveCount(2)
-  await edit(page)
-  await page.getByRole('button', { name: 'Hide Solar' }).click()
-  await expect(kind(page, 'Solar')).toHaveCount(0)
-
-  await page.getByRole('button', { name: 'Arrange Starter battery' }).click()
-  await page.getByRole('menuitem', { name: 'Move earlier' }).click()
-  await page.getByRole('button', { name: 'Arrange Starter battery' }).click()
-  await page.getByRole('menuitem', { name: 'Small' }).click()
-  await done(page)
-  await expect(batteries.first()).toContainText('Starter battery')
-
-  const { pages } = await stored()
-  expect(pages[1]).toMatchObject({
-    preset: 'electrical',
-    hidden: ['electrical.solar.1'],
-    sizes: { 'electrical.batteries.starter': '1x1' },
-    items: []
-  })
-  expect(pages[1].order.slice(0, 2)).toEqual(['electrical.batteries.starter', 'electrical.batteries.house'])
-
-  await edit(page)
-  await page.getByRole('button', { name: 'Show 1 hidden' }).click()
-  await expect(kind(page, 'Solar')).toBeVisible()
-})
-
-test('makes a ready-made page my own', async ({ page }) => {
-  await seed([{ items: [FREEBOARD] }, { ...ELECTRICAL, hidden: ['electrical.chargers.shore'] }])
+test('shows a page saved by the name of its preset, and saves it as an ordinary one once Home is changed', async ({
+  page
+}) => {
+  const kip = { type: 'app', id: '@mxtommy/kip' }
+  await seed([
+    { items: [FREEBOARD] },
+    {
+      ...ELECTRICAL,
+      items: [kip],
+      hidden: ['electrical.chargers.shore'],
+      order: ['electrical.batteries.starter', 'electrical.batteries.house'],
+      sizes: { 'electrical.batteries.starter': '1x1' }
+    }
+  ])
   await report(page)
   await page.goto('./#/?page=power')
   await expect(page.locator('[data-widget]')).toHaveCount(3)
+  await expect(tiles(page, 'battery').first()).toContainText('Starter battery')
+  await expect(page.getByRole('link', { name: 'KIP' })).toBeVisible()
+  // Only looking at it saves nothing.
+  expect((await stored()).pages[1]).toHaveProperty('preset')
   await edit(page)
-  await page.getByRole('button', { name: 'Make this my own page' }).click()
-  // An ordinary page has no headings, and its widgets have settings.
-  await expect(kind(page, 'Batteries')).toHaveCount(0)
-  await expect(page.locator('[data-widget]')).toHaveCount(3)
-  await page.getByRole('button', { name: 'Arrange House bank' }).click()
-  await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeEnabled()
-  // And can be carried to another page, as any widget on an ordinary page can.
-  await expect(page.getByRole('menuitem', { name: 'Move to Home' })).toBeVisible()
-  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Remove Solar' }).click()
   await done(page)
+  await expect(page.locator('[data-widget]')).toHaveCount(2)
 
   const { pages } = await stored()
-  expect(pages[1]).not.toHaveProperty('preset')
-  expect(pages[1]).not.toHaveProperty('hidden')
+  expect(Object.keys(pages[1]).sort()).toEqual(['icon', 'id', 'items', 'name'])
   expect(pages[1]).toMatchObject({ id: 'power', name: 'Electrical' })
-  // Each is a widget of its own now, with an id no other widget on Home has.
-  expect(pages[1].items.every((item: { id: string }) => /^[0-9a-f]{12}$/.test(item.id))).toBe(true)
-  expect(pages[1].items.map((item: { root: string }) => item.root)).toEqual([
-    'electrical.batteries.house',
-    'electrical.batteries.starter',
-    'electrical.solar.1'
+  expect(pages[1].items).toEqual([
+    expect.objectContaining({ root: 'electrical.batteries.starter', size: '1x1' }),
+    expect.objectContaining({ root: 'electrical.batteries.house', size: '2x1' }),
+    kip
   ])
 })
 
-test('takes apps and widgets added to it, after what it found', async ({ page }) => {
+test('keeps a page saved by the name of its preset as it was while others change', async ({ page }) => {
   await seed([{ items: [FREEBOARD] }, { ...ELECTRICAL }])
-  await report(page)
-  await page.goto('./#/?page=power')
-  await expect(page.locator('[data-widget]').first()).toBeVisible()
+  await report(page, { electrical: { batteries: { house: { voltage: { value: 12.8, meta: { units: 'V' } } } } } })
+  await page.goto('./')
   await edit(page)
-  // An app is carried here from another page, as to any page.
-  await page.getByRole('button', { name: 'Add', exact: true }).click()
-  await page.getByRole('button', { name: 'KIP on Home' }).click()
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('link', { name: 'KIP' })).toBeVisible()
+  await page.getByRole('button', { name: 'Remove Freeboard-SK' }).click()
   await done(page)
+  expect((await stored()).pages[1]).toEqual(ELECTRICAL)
+})
+
+test('starts with a page for each kind of equipment, which can be changed and removed', async ({ page }) => {
+  await report(page)
+  await page.goto('./')
+  const tabs = page.getByRole('navigation', { name: 'Pages' })
+  await expect(tabs.getByRole('button', { name: 'Underway' })).toBeVisible()
+  for (const name of ['Electrical', 'Tanks', 'Engines']) await expect(tabs.getByRole('button', { name })).toBeVisible()
+  // Looking at them saves nothing.
+  expect((await stored()).pages).toBeUndefined()
+  await tabs.getByRole('button', { name: 'Tanks' }).click()
+  await expect(tiles(page, 'tank')).toHaveCount(3)
+  await edit(page)
+  await page.getByRole('button', { name: 'Remove page' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove page' }).click()
+  await done(page)
+  await expect(tabs.getByRole('button', { name: 'Tanks' })).toHaveCount(0)
   const { pages } = await stored()
-  expect(pages[1]).toMatchObject({ preset: 'electrical', items: [{ type: 'app', id: '@mxtommy/kip' }] })
-  // What the page found is still there, ahead of it.
-  await expect(kind(page, 'Batteries')).toBeVisible()
+  expect(pages.map(({ name }: { name?: string }) => name)).toEqual([undefined, 'Underway', 'Electrical', 'Engines'])
+  expect(pages.every((each: object) => !('preset' in each))).toBe(true)
 })
 
 test('adds a widget about one device, chosen from the ones the boat has', async ({ page }) => {

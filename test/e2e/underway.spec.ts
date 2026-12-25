@@ -4,7 +4,22 @@ import { report } from './boat'
 const APP_DATA = '/signalk/v1/applicationData'
 const HOME = 'signalk-ui/1.0.0/home'
 const FREEBOARD = { type: 'app', id: '@signalk/freeboard-sk' }
-const UNDERWAY = { id: 'underway', name: 'Underway', icon: 'sailboat', preset: 'underway', items: [] }
+const FRAME = { type: 'frame', id: 'chart', app: FREEBOARD.id }
+const reading = (path: string, id = path) => ({
+  type: 'widget',
+  id,
+  widget: 'number',
+  size: '2x1',
+  paths: { value: { path } }
+})
+const READINGS = [
+  'navigation.speedOverGround',
+  'environment.depth.belowTransducer',
+  'environment.wind.speedApparent',
+  'navigation.courseOverGroundTrue'
+].map((path) => reading(path))
+/** What the Underway preset makes, which is a page like any other. */
+const UNDERWAY = { id: 'underway', name: 'Underway', icon: 'sailboat', items: [FRAME, ...READINGS] }
 const TWO = [{ items: [FREEBOARD] }, UNDERWAY]
 const TABLET = { width: 1180, height: 820 }
 const PHONE = { width: 390, height: 844 }
@@ -86,6 +101,16 @@ const editHome = async (page: Page) => {
   await page.getByRole('button', { name: 'More' }).click()
   await page.getByRole('menuitem', { name: 'Edit Home' }).click()
 }
+const save = async (page: Page) => {
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === 'POST' && response.url().includes(`${HOME}/pages`)
+  )
+  // A menu that is still closing swallows the press on Done.
+  await expect(page.locator('[role=menu]')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Done' }).click()
+  await page.getByRole('menuitem', { name: 'Save for me' }).click()
+  expect((await saved).ok()).toBe(true)
+}
 const middle = async (of: Locator): Promise<Point> => {
   const box = (await of.boundingBox())!
   return [box.x + box.width / 2, box.y + box.height / 2]
@@ -94,7 +119,7 @@ const middle = async (of: Locator): Promise<Point> => {
 test.describe('on a tablet', () => {
   test.use({ viewport: TABLET, hasTouch: true })
 
-  test('is offered with the other ready-made pages, and saves only what kind of page it is', async ({ page }) => {
+  test('is made from its preset as an ordinary page, which can be changed like any other', async ({ page }) => {
     await seed([{ items: [FREEBOARD] }])
     await standIn(page)
     await page.goto('./')
@@ -106,25 +131,88 @@ test.describe('on a tablet', () => {
       .click()
     await expect(page.getByRole('heading', { level: 1, name: 'Underway' })).toBeAttached()
     await expect(chart(page)).toBeVisible()
-
-    // What it found can be hidden, and is not resized or moved.
-    await page.getByRole('button', { name: /^Arrange .*wind speed/i }).click()
-    await expect(page.getByRole('menuitem')).toHaveText(['Hide'])
-    await page.getByRole('menuitem', { name: 'Hide' }).click()
+    await page.getByRole('button', { name: /^Remove .*wind speed/i }).click()
     await expect(widgets(page)).toHaveCount(3)
-    await expect(page.getByRole('button', { name: 'Make this my own page' })).toHaveCount(0)
-    await page.getByRole('button', { name: 'Show 1 hidden' }).click()
-    await expect(widgets(page)).toHaveCount(4)
+    // A widget has all it has elsewhere.
+    await page.getByRole('button', { name: 'Arrange Speed over ground' }).click()
+    await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeEnabled()
+    await page.getByRole('menuitem', { name: 'Small' }).click()
+    await save(page)
 
-    const saved = page.waitForResponse(
-      (response) => response.request().method() === 'POST' && response.url().includes(`${HOME}/pages`)
-    )
-    await page.getByRole('button', { name: 'Done' }).click()
-    await page.getByRole('menuitem', { name: 'Save for me' }).click()
-    expect((await saved).ok()).toBe(true)
     const now = (await stored()).pages
     expect(now[0].items).toEqual([FREEBOARD])
-    expect(now[1]).toEqual({ ...UNDERWAY, id: expect.any(String) })
+    expect(now[1]).toEqual({
+      id: expect.any(String),
+      name: 'Underway',
+      icon: 'sailboat',
+      items: [
+        { ...FRAME, id: expect.any(String) },
+        expect.objectContaining({ widget: 'number', size: '1x1' }),
+        expect.objectContaining({ widget: 'number', size: '2x1' }),
+        expect.objectContaining({ widget: 'number', size: '2x1' })
+      ]
+    })
+  })
+
+  test('the chart can be removed, and any app put in its place', async ({ page }) => {
+    await seed(TWO)
+    await standIn(page)
+    await page.route('**/@mxtommy/kip/', (route) => route.fulfill({ contentType: 'text/html', body: 'Instruments' }))
+    await openPage(page)
+    await editHome(page)
+    await page.getByRole('button', { name: 'Remove Freeboard-SK' }).click()
+    await expect(chart(page)).toHaveCount(0)
+    await expect(widgets(page)).toHaveCount(4)
+    await page.getByRole('button', { name: 'Add', exact: true }).click()
+    await page.getByRole('button', { name: 'Show KIP on this page' }).click()
+    await expect(page.frameLocator('iframe[title="KIP"]').getByText('Instruments')).toBeVisible()
+    // A page shows one app at a time.
+    await page.getByRole('button', { name: 'Add', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'KIP on Home' })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Show .* on this page$/ })).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await save(page)
+    expect((await stored()).pages[1].items[0]).toEqual({ type: 'frame', id: expect.any(String), app: '@mxtommy/kip' })
+  })
+
+  test('an app goes from its icon to the page and back', async ({ page }) => {
+    await seed([{ items: [FREEBOARD, reading('navigation.speedOverGround')] }])
+    await standIn(page)
+    await page.goto('./')
+    await editHome(page)
+    await page.getByRole('button', { name: 'Arrange Freeboard-SK' }).click()
+    await page.getByRole('menuitem', { name: 'Show on the page' }).click()
+    await hasLoaded(page)
+    await expect(widgets(page)).toHaveCount(1)
+    const cover = page.getByRole('button', { name: 'Arrange Freeboard-SK' })
+    await cover.click()
+    const menu = page.getByRole('menu', { name: 'Arrange Freeboard-SK' })
+    await expect(menu).toBeInViewport({ ratio: 1 })
+    await menu.getByRole('menuitem', { name: 'Show as an icon' }).click()
+    await expect(chart(page)).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Arrange Freeboard-SK' })).toBeVisible()
+  })
+
+  test('says so when the app is no longer installed, and lets it be removed', async ({ page }) => {
+    await seed([TWO[0]!, { ...UNDERWAY, items: [{ ...FRAME, app: 'signalk-gone' }, ...READINGS] }])
+    await page.goto('./#/?page=underway')
+    await expect(page.getByText(/isn’t here$/)).toBeVisible()
+    await expect(widgets(page)).toHaveCount(4)
+    await editHome(page)
+    await page.getByRole('button', { name: /^Remove .*gone/i }).click()
+    await expect(page.getByText(/isn’t here$/)).toHaveCount(0)
+  })
+
+  test('the app has the whole page when nothing is beside it', async ({ page }) => {
+    await seed([TWO[0]!, { ...UNDERWAY, items: [FRAME] }])
+    await standIn(page)
+    await openPage(page)
+    const main = (await page.locator('main').boundingBox())!
+    expect((await chart(page).boundingBox())!.width).toBeGreaterThan(main.width * 0.85)
+    await page.setViewportSize(PHONE)
+    await expect(handle(page)).toHaveCount(0)
+    await expect.poll(async () => (await chart(page).boundingBox())!.width).toBe(PHONE.width)
+    await expect(pages(page)).toBeInViewport({ ratio: 1 })
   })
 
   test('shows the chart over two thirds with the widgets beside it, and nothing scrolls', async ({ page }) => {
@@ -220,7 +308,13 @@ test.describe('on a tablet', () => {
       const alone = await places()
       await seed([
         TWO[0]!,
-        { ...UNDERWAY, items: [{ type: 'widget', id: 'house', widget: 'battery', root: 'electrical.batteries.house' }] }
+        {
+          ...UNDERWAY,
+          items: [
+            ...UNDERWAY.items,
+            { type: 'widget', id: 'house', widget: 'battery', root: 'electrical.batteries.house' }
+          ]
+        }
       ])
       await page.reload()
       await hasLoaded(page)
@@ -237,13 +331,18 @@ test.describe('on a tablet', () => {
       expect((await added.boundingBox())!.y).toBeGreaterThan(Math.max(...now.map(({ y, height }) => y + height)))
     })
 
-  test('says so when there is no chart app, and still shows the widgets', async ({ page }) => {
-    await seed(TWO)
-    await page.route('**/skServer/webapps', (route) => route.fulfill({ json: [] }))
-    await page.goto('./#/?page=underway')
-    await expect(page.getByText('No chart app')).toBeVisible()
-    await expect(page.getByRole('link', { name: 'See plugins' })).toBeVisible()
+  test('is made without a chart when there is no chart app', async ({ page }) => {
+    await seed([{ items: [FREEBOARD] }])
+    await page.route('**/skServer/webapps', (route) => route.fulfill({ json: [{ name: '@mxtommy/kip' }] }))
+    await page.goto('./')
+    await editHome(page)
+    await pages(page).getByRole('button', { name: 'Add page' }).click()
+    await page
+      .getByRole('dialog', { name: 'Add a page' })
+      .getByRole('button', { name: /^Underway.*4 found$/ })
+      .click()
     await expect(widgets(page)).toHaveCount(4)
+    await expect(page.locator('iframe')).toHaveCount(0)
   })
 
   test('loads the real chart', async ({ page }) => {
@@ -325,19 +424,20 @@ test.describe('on a tablet', () => {
     expect(await isMarked(page)).toBe(true)
   })
 
-  test('is the chart opened last, even when that can’t be read at first', async ({ page }) => {
-    await seed(TWO)
+  test('is made with the chart opened last', async ({ page }) => {
+    await seed([{ items: [FREEBOARD] }])
     await admin.post(`${APP_DATA}/user/${HOME}/lastUsed`, { data: { 'signalk-binnacle': 5 } })
     await standIn(page)
     await page.route('**/skServer/webapps', (route) =>
       route.fulfill({ json: [{ name: '@signalk/freeboard-sk' }, { name: 'signalk-binnacle' }] })
     )
-    const own = `**${APP_DATA}/user/**`
-    await page.route(own, (route) => route.fulfill({ status: 500, body: 'Broken' }))
-    await page.goto('./#/?page=underway')
-    await expect(page.getByText('Couldn’t load Home')).toBeVisible()
-    await page.unroute(own)
-    await page.getByRole('button', { name: 'Try again' }).click()
+    await page.goto('./')
+    await editHome(page)
+    await pages(page).getByRole('button', { name: 'Add page' }).click()
+    await page
+      .getByRole('dialog', { name: 'Add a page' })
+      .getByRole('button', { name: /^Underway/ })
+      .click()
     await expect(page.locator('iframe[title="Binnacle"]')).toBeAttached()
     await expect(chart(page)).toHaveCount(0)
   })
@@ -454,13 +554,8 @@ test.describe('on a phone', () => {
   })
 
   test('an open panel leaves its handle and some of the chart in sight on a short screen', async ({ page }) => {
-    const added = ['a', 'b', 'c', 'd'].map((id) => ({
-      type: 'widget',
-      id,
-      widget: 'number',
-      paths: { value: { path: 'navigation.speedThroughWater' } }
-    }))
-    await seed([TWO[0]!, { ...UNDERWAY, items: added }])
+    const added = ['a', 'b', 'c', 'd'].map((id) => reading('navigation.speedThroughWater', id))
+    await seed([TWO[0]!, { ...UNDERWAY, items: [...UNDERWAY.items, ...added] }])
     await page.setViewportSize({ width: 390, height: 340 })
     await standIn(page)
     await openPage(page)

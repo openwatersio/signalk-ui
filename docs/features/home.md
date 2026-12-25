@@ -24,13 +24,15 @@ The widgets are the ones that come with the UI. A plugin can't add its own yet. 
 
 ## Pages
 
-Home can have several pages, to swipe between or choose by name. A page can be empty, or a ready-made one that looks at what the boat reports and lays it out: Underway, Electrical, Tanks, Engines or Sailing. Only the ones with something to show are offered. A battery added to the boat later appears on the page by itself.
+Home can have several pages, to swipe between or choose by name. Home starts with a page called Underway, and with Electrical, Tanks and Engines when the boat reports them. They are pages like any other: rename them, change or remove anything on them, or remove the whole page. A page you add can be empty, or start from what the boat reports, as Underway, Electrical, Tanks, Engines or Sailing. Until you first change Home, its pages follow what the boat has. After that they stay as you left them, and you add new equipment yourself.
 
-<img src="../screenshots/home-electrical.png" alt="The ready-made Electrical page, with batteries, solar and a charger" width="800">
+<img src="../screenshots/home-electrical.png" alt="The Electrical page, with batteries, solar and a charger" width="800">
 
 ## Underway
 
-The Underway page has a chart with speed, depth, wind and course beside it. To add it, choose Edit Home from the More menu, then the plus beside the pages. The chart is the chart app you opened last, and Freeboard-SK until you open another. It works as it does on its own, and it keeps running while you look at another page of Home.
+The Underway page starts with a chart, and speed, depth, wind and course beside it. The chart is the chart app you opened last, and Freeboard-SK until you open another. It works as it does on its own, and it keeps running while you look at another page of Home.
+
+Any app can be shown on any page this way. Choose Edit Home from the More menu, touch the app's icon and choose "Show on the page". To take an app off the page, touch it while editing and choose "Remove from Home", or "Show as an icon" if Home doesn't have its icon already. A page shows one app at a time.
 
 Each reading comes from the first of a few values the boat reports for it. Depth is below the transducer, or else below the keel or the surface. When a sensor goes quiet, the next one that still reports takes its place, under its own name. A reading you hide stays hidden whichever of them it comes from.
 

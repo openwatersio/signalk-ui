@@ -58,8 +58,21 @@ export interface WidgetItem {
   options?: Record<string, unknown>
 }
 
+/** An app running in its place on a page. */
+export interface FrameItem {
+  type: 'frame'
+  /** Unique on the boat, so one app can have several frames. */
+  id: string
+  /** Package name. */
+  app: string
+}
+
 /** One thing on Home. */
-export type LayoutItem = AppItem | WidgetItem
+export type LayoutItem = AppItem | WidgetItem | FrameItem
+
+/** An id for something new on Home. A boat is mostly reached over plain HTTP, where the browser has no randomUUID. */
+export const newId = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(6)), (byte) => byte.toString(16).padStart(2, '0')).join('')
 
 /**
  * One page of Home. Like an item it is read from storage as it was saved, so `id`, `name` and `icon` can be missing
@@ -73,9 +86,9 @@ export interface LayoutPage {
   icon?: string
   items: LayoutItem[]
   /**
-   * The ready-made page this is, which shows what it finds on the boat in place of `items`. The three after it are
-   * what someone changed about what it found, each known by the path it was found at. Read them through
-   * `presetOf` and `changesOf` in home/presets.
+   * How 0.1 saved a page made from a preset: by the preset's name, with `items` holding only what was added to it. The
+   * three after it are what someone changed about what it found, each known by the path it was found at. Read such a
+   * page through `asOrdinary` in home/presets. It is saved as an ordinary page the next time Home is changed.
    */
   preset?: string
   hidden?: unknown

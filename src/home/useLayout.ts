@@ -133,6 +133,8 @@ export function useLayout(apps: App[] = [], starters = '') {
     lastUsed: own.lastUsed,
     /** Still finding out what was saved. Showing every app meanwhile would make Home jump. */
     isPending: (savesOnServer && ownQuery.isPending) || (hasServerCopy && boatQuery.isPending),
+    /** Nobody has arranged Home, for this person or for the boat. */
+    isDefault: !own.pages && !boat.pages,
     /** Whether this person has their own arrangement. */
     isArranged: !!own.pages,
     /**

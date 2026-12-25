@@ -1,19 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Item } from '@/data/model'
-import type { WidgetItem } from './model'
+import type { LayoutPage, WidgetItem } from './model'
 import { TYPES, typeOf } from '@/widgets/catalog'
-import {
-  changesOf,
-  countFor,
-  foundAt,
-  hideFound,
-  ownPage,
-  presetOf,
-  PRESETS,
-  resizeFound,
-  sectionsOf,
-  shiftFound
-} from './presets'
+import { asOrdinary, changesOf, itemsFor, pagesToSave, presetOf, PRESETS, startPages, widgetsFor } from './presets'
 import { PAGE_ICONS } from './Pages'
 
 const item = (path: string, value: unknown = 1): Item => ({ path, value, values: {} })
@@ -34,15 +23,16 @@ const BOAT = [
 ]
 const electrical = presetOf('electrical')!
 const tanks = presetOf('tanks')!
-const founds = (sections: ReturnType<typeof sectionsOf>) =>
-  sections.map((section) => [section.title, ...section.widgets.map(foundAt)])
+const underway = presetOf('underway')!
+const founds = (widgets: WidgetItem[]) => widgets.map((each) => each.root ?? each.paths!.value!.path)
+const CHART = { id: 'chart', name: 'Chart', open: '/chart/' }
 
-describe('ready-made pages', () => {
+describe('presets', () => {
   it('each name a widget and an icon there is, and sizes the widget comes in', () => {
     expect(new Set(PRESETS.map((preset) => preset.preset)).size).toBe(PRESETS.length)
     for (const preset of PRESETS) {
       expect(PAGE_ICONS).toHaveProperty(preset.icon)
-      for (const rule of preset.sections) {
+      for (const rule of preset.rules) {
         const type = typeOf(rule.widget)!
         expect(TYPES).toContain(type)
         if (rule.size) expect(type.sizes).toContain(rule.size)
@@ -52,124 +42,119 @@ describe('ready-made pages', () => {
     }
   })
 
-  it('finds every device that reports something its widget shows, under a heading for its kind', () => {
-    expect(founds(sectionsOf(electrical, BOAT))).toEqual([
-      ['Batteries', 'electrical.batteries.house', 'electrical.batteries.starter'],
-      ['Solar', 'electrical.solar.1'],
-      ['Alternators', 'electrical.alternators.main']
+  it('finds every device that reports something its widget shows', () => {
+    const found = widgetsFor(electrical, BOAT)
+    expect(founds(found)).toEqual([
+      'electrical.batteries.house',
+      'electrical.batteries.starter',
+      'electrical.solar.1',
+      'electrical.alternators.main'
     ])
+    expect(found[0]).toMatchObject({ widget: 'battery', size: '2x1', root: 'electrical.batteries.house' })
     // Each kind is drawn by a widget of its own kind, which is what names it.
-    expect(sectionsOf(electrical, BOAT)[2]!.widgets[0]!.widget).toBe('alternator')
-    expect(countFor(electrical, BOAT)).toBe(4)
-    expect(countFor(presetOf('engines')!, BOAT)).toBe(0)
+    expect(found[3]!.widget).toBe('alternator')
+    expect(widgetsFor(presetOf('engines')!, BOAT)).toEqual([])
   })
 
-  it('makes a widget about each device, known by where it was found', () => {
-    const [batteries] = sectionsOf(electrical, BOAT)
-    expect(batteries!.widgets[0]).toEqual({
-      type: 'widget',
-      id: 'electrical:electrical.batteries.house',
-      widget: 'battery',
-      size: '2x1',
-      root: 'electrical.batteries.house'
-    })
-  })
-
-  it('finds values in the order the page names them', () => {
-    const sailing = sectionsOf(presetOf('sailing')!, BOAT)
-    expect(founds(sailing)).toEqual([
-      ['Wind', 'environment.wind.angleApparent', 'environment.wind.speedApparent'],
-      ['Speed and heading', 'navigation.speedOverGround']
+  it('finds values in the order the preset names them', () => {
+    expect(founds(widgetsFor(presetOf('sailing')!, BOAT))).toEqual([
+      'environment.wind.angleApparent',
+      'environment.wind.speedApparent',
+      'navigation.speedOverGround'
     ])
-    expect(sailing[0]!.widgets[0]).toMatchObject({
-      widget: 'number',
-      paths: { value: { path: 'environment.wind.angleApparent' } }
-    })
   })
 
   it('shows a value once, from the first of its paths the boat reports', () => {
-    const underway = presetOf('underway')!
     const both = [item('environment.depth.belowKeel'), item('environment.depth.belowTransducer'), ...BOAT]
-    expect(founds(sectionsOf(underway, both))).toEqual([
-      ['Readings', 'navigation.speedOverGround', 'environment.depth.belowTransducer', 'environment.wind.speedApparent']
+    expect(founds(widgetsFor(underway, both))).toEqual([
+      'navigation.speedOverGround',
+      'environment.depth.belowTransducer',
+      'environment.wind.speedApparent'
     ])
     const quiet = [item('environment.depth.belowTransducer', null), item('environment.depth.belowSurface', null)]
-    const depth = (items: Item[]) => founds(sectionsOf(underway, items))[0]![1]
-    expect(depth([...quiet, item('environment.depth.belowKeel')])).toBe('environment.depth.belowKeel')
-    expect(depth(quiet)).toBe('environment.depth.belowTransducer')
-    // A chart is something to show, so the page is offered on a boat that reports nothing yet.
-    const chart = { id: 'chart', name: 'Chart', open: '/chart/' }
-    expect(countFor(underway, [])).toBe(0)
-    expect(countFor(underway, [], chart)).toBe(1)
-    expect(countFor(electrical, [], chart)).toBe(0)
-  })
-
-  it('keeps a value hidden when it is found at another of its paths', () => {
-    const underway = presetOf('underway')!
-    const keel = item('environment.depth.belowKeel')
-    const page = hideFound({ items: [], preset: 'underway' }, keel.path)
-    const [section] = sectionsOf(underway, [keel, item('environment.depth.belowTransducer')], page)
-    expect(section!.widgets).toEqual([])
-    expect(section!.hidden).toBe(1)
-  })
-
-  it('hides what someone hid, and shows it all again', () => {
-    const page = hideFound({ items: [], preset: 'tanks' }, 'tanks.freshWater.0')
-    expect(founds(sectionsOf(tanks, BOAT, page))).toEqual([
-      ['Fuel', 'tanks.fuel.0'],
-      ['Fresh water', 'tanks.freshWater.1']
+    expect(founds(widgetsFor(underway, [...quiet, item('environment.depth.belowKeel')]))).toEqual([
+      'environment.depth.belowKeel'
     ])
-    expect(sectionsOf(tanks, BOAT, page)[1]!.hidden).toBe(1)
-    expect(hideFound(page)).toEqual({ items: [], preset: 'tanks' })
-    expect(changesOf(hideFound(page, 'tanks.freshWater.0')).hidden.size).toBe(1)
-    // What is hidden keeps its place while the others are moved around it.
-    const ordered = { ...page, order: ['tanks.freshWater.0', 'tanks.freshWater.1'] }
-    const moved = shiftFound(tanks, [...BOAT, item('tanks.fuel.1.currentLevel')], ordered, 'tanks.fuel.1', -1)
-    expect(founds(sectionsOf(tanks, BOAT, hideFound(moved)))[1]).toEqual([
-      'Fresh water',
+    expect(founds(widgetsFor(underway, quiet))).toEqual(['environment.depth.belowTransducer'])
+  })
+
+  it('make items like any others, each with an id of its own', () => {
+    const [frame, speed, ...rest] = itemsFor(underway, BOAT, CHART)
+    expect(frame).toEqual({ type: 'frame', id: expect.stringMatching(/^[0-9a-f]{12}$/), app: 'chart' })
+    expect(speed).toMatchObject({ type: 'widget', widget: 'number', size: '2x1' })
+    expect(rest).toHaveLength(1)
+    // The same preset can be added twice.
+    const all = [...itemsFor(tanks, BOAT), ...itemsFor(tanks, BOAT)]
+    expect(new Set(all.map(({ id }) => id)).size).toBe(6)
+    // Without a chart app there are only the widgets, and a chart is something to show on a boat that reports nothing.
+    expect(itemsFor(underway, BOAT).map(({ type }) => type)).toEqual(['widget', 'widget'])
+    expect(itemsFor(underway, [], CHART)).toHaveLength(1)
+    expect(itemsFor(electrical, [], CHART)).toEqual([])
+  })
+})
+
+describe('a Home nobody has arranged', () => {
+  it('has a page for each kind of equipment there is, the same ones each time', () => {
+    const pages = startPages(BOAT, CHART)
+    expect(pages.map(({ name }) => name)).toEqual(['Underway', 'Electrical', 'Tanks'])
+    expect(pages[0]!.items[0]).toEqual({ type: 'frame', id: 'underway:chart', app: 'chart' })
+    expect(startPages(BOAT, CHART)).toEqual(pages)
+    const ids = pages.flatMap(({ items }) => items.map(({ id }) => id))
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+
+  it('has none when there is nothing for them', () => {
+    expect(startPages([])).toEqual([])
+  })
+})
+
+describe('a page saved by the name of its preset', () => {
+  const kip = { type: 'app' as const, id: '@mxtommy/kip' }
+  const widgets = (page: LayoutPage) => asOrdinary(page, BOAT).items as WidgetItem[]
+
+  it('is the ordinary page it stands for, with what was added to it last', () => {
+    const page = { id: 'x1', name: 'My tanks', items: [kip], preset: 'tanks', hidden: ['tanks.fuel.0'] }
+    const own = asOrdinary(page, BOAT)
+    expect(Object.keys(own).sort()).toEqual(['id', 'items', 'name'])
+    expect(own).toMatchObject({ id: 'x1', name: 'My tanks' })
+    expect(own.items.map((each) => (each as WidgetItem).root ?? each.id)).toEqual([
       'tanks.freshWater.0',
-      'tanks.freshWater.1'
-    ])
-  })
-
-  it('keeps a size someone chose', () => {
-    const page = resizeFound({ items: [], preset: 'tanks' }, 'tanks.fuel.0', '2x1')
-    expect(sectionsOf(tanks, BOAT, page)[0]!.widgets[0]!.size).toBe('2x1')
-    expect(sectionsOf(tanks, BOAT, page)[1]!.widgets[0]!.size).toBe('1x2')
-    // A size the widget doesn't come in is as good as none.
-    const odd = { items: [], sizes: { 'tanks.fuel.0': '9x9' } }
-    expect(sectionsOf(tanks, BOAT, odd)[0]!.widgets[0]!.size).toBe('1x2')
-  })
-
-  it('moves a widget among its kind, and puts what the boat reports later at the end', () => {
-    const page = shiftFound(tanks, BOAT, { items: [], preset: 'tanks' }, 'tanks.freshWater.1', -1)
-    expect(founds(sectionsOf(tanks, BOAT, page))[1]).toEqual([
-      'Fresh water',
       'tanks.freshWater.1',
-      'tanks.freshWater.0'
+      kip.id
     ])
-    const later = [...BOAT, item('tanks.freshWater.2.currentLevel')]
-    expect(founds(sectionsOf(tanks, later, page))[1]!.at(-1)).toBe('tanks.freshWater.2')
-    // The first of its kind has nowhere earlier to go.
-    expect(shiftFound(tanks, BOAT, page, 'tanks.freshWater.1', -1)).toBe(page)
+    // Worked out again as values change, it holds the same widgets.
+    expect(asOrdinary(page, BOAT)).toEqual(own)
   })
 
-  it('reads what was saved without trusting its shape', () => {
+  it('keeps the sizes and the order someone chose', () => {
+    const order = ['tanks.freshWater.1', 'tanks.freshWater.0']
+    const page = { items: [], preset: 'tanks', order, sizes: { 'tanks.fuel.0': '2x1', 'tanks.freshWater.0': '9x9' } }
+    expect(widgets(page).map(({ root, size }) => [root, size])).toEqual([
+      ['tanks.fuel.0', '2x1'],
+      ['tanks.freshWater.1', '1x2'],
+      ['tanks.freshWater.0', '1x2']
+    ])
+  })
+
+  it('stays as it was saved until it is changed itself', () => {
+    const saved: LayoutPage[] = [
+      { items: [kip] },
+      { id: 'x1', items: [], preset: 'tanks' },
+      { items: [], preset: 'engines' }
+    ]
+    const from = saved.map((page) => asOrdinary(page, BOAT))
+    // Another page changed, and the pages carried around.
+    const other = [from[1]!, { ...from[0]!, items: [] }]
+    expect(pagesToSave(other, from, saved)).toEqual([saved[1], { items: [] }])
+    const own = { ...from[1]!, items: from[1]!.items.slice(1) }
+    expect(pagesToSave([from[0]!, own, from[2]!], from, saved)).toEqual([saved[0], own, saved[2]])
+  })
+
+  it('is read without trusting its shape', () => {
     const page = { items: [], hidden: 'all', order: [3, 'tanks.fuel.0'], sizes: [] }
     expect(changesOf(page)).toEqual({ hidden: new Set(), order: ['tanks.fuel.0'], sizes: {} })
     expect(presetOf(3)).toBeUndefined()
-    expect(presetOf('later-version')).toBeUndefined()
-  })
-
-  it('becomes an ordinary page of the widgets it shows', () => {
-    const page = hideFound({ id: 'x1', name: 'Tanks', items: [], preset: 'tanks' }, 'tanks.fuel.0')
-    const own = ownPage(tanks, BOAT, page)
-    expect(own).toMatchObject({ id: 'x1', name: 'Tanks' })
-    expect(own).not.toHaveProperty('preset')
-    expect(own).not.toHaveProperty('hidden')
-    expect(own.items.map((each) => (each as WidgetItem).root)).toEqual(['tanks.freshWater.0', 'tanks.freshWater.1'])
-    // Each is a widget of its own from here, so the page made someone's own twice shares no id with the first.
-    const again = ownPage(tanks, BOAT, page)
-    expect(new Set([...own.items, ...again.items].map((each) => each.id)).size).toBe(4)
+    const later = { items: [kip], preset: 'later-version' }
+    expect(asOrdinary(later, BOAT)).toBe(later)
   })
 })

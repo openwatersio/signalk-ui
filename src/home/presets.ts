@@ -1,14 +1,23 @@
+import { pageIds } from '@/home/layout'
 import type { Item } from '@/data/model'
-import { ESSENTIALS, pathFor, type App, type LayoutPage, type Size, type WidgetItem } from '@/home/model'
+import {
+  ESSENTIALS,
+  newId,
+  pathFor,
+  type App,
+  type LayoutItem,
+  type LayoutPage,
+  type Size,
+  type WidgetItem
+} from '@/home/model'
 import { typeOf } from '@/widgets/catalog'
-import { devicesOf, newWidget, rootOf } from '@/widgets/slots'
+import { devicesOf } from '@/widgets/slots'
 
 /**
- * One rule of a ready-made page: where to look, and which widget to make for what is found. With `slot`, each path
+ * One rule of a preset: where to look, and which widget to make for what is found. With `slot`, each path
  * found fills that slot of a widget. Without, each is a device, and the widget's slots are the paths under it.
  */
 export interface Rule {
-  title: string
   /**
    * A path, where `*` stands for one part of it. A list looks in several places. With `slot`, a list inside the list
    * is several paths for one thing, which is shown from one of them. See `pathFor`.
@@ -19,57 +28,64 @@ export interface Rule {
   slot?: string
 }
 
-/** A page that looks at what the boat reports and lays out a widget for everything it finds. See docs/specs/home.md. */
+/**
+ * A template for a page: it looks at what the boat reports and makes a widget for everything it finds. The page it makes
+ * is an ordinary one. See docs/specs/home.md.
+ */
 export interface Preset {
   preset: string
   name: string
   icon: string
   /** What it shows, where pages are chosen from. */
   description: string
-  /** The page is led by a chart, with what it finds beside it in a fixed arrangement. */
+  /** Whether the page has a chart, in a frame, when the boat has a chart app. */
   hasChart?: boolean
-  sections: Rule[]
+  /** Whether a new Home has the page, without anyone adding it. */
+  isThereAtFirst?: boolean
+  rules: Rule[]
 }
 
 export const PRESETS: Preset[] = [
   {
     preset: 'underway',
+    isThereAtFirst: true,
     name: 'Underway',
     icon: 'sailboat',
     description: 'A chart, with speed, depth, wind and course beside it.',
     hasChart: true,
-    sections: [
+    rules: [
       {
-        title: 'Readings',
         each: [ESSENTIALS.speed, ESSENTIALS.depth, ESSENTIALS.wind, ESSENTIALS.course],
         widget: 'number',
+        size: '2x1',
         slot: 'value'
       }
     ]
   },
   {
     preset: 'electrical',
+    isThereAtFirst: true,
     name: 'Electrical',
     icon: 'battery',
     description: 'Every battery, solar charger, charger and alternator on board.',
-    sections: [
-      { title: 'Batteries', each: 'electrical.batteries.*', widget: 'battery', size: '2x1' },
-      { title: 'Solar', each: 'electrical.solar.*', widget: 'solar-charger', size: '2x1' },
-      { title: 'Chargers', each: 'electrical.chargers.*', widget: 'charger', size: '2x1' },
-      { title: 'Alternators', each: 'electrical.alternators.*', widget: 'alternator', size: '2x1' }
+    rules: [
+      { each: 'electrical.batteries.*', widget: 'battery', size: '2x1' },
+      { each: 'electrical.solar.*', widget: 'solar-charger', size: '2x1' },
+      { each: 'electrical.chargers.*', widget: 'charger', size: '2x1' },
+      { each: 'electrical.alternators.*', widget: 'alternator', size: '2x1' }
     ]
   },
   {
     preset: 'tanks',
+    isThereAtFirst: true,
     name: 'Tanks',
     icon: 'droplet',
     description: 'How full each tank is, by what it holds.',
-    sections: [
-      { title: 'Fuel', each: 'tanks.fuel.*', widget: 'tank', size: '1x2' },
-      { title: 'Fresh water', each: 'tanks.freshWater.*', widget: 'tank', size: '1x2' },
-      { title: 'Waste', each: ['tanks.wasteWater.*', 'tanks.blackWater.*'], widget: 'tank', size: '1x2' },
+    rules: [
+      { each: 'tanks.fuel.*', widget: 'tank', size: '1x2' },
+      { each: 'tanks.freshWater.*', widget: 'tank', size: '1x2' },
+      { each: ['tanks.wasteWater.*', 'tanks.blackWater.*'], widget: 'tank', size: '1x2' },
       {
-        title: 'Other',
         each: ['tanks.liveWell.*', 'tanks.lubrication.*', 'tanks.gas.*', 'tanks.ballast.*', 'tanks.baitWell.*'],
         widget: 'tank',
         size: '1x2'
@@ -78,19 +94,19 @@ export const PRESETS: Preset[] = [
   },
   {
     preset: 'engines',
+    isThereAtFirst: true,
     name: 'Engines',
     icon: 'engine',
     description: 'Revolutions, temperature and oil pressure for each engine.',
-    sections: [{ title: 'Engines', each: 'propulsion.*', widget: 'engine', size: '2x2' }]
+    rules: [{ each: 'propulsion.*', widget: 'engine', size: '2x2' }]
   },
   {
     preset: 'sailing',
     name: 'Sailing',
     icon: 'wind',
     description: 'Wind, speed, heading and depth.',
-    sections: [
+    rules: [
       {
-        title: 'Wind',
         each: [
           'environment.wind.angleApparent',
           'environment.wind.speedApparent',
@@ -102,7 +118,6 @@ export const PRESETS: Preset[] = [
         slot: 'value'
       },
       {
-        title: 'Speed and heading',
         each: [
           'navigation.speedOverGround',
           'navigation.speedThroughWater',
@@ -115,7 +130,6 @@ export const PRESETS: Preset[] = [
         slot: 'value'
       },
       {
-        title: 'Depth',
         each: ['environment.depth.belowTransducer', 'environment.depth.belowKeel', 'environment.depth.belowSurface'],
         widget: 'number',
         slot: 'value'
@@ -131,18 +145,10 @@ const strings = (value: unknown): string[] =>
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value)
 
-/** What someone changed on a ready-made page, where it holds what it should. */
+/** What someone changed on a page saved by the name of its preset, where it holds what it should. */
 export function changesOf(page: LayoutPage) {
   const sizes = isRecord(page.sizes) ? page.sizes : {}
   return { hidden: new Set(strings(page.hidden)), order: strings(page.order), sizes }
-}
-
-export interface Section {
-  title: string
-  /** What was found, as widgets. Each is known by where it was found, so a choice made about it is kept. */
-  widgets: WidgetItem[]
-  /** How many more were found and then hidden. */
-  hidden: number
 }
 
 /**
@@ -162,90 +168,77 @@ function findFor(rule: Rule, items: readonly Item[]): { found: string; paths: st
   })
 }
 
-/** The widget a rule makes for one thing it found. */
-export const widgetFor = (preset: Preset, rule: Rule, found: string, size?: unknown): WidgetItem => ({
-  type: 'widget',
-  id: `${preset.preset}:${found}`,
-  widget: rule.widget,
-  // A size is kept only if the widget still comes in it.
-  size: typeOf(rule.widget)?.sizes.includes(size as Size) ? (size as Size) : rule.size,
-  ...(rule.slot ? { paths: { [rule.slot]: { path: found } } } : { root: found })
-})
-
-/** What a widget on a ready-made page was made for: the device or value it was found at. */
-export const foundAt = (item: WidgetItem) => rootOf(item) ?? Object.values(item.paths ?? {})[0]?.path ?? ''
-
-/**
- * What a ready-made page shows on this boat, section by section. It is worked out from what the boat reports each
- * time, so a device added later appears and one that is gone leaves. A section that finds nothing is left out.
- */
-export function sectionsOf(preset: Preset, items: readonly Item[], page: LayoutPage = { items: [] }): Section[] {
+/** The widgets a preset makes on this boat, in its order. A page saved by its preset's name has changes of its own to it. */
+export function widgetsFor(
+  { preset, rules }: Preset,
+  items: readonly Item[],
+  page: LayoutPage = { items: [] }
+): WidgetItem[] {
   const { hidden, order, sizes } = changesOf(page)
   const place = (found: string) => (order.includes(found) ? order.indexOf(found) : order.length)
   const taken = new Set<string>()
-  return preset.sections.flatMap((rule) => {
+  return rules.flatMap((rule) => {
     // Something two rules both find is shown by the first.
     const all = findFor(rule, items).filter(({ found }) => !taken.has(found) && !!taken.add(found))
-    if (!all.length) return []
-    const shown = all
-      // Hidden at one path it stays hidden, whichever of its paths it is found at now.
-      .filter(({ paths }) => !paths.some((path) => hidden.has(path)))
-      .map(({ found }, index) => ({ found, index }))
-      .sort((a, b) => place(a.found) - place(b.found) || a.index - b.index)
-    return [
-      {
-        title: rule.title,
-        widgets: shown.map(({ found }) => widgetFor(preset, rule, found, sizes[found])),
-        hidden: all.length - shown.length
-      }
-    ]
+    return (
+      all
+        // Hidden at one path it stays hidden, whichever of its paths it is found at now.
+        .filter(({ paths }) => !paths.some((path) => hidden.has(path)))
+        .map(({ found }, index) => ({ found, index }))
+        .sort((a, b) => place(a.found) - place(b.found) || a.index - b.index)
+        .map(({ found }): WidgetItem => ({
+          type: 'widget',
+          // Known by where it was found, so it is the same widget each time this is worked out.
+          id: `${preset}:${found}`,
+          widget: rule.widget,
+          // A size is kept only if the widget still comes in it.
+          size: typeOf(rule.widget)?.sizes.includes(sizes[found] as Size) ? (sizes[found] as Size) : rule.size,
+          ...(rule.slot ? { paths: { [rule.slot]: { path: found } } } : { root: found })
+        }))
+    )
   })
 }
 
-/** How many things a ready-made page would show on this boat. One that would show nothing isn't offered. */
-export const countFor = (preset: Preset, items: readonly Item[], chart?: App) =>
-  sectionsOf(preset, items).reduce((count, section) => count + section.widgets.length, preset.hasChart && chart ? 1 : 0)
+/** What a page made from a preset has on it on this boat, every item with an id of its own. */
+export const itemsFor = (preset: Preset, items: readonly Item[], chart?: App): LayoutItem[] => [
+  ...(preset.hasChart && chart ? [{ type: 'frame' as const, id: newId(), app: chart.id }] : []),
+  ...widgetsFor(preset, items).map((widget) => ({ ...widget, id: newId() }))
+]
 
 /**
- * The page as an ordinary one, with its widgets as they stand and what was added to it after them. It then stops
- * keeping up with the boat.
+ * A page saved by its preset's name, as the ordinary page it stands for on this boat: what the preset finds, then what
+ * was added to it. Any other page is already one.
  */
-export function ownPage(preset: Preset, items: readonly Item[], page: LayoutPage): LayoutPage {
+export function asOrdinary(page: LayoutPage, items: readonly Item[]): LayoutPage {
+  const found = presetOf(page.preset)
+  if (!found) return page
   const { preset: _, hidden: __, order: ___, sizes: ____, ...rest } = page
-  const widgets = sectionsOf(preset, items, page).flatMap((section) => section.widgets)
-  // Each becomes a widget of its own with an id of its own, as one added by hand has. The same page can be added
-  // and made someone's own again, and two widgets on Home never share an id.
-  const own = widgets.map((widget) => ({ ...widget, id: newWidget(typeOf(widget.widget)!).id }))
-  return { ...rest, items: [...own, ...page.items] }
+  return { ...rest, items: [...widgetsFor(found, items, page), ...page.items] }
 }
 
-/** A ready-made page with one of the things it found hidden, or every one of them shown again. */
-export const hideFound = (page: LayoutPage, found?: string): LayoutPage => {
-  const { hidden: _, ...rest } = page
-  return found ? { ...page, hidden: [...new Set([...changesOf(page).hidden, found])] } : rest
+/**
+ * The pages to save when `next` was made by changing `from`, which are the ordinary pages `saved` stands for. A page that
+ * wasn't changed stays as it was saved: made ordinary, it would lose whatever happens not to report right now, such as
+ * the engine of a boat at the dock.
+ */
+export function pagesToSave(next: LayoutPage[], from: LayoutPage[], saved: LayoutPage[]): LayoutPage[] {
+  const ids = pageIds(from)
+  return next.map((page, index) => {
+    const at = ids.indexOf(page.id ?? pageIds(next)[index]!)
+    const was = saved[at]
+    if (!was?.preset || JSON.stringify(page) !== JSON.stringify(from[at])) return page
+    return page.id ? { ...was, id: page.id } : was
+  })
 }
 
-/** A ready-made page with one of its widgets at another size. */
-export const resizeFound = (page: LayoutPage, found: string, size: Size): LayoutPage => ({
-  ...page,
-  sizes: { ...changesOf(page).sizes, [found]: size }
-})
-
-/** A ready-made page with one of its widgets moved a place earlier or later among those in its section. */
-export function shiftFound(preset: Preset, items: readonly Item[], page: LayoutPage, found: string, by: 1 | -1) {
-  const { hidden } = changesOf(page)
-  // Everything found has a place, hidden or not, so what is hidden comes back where it was.
-  const sections = sectionsOf(preset, items, hideFound(page)).map((section) => section.widgets.map(foundAt))
-  const within = sections.find((section) => section.includes(found))
-  if (!within) return page
-  const from = within.indexOf(found)
-  let to = from + by
-  // It changes places with the next one that shows.
-  while (hidden.has(within[to] ?? '')) to += by
-  const other = within[to]
-  if (other === undefined) return page
-  within[to] = found
-  within[from] = other
-  // Every place is written down, so what the boat reports later joins at the end and moves nothing.
-  return { ...page, order: sections.flat() }
+/** The pages a Home nobody has arranged has after its first, from what the boat has now. */
+export function startPages(items: readonly Item[], chart?: App): LayoutPage[] {
+  return PRESETS.filter(({ isThereAtFirst }) => isThereAtFirst).flatMap((preset) => {
+    const made: LayoutItem[] = [
+      // Known by its preset, so it is the same frame each time this is worked out, and its app keeps running.
+      ...(preset.hasChart && chart ? [{ type: 'frame' as const, id: `${preset.preset}:chart`, app: chart.id }] : []),
+      ...widgetsFor(preset, items)
+    ]
+    return made.length ? [{ id: preset.preset, name: preset.name, icon: preset.icon, items: made }] : []
+  })
 }

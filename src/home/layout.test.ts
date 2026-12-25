@@ -133,7 +133,7 @@ it('lists the most recently used first, then the rest by name', () => {
 })
 
 describe('pages', () => {
-  it('adds to and carries to a ready-made page as to any other', () => {
+  it('adds to and carries to a page saved by its preset as to any other', () => {
     const ready = { items: [], preset: 'electrical' }
     expect(add([page('a'), ready], 'b', 1)[1]!.items).toEqual([{ type: 'app', id: 'b' }])
     expect(moveTo([page('a'), ready], 'a', 1)[1]!.items.map((each) => each.id)).toEqual(['a'])

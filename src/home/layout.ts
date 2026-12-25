@@ -1,4 +1,12 @@
-import { defaultPages, type App, type LayoutItem, type LayoutPage, type WidgetItem } from './model'
+import {
+  defaultPages,
+  newId,
+  type App,
+  type FrameItem,
+  type LayoutItem,
+  type LayoutPage,
+  type WidgetItem
+} from './model'
 
 /** What one person, or the whole boat, has saved about Home. Every part is optional, and unknown parts are kept. */
 export interface Saved {
@@ -78,6 +86,28 @@ export const shownOn = (pages: LayoutPage[], apps: App[], on = 0): Shown[] => {
     return app ? [{ item, app }] : []
   })
 }
+
+/** The app frame that leads a page. A page shows one. */
+export const frameOn = (pages: LayoutPage[], on = 0): FrameItem | undefined =>
+  pages[on]?.items.find((item): item is FrameItem => item.type === 'frame' && typeof item.app === 'string')
+
+/** Shows an app on a page, running, in place of its icon if that is on the same page. A page keeps the frame it has. */
+export function addFrame(pages: LayoutPage[], app: string, on = 0): LayoutPage[] {
+  if (frameOn(pages, on)) return pages
+  return onPage(pages, on, (page) => ({
+    ...page,
+    items: [{ type: 'frame', id: newId(), app }, ...page.items.filter((item) => item.id !== app)]
+  }))
+}
+
+/** Puts an app's icon where its frame is. An icon is on Home once, so one that is there already stays the only one. */
+export const frameToIcon = (pages: LayoutPage[], { id, app }: FrameItem): LayoutPage[] =>
+  isOn(pages, app)
+    ? remove(pages, id)
+    : pages.map((page) => ({
+        ...page,
+        items: page.items.map((item) => (item.id === id ? { type: 'app', id: app } : item))
+      }))
 
 export const isOn = (pages: LayoutPage[], id: string) => pages.some((page) => page.items.some((item) => item.id === id))
 
@@ -165,10 +195,6 @@ export function movePage(pages: LayoutPage[], from: number, to: number): LayoutP
   next.splice(to, 0, moved!)
   return next
 }
-
-/** The pages with one of them replaced. */
-export const setPage = (pages: LayoutPage[], at: number, page: LayoutPage): LayoutPage[] =>
-  pages.map((each, index) => (index === at ? page : each))
 
 /**
  * A page with its name or icon changed. One changed to nothing goes back to what it had by default, and one that
