@@ -141,7 +141,8 @@ public struct BoatNotification: Sendable, Equatable, Identifiable {
             text.flatMap(date).map { BoatData.ago(seconds: now.timeIntervalSince($0)) }
         }
         if isAcknowledged { return "\(level.name) · acknowledged" + (ago(acknowledgedAt).map { " \($0)" } ?? "") }
-        if isSilenced { return "\(level.name) · silenced" }
+        // Signal K never lets an emergency be silenced, whatever an instrument's own status says.
+        if isSilenced, level != .emergency { return "\(level.name) · silenced" }
         return [level.name, ago(createdAt ?? timestamp)].compactMap(\.self).joined(separator: " · ")
     }
 }
