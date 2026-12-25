@@ -152,6 +152,7 @@ A tile can be any rectangle of cells. These are the sizes offered first, and the
 
 - **Sizes come from the fields.** Those offered first are where a widget shows more than at the one before. Dragging a corner reaches the rest, down to the smallest the main field can be read at. A widget doesn't list its own.
 - **What the boat doesn't report is left out,** and the next field takes its place, the main one's too. A battery with no temperature has no gap where it would be, and one that reports only its voltage shows that large.
+- **The other fields share one text size,** the largest that fits every one of them beside its word and unit. It leaves room for a few digits and a sign, so most changes to a value don't change the size. In a tile too narrow for a word and a readable number side by side, as on a phone, the words go under the numbers.
 - **The tile's frame is the host's:** background, corners, padding, the name at the top, and the stale and not-set-up states.
 - **Widgets are set in [Barlow](https://fonts.google.com/specimen/Barlow),** at a heavier weight for values than for names. Its narrow digits can be larger in the same tile, which counts for most in sunlight and from across a cabin. Digits are tabular, so a value doesn't shift as it changes. The rest of the UI keeps its own typeface.
 - **Colors are the host's,** so a widget follows light, dark and night colors, and a one-color lock screen. A person can [pick one](#a-widgets-color) for a widget on their page.
@@ -422,13 +423,14 @@ A node is `{ "is": "<primitive>", … }`, and a layout can be a list of alternat
 | --- | --- | --- |
 | `stack` | Children in a column or row | `direction`, `align`, `children` |
 | `value` | A slot's value as large text, with its unit | `value`, `decimals`, `unit` of `inline`, `below` or `none`, and `label`, a word before a unit that is `below` |
+| `readings` | Several values in numbers of one size, each after its word, or over it in a narrow tile | `columns` of 1 or 2, and `children` that each have a `value`, and can have a `label` and an `align` |
 | `label` | Small text | `text` |
 | `icon` | One of the host's icons | `name`, `color` |
 | `bar` | A level, with zones marked | `value`, `direction` |
 | `gauge` | An arc that fills to the value, with zones | `value` |
 | `state` | The slot's zone as a colored mark and its message | `value` |
 
-In a stack, a `stack`, `value`, `bar` or `gauge` shares the room there is, and words and marks take what they need. `grow` sets a node's share. A node whose slot the boat doesn't report isn't drawn, and neither is a stack with nothing left in it but words.
+In a stack, a `stack`, `value`, `readings`, `bar` or `gauge` shares the room there is, and words and marks take what they need. `grow` sets a node's share. A node whose slot the boat doesn't report isn't drawn, and neither is a stack with nothing left in it but words.
 
 ### Operations
 

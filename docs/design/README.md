@@ -30,7 +30,10 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 - **What is the same on every row is left out.** An icon earns its place in a list by telling the rows apart. One that every row would have, such as a boat beside each boat, takes room from what does.
 - **Things a person could confuse show what tells them apart.** Boats go by their names, and only two that share a name show their addresses. Detail that tells nothing apart is noise.
 - **The same value keeps its size as it changes.** A number does not grow or shrink as its digits come and go. Sizes are set for the longest value expected, and digits are tabular.
+- **Things that matter equally are the same size.** Numbers side by side share one size, the largest that fits all of them, so a longer word or unit beside one doesn't make it look less important. Only the thing meant to be seen first is larger.
 - **One rule decides what every instance shows.** Where the same kind of thing appears several times on a screen, what each shows follows from one rule a person could guess, such as "the longest name that fits". Two neighbors never differ for a reason that can't be seen.
+- **A label is plainly nearer what it names than anything else.** Between two columns of labels and values, the gap is wide enough that no label looks like it belongs to the value before it.
+- **Words on one line stand on one line.** A label, its number and its unit share a baseline, whatever their sizes. Where they don't fit on one line, the label and unit go under the number together.
 - **Space is as even as the things it separates.** Nothing touches the edge of the screen, the menu, or the thing beside it. The gap on one side of a control matches the gap on the other, and controls of a kind keep the same gap wherever they appear. Gaps come from the spacing scale, not from a number chosen for one spot.
 
 ## Words

@@ -60,9 +60,17 @@ const number = ({ id }: Field, align: Align, grow = 1): Part => ({
   grow
 })
 
-/** A lesser field: its number, after its word when it has one. */
-const reading = (field: Field, align: Align): Part =>
-  field.label ? row(1, { is: 'label', text: field.label }, number(field, 'end')) : number(field, align)
+/** The lesser fields, all in numbers of one size: the largest that fits every one of them beside its word. */
+const readings = (fields: readonly Field[], align: Align, grow = 1, columns = 1): Part => ({
+  is: 'readings',
+  columns,
+  grow,
+  children: fields.map((field, index) => ({
+    // A second column ends at the tile's edge.
+    ...number(field, columns > 1 ? (index % columns ? 'end' : 'start') : align),
+    ...(field.label && { label: field.label })
+  }))
+})
 
 /** The main field: a dial, a number over its bar, or a number over its word and unit. */
 function lead({ id, show, label }: Field, align: Align, grow = 1): Part[] {
@@ -103,32 +111,24 @@ export function layOut(
     return column(
       1,
       ...(main.show === 'number' && main.label ? lead(main, 'center', 3) : [number(main, 'center', 3)]),
-      column(2, reading(rest[0]!, 'center'))
+      readings(rest, 'center', 2)
     )
 
-  if (size === '2x1')
-    return row(
-      1,
-      column(3, ...lead(main, 'start')),
-      column(rest.some((field) => field.label) ? 3 : 2, ...rest.map((field) => reading(field, 'end')))
-    )
+  const hasWords = rest.some((field) => field.label)
+  if (size === '2x1') {
+    // A dial is as wide as it is tall, so more of the width goes to words.
+    const [first, second] = main.show === 'gauge' ? [2, 3] : hasWords ? [1, 1] : [3, 2]
+    return row(1, column(first, ...lead(main, 'start')), column(second, readings(rest, 'end')))
+  }
 
   // One cell is too narrow for two numbers side by side.
-  if (size === '1x2') return column(1, ...lead(main, 'center', 2), ...rest.map((field) => reading(field, 'center')))
+  if (size === '1x2') return column(1, ...lead(main, 'center', 2), readings(rest, 'center', rest.length))
 
-  const isDial = main.show === 'gauge'
-  // A word and a number need the width, so up to three have a line each.
-  if (rest.length < 4 && rest.some((field) => field.label))
-    return column(1, ...lead(main, 'center', isDial ? 5 : 3), ...rest.map((field) => reading(field, 'end')))
-
-  // Two columns.
-  const pairs = rest.flatMap((_, index) => (index % 2 ? [] : [rest.slice(index, index + 2)]))
+  // A word and a number need the width, so up to three have a line each. One on its own sits under the main field.
+  const columns = rest.length === 1 || (hasWords && rest.length < 4) ? 1 : 2
   return column(
     1,
-    ...lead(main, 'center', isDial ? 5 : 3),
-    ...pairs.map(([left, right]) =>
-      // One on its own sits under the main field, and an odd one at the end keeps to its column.
-      row(1, reading(left!, rest.length > 1 ? 'start' : 'center'), ...(right ? [reading(right, 'end')] : []))
-    )
+    ...lead(main, 'center', main.show === 'gauge' ? 5 : 3),
+    readings(rest, hasWords ? 'end' : 'center', Math.ceil(rest.length / columns), columns)
   )
 }
