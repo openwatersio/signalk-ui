@@ -46,7 +46,7 @@ export function Widget({ item, context }: { item: WidgetItem; context: Context }
       data-state={reading.state}
       style={{ containerType: 'size' }}
       className={cn(
-        'flex h-full w-full flex-col overflow-hidden rounded-xl bg-card p-2.5 text-left text-card-foreground shadow-card',
+        'flex h-full w-full flex-col overflow-hidden rounded-xl bg-card p-2.5 text-left font-widget font-medium text-card-foreground shadow-card',
         // What the server stopped hearing no longer reads as now.
         reading.isStale && 'opacity-55'
       )}

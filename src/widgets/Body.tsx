@@ -101,20 +101,23 @@ function stack(part: Part, drawing: Drawing) {
   )
 }
 
-/** The room of the chevrons beside a number, in digits. */
-const CHEVRONS = 2
+/** How wide Barlow's characters are, as a share of their size. Anything else is about as wide as a digit. */
+const WIDTHS: Record<string, number> = { '.': 0.25, ',': 0.25, '-': 0.38, '%': 0.81, '°': 0.35 }
+const DIGIT = 0.52
+const widthOf = (text: string) => [...text].reduce((sum, character) => sum + (WIDTHS[character] ?? DIGIT), 0)
+/** The room of the chevrons beside a number. */
+const CHEVRONS = 1.2
 
 /**
- * As large as fits the width for its length, and no taller than a share of its box. Anything up to three digits and
- * a point is sized alike, so a speed passing 10 doesn't change size.
+ * As large as fits the width for its length, and no taller than a share of its box. Anything up to four digits is
+ * sized alike, so a speed passing 10 doesn't change size.
  */
 const fit = (
   { text, side, widest = text }: Pick<SlotData, 'text' | 'side' | 'widest'>,
   widthShare: number,
   heightShare: number
 ): CSSProperties => ({
-  // A digit is about 0.6 of its size wide.
-  fontSize: `min(${(widthShare / (0.6 * Math.max(widest.length + (side === undefined ? 0 : CHEVRONS), 4))).toFixed(1)}cqw, ${heightShare}cqh)`
+  fontSize: `min(${(widthShare / Math.max(widthOf(widest) + (side === undefined ? 0 : CHEVRONS), 4 * DIGIT)).toFixed(1)}cqw, ${heightShare}cqh)`
 })
 
 function Figure({ slot, style }: { slot: SlotData; style?: CSSProperties }) {

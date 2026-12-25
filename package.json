@@ -54,6 +54,7 @@
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource/barlow": "^6.0.0",
     "@fortawesome/fontawesome-free": "^7.3.1",
     "@playwright/test": "^1.66.1",
     "@rjsf/core": "^6.11.1",
