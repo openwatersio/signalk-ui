@@ -18,7 +18,7 @@
 
 ## Specs
 
-- [Home](specs/home.md): apps, the header, the background, pages and nine kinds of widget are built. Placing things freely, app frames and pages that come pre-installed are not
+- [Home](specs/home.md): apps, the header, the background, pages, nine kinds of widget and a chart in a frame on the Underway page are built. Placing things freely, other apps in frames and pages that come pre-installed are not
 - [Widgets](specs/widgets.md): the format for widgets, for us, plugins and people. A draft
 - [Notifications](specs/notifications.md): the page is [built](features/notifications.md). This is the design, with what comes next, such as taking over the screen
 

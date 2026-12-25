@@ -332,7 +332,7 @@ A preset makes a page. It is code that looks at what the boat reports, picks wid
 - **Names come from the boat.** A device is called by the `name` it reports, and failing that by where it is: `electrical.batteries.house` is "House battery". A numbered one is called by its kind, with a number only when there is more than one: "Fuel tank", "Fresh water tank 2".
 - **More than a page holds** goes on a second page.
 
-What is built differs: Underway, Electrical, Tanks, Engines and Sailing are offered when adding a page, and a page made from one is worked out again each time it opens, with what someone hid, moved or resized kept beside it. Such a page becomes an ordinary one, holding what it showed, the first time Home is changed. Underway is saved the same way, as the name of its preset and no items, until the grid can hold a frame.
+What is built differs: Underway, Electrical, Tanks, Engines and Sailing are offered when adding a page, and a page made from one is worked out again each time it opens. It is saved as the name of its preset, with what someone hid, moved or resized, and the widgets and apps they added after what it found. It becomes an ordinary page, holding what it showed, only when someone chooses "Make this my own page" while editing. Underway has no such choice until the grid can hold a frame.
 
 ## Later
 

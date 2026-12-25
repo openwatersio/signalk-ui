@@ -361,6 +361,15 @@ These would help other clients the most:
 - **What would need to change:** a plugin could offer a landing page that lasts only while it runs, and this one would then drop its route. The server would open `/admin/` when the page in its settings is gone, and admins could choose the page in the settings.
 - **Status:** not reported upstream.
 
+## An app can't say that it is a chart plotter
+
+- **Where:** `src/categories.ts`, where a package's keywords, or a list by package name, put it in a category of the app store. `GET /skServer/webapps` lists the apps with their keywords.
+- **What happens:** `signalk-category-chart-plotters` is the only sign that an app shows a chart, and it means anything to do with charts. `@signalk/charts-plugin`, which serves charts to other apps, is in it beside `@signalk/freeboard-sk`. Nothing tells a client which app to open when someone wants a chart to steer by.
+- **Evidence:** read in 2.38.2.
+- **In this UI:** the Underway page picks its chart from three package names in [src/home/chart.ts](../src/home/chart.ts). A chart plotter that isn't among them can't be its chart, even when it was opened last.
+- **What would need to change:** an app could say what it is for in the `signalk` part of its `package.json`, beside `displayName` and `appIcon`, such as `"roles": ["chart-plotter"]`. `/skServer/webapps` already passes that part on, so what is missing is an agreed name. The list here could then go.
+- **Status:** not reported upstream.
+
 ## A refused request answers with part of a web page
 
 - **Where:** `src/tokensecurity.ts`, `permissionDeniedMessage` and `http_authorize`.

@@ -32,11 +32,15 @@ Home can have several pages, to swipe between or choose by name. A page can be e
 
 The Underway page has a chart with speed, depth, wind and course beside it. To add it, choose Edit Home from the More menu, then the plus beside the pages. The chart is the chart app you opened last, and Freeboard-SK until you open another. It works as it does on its own, and it keeps running while you look at another page of Home.
 
+Each reading comes from the first of a few values the boat reports for it. Depth is below the transducer, or else below the keel or the surface. When a sensor goes quiet, the next one that still reports takes its place, under its own name. A reading you hide stays hidden whichever of them it comes from.
+
 <img src="../screenshots/home-underway.png" alt="The Underway page on a tablet, with a chart over two thirds of it and speed, depth, wind and course beside it" width="800">
 
 On a tablet held upright the readings are under the chart. On a phone the chart fills the page, and a panel at the bottom shows the four readings in small. Pull the panel up, or touch it, to see the widgets.
 
 <img src="../screenshots/home-underway-phone.png" alt="The Underway page on a phone, with the chart above a closed panel that shows speed, depth, wind and course" width="300">
+
+The maps in these pictures are © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, with sea marks from [OpenSeaMap](https://www.openseamap.org), [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/).
 
 A finger on the chart moves the chart. To go to another page, touch its tab or dot, or swipe across the widgets. The button beside the search opens the chart app on its own.
 
