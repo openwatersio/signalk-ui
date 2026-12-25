@@ -203,6 +203,28 @@ describe('slotData', () => {
     })
   })
 
+  it.each([
+    ['one with no formula', { units: 'V' }, false, 'V'],
+    [
+      'one that can’t show zero',
+      { units: 'W', displayUnits: { formula: '10 * log10(value)', symbol: 'dBW' } },
+      false,
+      'dBW'
+    ],
+    ['one whose formula can’t be read', { units: 'W', displayUnits: { formula: 'nope(', symbol: 'x' } }, false, 'W'],
+    [
+      'a duration',
+      { units: 's', displayUnits: { formula: 'formatDurationHMS(value)', symbol: 's' } },
+      false,
+      undefined
+    ],
+    ['an angle with sides', { units: 'rad' }, true, undefined],
+    ['an angle with sides in radians', { units: 'rad', displayUnits: { formula: 'value', symbol: 'rad' } }, true, 'rad']
+  ])('keeps the unit when there is no number, for %s', (_, meta, sides, unit) => {
+    const it = item('a.b', null, meta)
+    expect(slotData({ path: it.path, sides }, contextOf(it))).toMatchObject({ text: '—', unit })
+  })
+
   it('says nothing is chosen', () => {
     expect(slotData(undefined, contextOf(speed))).toMatchObject({ isSet: false, isKnown: false, text: '—' })
   })
