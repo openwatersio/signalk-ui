@@ -1,7 +1,6 @@
 package io.openwaters.signalk.pages
 
 import android.annotation.SuppressLint
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -392,8 +391,8 @@ private class BoatClient(
         if (url.toString().startsWith("$origin/") || !request.isForMainFrame) return false
         if (url.scheme == "http" || url.scheme == "https") try {
             view.context.startActivity(Intent(Intent.ACTION_VIEW, url.toString().toUri()))
-        } catch (_: ActivityNotFoundException) {
-            // Without a browser there is nowhere for it to go.
+        } catch (_: RuntimeException) {
+            // There is no browser, or the page made an address longer than Android can pass on, which it reports as this.
         }
         return true
     }

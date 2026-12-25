@@ -2,7 +2,6 @@ package io.openwaters.signalk.pages
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -73,10 +72,8 @@ fun rememberWebAppFiles(origin: String, say: (String) -> Unit): WebAppFiles {
         return try {
             launch()
             true
-        } catch (_: ActivityNotFoundException) {
-            files.back()
-            false
-        } catch (_: SecurityException) {
+        } catch (_: RuntimeException) {
+            // There is no such screen, or the page asked for more than Android can pass on, which it reports as this.
             files.back()
             false
         }
@@ -351,11 +348,14 @@ internal fun saverFor(name: String): Intent = Intent(Intent.ACTION_CREATE_DOCUME
  */
 internal fun nameFor(url: String, disposition: String, type: String, given: String): String {
     val isNamed = disposition.contains("filename", ignoreCase = true)
-    if (!isNamed && given.isNotEmpty()) return given
+    if (!isNamed && given.isNotEmpty()) return given.takeLast(LONGEST_NAME)
     // With a type, Android changes an ending that doesn't match it.
     val hasEnding = isNamed || URLUtil.isNetworkUrl(url) && url.toUri().lastPathSegment.orEmpty().contains('.')
-    return URLUtil.guessFileName(url, disposition, type.takeIf { !hasEnding })
+    return URLUtil.guessFileName(url, disposition, type.takeIf { !hasEnding }).takeLast(LONGEST_NAME)
 }
+
+/** Most file systems take 255 bytes. The end is kept, which says what kind of file it is. */
+private const val LONGEST_NAME = 120
 
 /**
  * Sends a file from inside the page, a part at a time, and each only when the last is written. Only the page can read a file

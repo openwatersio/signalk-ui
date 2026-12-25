@@ -67,6 +67,11 @@ class WebAppFilesTest {
         assertEquals("trip.gpx", saverFor("trip.gpx").getStringExtra(Intent.EXTRA_TITLE))
     }
 
+    @Test fun shortensALongNameAndKeepsItsEnding() {
+        val name = nameFor("blob:http://boat/1", "", "", "x".repeat(2_000_000) + ".gpx")
+        assertEquals("x".repeat(116) + ".gpx", name)
+    }
+
     @Test fun aDownloadThatDidNotComeRemovesOnlyAnEmptyFile() {
         val (made, someones) = files()
         for (file in listOf(made, someones)) context.discardEmpty(file.place)
