@@ -42,6 +42,7 @@ import { ServerError } from '@/server/http'
 import { createQueryClient, forgetPerson, queries, useIsAdmin, useLogin, useSignOut } from '@/server/queries'
 import { SAVED } from '@/settings/saved'
 import { ErrorPage } from './ErrorPage'
+import { movedTo } from './moved'
 import { RestartProvider } from './Restart'
 import { Shell } from './Shell'
 import { PassingMessages } from './PassingMessages'
@@ -72,7 +73,7 @@ const router = createHashRouter([
           { path: 'preferences', element: <PreferencesPage />, errorElement: <ErrorPage /> },
           { path: 'notifications', element: <NotificationsPage />, errorElement: <ErrorPage /> },
           {
-            path: 'addons',
+            path: 'plugins',
             element: <AdminsOnly />,
             errorElement: <ErrorPage />,
             children: [
@@ -191,9 +192,11 @@ function Session() {
 
 /** What stands over every page. Signing in is one too, for someone who can already see the boat's alarms. */
 function Everywhere() {
+  const location = useLocation()
+  const moved = movedTo(location)
   return (
     <FailingAddons>
-      <Outlet />
+      {moved ? <Navigate to={moved} state={location.state} replace /> : <Outlet />}
       <Toasts />
       <Sound />
     </FailingAddons>
@@ -218,14 +221,14 @@ function SignInPage() {
   )
 }
 
-/** Add-ons and Settings are for admins. */
+/** Plugins and Settings are for admins. */
 function AdminsOnly() {
   const { data: login } = useLogin()
   const isAdmin = useIsAdmin()
   const signOut = useSignOut()
-  const { pathname } = useLocation()
+  const { pathname, search, hash } = useLocation()
   if (isAdmin) return <Outlet />
-  if (login?.status !== 'loggedIn') return <Navigate to="/sign-in" state={{ from: pathname }} replace />
+  if (login?.status !== 'loggedIn') return <Navigate to="/sign-in" state={{ from: pathname + search + hash }} replace />
   return (
     <Message
       title="This part is for admins"

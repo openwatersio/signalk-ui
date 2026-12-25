@@ -10,7 +10,7 @@
 ## Features
 
 - [Home](features/home.md): the boat's apps and widgets, on pages people arrange
-- [Add-ons](features/add-ons.md): one page for each, and how people find one among hundreds
+- [Plugins](features/plugins.md): one page for each, and how people find one among hundreds
 - [Colors](features/colors.md): how the UI chooses between light, dark and night
 - [Data](features/data.md): browsing what the boat reports, alarm limits, and pausing
 - [Notifications](features/notifications.md): one place for everything on the boat that needs the crew's attention
@@ -19,7 +19,7 @@
 ## Specs
 
 - [Home](specs/home.md): apps, the header, the background, pages and nine kinds of widget are built. Placing things freely, app frames and pages that come pre-installed are not
-- [Widgets](specs/widgets.md): the format for widgets, for us, add-ons and people. A draft
+- [Widgets](specs/widgets.md): the format for widgets, for us, plugins and people. A draft
 - [Notifications](specs/notifications.md): the page is [built](features/notifications.md). This is the design, with what comes next, such as taking over the screen
 
 ## Native apps

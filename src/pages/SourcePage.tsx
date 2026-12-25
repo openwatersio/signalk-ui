@@ -139,7 +139,7 @@ export function SourceFilter({
     refs.some((ref) => ref in SERVER_NAMES)
       ? 'Signal K'
       : connectionName(connection).isAddon
-        ? 'Add-on'
+        ? 'Plugin'
         : 'App or other client'
   const row = (group: Group, line?: string) =>
     opens(group) ? (
@@ -359,7 +359,7 @@ export function SourcePage() {
             end={reported.length ? `${reported.length}` : undefined}
           />
           {isAddon && packageName ? (
-            <Row to={addressOf({ id: packageName })} title={connectionName} line="Add-on" />
+            <Row to={addressOf({ id: packageName })} title={connectionName} line="Plugin" />
           ) : (
             configured &&
             deviceOf(source) && (

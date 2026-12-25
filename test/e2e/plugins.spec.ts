@@ -16,11 +16,13 @@ const restart = async (page: Page, name: string) => {
   await expect(bar).toHaveCount(0)
 }
 
-test('finds, installs, sets up and removes an add-on', async ({ page }) => {
+test('finds, installs, sets up and removes a plugin', async ({ page }) => {
   test.setTimeout(240_000)
-  await page.goto('#/addons')
-  await page.getByRole('link', { name: 'Add an add-on' }).click()
-  await page.getByLabel('Search all add-ons').fill('ancor alarm')
+  await page.goto('#/plugins')
+  // What it shows is part of its name, for someone who says what they see.
+  await expect(page.getByRole('link', { name: 'Install a plugin' })).toHaveText('Install')
+  await page.getByRole('link', { name: 'Install a plugin' }).click()
+  await page.getByLabel('Search all plugins').fill('ancor alarm')
   await page.getByRole('link', { name: new RegExp(`^${ADDON.name}`) }).click()
 
   await page.getByRole('button', { name: 'Install' }).click()
@@ -43,20 +45,20 @@ test('finds, installs, sets up and removes an add-on', async ({ page }) => {
 })
 
 test('saves settings, and warns before losing them', async ({ page }) => {
-  await page.goto('#/addons/%40signalk%2Fudp-nmea-plugin')
+  await page.goto('#/plugins/%40signalk%2Fudp-nmea-plugin')
   const form = page.locator('form')
   await form.getByRole('button', { name: 'Add' }).click()
   await form.getByRole('textbox').first().fill('10.0.0.9')
-  await page.getByRole('link', { name: 'Add-ons' }).click()
+  await page.getByRole('link', { name: 'Plugins' }).click()
   await page.getByRole('button', { name: 'Keep editing' }).click()
   await expect(form.getByRole('textbox').first()).toHaveValue('10.0.0.9')
   await page.getByRole('button', { name: 'Cancel' }).click()
-  await page.getByRole('link', { name: 'Add-ons' }).click()
-  await expect(page.getByRole('heading', { name: 'Add-ons' })).toBeVisible()
+  await page.getByRole('link', { name: 'Plugins' }).click()
+  await expect(page.getByRole('heading', { name: 'Plugins' })).toBeVisible()
 })
 
-test("shows an add-on's own settings screen", async ({ page }) => {
-  await page.goto('#/addons/%40signalk%2Fapp-dock')
+test("shows a plugin's own settings screen", async ({ page }) => {
+  await page.goto('#/plugins/%40signalk%2Fapp-dock')
   const panel = page.frameLocator('iframe')
   await expect(panel.getByRole('button').first()).toBeVisible({ timeout: 30_000 })
   await expect(panel.getByText('won’t load')).toBeHidden()
@@ -64,27 +66,27 @@ test("shows an add-on's own settings screen", async ({ page }) => {
 
 test('still lists and sets up what is installed without the internet', async ({ page }) => {
   await page.route('**/skServer/appstore/**', (route) => route.abort())
-  await page.goto('#/addons')
+  await page.goto('#/plugins')
   await page.getByRole('link', { name: /^KIP/ }).click()
   await expect(page.getByRole('switch', { name: 'Turned on' })).toBeVisible()
-  await page.goto('#/addons/add')
-  await expect(page.getByText('Couldn’t load the add-on store')).toBeVisible({ timeout: 30_000 })
+  await page.goto('#/plugins/add')
+  await expect(page.getByText('Couldn’t load the plugin store')).toBeVisible({ timeout: 30_000 })
 })
 
 test('explains what to do when the server will not restart itself', async ({ page }) => {
   await page.route('**/skServer/restart', (route) => route.fulfill({ status: 401, json: 'Restart not allowed' }))
-  await page.goto('#/addons')
+  await page.goto('#/plugins')
   await page.getByRole('button', { name: 'Account' }).click()
   await page.getByRole('menuitem', { name: 'Restart Signal K' }).click()
   await page.getByRole('button', { name: 'Restart' }).click()
   await expect(page.getByText('Restart Signal K yourself')).toBeVisible()
 })
 
-test('updates an add-on from Notifications', async ({ page }) => {
+test('updates a plugin from Notifications', async ({ page }) => {
   test.setTimeout(240_000)
   const { id, name, from } = UPDATED
-  const address = `#/addons/${encodeURIComponent(id)}`
-  await page.goto('#/addons')
+  const address = `#/plugins/${encodeURIComponent(id)}`
+  await page.goto('#/plugins')
   const installed = await page.request.post('/skServer/appstore/install-with-deps', {
     data: { name: id, version: from }
   })
@@ -122,7 +124,7 @@ test('updates everything at once', async ({ page }) => {
     asked.push(route.request().postDataJSON().name)
     await route.fulfill({ json: {} })
   })
-  await page.goto('#/addons/updates')
+  await page.goto('#/plugins/updates')
   await expect(page.getByRole('heading', { name: '2 available' })).toBeVisible()
   await page.getByRole('button', { name: 'Update all' }).click()
   await expect.poll(() => asked.toSorted()).toEqual(['@mxtommy/kip', '@signalk/freeboard-sk'])
@@ -137,7 +139,7 @@ test('says in one message that several updates were refused', async ({ page }) =
   await page.route('**/skServer/appstore/install-with-deps', (route) =>
     route.fulfill({ status: 500, json: 'npm is busy' })
   )
-  await page.goto('#/addons/updates')
+  await page.goto('#/plugins/updates')
   await page.getByRole('button', { name: 'Update all' }).click()
   const said = page.locator('[data-message]')
   await expect(said).toContainText(/Couldn’t update .+npm is busyand 1 more/)
@@ -159,7 +161,7 @@ test('says what is happening where the button was', async ({ page }) => {
     const installing = [{ name: '@mxtommy/kip', version: '99.0.0', isInstalling: true }]
     await route.fulfill({ response, json: { ...store, installing } })
   })
-  await page.goto('#/addons/%40mxtommy%2Fkip')
+  await page.goto('#/plugins/%40mxtommy%2Fkip')
   await expect(page.getByRole('button', { name: 'Updating…' })).toBeDisabled()
   await expect(page.getByRole('link', { name: 'Open' })).toBeVisible()
 })
@@ -171,7 +173,7 @@ test('the list leads to the updates', async ({ page }) => {
     const updates = ['@mxtommy/kip', '@signalk/freeboard-sk'].map((name) => ({ name, version: '99.0.0' }))
     await route.fulfill({ response, json: { ...store, updates } })
   })
-  await page.goto('#/addons')
+  await page.goto('#/plugins')
   await expect(page.getByRole('link', { name: '2 updates available' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Updates' })).toBeHidden()
   await page.getByRole('link', { name: '2 updates available' }).click()
@@ -192,7 +194,7 @@ test('narrows the list to what is on, off or needs setting up', async ({ page })
     }
     await route.fulfill({ response, json: [...plugins, fresh] })
   })
-  await page.goto('#/addons')
+  await page.goto('#/plugins')
   const setup = page.locator('section', { has: page.getByRole('heading', { name: 'Needs setup' }) })
   await expect(setup.getByRole('link', { name: /^Fresh/ })).toBeVisible()
 
@@ -203,22 +205,22 @@ test('narrows the list to what is on, off or needs setting up', async ({ page })
   await expect(page.getByRole('link', { name: /Off$/ })).toHaveCount(0)
   await expect(page.getByRole('link', { name: /^KIP/ })).toBeVisible()
 
-  await page.goto('#/addons?show=off')
+  await page.goto('#/plugins?show=off')
   await expect(page.getByRole('link', { name: /^Fresh/ })).toBeVisible()
   await expect(page.getByRole('link', { name: /^KIP/ })).toBeHidden()
 
   // A name every object has is not a filter.
-  await page.goto('#/addons?show=constructor')
+  await page.goto('#/plugins?show=constructor')
   await expect(page.getByRole('link', { name: /^KIP/ })).toBeVisible()
 
-  await page.goto('#/addons?show=problems')
+  await page.goto('#/plugins?show=problems')
   await expect(page.getByText('No problems')).toBeVisible()
   await page.getByRole('button', { name: 'Show all' }).click()
   await expect(page.getByRole('link', { name: /^KIP/ })).toBeVisible()
 })
 
 test('turns the data log on from the log page', async ({ page }) => {
-  await page.goto('#/addons/%40signalk%2Fudp-nmea-plugin/log')
+  await page.goto('#/plugins/%40signalk%2Fudp-nmea-plugin/log')
   const dataLog = page.getByRole('switch', { name: 'Keep a data log' })
   await dataLog.click()
   await expect(dataLog).toBeChecked()
@@ -235,7 +237,7 @@ test('says when uninstalling is refused', async ({ page }) => {
     const response = await route.fetch()
     await route.fulfill({ response, json: [...(await response.json()), { name: 'signalk-added', version: '1.0.0' }] })
   })
-  await page.goto('#/addons/signalk-added')
+  await page.goto('#/plugins/signalk-added')
   await expect(page.getByRole('heading', { name: 'Added' })).toBeVisible()
   await page.getByRole('button', { name: 'More' }).click()
   await page.getByRole('menuitem', { name: 'Uninstall' }).click()
@@ -257,7 +259,7 @@ test('goes back to an older version, after asking', async ({ page }) => {
     asked.push(route.request().postDataJSON())
     await route.fulfill({ json: {} })
   })
-  await page.goto('#/addons/%40mxtommy%2Fkip')
+  await page.goto('#/plugins/%40mxtommy%2Fkip')
   await page.getByRole('button', { name: 'More' }).click()
   await page.getByRole('menuitem', { name: 'Versions' }).click()
   await expect(page.getByText('99.1.0-beta.1')).toBeVisible()
@@ -274,7 +276,7 @@ test('goes back to an older version, after asking', async ({ page }) => {
 
 test('says when the versions can’t be loaded, or the server won’t change them', async ({ page }) => {
   await page.route('https://registry.npmjs.org/**', (route) => route.abort())
-  await page.goto('#/addons/%40mxtommy%2Fkip/versions')
+  await page.goto('#/plugins/%40mxtommy%2Fkip/versions')
   await expect(page.getByText('Couldn’t load the versions')).toBeVisible()
 
   await page.route('https://registry.npmjs.org/**', (route) => route.fulfill({ status: 404, json: {} }))
@@ -302,7 +304,7 @@ test('shows what npm said when an install fails', async ({ page }) => {
   await page.route('**/skServer/appstore/installLog/**', (route) =>
     route.fulfill({ json: { name: '@mxtommy/kip', code: 1, log: 'npm ERR! no space left' } })
   )
-  await page.goto('#/addons/%40mxtommy%2Fkip')
+  await page.goto('#/plugins/%40mxtommy%2Fkip')
   await page.getByText('Details', { exact: true }).click()
   await expect(page.getByText('npm finished with code 1')).toBeVisible()
   await expect(page.getByText('npm ERR! no space left')).toBeVisible()
@@ -313,7 +315,7 @@ test('shows what npm said when an install fails', async ({ page }) => {
   await expect(page.getByText('Copied')).toBeVisible()
 })
 
-test('says what an add-on needs, and asks before installing it too', async ({ page }) => {
+test('says what a plugin needs, and asks before installing it too', async ({ page }) => {
   const asked: string[] = []
   await page.route('**/skServer/appstore/available/', async (route) => {
     const response = await route.fetch()
@@ -332,11 +334,11 @@ test('says what an add-on needs, and asks before installing it too', async ({ pa
     asked.push(route.request().postDataJSON().name)
     await route.fulfill({ json: {} })
   })
-  await page.goto('#/addons/signalk-needy')
-  const needs = page.locator('section', { has: page.getByRole('heading', { name: 'Required add-ons' }) })
+  await page.goto('#/plugins/signalk-needy')
+  const needs = page.locator('section', { has: page.getByRole('heading', { name: 'Required plugins' }) })
   await expect(needs.getByText('signalk-nowhere')).toBeVisible()
   await expect(needs.getByRole('link', { name: /^KIP.*Installed$/ })).toBeVisible()
-  const goesWith = page.locator('section', { has: page.getByRole('heading', { name: 'Recommended add-ons' }) })
+  const goesWith = page.locator('section', { has: page.getByRole('heading', { name: 'Recommended plugins' }) })
   await expect(goesWith.getByRole('link', { name: /^KIP/ })).toBeVisible()
 
   await page.getByRole('button', { name: 'Install' }).click()
@@ -347,7 +349,7 @@ test('says what an add-on needs, and asks before installing it too', async ({ pa
   await expect.poll(() => asked).toEqual(['signalk-needy'])
 })
 
-test('still shows the last problem after an add-on has recovered', async ({ page }) => {
+test('still shows the last problem after a plugin has recovered', async ({ page }) => {
   await page.routeWebSocket('**/signalk/v1/stream**', (socket) => {
     const status = {
       id: 'udp-nmea-sender',
@@ -359,7 +361,7 @@ test('still shows the last problem after an add-on has recovered', async ({ page
     }
     socket.send(JSON.stringify({ type: 'PROVIDERSTATUS', data: [status] }))
   })
-  await page.goto('#/addons/%40signalk%2Fudp-nmea-plugin')
+  await page.goto('#/plugins/%40signalk%2Fudp-nmea-plugin')
   await expect(page.getByText(/^Last problem, .*: EADDRINUSE: port 10110 is taken$/)).toBeVisible()
   await expect(page.getByText('Started', { exact: true })).toBeHidden()
 })
@@ -413,10 +415,10 @@ const detailed = async (page: Page, detail: object = {}) => {
       }
     })
   )
-  await page.goto('#/addons/signalk-detailed')
+  await page.goto('#/plugins/signalk-detailed')
 }
 
-test('says what kind of add-on it is, and links to its package', async ({ page }) => {
+test('says what kind of plugin it is, and links to its package', async ({ page }) => {
   await detailed(page)
   const details = page.locator('section', { has: page.getByRole('heading', { name: 'Details' }) })
   await expect(details.getByText('Plugin with an app')).toBeVisible()
@@ -475,13 +477,13 @@ test('leaves out What’s new and Checks when the catalog has neither', async ({
   await expect(page.getByText('It does things.')).toBeVisible()
   await expect(page.getByRole('link', { name: 'What’s new' })).toBeHidden()
   await expect(page.getByRole('link', { name: 'Checks' })).toBeHidden()
-  await page.goto('#/addons/signalk-detailed/changes')
+  await page.goto('#/plugins/signalk-detailed/changes')
   await expect(page.getByText('No release notes')).toBeVisible()
-  await page.goto('#/addons/signalk-detailed/checks')
+  await page.goto('#/plugins/signalk-detailed/checks')
   await expect(page.getByText('No checks')).toBeVisible()
 })
 
-test('shows how much an add-on is used when that is all the catalog has', async ({ page }) => {
+test('shows how much a plugin is used when that is all the catalog has', async ({ page }) => {
   await detailed(page, { indicators: { rawMetrics: { stars: 12 } }, pluginCi: undefined })
   await page.getByRole('link', { name: 'Checks' }).click()
   const numbers = page.locator('section', { has: page.getByRole('heading', { name: 'Statistics' }) })
@@ -500,14 +502,14 @@ test('still says how the checks went when the details can’t be loaded', async 
   await page.route('**/skServer/appstore/plugin/signalk-lost', (route) =>
     route.fulfill({ status: 404, json: { error: 'Plugin not found' } })
   )
-  await page.goto('#/addons/signalk-lost')
+  await page.goto('#/plugins/signalk-lost')
   const details = page.locator('section', { has: page.getByRole('heading', { name: 'Details' }) })
   await expect(details.getByText('Problems found')).toBeVisible()
   // Nothing to open, so it isn't a link.
   await expect(page.getByRole('link', { name: /Checks/ })).toBeHidden()
 })
 
-test('says so when only the server has looked at an add-on', async ({ page }) => {
+test('says so when only the server has looked at a plugin', async ({ page }) => {
   // What the server sends for a package the registry doesn't know: its own reading, and no test results.
   const checks = [
     { id: 'tests-pass', status: 'warn', title: 'Plugin test suite', subtitle: 'Unable to determine', unknown: true },
@@ -521,7 +523,7 @@ test('says so when only the server has looked at an add-on', async ({ page }) =>
   await expect(page.getByRole('heading', { name: 'The author’s tests' })).toBeHidden()
 })
 
-test('waits for the catalog before saying an add-on can’t be found', async ({ page }) => {
+test('waits for the catalog before saying a plugin can’t be found', async ({ page }) => {
   await detailed(page, { fromCache: true, storeAvailable: false, fetchedAt: Date.UTC(2026, 0, 2, 12) })
   let release = () => {}
   const held = new Promise<void>((resolve) => (release = resolve))
@@ -530,11 +532,11 @@ test('waits for the catalog before saying an add-on can’t be found', async ({ 
     await held
     await route.fallback()
   })
-  await page.goto('#/addons/signalk-detailed/checks')
+  await page.goto('#/plugins/signalk-detailed/checks')
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Checks' })).toBeVisible()
   await expect(page.getByRole('status', { name: 'Loading' })).toBeVisible()
-  await expect(page.getByText('Can’t find this add-on')).toBeHidden()
+  await expect(page.getByText('Not found')).toBeHidden()
   release()
   await expect(page.getByText('It didn’t start with its default settings')).toBeVisible()
   // Saved details say so here too, not only on About.
@@ -562,7 +564,7 @@ test('shows what automatic tests found', async ({ page }) => {
   await expect(numbers.getByText('Open issues')).toBeHidden()
 })
 
-test('says which add-ons are no longer maintained, and searches inside a category', async ({ page }) => {
+test('says which plugins are no longer maintained, and searches inside a category', async ({ page }) => {
   await page.route('**/skServer/appstore/available/', async (route) => {
     const response = await route.fetch()
     const store = await response.json()
@@ -580,7 +582,7 @@ test('says which add-ons are no longer maintained, and searches inside a categor
       json: { ...store, available: [...store.available, abandoned, kept], installed: store.installed.map(giveUp) }
     })
   })
-  await page.goto('#/addons/add/category/2')
+  await page.goto('#/plugins/add/category/2')
   const row = (name: string) => page.getByRole('link', { name })
   await expect(row('Given Up On').getByLabel('Has a problem')).toBeVisible()
   await expect(row('Looked After')).toBeVisible()
@@ -595,35 +597,55 @@ test('says which add-ons are no longer maintained, and searches inside a categor
   // Something that is in the catalog, but in another category.
   await page.getByLabel('Search AIS and radar').fill('anchor alarm')
   await expect(page.getByText('Nothing in AIS and radar matches “anchor alarm”')).toBeVisible()
-  await page.getByRole('link', { name: 'Search all add-ons' }).click()
+  await page.getByRole('link', { name: 'Search all plugins' }).click()
   await expect(row(ADDON.name).first()).toBeVisible()
 
   // The list of every one can be searched too.
-  await page.goto('#/addons/add/all')
+  await page.goto('#/plugins/add/all')
   await expect(row('Looked After')).toBeVisible()
-  await page.getByLabel('Search all add-ons').fill('given')
+  await page.getByLabel('Search all plugins').fill('given')
   await expect(row('Given Up On')).toBeVisible()
   await expect(row('Looked After')).toBeHidden()
 
   // One that is already installed says both, in the catalog and in the list people manage theirs from.
-  await page.goto('#/addons/add?q=udp+nmea0183+sender')
+  await page.goto('#/plugins/add?q=udp+nmea0183+sender')
   await expect(row('UDP NMEA0183 Sender').getByLabel('Has a problem')).toBeVisible()
   await expect(row('UDP NMEA0183 Sender')).toContainText('Installed')
   // It counts as a problem there, but not one to act on, so the mark stays gray.
-  await page.goto('#/addons?show=problems')
+  await page.goto('#/plugins?show=problems')
   await expect(row('UDP NMEA0183 Sender').getByLabel('Has a problem')).not.toHaveClass(/text-destructive/)
   // Its page is where it says what the problem is.
   await row('UDP NMEA0183 Sender').click()
-  await expect(page.getByText('This add-on is no longer maintained.')).toBeVisible()
+  await expect(page.getByText('No longer maintained.')).toBeVisible()
+})
+
+test('opens what an address from an earlier release was for', async ({ page }) => {
+  await page.goto('#/')
+  await expect(page.getByRole('link', { name: 'Plugins' })).toBeVisible()
+  await page.goto('#/addons/%40signalk%2Fudp-nmea-plugin/log')
+  await expect(page).toHaveURL(/#\/plugins\/%40signalk%2Fudp-nmea-plugin\/log$/)
+  await expect(page.getByRole('heading', { name: / log$/, level: 1 })).toBeVisible()
+  // Back leaves it, and isn't sent forward again.
+  await page.goBack()
+  await expect(page).toHaveURL(/#\/$/)
+
+  await page.goto('#/addons?q=udp')
+  await expect(page).toHaveURL(/#\/plugins\?q=udp$/)
+  await expect(page.getByLabel('Search installed plugins')).toHaveValue('udp')
+
+  await page.goto('#/settings/features?setting=addons_applicationData')
+  await expect(page).toHaveURL(/setting=plugins_applicationData$/)
+  await expect(page.getByRole('switch', { name: 'App data storage' })).toBeInViewport()
+  await expect(page.locator('main div:focus')).toContainText('App data storage')
 })
 
 test('goes up from a page a link opened, also after searching it', async ({ page }) => {
-  await page.goto('#/addons/add/all')
-  const search = page.getByLabel('Search all add-ons')
+  await page.goto('#/plugins/add/all')
+  const search = page.getByLabel('Search all plugins')
   await search.fill('anchor')
   await expect(page).toHaveURL(/q=anchor/)
   await page.getByRole('button', { name: 'Back' }).click()
-  await expect(page.getByRole('heading', { name: 'Add an add-on', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Install a plugin', level: 1 })).toBeVisible()
 
   // Opened from another page, it goes back there with its search.
   await search.fill('tides')

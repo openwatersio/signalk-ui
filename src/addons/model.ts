@@ -9,7 +9,11 @@ export interface Change {
   version?: string
 }
 
-/** One installable thing, put together from everything the server knows about it. */
+/**
+ * One installable package, put together from everything the server knows about it: a plugin, a webapp or both. The UI
+ * calls it a plugin. `scripts/native.mjs` reads starter-set.md here at the commit each phone app is pinned to, so the
+ * folder keeps its name.
+ */
 export interface Addon {
   /** Package name. */
   id: string

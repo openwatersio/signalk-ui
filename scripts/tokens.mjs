@@ -91,7 +91,7 @@ function namesIn(file) {
     row[1],
     row[2]
   ])
-  if (!names.length) throw new Error(`${file} names no add-ons`)
+  if (!names.length) throw new Error(`${file} names no plugins`)
   // Swift stops the app over a key that is there twice.
   const twice = names.find(([id], i) => names.findIndex(([other]) => other === id) < i)
   if (twice) throw new Error(`${file} lists ${twice[0]} twice`)

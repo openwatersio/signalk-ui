@@ -277,7 +277,7 @@ export function DataPage() {
       Nothing has reported this vessel for a while. Its data comes back when it’s heard again.
     </Message>
   ) : !everything.length && !hasOthers ? (
-    <Message title="No data yet">Data shows up here as connections and add-ons send it.</Message>
+    <Message title="No data yet">Data shows up here as connections and plugins send it.</Message>
   ) : everything.length && !items.length && (isOther || !hasOthers) ? (
     <Message title="Nothing matches">
       {query ? 'Try another word, or part of a path.' : 'This source isn’t sending anything right now.'}

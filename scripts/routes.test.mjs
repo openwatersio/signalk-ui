@@ -36,7 +36,7 @@ describe('routesIn', () => {
   it('reads this app’s routes', () => {
     const found = routesIn(readFileSync('src/app/App.tsx', 'utf8'))
     expect([...found]).toEqual(
-      expect.arrayContaining(['/', 'apps/:id', 'addons/:id/log', 'data/*', 'settings/history'])
+      expect.arrayContaining(['/', 'apps/:id', 'plugins/:id/log', 'data/*', 'settings/history'])
     )
   })
 })

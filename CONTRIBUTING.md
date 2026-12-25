@@ -6,7 +6,7 @@ Every change follows the Open Waters [rigor rules](https://github.com/openwaters
 
 The [philosophy](docs/philosophy.md) says what this UI is for. Before adding something, ask:
 
-- Does it help someone aboard, or only an admin? If only an admin, does it belong in Settings or Add-ons?
+- Does it help someone aboard, or only an admin? If only an admin, does it belong in Settings or Plugins?
 - Could a plugin provide it as data or a widget?
 - Is it specific to one plugin? If so, what general extension point would cover it?
 - Would another app need the same fact? If so, it belongs in Signal K.
@@ -21,7 +21,7 @@ The [philosophy](docs/philosophy.md) says what this UI is for. Before adding som
 | [src/pages](src/pages)                       | One file for each page                                                                                          |
 | [src/home](src/home)                         | The apps on Home                                                                                                |
 | [src/widgets](src/widgets)                   | The widgets on Home: their types, settings and how they are drawn                                               |
-| [src/addons](src/addons)                     | What an add-on is, plus search and categories                                                                   |
+| [src/addons](src/addons)                     | What a plugin or app is, plus search and categories                                                             |
 | [src/notifications](src/notifications)       | What a notification is, and the parts that show and answer one                                                  |
 | [src/settings](src/settings)                 | The form made from a plugin's settings                                                                          |
 | [src/panel](src/panel)                       | The frame for plugins that bring their own settings screen                                                      |
@@ -31,7 +31,7 @@ The [philosophy](docs/philosophy.md) says what this UI is for. Before adding som
 | [test/contract](test/contract)               | Test cases the web and native apps share                                                                        |
 | [ios](ios), [android](android)               | The native apps. Each README says how to build it and how it follows the web                                    |
 
-Names, descriptions and categories for well-known add-ons come from [src/addons/starter-set.md](src/addons/starter-set.md).
+Names, descriptions and categories for well-known plugins come from [src/addons/starter-set.md](src/addons/starter-set.md).
 
 ## Docs
 
@@ -65,7 +65,7 @@ To work against another Signal K server, skip `npm run server`, copy [.env.examp
 | Command                                 | What it does                                                                                                                                                                                                     |
 | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `npx vitest run src/data/model.test.ts` | Runs one file of unit tests                                                                                                                                                                                      |
-| `npm run test:e2e -- addons.spec.ts`    | Runs one file of browser tests. Add `-g 'part of a name'` for one test                                                                                                                                           |
+| `npm run test:e2e -- plugins.spec.ts`   | Runs one file of browser tests. Add `-g 'part of a name'` for one test                                                                                                                                           |
 | `npm run check`                         | Checks types, lint and formatting                                                                                                                                                                                |
 | `npm run format`                        | Formats everything                                                                                                                                                                                               |
 | `npm test`                              | Runs the unit tests                                                                                                                                                                                              |
@@ -178,4 +178,4 @@ Before each release:
 - [ ] Delete the specs and plans that are built and merged, and trim the roadmap to what remains.
 - [ ] Take the pictures in the README and the feature pages again with `npm run screenshots`, look at each one, and reread the README and those pages against what the UI does now.
 - [ ] Have a person review those changes in the release pull request.
-- [ ] Install the preview on a real boat's server, and try installing an add-on, restarting and uninstalling.
+- [ ] Install the preview on a real boat's server, and try installing a plugin, restarting and uninstalling.

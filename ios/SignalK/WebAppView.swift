@@ -36,6 +36,9 @@ struct WebAppView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(.hidden, for: .tabBar)
         .toolbar {
+            if page.isDownloading {
+                ToolbarItem(placement: .primaryAction) { ProgressView().accessibilityLabel("Downloading") }
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button("Reload", systemImage: "arrow.clockwise", action: reload)
             }
@@ -87,6 +90,9 @@ final class WebAppPage: NSObject {
     /// Counts the times it started waiting, so each gets its own time to answer.
     private(set) var attempt = 0
     private(set) var failure: String?
+    /// The files on their way, and where each is kept until someone has chosen what to do with it.
+    private var downloads: [WKDownload: URL] = [:]
+    var isDownloading: Bool { !downloads.isEmpty }
     @ObservationIgnored var openElsewhere: (URL) -> Void = { _ in }
     @ObservationIgnored private var link: Connection?
     @ObservationIgnored private var start: URL?
@@ -161,8 +167,15 @@ final class WebAppPage: NSObject {
         let settings: Set = [WKWebsiteDataTypeLocalStorage, WKWebsiteDataTypeIndexedDBDatabases]
         var types = WKWebsiteDataStore.allWebsiteDataTypes()
         if !andSettings { types.subtract(settings) }
+        try? FileManager.default.removeItem(at: files(of: server))
         await WKWebsiteDataStore(forIdentifier: server).removeData(ofTypes: types, modifiedSince: .distantPast)
     }
+
+    /// Where a server's downloads are kept until someone has chosen what to do with them.
+    private static func files(of server: UUID) -> URL {
+        kept.appending(path: server.uuidString, directoryHint: .isDirectory)
+    }
+    private static let kept = URL.temporaryDirectory.appending(path: "Web apps", directoryHint: .isDirectory)
 
     /// Closes a server's open pages. One left open would write back some of what is being cleared.
     static func close(_ server: UUID) {
@@ -173,12 +186,20 @@ final class WebAppPage: NSObject {
     static func keepOnly(_ servers: [UUID]) async {
         // WebKit crashes when this is the first thing it is asked, in iOS 27.3. Making a store starts it.
         _ = WKWebsiteDataStore.nonPersistent()
+        // Only what was cut short is still here when the app starts.
+        try? FileManager.default.removeItem(at: kept)
         for id in await WKWebsiteDataStore.allDataStoreIdentifiers where !servers.contains(id) {
             try? await WKWebsiteDataStore.remove(forIdentifier: id)
         }
     }
 
     private func close() {
+        for (download, folder) in downloads {
+            download.delegate = nil
+            download.cancel()
+            remove(folder)
+        }
+        downloads = [:]
         view?.stopLoading()
         view?.removeFromSuperview()
         view = nil
@@ -215,6 +236,9 @@ final class WebAppPage: NSObject {
         return url.scheme == start.scheme && url.host() == start.host() && url.port == start.port
     }
 
+    /// Whether the page made it, or it is on the boat.
+    private func isFromHere(_ url: URL) -> Bool { isOurs(url) || ["blob", "data"].contains(url.scheme) }
+
     private func fail(_ error: any Error) {
         // Going somewhere else before a page has loaded isn't a failure.
         guard (error as NSError).code != NSURLErrorCancelled, (error as NSError).domain == NSURLErrorDomain else { return }
@@ -225,12 +249,23 @@ final class WebAppPage: NSObject {
 
 extension WebAppPage: WKNavigationDelegate, WKUIDelegate {
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        if action.shouldPerformDownload, let url = action.request.url, isFromHere(url) { return .download }
         guard let url = action.request.url, action.targetFrame?.isMainFrame != false else { return .allow }
         if isOurs(url) || url.scheme == "about" || url.scheme == "blob" { return .allow }
         // Only something someone touched may leave the app. A page can't send them away on its own.
         if action.navigationType == .linkActivated, ["http", "https", "mailto", "tel"].contains(url.scheme) { openElsewhere(url) }
         return .cancel
     }
+
+    /// What the server sends as a file, or no page can show, is saved.
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+        guard let url = response.response.url, isFromHere(url) else { return .allow }
+        let disposition = (response.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition")
+        return disposition?.lowercased().hasPrefix("attachment") == true || !response.canShowMIMEType ? .download : .allow
+    }
+
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { keep(download) }
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { keep(download) }
 
     /// A link made for a new tab opens here, or in the browser when it leads elsewhere.
     func webView(
@@ -260,6 +295,11 @@ extension WebAppPage: WKNavigationDelegate, WKUIDelegate {
     /// The system stops a page that uses too much memory, which leaves it blank.
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { reload() }
 
+    /// A page can be given a picture or a video that someone takes for it, and can't watch or listen by itself.
+    func webView(
+        _ webView: WKWebView, decideMediaCapturePermissionsFor origin: WKSecurityOrigin, initiatedBy frame: WKFrameInfo, type: WKMediaCaptureType
+    ) async -> WKPermissionDecision { .deny }
+
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async {
         _ = await ask(message, choices: [("OK", true)])
     }
@@ -268,9 +308,14 @@ extension WebAppPage: WKNavigationDelegate, WKUIDelegate {
         _ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo
     ) async -> Bool { await ask(message, choices: [("Cancel", false), ("OK", true)]) }
 
+    private var presenter: UIViewController? {
+        var presenter = view?.window?.rootViewController
+        while let next = presenter?.presentedViewController { presenter = next }
+        return presenter
+    }
+
     private func ask(_ message: String, choices: [(String, Bool)]) async -> Bool {
-        guard var presenter = view?.window?.rootViewController else { return false }
-        while let next = presenter.presentedViewController { presenter = next }
+        guard let presenter else { return false }
         return await withCheckedContinuation { answered in
             let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
             for (title, answer) in choices {
@@ -279,4 +324,53 @@ extension WebAppPage: WKNavigationDelegate, WKUIDelegate {
             presenter.present(alert, animated: true)
         }
     }
+}
+
+extension WebAppPage: WKDownloadDelegate {
+    private func keep(_ download: WKDownload) {
+        guard let server else { return download.cancel { _ in } }
+        // A folder for each, so that two can have the same name.
+        downloads[download] = Self.files(of: server).appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        download.delegate = self
+    }
+
+    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String) async -> URL? {
+        // A file that isn't there comes with a page that says so, which isn't what anyone asked to save.
+        if let status = (response as? HTTPURLResponse)?.statusCode, !(200..<300).contains(status) { return nil }
+        guard let folder = downloads[download] else { return nil }
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder.appending(path: suggestedFilename)
+    }
+
+    func download(
+        _ download: WKDownload, respondTo challenge: URLAuthenticationChallenge
+    ) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+        guard let link, challenge.protectionSpace.host == start?.host() else { return (.performDefaultHandling, nil) }
+        return link.trust.answer(challenge)
+    }
+
+    /// The system's own sheet saves it to Files or hands it to another app.
+    func downloadDidFinish(_ download: WKDownload) {
+        guard let folder = downloads.removeValue(forKey: download) else { return }
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        guard let view, let presenter, !files.isEmpty else { return remove(folder) }
+        let sheet = UIActivityViewController(activityItems: files, applicationActivities: nil)
+        sheet.completionWithItemsHandler = { [self, weak sheet] activity, _, _, _ in
+            // It also says so when only the choice on the sheet was given up, and the sheet is still there.
+            if activity == nil || sheet?.presentingViewController == nil { remove(folder) }
+        }
+        // An iPad shows it beside what was touched, and a page doesn't say where that was.
+        sheet.popoverPresentationController?.sourceView = view
+        sheet.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 0, height: 0)
+        sheet.popoverPresentationController?.permittedArrowDirections = []
+        presenter.present(sheet, animated: true)
+    }
+
+    func download(_ download: WKDownload, didFailWithError error: any Error, resumeData: Data?) {
+        guard let folder = downloads.removeValue(forKey: download) else { return }
+        remove(folder)
+        Task { _ = await ask("Couldn’t save the file", choices: [("OK", true)]) }
+    }
+
+    private func remove(_ folder: URL) { try? FileManager.default.removeItem(at: folder) }
 }
