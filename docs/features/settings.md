@@ -11,6 +11,10 @@ Settings is where admins set up the boat, the people and devices that use it, it
 | **Data** | Connections to instruments, which source to prefer, when old data is cleared, units, and which plugin keeps history |
 | **Server** | Updates, network, the server log, data logs, backups and server features |
 
+## Connections
+
+A connection can be any kind that the standard admin UI has. NMEA 2000 comes through a gateway, a CAN bus or [canboat](https://github.com/canboat/canboat), NMEA 0183 and Signal K over a network or a serial port, and SeaTalk 1 through GPIO. A recorded file can be played back too. What canboat reads is a choice only when it is installed on Signal K's computer.
+
 ## Finding a setting
 
 Search looks through every setting, including ones several pages down, and a result goes straight to it. Each result says which page it's on.
