@@ -646,7 +646,14 @@ for (const width of [320, 390, 412, 430])
         [7, 8].map((id) => ({ type: 'widget', widget: 'tank', root: `tanks.fuel.${id}`, id: `${id}-${size}`, size }))
       ),
       { type: 'widget', widget: 'tank', root: 'tanks.fuel.9', id: 'overfull', size: '1x2' },
-      { type: 'widget', widget: 'tank', root: 'tanks.freshWater.9', id: 'unleveled', size: '1x1' },
+      {
+        type: 'widget',
+        widget: 'tank',
+        root: 'tanks.freshWater.9',
+        id: 'unleveled',
+        size: '1x1',
+        options: { label: 'Water' }
+      },
       ...(['1x2', '1x1', '2x1'] as const).map((size) => ({
         type: 'widget',
         widget: 'bar',
