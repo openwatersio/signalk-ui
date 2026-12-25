@@ -63,7 +63,7 @@ A warning, an alarm or an emergency has two answers.
 
 An alert has only Acknowledge.
 
-**Approve** and **Deny** answer an access request. They come under the permission and, for a device, when it expires, which are always in view. The permission starts as what was asked for, or Read only when nothing was, and can be anything up to Admin. Requests have no page in Settings, since once answered there is nothing left to manage: an approved person is in Users, and a device in Devices. When two requests use the same name, neither can be approved, because Signal K would give the answer to whichever came first. Deny both, and they can ask again.
+**Approve** and **Deny** answer an access request. They come under the permission and, for a device, when it expires, which are always in view. The permission starts as what was asked for, or Read only when nothing was, and can be anything up to Admin. Requests have no page in Settings, since once answered there is nothing left to manage: an approved person is in Users, and a device in Devices. When two requests use the same name, neither can be approved, because Signal K goes by the name and could give the answer to the other one. Deny on either denies both, and they can ask again.
 
 **Dismiss** hides a failing plugin from Notifications for every admin on every device, while it stays marked in Plugins. It comes back if the plugin fails again after working for 10 minutes, or if another try at installing it fails. A plugin that reports an error is listed once the error has lasted a minute.
 

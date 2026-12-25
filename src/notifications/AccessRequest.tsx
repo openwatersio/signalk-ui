@@ -57,8 +57,9 @@ export function AccessRequestRow({ request: r }: { request: AccessRequest }) {
   const [expiration, setExpiration] = useState('NEVER')
   // Awaited, because the callbacks of mutate are dropped once the card is gone, and answering removes it.
   const reply = async (approve: boolean) => {
+    const { requestId, accessIdentifier } = r
     try {
-      await answer.mutateAsync({ asked: r, approve, permissions, expiration })
+      await answer.mutateAsync({ asked: { requestId, accessIdentifier }, approve, permissions, expiration })
     } catch (problem) {
       toast.error('Couldn’t answer it', { description: (problem as Error).message })
     }

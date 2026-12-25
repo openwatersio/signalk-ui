@@ -194,11 +194,10 @@ test.describe('access requests', () => {
     await expect(page.getByText('Another request uses the same name. Deny both, and they can ask again.')).toBeVisible()
     await expect(person).toBeVisible()
     await expect(device).toBeVisible()
-    // Signal K denies the first of them, whichever was meant, so the second takes another touch.
-    await person.getByRole('button', { name: 'Deny' }).click()
-    await expect(device).toHaveCount(0)
+    // Signal K denies the first of them, whichever was meant, so both are denied together.
     await person.getByRole('button', { name: 'Deny' }).click()
     await expect(person).toHaveCount(0)
+    await expect(device).toHaveCount(0)
     const devices = await (await page.request.get('/skServer/security/devices')).json()
     expect(devices.filter((d: { clientId: string }) => d.clientId === name)).toEqual([])
     await stranger.dispose()
@@ -207,12 +206,18 @@ test.describe('access requests', () => {
   test('approves nothing when the request on the page is gone', async ({ page, playwright }) => {
     const device = await playwright.request.newContext({ baseURL: SERVER_URL })
     const clientId = `${ASKING}${Date.now()}`
-    await device.post('/signalk/v1/access/requests', { data: { clientId, description: 'Old tablet' } })
+    const asked = await device.post('/signalk/v1/access/requests', { data: { clientId, description: 'Old tablet' } })
+    const { requestId } = await asked.json()
     await page.goto('#/notifications')
     const card = page.getByRole('group', { name: 'Old tablet wants access' })
     await expect(card).toBeVisible()
     // Signal K drops one after an hour without saying so.
-    await page.route('**/skServer/security/access/requests', (route) => route.fulfill({ json: [] }))
+    // Another can have the name by then, and the ID can be another's.
+    const others = [
+      { requestId: 'new', accessIdentifier: clientId, accessDescription: 'New tablet' },
+      { requestId, accessIdentifier: 'someone-else', accessDescription: 'Someone else' }
+    ]
+    await page.route('**/skServer/security/access/requests', (route) => route.fulfill({ json: others }))
     await card.getByRole('button', { name: 'Approve' }).click()
     await expect(page.getByText('It has ended, or was answered somewhere else.')).toBeVisible()
     await expect(card).toHaveCount(0)
