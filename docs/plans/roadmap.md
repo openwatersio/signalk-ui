@@ -26,8 +26,8 @@ Stages 2 and 3 are outlines. What testers say about each stage shapes the next.
 ## Where it stands
 
 - **Built:** Add-ons, most of Settings, Data for one vessel at a time, the Notifications page, and Home with its apps, widgets and pages. Every "must" in the [parity table](#parity) works, except custom units, one path across every vessel, and plugins' own settings screens made for React 16, which open in the stock UI.
-- **Prototype:** the [widget format](../specs/widgets.md), which only this UI's own widgets use, and the [iOS](../../ios/parity.md) and [Android](../../android/parity.md) apps, which do much less than the web UI.
-- **Not there:** alarm sounds in the web UI, notifications while it's closed, widgets from plugins, NMEA 2000 instances, Bluetooth, single sign-on settings and developer tools.
+- **Prototype:** the [iOS](../../ios/parity.md) and [Android](../../android/parity.md) apps, which do much less than the web UI.
+- **Not there:** alarm sounds in the web UI, notifications while it's closed, widgets made by people or plugins, which wait for the [widget format](../specs/widgets.md), NMEA 2000 instances, Bluetooth, single sign-on settings and developer tools.
 
 ### By area
 
@@ -37,7 +37,7 @@ Stages 2 and 3 are outlines. What testers say about each stage shapes the next.
 | **Settings** | Boat, GPS antennas, users, devices, security and the first admin, connections with their health and the devices behind them, naming those devices, source priority, data timeouts, network settings, server features, server update, logs with debug switches, data logs, the history provider, backups and restore | NMEA 2000 instances and conflicts, Bluetooth, single sign-on settings, developer tools, and a list of every alert under Settings > Data |
 | **Data** | Browsing by path in columns, search and a source filter that narrow the tree, live values in the preferred units, sources for each value, timed-out values, a value's settings (names, units, gauge range, updates, timeout), alarm limits with how each one alerts, each person's choice of units with a default for the boat, and presets that admins change, import, export and delete under Settings, the data of other vessels and everything else on AIS, and pausing the values | Custom units, seeing one path across every vessel |
 | **Notifications** | Notifications in the main menu for everyone, with what the boat's data raises, most urgent first, and acknowledge and silence shared by every device. Admins also get add-on updates, a Signal K update, access requests to approve or deny, a failing add-on, and a history add-on that isn't running. Values with a notification are marked in Data, and a toast says what has just arrived | Sound, and getting louder when nobody answers. See [what is built](../features/notifications.md) and [the design](../specs/notifications.md) |
-| **Home** | The installed apps and widgets for the boat's data, which people can arrange on several pages, and a launcher that finds any of them. Widgets for one value are a number, a level and a gauge, and those for a device are a battery, a tank, an engine, a solar charger, a charger and an alternator. Ready-made pages for Electrical, Tanks, Engines and Sailing fill themselves from what the boat reports. A background, plain or a photo | Switches and trends, a wind instrument, widgets made from parts, widgets from add-ons, and the Overview and Weather pages |
+| **Home** | The installed apps and widgets for the boat's data, which people can arrange on several pages, and a launcher that finds any of them. Widgets for one value are a number, a level and a gauge, and those for a device are a battery, a tank, an engine, a solar charger, a charger and an alternator. Ready-made pages for Electrical, Tanks, Engines and Sailing fill themselves from what the boat reports. A background, plain or a photo | Pages arranged freely on a grid, apps shown beside widgets, pages that come pre-installed, a layout for each screen, switches and graphs, a wind instrument, and widgets made by people and add-ons |
 | **Search** | Search within Data, within Settings down to single settings, and within Add-ons | Search across the whole app. See [structure.md](../structure.md#search) |
 | **Restart** | A bar over every page with a Restart button for admins, shared by every change that needs one and kept through a reload | Settings that wait are kept in each browser, so another device doesn't see them |
 
@@ -133,9 +133,9 @@ Next are sound that starts gently and getting louder when nobody answers. After 
 
 ### Home
 
-People arrange apps and widgets on Home's pages, or add a ready-made page that finds the boat's devices. Next are switches and trends. The milestones are in [home.md](../specs/home.md). KIP and Skip are a good guide to what people want: gauges, wind, batteries, tanks, switches, trends and night mode.
+People arrange apps and widgets on Home's pages, or add a ready-made page that finds the boat's devices. Next are widgets described as a list of fields, and pages arranged freely with apps shown beside widgets. The milestones are in [home.md](../specs/home.md), and the order for widgets is in [widgets.md](../specs/widgets.md#build-order). KIP and Skip are a good guide to what people want: gauges, wind, batteries, tanks, switches, trends and night mode.
 
-Add-ons can add to it. How they do that is open. Skip ([skip#744](https://github.com/halos-org/skip/issues/744)) and Plotter Extensions ([#2773](https://github.com/SignalK/signalk-server/pull/2773)) are working on related formats worth sharing.
+Add-ons can add widgets to it, in the same format as ours. Skip ([skip#744](https://github.com/halos-org/skip/issues/744)) and Plotter Extensions ([#2773](https://github.com/SignalK/signalk-server/pull/2773)) are working on related formats worth sharing.
 
 ## How it's built
 

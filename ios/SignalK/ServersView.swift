@@ -11,7 +11,7 @@ extension Session {
         case .open: "Connected"
         case .connecting: "Connecting…"
         case .lost: "Can’t be reached"
-        case .needsSignIn: server.asked != nil ? "Waiting for an admin" : isSignedOut ? "Sign in again" : "Not signed in"
+        case .needsSignIn: server.asked != nil ? "Waiting for approval" : isSignedOut ? "Sign in again" : "Not signed in"
         case .otherBoat: "Another boat answered"
         case .certificate(_, _, let isChanged): isChanged ? "The certificate changed" : "Is this your boat?"
         }
@@ -21,14 +21,14 @@ extension Session {
 struct ServerLabel: View {
     let session: Session
     let line: String
+    @Environment(Servers.self) private var servers
 
     var body: some View {
-        Label {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(session.server.name)
-                Text(line).font(.subheadline).foregroundStyle(Color.secondary).lineLimit(2)
-            }
-        } icon: { Image(systemName: "sailboat") }
+        VStack(alignment: .leading, spacing: 2) {
+            Text(session.server.name).foregroundStyle(Color.primary)
+            if let address = servers.tellingAddress(of: session), address != line { Text(address).font(.subheadline).foregroundStyle(Color.secondary) }
+            Text(line).font(.subheadline).foregroundStyle(Color.secondary).lineLimit(2)
+        }
     }
 }
 
@@ -73,9 +73,9 @@ struct ServersView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if isSheet { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } } }
-            ToolbarItem(placement: .primaryAction) { Button("Add a server", systemImage: "plus") { isAdding = true } }
+            ToolbarItem(placement: .primaryAction) { Button("Add a boat", systemImage: "plus") { isAdding = true } }
         }
-        .sheet(isPresented: $isAdding) { NavigationStack { AddServerView() }.themed() }
+        .sheet(isPresented: $isAdding) { AddServerView().themed() }
         .sheet(item: $renaming) { session in
             NavigationStack {
                 Form {

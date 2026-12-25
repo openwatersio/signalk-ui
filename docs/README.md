@@ -33,8 +33,8 @@ What the UI is for is in the [README](../README.md). What each part of it does, 
 
 ## Specs
 
-- [Home](specs/home.md): apps, pages, the header, the background and the first widgets are built. Switches, trends and a wind instrument are not
-- [Widgets](specs/widgets.md): the format for widgets. A draft, which Home's own widgets are written in. Plugins can't use it yet
+- [Home](specs/home.md): apps, the header, the background, pages and nine kinds of widget are built. Placing things freely, app frames and pages that come pre-installed are not
+- [Widgets](specs/widgets.md): the format for widgets, for us, add-ons and people. A draft
 - [Notifications](specs/notifications.md): the page is [built](features/notifications.md). This is the design for what comes next, such as sound and escalation
 
 ## Plans

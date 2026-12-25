@@ -119,4 +119,5 @@ A rule marked **ours** is our own choice where Apple gives none.
 
 - The launch screen has no words and no logo, and looks like the first page. [HIG](https://developer.apple.com/design/human-interface-guidelines/launching#Launch-screens)
 - The app opens where someone left it. [HIG](https://developer.apple.com/design/human-interface-guidelines/launching#Best-practices)
+- **Ours:** The first pages have a title and full-width buttons in the middle of the screen. Request access and Sign in with a password are both `.borderedProminent`, and the way past is a plain link. Each step is pushed, so the system's own Back undoes it. It takes the whole screen for the first boat and is a sheet for another. From Account and Notifications, getting in is a sheet.
 - The icon comes in default, dark, clear and tinted. [HIG](https://developer.apple.com/design/human-interface-guidelines/app-icons#Appearances)

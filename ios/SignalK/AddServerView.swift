@@ -2,18 +2,32 @@ import SignalKCore
 import SignalKServer
 import SwiftUI
 
-/// Finds a boat: those nearby first, then any address. Also what a new install opens with, along with the demo.
+/// Finds a boat and gets into it, one question to a page. A new install starts with it, and starts by saying what it is about to
+/// look for, since the system asks about that as soon as it looks.
 struct AddServerView: View {
     var isFirst = false
     @Environment(Servers.self) private var servers
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    @AppStorage("hasLookedForBoats") private var hasLooked = false
+    @State private var path: [Step] = []
     @State private var nearby = Nearby()
+    @State private var searches = 0
+    @State private var hasSearchedForLong = false
     @State private var text = ""
     @State private var isTrying = false
+    @State private var trying: Nearby.Boat.ID?
     @State private var problem: String?
     @State private var question: Question?
-    @State private var added: Session?
+    /// The boat that was open before this one was added.
+    @State private var last: Session?
+    @State private var isDone = false
+    @FocusState private var isTyping: Bool
+
+    private enum Step: Hashable {
+        case choose, address
+        case join(Session)
+    }
 
     /// A certificate to decide about before going on.
     private struct Question: Identifiable {
@@ -25,61 +39,16 @@ struct AddServerView: View {
     }
 
     var body: some View {
-        Form {
-            Section("Nearby") {
-                ForEach(nearby.boats) { boat in
-                    Button { connect(to: boat) } label: { Label(boat.name, systemImage: "sailboat") }
-                }
-                if nearby.isNotAllowed {
-                    Text("Signal K isn’t allowed to look for boats on your network.")
-                    Button("Open Settings") { URL(string: UIApplication.openSettingsURLString).map { openURL($0) } }
-                } else if nearby.boats.isEmpty {
-                    HStack {
-                        Text("Looking for boats…").foregroundStyle(.secondary)
-                        Spacer()
-                        ProgressView()
+        NavigationStack(path: $path) {
+            Group { if isFirst { welcome } else { choose } }
+                .navigationDestination(for: Step.self) { step in
+                    switch step {
+                    case .choose: choose
+                    case .address: address
+                    case .join(let session): JoinView(session: session, isNew: true) { finish(session) }
                     }
                 }
-            }
-            if isFirst {
-                ForEach(servers.sessions) { session in
-                    Section {
-                        Button { servers.open(session, at: .home) } label: { ServerLabel(session: session, line: session.status) }
-                            .disabled(isTrying)
-                    } header: { Text("No boat at hand?") } footer: { Text("A boat on the internet that anyone can look at.") }
-                }
-            }
-            Section {
-                TextField("signalk.local", text: $text)
-                    .keyboardType(.URL)
-                    .textContentType(.URL)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .submitLabel(.go)
-                    .onSubmit(connect)
-                    .accessibilityLabel("Address")
-                Button(action: connect) {
-                    HStack {
-                        Text("Connect")
-                        Spacer()
-                        if isTrying { ProgressView() }
-                    }
-                }
-                .disabled(text.isEmpty || isTrying)
-            } header: { Text("Address") } footer: {
-                if let problem {
-                    Label(problem, systemImage: "exclamationmark.circle").foregroundStyle(.wrong)
-                } else {
-                    Text("The address you use in a browser works here.")
-                }
-            }
         }
-        .navigationTitle("Add a server")
-        .navigationBarTitleDisplayMode(isFirst ? .large : .inline)
-        .toolbar {
-            if !isFirst { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
-        }
-        .navigationDestination(item: $added) { SignInView(session: $0, isLast: true, close: { dismiss() }) }
         .sheet(item: $question) { question in
             NavigationStack {
                 CertificateView(certificate: question.certificate, isChanged: false) {
@@ -90,18 +59,161 @@ struct AddServerView: View {
             }
             .themed()
         }
-        .onAppear { nearby.start() }
-        .onDisappear { nearby.stop() }
+        .onAppear { if isFirst, hasLooked, path.isEmpty { path = [.choose] } }
+        .onDisappear {
+            nearby.stop()
+            // Closing the sheet keeps the boat. An alert that opened another one closes it too, and goes first.
+            if !isFirst, !isDone, case .join(let session) = path.last, servers.open === last { servers.open(session, at: .home) }
+        }
+        .onChange(of: path) { before, now in
+            problem = nil
+            // Going back from a boat is choosing another, so it isn't kept.
+            guard !isDone, case .join(let session) = before.last, !now.contains(.join(session)) else { return }
+            servers.remove(session)
+        }
     }
+
+    private func finish(_ session: Session) {
+        isDone = true
+        servers.open(session, at: .home)
+        if !isFirst { dismiss() }
+    }
+
+    // MARK: - Pages
+
+    private var welcome: some View {
+        CenteredPage {
+            Image("Mark").resizable().scaledToFit().frame(width: 180).accessibilityHidden(true)
+            VStack(spacing: 8) {
+                PageTitle("Find your boat")
+                Text("Join the boat’s Wi-Fi first.").foregroundStyle(.secondary)
+            }
+            Button { path.append(.choose) } label: { WideLabel("Find my boat") }.mainButton()
+            demo
+        }
+    }
+
+    private var choose: some View {
+        Group {
+            if !nearby.boats.isEmpty {
+                List {
+                    Section {
+                        ForEach(nearby.boats) { boat in
+                            Button { connect(to: boat) } label: { row(boat) }.disabled(isTrying)
+                        }
+                    } footer: { if let problem { Text(problem).foregroundStyle(.wrong) } }
+                }
+            } else if nearby.isNotAllowed {
+                CenteredPage {
+                    VStack(spacing: 8) {
+                        PageTitle("Can’t look for boats")
+                        Text("Turn on Local Network for Signal K in Settings.").foregroundStyle(.secondary)
+                    }
+                    Button { URL(string: UIApplication.openSettingsURLString).map { openURL($0) } } label: { WideLabel("Open Settings") }
+                        .mainButton()
+                }
+            } else if hasSearchedForLong {
+                CenteredPage {
+                    VStack(spacing: 8) {
+                        PageTitle("No boats found")
+                        Text("Join the boat’s Wi-Fi, then try again.").foregroundStyle(.secondary)
+                    }
+                    Button {
+                        nearby.stop()
+                        searches += 1
+                    } label: { WideLabel("Try again") }.mainButton()
+                }
+            } else {
+                ProgressView("Looking for boats…").frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .navigationTitle(nearby.boats.isEmpty && (nearby.isNotAllowed || hasSearchedForLong) ? "" : isFirst ? "Choose your boat" : "Add a boat")
+        .navigationBarTitleDisplayMode(.large)
+        .background(Color(.systemGroupedBackground), ignoresSafeAreaEdges: .all)
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 20) {
+                Button("Enter an address") { path.append(.address) }
+                demo
+            }
+            .controlSize(.large)
+            .padding(.vertical, 16)
+            .frame(maxWidth: .infinity)
+        }
+        .toolbar {
+            if !isFirst { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        }
+        .task(id: searches) {
+            hasLooked = true
+            hasSearchedForLong = false
+            nearby.start()
+            do { try await Task.sleep(for: .seconds(6)) } catch { return }
+            hasSearchedForLong = true
+        }
+    }
+
+    /// Boats go by their names. Where two share one, the address tells them apart.
+    private func row(_ boat: Nearby.Boat) -> some View {
+        let isShared = nearby.boats.contains { $0.id != boat.id && $0.name.localizedCaseInsensitiveCompare(boat.name) == .orderedSame }
+        return HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(boat.name).font(.title3.weight(.semibold)).foregroundStyle(Color.primary)
+                if isShared, let address = boat.address { Text(address.withoutScheme).font(.subheadline).foregroundStyle(.secondary) }
+            }
+            Spacer()
+            if trying == boat.id {
+                ProgressView()
+            } else {
+                Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+            }
+        }
+        .padding(.vertical, 8)
+    }
+
+    private var address: some View {
+        Form {
+            Section {
+                TextField("signalk.local", text: $text)
+                    .keyboardType(.URL)
+                    .textContentType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.go)
+                    .focused($isTyping)
+                    .onSubmit(connect)
+                    .accessibilityLabel("Address")
+            } footer: { if let problem { Text(problem).foregroundStyle(.wrong) } }
+            Section {
+                Button(action: connect) { WideLabel("Connect", isBusy: isTrying) }
+                    .mainButton()
+                    .controlSize(.large)
+                    .disabled(text.isEmpty || isTrying)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+            }
+        }
+        .navigationTitle("Enter an address")
+        .navigationBarTitleDisplayMode(.large)
+        .onAppear { isTyping = true }
+    }
+
+    @ViewBuilder private var demo: some View {
+        if isFirst, let session = servers.sessions.first(where: \.server.isDemo) {
+            Button("Try the demo") { servers.open(session, at: .home) }.disabled(isTrying)
+        }
+    }
+
+    // MARK: - Connecting
 
     private func connect(to boat: Nearby.Boat) {
         guard !isTrying else { return }
         problem = nil
         isTrying = true
+        trying = boat.id
         Task {
             guard let address = await Nearby.address(of: boat) else {
                 isTrying = false
-                problem = "Can’t reach Signal K at \(boat.name). Check that this device is on the boat’s network."
+                trying = nil
+                problem = "Can’t reach \(boat.name). Check that you’re on the boat’s Wi-Fi."
                 return
             }
             attempt([address], name: boat.name)
@@ -124,6 +236,7 @@ struct AddServerView: View {
         Task {
             await look(addresses, name: name, certificates: certificates)
             isTrying = false
+            trying = nil
         }
     }
 
@@ -132,7 +245,11 @@ struct AddServerView: View {
             let arrival = try await reach(addresses, certificates: certificates)
             let host = URL(string: arrival.address)?.host() ?? arrival.address
             do throws(UsesHTTPS) {
-                await arrived(at: try servers.add(arrival, name: name ?? host, certificate: certificates[arrival.address]))
+                let isKnown = servers.sessions.contains { $0.server.matches(arrival) }
+                last = servers.open
+                let session = try servers.add(arrival, name: name ?? host, certificate: certificates[arrival.address])
+                // One that was here already has been asked about.
+                if isKnown { finish(session) } else { path.append(.join(session)) }
             } catch {
                 problem = "\(error.name) uses https at this address. To use plain http instead, remove the boat and add it again."
             }
@@ -145,24 +262,54 @@ struct AddServerView: View {
             problem = "Signal K isn’t allowed to use your network. You can change that in Settings."
         } catch {
             let tried = name ?? text.trimmingCharacters(in: .whitespaces)
-            problem = "Can’t reach Signal K at \(tried). Check that this device is on the boat’s network."
+            problem = "Can’t reach \(tried). Check that you’re on the boat’s Wi-Fi."
         }
     }
+}
 
-    /// Goes on to signing in when the boat needs it. The first boat takes over the whole screen, and asks there.
-    private func arrived(at session: Session) async {
-        if isFirst { return }
-        for _ in 0..<50 {
-            switch session.state {
-            case .needsSignIn: added = session
-            case .connecting:
-                try? await Task.sleep(for: .milliseconds(100))
-                continue
-            default: dismiss()
-            }
-            return
+/// A page with one thing to decide, in the middle of the screen.
+struct CenteredPage<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        let page = VStack(spacing: 24) { content }
+            .multilineTextAlignment(.center)
+            .controlSize(.large)
+            .frame(maxWidth: 400)
+            .padding(24)
+            .frame(maxWidth: .infinity)
+        ViewThatFits(in: .vertical) {
+            page
+            ScrollView { page }
         }
-        dismiss()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(.systemGroupedBackground), ignoresSafeAreaEdges: .all)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct PageTitle: View {
+    let words: String
+    init(_ words: String) { self.words = words }
+    var body: some View { Text(words).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader) }
+}
+
+/// A label that makes its button as wide as the page.
+struct WideLabel: View {
+    let words: String
+    let isBusy: Bool
+
+    init(_ words: String, isBusy: Bool = false) {
+        self.words = words
+        self.isBusy = isBusy
+    }
+
+    var body: some View {
+        HStack {
+            Text(words)
+            if isBusy { ProgressView() }
+        }
+        .frame(maxWidth: .infinity)
     }
 }
 

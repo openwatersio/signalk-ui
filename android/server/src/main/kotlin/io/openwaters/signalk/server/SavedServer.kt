@@ -129,6 +129,6 @@ data class PendingRequest(
     /** Where the server says how it's going. */
     val href: String,
     val clientId: String,
-    /** What the admin sees, such as "Signal K on Pixel 10". */
+    /** What the admin sees, such as "Pixel 10 31FA". */
     val description: String,
 )
