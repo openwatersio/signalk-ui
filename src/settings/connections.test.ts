@@ -34,6 +34,72 @@ describe('connections', () => {
     expect(toServer(form, nmea).options).toEqual({ type: 'serial', device: '/dev/ttyUSB0', baudrate: 4800 })
   })
 
+  describe('settings that aren’t on the form', () => {
+    const gateway: Connection = {
+      id: 'n2k',
+      type: 'NMEA2000',
+      options: { type: 'ydwg02-canboatjs', host: '10.0.0.5', port: 1457 }
+    }
+    const withOptions = (options: Record<string, unknown>) => ({
+      ...gateway,
+      options: { ...gateway.options, ...options }
+    })
+    const save = (changes: Record<string, unknown>, original: Connection) =>
+      toServer({ ...toForm(original), ...changes }, original).options
+
+    it.each([
+      ['NMEA2000', { kind: 'ngt-1-canboatjs' }, { useCanName: true }],
+      ['NMEA2000', { kind: 'ydwg02-canboatjs' }, { useCanName: true, createDevice: true }],
+      ['NMEA0183', { kind: 'tcp' }, { mxpgnBusOrder: false }],
+      ['FileStream', {}, { useCanName: true }]
+    ])('sets them on a new %s connection: %o', (type, form, options) => {
+      expect(toServer({ id: 'new', type, ...form }).options).toMatchObject(options)
+    })
+
+    it('leaves a saved connection without them as it is', () => {
+      expect(save({ host: '10.0.0.6' }, gateway)).toEqual({ ...gateway.options, host: '10.0.0.6' })
+    })
+
+    it('leaves them as they are when it connects a different way', () => {
+      const usb = { kind: 'ydwg02-usb-canboatjs', device: '/dev/ttyUSB0' }
+      expect(save(usb, gateway)).toEqual({ type: 'ydwg02-usb-canboatjs', device: '/dev/ttyUSB0' })
+      expect(save(usb, withOptions({ useCanName: true, createDevice: false }))).toEqual({
+        type: 'ydwg02-usb-canboatjs',
+        device: '/dev/ttyUSB0',
+        useCanName: true,
+        createDevice: false
+      })
+    })
+
+    it('sets one that its old way of connecting never had', () => {
+      const actisense = { ...gateway, options: { type: 'ngt-1-canboatjs', device: '/dev/ttyUSB0' } }
+      expect(save({ kind: 'ydwg02-canboatjs', host: 'a', port: 1457 }, actisense)).toEqual({
+        type: 'ydwg02-canboatjs',
+        host: 'a',
+        port: 1457,
+        createDevice: true
+      })
+    })
+
+    it('keeps a byte order saved under its older name', () => {
+      const older = { ...nmea, options: { ...nmea.options, littleEndianMXPGN: true } }
+      expect(save({ kind: 'udp', port: 10110 }, older)).toEqual({ type: 'udp', port: 10110, littleEndianMXPGN: true })
+    })
+
+    it('drops one that only its old way of connecting had', () => {
+      const options = save({ kind: 'navlink2-tcp-canboatjs' }, withOptions({ useCanName: true, createDevice: true }))
+      expect(options).toEqual({ type: 'navlink2-tcp-canboatjs', host: '10.0.0.5', port: 1457, useCanName: true })
+    })
+
+    it('starts them over when the connection becomes another type', () => {
+      expect(save({ type: 'NMEA2000', kind: 'canbus-canboatjs', interface: 'can0' }, nmea)).toEqual({
+        type: 'canbus-canboatjs',
+        interface: 'can0',
+        useCanName: true
+      })
+    })
+  })
+
   it('keeps a way of connecting it doesn’t know as a choice', () => {
     const odd = { ...nmea, options: { type: 'mystery' } }
     expect(JSON.stringify(connectionSchema([], odd))).toContain('"const":"mystery"')
