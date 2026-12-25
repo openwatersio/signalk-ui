@@ -7,12 +7,19 @@ import android.os.Build
 import android.os.ext.SdkExtensions
 import io.openwaters.signalk.core.Address
 import io.openwaters.signalk.server.vesselId
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import java.net.Inet6Address
 import java.net.InetAddress
 import kotlin.coroutines.resume
@@ -29,33 +36,23 @@ data class NearbyBoat(
     val id get() = self ?: urls.first()
 }
 
+/** @property isLookingUp whether a boat has said that it is there, and where isn't known yet. */
+data class Nearby(val boats: List<NearbyBoat> = emptyList(), val isLookingUp: Boolean = false)
+
 /** The boats on this network, as they come and go. */
-fun nearbyBoats(context: Context): Flow<List<NearbyBoat>> = callbackFlow {
+fun nearbyBoats(context: Context): Flow<Nearby> = callbackFlow {
     val manager = context.getSystemService(NsdManager::class.java)
-    /** Only touched as [events] are taken one at a time, so a service that goes while it is looked up doesn't come back. */
-    val found = mutableMapOf<String, NearbyBoat>()
-    fun tell() {
-        trySend(
-            found.entries.sortedBy { it.key }.map { it.value }.groupBy { it.id }.values.map { same ->
-                same.first().copy(urls = same.flatMap { it.urls }.distinct())
-            },
-        )
-    }
-    val events = Channel<suspend () -> Unit>(Channel.UNLIMITED)
-    // Android 12 and older look up one at a time too, and refuse a second.
+    // Older ones can refuse a second lookup while one is running. Later ones allow ten requests, and two are the searches.
+    val lookups = Lookups(this, atOnce = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) 1 else 8) { trySend(it) }
+    val events = Channel<() -> Unit>(Channel.UNLIMITED)
     launch { for (event in events) event() }
     val listeners = listOf("http" to "_signalk-http._tcp", "https" to "_signalk-https._tcp").map { (scheme, type) ->
         object : NsdManager.DiscoveryListener {
             override fun onServiceFound(service: NsdServiceInfo) {
-                events.trySend {
-                    manager.resolve(service)?.let { boat(scheme, it) }?.let {
-                        found["${service.serviceName} $scheme"] = it
-                        tell()
-                    }
-                }
+                events.trySend { lookups.start("${service.serviceName} $scheme") { manager.resolve(service)?.let { boat(scheme, it) } } }
             }
             override fun onServiceLost(service: NsdServiceInfo) {
-                events.trySend { if (found.remove("${service.serviceName} $scheme") != null) tell() }
+                events.trySend { lookups.forget("${service.serviceName} $scheme") }
             }
             override fun onDiscoveryStarted(serviceType: String) = Unit
             override fun onDiscoveryStopped(serviceType: String) = Unit
@@ -64,6 +61,51 @@ fun nearbyBoats(context: Context): Flow<List<NearbyBoat>> = callbackFlow {
         }.also { manager.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, it) }
     }
     awaitClose { listeners.forEach { listener -> runCatching { manager.stopServiceDiscovery(listener) } } }
+}.conflate()
+
+/**
+ * Looks up where each service is. Android sets no time limit, so one that never answers keeps its turn until the search
+ * ends, and the others need turns of their own.
+ *
+ * Everything here runs on [scope]'s one thread.
+ */
+internal class Lookups(private val scope: CoroutineScope, private val atOnce: Int, private val tell: (Nearby) -> Unit) {
+    private val found = mutableMapOf<String, NearbyBoat>()
+    /** What is being looked up. A service is found once for each network it's on, so it can be here more than once. */
+    private val running = mutableMapOf<Job, String>()
+    private val turns = Semaphore(atOnce)
+
+    fun start(service: String, lookUp: suspend () -> NearbyBoat?) {
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            val job = coroutineContext.job
+            val boat = turns.withPermit { if (job in running) lookUp() else null }
+            // It went away meanwhile, so it doesn't come back.
+            if (running.remove(job) == null) return@launch
+            if (boat != null) found[service] = boat
+            changed()
+        }
+        running[job] = service
+        changed()
+        job.start()
+    }
+
+    fun forget(service: String) {
+        found.remove(service)
+        val jobs = running.filterValues { it == service }.keys
+        running -= jobs
+        // Android goes on with one it can't stop, and would refuse the next.
+        if (atOnce > 1) jobs.forEach { it.cancel() }
+        changed()
+    }
+
+    private fun changed() = tell(
+        Nearby(
+            found.entries.sortedBy { it.key }.map { it.value }.groupBy { it.id }.values.map { same ->
+                same.first().copy(urls = same.flatMap { it.urls }.distinct())
+            },
+            running.isNotEmpty(),
+        ),
+    )
 }
 
 private fun boat(scheme: String, service: NsdServiceInfo): NearbyBoat? {
@@ -92,9 +134,12 @@ private val NsdServiceInfo.addresses: List<InetAddress>
     }
 
 private suspend fun NsdManager.resolve(service: NsdServiceInfo): NsdServiceInfo? = suspendCancellableCoroutine { waiting ->
-    @Suppress("DEPRECATION") // Its replacement needs Android 14, and keeps listening where one answer is enough.
-    resolveService(service, object : NsdManager.ResolveListener {
+    val listener = object : NsdManager.ResolveListener {
         override fun onServiceResolved(resolved: NsdServiceInfo) = waiting.resume(resolved)
         override fun onResolveFailed(failed: NsdServiceInfo, errorCode: Int) = waiting.resume(null)
-    })
+    }
+    @Suppress("DEPRECATION") // Its replacement needs Android 14, and keeps listening where one answer is enough.
+    resolveService(service, listener)
+    // One that has just answered can't be stopped any more.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) waiting.invokeOnCancellation { runCatching { stopServiceResolution(listener) } }
 }
