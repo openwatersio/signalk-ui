@@ -1,4 +1,3 @@
-import { toast } from 'sonner'
 import { Card } from '@/components/Card'
 import { useLeadingToast } from '@/components/useLeadingToast'
 import { useUnitsWarning } from './unitPresets'
@@ -9,11 +8,10 @@ export function UnitsWarning() {
   return warning && <Card className="mb-5 px-4 py-3.5">{warning}</Card>
 }
 
-/** Says how a change to a preset turned out, in one message with what it left undone. */
-export function useSayPresetChanged() {
+/** Says what a change to a preset left undone. One that left nothing says nothing. */
+export function useSayPresetUnfinished() {
   const sayLeadingTo = useLeadingToast()
   return (words: string, warning: string | undefined) => {
-    if (warning) sayLeadingTo('/settings/units', words, { type: 'warning', description: warning })
-    else toast.success(words)
+    if (warning) sayLeadingTo('/settings/units', words, { description: warning })
   }
 }

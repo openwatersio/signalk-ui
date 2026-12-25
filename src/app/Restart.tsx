@@ -38,11 +38,6 @@ export function RestartProvider({ children }: { children: ReactNode }) {
 
   // Also true when someone restarts it by hand after a refusal.
   if (isWaiting && returns > before.returns) setState('idle')
-  // Counted from when this opened, so signing in long after a restart says nothing.
-  const [returnsAtFirst] = useState(returns)
-  useEffect(() => {
-    if (returns > returnsAtFirst) toast.success('Signal K is back')
-  }, [returns, returnsAtFirst])
   // Coming back can also be the network dropping out, so only the server's uptime says whether it started again.
   const uptime = useQuery(queries.statistics).data?.uptime
   useEffect(() => {

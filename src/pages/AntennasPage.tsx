@@ -31,7 +31,6 @@ export function AntennasPage() {
               void save.mutateAsync(toServer(form)).then(
                 ({ restartRequired }) => {
                   if (restartRequired) needsRestartFor('GPS antennas')
-                  toast.success('Saved')
                 },
                 (problem: Error) => toast.error('Couldn’t save', { description: problem.message })
               )
