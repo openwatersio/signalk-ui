@@ -62,7 +62,7 @@ enum class Connection {
 /** What stops the app from using an address that answers. */
 sealed interface Trouble {
     data object AnotherBoat : Trouble
-    data class Certificate(val url: String, val sha256: String, val isChanged: Boolean) : Trouble
+    data class Certificate(val url: String, val sha256: String, val name: String, val isChanged: Boolean) : Trouble
 }
 
 /** How a request for access ended, when an admin didn't approve it. */
@@ -228,8 +228,8 @@ class Session(
             val saved = saved.value
             val url = when (val reached = clients.reach(saved.addresses, saved.certificates, saved.self)) {
                 is Reached.Boat -> reached.url
-                is Reached.NewCertificate -> return lost(Trouble.Certificate(reached.url, reached.sha256, isChanged = false))
-                is Reached.ChangedCertificate -> return lost(Trouble.Certificate(reached.url, reached.sha256, isChanged = true))
+                is Reached.NewCertificate -> return lost(Trouble.Certificate(reached.url, reached.sha256, reached.name, isChanged = false))
+                is Reached.ChangedCertificate -> return lost(Trouble.Certificate(reached.url, reached.sha256, reached.name, isChanged = true))
                 Reached.AnotherBoat -> return lost(Trouble.AnotherBoat)
                 Reached.Nobody -> return lost(null)
             }

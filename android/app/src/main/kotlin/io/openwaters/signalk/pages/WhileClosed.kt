@@ -1,17 +1,24 @@
 package io.openwaters.signalk.pages
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.openwaters.signalk.Message
 import io.openwaters.signalk.Page
 import io.openwaters.signalk.server.Connection
 import io.openwaters.signalk.server.Session
 import io.openwaters.signalk.server.Trouble
+import io.openwaters.signalk.server.readable
 
 /** Shows a page once the boat lets this device see it. Until then the page says what to do about it. */
 @Composable
@@ -32,8 +39,18 @@ private fun TroubleMessage(session: Session, trouble: Trouble, modifier: Modifie
             if (trouble.isChanged) "The certificate changed" else "Is this your boat?",
             if (trouble.isChanged) CHANGED_CERTIFICATE else NEW_CERTIFICATE,
             modifier,
-        ) { Button({ session.trust(trouble) }) { Text("Trust it") } }
+        ) {
+            CertificateDetails(trouble.name, trouble.sha256, Modifier.padding(bottom = 8.dp))
+            Button({ session.trust(trouble) }) { Text("Trust certificate") }
+        }
     }
+}
+
+/** What tells one certificate from another, to compare with what the boat's server says. */
+@Composable
+fun CertificateDetails(name: String, sha256: String, modifier: Modifier = Modifier) = Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Text(readable(sha256), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
 }
 
 const val ANOTHER_BOAT = "Another boat answered at this address, so your sign-in wasn’t sent."

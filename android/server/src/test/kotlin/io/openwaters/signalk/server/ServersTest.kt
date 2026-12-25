@@ -215,9 +215,10 @@ class ServersTest {
         val found = servers.reach(listOf(first.url), mapOf(first.url to reached.sha256)) as Reached.Boat
         val session = servers.add(found, "boat")!!.signedIn()
         first.close()
-        val second = boat(certificate = HeldCertificate.Builder().build(), port = first.port)
+        val second = boat(certificate = HeldCertificate.Builder().commonName("Wren, at sea").build(), port = first.port)
         val trouble = session.until { it.trouble != null }.trouble as Trouble.Certificate
         assertTrue(trouble.isChanged)
+        assertEquals("Wren, at sea", trouble.name)
         assertEquals(emptyList<String>(), second.secrets.toList())
         val told = async { withTimeout(5.seconds) { session.signOuts.first() } }
         delay(100.milliseconds)
@@ -226,6 +227,12 @@ class ServersTest {
         session.until { it.connection == Connection.LOCKED }
         assertEquals(emptyList<String>(), second.secrets.toList())
         assertNull(session.saved.value.tokenFor(first.url))
+    }
+
+    @Test fun namesACertificateForAnotherHost() = runBlocking<Unit> {
+        val certificate = HeldCertificate.Builder().commonName("boat.example.com").addSubjectAlternativeName("boat.example.com").build()
+        val reached = servers.reach(listOf(boat(certificate = certificate).url)) as Reached.NewCertificate
+        assertEquals("boat.example.com" to certificate.certificate.sha256(), reached.name to reached.sha256)
     }
 
     @Test fun anotherCertificateEndsTheSignInAtItsAddressAlone() {
