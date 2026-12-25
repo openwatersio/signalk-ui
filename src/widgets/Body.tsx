@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { cn } from 'cn'
 import { withinTurn } from '@/data/angles'
 import type { Size } from '@/home/model'
@@ -33,7 +33,7 @@ export interface Drawing extends Scope {
 const slotOf = (part: Part, { slots }: Scope) => (typeof part.value === 'string' ? slots[part.value] : undefined)
 
 // The parts that are drawn to fill what room there is. Words and marks take only what they need.
-const GROWS = new Set(['stack', 'value', 'bar', 'gauge'])
+const GROWS = new Set(['stack', 'value', 'readings', 'bar', 'gauge'])
 /** How a part shares a stack's room with its siblings. */
 const room = (part: Part): CSSProperties => {
   const grow = typeof part.grow === 'number' && part.grow >= 0 ? part.grow : GROWS.has(part.is) ? 1 : 0
@@ -57,7 +57,7 @@ export function PartView({ part, drawing }: { part: unknown; drawing: Drawing })
  * inside it does. A battery that reports no temperature so has no gap where the temperature would be.
  */
 function isLeftOut(part: Part, drawing: Drawing): boolean {
-  if (part.is === 'stack') {
+  if (part.is === 'stack' || part.is === 'readings') {
     // Words written into the body, such as "Oil" before a pressure, go when what they are about goes.
     const drawn = (Array.isArray(part.children) ? part.children : []).filter((child) => slotsIn(child).length > 0)
     return drawn.length > 0 && drawn.every((child) => !isPart(child) || isLeftOut(child, drawing))
@@ -101,20 +101,26 @@ function stack(part: Part, drawing: Drawing) {
   )
 }
 
-/** The room of the chevrons beside a number, in digits. */
-const CHEVRONS = 2
+/** How wide Barlow's characters are, as a share of their size. Anything else is about as wide as a digit. */
+const WIDTHS: Record<string, number> = { '.': 0.25, ',': 0.25, '-': 0.38, '%': 0.81, '°': 0.35 }
+const DIGIT = 0.52
+const widthOf = (text: string) => [...text].reduce((sum, character) => sum + (WIDTHS[character] ?? DIGIT), 0)
+/** The room of the chevrons beside a number. */
+const CHEVRONS = 1.2
+/** How wide a number is drawn, or the widest it gets, as a share of its size. */
+const roomOf = ({ text, side, widest = text }: Pick<SlotData, 'text' | 'side' | 'widest'>) =>
+  widthOf(widest) + (side === undefined ? 0 : CHEVRONS)
 
 /**
- * As large as fits the width for its length, and no taller than a share of its box. Anything up to three digits and
- * a point is sized alike, so a speed passing 10 doesn't change size.
+ * As large as fits the width for its length, and no taller than a share of its box. Anything up to four digits is
+ * sized alike, so a speed passing 10 doesn't change size.
  */
 const fit = (
-  { text, side, widest = text }: Pick<SlotData, 'text' | 'side' | 'widest'>,
+  slot: Pick<SlotData, 'text' | 'side' | 'widest'>,
   widthShare: number,
   heightShare: number
 ): CSSProperties => ({
-  // A digit is about 0.6 of its size wide.
-  fontSize: `min(${(widthShare / (0.6 * Math.max(widest.length + (side === undefined ? 0 : CHEVRONS), 4))).toFixed(1)}cqw, ${heightShare}cqh)`
+  fontSize: `min(${(widthShare / Math.max(roomOf(slot), 4 * DIGIT)).toFixed(1)}cqw, ${heightShare}cqh)`
 })
 
 function Figure({ slot, style }: { slot: SlotData; style?: CSSProperties }) {
@@ -147,7 +153,7 @@ function value(part: Part, drawing: Drawing) {
   if (unit === 'below')
     return (
       <span style={box} className={cn(MEASURED, 'flex flex-col justify-center gap-[5cqh]', ITEMS[align])}>
-        <Figure slot={shown} style={fit(shown, 106, 64)} />
+        <Figure slot={shown} style={fit(shown, 100, 64)} />
         {/* Kept even when empty, so the number sits at the same height in every tile. */}
         <span className="h-4 flex-none text-xs leading-4 text-muted-foreground">
           {[part.label === undefined ? '' : textOf(part.label, drawing), shown.unit].filter(Boolean).join(' ')}
@@ -156,10 +162,117 @@ function value(part: Part, drawing: Drawing) {
     )
   return (
     <span style={box} className={cn(MEASURED, 'flex items-center', JUSTIFY[align])}>
-      <span className="flex items-baseline gap-1">
-        <Figure slot={shown} style={fit(shown, shown.unit && unit === 'inline' ? 72 : 88, 72)} />
-        {unit === 'inline' && shown.unit && <span className="text-xs text-muted-foreground">{shown.unit}</span>}
-      </span>
+      <Inline
+        slot={shown}
+        style={fit(shown, shown.unit && unit === 'inline' ? 72 : 88, 72)}
+        hasUnit={unit === 'inline'}
+      />
+    </span>
+  )
+}
+
+/** About how wide a word or a unit is, set small, with the gap beside it. In rem, as the text is. */
+const smallWidth = (text: string, gap: number) => (text ? text.length * DIGIT * 0.75 + gap : 0)
+
+/** Between two columns of readings, so a word is plainly nearer its own number than the one before it. */
+const COLUMN_GAP = 1.25
+const ROW_GAP = 0.5
+/** The smallest a reading's number is drawn beside its word, in rem. With less room than that the word goes under it. */
+const SMALLEST = 0.875
+/** Numbers up to this wide are sized alike, so one that gains a digit or a sign doesn't change the size of them all. */
+const USUAL = widthOf('-88.8')
+
+/** Several values that matter alike, in one or two columns, each with its word when it has one, in numbers of one size. */
+function Readings({ part, drawing }: { part: Part; drawing: Drawing }) {
+  const box = useRef<HTMLSpanElement>(null)
+  const shown = (Array.isArray(part.children) ? part.children : []).flatMap((child) => {
+    const slot = isPart(child) && !isLeftOut(child, drawing) && slotOf(child, drawing)
+    return slot ? [{ child, slot, word: child.label === undefined ? '' : textOf(child.label, drawing) }] : []
+  })
+  const count = part.columns === 2 ? 2 : 1
+  // What each column gives its longest word, and all of them their longest unit. The rest is the numbers', in equal parts.
+  const words = Array.from({ length: count }, (_, column) =>
+    Math.max(0, ...shown.filter((_, index) => index % count === column).map(({ word }) => smallWidth(word, 0.5)))
+  )
+  const taken = words.reduce((a, b) => a + b, 0) + COLUMN_GAP * (count - 1)
+  const unit = Math.max(0, ...shown.map(({ slot }) => smallWidth(slot.unit ?? '', 0.25)))
+  const widest = Math.max(USUAL, ...shown.map(({ slot }) => roomOf(slot)))
+  const hasWords = words.some(Boolean)
+  // The narrowest it can be with words beside the numbers.
+  const needed = taken + count * (unit + SMALLEST * widest)
+  const [isNarrow, setNarrow] = useState(false)
+  useLayoutEffect(() => {
+    const outer = box.current
+    if (!outer || !hasWords) return
+    const measure = () => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+      if (outer.clientWidth) setNarrow(outer.clientWidth < needed * rem)
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const watching = new ResizeObserver(measure)
+    watching.observe(outer)
+    return () => watching.disconnect()
+  }, [hasWords, needed])
+  const isUnder = hasWords && isNarrow
+  // The gaps between rows are on top of its share of the room, as they are between the parts of a stack.
+  const gaps = ROW_GAP * (Math.ceil(shown.length / count) - 1)
+  return (
+    <span
+      ref={box}
+      style={{
+        flex: `${typeof part.grow === 'number' ? part.grow : 1} 1 ${gaps}rem`,
+        columnGap: `${isUnder ? ROW_GAP : COLUMN_GAP}rem`,
+        rowGap: `${isUnder ? ROW_GAP / 2 : ROW_GAP}rem`,
+        gridTemplateColumns: isUnder
+          ? `repeat(${count}, minmax(0, 1fr))`
+          : words.map((word) => `calc(${word}rem + (100% - ${taken}rem) / ${count})`).join(' '),
+        gridAutoRows: 'minmax(0, 1fr)'
+      }}
+      className={cn(MEASURED, 'grid')}
+    >
+      {shown.map(({ child, slot, word }, index) => {
+        const align = child.align === 'start' || child.align === 'end' ? child.align : 'center'
+        return (
+          <span key={index} style={{ containerType: 'size' }} className={cn(MEASURED, 'flex items-center')}>
+            {isUnder ? (
+              <span className={cn('flex min-w-0 flex-1 flex-col', ITEMS[align])}>
+                <Figure
+                  slot={slot}
+                  style={{ fontSize: `min(100cqw / ${widest.toFixed(2)}, 100cqh - 0.875rem, 1.5rem)` }}
+                />
+                <span className="max-w-full truncate text-xs leading-[0.875rem] text-muted-foreground">
+                  {word && <span>{word}</span>}
+                  {word && slot.unit && ' '}
+                  {slot.unit}
+                </span>
+              </span>
+            ) : (
+              <span
+                className={cn('flex min-w-0 flex-1 items-baseline', word ? 'justify-between gap-2' : JUSTIFY[align])}
+              >
+                {word && <span className="min-w-0 truncate text-xs leading-tight text-muted-foreground">{word}</span>}
+                <Inline
+                  slot={slot}
+                  style={{
+                    fontSize: `min((100cqw - ${words[index % count]! + unit}rem) / ${widest.toFixed(2)}, 72cqh)`
+                  }}
+                />
+              </span>
+            )}
+          </span>
+        )
+      })}
+    </span>
+  )
+}
+
+/** A number with its unit after it. */
+function Inline({ slot, style, hasUnit = true }: { slot: SlotData; style: CSSProperties; hasUnit?: boolean }) {
+  return (
+    <span className="flex flex-none items-baseline gap-1">
+      <Figure slot={slot} style={style} />
+      {hasUnit && slot.unit && <span className="text-xs text-muted-foreground">{slot.unit}</span>}
     </span>
   )
 }
@@ -357,6 +470,7 @@ function state(part: Part, drawing: Drawing) {
 const PARTS: Record<string, (part: Part, drawing: Drawing) => ReactNode> = {
   stack,
   value,
+  readings: (part, drawing) => <Readings part={part} drawing={drawing} />,
   label,
   icon,
   bar,
