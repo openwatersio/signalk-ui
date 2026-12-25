@@ -16,7 +16,7 @@ interface Destination {
 export const NAVIGATION: Destination[] = [
   { label: 'Home', icon: House, to: '/', also: '/apps/' },
   { label: 'Data', icon: Database, to: '/data' },
-  { label: 'Add-ons', icon: Puzzle, to: '/addons', admins: true }
+  { label: 'Plugins', icon: Puzzle, to: '/plugins', admins: true }
 ]
 
 /** Sits at the foot of the menu with notifications and the account. A phone has it in the account menu instead. */

@@ -1,6 +1,6 @@
 # Notifications
 
-The goal is **one place for everything on the boat that needs the crew's attention**. Whatever raises it, from a low tank or a dragging anchor to an add-on or Signal K itself, it shows up here, and answering it once answers it on every device.
+The goal is **one place for everything on the boat that needs the crew's attention**. Whatever raises it, from a low tank or a dragging anchor to a plugin or Signal K itself, it shows up here, and answering it once answers it on every device.
 
 This is new to the main UI rather than a page carried over from the stock admin UI. What comes next, such as taking over the screen when nobody answers, is in the [spec](../specs/notifications.md).
 
@@ -10,17 +10,17 @@ This is new to the main UI rather than a page carried over from the stock admin 
 
 | | What | Who sees it |
 | --- | --- | --- |
-| **Boat** | Anything raised in Signal K's `notifications`: a value past its limit, a man overboard, or whatever an add-on or instrument reports | Everyone |
+| **Boat** | Anything raised in Signal K's `notifications`: a value past its limit, a man overboard, or whatever a plugin or instrument reports | Everyone |
 | **Access requests** | A person requesting an account, or a device requesting access | Admins |
-| **Signal K** | An add-on that is failing or couldn't be installed, Signal K and add-on updates, and a history add-on that isn't running | Admins |
+| **Signal K** | A plugin that is failing or couldn't be installed, Signal K and plugin updates, and a history plugin that isn't running | Admins |
 
 Those nobody has acknowledged come first, then the most urgent, then the newest. Each level has its own shape as well as its own color, so they can be told apart at night.
 
-The message is what the limit, add-on or instrument gave it, word for word. A limit saved without a message gets one made from its value's name and its range, in the units the value is shown in.
+The message is what the limit, plugin or instrument gave it, word for word. A limit saved without a message gets one made from its value's name and its range, in the units the value is shown in.
 
-The page says that nothing needs attention only once Signal K has said what there is. While an add-on reports an error that hasn't lasted long enough to list, it says which one it is checking.
+The page says that nothing needs attention only once Signal K has said what there is. While a plugin reports an error that hasn't lasted long enough to list, it says which one it is checking.
 
-An add-on doesn't need to know about this UI. It raises a notification in Signal K as it does for any other app.
+A plugin doesn't need to know about this UI. It raises a notification in Signal K as it does for any other app.
 
 ## Where it shows
 
@@ -65,7 +65,7 @@ An alert has only Acknowledge.
 
 **Approve** and **Deny** answer an access request. They come under the permission and, for a device, when it expires, which are always in view. The permission starts as what was asked for, or Read only when nothing was, and can be anything up to Admin. Requests have no page in Settings, since once answered there is nothing left to manage: an approved person is in Users, and a device in Devices.
 
-**Dismiss** hides a failing add-on from Notifications for every admin on every device, while it stays marked in Add-ons. It comes back if the add-on fails again after working for 10 minutes, or if another try at installing it fails. An add-on that reports an error is listed once the error has lasted a minute.
+**Dismiss** hides a failing plugin from Notifications for every admin on every device, while it stays marked in Plugins. It comes back if the plugin fails again after working for 10 minutes, or if another try at installing it fails. A plugin that reports an error is listed once the error has lasted a minute.
 
 The toast of an alarm or emergency has no way to close it but these two. Any other can be closed, which answers nothing: it stays in the list, and the toast is gone from that screen until the page is opened again, it becomes more urgent, or it is raised again, as it is when Signal K restarts.
 
@@ -79,8 +79,9 @@ Other than Snooze, answers go to Signal K and come back to every device. Someone
 - Sound settings and snoozes are kept for each address. A device with the UI open at two addresses of the same boat sounds twice.
 - **Until it ends** can end early when the page is opened again, on every tab of that device. The page can't tell a new alarm from one whose value dipped back inside its limit for a moment, so it sounds. For a source that doesn't say when it raised the alarm, such as NMEA 2000, that happens an hour after the snooze.
 - An app that makes its own alarm sound, such as KIP, sounds as well.
+- The sign-in page of a boat that isn't open to everyone shows no alarms, and doesn't say so. Signal K sends notifications only to someone signed in. Over changes that weren't saved, alarms show without saying what they are, until Signal K stops sending them.
 - It keeps no history. A notification leaves the list when it ends.
-- With security off, dismissing a failing add-on hides it in that browser only, because Signal K keeps nothing for apps then.
-- A failing add-on's recovery, or another failed try at installing it, is only noticed while an admin has the UI open. The 10 minutes start again when the connection drops.
-- With a dialog open, a toast can be touched or clicked but not reached with the Tab key. Closing the dialog first gets there.
+- With security off, dismissing a failing plugin hides it in that browser only, because Signal K keeps nothing for apps then.
+- A failing plugin's recovery, or another failed try at installing it, is only noticed while an admin has the UI open. The 10 minutes start again when the connection drops.
+- With a dialog open, a toast can be touched or clicked but not reached with the Tab key. Closing the dialog first gets there. The sign-in page over changes that weren't saved can't be closed without signing in or giving them up.
 - Two sources reporting the same thing show as two notifications.

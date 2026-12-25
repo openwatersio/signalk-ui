@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
@@ -122,6 +123,8 @@ data class HomeState(
     val installed: List<BoatApp> = emptyList(),
     /** The ones on Home, in order. */
     val shown: List<BoatApp> = emptyList(),
+    /** Where an admin changes the boat's settings, once it is known which page has them. */
+    val settings: BoatApp? = null,
     val isLoading: Boolean = true,
     val error: String? = null,
 )
@@ -262,7 +265,23 @@ class Session(
     private suspend fun Http.loginStatus() =
         ask("/skServer/loginStatus").also { if (it["status"].string == null) throw IOException(UNREACHABLE) }
 
-    private fun lost(trouble: Trouble?) = _state.update { it.copy(connection = Connection.LOST, trouble = trouble, url = null) }
+    private fun lost(trouble: Trouble?) {
+        _state.update { it.copy(connection = Connection.LOST, trouble = trouble, url = null) }
+        tries.update { it + 1 }
+    }
+
+    /** How many times connecting has ended, whether or not it had worked. */
+    private val tries = MutableStateFlow(0)
+
+    /**
+     * Returns once the boat has been looked for twice from now, and for a while, without being found. Just after the app
+     * comes back, tries fail at once until Android gives the network back. Cancel it when the boat is found.
+     */
+    suspend fun lookTwice() {
+        val enough = tries.value + 2
+        delay(ATTEMPT_LIMIT_MS.milliseconds)
+        tries.first { it >= enough }
+    }
 
     private suspend fun listen(url: String, login: JsonElement) = coroutineScope {
         val http = http(url)
@@ -513,11 +532,13 @@ class Session(
 
     // Home
 
-    private suspend fun loadHome(http: Http, login: JsonElement) {
+    private suspend fun loadHome(http: Http, login: JsonElement) = coroutineScope {
+        // It needs none of what Home does, and may be how someone fixes that.
+        if (Access.of(login).isAdmin) launch { findSettings(http) }
         _home.update { it.copy(error = null) }
         try {
             coroutineScope {
-                val installed = async { BoatApp.from(http.ask("/skServer/webapps")) }
+                val webapps = async { http.ask("/skServer/webapps") }
                 // The server keeps none with security off, and only someone who may write has one of their own.
                 val isSecure = login["authenticationRequired"].bool == true
                 val boat = async {
@@ -525,11 +546,26 @@ class Session(
                     try { if (isSecure) arrangement(http, "global") else null } catch (_: IOException) { null }
                 }
                 val own = async { if (isSecure && Access.of(login).canWrite) arrangement(http, "user") else null }
-                _home.value = HomeState(installed.await(), BoatApp.shown(installed.await(), own.await(), boat.await()), isLoading = false)
+                val installed = BoatApp.from(webapps.await())
+                val shown = BoatApp.shown(installed, own.await(), boat.await())
+                _home.update { HomeState(installed, shown, it.settings, isLoading = false) }
             }
         } catch (error: IOException) {
             _home.update { it.copy(isLoading = false, error = wordsFor(error)) }
         }
+    }
+
+    /** The server lists the web UI even while it is off, so only its own address can tell. */
+    private suspend fun findSettings(http: Http) {
+        val hasWebUI = try {
+            http.ask(BoatApp.WEB_UI)
+            true
+        } catch (_: ServerError) {
+            false
+        } catch (_: IOException) {
+            return
+        }
+        _home.update { it.copy(settings = BoatApp.settings(hasWebUI)) }
     }
 
     private suspend fun arrangement(http: Http, whose: String) = http.ask("/signalk/v1/applicationData/$whose/signalk-ui/1.0.0")["home"]

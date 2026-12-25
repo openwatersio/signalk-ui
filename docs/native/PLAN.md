@@ -7,7 +7,7 @@ How the design carries over is in [design-system.md](design-system.md). This pag
 ## What the apps are
 
 - **The same product.** The same places, names, wording and rules as [structure.md](../structure.md) and [home.md](../specs/home.md). Someone who knows one knows the others.
-- **Native, not a wrapper.** Every screen of ours is built from the platform's own controls. Web views show only what is a web page already: the boat's web apps, add-ons' own settings screens, and add-on READMEs.
+- **Native, not a wrapper.** Every screen of ours is built from the platform's own controls. Web views show only what is a web page already: the boat's web apps, plugins' own settings screens, and plugin READMEs. The web UI's Settings open in one too, until the apps have theirs.
 - **Any Signal K server, and several of them.** One app holds every boat someone uses. The apps talk to the server, not to this plugin. Without the plugin there are no Home photos, and no alerts away from the boat.
 - **Phone and tablet from the start.** The web UI's order is tablet, phone, laptop, helm display.
 
@@ -82,7 +82,7 @@ An anchor watch is the first one: distance from the anchor, the limit, and depth
 - It starts when someone sets the anchor and ends when they raise it. Android asks that these come from something the person started.
 - **iOS ends one after [eight hours](https://developer.apple.com/documentation/activitykit/displaying-live-data-with-live-activities),** which is shorter than a night at anchor. A push can start a new one. The alarm never depends on it.
 - Whether the Local Push part of the app can update one without internet is unknown and has to be tried. Otherwise it needs the relay.
-- The anchor watch itself belongs to an add-on, so this depends on the data that add-on publishes.
+- The anchor watch itself belongs to a plugin, so this depends on the data that plugin publishes.
 
 [WilhelmSK](https://github.com/sbender9/signalk-push-notifications) already does both routes with Signal K, and is building the anchor activity. Its plugin is Apache-2.0, so its design is worth following. Its relay serves its own app.
 
@@ -135,7 +135,7 @@ Each app has the same four parts, named after the web's folders so that a change
 | Part | Does | Web equivalent |
 | --- | --- | --- |
 | Server | The only code that talks to Signal K: requests, the live connection, sign-in | [src/server](../../src/server) |
-| Core | Rules with no screen: units, the data tree, add-ons, Home's layout, the choice of colors | [src/data](../../src/data), [src/addons](../../src/addons), [src/home](../../src/home), and the logic in [src/settings](../../src/settings) and [src/app](../../src/app) |
+| Core | Rules with no screen: units, the data tree, plugins, Home's layout, the choice of colors | [src/data](../../src/data), [src/addons](../../src/addons), [src/home](../../src/home), and the logic in [src/settings](../../src/settings) and [src/app](../../src/app) |
 | Design | Tokens and the few shared views the platform doesn't have | [design/tokens.json](../../design/tokens.json), [src/components](../../src/components) |
 | Screens | One file for each page | [src/pages](../../src/pages) |
 
@@ -146,7 +146,7 @@ There is no shared Kotlin or C core. The rules are small, and a shared test suit
 | Part | Why | Approach |
 | --- | --- | --- |
 | **Alerts with the app closed** | Both platforms stop background work, and both have to approve the ways around it | The two routes in [Alerts](#alerts) |
-| **Add-on settings forms** | They come from any JSON Schema a plugin author wrote. One plugin has 241 fields. The web uses a library, and neither platform has an equal | A native form for the common shapes, checked against the settings of real add-ons. A schema it can't show in full opens the web form in a web view. Fields it doesn't know survive a save |
+| **Plugin settings forms** | They come from any JSON Schema a plugin author wrote. One plugin has 241 fields. The web uses a library, and neither platform has an equal | A native form for the common shapes, checked against the settings of real plugins. A schema it can't show in full opens the web form in a web view. Fields it doesn't know survive a save |
 | **Plain HTTP on a boat network** | Both platforms block it by default | iOS: allow local networking. Android: allow plain HTTP in the network security config. A server reached by a public name needs HTTPS |
 | **Self-signed certificates** | Common on boats that turn SSL on | Show the certificate once, remember it, and refuse if it changes |
 | **Boat Wi-Fi without internet** | Android keeps mobile data as the default network, where no boat can be reached | The Android app ties itself to Wi-Fi or Ethernet when there is one, unless a VPN is the default. Tried on an emulator, not yet on a phone |
@@ -181,7 +181,7 @@ Only real devices can answer the rest: whether an alarm wakes someone, a whole n
 | --- | --- | --- |
 | Colors and other tokens | [design/tokens.json](../../design/tokens.json), which also generates [tokens.css](../../src/styles/tokens.css) | Each app generates its own colors from the same file. Nobody copies a hex code |
 | Rules | `test/contract/*.json`: inputs and expected results for units, the data tree, names, search, colors, layouts and schemas | All three run the same cases |
-| Names, short lines and categories for add-ons | [starter-set.md](../../src/addons/starter-set.md) | Bundled when the app is built, once Add-ons is |
+| Names, short lines and categories for plugins | [starter-set.md](../../src/addons/starter-set.md) | Bundled when the app is built, once Plugins is |
 | How notifications get louder | [ladder.json](../../test/contract/ladder.json) | All three run the same cases |
 | Pages | The routes in [App.tsx](../../src/app/App.tsx) | Each app's parity list has a row for every one, and CI fails if one is missing |
 | Behavior and wording | The docs, and the pages themselves | Read by whoever ports the change |
@@ -207,7 +207,7 @@ A small script runs on the Mac Studio every 30 minutes, around the clock. It use
 
 1. **Check.** Look for changes on `main` since each app's pin, outside `ios/` and `android/`. If there are none, stop.
 2. **Wait for quiet.** Start once `main` has had no push for an hour, or the oldest unported change is a day old. This UI can merge several pull requests in a morning, and porting each one alone would build things that are replaced by lunch.
-3. **Sort.** Read everything between the pin and `main`, and sort each change: tokens or contract cases, which mostly carry over by themselves; a change to port; web only; or a question. Add-ons waits until its stage.
+3. **Sort.** Read everything between the pin and `main`, and sort each change: tokens or contract cases, which mostly carry over by themselves; a change to port; web only; or a question. Plugins waits until its stage.
 4. **Build.** One Claude run for each app, one after the other, because the Mac's memory is shared.
 5. **Check it.** Contract tests, UI tests, and screenshots beside the web's, on phone and tablet, in light, dark and night.
 6. **Review.** Run the Open Waters review, and fix what it finds.
@@ -231,20 +231,20 @@ The loop is a job on the Mac and not an open Claude session, because a session's
 | **1. One slice, both apps** | Adding and switching servers, signing in or requesting access, the menu, Home opening web apps, tapping down through Data to a live value, and all the appearances, on phone and tablet. Beside it, a trial of an alarm reaching a locked phone | You have used both on real devices and agree with the design. **Nothing else is built until then** |
 | **2. Data on tablets** | One layout for Data on tablets, chosen by trying two or three on real ones with a large boat's data. Then all of browsing in that layout: search, the source filter and other vessels | You have picked the layout on a real iPad and Android tablet, both apps browse everything the web does, and it is settled whether the web changes too |
 | **3. Notifications and alerts aboard** | The Notifications page, the ladder, alerts as loud as each platform allows without special approval, acknowledging from the lock screen, and showing whether alerts work. The requests to Apple | A phone locked for a night on Wi-Fi without internet gets a test alarm. On silent too, once Apple allows it |
-| **4. Catch up** | Values' settings and alarm limits, Preferences and Settings | Every row of the parity list outside Add-ons is done or explained, at one web commit |
+| **4. Catch up** | Values' settings and alarm limits, Preferences and Settings | Every row of the parity list outside Plugins is done or explained, at one web commit |
 | **5. The loop** | The script, its limits and its notifications | It has carried a week of web changes without help |
 | **6. Alerts away, then Live Activities** | The plugin's part, the relay, and the anchor watch. Can follow the first release | An alarm on the boat reaches a phone ashore |
 | **7. Stores** | Listings, the sample boat, privacy answers, review | Public, no earlier than the web UI's own first release |
-| **8. Add-ons** | The list, installing, updating, and settings forms | The web's Add-ons redesign is merged, and every row of the parity list is done or explained |
+| **8. Plugins** | The list, installing, updating, and settings forms | The web's Plugins redesign is merged, and every row of the parity list is done or explained |
 
-- **Add-ons is last** because its design is about to change, and the other screens matter more to most people. Until then the apps leave it out of the menu, and Settings links to it in the web UI. Home isn't affected: it shows the web apps already installed.
+- **Plugins is last** because its design is about to change, and the other screens matter more to most people. Until then the apps leave it out of the menu, and Settings links to it in the web UI. Home isn't affected: it shows the web apps already installed.
 - **Data on tablets is a design of its own,** because the web's doesn't carry over. The web shows a column for every level and scrolls sideways to the earlier ones, with no limit on how deep it goes. A native tablet layout stops at three columns, and the main menu can take one. Phones aren't affected: both show one level at a time. Until this stage, tablets browse Data as phones do.
 - **The first layout to try has a fixed number of columns:** groups such as Electrical, then everything in the chosen group under headings such as "House battery", then the value. A group with hundreds of values is the risk, so it is compared with one closer to the web's columns.
 - **Data's layout is chosen for the web as well,** so the apps don't copy a page that is about to change. The web follows the result instead of leading it.
 - **Data comes before Notifications** because a notification opens the value it's about.
 - **Widgets have no stage yet.** Home's [widgets and pages](../specs/widgets.md), and the same widgets on the phone's own home screen, wait for the format to settle on the web. They are placed among these stages then.
 - **Testers get a build each night** from stage 2 on, as [releasing.md](releasing.md) says, so each layout and alert is tried on real phones as it is built.
-- **Stage 3 follows the web's ladder.** Its rule and its clock are in [ladder.json](../../test/contract/ladder.json), and both apps run the same cases. The web's sounds are described in [Notifications](../features/notifications.md#sound), and its screens for them aren't built yet.
+- **Stage 3 follows the web's ladder.** Its rule and its clock are in [ladder.json](../../test/contract/ladder.json), and both apps run the same cases. The web's sounds and the settings for them are described in [Notifications](../features/notifications.md#sound).
 - **In stages 2 to 4 the pin moves by hand,** once per area. Starting the loop sooner would have it chase the web and the backlog at the same time.
 - **Stage 1 answers the risky questions on purpose:** plain HTTP, the permission prompts, recognizing the right boat, the web view's sign-in, Night, and alerts. Local Push on iOS can't be tried until Apple allows it, so stage 1 tries Android's route and iOS's notifications without it.
 
@@ -254,7 +254,7 @@ The loop is a job on the Mac and not an open Claude session, because a session's
 - **A real server.** UI tests sign in to a Signal K server with sample data, as the web's browser tests do.
 - **Two servers at once,** including two with the same address on different networks, and an alarm from the one that isn't open.
 - **Alerts overnight,** on real phones, on silent, in Low Power Mode, with the Wi-Fi dropping and the server restarting. Count the ones that didn't arrive.
-- **Real add-ons' settings,** in stage 8. Open and save each one unchanged, and compare.
+- **Real plugins' settings,** in stage 8. Open and save each one unchanged, and compare.
 - **Accessibility.** VoiceOver and TalkBack, the largest text sizes, reduced motion and transparency, and contrast in each appearance.
 - **Real devices** for what a simulator can't show: Bonjour on a boat network, Night in the dark, and glass in sunlight.
 

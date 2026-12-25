@@ -32,8 +32,8 @@ export function ChecksPage() {
             <Lead>
               {isTested(checks) || detail.pluginCi ? (
                 <>
-                  What the {registry} found when it tried {addon.name}. It says whether the add-on works, not whether it
-                  suits your boat.
+                  What the {registry} found when it tried {addon.name}: whether it works, not whether it suits your
+                  boat.
                 </>
               ) : (
                 <>

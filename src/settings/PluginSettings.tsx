@@ -14,7 +14,7 @@ export function PluginSettings({ plugin }: { plugin: Plugin }) {
   const isCustom = plugin.keywords?.includes('signalk-plugin-configurator')
   const hasFields = Object.keys(plugin.schema?.properties ?? {}).length > 0
   if (isCustom) return <CustomPanel plugin={plugin} />
-  if (!hasFields) return <p className="px-1 text-muted-foreground">This add-on has no settings.</p>
+  if (!hasFields) return <p className="px-1 text-muted-foreground">No settings</p>
 
   const isFirstTime = plugin.data?.configuration === undefined && !plugin.data?.enabled
   return (
@@ -57,7 +57,7 @@ class FormProblem extends Component<{ plugin: Plugin; children: ReactNode }, { f
           </ButtonLink>
         }
       >
-        Something in how this add-on describes its settings isn’t supported.
+        Something in how this plugin describes its settings isn’t supported.
       </Message>
     )
   }

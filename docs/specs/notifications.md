@@ -17,7 +17,7 @@ The goal is **one place for everything on the boat that needs the crew's attenti
 2. **Calm by default.** Most notifications start as something you can see, and get louder only when nobody answers or things get worse.
 3. **Never quiet when it matters.** A man overboard, a fire or a dragging anchor is immediate, everywhere, with no steps to climb.
 4. **One answer for the whole boat.** Acknowledge on a phone and the helm display stops too.
-5. **One notification system an add-on can rely on** in place of building its own.
+5. **One notification system a plugin can rely on** in place of building its own.
 6. **The same on every client.** A browser tab, the installed web app and a native app agree on what a notification is and how urgent it has become.
 
 ## Two rules
@@ -25,9 +25,9 @@ The goal is **one place for everything on the boat that needs the crew's attenti
 1. **It works on the Signal K server people run today.** The design looks further ahead than that, and says which parts wait for the server.
 2. **Signal K holds every fact about a notification.** This UI adds no store of its own for them. What the server can't hold today is a change to propose to the server, not something to keep beside it.
 
-The second rule is what lets other clients join in. An add-on, the installed web app and a native app all read the same notifications from the same place, and none of them needs this UI's plugin to understand them.
+The second rule is what lets other clients join in. A plugin, the installed web app and a native app all read the same notifications from the same place, and none of them needs this UI's plugin to understand them.
 
-A failing add-on is the one exception, because it isn't a notification in Signal K. The server gives its status and has nowhere to say that an admin has seen it. Raising a real notification for it would show it to everyone aboard and could sound in other apps, and the server forgets an acknowledgment when it restarts. So a dismissed failure is kept in Signal K's shared application data, as [below](#failing-add-ons).
+A failing plugin is the one exception, because it isn't a notification in Signal K. The server gives its status and has nowhere to say that an admin has seen it. Raising a real notification for it would show it to everyone aboard and could sound in other apps, and the server forgets an acknowledgment when it restarts. So a dismissed failure is kept in Signal K's shared application data, as [below](#failing-plugins).
 
 ## Three separate things
 
@@ -173,7 +173,7 @@ Softer sound doesn't fix a notification that shouldn't have fired.
 - **The banner belongs to the shell.** It sits over any open app and any open dialog, at the top edge, and doesn't take focus or block touches beside it. Its first version is a [toast](#toasts).
 - **The value shows it too.** In Data, and later in widgets, a value with a notification takes its color and an icon.
 - **Taking over the screen is for emergencies and alarms nobody answered.** It has the message, the time and two or three large actions.
-- **A notification links to where it's dealt with:** the value in Data, the chart for an anchor or a nearby vessel, the add-on that raised it.
+- **A notification links to where it's dealt with:** the value in Data, the chart for an anchor or a nearby vessel, the plugin that raised it.
 - **At night**, nothing flashes the whole screen. A notification is told apart by shape, position and motion as well as color, because a red notification disappears in a red theme.
 
 ### The message
@@ -186,7 +186,7 @@ An app does so only when the sentence is certainly the server's, which takes all
 - The stored limit has no message, and no other limit at its level has that text as its own.
 - The text is exactly what the server writes for that limit.
 
-Anything a person or an add-on wrote stays as it is.
+Anything a person or a plugin wrote stays as it is.
 
 The cases every app follows are the limits in [notifications.json](../../test/contract/notifications.json).
 
@@ -194,7 +194,7 @@ The cases every app follows are the limits in [notifications.json](../../test/co
 
 Whatever needs an answer, or joins Notifications while the UI is open, is also a toast over the page, for whoever would see it in the list.
 
-- **Alarms, emergencies and access requests stay** until someone answers on any device, or they end. The rest leave after 8 seconds, including alerts, warnings, updates and failing add-ons.
+- **Alarms, emergencies and access requests stay** until someone answers on any device, or they end. The rest leave after 8 seconds, including alerts, warnings, updates and failing plugins.
 - **One that stays comes back** when the app opens, or when someone leaves Notifications without having closed it, until it's answered.
 - **An alarm or emergency has no way to close it,** only Snooze and Acknowledge, so that what each press does is clear. A warning is the same once it has climbed to an alarm's sound.
 - **Anyone can close the others,** which changes nothing in Notifications. One that stays is then hidden on that screen until the app is opened again, it becomes more urgent, or it is raised again, as it is when Signal K restarts.
@@ -207,17 +207,18 @@ Whatever needs an answer, or joins Notifications while the UI is open, is also a
 - **A value that hovers at its limit** doesn't toast again within a minute, unless it's an alarm or an emergency.
 - **None while Notifications is the open page,** since everything is in view there. Opening it takes them away, and those that stay come back on leaving it, unless someone closed them first. Nothing gets one on the page it leads to either, such as an alarm on the page of its value while it can be seen there, or on another that shows the same, such as Updates for an update that failed. One that stays comes back once it can't be seen.
 - **On the sign-in page too,** for someone who can see the boat without signing in.
+- **Over the sign-in page that covers unsaved changes,** whatever stays shows for as long as Signal K sends it, whether or not it makes a sound. It says only "An alarm needs an answer", or "An alarm is sounding", since anyone may be looking, and how many more there are. That is so on a boat open to everyone too, which can hide some notifications from visitors. It has Snooze and no Acknowledge, which needs a sign-in, and leads nowhere.
 
-### Failing add-ons
+### Failing plugins
 
-What Add-ons marks in red is listed for admins: an add-on that reports an error, one that can't run, and an install, update or removal that failed. One whose author has given up on it isn't.
+What Plugins marks in red is listed for admins: a plugin that reports an error, one that can't run, and an install, update or removal that failed. One whose author has given up on it isn't.
 
-An error is listed once it has lasted a minute, so starting up and a dropped connection don't raise it. Breaks of under a minute don't end it, since an add-on that keeps trying says it's connecting in between. The minute is counted from when the page first sees the error, because the server doesn't say when it began. The others don't come and go, so they are listed at once.
+An error is listed once it has lasted a minute, so starting up and a dropped connection don't raise it. Breaks of under a minute don't end it, since a plugin that keeps trying says it's connecting in between. The minute is counted from when the page first sees the error, because the server doesn't say when it began. The others don't come and go, so they are listed at once.
 
-- **Each problem is a row of its own,** so an add-on with a failed update and an error is listed twice, and dismissing one leaves the other.
-- **Dismiss** hides it for every admin on every device, and survives a restart. The add-on stays marked in Add-ons.
-- **It comes back** when it's news again. For an error, that is when the add-on fails after working for 10 minutes. A new message alone doesn't bring it back, since many carry a count or a time. For a failed install, it's when another try fails.
-- **Kept** in shared application data, one entry for each problem, removed when the problem is over or the add-on is uninstalled. With security off the server has no application data, so each browser keeps its own.
+- **Each problem is a row of its own,** so a plugin with a failed update and an error is listed twice, and dismissing one leaves the other.
+- **Dismiss** hides it for every admin on every device, and survives a restart. The plugin stays marked in Plugins.
+- **It comes back** when it's news again. For an error, that is when the plugin fails after working for 10 minutes. A new message alone doesn't bring it back, since many carry a count or a time. For a failed install, it's when another try fails.
+- **Kept** in shared application data, one entry for each problem, removed when the problem is over or the plugin is uninstalled. With security off the server has no application data, so each browser keeps its own.
 
 ### The list
 
@@ -227,7 +228,7 @@ Notifications is a page of its own, which the bell in the main menu opens. It ha
 | --- | --- | --- |
 | **Boat** | Data notifications, most urgent first | Everyone |
 | **Access requests** | People and devices requesting access, answered in place | Admins |
-| **Signal K** | Updates, failing add-ons | Admins |
+| **Signal K** | Updates, failing plugins | Admins |
 
 An access request is Shown until someone answers it, and everything under Signal K is Shown once when it arrives. None of them climbs. An update never chimes. This is a proposed answer to the open question in [structure.md](../structure.md#open-questions) about how a dragging anchor and an available update share one place.
 
@@ -243,50 +244,50 @@ A ladder worked out by each client only climbs where a client is awake. Three th
 | **The native app** | A critical alert sounds through silent mode and Focus | Push, below |
 | **The installed web app** | A notification, with the phone's own sound | Push, below |
 
-**Push** needs something on the boat to know which phones to send to. Signal K has no place for that today, and it's the one thing here that can't be done within the second rule. The proposal is to leave it for last, and until the server has a place for it, to hand off-boat delivery to an add-on that already does it, such as Alert Center or ntfy.
+**Push** needs something on the boat to know which phones to send to. Signal K has no place for that today, and it's the one thing here that can't be done within the second rule. The proposal is to leave it for last, and until the server has a place for it, to hand off-boat delivery to a plugin that already does it, such as Alert Center or ntfy.
 
-Who is aboard changes what's right: under way, at anchor overnight and nobody aboard are three different cases. Signal K has a place for whether the boat is under way, anchored or moored, which an add-on or the crew sets. Using it, for instance to hold alerts and warnings until morning at anchor, comes after everything else here.
+Who is aboard changes what's right: under way, at anchor overnight and nobody aboard are three different cases. Signal K has a place for whether the boat is under way, anchored or moored, which a plugin or the crew sets. Using it, for instance to hold alerts and warnings until morning at anchor, comes after everything else here.
 
-## Add-ons
+## Plugins
 
 This section is a plan for later. Nothing in it is built until this UI's own notifications work well.
 
 ### Raising a notification
 
-Unchanged. An add-on raises a notification the way it does today, and says honestly how serious it is. The ladder decides how loud.
+Unchanged. A plugin raises a notification the way it does today, and says honestly how serious it is. The ladder decides how loud.
 
 ### Showing notifications
 
-A small library gives an add-on what this UI uses itself:
+A small library gives a plugin what this UI uses itself:
 
 - the active notifications, with their priority, status and attention level
 - the notification for a given value, for coloring a gauge
 - silence and acknowledge
 - whether something else on the page already has the sound
 
-It reads Signal K's own Notifications API and nothing of ours, so an add-on can use it whether or not this UI is installed.
+It reads Signal K's own Notifications API and nothing of ours, so a plugin can use it whether or not this UI is installed.
 
-- **Inside this UI**, an add-on's page learns that the shell has the banner, the list and the sound, and stays quiet.
+- **Inside this UI**, a plugin's page learns that the shell has the banner, the list and the sound, and stays quiet.
 - **On its own**, such as a mast display showing only KIP, the same library draws the banner, the list and the sound as a web component. A web component works in any framework, including the Angular that KIP, Skip and Freeboard-SK use.
 
 A native app follows the same ladder from the same facts. The ladder is written down as a short specification with test cases, so two implementations can be checked against each other.
 
 ### Adding to notifications
 
-An add-on can attach to notifications of a kind:
+A plugin can attach to notifications of a kind:
 
 - **Actions.** Freeboard-SK's Next point and Stop on arrival, End MOB, Locate.
 - **A place to open.** "Show on chart" on an anchor alarm opens Freeboard-SK there, and a marker on the chart can open the notification.
 
-How an add-on declares these is open. It should follow whatever comes of Skip's widget format ([skip#744](https://github.com/halos-org/skip/issues/744)) and Plotter Extensions ([#2773](https://github.com/SignalK/signalk-server/pull/2773)).
+How a plugin declares these is open. It should follow whatever comes of Skip's widget format ([skip#744](https://github.com/halos-org/skip/issues/744)) and Plotter Extensions ([#2773](https://github.com/SignalK/signalk-server/pull/2773)).
 
 ### What it has to match
 
-For an add-on to rely on this, it has to do what theirs does today.
+For a plugin to rely on this, it has to do what theirs does today.
 
 | Today | Needed here |
 | --- | --- |
-| Freeboard-SK draws notifications on the chart and gives them actions | Positions and details on every notification, links both ways, and actions from add-ons |
+| Freeboard-SK draws notifications on the chart and gives them actions | Positions and details on every notification, links both ways, and actions from plugins |
 | Freeboard-SK raises man overboard, and shows it when the server can't be reached | Raising an emergency from the shell on every page, with the same fallback |
 | KIP and Skip color gauges by notification | The notification for a value, live |
 | KIP and Skip can mute each level | Sound for each level is already a setting on the value. Each device has its own volume and switch |
@@ -309,7 +310,7 @@ For an add-on to rely on this, it has to do what theirs does today.
 | **1. See them** | The Notifications page with the boat's notifications for everyone, the bell showing the most urgent, a mark on values in Data and on the levels that lead to them, the notification on its value's page, and acknowledge. No sound | Built |
 | **2. The ladder** | [Toasts](#toasts), the banner's first version, are built. The ladder and its clock are written. The web and the native apps sound by them. Next are the toast that grows at Sounding, taking over the screen at Reaching out, and what ended since the page opened | Started |
 | **3. Asleep and away** | The wired sounder, then notifications from the installed web app and the native app | Not started |
-| **Later** | Raising man overboard from the shell, and the library, web component, actions and links for add-ons | Not started |
+| **Later** | Raising man overboard from the shell, and the library, web component, actions and links for plugins | Not started |
 
 ## What needs the server
 
@@ -341,14 +342,14 @@ Most of the list is in the Alerts API, for notifications raised through it. The 
 - **A boat's clock that is set while a device is connected** throws off the start of whatever is raised after, since the device only hears the server's time when it connects. If the clock was fast, it can start at its loudest.
 - **A boat's clock that is set after a notification was raised** can make its climb start early, at its loudest, or late. The notification carries the old time, and the server says its own only when the connection opens.
 - **A created time can make a climb start early** on a device that opens after the priority rose, since it says only when the notification was first raised.
-- **An alarm can arrive without sound after a silenced warning,** from an add-on that copies the method of the notification it replaces, as an anchor alarm is known to. It looks the same as one an admin turned the sound off for, so it stops at Shown.
+- **An alarm can arrive without sound after a silenced warning,** from a plugin that copies the method of the notification it replaces, as an anchor alarm is known to. It looks the same as one an admin turned the sound off for, so it stops at Shown.
 - **Silence doesn't come back.** Until the server times it, a silenced warning stays quiet until someone looks or it becomes an alarm.
 - **A restart forgets every answer.** Notifications that were acknowledged sound again on every device.
 - **A browser can't be relied on to wake anyone.** A sleeping tablet or a phone on silent plays nothing. The wired sounder is the dependable route until push exists.
 - **Whether the sounds are heard over an engine, or wake anyone, is untested.** Both have to be tried on a boat.
 - **An acknowledge doesn't reach NMEA 2000 devices.** The chart plotter that raised a notification keeps sounding. The Alarm Silencer plugin sends it back today.
-- **A recovered add-on is only noticed while an admin has the UI open.** A dismissed failure can stay hidden through a recovery, or another failed install, that nobody saw. The 10 minutes start again when the connection drops.
-- **With security off, a dismissed add-on is hidden in one browser only.**
+- **A recovered plugin is only noticed while an admin has the UI open.** A dismissed failure can stay hidden through a recovery, or another failed install, that nobody saw. The 10 minutes start again when the connection drops.
+- **With security off, a dismissed plugin is hidden in one browser only.**
 - **With the server's notification handling turned off**, notifications carry nothing to answer with, so they are listed with only Snooze. Saying so, with a link to the setting, is still to do.
 
 ## Open decisions
@@ -358,7 +359,7 @@ Most of the list is in the Alerts API, for notifications raised through it. The 
 | Where the ladder's times are set | Fixed to begin with. Later, one set for the boat in application data, the way unit preferences are kept |
 | What a late device does when it can't tell how old a notification is | Count from when it first saw it. The other choice, assuming it's old, makes a tablet sound the moment it wakes |
 | Whether an alarm starts at full volume or builds | Decided: it builds, in what it plays more than in volume |
-| Phones off the boat | Hand over to an add-on that already delivers, before asking the server for a place to keep phones |
+| Phones off the boat | Hand over to a plugin that already delivers, before asking the server for a place to keep phones |
 | The oldest server supported | 2.28, the first with silence and acknowledge |
 | When to raise the server changes | With the design for stage 2, on the Alerts API pull request, while its shape is still open |
 | When to show Hat Labs, KIP and Freeboard-SK | Before the library's shape is fixed, which is after stage 3 |

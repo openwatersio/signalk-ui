@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { cn } from 'cn'
 import { MonitorSmartphone, UserPlus, X, type LucideIcon } from 'lucide-react'
 import { Link, useLocation, type Location } from 'react-router'
 import { Leaving } from '@/components/Leaving'
@@ -24,7 +25,7 @@ import { useAlarming, useSnoozes } from './sounder'
 interface Item extends Waiting {
   title: string
   line?: string
-  /** Missing when it says nothing of what it's about. */
+  /** Missing over the page to sign in again, where it says nothing of what it's about and can't be acknowledged. */
   to?: string
   /** Goes along to the page, out of its address. */
   state?: object
@@ -95,14 +96,14 @@ function fromBoat(n: BoatNotification, { onPage, alarming, snoozes, picking, now
   }
 }
 
-/** Says only that something sounds, for a sign-in page that anyone may be looking at. */
-const unnamed = ({ notification }: Item, isUnheard: boolean): Item & { id: string } => ({
+/** Says only that something is wrong, for a sign-in page that anyone may be looking at. */
+const unnamed = ({ notification }: Item, isHeard: boolean, isUnheard: boolean): Item & { id: string } => ({
   key: 'unnamed',
   id: 'unnamed',
   urgency: 0,
   stays: true,
-  title: `${/^[AEIOU]/.test(LEVEL_NAMES[notification!.level]) ? 'An' : 'A'} ${LEVEL_NAMES[notification!.level].toLowerCase()} ${isUnheard ? 'needs an answer' : 'is sounding'}`,
-  line: isUnheard ? 'Touch for sound' : undefined,
+  title: `${/^[AEIOU]/.test(LEVEL_NAMES[notification!.level]) ? 'An' : 'A'} ${LEVEL_NAMES[notification!.level].toLowerCase()} ${isHeard ? 'is sounding' : 'needs an answer'}`,
+  line: isUnheard ? 'Touch for sound' : '',
   notification
 })
 
@@ -130,10 +131,8 @@ function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[
   const arrivals = track(before, lists as Lists, { now, opens, isInView })
   if (arrivals !== before) setArrivals(arrivals)
 
-  // Anyone may be looking at the sign-in page that covers an ended session. What is hidden shows once they sign in.
-  const canSee = (list: string) => !login?.hasEnded || (!!login.readOnlyAccess && list === 'boat')
-  const showing = Object.entries(lists).flatMap(([list, items]) =>
-    (canSee(list) ? (items ?? []) : [])
+  const showing = Object.entries(isCovered ? {} : lists).flatMap(([list, items]) =>
+    (items ?? [])
       .map((item) => ({ ...item, id: idOf(list, item.key) }))
       .filter(({ id, isQuiet }) => !isQuiet && !isInView && arrivals.shown.has(id))
   )
@@ -144,10 +143,21 @@ function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[
         items.map(({ id }) => id)
       )
     )
-  // It still sounds, so there has to be a way to stop it.
-  const hidden = canSee('boat') ? undefined : lists.boat?.find((n) => alarming.includes(n.key) && !n.isQuiet)
+  // Anyone may be looking at the sign-in page that covers an ended session, and what is known here came for whoever was
+  // signed in. A boat open to everyone can still hide some of it from visitors, so nothing is named until they sign in.
+  // What is urgent still shows. Of two as urgent, the one that sounds comes first, since Snooze is what stops it.
+  const sounds = (n: Item) => Number(alarming.includes(n.key))
+  const urgent = (isCovered ? (lists.boat ?? []) : [])
+    .filter((n) => n.stays && !n.isQuiet)
+    .sort((a, b) => b.urgency - a.urgency || sounds(b) - sounds(a))
+  const [hidden, ...more] = urgent
   const isUnheard = useIsUnheard(hidden?.key)
-  const staying = hidden ? [unnamed(hidden, isUnheard)] : showing.filter((item) => item.stays)
+  // It is still here while someone picks how long to snooze it, and is quiet by then.
+  const isSnoozed = !!hidden?.notification && !!snoozeOf(onDevice.snoozes, hidden.notification, now)
+  const isHeard = !!hidden && alarming.includes(hidden.key) && !isUnheard && !isSnoozed
+  const staying = hidden
+    ? [unnamed(hidden, isHeard, isUnheard), ...more.map((n) => ({ ...n, id: n.key }))]
+    : showing.filter((item) => item.stays)
   const leaving = showing.filter((item) => !item.stays)
   const needsAnswer = staying.some((item) => item.notification)
   // An app that fills the screen covers the toast.
@@ -218,7 +228,7 @@ function Toast({ items: [first, ...others], onClose, onPicking, onOpen }: ToastP
       data-toast
       className="pointer-events-auto relative mb-2 animate-in rounded-card border bg-popover p-4 text-popover-foreground shadow-lg duration-200 fade-in-0 slide-in-from-top-4 motion-reduce:animate-none"
     >
-      <div className="flex items-start gap-3">
+      <div className={cn('flex gap-3', line === '' ? 'items-center' : 'items-start')}>
         {notification ? (
           <LevelIcon level={notification.level} />
         ) : (
@@ -238,10 +248,11 @@ function Toast({ items: [first, ...others], onClose, onPicking, onOpen }: ToastP
             <p className="leading-snug font-medium">{title}</p>
           )}
           <p className="flex gap-2 text-sm leading-snug text-muted-foreground">
-            <span className="truncate">
-              {notification && to ? <Standing notification={notification} now={now} /> : line}
+            <span className="truncate empty:hidden">
+              {notification && line === undefined ? <Standing notification={notification} now={now} /> : line}
             </span>
-            {others.length > 0 && (
+            {others.length > 0 && !to && <span className="flex-none">and {others.length} more</span>}
+            {others.length > 0 && to && (
               // Taller than its words, to be easy to touch.
               <Link
                 to="/notifications"

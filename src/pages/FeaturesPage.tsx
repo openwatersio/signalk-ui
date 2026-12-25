@@ -5,7 +5,7 @@ import { ServerSettingsForm } from '@/settings/ServerSettingsForm'
 
 export const FeaturesPage = () => (
   <Page title="Server features" back="/settings">
-    <Lead>Turning one off can stop apps and add-ons that use it. Changes take effect when Signal K restarts.</Lead>
+    <Lead>Turning one off can stop apps and plugins that use it. Changes take effect when Signal K restarts.</Lead>
     <ServerSettingsForm
       form={features}
       name="Server features"

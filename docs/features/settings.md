@@ -8,7 +8,7 @@ Settings is where admins set up the boat, the people and devices that use it, it
 | --- | --- |
 | **The boat** | Its name, MMSI, size and type, and where each GPS antenna is |
 | **People and devices** | Users, the displays and apps that have access, and security |
-| **Data** | Connections to instruments, which source to prefer, when old data is cleared, units, and which add-on keeps history |
+| **Data** | Connections to instruments, which source to prefer, when old data is cleared, units, and which plugin keeps history |
 | **Server** | Updates, network, the server log, data logs, backups and server features |
 
 ## Finding a setting
@@ -27,9 +27,9 @@ The Save button leaves once everything is saved. If something couldn't be saved,
 
 ## Restarting
 
-Some changes take effect only when Signal K restarts, such as network settings, security, a restored backup, or an add-on that was installed or updated. Admins then see a bar at the top of every page that names what is waiting, with a Restart button that asks first. One restart finishes them all. The bar can't be closed, and goes once Signal K has restarted.
+Some changes take effect only when Signal K restarts, such as network settings, security, a restored backup, or a plugin that was installed or updated. Admins then see a bar at the top of every page that names what is waiting, with a Restart button that asks first. One restart finishes them all. The bar can't be closed, and goes once Signal K has restarted.
 
-- While an add-on is still installing, the bar says so and the button waits.
+- While a plugin is still installing, the bar says so and the button waits.
 - With security off, Signal K refuses to restart itself. The bar has no button then, and asks for a restart by hand. The account menu doesn't offer one either.
 - Settings that wait are remembered in the browser that saved them, so an admin on another device doesn't see those in the bar.
 
@@ -39,7 +39,7 @@ Restart is also in the account menu for admins, for any other time. If Signal K 
 
 - **What belongs to one person**, such as colors and units, is in Preferences, in the account menu. Everyone has it, not only admins.
 - **What belongs to one value**, such as its name and alarm limits, is on that value's page in [Data](data.md).
-- **What belongs to an add-on** is on the add-on's page in [Add-ons](add-ons.md).
+- **What belongs to a plugin** is on the plugin's page in [Plugins](plugins.md).
 - **Requests for access** are answered in [Notifications](notifications.md).
 
 ## What still needs the stock admin UI

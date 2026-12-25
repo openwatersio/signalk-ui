@@ -1,6 +1,6 @@
 # App stores and the Signal K catalog
 
-How other app stores present what they have, and what the Signal K catalog gives a store to work with. The design that came from it is in [add-ons](../features/add-ons.md).
+How other app stores present what they have, and what the Signal K catalog gives a store to work with. The design that came from it is in [plugins](../features/plugins.md).
 
 ## What other stores do
 

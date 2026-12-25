@@ -105,9 +105,10 @@ export function slotsIn(body: unknown): string[] {
   const walk = (value: unknown) => {
     if (Array.isArray(value)) return value.forEach(walk)
     if (!isRecord(value)) return
-    // An operation names its slot in `slot`. A part names the slot it shows in `value`.
+    // An operation names its slot in `slot`. A part names the slot it shows in `value`, and the whole it is of in `of`.
     if (typeof value.slot === 'string') found.add(value.slot)
     if (typeof value.is === 'string' && typeof value.value === 'string') found.add(value.value)
+    if (typeof value.is === 'string' && typeof value.of === 'string') found.add(value.of)
     Object.values(value).forEach(walk)
   }
   walk(body)

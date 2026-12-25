@@ -1,11 +1,20 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import { cn } from 'cn'
 import type { Size, WidgetItem } from '@/home/model'
 import { hasUnknownPart, isOff, PartView } from './Body'
 import { typeOf } from './catalog'
 import { layOut } from './fields'
-import { optionsOf, readWidget, saidOf, sizeOf, type Context } from './slots'
-import { partFor } from './tree'
+import { useFitting } from './fit'
+import { choiceFor, optionsOf, readWidget, saidOf, severityOf, sizeOf, type Context, type Reading } from './slots'
+import { partFor, slotsIn } from './tree'
+import type { WidgetType } from './types'
+
+/** What a widget draws at its size, with what the boat reports. */
+function bodyOf(item: WidgetItem, type: WidgetType | undefined, { absent, slots }: Reading) {
+  const size = sizeOf(item, type)
+  if (!type?.fields) return partFor(type?.body, size)
+  return layOut(type.fields, size, absent, (slot) => severityOf(slots[slot]?.state))
+}
 
 /** What a widget says in words, for a screen reader and for the menus that name it, and the value a touch opens. */
 export function describe(item: WidgetItem, context: Context) {
@@ -14,14 +23,23 @@ export function describe(item: WidgetItem, context: Context) {
   const name = reading.name || type?.name || 'Widget'
   if (!type) return { name, text: 'Unknown widget' }
   if (!reading.isSet) return { name, text: 'Not set up' }
-  const values = Object.entries(reading.slots).flatMap(([slot, data]) =>
-    reading.absent.has(slot) || data.value === undefined ? [] : [saidOf(data)]
-  )
+  const has = (slot: string) => !reading.absent.has(slot) && reading.slots[slot]?.value !== undefined
+  const values = Object.entries(reading.slots).flatMap(([slot, data]) => {
+    if (!has(slot)) return []
+    const field = type.fields?.find(({ id }) => id === slot)
+    const part = type.fields?.find(({ of }) => of === slot)
+    // A whole is said with its part. Without one it says what it is.
+    if (part && has(part.id)) return []
+    const whole = field?.of && has(field.of) && `of ${saidOf(reading.slots[field.of]!)}`
+    return [[part ? type.slots[slot]?.title : field?.label, saidOf(data), whole].filter(Boolean).join(' ')]
+  })
+  // One in an alarm zone can take the first one's place, and a tap opens what is drawn.
+  const first = slotsIn(bodyOf(item, type, reading)).find((slot) => !reading.absent.has(slot))
   const said = values.length ? values.join(', ') : reading.isStale ? 'Not heard lately' : 'No value'
   return {
     name,
     text: [said, isOff(reading.state) && (reading.message || reading.state)].filter(Boolean).join(', '),
-    opens: reading.main?.choice
+    opens: (first && choiceFor(item, type, first)) || reading.main?.choice
   }
 }
 
@@ -35,7 +53,7 @@ export function Widget({ item, context }: { item: WidgetItem; context: Context }
   const size = sizeOf(item, type)
   const reading = readWidget(item, type, context)
   const options = optionsOf(item)
-  const part = type?.fields ? layOut(type.fields, size, reading.absent) : partFor(type?.body, size)
+  const part = bodyOf(item, type, reading)
   const hasNothing = !!type && Object.keys(type.slots).every((slot) => reading.absent.has(slot))
   return (
     <div
@@ -44,7 +62,7 @@ export function Widget({ item, context }: { item: WidgetItem; context: Context }
       data-state={reading.state}
       style={{ containerType: 'size' }}
       className={cn(
-        'flex h-full w-full flex-col overflow-hidden rounded-xl bg-card p-2.5 text-left text-card-foreground shadow-card',
+        'flex h-full w-full flex-col overflow-hidden rounded-xl bg-card p-2.5 text-left font-widget font-medium text-card-foreground shadow-card',
         // What the server stopped hearing no longer reads as now.
         reading.isStale && 'opacity-55'
       )}
@@ -141,28 +159,11 @@ interface NameProps {
  * one, and no name breaks in the middle.
  */
 function Name({ children, short, show }: NameProps) {
-  const box = useRef<HTMLSpanElement>(null)
-  const [fits, setFits] = useState(true)
-  useLayoutEffect(() => {
-    const outer = box.current
-    const pen = document.createElement('canvas').getContext('2d')
-    if (!outer || !pen) return
-    // Measured without drawing it, since the box may be showing the short name.
-    const measure = () => {
-      pen.font = getComputedStyle(outer).font
-      setFits(pen.measureText(children).width <= outer.clientWidth)
-    }
-    measure()
-    const watching = new ResizeObserver(measure)
-    watching.observe(outer)
-    // The first measure can come before the font has loaded, and is then of another font's letters.
-    void document.fonts?.ready.then(measure)
-    return () => watching.disconnect()
-  }, [children])
+  const { box, wording } = useFitting([children, short ?? children])
   if (show === 'full') return <span className={cn(NAME, 'line-clamp-2')}>{children}</span>
   return (
     <span ref={box} className={cn(NAME, 'block truncate')}>
-      {show === 'short' || !fits ? (short ?? children) : children}
+      {show === 'short' ? (short ?? children) : wording}
     </span>
   )
 }

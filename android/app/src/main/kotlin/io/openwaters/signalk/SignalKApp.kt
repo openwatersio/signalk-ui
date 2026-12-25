@@ -11,6 +11,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import io.openwaters.signalk.alerts.Alerts
+import io.openwaters.signalk.pages.clearKeptDownloads
 import io.openwaters.signalk.pages.clearWebApps
 import io.openwaters.signalk.pages.deleteRemovedWebApps
 import io.openwaters.signalk.pages.withholdSignIns
@@ -36,6 +37,7 @@ class SignalKApp : Application() {
     override fun onCreate() {
         super.onCreate()
         deleteRemovedWebApps(this)
+        clearKeptDownloads(this)
         servers = Servers(DeviceStore(this), Clients(), CoroutineScope(SupervisorJob() + Dispatchers.Default))
         // Every boat's, since the server can refuse one that isn't open.
         CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {

@@ -1,6 +1,6 @@
 # Widgets
 
-A widget is a tile on [Home](home.md) that shows or controls something on the boat: a number, a gauge, a tank, a battery, a switch, a tide curve. This is the format for widgets: what a widget is made of, what is saved when someone adds one, and how people and add-ons make their own.
+A widget is a tile on [Home](home.md) that shows or controls something on the boat: a number, a gauge, a tank, a battery, a switch, a tide curve. This is the format for widgets: what a widget is made of, what is saved when someone adds one, and how people and plugins make their own.
 
 **Status: draft.** [Build order](#build-order) says what exists and what comes next. The research behind the format is in [research/06-widgets.md](../research/06-widgets.md).
 
@@ -8,7 +8,7 @@ A widget is a tile on [Home](home.md) that shows or controls something on the bo
 
 1. **A widget says what to show, not how it looks.** It is a list of fields. The host lays them out, so a widget by someone with no eye for design still looks like the rest.
 2. **One definition, drawn everywhere.** It holds no code that runs in the app, so the web UI, the iOS and Android apps and a phone's own home screen all draw the same one.
-3. **One format, whoever makes it.** Our own widgets, an add-on's and one put together by hand are the same data.
+3. **One format, whoever makes it.** Our own widgets, a plugin's and one put together by hand are the same data.
 4. **Bind to a path and inherit the rest.** A field takes its name, unit, range and alarm bands from the path's metadata, unless the person overrides them.
 5. **The host does the work.** Subscriptions, sources, units, stale data, colors, text size and the tile's frame belong to the host.
 6. **A drawing is the way out,** for something the fields can't show. It follows rules that keep it readable.
@@ -18,7 +18,7 @@ A widget is a tile on [Home](home.md) that shows or controls something on the bo
 | Level | Is made of | Made by |
 | --- | --- | --- |
 | **Field** | One thing to show, and how: a number, a level, a graph | |
-| **Widget** | A list of fields | This UI, an add-on, or a person |
+| **Widget** | A list of fields | This UI, a plugin, or a person |
 | **Page** | Widgets, apps and app frames, placed on a grid. See [home.md](home.md#pages) | A person, or a preset |
 | **Preset** | Code that makes a page from what the boat has. See [home.md](home.md#presets) | This UI |
 
@@ -66,7 +66,7 @@ A widget and a page are saved as plain data. A preset is code of this UI's own a
 | `fields` | What it shows, most important first. See [Fields](#fields) |
 | `equal` | True when no field matters more than another, as in a panel of switches. See [Panels](#panels) |
 | `tap` | What touching it does. See [Tapping](#tapping) |
-| `content` | An address that answers with what to show, for a widget whose data isn't in paths. See [Content from an add-on](#content-from-an-add-on) |
+| `content` | An address that answers with what to show, for a widget whose data isn't in paths. See [Content from a plugin](#content-from-a-plugin) |
 | `requires` | Plugins or server APIs that must be present for it to be offered |
 | `preview` | Sample values for each field, for the picture in the list |
 
@@ -75,7 +75,7 @@ A widget and a page are saved as plain data. A preset is code of this UI's own a
 | Form | Comes from |
 | --- | --- |
 | `battery` | Built into this UI |
-| `ext:<package>/<id>` | An add-on's package. The same naming as [Skip's proposal](https://github.com/halos-org/skip/issues/744) |
+| `ext:<package>/<id>` | A plugin's package. The same naming as [Skip's proposal](https://github.com/halos-org/skip/issues/744) |
 | None | Put together by hand. The definition is [saved in the page](#a-widget-on-a-page) |
 
 ## Fields
@@ -84,9 +84,11 @@ A widget and a page are saved as plain data. A preset is code of this UI's own a
 | --- | --- |
 | `id` | Unique in the widget |
 | `show` | How it is shown. See below |
-| `path` | Where its value comes from. Under the device, when the widget has one. A field inside an object value is named with a JSON Pointer after a `#`: `navigation.attitude#/roll` |
+| `path` | Where its value comes from. Under the device, when the widget has one. A field inside an object value is named with a JSON Pointer after a `#`: `navigation.attitude#/roll`. Left out, the person picks it |
+| `of` | For a `number` that is part of something, the path of the whole, such as a tank's `capacity` |
 | `title` | Its name, where the path's own won't do |
-| `main` | The one thing to see at a glance. One field at most, and the first when none says so |
+| `label` | A word shown beside the value, such as "Oil", where the unit alone doesn't say what it is. On a main field drawn as a bar or a dial, only a screen reader says it |
+| `main` | The one thing to see at a glance. One field at most. When none says so, numbers [matter alike](#layout-belongs-to-the-host), and a widget with any other kind of field, or one with `of`, leads with its first |
 | `kind` | What it measures, which narrows the paths offered when the person picks one: `speed`, `ratio`, `voltage`, `number`, `text`, `boolean` and so on |
 | `suggest` | Paths offered first, with `*` for one part of a path. For a field that leaves the path to the person |
 | `required` | Without it the widget shows as not set up |
@@ -95,9 +97,9 @@ A widget and a page are saved as plain data. A preset is code of this UI's own a
 
 | `show` | Is | Needs |
 | --- | --- | --- |
-| `number` | The value as text, with its unit | Any value. `of` names a second path, for "124 of 200 L" |
+| `number` | The value as text, with its unit | Any value. With `of` it is a line such as "124 L of 200 L", in the longest form that fits: "124 of 200 L", then "124 L", or "of 200 L" when it is the whole that is in an alarm zone. A boat that reports only the whole has "Capacity 200 L", or "of 200 L" |
 | `level` | A bar that fills, with alarm zones marked | A range. Without one it is only the number, since an empty bar would read as an empty tank |
-| `gauge` | A dial with alarm zones. An angle has its own kind of dial. See [Angles](#angles) | A range, or an angle |
+| `gauge` | A dial with alarm zones, or a number where a dial is too small to read beside another field. An angle has its own kind of dial. See [Angles](#angles) | A range, or an angle |
 | `graph` | A line over time, past or to come. See [Graphs](#graphs) | A path with history, or a series |
 | `state` | The value's alarm state, as a colored mark and its message | A path with zones |
 | `text` | Words from the boat, such as a mode | Text |
@@ -132,18 +134,18 @@ An angle to one side of the boat shows no sign, and points to the side with a ch
 
 A graph of a path shows its past, from the server's History API where a provider is installed, and otherwise what this session has seen. `span` is how far back, in seconds.
 
-A graph of something else, such as a tide to come, gets its values from [content](#content-from-an-add-on). Either way the host draws it: the line, the axis, the time now, the units and the alarm zones. In a small tile it is a line with no axis.
+A graph of something else, such as a tide to come, gets its values from [content](#content-from-a-plugin). Either way the host draws it: the line, the axis, the time now, the units and the alarm zones. In a small tile it is a line with no axis.
 
 ## Layout belongs to the host
 
-A widget has no rows, columns, alignment, colors or text sizes. The host has a few layouts, picks the one that suits the room the tile has, and fits as many fields as stay readable, in the order the widget lists them. The main field gets the most room.
+A widget has no rows, columns, alignment, colors or text sizes. The host has a few layouts, picks the one that suits the room the tile has, and fits as many fields as stay readable, in the order the widget lists them. The main field gets the most room. Where they don't all fit, a field in an alarm zone takes the place of one that isn't, the most serious first.
 
 A tile can be any rectangle of cells. These are the sizes offered first, and the ones a layout is designed at. Any other gets the nearest of these that fits in it, stretched to fill.
 
 | Size | Shows |
 | --- | --- |
-| `1x1` | The main field and one more. Alone, a level has its bar |
-| `2x1`, `1x2` | The main field, and two more |
+| `1x1` | The main field and one more. Alone, a level has its bar, and a part of a whole is there only while it is in an alarm zone |
+| `2x1`, `1x2` | The main field, and two more. In a `1x2` a level stands upright over its number |
 | `4x1`, `1x4` | A strip: the main field, and as many more as fit along it |
 | `2x2` | The main field large, and up to four more |
 | `4x2`, `4x4` | A graph at full width, or more fields |
@@ -151,6 +153,8 @@ A tile can be any rectangle of cells. These are the sizes offered first, and the
 
 - **Sizes come from the fields.** Those offered first are where a widget shows more than at the one before. Dragging a corner reaches the rest, down to the smallest the main field can be read at. A widget doesn't list its own.
 - **What the boat doesn't report is left out,** and the next field takes its place, the main one's too. A battery with no temperature has no gap where it would be, and one that reports only its voltage shows that large.
+- **Numbers with no main one among them are equals,** as a charger's voltage and current are. They share one text size, side by side where the tile is wider than it is tall and under each other elsewhere. Three or four at `2x2` are in two columns. Two fit at `1x1` and `2x1`, three at `1x2` and four at `2x2`, so that each stays large.
+- **The other fields share one text size,** the largest that fits every one of them beside its word and unit. It leaves room for a few digits and a sign, so most changes to a value don't change the size. In a tile too narrow for a word and a readable number side by side, as on a phone, the words go under the numbers.
 - **The tile's frame is the host's:** background, corners, padding, the name at the top, and the stale and not-set-up states.
 - **Widgets are set in [Barlow](https://fonts.google.com/specimen/Barlow),** at a heavier weight for values than for names. Its narrow digits can be larger in the same tile, which counts for most in sunlight and from across a cabin. Digits are tabular, so a value doesn't shift as it changes. The rest of the UI keeps its own typeface.
 - **Colors are the host's,** so a widget follows light, dark and night colors, and a one-color lock screen. A person can [pick one](#a-widgets-color) for a widget on their page.
@@ -176,9 +180,9 @@ People tell tiles apart by color: blue for depth, purple for fuel. A person can 
 - **Each has a shade for light and for dark,** picked to be read in sunlight. The Night colors keep only red, so there every widget has the usual one, and a tile's name is what tells it apart.
 - **It is the person's to choose.** A definition can't set one.
 
-## Content from an add-on
+## Content from a plugin
 
-Some widgets show what isn't in a path: a tide curve, a forecast, a list of what is due for maintenance. The add-on answers for those. The widget names an address on the boat's server, and the host asks it for what to show:
+Some widgets show what isn't in a path: a tide curve, a forecast, a list of what is due for maintenance. The plugin answers for those. The widget names an address on the boat's server, and the host asks it for what to show:
 
 ```json
 {
@@ -213,33 +217,33 @@ The answer has something for each field, by its id:
 }
 ```
 
-- **The add-on answers with data, a drawing, or both.** A `drawing` field gets `{ "svg": "<svg …>" }`, checked against the [same rules](#rules-for-a-drawing) as one in a package, each time.
+- **The plugin answers with data, a drawing, or both.** A `drawing` field gets `{ "svg": "<svg …>" }`, checked against the [same rules](#rules-for-a-drawing) as one in a package, each time.
 - **It can fill any field that only shows something:** `number`, `level`, `gauge`, `graph`, `state`, `text`, `light` and `drawing`. With a `value` can go the `range` a level or gauge is drawn against, as `{ "lower": 0, "upper": 3 }`, and `zones`, in the shape a path's have. A level or gauge without a range is shown as a number, and a `state` without zones shows nothing.
 - **A control always has a path or an action of its own** in the definition, so what it can change is known before the widget is added.
 - **The host decides when to ask:** when the widget comes on screen, and when `until` has passed. It asks again no more than once a minute.
 - **The question carries** the size of the tile and the person's choices, so an answer can fit both. It doesn't carry the colors, because an answer never names one.
 - **It is a plain read** from an address under `/signalk/` on the boat's own server, as the person signed in. It changes nothing on the boat.
-- **When it fails,** the last answer stays with its age, and with none the widget says that the add-on didn't answer.
-- **A field can have a path instead,** so one widget can mix live values with an add-on's answer.
+- **When it fails,** the last answer stays with its age, and with none the widget says that the plugin didn't answer.
+- **A field can have a path instead,** so one widget can mix live values with a plugin's answer.
 
 ### Ways to draw a curve
 
 | Way | Draws | Follows units, night and text size | On native and a phone's home screen | For the author |
 | --- | --- | --- | --- | --- |
-| **The add-on answers with a series** and the host draws it | The host | Yes, all | Yes | A list of times and values |
-| **The add-on answers with an SVG** | The add-on, on the server | Colors yes. Units and text only as far as the author takes care | Yes, as shapes. Each host needs the same SVG subset | Drawing code, tried at each size and in each look |
-| **Code from the add-on draws in the app** | The add-on, in the app | Only if handed them | No. A phone's home screen runs no code, and Apple bars downloading code that changes an app | Drawing code, and a sandbox to run it in |
+| **The plugin answers with a series** and the host draws it | The host | Yes, all | Yes | A list of times and values |
+| **The plugin answers with an SVG** | The plugin, on the server | Colors yes. Units and text only as far as the author takes care | Yes, as shapes. Each host needs the same SVG subset | Drawing code, tried at each size and in each look |
+| **Code from the plugin draws in the app** | The plugin, in the app | Only if handed them | No. A phone's home screen runs no code, and Apple bars downloading code that changes an app | Drawing code, and a sandbox to run it in |
 
-**Proposal: the first two, through one address.** A series is the answer for anything over time. An SVG is there for a shape of the add-on's own.
+**Proposal: the first two, through one address.** A series is the answer for anything over time. An SVG is there for a shape of the plugin's own.
 
-**Decided: an add-on's widget never runs its own code in the app,** on the web included. One that did would be missing from the iOS and Android apps and from every phone's home screen. An add-on that needs to draw for itself has its own app, which a page can hold in a frame.
+**Decided: a plugin's widget never runs its own code in the app,** on the web included. One that did would be missing from the iOS and Android apps and from every phone's home screen. A plugin that needs to draw for itself has its own app, which a page can hold in a frame.
 
 ## Drawings
 
 A `drawing` field is for what no other field can show. It comes from one of two places:
 
 - **In the package,** as a fixed drawing whose parts are moved and colored by live values, such as a rudder or a sail plan.
-- **From the add-on's [content](#content-from-an-add-on),** drawn on the server for the moment.
+- **From the plugin's [content](#content-from-a-plugin),** drawn on the server for the moment.
 
 A fixed one says what moves:
 
@@ -298,7 +302,7 @@ What touching a widget does is set by whoever makes it, and the person who has i
 
 - **The larger view opens over the page,** and closing it leaves the page as it was. On a phone it slides up from the bottom.
 - **It is drawn like any widget.** It has room for what the tile leaves out, such as graphs.
-- **It always links to each value in Data,** and to the add-on's app where there is one, so neither has to be the tap.
+- **It always links to each value in Data,** and to the plugin's app where there is one, so neither has to be the tap.
 - **A [control](#controls) works where it is touched.** The rest of the tile does what `tap` says.
 
 ## Controls
@@ -343,17 +347,17 @@ A path that is only read needs no control: `light` shows whether something is on
 - **It can ask first,** with `"confirm": "Raise the anchor?"`. The host can ask on its own as well, and the widget can't turn that off. A held button doesn't ask, since holding it is the deliberate part.
 - **It is off when the person can't write.** One whose value is stale still works, and says that it doesn't know what is on, because a pump may have to be stopped when its sensor has gone quiet.
 - **It keeps its own touches.** Dragging a slider doesn't turn the page. A slider writes when it is let go, or as it moves with `"live": true`, five times a second at most.
-- **A widget from a file or an add-on says what it changes** before it is added: each path and address its controls write to.
+- **A widget from a file or a plugin says what it changes** before it is added: each path and address its controls write to.
 
 ## Making one by hand
 
 "New widget" starts with an empty tile and a list to add fields to: pick a value, pick how to show it, and put the fields in order. The tile is drawn at each size as it is built, and the first field is the main one until another is chosen.
 
-What is made is a definition in the format above. A battery built by hand is the same data as the one that ships with this UI, and either could be an add-on's.
+What is made is a definition in the format above. A battery built by hand is the same data as the one that ships with this UI, and either could be a plugin's.
 
 - **A definition made by hand is saved in the page that has it,** so anyone who can change their Home can make one. The boat's own storage can be written only by an admin.
 - **It can be copied** to another page, and saved to a file and brought in from one.
-- **Any widget can be the starting point.** "Change fields" on a built-in or an add-on's widget copies its definition into the page. It then stops following the original, and says so first.
+- **Any widget can be the starting point.** "Change fields" on a built-in or a plugin's widget copies its definition into the page. It then stops following the original, and says so first.
 
 ## A widget on a page
 
@@ -374,10 +378,10 @@ What is made is a definition in the format above. A battery built by hand is the
 | --- | --- |
 | `id` | Unique on the boat |
 | `at`, `size` | Where it is on the page. See [the grid](home.md#the-grid) |
-| `widget` | The definition's id, for one built in or an add-on's |
+| `widget` | The definition's id, for one built in or a plugin's |
 | `definition` | The definition itself, for one made by hand, in place of `widget` |
 | `root` | The device it is about |
-| `paths` | What the person chose for a field, by the field's id: `{ path, source?, unit?, scale?, zero?, sides?, ignoreZones? }` |
+| `paths` | What the person chose for a field, by the field's id, or for a whole by the path in `of`: `{ path, source?, unit?, scale?, zero?, sides?, ignoreZones? }` |
 | `options` | What else the person changed: `label` and `name`, `decimals`, `color`, and `tap` |
 
 - **Only choices are saved.** Defaults stay with the definition, so a better default reaches every widget that never changed it.
@@ -387,11 +391,11 @@ What is made is a definition in the format above. A battery built by hand is the
 - **`label`** is a name written by hand. `name` is `short` or `full`, and left out the host shows the longest name that fits on one line. The short name is the value's `shortName`, then the usual instrument abbreviation, such as AWS.
 - **One whose definition is missing** keeps everything it has and shows a placeholder naming it. Nothing is dropped on save.
 
-## From an add-on
+## From a plugin
 
-A package names a file of definitions in its `package.json`: `"signalk": { "widgets": "widgets.json" }`. The file, and any drawings beside it, are served from the package's `public` folder. Each is offered in the list people add from, under the add-on's name.
+A package names a file of definitions in its `package.json`: `"signalk": { "widgets": "widgets.json" }`. The file, and any drawings beside it, are served from the package's `public` folder. Each is offered in the list people add from, under the plugin's name.
 
-A definition that breaks the format isn't offered, and its add-on's page says why.
+A definition that breaks the format isn't offered, and its plugin's page says why.
 
 ## On a phone's home screen
 
@@ -413,21 +417,24 @@ Every widget can also go on the home screen of an iPhone, iPad or Android device
 
 ## A tree of primitives
 
-This is how the host's own layouts are written, inside this UI. It isn't part of the format an add-on or a person writes.
+This is how the host's own layouts are written, inside this UI. It isn't part of the format a plugin or a person writes.
 
 A node is `{ "is": "<primitive>", … }`, and a layout can be a list of alternatives, each for some `sizes`, of which the first that matches is drawn.
 
 | Primitive | Shows | Main fields |
 | --- | --- | --- |
 | `stack` | Children in a column or row | `direction`, `align`, `children` |
-| `value` | A slot's value as large text, with its unit | `value`, `decimals`, `unit` of `inline`, `below` or `none` |
+| `value` | A slot's value as large text, with its unit | `value`, `decimals`, `unit` of `inline`, `below` or `none`, and for a unit that is `below`, `label`, a word before it, and `of`, the slot of the whole |
+| `readings` | Several values in numbers of one size, each after its word, or over it in a narrow tile | `columns` of 1 or 2, and `children` that each have a `value`, and can have a `label` and an `align` |
+| `equals` | Several values side by side in numbers of one size, each centered over its word and unit | `columns` of 1 or 2, and `children` like those of `readings` |
+| `portion` | How much there is of a whole, as small text in the longest form that fits | `value`, `of`, `label`, `align` |
 | `label` | Small text | `text` |
 | `icon` | One of the host's icons | `name`, `color` |
 | `bar` | A level, with zones marked | `value`, `direction` |
 | `gauge` | An arc that fills to the value, with zones | `value` |
 | `state` | The slot's zone as a colored mark and its message | `value` |
 
-In a stack, a `stack`, `value`, `bar` or `gauge` shares the room there is, and words and marks take what they need. `grow` sets a node's share. A node whose slot the boat doesn't report isn't drawn, and neither is a stack with nothing left in it but words.
+In a stack, a `stack`, `value`, `readings`, `equals`, `bar` or `gauge` shares the room there is, and words and marks take what they need. `grow` sets a node's share. A node whose slot the boat doesn't report isn't drawn, and neither is a stack with nothing left in it but words.
 
 ### Operations
 
@@ -453,7 +460,7 @@ A field of a node can hold one of these in place of a value. There is no express
 
 ## Build order
 
-What exists: widgets saved in Home's layout, a settings form with a path picker, the sizes `1x1` to `2x2`, and nine built-in types: `number`, `bar`, `gauge`, `battery`, `tank`, `engine`, `solar-charger`, `charger` and `alternator`. The battery is a list of `number` and `level` fields, laid out by [fields.ts](../../src/widgets/fields.ts). Each of the others has `slots` and a `body` written as a [tree](#a-tree-of-primitives). A tap opens the first value in Data. The code is in [src/widgets](../../src/widgets).
+What exists: widgets saved in Home's layout, a settings form with a path picker, the sizes `1x1` to `2x2`, and nine built-in types: `number`, `bar`, `gauge`, `battery`, `tank`, `engine`, `solar-charger`, `charger` and `alternator`. Each is a list of `number`, `level` and `gauge` fields, which [fields.ts](../../src/widgets/fields.ts) lays out as a [tree](#a-tree-of-primitives). A tap opens the first value it draws in Data. The code is in [src/widgets](../../src/widgets).
 
 Each step is small, works on its own, and shapes the one after it.
 
@@ -463,7 +470,7 @@ Each step is small, works on its own, and shapes the one after it.
 4. **The [grid](home.md#the-grid),** with things placed anywhere at any size.
 5. **New widget,** from the same fields.
 
-What comes after is chosen from these by what people ask for, in no order yet: the larger view and other taps, the rest of the [controls](#controls), panels, a widget's color, [graphs](#graphs), [add-ons](#from-an-add-on) with `signalk-tides` as the first, [drawings](#drawings), a [layout for each screen](home.md#a-layout-for-each-screen), and the iOS and Android apps with [a phone's home screen](#on-a-phones-home-screen), which needs a stage in the [native plan](../native/PLAN.md#stages).
+What comes after is chosen from these by what people ask for, in no order yet: the larger view and other taps, the rest of the [controls](#controls), panels, a widget's color, [graphs](#graphs), [plugins](#from-a-plugin) with `signalk-tides` as the first, [drawings](#drawings), a [layout for each screen](home.md#a-layout-for-each-screen), and the iOS and Android apps with [a phone's home screen](#on-a-phones-home-screen), which needs a stage in the [native plan](../native/PLAN.md#stages).
 
 ## Later
 
@@ -477,9 +484,9 @@ What comes after is chosen from these by what people ask for, in no order yet: t
 
 | Decision | Proposal |
 | --- | --- |
-| Whether an add-on may answer with a drawing, or only with a series | Both, as in [Ways to draw a curve](#ways-to-draw-a-curve) |
-| Whether fields alone look good enough for the built-in widgets | Yes for the battery, at the sizes it has. The engine and solar charger are the next hardest, since some of their readings need a word beside them |
-| Where an add-on declares its widgets | A file named in `package.json`, found through the server's list of webapps. A plugin with no webapp would need the server to list it too, or a resource type of its own as Plotter Extensions has |
+| Whether a plugin may answer with a drawing, or only with a series | Both, as in [Ways to draw a curve](#ways-to-draw-a-curve) |
+| Whether fields alone look good enough for the built-in widgets | Yes for all nine, at the sizes they have |
+| Where a plugin declares its widgets | A file named in `package.json`, found through the server's list of webapps. A plugin with no webapp would need the server to list it too, or a resource type of its own as Plotter Extensions has |
 | A shared format with Skip and KIP | Propose the definition here as a neutral one on [skip#744](https://github.com/halos-org/skip/issues/744) before its first implementation |
 | Sharing a widget made by hand with everyone aboard | By file at first. An admin saving it to the boat, for everyone's list, can come later |
 | Whether widgets in the iOS and Android apps use Barlow too | Yes, so a widget looks the same everywhere. The rest of each app keeps the system font |

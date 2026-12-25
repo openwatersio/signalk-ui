@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query'
 import { createHashRouter, Navigate, Outlet, RouterProvider, useLocation } from 'react-router'
 import { Button } from '@/components/ui/button'
@@ -42,6 +42,7 @@ import { ServerError } from '@/server/http'
 import { createQueryClient, forgetPerson, queries, useIsAdmin, useLogin, useSignOut } from '@/server/queries'
 import { SAVED } from '@/settings/saved'
 import { ErrorPage } from './ErrorPage'
+import { movedTo } from './moved'
 import { RestartProvider } from './Restart'
 import { Shell } from './Shell'
 import { PassingMessages } from './PassingMessages'
@@ -72,7 +73,7 @@ const router = createHashRouter([
           { path: 'preferences', element: <PreferencesPage />, errorElement: <ErrorPage /> },
           { path: 'notifications', element: <NotificationsPage />, errorElement: <ErrorPage /> },
           {
-            path: 'addons',
+            path: 'plugins',
             element: <AdminsOnly />,
             errorElement: <ErrorPage />,
             children: [
@@ -139,14 +140,23 @@ export function App() {
   )
 }
 
-function LiveConnection() {
+/** Opens a connection for whoever is here, and says when what the last person could see has gone from it. */
+function useLiveConnection() {
   const queryClient = useQueryClient()
   const hasEnded = !!useLogin().data?.hasEnded
-  useEffect(() => connection.start(queryClient), [queryClient])
-  useEffect(() => {
+  const [isTheirs, setIsTheirs] = useState(false)
+  // Before the browser draws, so nothing flashes.
+  useLayoutEffect(() => {
+    const stop = connection.start(queryClient)
+    // oxlint-disable-next-line react/set-state-in-effect -- What is drawn has to wait for the connection to start over.
+    setIsTheirs(true)
+    return stop
+  }, [queryClient])
+  // The same, so that when someone leaves instead, there is no connection left to open again.
+  useLayoutEffect(() => {
     if (hasEnded) return () => connection.reopen()
   }, [hasEnded])
-  return null
+  return isTheirs
 }
 
 /** Gives up what someone's session ended on. It goes to Home, since the page they were on may be for admins. */
@@ -179,21 +189,21 @@ function Reachable() {
 }
 
 function Session() {
+  if (!useLiveConnection()) return null
   return (
-    <>
-      <LiveConnection />
-      <RestartProvider>
-        <RouterProvider router={router} />
-      </RestartProvider>
-    </>
+    <RestartProvider>
+      <RouterProvider router={router} />
+    </RestartProvider>
   )
 }
 
 /** What stands over every page. Signing in is one too, for someone who can already see the boat's alarms. */
 function Everywhere() {
+  const location = useLocation()
+  const moved = movedTo(location)
   return (
     <FailingAddons>
-      <Outlet />
+      {moved ? <Navigate to={moved} state={location.state} replace /> : <Outlet />}
       <Toasts />
       <Sound />
     </FailingAddons>
@@ -218,14 +228,14 @@ function SignInPage() {
   )
 }
 
-/** Add-ons and Settings are for admins. */
+/** Plugins and Settings are for admins. */
 function AdminsOnly() {
   const { data: login } = useLogin()
   const isAdmin = useIsAdmin()
   const signOut = useSignOut()
-  const { pathname } = useLocation()
+  const { pathname, search, hash } = useLocation()
   if (isAdmin) return <Outlet />
-  if (login?.status !== 'loggedIn') return <Navigate to="/sign-in" state={{ from: pathname }} replace />
+  if (login?.status !== 'loggedIn') return <Navigate to="/sign-in" state={{ from: pathname + search + hash }} replace />
   return (
     <Message
       title="This part is for admins"

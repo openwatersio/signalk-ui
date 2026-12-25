@@ -17,6 +17,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.openwaters.signalk.Appearance
 import io.openwaters.signalk.ListPage
@@ -47,8 +48,10 @@ fun AccountPage(
     val all by servers.all.collectAsStateWithLifecycle()
     val saved by session.saved.collectAsStateWithLifecycle()
     val state by session.state.collectAsStateWithLifecycle()
+    val home by session.home.collectAsStateWithLifecycle()
     val isAlerting by alerts.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val browser = LocalUriHandler.current
     // The boat asked about stays the same if another opens meanwhile.
     var signingOut by remember { mutableStateOf<Session?>(null) }
     var isSwitching by remember { mutableStateOf(false) }
@@ -61,7 +64,8 @@ fun AccountPage(
     ListPage("Account") {
         val isWaiting = canSignIn && saved.request != null
         val canAsk = canSignIn && !isWaiting && access?.canAsk == true
-        val rows = 2 + (if (canSignIn || hasSession) 1 else 0) + if (canAsk) 1 else 0
+        val hasSettings = access?.isAdmin == true && state.url != null && home.settings != null
+        val rows = 2 + (if (hasSettings) 1 else 0) + (if (canSignIn || hasSession) 1 else 0) + if (canAsk) 1 else 0
         single {
             Row(
                 saved.name, count = rows, onClick = { isSwitching = true }.takeIf { all.size > 1 }, icon = R.drawable.ic_design,
@@ -80,12 +84,13 @@ fun AccountPage(
             )
         }
         item { Row("Servers", 1, rows, { onOpen(Screen.Servers) }, R.drawable.ic_providers) }
+        if (hasSettings) item { Row("Settings", 2, rows, { onOpen(Screen.Settings) }, R.drawable.ic_settings) }
         if (isWaiting) item { Row("See the request", 2, rows, { onOpen(Screen.Join(Joining.CLOSED)) }, R.drawable.ic_account) }
         else if (canSignIn) {
             if (canAsk) item { Row("Request access", 2, rows, { onOpen(Screen.Join(Joining.ASKED)) }, R.drawable.ic_account) }
             item { Row(WITH_PASSWORD, rows - 1, rows, { onOpen(Screen.SignIn) }, R.drawable.ic_key) }
         }
-        if (hasSession) item { Row("Sign out", 2, rows, { signingOut = session }, R.drawable.ic_account) }
+        if (hasSession) item { Row("Sign out", rows - 1, rows, { signingOut = session }, R.drawable.ic_account) }
         single(title = "This device") {
             Row(
                 "Alerts on this ${LocalConfiguration.current.deviceName}", onClick = { onOpen(Screen.Alerts) }, icon = R.drawable.ic_alerts,
@@ -101,6 +106,13 @@ fun AccountPage(
                     )
                 }
             }
+        }
+        single {
+            Row(
+                "Privacy policy", end = { RowIcon(R.drawable.ic_external, "Opens in the browser") },
+                // A device without a browser has nowhere to open it.
+                onClick = { try { browser.openUri(PRIVACY_POLICY) } catch (_: IllegalArgumentException) {} },
+            )
         }
     }
     signingOut?.let { leaving ->
@@ -120,6 +132,8 @@ fun AccountPage(
     }
     if (isSwitching) ServerSwitcher(servers, session, onServer, onServers = { onOpen(Screen.Servers) }) { isSwitching = false }
 }
+
+private const val PRIVACY_POLICY = "https://github.com/openwatersio/signalk-ui/blob/main/PRIVACY.md"
 
 /** An approved device is known to the server by an ID, which says nothing to anyone. */
 internal fun signedInAs(name: String) = if (runCatching { UUID.fromString(name) }.isSuccess) "Approved by an admin" else "Signed in as $name"

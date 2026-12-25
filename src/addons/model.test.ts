@@ -114,7 +114,7 @@ describe('buildAddons', () => {
     expect(needsAttention(e)).toBe(true)
   })
 
-  it('counts an abandoned add-on as a problem, but not one to act on', () => {
+  it('counts an abandoned plugin as a problem, but not one to act on', () => {
     const e = only({ store: store({ available: [entry('a', { deprecated: true })] }) })
     expect(hasProblem(e)).toBe(true)
     expect(needsAttention(e)).toBe(false)

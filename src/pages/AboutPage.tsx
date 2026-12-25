@@ -10,7 +10,7 @@ export function AboutPage() {
   const { addon, isPending } = useAddon(id)
   return (
     <Page wide title={addon?.name} back={addressOf({ id })}>
-      {addon ? <About addon={addon} /> : isPending ? <Loading /> : <Message title="Can’t find this add-on" />}
+      {addon ? <About addon={addon} /> : isPending ? <Loading /> : <Message title="Not found" />}
     </Page>
   )
 }

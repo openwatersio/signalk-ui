@@ -107,8 +107,8 @@ export async function prepare() {
   try {
     const store = await (await api.get('/skServer/appstore/available/', { timeout: 180_000 })).json()
     if (fs.existsSync(REFUSED))
-      throw new Error(`npm refused to search for add-ons:\n${fs.readFileSync(REFUSED, 'utf8')}`)
-    if (!store.available?.length) throw new Error('npm returned no add-ons, which the browser tests need')
+      throw new Error(`npm refused to search for plugins:\n${fs.readFileSync(REFUSED, 'utf8')}`)
+    if (!store.available?.length) throw new Error('npm returned no plugins, which the browser tests need')
   } finally {
     await api.dispose()
     await stop()

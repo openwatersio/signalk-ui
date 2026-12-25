@@ -91,7 +91,7 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(see(app.buttons["Send a test"]).wait(for: \.isEnabled, toEqual: true, timeout: 15 * patience), "Alerts are not on")
     }
 
-    @MainActor func testFirstBoatFromAddressToLiveValue() {
+    @MainActor func testFirstBoatFromAddressToLiveValue() async throws {
         launch()
         see(app.buttons["Find my boat"])
         picture("1 Find your boat", after: 1)
@@ -148,6 +148,18 @@ final class AppTests: XCTestCase {
         go(to: "Account")
         see(app.staticTexts["Signed in as admin"])
         picture("9 Account")
+        see(app.buttons["Settings"].firstMatch).tap()
+        see(app.navigationBars["Settings"])
+        // Only an admin sees either page, so it has the sign-in. A checkout that hasn't been built has no web UI to show.
+        let (_, answer) = try await URLSession.shared.data(from: URL(string: servers[0] + "/ui/")!)
+        let hasWebUI = (answer as? HTTPURLResponse)?.statusCode == 200
+        see(app.webViews.staticTexts[hasWebUI ? "GPS antennas" : "Connections activity"].firstMatch)
+        picture("9b Settings", after: 1)
+        app.navigationBars.buttons.firstMatch.tap()
+        see(app.staticTexts["Signed in as admin"])
+        see(app.links["Privacy policy"].firstMatch).tap()
+        XCTAssertTrue(XCUIApplication(bundleIdentifier: "com.apple.mobilesafari").wait(for: .runningForeground, timeout: 15 * patience), "The privacy policy didn’t open")
+        app.activate()
 
         go(to: "Home")
         see(app.staticTexts["Freeboard-SK"]).tap()
@@ -400,6 +412,68 @@ final class AppTests: XCTestCase {
         picture("2 Answered")
     }
 
+    /// A web app saves files it made and files on the boat, and takes one from the device.
+    @MainActor func testFilesOfAWebApp() async throws {
+        let way = try await Way(to: servers[0])
+        // Files keeps those of earlier runs.
+        let run = Int.random(in: 10_000..<100_000)
+        way.pages = [
+            "/@signalk/freeboard-sk/": ("text/html", """
+                <meta name="viewport" content="width=device-width">
+                <body style="margin: 80px; font-size: 24px">
+                <a href="/track.csv">On the boat</a><br><br>
+                <button onclick="
+                    const link = document.createElement('a')
+                    link.href = window.URL.createObjectURL(new Blob(['made \(run)'], { type: 'application/gpx+xml' }))
+                    link.download = 'trip\(run).gpx'
+                    link.click()
+                    window.URL.revokeObjectURL(link.href)
+                ">Made here</button><br><br>
+                <a href="/gone.csv" download>Not there</a><br><br>
+                <input type="file" aria-label="Choose" onchange="this.files[0].text().then(text => got.textContent = 'Got ' + text)">
+                <p id="got"></p>
+                """),
+            "/track.csv": ("text/csv\r\nContent-Disposition: attachment; filename=track\(run).csv", "boat \(run)")
+        ]
+        launch()
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        see(app.staticTexts["Freeboard-SK"]).tap()
+        let page = app.webViews.firstMatch
+
+        see(page.links["On the boat"]).tap()
+        saveToFiles("track\(run)")
+        see(page.buttons["Made here"]).tap()
+        saveToFiles("trip\(run)")
+        page.links["Not there"].tap()
+        see(app.alerts.staticTexts["Couldn’t save the file"])
+        app.alerts.buttons["OK"].tap()
+
+        for (name, text) in [("trip", "made"), ("track", "boat")] {
+            page.descendants(matching: .any)["Choose"].firstMatch.tap()
+            see(app.buttons["Choose File"]).tap()
+            let file = see(app.cells.matching(NSPredicate(format: "label BEGINSWITH %@", "\(name)\(run)")).firstMatch)
+            picture("2 Choosing \(name)", after: 1)
+            file.tap()
+            see(page.staticTexts["Got \(text) \(run)"])
+        }
+    }
+
+    /// From the system's sheet to the folder it opens on.
+    @MainActor private func saveToFiles(_ name: String) {
+        let save = see(app.cells.matching(NSPredicate(format: "label == 'Save to Files'")).firstMatch)
+        picture("1 Saving \(name)", after: 1)
+        save.tap()
+        let done = see(app.navigationBars.buttons["Save"])
+        // It ignores a touch while it is still arriving.
+        for _ in 0..<5 where done.exists {
+            done.tap()
+            _ = done.waitForNonExistence(timeout: 5)
+        }
+        XCTAssertFalse(done.exists, "Still saving")
+    }
+
     @MainActor func testTwoBoats() {
         launch()
         connect(to: servers[0])
@@ -593,6 +667,8 @@ private final class Way: @unchecked Sendable {
     private let queue = DispatchQueue(label: "way")
     private var connections: [NWConnection] = []
     private var lets = true
+    /// What it answers by itself, by address: the type, with any more headers, and the text.
+    var pages: [String: (String, String)] = [:]
     var address: String { "http://localhost:\(listener.port!.rawValue)" }
 
     var isOpen: Bool {
@@ -641,9 +717,21 @@ private final class Way: @unchecked Sendable {
     }
 
     private func lead(_ connection: NWConnection) {
+        guard !pages.isEmpty else { return join(connection) }
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, _, _ in
+            guard let self, let data else { return connection.cancel() }
+            let words = String(decoding: data, as: UTF8.self).split(separator: " ", maxSplits: 2)
+            guard words.count > 1, let (type, text) = pages[String(words[1])] else { return join(connection, after: data) }
+            let answer = "HTTP/1.1 200 OK\r\nContent-Type: \(type)\r\nContent-Length: \(text.utf8.count)\r\nConnection: close\r\n\r\n\(text)"
+            connection.send(content: Data(answer.utf8), contentContext: .finalMessage, isComplete: true, completion: .idempotent)
+        }
+    }
+
+    private func join(_ connection: NWConnection, after first: Data? = nil) {
         let onward = NWConnection(to: server, using: .tcp)
         connections.append(onward)
         onward.start(queue: queue)
+        if let first { onward.send(content: first, completion: .idempotent) }
         pass(from: connection, to: onward)
         pass(from: onward, to: connection)
     }

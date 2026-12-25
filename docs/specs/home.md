@@ -31,13 +31,13 @@ Where Home sits among the other sections is in [structure.md](../structure.md), 
 
 ### Everyone can get in
 
-Home is at `/`, and an address that doesn't exist leads there. Add-ons and Settings are for admins, and aren't in the menu for anyone else. On a boat that allows public viewing, Home shows without signing in.
+Home is at `/`, and an address that doesn't exist leads there. Plugins and Settings are for admins, and aren't in the menu for anyone else. On a boat that allows public viewing, Home shows without signing in.
 
 ### The apps
 
 Each app is an icon and a name, in alphabetical order. A tile is at least 56 px, and the grid is designed for a phone first, then tablet, laptop and helm display. It works in light, dark and night.
 
-Names and icons come from what the app says about itself, by the same rules Add-ons uses for that. Add-ons can also draw on the store's listing, which only admins can read, so the two can differ for an app that names itself only there. An app without an icon gets the icon of its category. This UI and the stock admin UI aren't listed.
+Names and icons come from what the app says about itself, by the same rules Plugins uses for that. Plugins can also draw on the store's listing, which only admins can read, so the two can differ for an app that names itself only there. An app without an icon gets the icon of its category. This UI and the stock admin UI aren't listed.
 
 The list comes from the server's app list alone, so it loads for people who aren't admins and when there is no internet.
 
@@ -63,7 +63,7 @@ Open questions:
 
 | Case | What you see |
 | --- | --- |
-| No apps installed | A short explanation. Admins also get a link to Add-ons |
+| No apps installed | A short explanation. Admins also get a link to Plugins |
 | The list won't load | What went wrong, and a way to try again |
 
 ### What gets stored
@@ -164,7 +164,7 @@ Widgets are saved in the layout as items of type `widget`, holding only what the
 
 ### What comes next
 
-Widgets made of fields, which people and add-ons can make too, and a tap that opens a larger view. See the [build order](widgets.md#build-order).
+Widgets made of fields, which people and plugins can make too, and a tap that opens a larger view. See the [build order](widgets.md#build-order).
 
 KIP and Skip are a good guide to what people want from widgets: gauges, wind, batteries, tanks, switches, trends and night mode.
 
@@ -351,7 +351,7 @@ In the order they'd likely be built:
 | Whether 12 by 8 is the right grid | Yes on an 11 inch tablet, where a cell is about 80 px and holds an app's icon or one number. Not tried on a small tablet or a helm display |
 | Where the header goes on a page that fills the screen | On Home only. A page with a frame needs the height |
 | How many frames keep running | The last two shown. Not measured on an old tablet |
-| Whether an add-on can ship a preset | Not yet. A preset is code, and add-ons ship data |
+| Whether a plugin can ship a preset | Not yet. A preset is code, and plugins ship data |
 | A layout for the whole boat when security is off | Leave it in the browser until someone asks. Keeping it on the server means this UI's plugin stores it |
 | What admins land on | Home, like everyone else |
 | Chart plotters with old browsers, such as Navico's | Not planned. They can't run the current build |

@@ -15,8 +15,15 @@ data class BoatApp(
     val open: String,
 ) {
     companion object {
-        /** This UI, and the one it stands in for. */
+        /** Where the web UI answers while it is on. */
+        const val WEB_UI = "/ui/"
+
+        /** The web UI, and the one it stands in for. */
         private val HIDDEN = setOf("signalk-ui", "@signalk/server-admin-ui")
+
+        /** The web's Settings, which stand in until the app has its own. Without the web UI, they are in the stock one. */
+        fun settings(hasWebUI: Boolean) =
+            BoatApp("settings", "Settings", icon = null, open = if (hasWebUI) "$WEB_UI#/settings" else "/admin/")
 
         /** A prefix is only one when a name follows: "SignalK to SeaTalk" is a name of its own. */
         private val PREFIX = Regex("^(?i:signal ?k)[- ]+(?=[A-Z0-9])")
