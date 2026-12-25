@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { QueryCache, QueryClientProvider, useQueryClient } from '@tanstack/react-query'
+import { QueryClientProvider, useQueryClient } from '@tanstack/react-query'
 import { createHashRouter, Navigate, Outlet, RouterProvider, useLocation } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Loading, Message } from '@/components/Message'
@@ -41,19 +41,22 @@ import { SoundBar } from '@/notifications/SoundBar'
 import { sounder } from '@/notifications/sounder'
 import { connection } from '@/server/connection'
 import { ServerError } from '@/server/http'
-import { createQueryClient, queries, useIsAdmin, useLogin, useSignOut } from '@/server/queries'
+import { createQueryClient, forgetPerson, queries, useIsAdmin, useLogin, useSignOut } from '@/server/queries'
+import { SAVED } from '@/settings/saved'
 import { ErrorPage } from './ErrorPage'
 import { RestartProvider } from './Restart'
 import { Shell } from './Shell'
 import { PassingMessages } from './PassingMessages'
-import { SignIn } from './SignIn'
+import { SignIn, SignInAgain } from './SignIn'
 
 const client = createQueryClient()
 // A session can end at any time. Asking who is signed in again brings up the sign-in page.
-client.getQueryCache().config.onError = ((error) => {
+const checkSignIn = (error: Error) => {
   if (error instanceof ServerError && error.status === 401)
     void client.invalidateQueries({ queryKey: queries.login.queryKey })
-}) satisfies QueryCache['config']['onError']
+}
+client.getQueryCache().config.onError = checkSignIn
+client.getMutationCache().config.onError = checkSignIn
 
 // Addresses use # so they work from the server's static files, with no help from a plugin.
 const router = createHashRouter([
@@ -140,8 +143,20 @@ export function App() {
 
 function LiveConnection() {
   const queryClient = useQueryClient()
+  const hasEnded = !!useLogin().data?.hasEnded
   useEffect(() => connection.start(queryClient), [queryClient])
+  useEffect(() => {
+    if (hasEnded) return () => connection.reopen()
+  }, [hasEnded])
   return null
+}
+
+/** Gives up what someone's session ended on. It goes to Home, since the page they were on may be for admins. */
+async function leave() {
+  await router.navigate('/', { state: SAVED })
+  // Coming back to Home later has to ask about changes made after this.
+  await router.navigate('/', { replace: true })
+  await forgetPerson(client)
 }
 
 /** Waits to learn who is here, and asks them to sign in when the boat shows nothing to strangers. */
@@ -157,8 +172,11 @@ function Reachable() {
   }
   if (login.authenticationRequired && login.status !== 'loggedIn' && !login.readOnlyAccess) return <SignIn />
   return (
-    // The server decides what a connection may see when it opens, so a new one follows every change of user.
-    <Session key={`${login.status} ${login.username}`} />
+    <>
+      {/* The server decides what a connection may see when it opens, so a new one follows every change of user. */}
+      <Session key={`${login.status} ${login.username}`} />
+      {login.hasEnded && <SignInAgain username={login.username} onLeave={leave} />}
+    </>
   )
 }
 

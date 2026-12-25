@@ -12,7 +12,8 @@ import {
   type QueryKey,
   type UseQueryOptions
 } from '@tanstack/react-query'
-import { packagePath, request, ServerError } from './http'
+import { hasUnsaved } from '@/lib/unsaved'
+import { packagePath, plainly, request, ServerError } from './http'
 import type {
   AccessRequest,
   Connection,
@@ -62,8 +63,23 @@ export function createQueryClient() {
 
 /* Reading */
 
+const readLogin = () => request<LoginStatus>('/skServer/loginStatus')
+
 export const queries = {
-  login: queryOptions({ queryKey: ['login'], queryFn: () => request<LoginStatus>('/skServer/loginStatus') }),
+  login: queryOptions({
+    queryKey: ['login'],
+    queryFn: async ({ client }): Promise<LoginStatus> => {
+      const login = await readLogin()
+      const before = client.getQueryData<LoginStatus>(['login'])
+      // Showing the sign-in page in place of theirs would throw away what they were changing.
+      return login.authenticationRequired &&
+        login.status !== 'loggedIn' &&
+        before?.status === 'loggedIn' &&
+        hasUnsaved()
+        ? { ...before, readOnlyAccess: login.readOnlyAccess, hasEnded: true }
+        : login
+    }
+  }),
   plugins: queryOptions({ queryKey: ['plugins'], queryFn: () => request<Plugin[]>('/skServer/plugins') }),
   vessel: queryOptions({ queryKey: ['vessel'], queryFn: () => request<Vessel>('/skServer/vessel') }),
   antennas: queryOptions({
@@ -353,10 +369,30 @@ export function useSignOut() {
     onSuccess: async () => {
       // Messages can name people and devices, and the next person to sign in isn't the one they were for.
       toast.dismiss()
-      await client.invalidateQueries({ queryKey: queries.login.queryKey })
-      client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'login' })
+      await forgetPerson(client)
     }
   })
+}
+
+/** Shows what someone without an account sees, whatever the person before them had left unsaved. */
+export async function forgetPerson(client: QueryClient) {
+  const { queryKey } = queries.login
+  await client.cancelQueries({ queryKey })
+  const login = await readLogin().catch(() => undefined)
+  client.setQueryData(
+    queryKey,
+    // Without an answer, what the server allows a stranger is as it was.
+    (before) =>
+      login ??
+      (before && {
+        ...before,
+        status: 'notLoggedIn' as const,
+        username: undefined,
+        userLevel: undefined,
+        hasEnded: undefined
+      })
+  )
+  client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'login' })
 }
 
 /** Saves the whole options file, and the server restarts the plugin with it. Start from the plugin's own `data` so nothing is lost. */
@@ -578,7 +614,7 @@ export const useCheckBackup = () =>
         credentials: 'same-origin'
       })
       const text = await response.text()
-      if (!response.ok) throw new ServerError(response.status, text || response.statusText)
+      if (!response.ok) throw new ServerError(response.status, plainly(text || response.statusText))
       // Sent as plain text, but it's JSON.
       return JSON.parse(text) as string[]
     }

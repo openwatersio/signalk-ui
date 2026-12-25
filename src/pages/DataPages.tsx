@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, Row } from '@/components/Card'
 import { Confirm } from '@/components/Confirm'
+import { LeaveGuard } from '@/components/LeaveGuard'
 import { Loaded, Message } from '@/components/Message'
 import { Lead } from '@/components/Lead'
 import { Page, Section } from '@/components/Page'
@@ -152,6 +153,7 @@ function Priority({ saved, found }: { saved: Priorities; found: SourceGroup[] })
           }
         />
       )}
+      <LeaveGuard when={isChanged} isSaving={save.isPending} />
     </>
   )
 }

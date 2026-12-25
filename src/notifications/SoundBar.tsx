@@ -9,8 +9,11 @@ import { sounder, useSound } from './sounder'
 /** Someone who opens the page mostly touches it before this. */
 const PATIENCE_MS = 3000
 
-/** What there is to know or do about sound on this device, above every page while it lasts. */
-export function SoundBar() {
+/**
+ * What there is to know or do about sound on this device, above every page while it lasts. `isAlone` is for where
+ * Notifications can't be opened.
+ */
+export function SoundBar({ isAlone = false }) {
   const sound = useSound()
   const isBlocked = useIsPast(sound?.is === 'blocked', PATIENCE_MS)
   return (
@@ -24,10 +27,13 @@ export function SoundBar() {
       {sound?.is === 'sounding' && (
         <div className="flex items-center gap-3 border-b bg-card px-4 py-2 md:px-6">
           <Volume2 className="size-5 flex-none text-destructive" />
-          <Link to="/notifications" className="min-w-0 flex-1 text-sm leading-snug font-medium">
-            {/^[AEIOU]/.test(LEVEL_NAMES[sound.level]) ? 'An' : 'A'} {LEVEL_NAMES[sound.level].toLowerCase()} is
-            sounding
-          </Link>
+          {isAlone ? (
+            <p className="min-w-0 flex-1 text-sm leading-snug font-medium">{sounding(sound.level)}</p>
+          ) : (
+            <Link to="/notifications" className="min-w-0 flex-1 text-sm leading-snug font-medium">
+              {sounding(sound.level)}
+            </Link>
+          )}
           <Button size="sm" variant="outline" className="flex-none" onClick={() => sounder.quietDevice()}>
             Quiet this device
           </Button>
@@ -47,6 +53,9 @@ export function SoundBar() {
     </div>
   )
 }
+
+const sounding = (level: keyof typeof LEVEL_NAMES) =>
+  `${/^[AEIOU]/.test(LEVEL_NAMES[level]) ? 'An' : 'A'} ${LEVEL_NAMES[level].toLowerCase()} is sounding`
 
 function Left({ until }: { until: number }) {
   return `${Math.max(1, Math.ceil((until - useNow()) / 60_000))} min`

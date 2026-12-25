@@ -126,7 +126,6 @@ test('updates everything at once', async ({ page }) => {
   await expect(page.getByRole('heading', { name: '2 available' })).toBeVisible()
   await page.getByRole('button', { name: 'Update all' }).click()
   await expect.poll(() => asked.toSorted()).toEqual(['@mxtommy/kip', '@signalk/freeboard-sk'])
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('says in one message that several updates were refused', async ({ page }) => {
@@ -149,7 +148,6 @@ test('says in one message that several updates were refused', async ({ page }) =
   await expect(said).not.toContainText(first)
   await said.getByRole('button', { name: 'Close' }).click()
   await expect(said).toHaveCount(0)
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('says what is happening where the button was', async ({ page }) => {
@@ -164,7 +162,6 @@ test('says what is happening where the button was', async ({ page }) => {
   await page.goto('#/addons/%40mxtommy%2Fkip')
   await expect(page.getByRole('button', { name: 'Updating…' })).toBeDisabled()
   await expect(page.getByRole('link', { name: 'Open' })).toBeVisible()
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('the list leads to the updates', async ({ page }) => {
@@ -179,7 +176,6 @@ test('the list leads to the updates', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Updates' })).toBeHidden()
   await page.getByRole('link', { name: '2 updates available' }).click()
   await expect(page.getByRole('heading', { name: 'Updates', level: 1 })).toBeVisible()
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('narrows the list to what is on, off or needs setting up', async ({ page }) => {
@@ -219,7 +215,6 @@ test('narrows the list to what is on, off or needs setting up', async ({ page })
   await expect(page.getByText('No problems')).toBeVisible()
   await page.getByRole('button', { name: 'Show all' }).click()
   await expect(page.getByRole('link', { name: /^KIP/ })).toBeVisible()
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('turns the data log on from the log page', async ({ page }) => {
@@ -246,7 +241,6 @@ test('says when uninstalling is refused', async ({ page }) => {
   await page.getByRole('menuitem', { name: 'Uninstall' }).click()
   await page.getByRole('button', { name: 'Uninstall' }).click()
   await expect(page.getByText('Couldn’t uninstall Added')).toBeVisible()
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('goes back to an older version, after asking', async ({ page }) => {
@@ -276,7 +270,6 @@ test('goes back to an older version, after asking', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Install' }).click()
   await expect(page).toHaveURL(/kip$/)
   expect(asked).toEqual([{ name: '@mxtommy/kip', version: '0.0.1' }])
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('says when the versions can’t be loaded, or the server won’t change them', async ({ page }) => {
@@ -296,7 +289,6 @@ test('says when the versions can’t be loaded, or the server won’t change the
   await page.reload()
   await expect(page.getByText('Updates are turned off')).toBeVisible()
   await expect(page.getByRole('button', { name: /^Install/ })).toHaveCount(0)
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('shows what npm said when an install fails', async ({ page }) => {
@@ -319,7 +311,6 @@ test('shows what npm said when an install fails', async ({ page }) => {
   expect((await download).suggestedFilename()).toBe('-mxtommy-kip-install.log')
   await page.getByRole('button', { name: 'Copy' }).click()
   await expect(page.getByText('Copied')).toBeVisible()
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('says what an add-on needs, and asks before installing it too', async ({ page }) => {
@@ -354,7 +345,6 @@ test('says what an add-on needs, and asks before installing it too', async ({ pa
   await expect(dialog.getByText('It needs signalk-nowhere, which is installed with it.')).toBeVisible()
   await dialog.getByRole('button', { name: 'Install' }).click()
   await expect.poll(() => asked).toEqual(['signalk-needy'])
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('still shows the last problem after an add-on has recovered', async ({ page }) => {
@@ -436,13 +426,11 @@ test('says what kind of add-on it is, and links to its package', async ({ page }
     'https://www.npmjs.com/package/signalk-detailed'
   )
   await expect(page.getByText(/These details were saved/)).toBeHidden()
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('says when the details are ones the server saved earlier', async ({ page }) => {
   await detailed(page, { fromCache: true, storeAvailable: false, fetchedAt: Date.UTC(2026, 0, 2, 12) })
   await expect(page.getByText(/These details were saved on January 2, 2026/)).toBeVisible()
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('fills the screen with a screenshot, and moves between them', async ({ page }) => {
@@ -465,7 +453,6 @@ test('fills the screen with a screenshot, and moves between them', async ({ page
   await expect(first).toBeInViewport({ ratio: 0.99 })
   await page.keyboard.press('Escape')
   await expect(viewer).toBeHidden()
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('shows what changed in each version', async ({ page }) => {
@@ -476,7 +463,6 @@ test('shows what changed in each version', async ({ page }) => {
   // A heading the author gave their notes isn't taken for the page's title.
   await expect(page.getByRole('heading', { name: 'Highlights' })).toBeVisible()
   await expect(page.getByText('Charts the fog')).toBeVisible()
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('leaves out What’s new and Checks when the catalog has neither', async ({ page }) => {
@@ -493,7 +479,6 @@ test('leaves out What’s new and Checks when the catalog has neither', async ({
   await expect(page.getByText('No release notes')).toBeVisible()
   await page.goto('#/addons/signalk-detailed/checks')
   await expect(page.getByText('No checks')).toBeVisible()
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('shows how much an add-on is used when that is all the catalog has', async ({ page }) => {
@@ -502,7 +487,6 @@ test('shows how much an add-on is used when that is all the catalog has', async 
   const numbers = page.locator('section', { has: page.getByRole('heading', { name: 'Statistics' }) })
   await expect(numbers.getByText('12')).toBeVisible()
   await expect(page.getByText('No checks')).toBeHidden()
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('still says how the checks went when the details can’t be loaded', async ({ page }) => {
@@ -521,7 +505,6 @@ test('still says how the checks went when the details can’t be loaded', async 
   await expect(details.getByText('Problems found')).toBeVisible()
   // Nothing to open, so it isn't a link.
   await expect(page.getByRole('link', { name: /Checks/ })).toBeHidden()
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('says so when only the server has looked at an add-on', async ({ page }) => {
@@ -536,7 +519,6 @@ test('says so when only the server has looked at an add-on', async ({ page }) =>
   await expect(page.getByText('README is present but brief')).toBeVisible()
   await expect(page.getByText('Not known')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'The author’s tests' })).toBeHidden()
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('waits for the catalog before saying an add-on can’t be found', async ({ page }) => {
@@ -557,7 +539,6 @@ test('waits for the catalog before saying an add-on can’t be found', async ({ 
   await expect(page.getByText('It didn’t start with its default settings')).toBeVisible()
   // Saved details say so here too, not only on About.
   await expect(page.getByText(/These details were saved on January 2, 2026/)).toBeVisible()
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('shows what automatic tests found', async ({ page }) => {
@@ -579,7 +560,6 @@ test('shows what automatic tests found', async ({ page }) => {
   const numbers = page.locator('section', { has: page.getByRole('heading', { name: 'Statistics' }) })
   await expect(numbers.getByText('3,400')).toBeVisible()
   await expect(numbers.getByText('Open issues')).toBeHidden()
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('says which add-ons are no longer maintained, and searches inside a category', async ({ page }) => {

@@ -33,7 +33,7 @@ const arrange = async (page: Page, app: string, action: string) => {
     .getByRole('menuitem', { name: action })
     .click()
   // A person can't touch the next thing before the menu has gone.
-  await expect(page.getByRole('menu')).toHaveCount(0)
+  await expect(page.locator('[role=menu]')).toHaveCount(0)
 }
 
 /** Done asks an admin who the change is for. */

@@ -253,7 +253,7 @@ function Editor({ item, units, onClose }: ValueSettingsProps & { units: ReturnTy
           }
         />
       )}
-      <LeaveGuard when={isChanged && !save.isPending} />
+      <LeaveGuard when={isChanged} isSaving={save.isPending} />
     </div>
   )
 }

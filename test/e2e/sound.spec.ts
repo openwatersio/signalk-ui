@@ -159,3 +159,23 @@ test('a limit’s row says that it makes no sound', async ({ page }) => {
   await expect(row).toContainText('Alarm')
   await expect(row).not.toContainText('No sound')
 })
+
+test('can be quieted from the sign-in page that covers unsaved changes', async ({ page, context }) => {
+  await listen(page)
+  await raise('alarm')
+  await page.goto('#/settings/priority')
+  await expect(page.getByText('An alarm is sounding')).toBeVisible()
+  await page.getByLabel('Delay (seconds)').fill('30')
+  await context.clearCookies()
+  await page.getByRole('button', { name: 'Save' }).click()
+  const signIn = page.getByRole('dialog', { name: 'Sign in to save your changes' })
+  await signIn.getByRole('button', { name: 'Quiet this device' }).click()
+  const { square } = await tones(page)
+  await page.waitForTimeout(2500)
+  expect((await tones(page)).square).toBe(square)
+  // Still quiet once they are back.
+  await signIn.getByLabel('Password').fill('admin')
+  await signIn.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByLabel('Delay (seconds)')).toHaveValue('30')
+  await expect(page.getByRole('button', { name: 'Sound again' })).toBeVisible()
+})

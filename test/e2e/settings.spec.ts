@@ -234,7 +234,6 @@ test('leads to Signal Kâ€™s version from Notifications and search, and back', as
   await expect(row).toContainText(/Signal K \d/)
   await page.goBack()
   await expect(page.getByLabel('Search settings')).toHaveValue('signal k version')
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('asks before turning off a feature this UI needs', async ({ page }) => {
@@ -334,7 +333,6 @@ test('says that other sites wait for a restart, and other security settings donâ
   await page.getByLabel('Allowed websites').fill('https://example.com')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(restartBar(page)).toContainText('Security')
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('lets only apps set the course, right away', async ({ page }) => {
@@ -485,6 +483,18 @@ test('puts sources in order', async ({ page }) => {
   })
 })
 
+test('asks before leaving an unsaved source priority', async ({ page }) => {
+  await page.goto('#/settings/priority')
+  await page.getByLabel('Delay (seconds)').fill('30')
+  await page.getByRole('button', { name: 'Back' }).click()
+  const dialog = page.getByRole('alertdialog', { name: 'Leave without saving?' })
+  await dialog.getByRole('button', { name: 'Keep editing' }).click()
+  await expect(page.getByLabel('Delay (seconds)')).toHaveValue('30')
+  await page.getByRole('button', { name: 'Back' }).click()
+  await dialog.getByRole('button', { name: 'Leave' }).click()
+  await expect(page).toHaveURL(/#\/settings$/)
+})
+
 test('saves data timeouts', async ({ page }) => {
   await page.goto('#/settings/timeouts')
   await page.getByRole('switch', { name: 'Clear values that stop arriving' }).click()
@@ -584,5 +594,4 @@ test('leaves History out on a Signal K too old to say what keeps it', async ({ p
   await expect(page.getByRole('link', { name: /^History/ })).toBeHidden()
   await page.goto('#/settings/history')
   await expect(page.getByText('Needs a newer Signal K')).toBeVisible()
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })

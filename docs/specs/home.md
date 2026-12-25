@@ -8,7 +8,7 @@ It works like the home screen on a phone or tablet, with apps and widgets on pag
 
 The grid of apps is where Home starts. Widgets are where it's going, so that what plugins know shows on Home itself. The reasons are in the [philosophy](../philosophy.md).
 
-Where Home sits among the other sections is in [structure.md](../structure.md), and how it looks is in [look.md](../look.md).
+Where Home sits among the other sections is in [structure.md](../structure.md), and how it looks is in [look.md](../design/look.md).
 
 ## Milestones
 
@@ -19,8 +19,6 @@ Where Home sits among the other sections is in [structure.md](../structure.md), 
 | **3. Widgets** | Tiles that show and control the boat's data, beside the apps |
 | **4. Pages** | Several pages, each arranged freely on a grid, with apps shown in place beside widgets, and presets to start from |
 | **Later** | An arrangement for each device, and choosing what opens first |
-
-Milestones 1 and 2 come before the first release. The rest comes after it.
 
 ## What the server gives us
 

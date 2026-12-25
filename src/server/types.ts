@@ -12,6 +12,8 @@ export interface LoginStatus {
   oidcEnabled?: boolean
   oidcLoginUrl?: string
   oidcProviderName?: string
+  /** Not from the server. Their session ended with changes on screen that aren't saved, so the pages stay theirs until they sign in again. */
+  hasEnded?: boolean
 }
 
 /** The file the server keeps for a plugin. Unknown keys have to survive a save. */

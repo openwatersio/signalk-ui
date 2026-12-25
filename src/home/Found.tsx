@@ -12,6 +12,7 @@ import { sizeOf, type Context } from '@/widgets/slots'
 import { describe, SizeIcon, Widget } from '@/widgets/Widget'
 import { SIZE_NAMES } from '@/widgets/WidgetSettings'
 import { GRID, SPANS } from './grid'
+import { isFocusTaken } from './menuFocus'
 import type { LayoutPage, Size, WidgetItem } from './model'
 import { foundAt, hideFound, resizeFound, sectionsOf, shiftFound, type Preset } from './presets'
 
@@ -118,6 +119,7 @@ function FoundTile({ item, context, isEditing, onResize, onHide, onEarlier, onLa
   // A menu left open when editing ends would open by itself the next time.
   if (!isEditing && isOpen) setIsOpen(false)
   const link = useRef<HTMLAnchorElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
   const type = typeOf(item.widget)
   const size = sizeOf(item, type)
   const said = describe(item, context)
@@ -157,7 +159,13 @@ function FoundTile({ item, context, isEditing, onResize, onHide, onEarlier, onLa
         </button>
       )}
       <DropdownMenu open={isEditing && isOpen} onOpenChange={setIsOpen}>
-        <DropdownMenuContent align="center" anchor={link} finalFocus={link} aria-label={`Arrange ${said.name}`}>
+        <DropdownMenuContent
+          align="center"
+          anchor={link}
+          ref={menu}
+          finalFocus={() => !isFocusTaken(menu.current) && link.current}
+          aria-label={`Arrange ${said.name}`}
+        >
           {type &&
             type.sizes.length > 1 &&
             type.sizes.map((each) => (

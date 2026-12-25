@@ -19,7 +19,9 @@ Search looks through every setting, including ones several pages down, and a res
 
 ## Saving
 
-A switch or a choice saves at once. A form has a Save button once something in it has changed, and asks before someone leaves without saving. Source priority has the button and doesn't ask. Saving with a mistake goes to the first setting that needs fixing, and opens the list item it's in if that was closed.
+A switch or a choice saves at once. A form has a Save button once something in it has changed, and asks before someone leaves without saving. Saving with a mistake goes to the first setting that needs fixing, and opens the list item it's in if that was closed.
+
+If someone's sign-in ends while they are changing a form, the sign-in page covers it, and what they entered is still there once they sign in again.
 
 The Save button leaves once everything is saved. If something couldn't be saved, a short message says why. It shows over the page for a few seconds and can be closed. Several messages share one toast, which shows the most urgent first and says how many more there are.
 
@@ -42,4 +44,4 @@ Restart is also in the account menu for admins, for any other time. If Signal K 
 
 ## What still needs the stock admin UI
 
-Bluetooth, NMEA 2000 instance conflicts, setting up single sign-on, and the developer tools. The [roadmap](../plans/roadmap.md#parity) keeps the full list.
+Bluetooth, NMEA 2000 instance conflicts, setting up single sign-on, and the developer tools. The [roadmap](../ROADMAP.md#parity) keeps the full list.

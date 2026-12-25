@@ -1,10 +1,22 @@
 # Signal K UI
 
-Signal K UI is a replacement for the admin UI that comes with [Signal K](https://signalk.org) server. You can set up and look after the server from a phone, a tablet or a computer. It also has dashboards, widgets and notifications for the crew to use day to day.
+Signal K connects a boat's instruments to each other. Signal K UI connects them to the people aboard. It is:
 
-It [installs](#install) as a plugin and needs no changes to the server. The stock admin UI stays where it is, and a few jobs, such as setting up Bluetooth sensors, still need it. The [roadmap](docs/plans/roadmap.md#parity) lists them.
+- **An interface for the whole boat,** on a phone, a tablet or a computer, in a browser or a native app. The crew gets dashboards, widgets and notifications, and whoever looks after the server can set it up here instead of in the admin UI that comes with [Signal K](https://signalk.org).
+- **A design system** that the web and native apps share: [colors and shapes](design), and [guidelines](docs/design/README.md) for how a screen should work on a boat.
+- **An opinion** about how Signal K should reach people, and what plugins should and shouldn't have to build. That is the [philosophy](#philosophy).
 
-## Phone, tablet and desktop
+**[Docs](docs/README.md) | [Philosophy](docs/philosophy.md) | [Roadmap](docs/ROADMAP.md) | [Design](docs/design/README.md) | [Contributing](CONTRIBUTING.md)**
+
+## Install
+
+- **Web**: Search "Signal K UI" in the app store.
+- **iOS**: [Join the test on TestFlight](https://testflight.apple.com/join/9FPty6gn) (iOS 26.1 or later)
+- **Android**: [Join the group](https://groups.google.com/g/signalk-android) to hear when the test opens on Google Play (Android 8 or later)
+
+## Features
+
+### Phone, tablet and desktop
 
 Every page is laid out for a phone first, with controls sized for a finger. A larger screen shows more at once.
 
@@ -12,9 +24,9 @@ Every page is laid out for a phone first, with controls sized for a finger. A la
 | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | <img src="docs/screenshots/width-phone.png" alt="Adding an add-on, on a phone" width="150"> | <img src="docs/screenshots/width-tablet.png" alt="The same page on a tablet" width="265"> | <img src="docs/screenshots/width-desktop.png" alt="The same page on a desktop" width="420"> |
 
-There are native apps for [iOS](ios) and [Android](android) too, built from the same design. They are early and do less than the web UI, and neither is in an app store yet. What each can do is listed for [iOS](ios/parity.md) and [Android](android/parity.md).
+There are native apps for [iOS](ios) and [Android](android) too, built from the same design.
 
-## Light, dark and night
+### Light, dark and night
 
 The colors [follow the boat](docs/features/colors.md): light by day, dark at night, and red at night underway to protect night vision. You can also pick one and keep it.
 
@@ -22,13 +34,15 @@ The colors [follow the boat](docs/features/colors.md): light by day, dark at nig
 | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | <img src="docs/screenshots/colors-light.png" alt="Home in light colors" width="275"> | <img src="docs/screenshots/colors-dark.png" alt="Home in dark colors" width="275"> | <img src="docs/screenshots/colors-night.png" alt="Home in red night colors" width="275"> |
 
-## In place of the admin UI
+### Admin
 
 - **[Data](docs/features/data.md):** the stock Data Browser is a table of Signal K paths. Here you browse data the way you browse settings on a phone, with names in plain words and values in the units you chose.
 - **[Add-ons](docs/features/add-ons.md):** you install an add-on, set it up, turn it on and read its log on one page. In the stock admin UI those jobs are spread over several.
 - **[Settings](docs/features/settings.md):** settings are grouped by what you want to change, not by how the server is built. Search takes you to the exact one.
 
-## Beyond the admin UI
+| Data                                                                                                                                           | An add-on                                                                                    |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| <img src="docs/screenshots/data.png" alt="The boat's wind values in Data, with one value's settings and alarm limits beside them" width="410"> | <img src="docs/screenshots/addon.png" alt="An add-on's page, with its settings" width="410"> |
 
 ### Dashboards and widgets
 
@@ -42,43 +56,27 @@ The widgets are the ones that come with the UI. Plugins can't add their own yet.
 
 [Notifications](docs/features/notifications.md) has every alarm and warning on the boat in one list, most urgent first. When one person acknowledges an alarm, every device shows it. An alarm nobody answers sounds more and more urgent. The web UI shows and sounds them only while it's open.
 
-## How it's designed
+## Philosophy
 
-Signal K connects a boat's instruments to each other. This UI connects them to the people aboard. A few ideas guide it:
+Signal K has strong opinions about how instruments connect to each other, and almost none about how they connect to people. Its interface is called "admin", and the first page shows deltas per second, not the depth or the state of the batteries.
 
-- Lists, switches and menus work as they do on a phone or tablet, so there is little to learn.
-- Things have the names people say aloud, and a button says what it will do.
-- You change something where you see it, and it has the same name everywhere.
-- Plugins supply data, notifications and settings, and the UI takes care of units, layout and night colors. Plugin authors have less to build, and the crew has one interface to learn.
-- Units, alarm limits and acknowledgments are kept in Signal K, so other apps can use them too.
+Without a home for people, every big app tries to become one, and each builds its own widgets, alerts, settings and night mode. The web apps on Signal K's demo server have [15 page backgrounds, 17 font stacks and seven ways](docs/research/02-signalk-ui-ecosystem.md) of treating someone who isn't signed in.
 
-The [philosophy](docs/philosophy.md) and the [design guidelines](docs/design/README.md) have the rest.
+We think it should work like this:
 
-## Install
+- **A boat has one place to start.** It's the first screen you open aboard, and it shows how the boat is doing. Administration is there when you need it.
+- **Most plugins don't need a UI.** A tide plugin supplies stations and predictions. The chart draws the stations, and a widget shows the next high tide. Its author has less to build, and the crew has one interface to learn.
+- **Signal K holds the facts.** Units, alarm limits and acknowledgments are kept in the server, so every app agrees.
+- **Any interface can be replaced, this one included.** What has to be shared is how plugins contribute to one, and Signal K should define that.
 
-In the stock admin UI, open the app store, find Signal K UI, install it and restart the server. Or run this in your Signal K configuration folder (usually `~/.signalk`) and restart:
+The [philosophy](docs/philosophy.md) has the rest.
 
-```sh
-npm install signalk-ui
-```
+## What it would help to have in the server
 
-It opens at `/ui/`, and becomes the page the server's address opens. See [where it lives](#where-it-lives) to change that. To remove it, uninstall it from the app store, or run `npm uninstall signalk-ui` in the same folder, and restart.
+Nothing here is needed to run this UI. Building a second interface on the server's APIs showed where a client has to guess or work around something, and we wrote those places down:
 
-To try what's on `main` before it's released, install `https://pkg.pr.new/signalk-ui@main` instead.
-
-## Where it lives
-
-The UI is at `/ui/` on the server. `/signalk-ui/`, where the server puts every webapp, redirects there.
-
-It also becomes the page the server's own address opens, unless the server's settings already name a landing page. To keep the stock admin UI there, turn off "Use as default server landing page" in this plugin's settings.
-
-The server can save that landing page to its `settings.json`. If its address leads nowhere after this plugin is uninstalled, remove `"landingPage": "/ui/"` from that file.
-
-To open it like an app, add it to your device's home screen. Browsers that install web apps also give it a window of its own, which Chrome does only over HTTPS.
-
-## Plugins with their own settings screen
-
-They get React 19. A screen that only works with an older React shows a link to the stock admin UI instead. Screens are drawn for a white page, and the dark and night themes recolor them.
+- [Server issues](docs/server-issues.md) lists behavior that looks like a bug or a gap, with the evidence for each and what would need to change. We mean to report each one upstream or send a fix.
+- [Server changes to propose](docs/ROADMAP.md#server-changes-to-propose) lists features, such as loading a new add-on without a restart.
 
 ## Contributing
 

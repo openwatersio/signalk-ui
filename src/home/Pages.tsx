@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { DndContext, MouseSensor, TouchSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core'
 import { SortableContext, horizontalListSortingStrategy, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
@@ -371,7 +371,8 @@ export function useSwipe(
   isAlone: boolean
 ) {
   const latest = useRef({ turn, isOff, isAlone })
-  useEffect(() => {
+  // Set before a new page is painted, so a swipe on it doesn't count from the page before.
+  useLayoutEffect(() => {
     latest.current = { turn, isOff, isAlone }
   })
   useEffect(() => {
