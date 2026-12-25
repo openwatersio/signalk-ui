@@ -27,6 +27,30 @@ describe('layOut', () => {
     expect(slotsIn(layOut(FIELDS, '2x1', without('voltage')))).toEqual(['charge', 'current', 'power'])
   })
 
+  it('gives a reading in an alarm zone the place of one that is fine, and keeps their order', () => {
+    const states: Record<string, number> = { power: 1, temperature: 3, health: 2 }
+    const severity = (id: string) => states[id] ?? 0
+    expect(slotsIn(layOut(FIELDS, '1x1', all, severity))).toEqual(['charge', 'temperature'])
+    expect(slotsIn(layOut(FIELDS, '2x1', all, severity))).toEqual(['charge', 'temperature', 'health'])
+    expect(slotsIn(layOut(FIELDS, '2x2', all, severity))).toEqual([
+      'charge',
+      'voltage',
+      'power',
+      'temperature',
+      'health'
+    ])
+  })
+
+  it('has no bar or dial in the smallest tile beside another field, with a word or without', () => {
+    for (const show of ['level', 'gauge'] as const) {
+      const fields: Field[] = [
+        { id: 'a', show, path: 'a', label: 'Word' },
+        { id: 'b', show: 'number', path: 'b' }
+      ]
+      expect(JSON.stringify(layOut(fields, '1x1', all))).not.toMatch(/"is":"(bar|gauge)"/)
+    }
+  })
+
   it('leads with the first field when none is the main one, or the boat doesn’t report it', () => {
     expect(slotsIn(layOut(FIELDS, '2x1', without('charge')))).toEqual(['voltage', 'current', 'power'])
     const unmarked = FIELDS.map((field) => ({ ...field, main: undefined }))
@@ -46,8 +70,38 @@ describe('layOut', () => {
     expect(JSON.stringify(tall)).not.toContain('"direction":"row"')
   })
 
-  it('gives one number the whole tile', () => {
-    expect(layOut(FIELDS, '2x2', only('voltage'))).toEqual({ is: 'value', value: 'voltage' })
+  it('gives one number the whole tile, with its unit under it', () => {
+    expect(layOut(FIELDS, '2x2', only('voltage'))?.children).toEqual([{ is: 'value', value: 'voltage', grow: 1 }])
+  })
+
+  it('draws a dial for the main field, and a number in its place in the smallest tile', () => {
+    const { fields } = typeOf('engine')!
+    expect(JSON.stringify(layOut(fields!, '2x2', all))).toContain('"is":"gauge","value":"revolutions"')
+    expect(JSON.stringify(layOut(fields!, '1x1', all))).not.toContain('"is":"gauge"')
+    expect(slotsIn(layOut(fields!, '2x1', all))).toEqual(['revolutions', 'coolant', 'oil'])
+  })
+
+  it('keeps a reading’s word with it wherever it goes', () => {
+    for (const type of ['engine', 'solar-charger'])
+      for (const size of ['1x1', '1x2', '2x1', '2x2'] as const)
+        for (const absent of [
+          all,
+          without('revolutions', 'power'),
+          without('revolutions', 'oil', 'power', 'current')
+        ]) {
+          const { fields } = typeOf(type)!
+          const drawn = layOut(fields!, size, absent)
+          const text = JSON.stringify(drawn)
+          for (const { id, label } of fields!)
+            if (label) expect(text.includes(`"${label}"`), `${id} at ${size}`).toBe(slotsIn(drawn).includes(id))
+        }
+  })
+
+  it('gives readings with words a line each until there are four', () => {
+    const { fields } = typeOf('engine')!
+    const linesOf = (absent: Set<string>) => ((layOut(fields!, '2x2', absent)?.children ?? []) as Part[]).length - 1
+    expect(linesOf(without('alternator'))).toBe(3)
+    expect(linesOf(all)).toBe(2)
   })
 
   it('has nothing to draw when the boat reports none of them', () => {
@@ -66,7 +120,22 @@ describe('slotsOf', () => {
     expect(Object.keys(slotsOf(FIELDS)).slice(0, 3)).toEqual(['charge', 'voltage', 'current'])
   })
 
-  it('keeps the names that saved battery widgets use', () => {
-    expect(Object.keys(typeOf('battery')!.slots)).toEqual(['charge', 'voltage', 'current', 'power', 'temperature'])
+  it('keeps the names and paths that saved widgets use', () => {
+    const pathsOf = (id: string) =>
+      Object.fromEntries(Object.entries(typeOf(id)!.slots).map(([slot, { under }]) => [slot, under]))
+    expect(Object.keys(pathsOf('battery'))).toEqual(['charge', 'voltage', 'current', 'power', 'temperature'])
+    expect(pathsOf('engine')).toEqual({
+      revolutions: 'revolutions',
+      coolant: 'coolantTemperature',
+      temperature: 'temperature',
+      oil: 'oilPressure',
+      alternator: 'alternatorVoltage'
+    })
+    expect(pathsOf('solar-charger')).toEqual({
+      power: 'panelPower',
+      panel: 'panelVoltage',
+      voltage: 'voltage',
+      current: 'current'
+    })
   })
 })

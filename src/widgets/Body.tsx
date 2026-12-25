@@ -149,7 +149,9 @@ function value(part: Part, drawing: Drawing) {
       <span style={box} className={cn(MEASURED, 'flex flex-col justify-center gap-[5cqh]', ITEMS[align])}>
         <Figure slot={shown} style={fit(shown, 106, 64)} />
         {/* Kept even when empty, so the number sits at the same height in every tile. */}
-        <span className="h-4 flex-none text-xs leading-4 text-muted-foreground">{shown.unit}</span>
+        <span className="h-4 flex-none text-xs leading-4 text-muted-foreground">
+          {[part.label === undefined ? '' : textOf(part.label, drawing), shown.unit].filter(Boolean).join(' ')}
+        </span>
       </span>
     )
   return (

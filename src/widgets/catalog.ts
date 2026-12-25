@@ -7,11 +7,6 @@ const options = { type: 'object', properties: { decimals } } as const
 
 const column = (...children: Part[]): Part => ({ is: 'stack', children })
 const row = (...children: Part[]): Part => ({ is: 'stack', direction: 'row', children })
-/** One of a device's lesser readings, with a word for what it is where its unit doesn't say. */
-const reading = (slot: string, text?: string): Part =>
-  text
-    ? row({ is: 'label', text }, { is: 'value', value: slot, unit: 'inline', align: 'end' })
-    : { is: 'value', value: slot, unit: 'inline', align: 'end' }
 
 const percent = { units: 'ratio', displayUnits: { formula: 'value * 100', symbol: '%', displayFormat: '0' } }
 const celsius = { units: 'K', displayUnits: { formula: 'value - 273.15', symbol: '°C', displayFormat: '0' } }
@@ -27,6 +22,21 @@ const BATTERY: Field[] = [
   { id: 'current', show: 'number', path: 'current' },
   { id: 'power', show: 'number', path: 'power' },
   { id: 'temperature', show: 'number', path: 'temperature' }
+]
+
+const ENGINE: Field[] = [
+  { id: 'revolutions', show: 'gauge', path: 'revolutions', main: true },
+  { id: 'coolant', show: 'number', path: 'coolantTemperature', label: 'Coolant' },
+  { id: 'oil', show: 'number', path: 'oilPressure', label: 'Oil' },
+  { id: 'temperature', show: 'number', path: 'temperature', label: 'Temp' },
+  { id: 'alternator', show: 'number', path: 'alternatorVoltage', label: 'Alt' }
+]
+
+const SOLAR: Field[] = [
+  { id: 'power', show: 'number', path: 'panelPower', main: true },
+  { id: 'current', show: 'number', path: 'current' },
+  { id: 'voltage', show: 'number', path: 'voltage', label: 'Battery' },
+  { id: 'panel', show: 'number', path: 'panelVoltage', label: 'Panel' }
 ]
 
 /** What a charger and an alternator both report, drawn the same way. */
@@ -191,27 +201,8 @@ export const TYPES: WidgetType[] = [
     sizes: ['2x2', '2x1'],
     defaultSize: '2x2',
     device: { title: 'Engine', each: 'propulsion.*', noun: 'engine', sample: 'Port engine' },
-    slots: {
-      revolutions: { title: 'Revolutions', kind: 'number', scaled: true, under: 'revolutions' },
-      coolant: { title: 'Coolant temperature', kind: 'number', under: 'coolantTemperature' },
-      temperature: { title: 'Temperature', kind: 'number', under: 'temperature' },
-      oil: { title: 'Oil pressure', kind: 'number', under: 'oilPressure' },
-      alternator: { title: 'Alternator voltage', kind: 'number', under: 'alternatorVoltage' }
-    },
-    body: [
-      {
-        sizes: ['2x1'],
-        ...row(
-          { is: 'gauge', value: 'revolutions' },
-          column(reading('coolant', 'Coolant'), reading('temperature', 'Temp'), reading('oil', 'Oil'))
-        )
-      },
-      column(
-        { is: 'gauge', value: 'revolutions', grow: 5 },
-        { ...row(reading('coolant', 'Coolant'), reading('temperature', 'Temp')), grow: 1 },
-        { ...row(reading('oil', 'Oil'), reading('alternator', 'Alt')), grow: 1 }
-      )
-    ],
+    fields: ENGINE,
+    slots: slotsOf(ENGINE),
     preview: {
       revolutions: sample('Revolutions', 30, 'Hz', {
         displayUnits: { formula: 'value * 60', symbol: 'rpm', displayFormat: '0' },
@@ -230,25 +221,11 @@ export const TYPES: WidgetType[] = [
     name: 'Solar charger',
     description: 'What the panels are making, and what reaches the battery.',
     category: 'Devices',
-    sizes: ['2x1', '1x1'],
+    sizes: ['2x1', '1x1', '2x2'],
     defaultSize: '2x1',
     device: { title: 'Solar charger', each: 'electrical.solar.*', noun: 'solar', sample: 'Solar' },
-    slots: {
-      power: { title: 'Panel power', kind: 'number', under: 'panelPower' },
-      panel: { title: 'Panel voltage', kind: 'number', under: 'panelVoltage' },
-      voltage: { title: 'Voltage', kind: 'number', under: 'voltage' },
-      current: { title: 'Current', kind: 'number', under: 'current' }
-    },
-    body: [
-      {
-        sizes: ['1x1'],
-        ...column({ is: 'value', value: 'power', grow: 3 }, { is: 'value', value: 'current', unit: 'inline', grow: 2 })
-      },
-      row(
-        { is: 'value', value: 'power', grow: 3 },
-        { ...column(reading('panel', 'Panel'), reading('voltage', 'Battery'), reading('current')), grow: 3 }
-      )
-    ],
+    fields: SOLAR,
+    slots: slotsOf(SOLAR),
     preview: {
       power: sample('Panel power', 186, 'W'),
       panel: sample('Panel voltage', 38.4, 'V'),

@@ -86,6 +86,7 @@ A widget and a page are saved as plain data. A preset is code of this UI's own a
 | `show` | How it is shown. See below |
 | `path` | Where its value comes from. Under the device, when the widget has one. A field inside an object value is named with a JSON Pointer after a `#`: `navigation.attitude#/roll` |
 | `title` | Its name, where the path's own won't do |
+| `label` | A word shown beside the value, such as "Oil", where the unit alone doesn't say what it is. On a main field drawn as a bar or a dial, only a screen reader says it |
 | `main` | The one thing to see at a glance. One field at most, and the first when none says so |
 | `kind` | What it measures, which narrows the paths offered when the person picks one: `speed`, `ratio`, `voltage`, `number`, `text`, `boolean` and so on |
 | `suggest` | Paths offered first, with `*` for one part of a path. For a field that leaves the path to the person |
@@ -97,7 +98,7 @@ A widget and a page are saved as plain data. A preset is code of this UI's own a
 | --- | --- | --- |
 | `number` | The value as text, with its unit | Any value. `of` names a second path, for "124 of 200 L" |
 | `level` | A bar that fills, with alarm zones marked | A range. Without one it is only the number, since an empty bar would read as an empty tank |
-| `gauge` | A dial with alarm zones. An angle has its own kind of dial. See [Angles](#angles) | A range, or an angle |
+| `gauge` | A dial with alarm zones, or a number where a dial is too small to read beside another field. An angle has its own kind of dial. See [Angles](#angles) | A range, or an angle |
 | `graph` | A line over time, past or to come. See [Graphs](#graphs) | A path with history, or a series |
 | `state` | The value's alarm state, as a colored mark and its message | A path with zones |
 | `text` | Words from the boat, such as a mode | Text |
@@ -136,7 +137,7 @@ A graph of something else, such as a tide to come, gets its values from [content
 
 ## Layout belongs to the host
 
-A widget has no rows, columns, alignment, colors or text sizes. The host has a few layouts, picks the one that suits the room the tile has, and fits as many fields as stay readable, in the order the widget lists them. The main field gets the most room.
+A widget has no rows, columns, alignment, colors or text sizes. The host has a few layouts, picks the one that suits the room the tile has, and fits as many fields as stay readable, in the order the widget lists them. The main field gets the most room. Where they don't all fit, a field in an alarm zone takes the place of one that isn't, the most serious first.
 
 A tile can be any rectangle of cells. These are the sizes offered first, and the ones a layout is designed at. Any other gets the nearest of these that fits in it, stretched to fill.
 
@@ -420,7 +421,7 @@ A node is `{ "is": "<primitive>", … }`, and a layout can be a list of alternat
 | Primitive | Shows | Main fields |
 | --- | --- | --- |
 | `stack` | Children in a column or row | `direction`, `align`, `children` |
-| `value` | A slot's value as large text, with its unit | `value`, `decimals`, `unit` of `inline`, `below` or `none` |
+| `value` | A slot's value as large text, with its unit | `value`, `decimals`, `unit` of `inline`, `below` or `none`, and `label`, a word before a unit that is `below` |
 | `label` | Small text | `text` |
 | `icon` | One of the host's icons | `name`, `color` |
 | `bar` | A level, with zones marked | `value`, `direction` |
@@ -453,7 +454,7 @@ A field of a node can hold one of these in place of a value. There is no express
 
 ## Build order
 
-What exists: widgets saved in Home's layout, a settings form with a path picker, the sizes `1x1` to `2x2`, and nine built-in types: `number`, `bar`, `gauge`, `battery`, `tank`, `engine`, `solar-charger`, `charger` and `alternator`. The battery is a list of `number` and `level` fields, laid out by [fields.ts](../../src/widgets/fields.ts). Each of the others has `slots` and a `body` written as a [tree](#a-tree-of-primitives). A tap opens the first value in Data. The code is in [src/widgets](../../src/widgets).
+What exists: widgets saved in Home's layout, a settings form with a path picker, the sizes `1x1` to `2x2`, and nine built-in types: `number`, `bar`, `gauge`, `battery`, `tank`, `engine`, `solar-charger`, `charger` and `alternator`. The battery, engine and solar charger are lists of `number`, `level` and `gauge` fields, laid out by [fields.ts](../../src/widgets/fields.ts). Each of the others has `slots` and a `body` written as a [tree](#a-tree-of-primitives). A tap opens the first value in Data. The code is in [src/widgets](../../src/widgets).
 
 Each step is small, works on its own, and shapes the one after it.
 
@@ -478,7 +479,7 @@ What comes after is chosen from these by what people ask for, in no order yet: t
 | Decision | Proposal |
 | --- | --- |
 | Whether a plugin may answer with a drawing, or only with a series | Both, as in [Ways to draw a curve](#ways-to-draw-a-curve) |
-| Whether fields alone look good enough for the built-in widgets | Yes for the battery, at the sizes it has. The engine and solar charger are the next hardest, since some of their readings need a word beside them |
+| Whether fields alone look good enough for the built-in widgets | Yes for the battery, engine and solar charger, at the sizes they have. A tank that stands up beside its volume and capacity is the next hardest |
 | Where a plugin declares its widgets | A file named in `package.json`, found through the server's list of webapps. A plugin with no webapp would need the server to list it too, or a resource type of its own as Plotter Extensions has |
 | A shared format with Skip and KIP | Propose the definition here as a neutral one on [skip#744](https://github.com/halos-org/skip/issues/744) before its first implementation |
 | Sharing a widget made by hand with everyone aboard | By file at first. An admin saving it to the boat, for everyone's list, can come later |
