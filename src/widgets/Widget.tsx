@@ -3,6 +3,7 @@ import { cn } from 'cn'
 import type { Size, WidgetItem } from '@/home/model'
 import { hasUnknownPart, isOff, PartView } from './Body'
 import { typeOf } from './catalog'
+import { layOut } from './fields'
 import { optionsOf, readWidget, saidOf, sizeOf, type Context } from './slots'
 import { partFor } from './tree'
 
@@ -34,7 +35,7 @@ export function Widget({ item, context }: { item: WidgetItem; context: Context }
   const size = sizeOf(item, type)
   const reading = readWidget(item, type, context)
   const options = optionsOf(item)
-  const part = type && partFor(type.body, size)
+  const part = type?.fields ? layOut(type.fields, size, reading.absent) : partFor(type?.body, size)
   const hasNothing = !!type && Object.keys(type.slots).every((slot) => reading.absent.has(slot))
   return (
     <div
@@ -48,7 +49,7 @@ export function Widget({ item, context }: { item: WidgetItem; context: Context }
         reading.isStale && 'opacity-55'
       )}
     >
-      {!type || !part ? (
+      {!type || (!part && !hasNothing) ? (
         <Note title={options.label ?? 'Widget'}>
           {/* Naming the kind tells someone which add-on is missing. */}“{String(item.widget)}” isn’t available here.
         </Note>

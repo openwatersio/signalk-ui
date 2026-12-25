@@ -14,6 +14,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -43,6 +45,7 @@ import io.openwaters.signalk.alerts.Alerts
 import io.openwaters.signalk.core.Look
 import io.openwaters.signalk.core.Side
 import io.openwaters.signalk.core.ValuePart
+import io.openwaters.signalk.pages.AccountPage
 import io.openwaters.signalk.pages.AddServerPage
 import io.openwaters.signalk.pages.AlertsPage
 import io.openwaters.signalk.pages.JoinPage
@@ -100,6 +103,17 @@ class PagesTest {
     private fun showApp(textSize: Float = 1f) = show(textSize) {
         var appearance by remember { mutableStateOf(Appearance.NIGHT) }
         MainScreen(remember { boats(2) }, alerts, rememberNavigator(), appearance) { appearance = it }
+    }
+
+    @Test fun thePrivacyPolicyOpensInTheBrowser() {
+        val opened = mutableListOf<String>()
+        val browser = object : UriHandler { override fun openUri(uri: String) { opened += uri } }
+        val servers = boats(1)
+        val session = servers.all.value.first()
+        show { CompositionLocalProvider(LocalUriHandler provides browser) { AccountPage(servers, session, alerts, {}, {}, Appearance.NIGHT) {} } }
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Privacy policy"))
+        text("Privacy policy").performClick()
+        assertEquals(listOf("https://github.com/openwatersio/signalk-ui/blob/main/PRIVACY.md"), opened)
     }
 
     private fun text(words: String) = compose.onNodeWithText(words, useUnmergedTree = true)
