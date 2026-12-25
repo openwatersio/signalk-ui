@@ -65,6 +65,8 @@ class AlertService : Service() {
     /** What to post for each that may have to sound again. */
     private val loud = mutableMapOf<String, Notification>()
     private var soundingAgain: Job? = null
+    private val posted = Posted<Notification>()
+    private var checking: Job? = null
     private var listening = "Connecting…"
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -208,14 +210,36 @@ class AlertService : Service() {
             }
             .apply { if (insists) setFullScreenIntent(AlarmActivity.over(this@AlertService, tag, now.priority, wentUp, session, title, text, icon), true) }
         val notification = insistently(builder.build(), insists)
-        manager.notify(tag, ID, notification)
+        post(tag, notification)
         if (insists || !maySound || tag in loud) loud[tag] = insistently(builder.setSilent(false).setOnlyAlertOnce(false).build(), insists)
         if (session == null) sounding.interrupted()
         // Android can have muted this one too, for coming too soon after another.
         if (maySound && (isNews || session == null)) giveSoundBack(isAfterSound = true)
     }
 
+    private fun post(tag: String, notification: Notification) {
+        posted.add(tag, notification, System.currentTimeMillis())
+        manager.notify(tag, ID, notification)
+        if (checking?.isActive != true) checking = scope.launch {
+            while (!posted.isEmpty) {
+                delay(CHECK_AFTER)
+                postDropped()
+            }
+        }
+    }
+
+    /** The most urgent go first, since Android takes only a few at once. */
+    private fun postDropped() {
+        val dropped = posted.dropped(manager.activeNotifications.filter { it.tag != null }.associate { it.tag to it.postTime }, System.currentTimeMillis())
+        if (dropped.isEmpty()) return
+        for ((tag, notification) in dropped.entries.sortedByDescending { shown[it.key]?.priority }) manager.notify(tag, ID, notification)
+        // Any of them can have ended the sound of one that should go on.
+        sounding.interrupted()
+        giveSoundBack(isAfterSound = true)
+    }
+
     private fun takeDown(tag: String) {
+        posted.ended(tag)
         manager.cancel(tag, ID)
         said.remove(tag)
         loud.remove(tag)
@@ -234,7 +258,7 @@ class AlertService : Service() {
         soundingAgain = scope.launch {
             delay(SOUND_GAP)
             val tag = sounding.giveBack() ?: return@launch
-            manager.notify(tag, ID, loud[tag] ?: return@launch)
+            post(tag, loud[tag] ?: return@launch)
         }
     }
 
@@ -276,6 +300,8 @@ class AlertService : Service() {
         private val SILENCE_LIMIT = 1.minutes
         /** Android mutes a sound that comes within a second of the app's last one. */
         private val SOUND_GAP = 1200.milliseconds
+        /** By then Android has put up what it took, and counts fewer posts a second. */
+        private val CHECK_AFTER = 2.seconds
 
         fun intent(context: Context) = Intent(context, AlertService::class.java)
         /** Stops one alert on this phone, by its tag, and the priority it had and when it went up as someone saw it. */
