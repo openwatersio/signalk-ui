@@ -64,9 +64,9 @@ public struct BoatNotification: Sendable, Equatable, Identifiable {
         isSilenced = status?["silenced"]?.bool ?? false
         isAcknowledged = status?["acknowledged"]?.bool ?? false
         acknowledgedAt = status?["acknowledgedAt"]?.string
-        // The server leaves both of its own flags on after an answer, and refuses to silence an emergency.
+        // The server leaves both of its own flags on after an answer, and refuses to silence an emergency. An alert only chimes once.
         let isOpen = serverID != nil && !isAcknowledged
-        canSilence = isOpen && status?["canSilence"]?.bool == true && hasSound && !isSilenced && level != .emergency
+        canSilence = isOpen && status?["canSilence"]?.bool == true && hasSound && !isSilenced && (level == .warn || level == .alarm)
         canAcknowledge = isOpen && status?["canAcknowledge"]?.bool == true
     }
 

@@ -12,6 +12,14 @@ public enum Loading<Value: Sendable>: Sendable {
     public var value: Value? { if case .loaded(let value) = self { value } else { nil } }
 }
 
+/// What someone can say to a notification, for everyone on the boat.
+public enum Answer: String, Sendable, CaseIterable {
+    /// Someone has seen it.
+    case acknowledge
+    /// Its sound stops on every device, and it goes on asking for someone.
+    case silence
+}
+
 /// Everything about one server: the connection, who is signed in, and what the boat says. Screens read it and never
 /// handle a message.
 @MainActor @Observable
@@ -464,15 +472,16 @@ public final class Session: Identifiable {
 
     // MARK: - Answering
 
-    /// The server refuses an answer from anyone who may only look.
-    public func canAcknowledge(_ notification: BoatNotification) -> Bool { 
-        access?.canWrite == true && notification.canAcknowledge && notification.serverID != nil
+    /// What someone here can say to it. The server refuses an answer from anyone who may only look.
+    public func answers(to notification: BoatNotification) -> [Answer] {
+        guard access?.canWrite == true, notification.serverID != nil else { return [] }
+        return [notification.canAcknowledge ? .acknowledge : nil, notification.canSilence ? .silence : nil].compactMap(\.self)
     }
 
-    /// Says for everyone that someone has seen it. The change comes back from the boat, as it does to every other device.
-    public func acknowledge(_ notification: BoatNotification) async throws {
+    /// Answers it for everyone. The change comes back from the boat, as it does to every other device.
+    public func answer(_ notification: BoatNotification, with answer: Answer) async throws {
         guard let id = notification.serverID else { return }
-        _ = try await reachable().data("/signalk/v2/api/notifications/\(id.asPathPart)/acknowledge", method: "POST")
+        _ = try await reachable().data("/signalk/v2/api/notifications/\(id.asPathPart)/\(answer.rawValue)", method: "POST")
     }
 
     /// Whether this device hears of requests for access at all.
@@ -506,14 +515,28 @@ public final class Session: Identifiable {
     }
 
     public func answer(_ request: AccessRequest, approves: Bool, permission: Permission, expiration: Expiration) async throws {
-        // The server gives the answer to the first with the name, which can be a stranger's.
-        let isShared = requests.value?.count { $0.identifier == request.identifier } ?? 0 > 1
-        if approves, isShared {
-            throw ServerError(status: nil, message: "Another request uses the same name. Deny both, and they can ask again.")
+        let link = try reachable()
+        var isShared = requests.value?.count { $0.identifier == request.identifier } ?? 0 > 1
+        if approves {
+            // The server gives the answer to the first with the name, which can be a stranger's, so a yes goes by its newest list.
+            requestReads += 1
+            let read = requestReads
+            let list = try await link.json(Self.requestsPath)
+            guard let all = AccessRequest.all(list) else {
+                throw ServerError(status: nil, message: "The server answered with something else.")
+            }
+            // Someone who signed out in the meantime gives no answer.
+            guard self.link === link else { throw CancellationError() }
+            if read == requestReads { requests = .loaded(all) }
+            isShared = AccessRequest.count(named: request.identifier, in: list) > 1
+            if isShared { throw ServerError(status: nil, message: "Another request uses the same name. Deny both, and they can ask again.") }
+            guard all.contains(where: { $0.id == request.id }) else {
+                throw ServerError(status: nil, message: "It has ended, or was answered somewhere else.")
+            }
         }
         let body = JSON.object(["permissions": .string(permission.rawValue), "expiration": .string(expiration.rawValue)])
         let path = "\(Self.requestsPath)/\(request.identifier.asPathPart)/\(approves ? "approved" : "denied")"
-        _ = try await reachable().json(path, method: "PUT", body: body)
+        _ = try await link.json(path, method: "PUT", body: body)
         // Reading the list can fail, and one that is answered can't be answered again. Of two with the same name, only the list
         // tells which is left.
         if !isShared, let left = requests.value?.filter({ $0.id != request.id }) { requests = .loaded(left) }

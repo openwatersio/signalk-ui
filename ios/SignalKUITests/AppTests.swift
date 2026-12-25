@@ -676,6 +676,10 @@ final class AppTests: XCTestCase {
         banner.tap()
         see(app.buttons["Acknowledge"])
         picture("1 Alarm", after: 3)
+        app.buttons["Silence"].tap()
+        see(app.staticTexts["Alarm · silenced"])
+        XCTAssertTrue(app.buttons["Silence"].waitForNonExistence(timeout: 5 * patience), "Silences twice")
+        picture("1 Silenced", after: 1)
         app.buttons["Acknowledge"].tap()
         see(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'acknowledged'")).firstMatch)
         XCTAssertTrue(app.buttons["Acknowledge"].waitForNonExistence(timeout: 5 * patience), "Asks again")
@@ -689,6 +693,7 @@ final class AppTests: XCTestCase {
         let anchor = see(app.cells.containing(.staticText, identifier: "Anchor dragging").firstMatch)
         anchor.swipeLeft()
         picture("3 Swiped", after: 1)
+        see(app.buttons["Silence"])
         see(app.buttons["Acknowledge"]).tap()
         see(anchor.staticTexts.matching(NSPredicate(format: "label CONTAINS 'acknowledged'")).firstMatch)
 

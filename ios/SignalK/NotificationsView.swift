@@ -98,24 +98,26 @@ struct NotificationsView: View {
     }
 }
 
-/// One of the boat's, which a swipe answers too. The swipe only shows the button, since the answer is for everyone.
+/// One of the boat's, which a swipe answers too. The swipe only shows the buttons, since an answer is for everyone.
 private struct AlarmRow: View {
     @Environment(Session.self) private var session
     let notification: BoatNotification
     let now: Date
-    @State private var answer = Acknowledging()
+    @State private var answering = Answering()
 
     var body: some View {
+        let answers = session.answers(to: notification)
         NavigationLink(value: NotificationStep.alarm(notification.id)) {
             VStack(alignment: .leading, spacing: 4) {
                 NotificationLabel(notification: notification, now: now)
-                if let problem = answer.problem, session.canAcknowledge(notification) { Text(problem).font(.subheadline).foregroundStyle(.wrong) }
+                if let problem = answering.problem(answers) { Text(problem).font(.subheadline).foregroundStyle(.wrong) }
             }
         }
         .opacity(notification.isAcknowledged ? 0.6 : 1)
         .swipeActions(allowsFullSwipe: false) {
-            if session.canAcknowledge(notification) {
-                Button("Acknowledge", systemImage: "checkmark") { Acknowledging.answer(notification, on: session, $answer) }.tint(.accentColor)
+            ForEach(answers, id: \.self) { answer in
+                Button(answer.name, systemImage: answer.systemImage) { Answering.send(answer, to: notification, on: session, $answering) }
+                    .tint(answer == .acknowledge ? .accentColor : .gray)
             }
         }
     }

@@ -49,6 +49,9 @@ data class AccessRequest(
         /** Everything a list has that can be answered, or null for something that isn't one. */
         fun all(json: JsonElement) = (json as? JsonArray)?.mapNotNull(::of)
 
+        /** How many in a list have a name, also those too broken to show, since the server can still pick one of them. */
+        fun countNamed(identifier: String, json: JsonElement) = (json as? JsonArray).orEmpty().count { it["accessIdentifier"].string == identifier }
+
         /** Reads one, or nothing when it says neither who asks nor which one it is. */
         fun of(json: JsonElement): AccessRequest? {
             val given = json["permissions"].string?.let { id -> Permission.entries.find { it.id == id } }

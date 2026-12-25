@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -26,6 +27,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,13 +46,19 @@ import io.openwaters.signalk.core.Attention
 import io.openwaters.signalk.core.BoatNotification
 import io.openwaters.signalk.core.UrgentLevel
 import io.openwaters.signalk.core.Look
-import io.openwaters.signalk.pages.rememberAcknowledging
+import io.openwaters.signalk.pages.SilenceButton
+import io.openwaters.signalk.pages.label
+import io.openwaters.signalk.pages.rememberAnswering
+import io.openwaters.signalk.server.Answer
 import io.openwaters.signalk.server.Session
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** An emergency, or an alarm nobody answered, over the lock screen. It shows what is wrong and nothing else of the boat, since anyone can see it. */
 class AlarmActivity : ComponentActivity() {
+    /** How urgent it is on the screen now, which can be behind the boat for a moment. */
+    private var seen: UrgentLevel? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -74,6 +82,7 @@ class AlarmActivity : ComponentActivity() {
             // The screen stays open while the words change, such as a distance, or while an alarm becomes an emergency.
             val said = up[tag]
             val priority = said?.priority ?: UrgentLevel.entries[intent.getIntExtra(PRIORITY, 0)]
+            SideEffect { seen = priority }
             // Whoever it wakes at night should still be able to see outside.
             SignalKTheme(Look.NIGHT) {
                 Surface(Modifier.fillMaxSize()) {
@@ -94,25 +103,40 @@ class AlarmActivity : ComponentActivity() {
                                 Text(said?.text ?: intent.getStringExtra(TEXT).orEmpty(), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
                             }
                         }
-                        val one = session?.let { notificationOn(it, tag) }
+                        var canSilence = false
+                        val (one, answers) = session?.let { answersOn(it, tag) } ?: (null to emptyList())
                         if (session != null && one != null) {
-                            val answer = rememberAcknowledging(session)
-                            answer.problem?.let { Text(it, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
-                            MainButton("Acknowledge", { answer.send(one) }, answer.isBusy)
+                            val answering = rememberAnswering(session)
+                            answering.problem(answers)?.let { Text(it, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
+                            canSilence = Answer.SILENCE in answers && !answering.hasFailed
+                            if (Answer.ACKNOWLEDGE in answers) MainButton(Answer.ACKNOWLEDGE.label, { answering.send(one, Answer.ACKNOWLEDGE) }, answering.sending == Answer.ACKNOWLEDGE, enabled = answering.sending == null)
+                            if (Answer.SILENCE in answers) SilenceButton({ answering.send(one, Answer.SILENCE) }, isBusy = answering.sending != null)
                             FilledTonalButton({ open(priority) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Open") }
                         } else MainButton("Open", { open(priority) })
-                        TextButton({ quiet(priority) }, Modifier.fillMaxWidth()) { Text("Stop the sound here") }
+                        // Only when it's needed, since Silence stops the sound too. This one works without the boat. The volume key still quiets this phone alone.
+                        if (!canSilence) TextButton({ quiet(priority) }, Modifier.fillMaxWidth()) { Text("Stop the sound here") }
                     }
                 }
             }
         }
     }
 
-    /** The one this shows, when whoever holds the phone may answer it. */
+    /** The one this shows and what whoever holds the phone may say to it, or nothing when they may not answer. */
     @Composable
-    private fun notificationOn(session: Session, tag: String): BoatNotification? {
+    private fun answersOn(session: Session, tag: String): Pair<BoatNotification, List<Answer>>? {
         val state by session.state.collectAsStateWithLifecycle()
-        return state.notifications.ordered.find { AlertService.tagOf(session, it) == tag }?.takeIf(state::canAcknowledge)
+        val one = state.notifications.ordered.find { AlertService.tagOf(session, it) == tag } ?: return null
+        return (one to state.answersTo(one)).takeIf { it.second.isNotEmpty() }
+    }
+
+    /**
+     * Android stops the sound at this key by itself, but new words or a turn after another alarm would start it over. The answers
+     * stay on the screen.
+     */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode != KeyEvent.KEYCODE_VOLUME_DOWN) return super.onKeyDown(keyCode, event)
+        if (event.repeatCount == 0) seen?.let(::stopHere)
+        return true
     }
 
     /** Another one takes the place of the one it shows. */
@@ -133,8 +157,12 @@ class AlarmActivity : ComponentActivity() {
      *
      * @param seen how urgent it was on the screen, since one that got worse since then goes on.
      */
-    private fun quiet(seen: UrgentLevel) {
+    private fun stopHere(seen: UrgentLevel) {
         startService(AlertService.stopping(this, intent.getStringExtra(TAG).orEmpty(), seen, intent.getLongExtra(SINCE, 0)))
+    }
+
+    private fun quiet(seen: UrgentLevel) {
+        stopHere(seen)
         finish()
     }
 

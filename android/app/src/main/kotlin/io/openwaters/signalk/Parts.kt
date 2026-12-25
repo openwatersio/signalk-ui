@@ -138,7 +138,7 @@ fun CenteredPage(
 
 /** The one or two buttons a page is about. */
 @Composable
-fun MainButton(words: String, onClick: () -> Unit, isBusy: Boolean = false) = Button(onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !isBusy) {
+fun MainButton(words: String, onClick: () -> Unit, isBusy: Boolean = false, enabled: Boolean = !isBusy) = Button(onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = enabled) {
     if (isBusy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(words)
 }
 

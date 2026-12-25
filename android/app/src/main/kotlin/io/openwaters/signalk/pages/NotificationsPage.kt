@@ -43,15 +43,16 @@ fun NotificationsPage(session: Session, onOwnRequest: () -> Unit, onOpen: (Scree
     }
     ListPage("Notifications") {
         group(notifications, key = { it.key }) { notification, index ->
-            val answer = rememberAcknowledging(session)
-            Answerable({ answer.send(notification) }.takeIf { state.canAcknowledge(notification) }) {
+            val answering = rememberAnswering(session)
+            val answers = state.answersTo(notification)
+            Answerable(answers, { answering.send(notification, it) }) {
                 Row(
                     state.titleOf(notification), index, notifications.size, { onOpen(Screen.Alarm(notification.key)) },
                     leading = { LevelIcon(notification.level, notification.isAcknowledged) },
                     line = {
                         Column {
                             Text(notification.standing(now))
-                            answer.problem?.takeIf { state.canAcknowledge(notification) }?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                            answering.problem(answers)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                         }
                     },
                 )

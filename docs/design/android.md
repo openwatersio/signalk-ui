@@ -120,7 +120,7 @@ A rule marked **ours** is our own choice where Google gives none.
 - The title is about 30 characters and the text about 40, and neither repeats the other. [Android](https://developer.android.com/design/ui/mobile/guides/home-screen/notifications#style)
 - The notification that shows while the app listens can stop it. [Android](https://developer.android.com/design/ui/mobile/guides/home-screen/notifications#required-notifications)
 - **Ours:** Touching a notification opens the page of what it's about, and Back goes to Notifications.
-- **Ours:** The full-screen alarm has the answer first, then Open, then Stop the sound here, each in words.
+- **Ours:** The full-screen alarm has the answers first, then Open, each in words. Stop the sound here shows only when Silence isn't offered or an answer didn't reach the boat, so something always stops the sound.
 - Only alarms and calls may take over the screen. Where someone hasn't allowed it, the app says so and links to the setting. [Android](https://developer.android.com/about/versions/14/behavior-changes-14)
 
 ## Permissions

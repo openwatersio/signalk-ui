@@ -795,14 +795,37 @@ class ServersTest {
         fun mob(status: String) = boat.say("notifications.mob", """{"state":"emergency","id":"a/b","message":"","status":{"canAcknowledge":true$status}}""")
         mob("")
         val seen = session.until { it.notifications.ordered.isNotEmpty() }
-        assertTrue(seen.canAcknowledge(seen.notifications.ordered.first()))
-        session.acknowledge(seen.notifications.ordered.first())
+        assertEquals(listOf(Answer.ACKNOWLEDGE), seen.answersTo(seen.notifications.ordered.first()))
+        session.answer(seen.notifications.ordered.first(), Answer.ACKNOWLEDGE)
         assertEquals(listOf("POST /signalk/v2/api/notifications/a%2Fb/acknowledge"), boat.answers.toList())
         mob(""","acknowledged":true""")
         val answered = session.until { it.notifications.ordered.first().isAcknowledged }
-        assertFalse(answered.canAcknowledge(answered.notifications.ordered.first()))
+        assertEquals(emptyList<Answer>(), answered.answersTo(answered.notifications.ordered.first()))
         boat.instead["/signalk/v2/api/notifications/a%2Fb/acknowledge"] = { boat.json("""{"message":"gone"}""", 404) }
-        assertEquals(404, (runCatching { session.acknowledge(seen.notifications.ordered.first()) }.exceptionOrNull() as ServerError).status)
+        assertEquals(404, (runCatching { session.answer(seen.notifications.ordered.first(), Answer.ACKNOWLEDGE) }.exceptionOrNull() as ServerError).status)
+    }
+
+    @Test fun silencesForEveryone() = runBlocking<Unit> {
+        val boat = boat()
+        val session = add(boat.url).signedIn()
+        until { boat.socket != null }
+        var said = 0
+        suspend fun answersTo(level: String, status: String = ""): List<Answer> {
+            val message = "${++said}"
+            boat.say("notifications.navigation.anchor", """{"state":"$level","id":"7","method":["sound"],"message":"$message","status":{"canAcknowledge":true,"canSilence":true$status}}""")
+            val state = session.until { it.notifications.ordered.firstOrNull()?.message == message }
+            return state.answersTo(state.notifications.ordered.first())
+        }
+        val both = listOf(Answer.ACKNOWLEDGE, Answer.SILENCE)
+        assertEquals(both, answersTo("warn"))
+        // Neither can be silenced, whatever the server says about it.
+        assertEquals(listOf(Answer.ACKNOWLEDGE), answersTo("alert"))
+        assertEquals(listOf(Answer.ACKNOWLEDGE), answersTo("emergency"))
+        assertEquals(both, answersTo("alarm"))
+        boat.instead["/signalk/v2/api/notifications/7/silence"] = { boat.answers += "silence"; boat.json("{}") }
+        session.answer(session.state.value.notifications.ordered.first(), Answer.SILENCE)
+        assertEquals(listOf("silence"), boat.answers.toList())
+        assertEquals(listOf(Answer.ACKNOWLEDGE), answersTo("alarm", ""","silenced":true"""))
     }
 
     /** Whoever only looks at a boat has nothing to answer, so nothing insists that they do. */
@@ -849,13 +872,31 @@ class ServersTest {
         assertEquals(listOf("1", "2"), session.state.value.requests?.map { it.id })
     }
 
+    /** Another can take the name after this phone last read the list. */
+    @Test fun approvesOnlyTheOneItShows() = runBlocking<Unit> {
+        val boat = boat()
+        boat.requests = """[{"requestId":"1","accessIdentifier":"anna"}]"""
+        val session = add(boat.url).signedIn()
+        val seen = session.until { it.requests?.size == 1 }.requests!!.single()
+        for (now in listOf("""[{"requestId":"2","accessIdentifier":"anna"}]""", """[{"requestId":"2","accessIdentifier":"anna"},{"requestId":"1","accessIdentifier":"anna"}]""", """[{"requestId":3,"accessIdentifier":"anna"},{"requestId":"1","accessIdentifier":"anna"}]""", "[]")) {
+            boat.requests = now
+            val status = (runCatching { session.answer(seen, approves = true, Permission.ADMIN, Expiration.NEVER) }.exceptionOrNull() as ServerError).status
+            assertEquals(if (now.count { it == '{' } > 1) 409 else 404, status)
+        }
+        assertEquals(emptyList<String>(), boat.answers.toList())
+        assertEquals(emptyList<AccessRequest>(), session.state.value.requests)
+    }
+
     @Test fun anAnsweredRequestGoesWithoutTheList() = runBlocking<Unit> {
         val boat = boat()
         boat.requests = """[{"requestId":"1","accessIdentifier":"a"},{"requestId":"2","accessIdentifier":"b"}]"""
         val session = add(boat.url).signedIn()
         val requests = session.until { it.requests != null }.requests!!
         boat.instead["/skServer/security/access/requests"] = { boat.json("<html>Marina Wi-Fi</html>") }
-        session.answer(requests[0], approves = true, Permission.READ_ONLY, Expiration.NEVER)
+        // A yes goes by the newest list, and there is none.
+        assertTrue(runCatching { session.answer(requests[0], approves = true, Permission.READ_ONLY, Expiration.NEVER) }.isFailure)
+        assertEquals(emptyList<String>(), boat.answers.toList())
+        session.answer(requests[0], approves = false, Permission.READ_ONLY, Expiration.NEVER)
         assertEquals(listOf("2"), session.state.value.requests?.map { it.id })
     }
 

@@ -13,7 +13,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `data` | Data | Behind. One level at a time, with no search and no other vessels |
 | `data/*` | A level, value or other vessel | Behind. Shows levels and values, without a value's limits, and can't change anything. Sources go by their raw names |
 | `preferences` | Preferences | Behind |
-| `notifications` | Notifications | Behind. Acknowledges alarms and answers requests for access, and can't snooze or filter |
+| `notifications` | Notifications | Behind. Silences and acknowledges alarms and answers requests for access, and can't filter |
 | `sign-in` | Signing in | Different on purpose. One page offers Request access, a password, or only looking where the boat allows it. Single sign-on needs a browser the server can send back from, so the app says it can't use it |
 
 ## Settings

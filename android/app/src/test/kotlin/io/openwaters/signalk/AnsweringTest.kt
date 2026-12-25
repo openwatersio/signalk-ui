@@ -50,6 +50,8 @@ class AnsweringTest {
     @Volatile private var acknowledging = 200
     @Volatile private var requests = """[{"requestId":"1","accessIdentifier":"abc","accessDescription":"Galley tablet","requestedPermissions":true,"permissions":"readwrite"}]"""
     @Volatile private var isAcknowledged = false
+    @Volatile private var isSilenced = false
+    @Volatile private var level = "emergency"
     private val sockets = CopyOnWriteArrayList<WebSocket>()
 
     @After fun close() {
@@ -60,7 +62,7 @@ class AnsweringTest {
     private fun json(body: String, status: Int = 200) = MockResponse(status, headersOf("Content-Type", "application/json"), body)
 
     private fun mob() = """{"context":"vessels.urn:wren","updates":[{"${'$'}source":"gps","timestamp":"2026-06-01T10:00:00Z","values":[{"path":"notifications.mob",
-        "value":{"state":"emergency","id":"7","method":["sound"],"message":"","status":{"canAcknowledge":true,"acknowledged":$isAcknowledged}}}]}]}"""
+        "value":{"state":"$level","id":"7","method":["sound"],"message":"","status":{"canAcknowledge":true,"canSilence":true,"silenced":$isSilenced,"acknowledged":$isAcknowledged}}}]}]}"""
 
     private fun answer(request: RecordedRequest, login: String): MockResponse {
         val path = request.url.encodedPath
@@ -83,6 +85,11 @@ class AnsweringTest {
                 isAcknowledged = acknowledging == 200
                 if (isAcknowledged) sockets.forEach { it.send(mob()) }
                 json("{}", acknowledging)
+            }
+            path == "/signalk/v2/api/notifications/7/silence" -> {
+                isSilenced = true
+                sockets.forEach { it.send(mob()) }
+                json("{}")
             }
             path == "/skServer/security/access/requests" -> json(requests)
             path.startsWith("/skServer/security/access/requests/") -> json("\"Request updated\"").also { requests = "[]" }
@@ -123,6 +130,21 @@ class AnsweringTest {
         compose.waitUntil(5_000) { !isThere("Acknowledge") }
     }
 
+    @Test fun anAlarmHasBothAnswersAndSilenceLeavesTheOther() {
+        level = "alarm"
+        arrive()
+        compose.onNodeWithText("Man overboard").performTouchInput { swipeLeft() }
+        see("Silence")
+        see("Acknowledge")
+        compose.onNodeWithText("Man overboard").performClick()
+        see("Silence")
+        button("Silence").performClick()
+        see("Alarm · silenced")
+        assertEquals(listOf("/signalk/v2/api/notifications/7/silence"), answers.toList())
+        compose.waitUntil(5_000) { !isThere("Silence") }
+        see("Acknowledge")
+    }
+
     @Test fun anAlarmsPageSaysWhyAnAnswerDidNotCount() {
         acknowledging = 404
         arrive()
@@ -161,5 +183,6 @@ class AnsweringTest {
         compose.onNodeWithContentDescription("Back").assertExists()
         see("Emergency")
         assertEquals(false, isThere("Acknowledge"))
+        assertEquals(false, isThere("Silence"))
     }
 }

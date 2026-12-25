@@ -232,8 +232,12 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         session.start()
         await until("shows one raised while away") { session.notifications.contains { $0.path == path } && !isClosed() }
         let raised = try #require(session.notifications.first { $0.path == path })
-        #expect(session.canAcknowledge(raised))
-        try await session.acknowledge(raised)
+        #expect(session.answers(to: raised) == [.acknowledge, .silence])
+        try await session.answer(raised, with: .silence)
+        await until("hears that it is silenced") { session.notifications.first { $0.path == path }?.isSilenced == true }
+        let silenced = try #require(session.notifications.first { $0.path == path })
+        #expect(session.answers(to: silenced) == [.acknowledge])
+        try await session.answer(silenced, with: .acknowledge)
         await until("hears that someone has seen it") { session.notifications.first { $0.path == path }?.isAcknowledged == true }
         try await raise("normal")
         await until("hears it end") { !session.notifications.contains { $0.path == path } }
@@ -287,11 +291,14 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         ] { _ = try await anyone.json("/signalk/v1/access/requests", method: "POST", body: body) }
         await until("hears of both") { waiting().count == 2 }
         #expect(waiting().map(\.isPerson) == [false, true])
-        let person = try #require(waiting().last)
+        let (tablet, person) = (try #require(waiting().first), try #require(waiting().last))
         await #expect(throws: ServerError.self) { try await session.answer(person, approves: true, permission: .admin, expiration: .never) }
         #expect(waiting().count == 2)
         try await session.answer(person, approves: false, permission: .readonly, expiration: .never)
         #expect(waiting().map(\.isPerson) == [true], "The server denied the other one")
+        // The one with the name now isn't the one that was on the screen.
+        await #expect(throws: ServerError.self) { try await session.answer(tablet, approves: true, permission: .admin, expiration: .never) }
+        #expect(waiting().map(\.isPerson) == [true])
         try await session.answer(person, approves: false, permission: .readonly, expiration: .never)
         #expect(waiting().isEmpty)
         session.stop()

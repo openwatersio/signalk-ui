@@ -10,18 +10,22 @@ enum NotificationStep: Hashable {
 }
 
 /// Sends an answer for everyone, and says why when it couldn't. A yes needs no word: the boat tells every device.
-struct Acknowledging {
-    var isBusy = false
-    var problem: String?
+struct Answering {
+    /// The one on its way.
+    var sending: Answer?
+    private var failed: (answer: Answer, why: String)?
 
-    @MainActor static func answer(_ notification: BoatNotification, on session: Session, _ state: Binding<Acknowledging>) {
-        guard !state.wrappedValue.isBusy else { return }
-        state.wrappedValue = Acknowledging(isBusy: true)
+    /// Why the last one didn't count, while it can still be given.
+    func problem(_ answers: [Answer]) -> String? { failed.flatMap { answers.contains($0.answer) ? $0.why : nil } }
+
+    @MainActor static func send(_ answer: Answer, to notification: BoatNotification, on session: Session, _ state: Binding<Answering>) {
+        guard state.wrappedValue.sending == nil else { return }
+        state.wrappedValue = Answering(sending: answer)
         Task {
             do {
-                try await session.acknowledge(notification)
-                state.wrappedValue = Acknowledging()
-            } catch { state.wrappedValue = Acknowledging(problem: "Couldn’t acknowledge it. \(whyNot(error))") }
+                try await session.answer(notification, with: answer)
+                state.wrappedValue = Answering()
+            } catch { state.wrappedValue = Answering(failed: (answer, "Couldn’t \(answer.name.lowercased()) it. \(whyNot(error))")) }
         }
     }
 
@@ -35,11 +39,16 @@ struct Acknowledging {
     }
 }
 
-/// One notification and its answer. Someone who isn't signed in has nothing to answer, and sees what it's about instead.
+extension Answer {
+    var name: String { rawValue.capitalized }
+    var systemImage: String { self == .silence ? "bell.slash" : "checkmark" }
+}
+
+/// One notification and its answers. Someone who isn't signed in has nothing to answer, and sees what it's about instead.
 struct AlarmPage: View {
     @Environment(Session.self) private var session
     let id: String
-    @State private var answer = Acknowledging()
+    @State private var answering = Answering()
 
     var body: some View {
         if let notification = session.notifications.first(where: { $0.id == id }) {
@@ -79,19 +88,26 @@ struct AlarmPage: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            // It keeps its room once it has been touched, or everything above would jump.
-            let isOpen = session.canAcknowledge(notification)
+            let answers = session.answers(to: notification)
             VStack(spacing: 12) {
-                if let problem = answer.problem, isOpen { Text(problem).foregroundStyle(.wrong).multilineTextAlignment(.center) }
-                let button = Button { Acknowledging.answer(notification, on: session, $answer) } label: { WideLabel("Acknowledge", isBusy: answer.isBusy) }
-                    .mainButton()
-                    .controlSize(.large)
-                    .disabled(answer.isBusy)
-                if isOpen { button } else { button.hidden() }
+                if let problem = answering.problem(answers) { Text(problem).foregroundStyle(.wrong).multilineTextAlignment(.center) }
+                // Each keeps its room once it has been touched, or everything above would jump.
+                let acknowledge = button(.acknowledge, notification).mainButton()
+                if answers.contains(.acknowledge) { acknowledge } else { acknowledge.hidden() }
+                if notification.level == .warn || notification.level == .alarm {
+                    let silence = button(.silence, notification).buttonStyle(.bordered)
+                    if answers.contains(.silence) { silence } else { silence.hidden() }
+                }
             }
+            .controlSize(.large)
+            .disabled(answering.sending != nil)
             .frame(maxWidth: 400)
             .padding(24)
         }
+    }
+
+    private func button(_ answer: Answer, _ notification: BoatNotification) -> some View {
+        Button { Answering.send(answer, to: notification, on: session, $answering) } label: { WideLabel(answer.name, isBusy: answering.sending == answer) }
     }
 }
 

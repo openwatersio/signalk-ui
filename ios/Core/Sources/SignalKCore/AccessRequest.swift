@@ -81,6 +81,11 @@ public struct AccessRequest: Sendable, Hashable, Identifiable {
     /// Everything a list has that can be answered, or nothing for something that isn't one.
     public static func all(_ json: JSON) -> [AccessRequest]? { json.array?.compactMap(AccessRequest.init) }
 
+    /// How many in a list have a name, also those too broken to show, since the server can still pick one of them.
+    public static func count(named identifier: String, in json: JSON) -> Int {
+        json.array?.count { $0["accessIdentifier"]?.string == identifier } ?? 0
+    }
+
     /// "Galley tablet wants access", or "anna wants an account".
     public var title: String { isPerson ? "\(identifier) wants an account" : "\(description ?? identifier) wants access" }
 

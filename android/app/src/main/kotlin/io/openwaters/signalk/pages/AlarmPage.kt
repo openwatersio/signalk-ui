@@ -5,17 +5,22 @@ import androidx.compose.foundation.gestures.DraggableAnchors
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.anchoredDraggable
 import androidx.compose.foundation.gestures.animateTo
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -52,8 +57,10 @@ import io.openwaters.signalk.R
 import io.openwaters.signalk.ReadingText
 import io.openwaters.signalk.color
 import io.openwaters.signalk.core.BoatNotification
+import io.openwaters.signalk.core.UrgentLevel
 import io.openwaters.signalk.icon
 import io.openwaters.signalk.rememberNow
+import io.openwaters.signalk.server.Answer
 import io.openwaters.signalk.server.Connection
 import io.openwaters.signalk.server.ServerError
 import io.openwaters.signalk.server.Session
@@ -64,23 +71,30 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /** Sends an answer for everyone, and says why when it couldn't. A yes needs no word: the boat tells every device. */
-class Acknowledging(private val session: Session, private val scope: CoroutineScope) {
-    var isBusy by mutableStateOf(false)
+class Answering(private val session: Session, private val scope: CoroutineScope) {
+    /** The one on its way. */
+    var sending by mutableStateOf<Answer?>(null)
         private set
-    var problem by mutableStateOf<String?>(null)
+    /** Whether any didn't count, which stays so while another is on its way. */
+    var hasFailed by mutableStateOf(false)
         private set
+    private var failed by mutableStateOf<Pair<Answer, String>?>(null)
 
-    fun send(notification: BoatNotification) {
-        if (isBusy) return
-        isBusy = true
-        problem = null
+    /** Why the last one didn't count, while it can still be given. */
+    fun problem(answers: List<Answer>) = failed?.takeIf { it.first in answers }?.second
+
+    fun send(notification: BoatNotification, answer: Answer) {
+        if (sending != null) return
+        sending = answer
+        failed = null
         scope.launch {
             try {
-                session.acknowledge(notification)
+                session.answer(notification, answer)
             } catch (error: IOException) {
-                problem = "Couldn’t acknowledge it. ${whyNot(error)}"
+                hasFailed = true
+                failed = answer to "Couldn’t ${answer.label.lowercase()} it. ${whyNot(error)}"
             } finally {
-                isBusy = false
+                sending = null
             }
         }
     }
@@ -93,13 +107,23 @@ class Acknowledging(private val session: Session, private val scope: CoroutineSc
     }
 }
 
-@Composable
-fun rememberAcknowledging(session: Session): Acknowledging {
-    val scope = rememberCoroutineScope()
-    return remember(session) { Acknowledging(session, scope) }
+val Answer.label get() = when (this) {
+    Answer.ACKNOWLEDGE -> "Acknowledge"
+    Answer.SILENCE -> "Silence"
 }
 
-/** One notification and its answer. Someone who isn't signed in has nothing to answer, and sees what it's about instead. */
+private val Answer.icon get() = when (this) {
+    Answer.ACKNOWLEDGE -> R.drawable.ic_check
+    Answer.SILENCE -> R.drawable.ic_silence
+}
+
+@Composable
+fun rememberAnswering(session: Session): Answering {
+    val scope = rememberCoroutineScope()
+    return remember(session) { Answering(session, scope) }
+}
+
+/** One notification and its answers. Someone who isn't signed in has nothing to answer, and sees what it's about instead. */
 @Composable
 fun AlarmPage(session: Session, key: String, onBack: () -> Unit, onData: (String) -> Unit) {
     val state by session.state.collectAsStateWithLifecycle()
@@ -111,19 +135,23 @@ fun AlarmPage(session: Session, key: String, onBack: () -> Unit, onData: (String
     val data by session.data.collectAsStateWithLifecycle()
     val now by rememberNow()
     val item = data.data.items[notification.subject]
-    val answer = rememberAcknowledging(session)
-    val isOpen = state.canAcknowledge(notification)
+    val answering = rememberAnswering(session)
+    val answers = state.answersTo(notification)
+    val canSound = notification.level == UrgentLevel.WARN || notification.level == UrgentLevel.ALARM
     CenteredPage(
         state.titleOf(notification), onBack = onBack,
         picture = { Icon(painterResource(notification.level.icon), null, Modifier.padding(bottom = 16.dp).size(72.dp), tint = notification.level.color) },
         below = {
-            Column(Modifier.padding(horizontal = 24.dp).widthIn(max = 400.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                answer.problem?.takeIf { isOpen }?.let {
-                    Text(it, Modifier.padding(bottom = 12.dp), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+            Column(Modifier.padding(horizontal = 24.dp).widthIn(max = 400.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                answering.problem(answers)?.let {
+                    Text(it, Modifier.padding(bottom = 4.dp), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
                 }
-                // It keeps its room once it has been touched, or everything above would jump.
-                Box(if (isOpen) Modifier else Modifier.alpha(0f).clearAndSetSemantics {}) {
-                    MainButton("Acknowledge", { if (isOpen) answer.send(notification) }, answer.isBusy)
+                // Each keeps its room once it has been touched, or everything above would jump.
+                Box(Modifier.hiddenUnless(Answer.ACKNOWLEDGE in answers)) {
+                    MainButton(Answer.ACKNOWLEDGE.label, { if (Answer.ACKNOWLEDGE in answers) answering.send(notification, Answer.ACKNOWLEDGE) }, answering.sending == Answer.ACKNOWLEDGE, enabled = answering.sending == null)
+                }
+                if (canSound) Box(Modifier.hiddenUnless(Answer.SILENCE in answers)) {
+                    SilenceButton({ if (Answer.SILENCE in answers) answering.send(notification, Answer.SILENCE) }, isBusy = answering.sending != null)
                 }
             }
         },
@@ -134,42 +162,56 @@ fun AlarmPage(session: Session, key: String, onBack: () -> Unit, onData: (String
     }
 }
 
+private fun Modifier.hiddenUnless(isOffered: Boolean) = if (isOffered) this else alpha(0f).clearAndSetSemantics {}
+
+@Composable
+fun SilenceButton(onClick: () -> Unit, isBusy: Boolean) =
+    FilledTonalButton(onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !isBusy) { Text(Answer.SILENCE.label) }
+
 private enum class Side { CLOSED, OPEN }
 
 /**
- * A row that a swipe answers too. The swipe only shows the button, since the answer is for everyone.
+ * A row that a swipe answers too. The swipe only shows the buttons, since an answer is for everyone.
  *
- * @param onAnswer null for one that can't be answered, which stays where it is.
+ * @param answers what can be said to it. A row without any stays where it is.
  */
 @Composable
-fun Answerable(onAnswer: (() -> Unit)?, row: @Composable () -> Unit) {
+fun Answerable(answers: List<Answer>, onAnswer: (Answer) -> Unit, row: @Composable () -> Unit) {
     val state = remember { AnchoredDraggableState(Side.CLOSED) }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
-    val width = BUTTON_WIDTH * density.fontScale.coerceIn(1f, 1.5f)
+    val width = (if (answers.size > 1) NARROW_BUTTON else BUTTON_WIDTH) * density.fontScale.coerceIn(1f, 1.5f)
+    // Two buttons become one when someone silences it.
+    val room = (width + BUTTON_GAP) * answers.size.coerceAtLeast(1)
     SideEffect {
         state.updateAnchors(DraggableAnchors {
             Side.CLOSED at 0f
-            Side.OPEN at with(density) { -(width + BUTTON_GAP).toPx() }
+            Side.OPEN at with(density) { -room.toPx() }
         })
     }
     // Answered somewhere else, it has nothing to show any more.
-    LaunchedEffect(onAnswer == null) { if (onAnswer == null) state.animateTo(Side.CLOSED) }
-    val answer = {
+    LaunchedEffect(answers.isEmpty()) { if (answers.isEmpty()) state.animateTo(Side.CLOSED) }
+    fun answer(answer: Answer) {
         scope.launch { state.animateTo(Side.CLOSED) }
-        onAnswer?.invoke()
+        onAnswer(answer)
     }
     val isMirrored = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(
-        if (onAnswer == null) Modifier else Modifier.anchoredDraggable(state, isMirrored, Orientation.Horizontal)
-            .semantics(mergeDescendants = true) { customActions = listOf(CustomAccessibilityAction("Acknowledge") { answer(); true }) },
+        if (answers.isEmpty()) Modifier else Modifier.anchoredDraggable(state, isMirrored, Orientation.Horizontal)
+            .semantics(mergeDescendants = true) { customActions = answers.map { CustomAccessibilityAction(it.label) { answer(it); true } } },
     ) {
         val moved = state.offset.takeIf { !it.isNaN() } ?: 0f
         if (moved < 0f) Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) {
-            Button({ answer() }, Modifier.width(width).fillMaxHeight(), shape = MaterialTheme.shapes.large, contentPadding = PaddingValues(4.dp)) {
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(painterResource(R.drawable.ic_check), null)
-                    Text("Acknowledge", maxLines = 1)
+            Row(horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP)) {
+                // The main one is at the edge, as on an alarm's page it is the filled one.
+                for (one in answers.reversed()) Button(
+                    { answer(one) }, Modifier.width(width).fillMaxHeight(), shape = MaterialTheme.shapes.large, contentPadding = PaddingValues(4.dp),
+                    colors = if (one == Answer.ACKNOWLEDGE) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
+                ) {
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(painterResource(one.icon), null)
+                        Text(one.label, maxLines = 1)
+                    }
                 }
             }
         }
@@ -178,4 +220,5 @@ fun Answerable(onAnswer: (() -> Unit)?, row: @Composable () -> Unit) {
 }
 
 private val BUTTON_WIDTH = 112.dp
+private val NARROW_BUTTON = 96.dp
 private val BUTTON_GAP = 4.dp

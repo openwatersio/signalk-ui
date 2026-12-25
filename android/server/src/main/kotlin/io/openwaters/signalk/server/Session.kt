@@ -112,8 +112,10 @@ data class SessionState(
     /** Whether this phone hears of requests for access at all. */
     val answersRequests get() = access?.let { it.isAdmin && !it.isOpen } == true
 
-    /** The server refuses an answer from anyone who may only look. */
-    fun canAcknowledge(notification: BoatNotification) = access?.canWrite == true && notification.canAcknowledge && notification.id != null
+    /** What someone here can say to it. The server refuses an answer from anyone who may only look. */
+    fun answersTo(notification: BoatNotification): List<Answer> = if (access?.canWrite != true || notification.id == null) emptyList() else listOfNotNull(
+        Answer.ACKNOWLEDGE.takeIf { notification.canAcknowledge }, Answer.SILENCE.takeIf { notification.canSilence },
+    )
 
     /**
      * Someone who isn't signed in where they could be, so they have nothing to answer. Whoever lost a sign-in without signing out
@@ -129,6 +131,14 @@ data class SessionState(
 
     /** Still what it was, except that nobody is known to be at the address. */
     internal val away get() = copy(connection = if (connection == Connection.OPEN) Connection.CONNECTING else connection, url = null)
+}
+
+/** What someone can say to a notification, for everyone on the boat. */
+enum class Answer {
+    /** Someone has seen it. */
+    ACKNOWLEDGE,
+    /** Its sound stops on every device, and it goes on asking for someone. */
+    SILENCE,
 }
 
 /** How a sign-in ended. */
@@ -468,20 +478,29 @@ class Session(
 
     // Answering
 
-    /** Says for everyone that someone has seen it. The change comes back from the boat, as it does to every other device. */
-    suspend fun acknowledge(notification: BoatNotification) {
+    /** Answers it for everyone. The change comes back from the boat, as it does to every other device. */
+    suspend fun answer(notification: BoatNotification, answer: Answer) {
         val id = notification.id ?: return
         // It goes on when whoever answered has left the page.
-        scope.async(line) { reachable().ask("/signalk/v2/api/notifications/${part(id)}/acknowledge", method = "POST") }.await()
+        scope.async(line) { reachable().ask("/signalk/v2/api/notifications/${part(id)}/${answer.name.lowercase()}", method = "POST") }.await()
     }
 
     suspend fun answer(request: AccessRequest, approves: Boolean, permission: Permission, expiration: Expiration) {
         scope.async(line) {
             val http = reachable()
-            // The server gives the answer to the first with the name, which can be a stranger's.
-            val isShared = state.value.requests.orEmpty().count { it.identifier == request.identifier } > 1
-            if (approves && isShared) {
-                throw ServerError(409, "Another request uses the same name. Deny both, and they can ask again.")
+            // The server gives the answer to the first with the name, which can be a stranger's, so a yes goes by its newest list.
+            var isShared = state.value.requests.orEmpty().count { it.identifier == request.identifier } > 1
+            if (approves) {
+                val before = era
+                val read = ++requestReads
+                val list = http.ask(REQUESTS)
+                val all = AccessRequest.all(list) ?: throw ServerError(200, "Signal K answered with something else.")
+                // Someone who signed out in the meantime gives no answer.
+                if (era != before || state.value.url != http.url) throw IOException("The connection has changed.")
+                if (read == requestReads) _state.update { it.copy(requests = all, requestsError = null) }
+                isShared = AccessRequest.countNamed(request.identifier, list) > 1
+                if (isShared) throw ServerError(409, "Another request uses the same name. Deny both, and they can ask again.")
+                if (all.none { it.id == request.id }) throw ServerError(404, "It has ended, or was answered somewhere else.")
             }
             http.ask(
                 "$REQUESTS/${part(request.identifier)}/${if (approves) "approved" else "denied"}",
