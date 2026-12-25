@@ -619,6 +619,26 @@ test('says which plugins are no longer maintained, and searches inside a categor
   await expect(page.getByText('No longer maintained.')).toBeVisible()
 })
 
+test('opens what an address from an earlier release was for', async ({ page }) => {
+  await page.goto('#/')
+  await expect(page.getByRole('link', { name: 'Plugins' })).toBeVisible()
+  await page.goto('#/addons/%40signalk%2Fudp-nmea-plugin/log')
+  await expect(page).toHaveURL(/#\/plugins\/%40signalk%2Fudp-nmea-plugin\/log$/)
+  await expect(page.getByRole('heading', { name: / log$/, level: 1 })).toBeVisible()
+  // Back leaves it, and isn't sent forward again.
+  await page.goBack()
+  await expect(page).toHaveURL(/#\/$/)
+
+  await page.goto('#/addons?q=udp')
+  await expect(page).toHaveURL(/#\/plugins\?q=udp$/)
+  await expect(page.getByLabel('Search installed plugins')).toHaveValue('udp')
+
+  await page.goto('#/settings/features?setting=addons_applicationData')
+  await expect(page).toHaveURL(/setting=plugins_applicationData$/)
+  await expect(page.getByRole('switch', { name: 'App data storage' })).toBeInViewport()
+  await expect(page.locator('main div:focus')).toContainText('App data storage')
+})
+
 test('goes up from a page a link opened, also after searching it', async ({ page }) => {
   await page.goto('#/plugins/add/all')
   const search = page.getByLabel('Search all plugins')

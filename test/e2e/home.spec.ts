@@ -158,12 +158,12 @@ test.describe('for people who aren’t admins', () => {
     await visitor.getByRole('link', { name: 'Continue without signing in' }).click()
     await expect(visitor.getByRole('button', { name: 'Find an app' })).toBeVisible()
 
-    // A page that needs an admin asks, then carries on to where they were going.
-    await visitor.goto('#/settings/users')
+    // A page that needs an admin asks, then carries on to where they were going, from an old address too.
+    await visitor.goto('#/addons?q=udp')
     await visitor.getByLabel('Username').fill('admin')
     await visitor.getByLabel('Password').fill('admin')
     await visitor.getByRole('button', { name: 'Sign in' }).click()
-    await expect(visitor.getByRole('heading', { name: 'Users' })).toBeVisible()
+    await expect(visitor.getByLabel('Search installed plugins')).toHaveValue('udp')
     await expect(visitor.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(MENU)
     await context.close()
   })
