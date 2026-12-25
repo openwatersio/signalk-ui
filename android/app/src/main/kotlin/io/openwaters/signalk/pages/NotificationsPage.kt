@@ -27,7 +27,7 @@ fun NotificationsPage(session: Session, onRequest: () -> Unit, onOpen: (String) 
     val now by rememberNow()
     val notifications = state.notifications.ordered
     // Without Signal K there is no telling, so it doesn't say that all is well.
-    val request = saved.request?.let { "Waiting for an admin" to "To approve “${it.description}”" }
+    val request = saved.request?.let { "Waiting for approval" to "To approve “${it.description}”" }
         ?: state.refusal?.let { it.text to "You can request access again." }
     if (notifications.isEmpty() && request == null) return Page({ Text("Notifications") }) { inside ->
         if (state.connection == Connection.OPEN)

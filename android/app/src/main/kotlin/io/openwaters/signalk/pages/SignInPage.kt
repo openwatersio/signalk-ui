@@ -106,7 +106,7 @@ private fun SignInForm(session: Session, modifier: Modifier) {
         OutlinedSecureTextField(
             password, Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
             label = { Text("Password") }, isError = error != null,
-            supportingText = { Text(error ?: url?.toUri()?.host?.let { "Your password goes to $it." }.orEmpty()) },
+            supportingText = { Text(error ?: listOfNotNull(url?.toUri()?.host?.let { "Your password goes to $it." }, state.singleSignOn?.let { "This app can’t use $it yet." }).joinToString(" ")) },
             textObfuscationMode = if (isShown) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
             trailingIcon = {
                 IconButton({ isShown = !isShown }) {

@@ -54,7 +54,7 @@ fun ServerSwitcher(servers: Servers, open: Session, onServer: (Session) -> Unit,
 @Composable
 fun ServerStatus(session: Session, all: List<Session>) = Column {
     val saved by session.saved.collectAsStateWithLifecycle()
-    val isShared = all.any { it != session && it.saved.collectAsStateWithLifecycle().value.name.equals(saved.name, ignoreCase = true) }
+    val isShared = all.filter { it != session }.map { it.saved.collectAsStateWithLifecycle().value.name }.any { it.equals(saved.name, ignoreCase = true) }
     val state by session.state.collectAsStateWithLifecycle()
     val urgent = state.notifications.mostUrgent
     val isWrong = state.trouble != null || state.connection == Connection.LOST || state.connection == Connection.LOCKED
@@ -66,7 +66,7 @@ fun ServerStatus(session: Session, all: List<Session>) = Column {
             state.trouble == Trouble.AnotherBoat -> "Another boat answered"
             state.trouble != null -> "The certificate changed".takeIf { (state.trouble as Trouble.Certificate).isChanged } ?: "Can’t be reached"
             state.connection == Connection.LOCKED -> when {
-                saved.request != null -> "Waiting for an admin"
+                saved.request != null -> "Waiting for approval"
                 state.wasSignedOut -> "Sign in again"
                 else -> "Not signed in"
             }

@@ -3,6 +3,7 @@ package io.openwaters.signalk
 import android.app.Application
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import io.openwaters.signalk.core.Look
@@ -41,6 +42,7 @@ class JoinPageTest {
     private val boat = MockWebServer()
     @Volatile private var answer = """{"state":"PENDING"}"""
     private var timesDone = 0
+    private var timesBack = 0
 
     @After fun close() {
         scope.cancel()
@@ -71,7 +73,7 @@ class JoinPageTest {
             override fun save(servers: List<SavedServer>) = Unit
             override var openId: String? = "0"
         }, Clients(), scope).apply { isRunning = true }.all.value.single()
-        compose.setContent { SignalKTheme(Look.LIGHT) { JoinPage(session, Joining.ADDED) { timesDone++ } } }
+        compose.setContent { SignalKTheme(Look.LIGHT) { JoinPage(session, Joining.ADDED, onDone = { timesDone++ }, onBack = { timesBack++ }) } }
     }
 
     private fun isThere(words: String) = compose.onAllNodes(hasText(words)).fetchSemanticsNodes().isNotEmpty()
@@ -80,6 +82,7 @@ class JoinPageTest {
     @Test fun aBoatAnyoneMayLookAtOffersAllThree() {
         arrive(""""authenticationRequired":true,"readOnlyAccess":true,"allowDeviceAccessRequests":true""")
         see("Request access")
+        see("Connect to Wren")
         see("Sign in with a password")
         compose.onNodeWithText("Continue without signing in").performClick()
         assertEquals(1, timesDone)
@@ -101,16 +104,29 @@ class JoinPageTest {
     @Test fun aBoatWithSecurityOffAsksNothing() {
         arrive(""""authenticationRequired":false""")
         compose.waitUntil(5_000) { timesDone > 0 }
-        assertEquals(false, isThere("How do you want to continue?"))
+        assertEquals(false, isThere("Sign in with a password"))
     }
 
-    @Test fun aRequestWaitsUntilSomeoneStops() {
+    @Test fun goingBackFromARequestCancelsItAndOffersTheOtherWays() {
         arrive(""""authenticationRequired":true,"allowDeviceAccessRequests":true""")
         see("Request access")
         compose.onNodeWithText("Request access").performClick()
-        see("Waiting for an admin")
-        compose.onNodeWithText("Stop waiting").performClick()
+        see("Waiting for approval")
+        assertEquals(false, isThere("Continue while you wait"))
+        compose.onNodeWithContentDescription("Back").performClick()
+        see("Sign in with a password")
+        assertEquals(0, timesBack)
+        compose.onNodeWithContentDescription("Back").performClick()
+        assertEquals(1, timesBack)
+    }
+
+    @Test fun someoneWhoMayLookGoesOnWhileTheRequestWaits() {
+        arrive(""""authenticationRequired":true,"readOnlyAccess":true,"allowDeviceAccessRequests":true""")
         see("Request access")
+        compose.onNodeWithText("Request access").performClick()
+        see("Continue while you wait")
+        compose.onNodeWithText("Continue while you wait").performClick()
+        assertEquals(1, timesDone)
     }
 
     @Test fun aDeniedRequestSaysSoAndOffersAnother() {

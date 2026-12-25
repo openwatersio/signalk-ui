@@ -16,9 +16,7 @@ struct MainView: View {
     @State private var joiningBoat: UUID?
 
     var body: some View {
-        if let session = servers.joining {
-            NavigationStack { JoinView(session: session, isNew: true) { servers.joining = nil } }
-        } else if let session = servers.open {
+        if let session = servers.open {
             let joining = Binding {
                 joiningBoat == session.id ? joining : nil
             } set: {
@@ -42,7 +40,7 @@ struct MainView: View {
                 // Coming back to the first boat later would open it again, and ask again.
                 .onChange(of: session.id) { self.joining = nil }
         } else {
-            NavigationStack { AddServerView(isFirst: true) }
+            AddServerView(isFirst: true)
         }
     }
 
@@ -151,21 +149,21 @@ struct BoatContent<Content: View>: View {
         switch session.state {
         case .needsSignIn:
             ContentUnavailableView {
-                Label(session.isSignedOut ? "Your access ended" : session.server.name, systemImage: "person.badge.key")
+                Label(session.isSignedOut ? "Your access ended" : "Connect to \(session.server.name)", systemImage: "person.badge.key")
             } description: {
                 if session.server.asked != nil {
-                    Text("Waiting for an admin")
-                } else {
-                    Text(session.refusal?.text ?? "This boat shows nothing until an admin lets you in or you sign in.")
+                    Text("Waiting for approval")
+                } else if let refusal = session.refusal {
+                    Text(refusal.text)
                 }
             } actions: {
                 if session.server.asked != nil {
-                    Button("See the request") { joining = .status }.buttonStyle(.borderedProminent)
+                    Button("See the request") { joining = .status }.mainButton()
                 } else if session.access?.canAsk == true {
-                    Button("Request access") { joining = .request }.buttonStyle(.borderedProminent)
+                    Button("Request access") { joining = .request }.mainButton()
                     Button("Sign in with a password") { joining = .password }
                 } else {
-                    Button("Sign in with a password") { joining = .password }.buttonStyle(.borderedProminent)
+                    Button("Sign in with a password") { joining = .password }.mainButton()
                 }
             }
         case .otherBoat:

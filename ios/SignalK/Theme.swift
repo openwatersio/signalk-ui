@@ -40,6 +40,20 @@ private nonisolated func parts(_ rgb: UInt32) -> (red: Double, green: Double, bl
 extension View {
     /// Colors everything inside. Sheets are drawn outside whatever opened them, so each needs it too.
     func themed() -> some View { modifier(Themed()) }
+
+    /// The button a page is about.
+    func mainButton() -> some View { modifier(MainButton()) }
+}
+
+/// The system writes on its prominent buttons in white, which can't be read on the light blue of the dark looks.
+private struct MainButton: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        content.buttonStyle(.borderedProminent)
+            .foregroundStyle(!isEnabled ? AnyShapeStyle(.tertiary) : AnyShapeStyle(scheme == .dark ? Color.black : .white))
+    }
 }
 
 /// Light and dark use the system's own neutrals and take only the tint from our tokens.
@@ -125,7 +139,7 @@ private struct Confirm: ViewModifier {
                         isPresented = false
                         perform()
                     }
-                    .buttonStyle(.borderedProminent)
+                    .mainButton()
                     Button("Cancel", role: .cancel) { isPresented = false }
                 }
                 .multilineTextAlignment(.center)

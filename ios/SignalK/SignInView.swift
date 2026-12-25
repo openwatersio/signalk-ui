@@ -45,7 +45,7 @@ struct SignInView: View {
             if let problem {
                 Label(problem, systemImage: "exclamationmark.circle").foregroundStyle(.wrong)
             } else if let host = URL(string: session.address)?.host() {
-                Text("Your password goes to \(host).")
+                Text(["Your password goes to \(host).", session.access?.singleSignOnNote].compactMap(\.self).joined(separator: " "))
             }
         }
         Section {

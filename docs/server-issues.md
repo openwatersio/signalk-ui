@@ -256,6 +256,15 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **In this UI:** dismissed add-ons are saved as patches, and read again every minute while one is failing.
 - **Status:** not reported upstream.
 
+## An access request can't be taken back
+
+- **Where:** `src/requestResponse.ts` and `src/tokensecurity.ts`. A request has an address to read how it stands, and none to withdraw it.
+- **What happens:** someone who stops waiting, or chooses to sign in with a password instead, leaves the request in the admin's list until the server forgets it, an hour or more later. Asking again adds a second one for the same phone. Approving the first lets nobody in, since the phone no longer asks about it.
+- **Evidence:** reproduced on 2.38.2 with the native apps. After going back from a request, it was still listed at `/skServer/security/access/requests`.
+- **In this UI:** the native apps stop asking about it and forget it. Each request ends in a short code, so an admin can match it to the one on the phone's screen.
+- **What would need to change:** `DELETE` on the request's address, from whoever knows it, would withdraw it and send `ACCESS_REQUEST`.
+- **Status:** not reported upstream.
+
 ## An access request expires without telling anyone
 
 - **Where:** `src/requestResponse.ts`, `pruneRequests`. It deletes requests older than an hour, every 15 minutes, without sending `ACCESS_REQUEST`.

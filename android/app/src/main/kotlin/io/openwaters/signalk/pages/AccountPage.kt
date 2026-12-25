@@ -31,6 +31,7 @@ import io.openwaters.signalk.server.Servers
 import io.openwaters.signalk.server.Session
 import io.openwaters.signalk.single
 import kotlinx.coroutines.launch
+import java.util.UUID
 
 /** The open boat and who is signed in to it, and what is set for this device. */
 @Composable
@@ -67,8 +68,8 @@ fun AccountPage(
                 line = {
                     Text(
                         when {
-                            hasSession -> "Signed in as ${access?.name.takeIf { !signIn.user.startsWith("Signal K on") } ?: signIn.user}"
-                            isWaiting -> "Waiting for an admin"
+                            hasSession -> signedInAs(access?.name ?: signIn.user)
+                            isWaiting -> "Waiting for approval"
                             canSignIn -> "Not signed in"
                             access != null -> "Security is off, so nobody signs in"
                             else -> "Not connected"
@@ -119,3 +120,6 @@ fun AccountPage(
     }
     if (isSwitching) ServerSwitcher(servers, session, onServer, onServers = { onOpen(Screen.Servers) }) { isSwitching = false }
 }
+
+/** An approved device is known to the server by an ID, which says nothing to anyone. */
+internal fun signedInAs(name: String) = if (runCatching { UUID.fromString(name) }.isSuccess) "Approved by an admin" else "Signed in as $name"

@@ -99,11 +99,27 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
     }
 
     /** Goes on with a boat that was just added. */
-    fun arrive(boat: String, asks: Boolean) {
+    fun arrive(boat: String, last: String?, asks: Boolean) {
+        this.last = last
         show(boat)
         startOver()
         place = Place.HOME
         if (asks) open(Screen.Join(Joining.ADDED))
+    }
+
+    /** The boat that was open before the one just added. */
+    var last: String? = null
+        private set
+
+    /** Goes back to choosing a boat, with this one open behind it when there is one. */
+    fun chooseAgain(boat: String?) {
+        boat?.let(::show)
+        startOver()
+        place = Place.HOME
+        if (boat == null) return
+        place = Place.ACCOUNT
+        open(Screen.Servers)
+        open(Screen.AddServer)
     }
 
     fun startOver() = Place.entries.forEach(::startOver)
@@ -116,11 +132,12 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
     companion object {
         val Saver = listSaver<Navigator, String>(
             save = { navigator ->
-                listOf(navigator.place.name, navigator.boat.orEmpty()) + navigator.stacks.flatMap { (place, screens) -> screens.map { "${place.name} ${it.address}" } }
+                listOf(navigator.place.name, "${navigator.boat.orEmpty()} ${navigator.last.orEmpty()}") + navigator.stacks.flatMap { (place, screens) -> screens.map { "${place.name} ${it.address}" } }
             },
             restore = { kept ->
                 val screens = kept.drop(2).groupBy({ Place.valueOf(it.substringBefore(' ')) }, { Screen.at(it.substringAfter(' ')) })
-                Navigator(Place.valueOf(kept.first()), screens, kept[1].ifEmpty { null })
+                Navigator(Place.valueOf(kept.first()), screens, kept[1].substringBefore(' ').ifEmpty { null })
+                    .apply { last = kept[1].substringAfter(' ', "").ifEmpty { null } }
             },
         )
     }

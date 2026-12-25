@@ -6,86 +6,119 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import io.openwaters.signalk.CenteredPage
 import io.openwaters.signalk.FORM_WIDTH
-import io.openwaters.signalk.Heading
-import io.openwaters.signalk.ListPage
+import io.openwaters.signalk.MainButton
 import io.openwaters.signalk.NearbyBoat
-import io.openwaters.signalk.NotAllowed
+import io.openwaters.signalk.Page
 import io.openwaters.signalk.R
 import io.openwaters.signalk.Row
 import io.openwaters.signalk.core.Address
 import io.openwaters.signalk.nearbyBoats
 import io.openwaters.signalk.server.Reached
 import io.openwaters.signalk.server.Servers
-import io.openwaters.signalk.single
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.seconds
+
+/** One question to a page. */
+private enum class Step { FIND, CHOOSE, ADDRESS }
 
 /**
- * Adding a boat: the ones on this network, or an address.
+ * Finds a boat: the ones on this network, or an address. A new install starts with it, and starts by saying what it is about
+ * to look for, since Android can ask about that as soon as it looks.
  *
  * @param onBack null on the first run, when there is nothing to go back to.
- * @param onAdded told which boat, and whether to ask how to go on with it.
+ * @param onAdded told which boat, which one was open before, and whether to ask how to get into it.
  */
 @Composable
-fun AddServerPage(servers: Servers, onBack: (() -> Unit)?, onAdded: (boat: String, asks: Boolean) -> Unit) {
+fun AddServerPage(
+    servers: Servers, onBack: (() -> Unit)?, nearby: (Context) -> Flow<List<NearbyBoat>> = ::nearbyBoats,
+    onAdded: (boat: String, last: String?, asks: Boolean) -> Unit,
+) {
+    val isFirst = onBack == null
     val saved by servers.all.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val network = rememberNetworkPermission()
+    val kept = LocalContext.current.getSharedPreferences("adding", Context.MODE_PRIVATE)
+    var step by rememberSaveable { mutableStateOf(if (isFirst && !kept.getBoolean(HAS_LOOKED, false)) Step.FIND else Step.CHOOSE) }
     var text by rememberSaveable { mutableStateOf("") }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
-    var isBusy by remember { mutableStateOf(false) }
+    /** What is being connected to. */
+    var trying by remember { mutableStateOf<String?>(null) }
     var asking by remember { mutableStateOf<Asking?>(null) }
 
     /** @param trusted the certificate someone just agreed to, and where. */
     fun connect(urls: List<String>, name: String?, tried: String, trusted: Pair<String, String>? = null) {
-        if (isBusy) return
-        isBusy = true
+        if (trying != null) return
+        trying = tried
         error = null
         scope.launch {
             when (val reached = servers.reach(urls, listOfNotNull(trusted).toMap())) {
                 is Reached.Boat -> {
                     val isKnown = servers.known(reached) != null
+                    val last = servers.open.value?.id
                     val added = servers.add(reached, name ?: reached.url.toUri().host.orEmpty())
                     // One that was here already has been asked about.
-                    if (added != null) onAdded(added.id, !isKnown)
+                    if (added != null) onAdded(added.id, last, !isKnown)
                     else error = "${servers.known(reached)?.saved?.value?.name} uses https at this address. " +
                         "To use plain http instead, remove the boat and add it again."
                 }
@@ -93,9 +126,9 @@ fun AddServerPage(servers: Servers, onBack: (() -> Unit)?, onAdded: (boat: Strin
                 // It changed since someone agreed to it a moment ago.
                 is Reached.ChangedCertificate -> asking = Asking(reached.url, reached.sha256, urls, name, tried)
                 Reached.AnotherBoat, Reached.Nobody ->
-                    error = "Can’t reach Signal K at $tried. Check that this device is on the boat’s network."
+                    error = "Can’t reach $tried. Check that you’re on the boat’s Wi-Fi."
             }
-            isBusy = false
+            trying = null
         }
     }
 
@@ -113,26 +146,57 @@ fun AddServerPage(servers: Servers, onBack: (() -> Unit)?, onAdded: (boat: Strin
     // Allowed after all, in Android's settings.
     if (network.isGranted && error == NOT_ALLOWED) error = null
 
-    ListPage("Add a server", onBack) {
-        if (network.isGranted) nearby { boat -> connect(boat.urls, boat.name, tried = boat.name) }
-        else single("Nearby", footer = "Android asks before an app may reach other devices on your network.") {
-            Row("Look for boats on this network", onClick = { network.ask({}) {} }, icon = R.drawable.ic_sensors)
+    var hasAskedToLook by rememberSaveable { mutableStateOf(false) }
+    fun go(to: Step) {
+        if (to == Step.FIND) hasAskedToLook = false
+        error = null
+        step = to
+    }
+    val back: (() -> Unit)? = when {
+        step == Step.ADDRESS -> { { go(Step.CHOOSE) } }
+        step == Step.CHOOSE && isFirst -> { { go(Step.FIND) } }
+        else -> onBack
+    }
+    BackHandler(back != null) { back?.invoke() }
+    // Nothing but the demo can be saved while there is no boat to open.
+    val demo = saved.firstOrNull().takeIf { isFirst }
+    val tryDemo = @Composable { if (demo != null) TextButton({ if (trying == null) servers.open(demo) }) { Text("Try the demo") } }
+
+    when (step) {
+        Step.FIND -> CenteredPage("Find your boat", "Join the boat’s Wi-Fi first.", picture = { Mark() }) {
+            MainButton("Find my boat", { go(Step.CHOOSE) })
+            tryDemo()
         }
-        if (network.isRefused) single { NotAllowed(NOT_ALLOWED, appSettings(LocalContext.current)) }
-        if (onBack == null) for (session in saved) single("No boat at hand?", footer = "A boat on the internet that anyone can look at.") {
-            val demo by session.saved.collectAsStateWithLifecycle()
-            Row(demo.name, onClick = { if (!isBusy) servers.open(session) }, line = { ServerStatus(session, saved) })
+        Step.CHOOSE -> {
+            LaunchedEffect(Unit) {
+                kept.edit { putBoolean(HAS_LOOKED, true) }
+                if (!hasAskedToLook) network.ask({}) {}
+                hasAskedToLook = true
+            }
+            Choose(
+                if (isFirst) "Choose your boat" else "Add a boat", network, nearby, back, trying, error,
+                onBoat = { connect(it.urls, it.name, tried = it.name) },
+            ) {
+                TextButton({ go(Step.ADDRESS) }) { Text("Enter an address") }
+                tryDemo()
+            }
         }
-        item {
-            Column(Modifier.padding(top = 24.dp).widthIn(max = FORM_WIDTH)) {
+        Step.ADDRESS -> Page({ Text("Enter an address") }, back) { inside ->
+            val focus = remember { FocusRequester() }
+            LaunchedEffect(Unit) { focus.requestFocus() }
+            Column(
+                Modifier.padding(inside).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)
+                    .wrapContentWidth(Alignment.Start).widthIn(max = FORM_WIDTH),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 OutlinedTextField(
-                    text, { text = it; error = null }, Modifier.fillMaxWidth(), label = { Text("Address") }, placeholder = { Text("signalk.local") },
-                    supportingText = { Text(error ?: "The address you use in a browser works here.") }, isError = error != null, singleLine = true,
+                    text, { text = it; error = null }, Modifier.fillMaxWidth().focusRequester(focus), label = { Text("Address") }, placeholder = { Text("signalk.local") },
+                    supportingText = error?.let { { Text(it) } }, isError = error != null, singleLine = true,
                     keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, KeyboardType.Uri, ImeAction.Go),
                     keyboardActions = KeyboardActions(onGo = { if (text.isNotBlank()) connectToText() }),
                 )
-                Button(::connectToText, Modifier.fillMaxWidth().padding(top = 8.dp), enabled = text.isNotBlank() && !isBusy) {
-                    if (isBusy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text("Connect")
+                Button(::connectToText, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = text.isNotBlank() && trying == null) {
+                    if (trying != null) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text("Connect")
                 }
             }
         }
@@ -157,24 +221,67 @@ private class Asking(
     val url: String, val sha256: String, val urls: List<String>, val name: String?, val tried: String,
 )
 
-private fun LazyListScope.nearby(onBoat: (NearbyBoat) -> Unit) = item {
+/** The boats on this network, or why there are none. */
+@Composable
+private fun Choose(
+    title: String, network: NetworkPermission, nearby: (Context) -> Flow<List<NearbyBoat>>, onBack: (() -> Unit)?, trying: String?, error: String?,
+    onBoat: (NearbyBoat) -> Unit, links: @Composable ColumnScope.() -> Unit,
+) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val boats by produceState(emptyList<NearbyBoat>()) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { nearbyBoats(context).collect { value = it } }
+    var searches by remember { mutableIntStateOf(0) }
+    val boats by produceState(emptyList<NearbyBoat>(), network.isGranted, searches) {
+        value = emptyList()
+        if (network.isGranted) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { nearby(context).collect { value = it } }
     }
-    Column {
-        Heading("Nearby")
-        if (boats.isEmpty()) Row("Looking for boats…", leading = { CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) })
-        boats.forEachIndexed { index, boat ->
-            Row(
-                boat.name, index, boats.size, { onBoat(boat) },
-                line = { Text(boat.urls.first().substringAfter("://")) },
-            )
+    val hasSearchedForLong by produceState(false, network.isGranted, searches) {
+        value = false
+        delay(LONG_SEARCH)
+        value = true
+    }
+    when {
+        network.isRefused -> CenteredPage("Can’t look for boats", "Allow nearby devices for Signal K in Android’s settings.", onBack, below = links) {
+            MainButton("Open settings", { context.startActivity(appSettings(context)) })
+        }
+        network.isGranted && boats.isEmpty() && hasSearchedForLong -> CenteredPage("No boats found", "Join the boat’s Wi-Fi, then try again.", onBack, below = links) {
+            MainButton("Try again", { searches++ })
+        }
+        else -> Page({ Text(title) }, onBack) { inside ->
+            Column(Modifier.fillMaxSize().padding(inside).padding(bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                ) {
+                    if (boats.isEmpty()) Row("Looking for boats…", leading = { Spinner() })
+                    boats.forEachIndexed { index, boat ->
+                        // Boats go by their names. Where two share one, the address tells them apart.
+                        val isShared = boats.count { it.name.equals(boat.name, ignoreCase = true) } > 1
+                        Row(
+                            boat.name, index, boats.size, { onBoat(boat) },
+                            line = if (isShared) { { Text(boat.urls.first().substringAfter("://")) } } else null,
+                            end = if (trying == boat.name) { { Spinner() } } else null,
+                        )
+                    }
+                    if (error != null) Text(error, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error)
+                }
+                links()
+            }
         }
     }
 }
 
+@Composable
+private fun Spinner() = CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+
+/** Signal K's own mark, in the ink that shows on this background. */
+@Composable
+private fun Mark() = Image(
+    painterResource(if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) R.drawable.ic_mark_dark else R.drawable.ic_mark),
+    contentDescription = null, Modifier.padding(bottom = 24.dp),
+)
+
+private const val HAS_LOOKED = "hasLooked"
+private val LONG_SEARCH = 6.seconds
 private const val NOT_ALLOWED = "Signal K isn’t allowed to look for boats on your network."
 
 private fun appSettings(context: Context) = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri())

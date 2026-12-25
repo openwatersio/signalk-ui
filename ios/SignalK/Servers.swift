@@ -11,8 +11,6 @@ import WebKit
 final class Servers {
     private(set) var sessions: [Session] = []
     private(set) var openID: UUID?
-    /// A new install's first boat, while it asks how to go on.
-    var joining: Session?
     /// Where in the menu to go next, such as after touching an alert.
     var destination: Place?
 
@@ -105,7 +103,8 @@ final class Servers {
         save()
     }
 
-    /// Adds a server and opens it. One that is already here learns another address, unless that would undo its https.
+    /// Adds a boat, which stays closed until someone is through the ways into it. One that is already here opens, and learns another
+    /// address, unless that would undo its https.
     func add(_ arrival: Arrival, name: String, certificate: String?) throws(UsesHTTPS) -> Session {
         if let known = sessions.first(where: { $0.server.matches(arrival) }) {
             guard known.add(arrival, certificate: certificate) else { throw UsesHTTPS(name: known.server.name) }
@@ -113,16 +112,15 @@ final class Servers {
             return known
         }
         let added = session(SavedServer(name: name, arrival: arrival, certificate: certificate))
-        if open == nil { joining = added }
         sessions.append(added)
-        open(added, at: .home)
+        save()
         added.start()
         return added
     }
 
     /// Forgets a server, with its sign-in and whatever its web apps kept here.
     func remove(_ session: Session) {
-        session.stop()
+        session.discard()
         secrets.forget(session.id)
         sessions.removeAll { $0.id == session.id }
         if openID == session.id { openID = own.first?.id }
