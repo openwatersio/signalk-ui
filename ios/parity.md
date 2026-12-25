@@ -74,6 +74,7 @@ Built last, after the web's own redesign.
 | A connection that comes back by itself, and says when it is gone | Done |
 | Several boats, each with its own sign-in | Different on purpose. A browser has one boat at each address |
 | A sign-in goes only to the addresses where someone signed in, and only once the boat there has been checked | Different on purpose. A browser sends it to whatever answers at the address |
+| A demo boat to look at, saved on a new install | Different on purpose. A browser is already at a boat |
 | Finding boats on the network | Different on purpose. A browser can't look for them |
 | Trying harder when nobody answers | Behind. It gets louder while the app is open. At its loudest it sounds once, and is meant to repeat |
 | Alarms while the app is closed | Behind. They arrive for about half a minute after the app leaves the screen. More needs Local Push, which Apple has to allow |

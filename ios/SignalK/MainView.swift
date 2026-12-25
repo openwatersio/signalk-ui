@@ -6,8 +6,8 @@ enum Place: String {
     case home, data, notifications, account
 }
 
-/// The main menu: a glass bar on a phone, and a bar or a sidebar on a tablet. Without a server there is only one thing to
-/// do, so it's the whole screen.
+/// The main menu: a glass bar on a phone, and a bar or a sidebar on a tablet. Until a boat is open there is only one thing
+/// to do, so it's the whole screen.
 struct MainView: View {
     @Environment(Servers.self) private var servers
     @SceneStorage("place") private var place = Place.home

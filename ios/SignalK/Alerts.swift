@@ -164,7 +164,8 @@ extension Alerts: UNUserNotificationCenterDelegate {
     }
 }
 
-/// Passes on every boat's notifications as they change, and as they go unanswered.
+/// Passes on every boat's notifications as they change, and as they go unanswered. The demo's are nobody's to answer, so they
+/// stay in the app.
 struct Alerting: ViewModifier {
     @Environment(Servers.self) private var servers
     @Environment(Alerts.self) private var alerts
@@ -191,21 +192,21 @@ struct Alerting: ViewModifier {
 
     /// When the next one that nobody answers gets louder.
     private func nextStep(after now: Date) -> Date? {
-        servers.sessions.flatMap { session in session.notifications.compactMap { session.climbs.nextStep($0, after: now) } }.min()
+        servers.own.flatMap { session in session.notifications.compactMap { session.climbs.nextStep($0, after: now) } }.min()
     }
 
     private func all(at now: Date) -> Alerts.Everything {
         Alerts.Everything(
-            raised: raised(at: now), unheard: servers.sessions.filter { !$0.hasSaidNotifications }.map(\.id),
-            behind: servers.sessions.filter(\.isCatchingUp).map(\.id))
+            raised: raised(at: now), unheard: servers.own.filter { !$0.hasSaidNotifications }.map(\.id),
+            behind: servers.own.filter(\.isCatchingUp).map(\.id))
     }
 
     private func raised(at now: Date) -> [Alerts.Raised] {
-        servers.sessions.flatMap { session in
+        servers.own.flatMap { session in
             session.notifications.filter { !$0.isAcknowledged }.map {
                 Alerts.Raised(
                     id: "\(session.id) \($0.id)", title: session.title(of: $0), isUnworded: $0.waitsForWords && session.learning.contains($0.subject),
-                    boat: servers.sessions.count > 1 ? session.server.name : nil,
+                    boat: servers.own.count > 1 ? session.server.name : nil,
                     server: session.id, level: $0.level, attempt: session.climbs.attempt($0, at: now),
                     serverID: $0.serverID, createdAt: $0.createdAt)
             }
