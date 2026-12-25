@@ -179,7 +179,7 @@ With Reduce Transparency on, iOS makes the glass solid. The apps check that Home
 
 The items match the web's: Home, Data, Add-ons, Notifications and Account. Notifications shows a badge and is for everyone, since it holds the boat's alarms. Add-ons is for admins, and joins when it's built, [last](PLAN.md#stages).
 
-**Account is a screen in the apps.** On the web it opens a menu, but a tab has to lead somewhere. It lists the server that is open and who is signed in, a way to [switch](#servers), Appearance, Preferences, Settings, Help, and Sign out. On a tablet, Settings has its own place in the menu, as on the web.
+**Account is a screen in the apps.** On the web it opens a menu, but a tab has to lead somewhere. It lists the server that is open and who is signed in, a way to [switch](#servers), Appearance, Preferences, Settings, Help, Sign out and, last, the privacy policy. That row leaves the app, so it opens in the browser. On a tablet, Settings has its own place in the menu, as on the web.
 
 An open web app hides the menu, on a tablet too. There is always a visible way back, and an alarm shows in a line, at the bottom on iOS and at the top on Android.
 
