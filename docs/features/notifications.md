@@ -83,5 +83,5 @@ Other than Snooze, answers go to Signal K and come back to every device. Someone
 - It keeps no history. A notification leaves the list when it ends.
 - With security off, dismissing a failing plugin hides it in that browser only, because Signal K keeps nothing for apps then.
 - A failing plugin's recovery, or another failed try at installing it, is only noticed while an admin has the UI open. The 10 minutes start again when the connection drops.
-- With a dialog open, a toast can be touched or clicked but not reached with the Tab key. Closing the dialog first gets there. The sign-in page over changes that weren't saved can't be closed without giving them up.
+- With a dialog open, a toast can be touched or clicked but not reached with the Tab key. Closing the dialog first gets there. The sign-in page over changes that weren't saved can't be closed without signing in or giving them up.
 - Two sources reporting the same thing show as two notifications.

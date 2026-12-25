@@ -269,12 +269,15 @@ test('an alarm that makes no sound shows over a sign-in page that covers unsaved
   await toast.getByRole('button', { name: 'Snooze' }).click()
   await page.getByRole('menuitem', { name: 'For 5 minutes' }).click()
   await expect(toast).toHaveCount(0)
-  // Two of them, and the more urgent one is what it says.
-  await says({ [LOW]: { ...LOW_FUEL, state: 'alarm' } })
-  await expect(toast).toBeVisible()
+  // Of two as urgent, the one that sounds comes first, however old.
+  await says({ [LOW]: { ...LOW_FUEL, state: 'alarm', method: ['visual', 'sound'] } })
+  const sounding = toasts(page).getByRole('group', { name: 'An alarm is sounding' })
+  await expect(sounding).toBeVisible()
+  await says({ [OTHER]: { ...FLAT, state: 'alarm', method: ['visual'] } })
+  await expect(sounding).toContainText('and 1 more')
   // More urgent, so it is back. An emergency always sounds.
   await says({ [FAST]: { ...DRAGGING, state: 'emergency', method: ['visual'] } })
-  await expect(toasts(page).getByRole('group', { name: 'An emergency is sounding' })).toContainText('and 1 more')
+  await expect(toasts(page).getByRole('group', { name: 'An emergency is sounding' })).toContainText('and 2 more')
   await signIn.getByLabel('Password').fill('admin')
   await signIn.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByLabel('Delay (seconds)')).toHaveValue('30')

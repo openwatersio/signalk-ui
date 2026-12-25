@@ -145,8 +145,13 @@ function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[
         items.map(({ id }) => id)
       )
     )
-  // What is urgent shows there too, and Snooze is the way to stop its sound.
-  const urgent = canSee('boat') ? [] : (lists.boat ?? []).filter((n) => n.stays && !n.isQuiet)
+  // What is urgent shows there too. Of two as urgent, the one that sounds comes first, since Snooze is what stops it.
+  const sounds = (n: Item) => Number(alarming.includes(n.key))
+  const urgent = canSee('boat')
+    ? []
+    : (lists.boat ?? [])
+        .filter((n) => n.stays && !n.isQuiet)
+        .sort((a, b) => b.urgency - a.urgency || sounds(b) - sounds(a))
   const [hidden, ...more] = urgent
   const isUnheard = useIsUnheard(hidden?.key)
   const isHeard = !!hidden && alarming.includes(hidden.key) && !isUnheard
@@ -251,7 +256,7 @@ function Toast({ items: [first, ...others], isCovered, onClose, onPicking, onOpe
             <p className="line-clamp-2 leading-snug font-medium wrap-anywhere">{title}</p>
           )}
           <p className="flex gap-2 text-sm leading-snug text-muted-foreground">
-            <span className="truncate">
+            <span className="truncate empty:hidden">
               {notification && line === undefined ? <Standing notification={notification} now={now} /> : line}
             </span>
             {others.length > 0 && isCovered && <span className="flex-none">and {others.length} more</span>}
