@@ -234,7 +234,6 @@ test('leads to Signal Kâ€™s version from Notifications and search, and back', as
   await expect(row).toContainText(/Signal K \d/)
   await page.goBack()
   await expect(page.getByLabel('Search settings')).toHaveValue('signal k version')
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('asks before turning off a feature this UI needs', async ({ page }) => {
@@ -334,7 +333,6 @@ test('says that other sites wait for a restart, and other security settings donâ
   await page.getByLabel('Allowed websites').fill('https://example.com')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(restartBar(page)).toContainText('Security')
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('lets only apps set the course, right away', async ({ page }) => {
@@ -584,5 +582,4 @@ test('leaves History out on a Signal K too old to say what keeps it', async ({ p
   await expect(page.getByRole('link', { name: /^History/ })).toBeHidden()
   await page.goto('#/settings/history')
   await expect(page.getByText('Needs a newer Signal K')).toBeVisible()
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })

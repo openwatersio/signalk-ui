@@ -89,7 +89,8 @@ const pick = async (page: Page, tile: Locator, action: string) => {
     .getByRole('menuitem', { name: action })
     .click()
   // A person can't touch the next thing before the menu has gone.
-  await expect(page.getByRole('menu')).toHaveCount(0)
+  // A sheet hides the closing menu from `getByRole`, so this looks for the element.
+  await expect(page.locator('[role=menu]')).toHaveCount(0)
 }
 
 /** What is on Home, in the order it shows: the known apps by name, and widgets. */
@@ -463,10 +464,8 @@ test('shows an angle with its sign when someone turns port and starboard off', a
   await page.goto('./')
   const gauge = tileOf(page, 'gauge')
   await expect(gauge.getByRole('link')).toHaveAccessibleName(/: 10° port$/)
-  await page.getByRole('button', { name: /^More/ }).click()
-  await page.getByRole('menuitem', { name: 'Edit Home' }).click()
-  await page.locator('[data-widget=gauge]').click()
-  await page.getByRole('menuitem', { name: 'Settings' }).click()
+  await edit(page)
+  await pick(page, gauge, 'Settings')
   await page.getByRole('button', { name: 'Advanced' }).click()
   await page.getByLabel('Port and starboard').click()
   await page.getByRole('option', { name: 'Off' }).click()
