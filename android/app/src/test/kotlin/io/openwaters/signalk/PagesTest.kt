@@ -186,6 +186,17 @@ class PagesTest {
         text("b.local:3000").assertIsDisplayed()
     }
 
+    @Test fun theDemoIsOfferedToSomeoneWithABoat() {
+        val servers = boats(1)
+        val own = servers.open.value
+        var added: List<Any?>? = null
+        show { AddServerPage(servers, onBack = {}, nearby = { flowOf(emptyList()) }) { boat, last, asks -> added = listOf(boat, last, asks) } }
+        text("Try the demo").performClick()
+        val demo = servers.all.value.single { it.saved.value.isDemo }
+        assertEquals(demo, servers.open.value)
+        assertEquals(listOf(demo.id, own?.id, false), added)
+    }
+
     @Test @Config(qualifiers = TABLET)
     fun theWaysInStayNarrowOnATablet() {
         val session = boats(1).all.value.single()

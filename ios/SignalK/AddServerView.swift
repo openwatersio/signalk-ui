@@ -196,10 +196,12 @@ struct AddServerView: View {
         .onAppear { isTyping = true }
     }
 
-    @ViewBuilder private var demo: some View {
-        if isFirst, let session = servers.sessions.first(where: \.server.isDemo) {
-            Button("Try the demo") { servers.open(session, at: .home) }.disabled(isTrying)
+    private var demo: some View {
+        Button("Try the demo") {
+            servers.openDemo()
+            if !isFirst { dismiss() }
         }
+        .disabled(isTrying)
     }
 
     // MARK: - Connecting

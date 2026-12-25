@@ -89,7 +89,39 @@ class ServersTest {
         second.open(second.all.value.single())
         assertEquals("Demo boat", second.open.value?.saved?.value?.name)
         second.remove(second.all.value.single())
-        assertEquals(emptyList<Session>(), Servers(new, Clients(), scope).all.value)
+        val third = Servers(new, Clients(), scope)
+        assertEquals(emptyList<Session>(), third.all.value)
+        third.openDemo()
+        assertEquals(listOf(true), new.kept?.map { it.isDemo })
+        assertEquals("Demo boat", Servers(new, Clients(), scope).open.value?.saved?.value?.name)
+    }
+
+    /** A list saved before there was a demo has only boats of someone's own. */
+    @Test fun theDemoJoinsAListThatNeverHadIt() {
+        val own = SavedServer("own", "Aurora", AURORA, listOf("http://aurora.local"), isRenamed = true)
+        store.save(listOf(own))
+        store.openId = own.id
+        val upgraded = Servers(store, Clients(), scope)
+        val seen = mutableListOf<List<String>>()
+        CoroutineScope(scope.coroutineContext + Dispatchers.Unconfined).launch { upgraded.own.collect { boats -> seen += boats.map { it.id } } }
+        val demo = upgraded.openDemo()
+        assertEquals(demo, upgraded.open.value)
+        assertEquals(demo, upgraded.openDemo())
+        assertEquals(own, store.kept.first())
+        assertEquals(listOf(false, true), store.kept.map { it.isDemo })
+        upgraded.remove(demo)
+        assertEquals("own", upgraded.open.value?.id)
+        // Whoever watches those boats for alarms doesn't have to start over.
+        assertEquals(listOf(listOf("own")), seen)
+    }
+
+    @Test fun theDemoLeavesABoatOfSomeonesOwnConnected() = runBlocking<Unit> {
+        store.save(listOf(SavedServer.demo().copy(addresses = listOf(boat("urn:mrn:imo:mmsi:244999000", isLocked = false).url))))
+        val own = add(boat(isLocked = false).url)
+        own.until { it.connection == Connection.OPEN }
+        servers.openDemo().until { it.connection == Connection.OPEN }
+        assertEquals(Connection.OPEN, own.state.value.connection)
+        assertEquals(listOf(true, false), servers.all.value.map { it.saved.value.isDemo })
     }
 
     @Test fun theDemoIsConnectedOnlyWhileOpen() = runBlocking<Unit> {
@@ -122,6 +154,14 @@ class ServersTest {
         assertEquals(listOf(true, false), servers.all.value.map { it.saved.value.isDemo })
         assertEquals(own, servers.open.value)
         assertEquals(own, add(own.saved.value.addresses.single()))
+    }
+
+    @Test fun theDemosAddressIsTheDemoWhereverItIsInTheList() {
+        val own = SavedServer("own", "Aurora", SavedServer.demo().self, listOf("http://aurora.local"))
+        store.save(listOf(own, SavedServer.demo()))
+        val both = Servers(store, Clients(), scope)
+        assertEquals(true, both.known(Reached.Boat("https://demo.signalk.org", own.self, null))?.saved?.value?.isDemo)
+        assertEquals("own", both.known(Reached.Boat("http://192.168.1.10", own.self, null))?.id)
     }
 
     /** Two boats often share an address on different networks. One boat's sign-in must not go to the other. */

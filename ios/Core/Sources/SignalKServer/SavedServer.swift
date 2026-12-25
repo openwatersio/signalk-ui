@@ -23,7 +23,7 @@ public struct SavedServer: Codable, Sendable, Equatable, Identifiable {
     /// Access this device has asked for and not heard about.
     public var asked: AskedAccess?
 
-    /// A new install came with it, so it isn't anyone's own boat.
+    /// The app came with it, so it isn't anyone's own boat.
     public private(set) var isDemo = false
 
     public init(name: String, arrival: Arrival, certificate: String? = nil) {

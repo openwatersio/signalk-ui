@@ -27,7 +27,7 @@ data class SavedServer(
     /** By the address that gave it. Any server can claim to be this boat, so what one address gave never goes to another. */
     val signIns: Map<String, SignIn> = emptyMap(),
     val request: PendingRequest? = null,
-    /** A new install came with it, so it isn't anyone's own boat. */
+    /** The app came with it, so it isn't anyone's own boat. */
     val isDemo: Boolean = false,
 ) {
     val json: JsonElement

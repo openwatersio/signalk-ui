@@ -76,7 +76,7 @@ class AlertService : Service() {
             AlertLevel.entries.find { it.channel == left.notification.channelId }?.let { shown[left.tag] = Shown(it, UrgentLevel.entries[left.notification.extras.getInt(PRIORITY)]) }
         scope.launch {
             // The demo's are nobody's to answer.
-            servers.all.map { all -> all.filter { !it.saved.value.isDemo } }.collectLatest { sessions ->
+            servers.own.collectLatest { sessions ->
                 if (sessions.isEmpty()) awake.release() else @Suppress("WakelockTimeout") awake.acquire()
                 val known = sessions.map { it.id }.toSet()
                 shown.keys.filter { it.substringBefore(' ') !in known && it != TEST }.forEach(::end)

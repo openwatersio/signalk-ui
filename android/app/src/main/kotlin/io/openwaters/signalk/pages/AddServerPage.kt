@@ -61,7 +61,6 @@ import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import io.openwaters.signalk.CenteredPage
 import io.openwaters.signalk.FORM_WIDTH
@@ -95,7 +94,6 @@ fun AddServerPage(
     onAdded: (boat: String, last: String?, asks: Boolean) -> Unit,
 ) {
     val isFirst = onBack == null
-    val saved by servers.all.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val network = rememberNetworkPermission()
     val kept = LocalContext.current.getSharedPreferences("adding", Context.MODE_PRIVATE)
@@ -158,9 +156,14 @@ fun AddServerPage(
         else -> onBack
     }
     BackHandler(back != null) { back?.invoke() }
-    // Nothing but the demo can be saved while there is no boat to open.
-    val demo = saved.firstOrNull().takeIf { isFirst }
-    val tryDemo = @Composable { if (demo != null) TextButton({ if (trying == null) servers.open(demo) }) { Text("Try the demo") } }
+    val tryDemo = @Composable {
+        TextButton({
+            if (trying == null) {
+                val last = servers.open.value?.id
+                onAdded(servers.openDemo().id, last, false)
+            }
+        }) { Text("Try the demo") }
+    }
 
     when (step) {
         Step.FIND -> CenteredPage("Find your boat", "Join the boat’s Wi-Fi first.", picture = { Mark() }) {
