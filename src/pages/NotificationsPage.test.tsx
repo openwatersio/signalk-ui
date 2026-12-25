@@ -85,7 +85,7 @@ it('says all is well only once everything has been heard from', async () => {
 })
 
 it.each([
-  ['says so when the store can’t be read', 500, 'Couldn’t check the add-ons'],
+  ['says so when the store can’t be read', 500, 'Couldn’t check the plugins'],
   ['needs nothing from a store that is turned off', 404, ALL_WELL]
 ])('%s', async (_, status, expected) => {
   vi.stubGlobal('fetch', (url: string) =>
@@ -100,7 +100,7 @@ it.each([
   expect(screen.getByText(expected)).toBeTruthy()
 })
 
-it('doesn’t wait for a server too old to say which add-ons keep history', async () => {
+it('doesn’t wait for a server too old to say which plugins keep history', async () => {
   const has = open()
   await has(queries.plugins, [plugin('tides')])
   await has(queries.webapps, [])
@@ -116,7 +116,7 @@ it('waits for what the boat has', async () => {
   expect(screen.queryByText(ALL_WELL)).toBeNull()
 })
 
-it('says which add-on it is checking until its error has lasted long enough to list', async () => {
+it('says which plugin it is checking until its error has lasted long enough to list', async () => {
   await openWith(ERROR)
   expect(screen.getByText('Checking Tides')).toBeTruthy()
   expect(screen.queryByText(ALL_WELL)).toBeNull()

@@ -40,7 +40,7 @@ function open() {
   return { has, result: renderHook(() => useAnnouncements(), { wrapper }).result }
 }
 
-it('knows nothing of add-ons until what is installed has loaded, whichever comes first', async () => {
+it('knows nothing of plugins until what is installed has loaded, whichever comes first', async () => {
   const { has, result } = open()
   await has(queries.store, STORE)
   expect(result.current).toMatchObject({ installs: undefined, failing: undefined, updates: undefined })
@@ -50,7 +50,7 @@ it('knows nothing of add-ons until what is installed has loaded, whichever comes
   expect(result.current).toMatchObject({ installs: [], updates: [] })
 })
 
-it('knows which add-ons can’t run without the store', async () => {
+it('knows which plugins can’t run without the store', async () => {
   const { has, result } = open()
   await has(queries.webapps, [])
   await has(queries.plugins, [PLUGIN])
@@ -92,7 +92,7 @@ it('says which pages already show a failed update', async () => {
   const now = (state: object) =>
     has(queries.store, { ...STORE, installing: [{ name: 'tides', version: '2.0.0', ...state }] })
   await now({ installFailed: true })
-  expect(result.current.installs).toMatchObject([{ to: '/addons/tides', alsoOn: ['/addons/updates'] }])
+  expect(result.current.installs).toMatchObject([{ to: '/plugins/tides', alsoOn: ['/plugins/updates'] }])
 })
 
 it('doesn’t count on Updates to show an install that failed', async () => {

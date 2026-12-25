@@ -41,7 +41,7 @@ interface Housekeeping {
   announcements: Announcement[]
 }
 
-const UPDATES = '/addons/updates'
+const UPDATES = '/plugins/updates'
 const pageOf = (e: Addon) => (e.id === SERVER_PACKAGE ? VERSION_ADDRESS : addressOf(e))
 /** Updates lists what is installed, with how far its update got. */
 const isInUpdates = ({ installed, change }: Addon) => !!installed && change?.kind === 'update'
@@ -203,8 +203,8 @@ function UpdatesAvailable({ addons }: { addons: Addon[] }) {
   const count = addons.length
   return (
     <Row
-      to="/addons/updates"
-      title={count === 1 ? '1 add-on has an update' : `${count} add-ons have updates`}
+      to="/plugins/updates"
+      title={count === 1 ? '1 plugin has an update' : `${count} plugins have updates`}
       line={listNames(addons)}
     />
   )

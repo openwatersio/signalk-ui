@@ -21,7 +21,7 @@ This UI is an alpha, and a prototype of these ideas. What it does for the crew a
 | --- | --- | --- |
 | Data | Data | Built |
 | Notifications | Notifications | Built, with sound that grows more urgent when nobody answers. Taking over the screen is not. See the [spec](specs/notifications.md) |
-| Settings | Its page in Add-ons, as a form made from its schema | Built |
+| Settings | Its page in Plugins, as a form made from its schema | Built |
 | Widgets | Home, and a phone's own home screen | A [draft format](specs/widgets.md). Not built |
 | Things on a map | A chart app | Not designed here |
 
@@ -54,8 +54,8 @@ Three screens do what no declared form could, and each is a tool more than a set
 ### Running a program in a container
 
 - **What plugins build today:** 10 packages run another program in a container, and each has a panel showing its status and version, with buttons to check for an update and apply it. Nine share one helper library for the panel.
-- **Why it's the host's job:** installing, updating and watching what runs on the boat is what Add-ons is for. A person shouldn't learn a second way to update for each add-on that happens to run in a container.
-- **What the host gives:** the add-on's page shows the status and version of what it runs, and updates it, the way it does for the add-on itself.
+- **Why it's the host's job:** installing, updating and watching what runs on the boat is what Plugins is for. A person shouldn't learn a second way to update for each plugin that happens to run in a container.
+- **What the host gives:** the plugin's page shows the status and version of what it runs, and updates it, the way it does for the plugin itself.
 - **Where it stands:** not designed.
 
 ### Requesting access
@@ -75,5 +75,5 @@ It runs on a released server as it is. The fifth principle is where the server m
 
 ## Open questions
 
-- How an add-on declares its widgets, in a format that other dashboards can use too. The [widget spec](specs/widgets.md#open-decisions) has a proposal.
+- How a plugin declares its widgets, in a format that other dashboards can use too. The [widget spec](specs/widgets.md#open-decisions) has a proposal.
 - How a plugin adds to a map. Signal K's resources already carry routes, waypoints, notes and charts from plugins to chart apps, which is a place to start.

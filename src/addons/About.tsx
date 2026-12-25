@@ -42,7 +42,7 @@ export function About({ addon: e }: { addon: Addon }) {
               <Readme text={detail.data.readme} website={website} />
             </Suspense>
           ) : (
-            <p className="max-w-prose px-1 leading-relaxed">{e.about || 'The author hasn’t described this add-on.'}</p>
+            <p className="max-w-prose px-1 leading-relaxed">{e.about || 'No description'}</p>
           )}
         </Section>
       </div>
@@ -92,8 +92,8 @@ export function About({ addon: e }: { addon: Addon }) {
             </Card>
           )}
         </Section>
-        <Others title="Required add-ons" description="Installed along with it." ids={e.requires} />
-        <Others title="Recommended add-ons" ids={e.recommends} />
+        <Others title="Required plugins" description="Installed along with it." ids={e.requires} />
+        <Others title="Recommended plugins" ids={e.recommends} />
       </div>
     </div>
   )
@@ -131,7 +131,7 @@ export function SavedNotice({ detail }: { detail?: StoreDetail }) {
   if (!detail?.fromCache || detail.storeAvailable !== false) return null
   return (
     <p className="mt-6 px-1 text-muted-foreground">
-      The add-on store can’t be reached. These details were saved{' '}
+      The plugin store can’t be reached. These details were saved{' '}
       {detail.fetchedAt
         ? `on ${new Date(detail.fetchedAt).toLocaleDateString(undefined, { dateStyle: 'long' })}`
         : 'earlier'}{' '}

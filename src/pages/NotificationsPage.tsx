@@ -63,7 +63,7 @@ function Notifications({
         (!isConnected ? (
           <Message title="Waiting for Signal K">Notifications show up here once it answers.</Message>
         ) : checks.failed ? (
-          <Message title="Couldn’t check the add-ons" action={<Button onClick={checks.failed.retry}>Try again</Button>}>
+          <Message title="Couldn’t check the plugins" action={<Button onClick={checks.failed.retry}>Try again</Button>}>
             {checks.failed.why}
           </Message>
         ) : !isUpToDate || isLoading || checks.isPending ? (

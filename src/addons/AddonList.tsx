@@ -52,7 +52,7 @@ export function AddonList({ addons, short, line = (e) => e.line, end = installSt
 }
 
 export const addressOf = (e: Pick<Addon, 'id'>, page?: 'about' | 'log' | 'versions' | 'changes' | 'checks') =>
-  `/addons/${encodeURIComponent(e.id)}${page ? `/${page}` : ''}`
+  `/plugins/${encodeURIComponent(e.id)}${page ? `/${page}` : ''}`
 
 /** Where an update goes from and to. Until a restart, what is installed says the version it had before. */
 export function versionsOf({ installed, change }: Addon) {

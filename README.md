@@ -20,9 +20,9 @@ Signal K connects a boat's instruments to each other. Signal K UI connects them 
 
 Every page is laid out for a phone first, with controls sized for a finger. A larger screen shows more at once.
 
-| Phone                                                                                       | Tablet                                                                                    | Desktop                                                                                     |
-| ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| <img src="docs/screenshots/width-phone.png" alt="Adding an add-on, on a phone" width="150"> | <img src="docs/screenshots/width-tablet.png" alt="The same page on a tablet" width="265"> | <img src="docs/screenshots/width-desktop.png" alt="The same page on a desktop" width="420"> |
+| Phone                                                                                          | Tablet                                                                                    | Desktop                                                                                     |
+| ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| <img src="docs/screenshots/width-phone.png" alt="Installing a plugin, on a phone" width="150"> | <img src="docs/screenshots/width-tablet.png" alt="The same page on a tablet" width="265"> | <img src="docs/screenshots/width-desktop.png" alt="The same page on a desktop" width="420"> |
 
 There are native apps for [iOS](ios) and [Android](android) too, built from the same design.
 
@@ -37,12 +37,12 @@ The colors [follow the boat](docs/features/colors.md): light by day, dark at nig
 ### Admin
 
 - **[Data](docs/features/data.md):** the stock Data Browser is a table of Signal K paths. Here you browse data the way you browse settings on a phone, with names in plain words and values in the units you chose.
-- **[Add-ons](docs/features/add-ons.md):** you install an add-on, set it up, turn it on and read its log on one page. In the stock admin UI those jobs are spread over several.
+- **[Plugins](docs/features/plugins.md):** you install a plugin, set it up, turn it on and read its log on one page. In the stock admin UI those jobs are spread over several.
 - **[Settings](docs/features/settings.md):** settings are grouped by what you want to change, not by how the server is built. Search takes you to the exact one.
 
-| Data                                                                                                                                           | An add-on                                                                                    |
+| Data                                                                                                                                           | A plugin                                                                                     |
 | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| <img src="docs/screenshots/data.png" alt="The boat's wind values in Data, with one value's settings and alarm limits beside them" width="410"> | <img src="docs/screenshots/addon.png" alt="An add-on's page, with its settings" width="410"> |
+| <img src="docs/screenshots/data.png" alt="The boat's wind values in Data, with one value's settings and alarm limits beside them" width="410"> | <img src="docs/screenshots/plugin.png" alt="A plugin's page, with its settings" width="410"> |
 
 ### Dashboards and widgets
 
@@ -76,7 +76,7 @@ The [philosophy](docs/philosophy.md) has the rest.
 Nothing here is needed to run this UI. Building a second interface on the server's APIs showed where a client has to guess or work around something, and we wrote those places down:
 
 - [Server issues](docs/server-issues.md) lists behavior that looks like a bug or a gap, with the evidence for each and what would need to change. We mean to report each one upstream or send a fix.
-- [Server changes to propose](docs/ROADMAP.md#server-changes-to-propose) lists features, such as loading a new add-on without a restart.
+- [Server changes to propose](docs/ROADMAP.md#server-changes-to-propose) lists features, such as loading a new plugin without a restart.
 
 ## Contributing
 

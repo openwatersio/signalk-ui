@@ -178,7 +178,7 @@ export function settingsGroups({ isSecure, canChooseHistory, security, server }:
               {
                 to: '/settings/history',
                 title: 'History',
-                line: 'Which add-on to use for past data',
+                line: 'Which plugin to use for past data',
                 keywords: 'trends trips'
               }
             ]

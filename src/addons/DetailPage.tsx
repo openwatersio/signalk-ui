@@ -39,7 +39,7 @@ export function DetailPage({
         // One that isn't installed is only known once the catalog has loaded.
         <Loading />
       ) : (
-        <Message title="Can’t find this add-on" />
+        <Message title="Not found" />
       )}
     </Page>
   )

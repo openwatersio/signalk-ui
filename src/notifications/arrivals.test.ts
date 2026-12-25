@@ -72,7 +72,7 @@ describe('one that ends and comes back', () => {
   const back = (item: Waiting, at: number) =>
     run({ boat: [] }, { boat: [item] }, { boat: [] }, { lists: { boat: [item] }, at })
 
-  it('is news at once when it is an alarm, or an add-on that failed again', () => {
+  it('is news at once when it is an alarm, or a plugin that failed again', () => {
     expect(back(alarm('a'), 1)).toEqual(['boat a'])
     expect(back(warn('a', { isNewsAgain: true }), 1)).toEqual(['boat a'])
   })

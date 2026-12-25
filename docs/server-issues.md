@@ -100,12 +100,12 @@ These would help other clients the most:
 - **What happens:** the server falls back to the boat's preset while the name is missing. A later preset with the same ID, such as a second copy of the same built-in, silently becomes the choice of everyone who had picked the deleted one.
 - **In this UI:** shows anyone whose choice is missing as using the default. It can't clear other people's files, since only their owner can read them.
 
-## An add-on's last release date is the date it was last tested
+## A plugin's last release date is the date it was last tested
 
 - **Where:** `src/interfaces/appstore.js`, where the detail of one package is put together. When the plugin registry knows the package, `indicators.rawMetrics.lastReleaseDate` is set from the registry's `last_tested`.
 - **What happens:** the stock UI shows that date as "Last release" on the Indicators tab. The registry tests packages again without a new release, so the date can be later than the newest version's.
 - **Evidence:** found by reading the code of 2.38.2, not yet reproduced.
-- **In this UI:** not shown. An add-on's About gives the date of its newest version from the catalog's `updated`.
+- **In this UI:** not shown. A plugin's About gives the date of its newest version from the catalog's `updated`.
 - **Status:** not reported.
 
 ## Release notes come from the whole repository
@@ -113,15 +113,15 @@ These would help other clients the most:
 - **Where:** `src/appstore/github-releases.ts`, `parseGithubSlug`. It keeps the owner and repository of a package's GitHub address and drops any folder after them.
 - **What happens:** for a package that lives in a folder of a larger repository, the changelog in its detail is every release of that repository, including releases of other packages.
 - **Evidence:** found by reading the code of 2.38.2, not yet reproduced.
-- **In this UI:** What's new shows them as the add-on's release notes.
+- **In this UI:** What's new shows them as the plugin's release notes.
 - **Status:** not reported.
 
-## An add-on the registry hasn't tested is reported as failing to install
+## A plugin the registry hasn't tested is reported as failing to install
 
 - **Where:** `src/appstore/registry.ts`, `badgesToIndicators`. A registry entry without `badges_stable` gets an empty set of badges, and the `compatible` check is `fail` whenever that badge is missing.
-- **What happens:** an add-on the registry lists but has no stable results for is shown with "Plugin failed to install", in the list and in its detail.
+- **What happens:** a plugin the registry lists but has no stable results for is shown with "Plugin failed to install", in the list and in its detail.
 - **Evidence:** found by reading the code of 2.38.2, not yet reproduced.
-- **In this UI:** such an add-on shows "Problems found" and a failed Installs check.
+- **In this UI:** such a plugin shows "Problems found" and a failed Installs check.
 - **Status:** not reported.
 
 ## Removing a value's limits leaves its notification going
@@ -166,12 +166,12 @@ These would help other clients the most:
 - **In this UI:** Server features says so before turning Web apps off, and warns that neither UI will open when Plugins is off too.
 - **Status:** not reported upstream.
 
-## Restoring a backup doesn't install add-ons
+## Restoring a backup doesn't install plugins
 
 - **Where:** `src/modules.ts`, `restoreModules`, called at the end of `POST /skServer/restore`.
-- **What happens:** the last step of a restore, "Installing Plugins", runs `npm --save --ignore-scripts remove` with no package name. npm refuses, and the server says the restore is complete whatever npm answered. A backup made without `includePlugins` puts the list of add-ons back but not the add-ons.
+- **What happens:** the last step of a restore, "Installing Plugins", runs `npm --save --ignore-scripts remove` with no package name. npm refuses, and the server says the restore is complete whatever npm answered. A backup made without `includePlugins` puts the list of plugins back but not the plugins.
 - **Evidence:** read in 2.38.2. The same command, run by hand with npm 11 in a folder whose `package.json` lists a package that isn't installed, fails with "Must provide a package name to remove" and installs nothing. Not tried through a restore on a clean server.
-- **In this UI:** Backups says that including add-ons saves reinstalling them.
+- **In this UI:** Backups says that including plugins and apps saves reinstalling them.
 - **Status:** not reported upstream.
 
 ## Source priority isn't restored
@@ -219,7 +219,7 @@ These would help other clients the most:
 
 ## A change to metadata doesn't say whether it is all of it
 
-- **Where:** meta deltas on `/signalk/v1/stream`. `src/put.ts` sends all of a path's metadata after a change or a removal, and an add-on's delta passes through with only what it sets.
+- **Where:** meta deltas on `/signalk/v1/stream`. `src/put.ts` sends all of a path's metadata after a change or a removal, and a plugin's delta passes through with only what it sets.
 - **What happens:** when a field is removed, such as a name or the alarm limits, nothing in the delta says so. A client that adds each one to what it had keeps the old name until it reads the data again.
 - **Evidence:** read in the source of 2.38.2, where the `DELETE` handler sends what is left and nothing about the field it removed.
 - **In this UI:** an update from `defaults`, which is how the server names its own, or from no source replaces what was there. Any other adds to it. Servers before 2.36 leave the preset's display units out of a change, so those are kept unless the value had units of its own.
@@ -238,9 +238,9 @@ These would help other clients the most:
 ## A refused npm search looks like an empty or short catalog
 
 - **Where:** `src/modules.ts`, `searchByKeyword` and `findModulesWithKeyword`.
-- **What happens:** when npm refuses a page of a search, the server stops there and treats the pages it has as the whole answer. `GET /skServer/appstore/available/` then succeeds with add-ons missing, or none at all, and the server keeps that answer for a minute.
+- **What happens:** when npm refuses a page of a search, the server stops there and treats the pages it has as the whole answer. `GET /skServer/appstore/available/` then succeeds with plugins missing, or none at all, and the server keeps that answer for a minute.
 - **Evidence:** on signalk-server 2.38.2, with the `signalk:modules:npm` debug log on, several servers searching at once were refused with status 429. The catalog of one of them came back empty.
-- **In this UI:** an add-on that isn't in the answer can't be found, as though it didn't exist. The browser tests start several servers, so they share npm's answers through [test/npm-search.mjs](../test/npm-search.mjs).
+- **In this UI:** a plugin that isn't in the answer can't be found, as though it didn't exist. The browser tests start several servers, so they share npm's answers through [test/npm-search.mjs](../test/npm-search.mjs).
 - **Status:** not reported upstream.
 
 ## The permission a device asks for isn't what the server checks
@@ -256,7 +256,7 @@ These would help other clients the most:
 - **Where:** `src/interfaces/applicationData.js`. It stops before adding its routes when security is off, and answers every save with 405.
 - **What happens:** an app has nowhere on the server to keep anything, for a person or for the boat, though anyone may change every other setting.
 - **Evidence:** 2.38.2's own code run with security off. Reading answers 404, and saving answers 405, "security is not enabled".
-- **In this UI:** Home's layout and dismissed add-ons stay in the browser, so each device has its own.
+- **In this UI:** Home's layout and dismissed plugins stay in the browser, so each device has its own.
 - **Status:** not reported upstream.
 
 ## Application data splits a path at its dots
@@ -264,7 +264,7 @@ These would help other clients the most:
 - **Where:** `src/interfaces/applicationData.js`. It turns the slashes in the address into dots, then looks up the result with lodash.
 - **What happens:** saving to `…/my.plugin` stores `{ "my": { "plugin": … } }`, so a name with a dot in it can't be a key. Nothing tells other clients that the data changed, either.
 - **Evidence:** 2.38.2's own code, saved to and read back. A JSON patch sent to the file's own address keeps the name whole.
-- **In this UI:** dismissed add-ons are saved as patches, and read again every minute while one is failing.
+- **In this UI:** dismissed plugins are saved as patches, and read again every minute while one is failing.
 - **Status:** not reported upstream.
 
 ## An access request can't be taken back
@@ -292,10 +292,10 @@ These would help other clients the most:
 - **In this UI:** the page and the phone apps ask about a request that doesn't exist right after subscribing, and what comes before the 404 was already there. On a boat with very many notifications and a slow link, one that comes after it looks new.
 - **Status:** not reported upstream.
 
-## An add-on's error has no start time
+## A plugin's error has no start time
 
 - **Where:** `src/index.ts`, `doSetProviderStatus`.
-- **What happens:** a status carries the time it was last set. An add-on that repeats its error moves that time with every repeat, so a client can't tell a new failure from an old one.
+- **What happens:** a status carries the time it was last set. A plugin that repeats its error moves that time with every repeat, so a client can't tell a new failure from an old one.
 - **Evidence:** read in 2.38.2.
 - **In this UI:** a failure is timed from when the page first sees it, so it's listed a minute after the page opens however old it is.
 - **Status:** not reported upstream.
@@ -384,7 +384,7 @@ These would help other clients the most:
 ## A Yacht Devices connection without createDevice never sends
 
 - **Where:** `ydgw02.js` in `@canboat/canboatjs`, `cansend` and `_transform`. It is ready to send when `createDevice` is `false`, or once its device has an address when it is `true`.
-- **What happens:** when `createDevice` isn't set, neither is ever the case. Data arrives as usual, and what Signal K and its add-ons send to the bus is dropped without an error, such as AIS targets, an autopilot's commands and the requests that ask devices who they are. The admin UI shows the setting as off, the same as `false`.
+- **What happens:** when `createDevice` isn't set, neither is ever the case. Data arrives as usual, and what Signal K and its plugins send to the bus is dropped without an error, such as AIS targets, an autopilot's commands and the requests that ask devices who they are. The admin UI shows the setting as off, the same as `false`.
 - **Evidence:** reproduced with canboatjs 3.20.0, which comes with 2.38.2, by giving its stream the same message to send with each value. It sent the message with `true` and `false`, and nothing without the setting. Not tried with a gateway.
 - **In this UI:** new connections are saved with it on. Saved ones aren't changed, except that one switched to a Yacht Devices gateway from something else gets it too. It may not be enough over UDP, where the server's own notes say the gateway doesn't pass on what it is sent.
 - **What would need to change:** treating a missing `createDevice` as `false` would let these connections send.

@@ -12,7 +12,7 @@ export function UpdatesPage() {
     <Page
       wide
       title="Updates"
-      back="/addons"
+      back="/plugins"
       menu={<CheckForUpdates />}
       aside={
         available.length > 0 && (
