@@ -54,6 +54,17 @@ class RoomTest {
         assertTrue(cameDown.isEmpty())
     }
 
+    @Test fun oneThatCalmsDownMakesWay() {
+        enter("anchor", 3)
+        enter("depth", 3)
+        enter("wind", 3)
+        enter("depth", 1)
+        assertEquals("wind", room.next())
+        assertTrue(enter("wind", 3))
+        assertEquals(listOf("depth"), cameDown)
+        assertNull(room.next())
+    }
+
     @Test fun losingTheBoatAlwaysShows() {
         enter("anchor", 2)
         enter("depth", 2)

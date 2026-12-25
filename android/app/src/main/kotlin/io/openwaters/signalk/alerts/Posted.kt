@@ -26,17 +26,22 @@ class Posted<T> {
     /** Whether one has waited long enough to be up at [now] and hasn't been seen, so Android may have dropped it. */
     fun isInDoubt(tag: String, now: Long) = tag in refused || waiting[tag]?.let { now - it.at >= USUAL_WAIT } == true
 
+    /** Whether Android never took the last post of one, however often it was tried. An older one can still be up. */
+    fun isRefused(tag: String) = tag in refused
+
     /** It ended, or someone stopped it. */
     fun ended(tag: String) {
         refused -= tag
         waiting.remove(tag)
     }
 
-    /** Those to post again at [now], given when Android last took each that is up. Gives up on one it never takes. */
-    fun dropped(taken: Map<String, Long>, now: Long): Map<String, T> {
+    /** Those to post again at [now], given when Android last took each that is up. Gives up on one it never takes, with a call to [giveUp]. */
+    fun dropped(taken: Map<String, Long>, now: Long, giveUp: (String) -> Unit = {}): Map<String, T> {
         waiting.entries.removeAll { (tag, one) -> (taken[tag] ?: Long.MIN_VALUE) >= one.at }
-        refused += waiting.filterValues { it.tries == MOST_TRIES }.keys
-        waiting.keys -= refused
+        val never = waiting.filterValues { it.tries == MOST_TRIES }.keys.toSet()
+        refused += never
+        waiting.keys -= never
+        never.forEach(giveUp)
         waiting.replaceAll { _, one -> One(one.what, now, one.tries + 1) }
         return waiting.mapValues { it.value.what }
     }

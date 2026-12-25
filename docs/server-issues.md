@@ -288,7 +288,7 @@ These would help other clients the most:
 
 - **Where:** `src/subscriptionmanager.ts`. Subscribing sends what is cached through the same callback as what comes later.
 - **What happens:** a client can't tell a notification that was already there from one raised a moment ago.
-- **Evidence:** read in 2.38.2. The cached ones are sent before the next message from the client is handled, but once more than 512 KB is waiting to go out, `BackpressureManager` holds them back while an answer to a request goes ahead.
+- **Evidence:** read in 2.38.2. The cached ones are sent before the next message from the client is handled, but once more than 512 KB of anything is waiting to go out (`BACKPRESSURE_ENTER` changes how much), `BackpressureManager` holds them back while an answer to a request goes ahead.
 - **In this UI:** the page and the phone apps ask about a request that doesn't exist right after subscribing, and what comes before the 404 was already there. On a boat with very many notifications and a slow link, one that comes after it looks new.
 - **Status:** not reported upstream.
 

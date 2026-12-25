@@ -40,6 +40,17 @@ class PostedTest {
         assertTrue(posted.isEmpty)
     }
 
+    @Test fun saysOnceWhenItGivesUp() {
+        val refused = mutableListOf<String>()
+        posted.add("fire", "loud", at = 100)
+        assertFalse(posted.isRefused("fire"))
+        repeat(Posted.MOST_TRIES + 1) { posted.dropped(emptyMap(), now = 200, refused::add) }
+        assertEquals(listOf("fire"), refused)
+        assertTrue(posted.isRefused("fire"))
+        posted.ended("fire")
+        assertFalse(posted.isRefused("fire"))
+    }
+
     @Test fun givingItsSoundBackDoesNotStartOver() {
         posted.add("fire", "silent", at = 100)
         repeat(Posted.MOST_TRIES - 1) {

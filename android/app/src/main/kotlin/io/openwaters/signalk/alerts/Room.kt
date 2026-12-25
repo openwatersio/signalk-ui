@@ -29,6 +29,9 @@ class Room<U : Comparable<U>>(private val most: Int) {
         waiting.remove(tag)
     }
 
-    /** The one to put up now that there is room, if any waits. */
-    fun next() = if (up.size < most) waiting.entries.maxByOrNull { it.value }?.key else null
+    /** The one to put up now that there is room, or that one less urgent is up, if any waits. */
+    fun next(): String? {
+        val next = waiting.entries.maxByOrNull { it.value } ?: return null
+        return next.key.takeIf { up.size < most || up.values.min() < next.value }
+    }
 }

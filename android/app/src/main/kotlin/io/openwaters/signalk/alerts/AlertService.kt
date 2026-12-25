@@ -96,15 +96,16 @@ class AlertService : Service() {
         AlertLevel.createChannels(this)
         awake = getSystemService<PowerManager>()!!.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "signalk:alerts").apply { setReferenceCounted(false) }
         // The last run may have left some up. One that ended since goes once its boat has answered.
-        for (left in manager.activeNotifications) if (left.tag != null)
+        for (left in manager.activeNotifications) if (left.tag != null && left.id == ID)
             AlertLevel.entries.find { it.channel == left.notification.channelId }?.let {
                 shown[left.tag] = Shown(it, UrgentLevel.entries[left.notification.extras.getInt(PRIORITY)])
                 _up.update { it + (left.tag to Up(left.notification.extras.getLong(SINCE), shown.getValue(left.tag).priority)) }
                 // What it says now is still to be heard.
                 said[left.tag] = ""
-                if (left.tag != TEST) room.enter(left.tag, shown.getValue(left.tag), isAlwaysIn = true, ::makeWay)
             }
-        for (left in manager.activeNotifications) if (left.notification.channelId == AlertLevel.HEADING) unhead(left.tag)
+        // Only once all are known, since a heading that goes takes the alerts under it along.
+        for ((tag, up) in shown.toMap()) if (tag != TEST) room.enter(tag, up, isAlwaysIn = true, ::makeWay)
+        for (left in manager.activeNotifications) if (left.id == HEADING_ID) unhead(left.tag)
         scope.launch {
             // The demo's are nobody's to answer.
             servers.all.map { all -> all.filter { !it.saved.value.isDemo } }.collectLatest { sessions ->
@@ -159,8 +160,8 @@ class AlertService : Service() {
 
     private fun show(session: Session, state: SessionState, now: Long) {
         val wanted = state.notifications.ordered.filter { !it.isAcknowledged }.associateBy { tagOf(session, it) }
-        // One left up by the last run ends only once the boat has said everything.
-        if (!state.isCatchingUp) shown.keys.filter { it.startsWith("${session.id} ") && it !in wanted && it != lostTag(session) }.forEach(::end)
+        // One left up by the last run ends only once the boat has said everything. One heard in this run is gone only if the boat said so.
+        shown.keys.filter { it.startsWith("${session.id} ") && it !in wanted && it != lostTag(session) && (!state.isCatchingUp || it in last) }.forEach(::end)
         for ((tag, notification) in wanted) {
             if (notification.waitsForWords && notification.subject in state.learning) continue
             // It may have been answered while the boat was out of reach, so it gets no louder until it's heard again.
@@ -216,6 +217,12 @@ class AlertService : Service() {
         _up.update { it + (tag to Up(wentUp, now.priority, title, text, icon)) }
         if (session != null) again[tag] = { raise(tag, session, now, title, text, icon) }
         if (stopped.staysStopped(tag, now.priority)) return
+        // It would take a turn to sound, and room, from one that Android does show.
+        if (isOff(level.channel)) {
+            takeDown(tag)
+            unhead(tag.substringBefore(' '))
+            return leaveRoom(tag)
+        }
         // Android starts the sound of one that insists over each time it is posted.
         if (session != null && before == now && said[tag] == "$title\n$text") return
         // New words start the sound of one that insists over, and an anchor alarm that counts the distance has some every second.
@@ -229,6 +236,8 @@ class AlertService : Service() {
             return
         }
         if (session != null && !room.enter(tag, now, isAlwaysIn = tag == lostTag(session), ::makeWay)) return
+        // One that calmed down may hold the place of one that waits and is more urgent.
+        if (before != null && now < before) fillRoom()
         wordedAt[tag] = SystemClock.elapsedRealtime()
         // One that Android dropped would come up as a new one, with a sound whether or not it's its turn.
         val isGone = posted.isInDoubt(tag, System.currentTimeMillis()) && manager.activeNotifications.none { it.tag == tag }
@@ -236,7 +245,9 @@ class AlertService : Service() {
         val insists = level == AlertLevel.REACHING_OUT
         // New words alone make no sound, and a test is always heard.
         val isNews = session != null && (insists || before != now || !isUp) && !now.isSilent
-        val maySound = !now.isSilent && (!isNews || sounding.wants(tag, now.priority, level, SystemClock.elapsedRealtime()))
+        // It still waits for its turn, and Android may have dropped it, which would make this a new one.
+        val isWaiting = tag in muted && !isNews
+        val maySound = !now.isSilent && !isWaiting && (!isNews || sounding.wants(tag, now.priority, level, SystemClock.elapsedRealtime()))
         val open = PendingIntent.getActivity(
             this, tag.hashCode(), MainActivity.notificationsOf(this, session?.id.orEmpty()),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -255,11 +266,11 @@ class AlertService : Service() {
             }
             .apply { if (insists) setFullScreenIntent(AlarmActivity.over(this@AlertService, tag, now.priority, wentUp, session, title, text, icon), true) }
         // New words go on one that may be sounding, which a silent one would end.
-        val silent = insistently(builder.setSilent(isNews || now.isSilent).build(), insists)
+        val silent = insistently(builder.setSilent(isNews || isWaiting || now.isSilent).build(), insists)
         if (!now.isSilent) loud[tag] = Notice(
             insistently(builder.setSilent(true).build(), insists), insistently(builder.setSilent(false).setOnlyAlertOnce(false).build(), insists),
         )
-        val notice = Notice(silent, loud[tag]?.loud.takeIf { isNews })
+        val notice = Notice(silent, loud[tag]?.loud.takeIf { isNews || isWaiting })
         posted.add(tag, notice, System.currentTimeMillis())
         if (session != null) head(session)
         post(tag, notice, maySound)
@@ -273,11 +284,13 @@ class AlertService : Service() {
      */
     private fun head(session: Session) {
         val name = session.saved.value.name
-        if (headings[session.id]?.first == name) return
+        if (headings[session.id]?.let { (last, heading) -> last == name && !isOff(heading.channelId) } == true) return
+        // Any kind that is on will do, since the heading makes no sound on it either.
+        val channel = (listOf(AlertLevel.HEADING) + AlertLevel.entries.map { it.channel }).find { !isOff(it) } ?: return
         val open = PendingIntent.getActivity(
             this, session.id.hashCode(), MainActivity.notificationsOf(this, session.id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val heading = NotificationCompat.Builder(this, AlertLevel.HEADING).setSmallIcon(R.drawable.ic_design).setContentTitle(name)
+        val heading = NotificationCompat.Builder(this, channel).setSmallIcon(R.drawable.ic_design).setContentTitle(name)
             .setContentIntent(open).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setGroup(session.id).setGroupSummary(true)
             .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN).setSilent(true).build()
         headings[session.id] = name to heading
@@ -286,10 +299,17 @@ class AlertService : Service() {
 
     /** Takes a boat's heading down after the last of its alerts, since Android would leave it up alone. */
     private fun unhead(boat: String) {
-        if (said.keys.any { it.substringBefore(' ') == boat }) return
+        if (said.keys.any { it.substringBefore(' ') == boat && !isMissing(it) }) return
         headings.remove(boat)
         manager.cancel(boat, HEADING_ID)
     }
+
+    /** Whether Android never put one up. One whose new words it refused is still there. */
+    private fun isMissing(tag: String) = posted.isRefused(tag) && manager.activeNotifications.none { it.id == ID && it.tag == tag }
+
+    /** Whether someone turned a kind of alert off in Android's settings, so nothing of it shows. */
+    private fun isOff(channel: String) =
+        !manager.areNotificationsEnabled() || manager.getNotificationChannel(channel)?.importance == NotificationManager.IMPORTANCE_NONE
 
     /** One comes down for another that is more urgent. */
     private fun makeWay(tag: String) {
@@ -311,8 +331,18 @@ class AlertService : Service() {
     /** The most urgent go first, since Android takes only a few at once. */
     private fun postDropped() {
         val active = manager.activeNotifications
-        for ((boat, heading) in headings) if (active.none { it.id == HEADING_ID && it.tag == boat }) manager.notify(boat, HEADING_ID, heading.second)
-        val dropped = posted.dropped(active.filter { it.tag != null }.associate { it.tag to it.postTime }, System.currentTimeMillis())
+        for ((boat, heading) in headings.toMap()) if (active.none { it.id == HEADING_ID && it.tag == boat }) {
+            if (isOff(heading.second.channelId)) servers.all.value.find { it.id == boat }?.let(::head)
+            else manager.notify(boat, HEADING_ID, heading.second)
+        }
+        val refused = mutableListOf<String>()
+        val dropped = posted.dropped(active.filter { it.tag != null && it.id == ID }.associate { it.tag to it.postTime }, System.currentTimeMillis(), refused::add)
+        // One that never came up has no turn to sound, which others wait for.
+        for (tag in refused.filter(::isMissing)) {
+            sounding.ended(tag)
+            unhead(tag.substringBefore(' '))
+            giveSoundBack(isAfterSound = false)
+        }
         for ((tag, notice) in dropped.entries.sortedByDescending { shown[it.key] }) {
             val now = shown[tag] ?: continue
             val maySound = notice.loud != null && sounding.wants(tag, now.priority, now.level, SystemClock.elapsedRealtime())
@@ -336,6 +366,10 @@ class AlertService : Service() {
     /** Others that wait for room go up once whatever else ends now has. */
     private fun leaveRoom(tag: String) {
         room.leave(tag)
+        fillRoom()
+    }
+
+    private fun fillRoom() {
         scope.launch {
             while (true) {
                 val next = room.next() ?: return@launch
@@ -357,6 +391,11 @@ class AlertService : Service() {
             delay(Sounding.GAP.milliseconds)
             val tag = sounding.giveBack(SystemClock.elapsedRealtime()) ?: return@launch
             val notice = loud[tag] ?: return@launch
+            if (shown[tag]?.let { isOff(it.level.channel) } == true) {
+                soundingAgain = null
+                sounding.ended(tag)
+                return@launch giveSoundBack(isAfterSound = false)
+            }
             // Android opens the alarm's screen, or pops one up, only for one that is new.
             if (tag in muted) manager.cancel(tag, ID)
             posted.again(tag, notice, System.currentTimeMillis())

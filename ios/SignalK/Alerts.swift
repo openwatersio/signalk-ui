@@ -82,9 +82,13 @@ final class Alerts: NSObject {
     private func reword(_ now: Raised) {
         let id = now.id
         Task {
-            // One that was only just posted isn't listed as delivered yet.
-            try? await Task.sleep(for: .seconds(1))
-            guard let up = await center.deliveredNotifications().first(where: { $0.request.identifier == id })?.request.content else { return }
+            // One that was only just posted isn't listed as delivered yet, and a busy device can take a while.
+            var found: UNNotificationContent?
+            for wait in [1, 2, 4, 8] where found == nil {
+                try? await Task.sleep(for: .seconds(wait))
+                found = await center.deliveredNotifications().first { $0.request.identifier == id }?.request.content
+            }
+            guard let up = found else { return }
             // It can have ended, or changed again, in the meantime.
             guard isOn, let one = latest[id], one.title == now.title, one.level == now.level, up.title != one.title || up.body != Self.body(one.level, boat: one.boat) else { return }
             post(
