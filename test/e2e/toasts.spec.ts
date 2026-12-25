@@ -217,6 +217,32 @@ test('an alarm can be seen and answered over an open dialog, which stays open', 
   await dialog.getByRole('button', { name: 'Cancel' }).click()
 })
 
+test('a sign-in page over unsaved changes hides what is new from whoever is looking', async ({ page, context }) => {
+  await open(page, './#/settings/priority')
+  await page.getByLabel('Delay (seconds)').fill('30')
+  await says({ [FAST]: DRAGGING })
+  await toasts(page)
+    .getByRole('group', { name: 'The anchor is dragging' })
+    .getByRole('button', { name: 'Close' })
+    .click()
+  await says({ [OTHER]: { ...FLAT, state: 'alarm' } })
+  const toast = toasts(page).getByRole('group', { name: 'The bow battery is low' })
+  await expect(toast).toBeVisible()
+  await context.clearCookies()
+  await page.getByRole('button', { name: 'Save' }).click()
+  const signIn = page.getByRole('dialog', { name: 'Sign in to save your changes' })
+  await expect(signIn).toBeVisible()
+  await expect(toasts(page).getByRole('group')).toHaveCount(0)
+  await says({ [LOW]: LOW_FUEL })
+  await signIn.getByLabel('Password').fill('admin')
+  await signIn.getByRole('button', { name: 'Sign in' }).click()
+  await expect(toast).toBeVisible()
+  // Raised meanwhile, so it is news.
+  await expect(toasts(page).getByRole('group', { name: 'Fuel is under a quarter' })).toBeVisible()
+  // Closed before, and still is.
+  await expect(toasts(page).getByRole('group')).toHaveCount(2)
+})
+
 test('what was there before the connection dropped isn’t news when it is back', async ({ page }) => {
   let drop = () => {}
   await page.routeWebSocket('**/signalk/v1/stream**', (socket) => {

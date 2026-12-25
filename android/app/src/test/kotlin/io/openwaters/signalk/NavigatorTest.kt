@@ -1,6 +1,7 @@
 package io.openwaters.signalk
 
 import androidx.compose.runtime.saveable.SaverScope
+import io.openwaters.signalk.pages.Joining
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -9,6 +10,16 @@ class NavigatorTest {
         go(Place.DATA)
         open(Screen.Data("navigation"))
         open(Screen.Data("navigation.speedOverGround"))
+    }
+
+    @Test fun goingBackFromANewBoatChoosesAgain() {
+        val navigator = Navigator()
+        navigator.show("aurora")
+        navigator.arrive("wren", last = "aurora", asks = true)
+        navigator.chooseAgain(navigator.last)
+        assertEquals(Screen.AddServer, navigator.current)
+        navigator.show("aurora")
+        assertEquals("The boat behind it is open again", Screen.AddServer, navigator.current)
     }
 
     @Test fun everyPlaceLeadsBackToHome() {
@@ -49,6 +60,25 @@ class NavigatorTest {
         assertEquals(Screen.Account, restored.current)
         restored.go(Place.DATA)
         assertEquals(Screen.Data(""), restored.current)
+    }
+
+    @Test fun aBoatThatWasAddedAsksHowToGoOn() {
+        val navigator = Navigator().apply { show("aurora"); go(Place.ACCOUNT); open(Screen.Servers); open(Screen.AddServer) }
+        navigator.arrive("wren", last = "aurora", asks = true)
+        assertEquals(listOf(Screen.Home, Screen.Join(Joining.ADDED)), navigator.behind)
+        val kept = with(Navigator.Saver) { SaverScope { true }.save(navigator) }
+        val restored = Navigator.Saver.restore(kept!!)!!
+        assertEquals(navigator.behind, restored.behind)
+        assertEquals("aurora", restored.last)
+        navigator.arrive("demo", last = null, asks = false)
+        assertEquals(listOf<Screen>(Screen.Home), navigator.behind)
+    }
+
+    @Test fun leavingTheWaysInClosesThem() {
+        val navigator = Navigator().apply { show("aurora"); go(Place.ACCOUNT); open(Screen.Join(Joining.ASKED)) }
+        navigator.go(Place.HOME)
+        navigator.go(Place.ACCOUNT)
+        assertEquals(Screen.Account, navigator.current)
     }
 
     @Test fun comesBackAsItWas() {

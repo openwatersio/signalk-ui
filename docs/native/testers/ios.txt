@@ -1,6 +1,8 @@
 Signal K shows your boat's Signal K server on your phone: its apps, live data and alarms.
 
-You need a Signal K server. Join the boat's Wi-Fi, open the app and choose your boat. If it isn't listed, type the address you use in a browser. No boat handy? Type demo.signalk.org.
+No boat handy? Tap “Try the demo” and look around.
+
+For your own boat you need a Signal K server. Join the boat's Wi-Fi, open the app and add your boat. If it isn't listed, type the address you use in a browser.
 
 Worth trying:
 • Open one of your boat's apps from Home

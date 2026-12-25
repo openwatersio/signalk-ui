@@ -91,10 +91,7 @@ export function NewUserPage() {
             transformErrors={explainErrors}
             onSave={(form) =>
               add.mutate(form as { userId: string; password: string; type: Permission }, {
-                onSuccess: () => {
-                  toast.success(`Added ${String(form.userId)}`)
-                  void navigate('/settings/users', { replace: true, state: SAVED })
-                },
+                onSuccess: () => void navigate('/settings/users', { replace: true, state: SAVED }),
                 onError: failed('add them')
               })
             }
@@ -147,10 +144,7 @@ export function UserPage() {
                       update.mutate(
                         { userId: id, type: form.type as Permission, password: form.password as string | undefined },
                         {
-                          onSuccess: () => {
-                            setSaves((n) => n + 1)
-                            toast.success('Saved')
-                          },
+                          onSuccess: () => setSaves((n) => n + 1),
                           onError: failed('save')
                         }
                       )
@@ -171,10 +165,7 @@ export function UserPage() {
         destructive
         onConfirm={() =>
           remove.mutate(id, {
-            onSuccess: () => {
-              toast.success(`Removed ${id}`)
-              void navigate('/settings/users', { replace: true, state: SAVED })
-            },
+            onSuccess: () => void navigate('/settings/users', { replace: true, state: SAVED }),
             onError: failed('remove them')
           })
         }

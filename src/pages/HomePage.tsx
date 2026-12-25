@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { DndContext, MouseSensor, TouchSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core'
 import { SortableContext, rectSortingStrategy, useSortable } from '@dnd-kit/sortable'
@@ -51,6 +51,7 @@ import {
   type Shown
 } from '@/home/layout'
 import { appPath, starterPaths, type App, type LayoutPage as Pages, type Size, type WidgetItem } from '@/home/model'
+import { isFocusTaken } from '@/home/menuFocus'
 import { AddPage, PageDots, PageField, PageIcon, PageTabs, useIsWide, useSwipe } from '@/home/Pages'
 import { Found } from '@/home/Found'
 import { GRID, SPANS } from '@/home/grid'
@@ -125,8 +126,9 @@ export function HomePage() {
   // With room for them, the pages are tabs in the bar. Without, they are dots under the page.
   const isWide = useIsWide(box)
   // The keys are listened for once, and turn from whichever page is showing when one is pressed.
+  // That is set before a page is painted, so a key pressed right then doesn't count from the page before.
   const turn = useRef<(by: 1 | -1) => void>(() => {})
-  useEffect(() => {
+  useLayoutEffect(() => {
     turn.current = (by) => show(current + by)
   })
   // Compared with what editing started from. What's saved can change underneath, from another device.
@@ -205,7 +207,6 @@ export function HomePage() {
         // An arrangement of my own would hide the one I just gave everyone.
         if (layout.isArranged) layout.reset()
         setDraft(undefined)
-        toast.success('Everyone starts from this layout now')
       },
       (error: Error) => toast.error('Couldn’t save it for everyone', { description: error.message })
     )
@@ -692,6 +693,7 @@ function GridTile({
   // A menu left open when editing ends would open by itself the next time.
   if (!isEditing && isOpen) setIsOpen(false)
   const link = useRef<HTMLAnchorElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
   const isTouch = useRef(false)
   const { item, app } = shown
   const widget = item.type === 'widget' ? item : undefined
@@ -775,7 +777,13 @@ function GridTile({
         )}
       </div>
       <DropdownMenu open={isEditing && isOpen} onOpenChange={setIsOpen}>
-        <DropdownMenuContent align="center" anchor={link} finalFocus={link} aria-label={`Arrange ${name}`}>
+        <DropdownMenuContent
+          align="center"
+          anchor={link}
+          ref={menu}
+          finalFocus={() => !isFocusTaken(menu.current) && link.current}
+          aria-label={`Arrange ${name}`}
+        >
           {widget && (
             <DropdownMenuItem disabled={!onSettings} onClick={() => onSettings?.(widget)}>
               <Settings2 /> Settings

@@ -35,12 +35,14 @@ import io.openwaters.signalk.MainActivity
 import io.openwaters.signalk.R
 import io.openwaters.signalk.SignalKApp
 import io.openwaters.signalk.SignalKTheme
+import io.openwaters.signalk.core.Attention
+import io.openwaters.signalk.core.UrgentLevel
 import io.openwaters.signalk.core.Look
 import io.openwaters.signalk.server.Session
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-/** An emergency over the lock screen. It shows what is wrong and nothing else of the boat, since anyone can see it. */
+/** An emergency, or an alarm nobody answered, over the lock screen. It shows what is wrong and nothing else of the boat, since anyone can see it. */
 class AlarmActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,7 +51,10 @@ class AlarmActivity : ComponentActivity() {
         val tag = intent.getStringExtra(TAG) ?: return finish()
         val session = (application as SignalKApp).servers.all.value.find { it.id == intent.getStringExtra(SERVER) }
         if (session != null) lifecycleScope.launch {
-            session.state.first { state -> state.notifications.ordered.none { !it.isAcknowledged && AlertService.tagOf(session, it) == tag } }
+            // Silencing an alarm takes it down too.
+            session.state.first { state -> state.notifications.ordered.none {
+                AlertService.tagOf(session, it) == tag && state.climbs.attempt(it, System.currentTimeMillis()).attention == Attention.REACHING_OUT
+            } }
             finish()
         }
         setContent {
@@ -68,7 +73,7 @@ class AlarmActivity : ComponentActivity() {
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(16.dp),
                             ) {
-                                Icon(painterResource(R.drawable.ic_emergency), null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.error)
+                                Icon(painterResource(intent.getIntExtra(ICON, R.drawable.ic_emergency)), null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.error)
                                 Text(intent.getStringExtra(TITLE).orEmpty(), style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
                                 Text(intent.getStringExtra(TEXT).orEmpty(), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
                             }
@@ -81,7 +86,7 @@ class AlarmActivity : ComponentActivity() {
         }
     }
 
-    /** Another emergency takes the place of the one it shows. */
+    /** Another one takes the place of the one it shows. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -96,19 +101,21 @@ class AlarmActivity : ComponentActivity() {
 
     /** Only this phone goes quiet. The boat's alarm goes on until someone answers it. */
     private fun quiet() {
-        startService(AlertService.stopping(this, intent.getStringExtra(TAG).orEmpty()))
+        startService(AlertService.stopping(this, intent.getStringExtra(TAG).orEmpty(), UrgentLevel.entries[intent.getIntExtra(PRIORITY, 0)]))
         finish()
     }
 
     companion object {
         private const val TAG = "tag"
+        private const val PRIORITY = "priority"
         private const val SERVER = "server"
         private const val TITLE = "title"
         private const val TEXT = "text"
+        private const val ICON = "icon"
 
-        fun over(context: Context, tag: String, session: Session?, title: String, text: String): PendingIntent = PendingIntent.getActivity(
+        fun over(context: Context, tag: String, priority: UrgentLevel, session: Session?, title: String, text: String, icon: Int): PendingIntent = PendingIntent.getActivity(
             context, tag.hashCode(),
-            Intent(context, AlarmActivity::class.java).putExtra(TAG, tag).putExtra(SERVER, session?.id).putExtra(TITLE, title).putExtra(TEXT, text),
+            Intent(context, AlarmActivity::class.java).putExtra(TAG, tag).putExtra(PRIORITY, priority.ordinal).putExtra(SERVER, session?.id).putExtra(TITLE, title).putExtra(TEXT, text).putExtra(ICON, icon),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
     }

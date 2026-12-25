@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { useNow } from '@/data/useBoatData'
 import { dataPath } from '@/pages/DataPage'
 import { useBoatNotifications, useConnectionOpens, useHasBoatNotifications } from '@/server/connection'
-import { useIsAdmin } from '@/server/queries'
+import { useIsAdmin, useLogin } from '@/server/queries'
 import { isPerson, requestTitle, useAccessRequests } from './AccessRequest'
 import { close, idOf, NONE, track, type Lists, type Waiting } from './arrivals'
 import { useAnnouncements, type Announcement } from './housekeeping'
@@ -80,6 +80,7 @@ function fromBoat(n: BoatNotification, onPage: readonly string[]): Item {
 }
 
 function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[] | undefined> }) {
+  const { data: login } = useLogin()
   const boat = useBoatNotifications()
   const hasBoat = useHasBoatNotifications()
   const opens = useConnectionOpens()
@@ -97,8 +98,10 @@ function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[
   const arrivals = track(before, lists as Lists, { now, opens, isInView })
   if (arrivals !== before) setArrivals(arrivals)
 
+  // Anyone may be looking at the sign-in page that covers an ended session. What is hidden shows once they sign in.
+  const canSee = (list: string) => !login?.hasEnded || (!!login.readOnlyAccess && list === 'boat')
   const showing = Object.entries(lists).flatMap(([list, items]) =>
-    (items ?? [])
+    (canSee(list) ? (items ?? []) : [])
       .map((item) => ({ ...item, id: idOf(list, item.key) }))
       .filter(({ id, isQuiet }) => !isQuiet && !isInView && arrivals.shown.has(id))
   )
@@ -140,7 +143,7 @@ function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[
 /** Over everything, dialogs included, and only as wide as the toasts, so the page beside them can still be touched. */
 function Stack({ children }: { children: ReactNode }) {
   const box = useRef<HTMLElement>(null)
-  // Passing messages, such as "Saved", go below these. See PassingMessages.tsx.
+  // Passing messages, such as "Couldn’t save", go below these. See PassingMessages.tsx.
   usePublishedHeight(box, '--arrivals')
   return (
     <section

@@ -60,6 +60,18 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         session.stop()
     }
 
+    /// While the app is away someone else may answer, so nothing gets louder until the boat is heard again.
+    @Test func isBehindOnceItStops() async throws {
+        let session = try await session()
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        try await session.signIn(name: "admin", password: "admin")
+        await until("has heard what the boat raises") { session.state == .open && !session.isCatchingUp }
+        session.stop()
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(session.isCatchingUp)
+    }
+
     @Test func isLetInByAnAdmin() async throws {
         let session = try await session()
         session.start()
@@ -85,6 +97,34 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         await until("gets in") { session.state == .open }
         #expect(session.access?.canWrite == true && session.access?.isAdmin == false)
         session.stop()
+    }
+
+    @Test func aLateAnswerChangesNothing() async throws {
+        for leave in [Session.discard, Session.signOut] {
+            let session = try await session()
+            session.start()
+            await until("asks for a sign-in") { session.state == .needsSignIn }
+            let asking = Task { try await session.ask(as: "Late \(UUID().uuidString.prefix(6))") }
+            // A server this near answers before the next look.
+            while !session.isAsking { await Task.yield() }
+            leave(session)()
+            try await asking.value
+            #expect(session.server.asked == nil)
+            session.stop()
+        }
+    }
+
+    @Test func aRemovedBoatTakesNoSignIn() async throws {
+        let secrets = Pocket()
+        let session = try await session(secrets: secrets)
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        let signingIn = Task { try await session.signIn(name: "admin", password: "admin") }
+        // Long enough to be on its way, and shorter than the server takes over a password.
+        try await Task.sleep(for: .milliseconds(20))
+        session.discard()
+        try await signingIn.value
+        #expect(secrets.token(for: session.id, at: Live.addresses[0]) == nil)
     }
 
     @Test func hearsThatARequestWasLost() async throws {

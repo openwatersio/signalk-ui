@@ -6,7 +6,9 @@ Rules for how every screen is laid out and worded, on the web, iOS and Android, 
 - [iOS](ios.md)
 - [Android](android.md)
 
-A rule that holds everywhere goes on this page. One that holds on a single platform goes on that platform's page, which also decides how a shared rule looks there. [How it looks](../look.md) covers the references and the visual direction, and [the design on web, iOS and Android](../native/design-system.md) says what each part of the web UI becomes in the apps.
+[How it looks](look.md) covers the references, the visual direction and the choice of design system.
+
+A rule that holds everywhere goes on this page. One that holds on a single platform goes on that platform's page, which also decides how a shared rule looks there. [The design on web, iOS and Android](../native/design-system.md) says what each part of the web UI becomes in the apps.
 
 Each rule is a pattern that holds everywhere, with an example of where it applies. When feedback on one screen shows a gap, the rule it belongs to is sharpened, or a new one is added when it fits none. A rule that names a single screen is not finished.
 
@@ -25,12 +27,17 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 
 - **Items in a grid or list are the same size.** Every cell holds the same shape, whatever it stands for. Where the things themselves differ in size, each is drawn at a size they all share.
 - **Text in the same place is the same length.** Descriptions, labels and names that repeat down a list or across a grid take the same number of lines. One that runs longer than its neighbors is rewritten, not wrapped.
+- **What is the same on every row is left out.** An icon earns its place in a list by telling the rows apart. One that every row would have, such as a boat beside each boat, takes room from what does.
+- **Things a person could confuse show what tells them apart.** Boats go by their names, and only two that share a name show their addresses. Detail that tells nothing apart is noise.
 - **The same value keeps its size as it changes.** A number does not grow or shrink as its digits come and go. Sizes are set for the longest value expected, and digits are tabular.
 - **One rule decides what every instance shows.** Where the same kind of thing appears several times on a screen, what each shows follows from one rule a person could guess, such as "the longest name that fits". Two neighbors never differ for a reason that can't be seen.
 - **Space is as even as the things it separates.** Nothing touches the edge of the screen, the menu, or the thing beside it. The gap on one side of a control matches the gap on the other, and controls of a kind keep the same gap wherever they appear. Gaps come from the spacing scale, not from a number chosen for one spot.
 
 ## Words
 
+- **A screen that asks for one decision is a title and its buttons.** The title says what the screen does, "Connect to Wren", and the buttons are the answers. No question introduces them, and nothing under a button explains it. A button that seems to need explaining gets a better name. A line of text is for something that went wrong, as in "An admin denied the request."
+- **Buttons look as likely as they are.** Choices that are equally good look the same, as Request access and Sign in with a password do. The way past the screen is a plain link: allowed, and not what the screen steers toward.
+- **Every sentence has to earn its place.** Before a screen ships, each line on it is taken away in turn. It comes back only if someone would then do the wrong thing or be stuck.
 - **Names are what a person would say.** "Apparent wind speed", not "Wind › Speed apparent". A name is built from how the data is organized only when the result reads as speech.
 - **Names come from rules, not lists.** A name or abbreviation for every value is made by a rule that also covers values nobody has seen yet. A list is kept only for what a rule can't produce, such as the abbreviations sailors already know.
 - **Short forms are used where the full one doesn't fit, and nowhere else.** An abbreviation saves room. Where there is room, the whole word is clearer.
@@ -86,22 +93,30 @@ Check every button, menu item, field and page name against these.
 - **Room is spent on names.** Where a screen has room, the parts of a page are named where they are chosen, as tabs. Dots and other marks that only count are for a screen with no room for words. A control that only steps to the next thing is left out where each thing can be chosen by name.
 - **A default is whole.** Something that has a name before anyone names it has its picture too. Things of a kind look alike whether or not someone has set them up, so the one nobody touched doesn't look unfinished beside the rest.
 - **A new screen starts with an example of what it can hold.** Where someone can add and arrange things, the screen nobody has touched already holds a few useful ones, made the same way as any they would add. They show what the screen is for and that it can be changed, and they are removed like anything else. Nothing fixed sits beside them doing the same job.
+- **The first screens ask one thing each.** Finding a boat, choosing it and getting into it are three pages, in the words of someone standing on a boat: its name and its Wi-Fi, not servers and addresses. An address is a link away for whoever has one.
+- **Permission is asked for after a tap that needs it.** The page before the system's question makes plain what is about to happen, so the question isn't the first thing someone sees.
+- **A search that finds nothing says so.** After a few seconds the page stops spinning, says what to check and offers to try again.
+- **There is something to try with nothing of your own.** A new install of an app that needs a boat already has one to look at, named as a demo. It never opens, connects or makes a sound unless someone chooses it, and it is a link below the way to a real boat. The link is beside every search for a boat, for as long as the app is installed: having a boat of one's own, or having removed the example, doesn't take it away. After it is removed the link brings back a fresh one, and opening it changes nothing about anyone's own boats.
 - **What applies everywhere applies here.** A screen that is special in how it is filled still takes the ordinary actions. If Add works on one page it works on every page, and a control is not disabled to protect a rule the person never sees.
 - **One way in for one kind of job.** Everything of a kind is added from one place, with a choice inside it, not from a menu that leads to a different sheet for each. An Add button that would open a menu of one or two items does the thing itself.
 - **A control sits beside what it acts on.** What names and moves a page is the tab or dots that stand for it, what removes it is in the page's bar, and what changes found widgets is under them. A menu that gathers them in one corner is the last resort, except for what is seldom used.
+- **Every way in is offered at once.** A boat that isn't open to everyone has one page with Request access and Sign in with a password as equals, then a link to continue without signing in where the boat allows it. A choice the server doesn't offer is left out, and a boat that anyone may change is opened without asking. It is asked once, and Account keeps the other ways in.
+- **Waiting holds nobody up.** A page that waits for someone else says who has to do what and where, and its main button goes on with whatever is possible meanwhile. Back stops the wait and returns to the choices. Someone who only came to see how it stands leaves it as it is.
+- **Waiting can be seen and ended.** Something sent for an answer has a row in Notifications until the answer comes, which opens it and can cancel it. It isn't counted, since nobody here has to act. A yes takes effect where the person is. A no says so and offers to ask again.
 - **Every step has a way back.** A flow of several steps lets someone return to the step before without losing the rest, and close from any step.
 - **What a decision depends on is in view before the buttons.** The choices come first and the buttons that act on them come last, with nothing hidden behind a press.
 
 ## Toasts
 
 - **A toast says what someone would want to know now and might not be looking at.** That is something that has just arrived, or a result they wouldn't expect. What is in view on the page gets none. What was already there gets one only if it still needs an answer.
-- **When something worked, nothing pops up.** People assume that what they did worked, and the page changing is the sign: the row is gone, the switch has moved, the Save button has left. A message is for a result they wouldn't expect: it failed, only part of it worked, it needs something more such as a restart, or it did more than they asked. So a form that saved says nothing. **Not built yet:** saving, adding and removing still show a message in the web UI.
+- **When something worked, nothing pops up.** People assume that what they did worked, and the page changing is the sign: the row is gone, the switch has moved, the Save button has left. A message is for a result they wouldn't expect: it failed, only part of it worked, it needs something more such as a restart, or it did more than they asked. So a form that saved says nothing.
+- **To tell whether a message is right, look at the page after it worked.** If anything there changed because of it, say nothing. If nothing changed at all, and someone would wonder whether it did anything, say it in a word or two: something was copied, or a check for updates, which often finds none, is over. If the change isn't clear enough to go without a message, make the change clearer.
 - **What needs an answer stays, and the rest leaves by itself.** Alarms, emergencies and access requests stay, since someone or something is waiting on the answer. An update, a failed add-on or an add-on to set up leaves. One that stays goes when the thing is dealt with anywhere. Until then it comes back when the app opens, or when someone leaves Notifications without having closed it.
 - **A toast can always be closed.** One that stays is then hidden on that screen until the app is opened again, it becomes more urgent, or it is raised again, as it is when Signal K restarts.
 - **A toast holds its answers only when one press is the whole answer.** Acknowledging an alarm is. An access request needs a permission, and a device's needs an expiration too, so its toast has no Approve or Deny. Touching it opens the request with its choices in view.
 - **A toast is never the only place.** Whatever it says about something that waits is also on a page, and touching the toast leads there. Closing it changes nothing.
 - **Several at once share a toast.** It shows the most urgent and how many more there are. There are two at most, one that stays and one that leaves, so toasts never cover the page.
-- **What is urgent is never covered.** An alarm sits over dialogs and over passing messages such as "Couldn't save", and can be answered from there. An app that fills the screen leaves full screen when an alarm or emergency arrives.
+- **What the interface knows to be urgent is never covered.** An alarm sits over dialogs and over passing messages such as "Couldn't save", and can be answered from there. An app that fills the screen leaves full screen when an alarm or emergency arrives. Where the interface can no longer know, as when someone is signed out of a boat that isn't open to everyone, the page says that alarms don't show there. Silence would look as if all were well.
 
 ## What the whole server waits for
 

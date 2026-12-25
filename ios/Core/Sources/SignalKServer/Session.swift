@@ -44,6 +44,14 @@ public final class Session: Identifiable {
     public private(set) var closedIDs: Set<String> = []
     /// Whether the boat has said everything it raises since it was last connected. Until then, having none says nothing.
     public private(set) var hasSaidNotifications = false
+    /// What it raises may be from before this device last heard from it: the boat is about to say it all again.
+    public private(set) var isCatchingUp = false
+    /// How long each notification has gone unanswered, which says how hard to try.
+    public private(set) var climbs = Climbs()
+    /// What is known about each value that a notification is about.
+    public private(set) var about: [String: Meta] = [:]
+    /// The values just asked about, so an alert can wait a moment for its words.
+    public private(set) var learning: Set<String> = []
     /// The boat's data. Kept current while something reads it.
     public private(set) var data: Loading<BoatData> = .waiting
     /// The apps on Home, in the order someone arranged them.
@@ -65,13 +73,19 @@ public final class Session: Identifiable {
     @ObservationIgnored private var socket: URLSessionWebSocketTask?
     @ObservationIgnored private var feed = Feed()
     @ObservationIgnored private var raised = BoatNotifications()
-    @ObservationIgnored private var isCatchingUp = false
+    /// How far the boat's clock is ahead of this device's, in seconds.
+    @ObservationIgnored private var boatAhead = 0.0
+    /// What has been asked about on this connection, with the time each limit was passed.
+    @ObservationIgnored private var asked: [String: String] = [:]
     @ObservationIgnored private var readers = 0
     @ObservationIgnored private var isFollowing = false
     @ObservationIgnored private var redraw: Task<Void, Never>?
     @ObservationIgnored private var loading: Task<Void, Never>?
+    @ObservationIgnored private var readingPartUnits: Task<Void, Never>?
 
     private static let allNotified = "all-notified"
+    /// How long an alert waits to learn how to say what it is about.
+    private static let wordsLimit: TimeInterval = 1
     private static let retry = Duration.seconds(2)
     /// How often to look again at a boat that shows nothing: an admin can open it to everyone at any time.
     private static let retryLocked = Duration.seconds(30)
@@ -129,6 +143,7 @@ public final class Session: Identifiable {
         asking = nil
         close()
         isConfirmed = false
+        isCatchingUp = true
         if state == .open {
             state = .connecting
             lostAt = nil
@@ -137,7 +152,10 @@ public final class Session: Identifiable {
 
     /// Starts again from finding the boat, such as when the device has changed networks.
     public func restart() {
+        let wasCatchingUp = isCatchingUp
         stop()
+        // The app was here all along, so what nobody answered goes on getting louder while it looks for the boat.
+        isCatchingUp = wasCatchingUp
         state = .connecting
         lostAt = .now
         start()
@@ -227,6 +245,8 @@ public final class Session: Identifiable {
         installed = []
         conditions = nil
         raised = BoatNotifications()
+        climbs = Climbs()
+        about = [:]
         notifications = []
         closedIDs = []
         // What this device announced for the last person goes too, where a boat that is only away keeps it.
@@ -242,12 +262,15 @@ public final class Session: Identifiable {
             try await Task.sleep(for: .seconds(Connection.patience))
             socket.cancel()
         }
-        _ = try await socket.next()
+        let hello = try await socket.next()
         timer.cancel()
         guard self.socket === socket, !Task.isCancelled else { return }
         // The server sends every one it has when asked, so any it dropped while away go too. The ones on screen stay
         // until those have come, or an alarm that never ended would seem to end and start again.
+        boatAhead = hello?["timestamp"]?.string.flatMap(date)?.timeIntervalSinceNow ?? 0
         raised.startOver()
+        asked = [:]
+        climb(cameBack: true)
         isCatchingUp = true
         hasSaidNotifications = false
         // For a server that never says they have all come.
@@ -273,6 +296,8 @@ public final class Session: Identifiable {
             asking.cancel()
             checking.cancel()
             catchingUp.cancel()
+            // Nothing more is coming that an alert should wait for.
+            if !Task.isCancelled, self.socket === socket { isCatchingUp = false }
         }
         Task { await loadApps() }
         while self.socket === socket, !Task.isCancelled {
@@ -312,10 +337,84 @@ public final class Session: Identifiable {
             conditions.apply(delta)
             if conditions != self.conditions { self.conditions = conditions }
         }
-        if raised.apply(delta), !isCatchingUp { showNotifications() }
+        if raised.apply(delta) {
+            climb()
+            learn()
+            if !isCatchingUp { showNotifications() }
+        }
         feed.keepMeta(delta)
+        for update in delta.updates {
+            for (path, fields) in update.meta { if let known = about[path] { about[path] = Meta(fields, from: update.source, after: known) } }
+        }
+        // Changing the unit preferences sends every value's units at once.
+        if delta.updates.contains(where: { $0.meta.count > 1 }) { readPartUnits() }
         if isFollowing, feed.apply(delta, now: Date.now.timeIntervalSince1970 * 1000) { redrawSoon() }
     }
+
+    private func climb(cameBack: Bool = false) {
+        var next = climbs
+        next.follow(raised.ordered, now: .now, boatAhead: boatAhead, cameBack: cameBack)
+        if next != climbs { climbs = next }
+    }
+
+    /// Asks what is known about each value that something was raised about. The limit it passed can be new since the last time.
+    private func learn() {
+        for one in raised.ordered where !one.isKnown {
+            let passedAt = one.isFromLimit ? one.timestamp ?? "" : ""
+            if asked[one.id] == passedAt { continue }
+            asked[one.id] = passedAt
+            if about[one.subject] == nil { learning.insert(one.subject) }
+            Task {
+                await readMeta(one.subject)
+                learning.remove(one.subject)
+            }
+            Task {
+                try await Task.sleep(for: .seconds(Self.wordsLimit))
+                learning.remove(one.subject)
+            }
+        }
+    }
+
+    private func readMeta(_ path: String) async {
+        guard let link else { return }
+        let address = path.split(separator: ".").map(String.init).map { $0.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? $0 }.joined(separator: "/")
+        var fields: JSON.Object
+        var changes: Int
+        repeat {
+            changes = feed.metaChanges(at: path)
+            let answer = try? await link.json("/signalk/v1/api/vessels/self/\(address)/meta?displayUnitsOverride=true")
+            guard let all = answer?.object, self.link === link else { return }
+            fields = all
+            // Something newer may have come while it was on its way.
+        } while feed.metaChanges(at: path) != changes
+        about[path] = Meta(fields)
+        feed.setMeta(Meta(fields), at: path)
+        redrawSoon()
+    }
+
+    /// Your own unit preferences, or the boat's when you have none.
+    private func readPartUnits() {
+        guard let link else { return }
+        readingPartUnits?.cancel()
+        readingPartUnits = Task {
+            let base = "/signalk/v1/unitpreferences"
+            var preset: JSON?
+            if let name = try? await link.json("/signalk/v1/applicationData/user/unitpreferences/1.0.0")["activePreset"]?.string {
+                preset = try? await link.json("\(base)/presets/\(name.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? name)")
+            }
+            if preset == nil { preset = try? await link.json("\(base)/active") }
+            guard let preset else { return }
+            let units = BoatData.partUnits(
+                preset: preset, categories: try? await link.json("\(base)/categories"), definitions: try? await link.json("\(base)/definitions"),
+                primary: try? await link.json("\(base)/primary-categories"))
+            guard self.link === link, !Task.isCancelled else { return }
+            feed.prefer(units)
+            redrawSoon()
+        }
+    }
+
+    public func title(of notification: BoatNotification) -> String { notification.title(about: about[notification.subject]) }
+    public func subjectName(of notification: BoatNotification) -> String { notification.subjectName(about: about[notification.subject]) }
 
     private func hearAll() {
         guard !hasSaidNotifications else { return }
@@ -414,9 +513,10 @@ public final class Session: Identifiable {
         guard let link, isFollowing else { return }
         loading?.cancel()
         feed.startLoading()
+        readPartUnits()
         loading = Task {
             do {
-                let tree = try await link.json("/signalk/v1/api/vessels/self")
+                let tree = try await link.json("/signalk/v1/api/vessels/self?displayUnitsOverride=true")
                 if Task.isCancelled { return }
                 feed.load(tree: tree)
                 data = .loaded(feed.data)
@@ -468,11 +568,13 @@ public final class Session: Identifiable {
         let body = JSON.object(["username": .string(name), "password": .string(password), "rememberMe": true])
         let link = try await confirmed(at: address)
         let answer = try await link.json("/signalk/v1/auth/login", method: "POST", body: body)
+        guard !isDiscarded else { return }
         guard let token = answer["token"]?.string else { throw ServerError(status: nil, message: "Couldn’t sign in.") }
         take(token, from: link.address)
     }
 
     private func take(_ token: String, from address: String) {
+        era += 1
         secrets.setToken(token, for: id, at: address)
         server.asked = nil
         refusal = nil
@@ -483,6 +585,7 @@ public final class Session: Identifiable {
 
     /// Forgets the sign-in at every address.
     public func signOut() {
+        era += 1
         secrets.forget(id)
         forgetBoat()
         onSignOut(true)
@@ -491,11 +594,28 @@ public final class Session: Identifiable {
         restart()
     }
 
-    /// Asks an admin to let this device in, with no password.
+    /// A request for access is on its way to the server.
+    public private(set) var isAsking = false
+    /// Counts the times that who is let in here changed. An answer to what was sent before the last one is too late.
+    @ObservationIgnored private var era = 0
+    @ObservationIgnored private var isDiscarded = false
+
+    /// Stops for good, for a boat that is removed. Whatever is still on its way changes nothing.
+    public func discard() {
+        isDiscarded = true
+        era += 1
+        stop()
+    }
+
+    /// Asks an admin to let this device in, with no password. It does nothing while another request is waiting.
     ///
     /// - Parameter device: What the admin sees it as.
     public func ask(as device: String) async throws {
+        guard !isAsking, server.asked == nil else { return }
+        isAsking = true
+        defer { isAsking = false }
         refusal = nil
+        let before = era
         // A new ID each time: the server refuses a second request from one it is still thinking about.
         let body = JSON.object(["clientId": .string(UUID().uuidString.lowercased()), "description": .string(device), "permissions": "readwrite"])
         let link = try await confirmed(at: address)
@@ -503,9 +623,13 @@ public final class Session: Identifiable {
         guard let href = answer["href"]?.string, href.hasPrefix("/") else {
             throw ServerError(status: nil, message: "The server didn’t take the request.")
         }
+        guard era == before else { return }
         server.asked = AskedAccess(address: link.address, href: href, device: device)
         followRequest()
     }
+
+    /// Someone has seen how the last request ended.
+    public func forgetRefusal() { refusal = nil }
 
     public func stopAsking() {
         asking?.cancel()
@@ -553,6 +677,7 @@ public final class Session: Identifiable {
     /// Whoever holds another certificate may be another server, so someone has to sign in to it again. It could also read
     /// what the web apps kept for that address, or answer a request for access.
     private func distrust(_ address: String) {
+        era += 1
         secrets.setToken(nil, for: id, at: address)
         if server.asked?.address == address { server.asked = nil }
         onSignOut(true)

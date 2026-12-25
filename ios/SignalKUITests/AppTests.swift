@@ -38,7 +38,18 @@ final class AppTests: XCTestCase {
         return element
     }
 
+    /// From the first page of a new install, or the list of boats nearby.
+    @MainActor private func openAddress() {
+        let find = app.buttons["Find my boat"]
+        let enter = app.buttons["Enter an address"]
+        XCTAssertTrue(find.waitForExistence(timeout: 5 * patience) || enter.waitForExistence(timeout: 10 * patience), "Nowhere to add a boat")
+        if find.exists { find.tap() }
+        see(enter).tap()
+        see(app.textFields["Address"])
+    }
+
     @MainActor private func connect(to address: String) {
+        if !app.textFields["Address"].exists { openAddress() }
         let field = see(app.textFields["Address"])
         field.tap()
         field.typeText(address)
@@ -69,6 +80,8 @@ final class AppTests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
     }
 
+    @MainActor private func goBack() { app.navigationBars.buttons.matching(NSPredicate(format: "label IN {'Back', 'BackButton'} OR identifier == 'BackButton'")).firstMatch.tap() }
+
     @MainActor private func go(to place: String) { see(app.buttons[place].firstMatch).tap() }
 
     @MainActor private func turnOnAlerts() {
@@ -80,14 +93,17 @@ final class AppTests: XCTestCase {
 
     @MainActor func testFirstBoatFromAddressToLiveValue() {
         launch()
-        picture("1 Add a server")
+        see(app.buttons["Find my boat"])
+        picture("1 Find your boat", after: 1)
+        openAddress()
+        picture("1a Enter an address", after: 1)
         connect(to: "my boat")
         see(app.staticTexts["That doesn’t look like an address."])
         picture("1b Not an address")
         app.textFields["Address"].tap()
         app.textFields["Address"].typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 10))
         connect(to: servers[0])
-        see(app.buttons["Sign in"]).tap()
+        see(app.buttons["Sign in with a password"]).tap()
         picture("2 Sign in")
         signIn(password: "wrong")
         see(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Invalid'")).firstMatch)
@@ -141,8 +157,207 @@ final class AppTests: XCTestCase {
         see(app.buttons["Sign out"]).tap()
         see(app.alerts.buttons["Sign out"]).tap()
         go(to: "Home")
-        see(app.buttons["Sign in"])
+        see(app.buttons["Sign in with a password"])
         XCTAssertFalse(app.webViews.firstMatch.exists)
+    }
+
+    /// A boat that shows nothing to strangers: ask, wait, be turned down, and be let in.
+    @MainActor func testRequestingAccessToALockedBoat() async throws {
+        try await letAnyoneRead(false)
+        try await noteRequests()
+        launch()
+        see(app.buttons["Try the demo"])
+        connect(to: servers[1])
+        // A locked boat keeps its name to itself, so this is the address.
+        see(app.staticTexts["Connect to localhost"])
+        see(app.buttons["Sign in with a password"])
+        XCTAssertFalse(app.buttons["Continue without signing in"].exists)
+        picture("1 A locked boat", after: 1)
+        app.buttons["Request access"].tap()
+        see(app.staticTexts["Waiting for approval"])
+        XCTAssertFalse(app.buttons["Continue while you wait"].exists)
+        picture("2 Waiting", after: 1)
+        try await answerRequest("denied")
+        see(app.staticTexts["An admin denied the request."])
+        picture("3 Denied", after: 1)
+        // Going back takes the request back, and once more forgets the boat.
+        app.buttons["Request access"].tap()
+        see(app.staticTexts["Waiting for approval"])
+        goBack()
+        see(app.buttons["Sign in with a password"])
+        XCTAssertFalse(app.staticTexts["Waiting for approval"].exists)
+        goBack()
+        see(app.buttons["Connect"])
+        app.terminate()
+        launch(isFresh: false)
+        see(app.buttons["Enter an address"])
+        XCTAssertFalse(app.staticTexts["Connect to localhost"].exists, "The boat was kept")
+        try await denyRequests()
+        connect(to: servers[1])
+        see(app.buttons["Request access"]).tap()
+        see(app.staticTexts["Waiting for approval"])
+        try await answerRequest("approved")
+        see(app.staticTexts["Freeboard-SK"])
+        go(to: "Account")
+        see(app.staticTexts["Approved by an admin"])
+    }
+
+    /// A boat that anyone may look at: only look, then ask later and find the request in Notifications.
+    @MainActor func testLookingAtAnOpenBoat() async throws {
+        try await letAnyoneRead(true)
+        try await noteRequests()
+        launch()
+        connect(to: servers[1])
+        see(app.buttons["Request access"])
+        picture("1 An open boat", after: 1)
+        see(app.buttons["Continue without signing in"]).tap()
+        see(app.staticTexts["Freeboard-SK"])
+        app.terminate()
+        launch(isFresh: false)
+        go(to: "Account")
+        XCTAssertFalse(app.staticTexts["Connect to Wren"].exists, "Asked again")
+        see(app.buttons["Sign in with a password"])
+        picture("2 Account", after: 1)
+        app.buttons["Request access"].tap()
+        see(app.buttons["Continue while you wait"]).tap()
+        go(to: "Notifications")
+        let row = see(labeled("Waiting for approval"))
+        picture("3 In Notifications", after: 1)
+        // Looking at it leaves it as it is.
+        row.tap()
+        see(app.buttons["Cancel request"])
+        app.buttons["Close"].tap()
+        see(row)
+        try await answerRequest("denied")
+        see(labeled("An admin denied the request")).tap()
+        see(app.buttons["Close"]).tap()
+        see(app.staticTexts["Nothing needs your attention"])
+        go(to: "Account")
+        see(app.buttons["Request access"]).tap()
+        see(app.staticTexts["Waiting for approval"])
+        goBack()
+        see(app.buttons["Request access"])
+        app.buttons["Close"].tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5 * patience), "The request is still there")
+    }
+
+    /// Asks the second server, as its admin.
+    @MainActor private func admin(_ method: String, _ path: String, _ body: [String: Any]? = nil) async throws -> Any {
+        func ask(_ method: String, _ path: String, _ body: [String: Any]?, token: String? = nil) async throws -> Any {
+            var request = URLRequest(url: URL(string: servers[1] + path)!)
+            request.httpMethod = method
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+            request.httpBody = try body.map { try JSONSerialization.data(withJSONObject: $0) }
+            let (data, answer) = try await URLSession.shared.data(for: request)
+            XCTAssertEqual((answer as? HTTPURLResponse)?.statusCode, 200, "\(method) \(path)")
+            // Some answers are only words.
+            return (try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)) ?? String(decoding: data, as: UTF8.self)
+        }
+        let login = try await ask("POST", "/signalk/v1/auth/login", ["username": "admin", "password": "admin"]) as? [String: Any]
+        return try await ask(method, path, body, token: login?["token"] as? String)
+    }
+
+    @MainActor private func letAnyoneRead(_ canRead: Bool) async throws {
+        let config = "/skServer/security/config"
+        // It replaces all of them with what it is sent.
+        let answer = try await admin("GET", config)
+        let settings = try XCTUnwrap(answer as? [String: Any])
+        let before = try XCTUnwrap(settings["allow_readonly"] as? Bool)
+        guard canRead != before else { return }
+        addTeardownBlock { @MainActor in
+            _ = try await self.admin("PUT", config, settings)
+        }
+        _ = try await admin("PUT", config, settings.merging(["allow_readonly": canRead]) { $1 })
+    }
+
+    /// The requests the server had before the test, which are someone else's.
+    @MainActor private var others: Set<String> = []
+
+    @MainActor private func requests() async throws -> [String] {
+        let answer = try await admin("GET", "/skServer/security/access/requests")
+        return try XCTUnwrap(answer as? [[String: Any]])
+            // Someone else can ask while the test runs, and only this device's own are the test's to answer.
+            .filter { ($0["accessDescription"] as? String)?.hasPrefix(UIDevice.current.name + " ") == true }
+            .compactMap { $0["accessIdentifier"] as? String }
+    }
+
+    @MainActor private func noteRequests() async throws {
+        others = Set(try await requests())
+        // Stopping the wait leaves a request on the server.
+        addTeardownBlock { @MainActor in
+            try await self.denyRequests()
+        }
+    }
+
+    /// Taking a request back leaves it on the server, where a second one would stand beside it.
+    @MainActor private func denyRequests() async throws {
+        for id in try await requests() where !others.contains(id) {
+            _ = try await admin("PUT", "/skServer/security/access/requests/\(id)/denied", ["expiration": "1y", "permissions": "readwrite"])
+        }
+    }
+
+    @MainActor private func answerRequest(_ answer: String) async throws {
+        let mine = try await requests().filter { !others.contains($0) }
+        XCTAssertEqual(mine.count, 1)
+        let id = try XCTUnwrap(mine.first)
+        _ = try await admin("PUT", "/skServer/security/access/requests/\(id)/\(answer)", ["expiration": "1y", "permissions": "readwrite"])
+        guard answer == "approved" else { return }
+        addTeardownBlock { @MainActor in
+            _ = try await self.admin("DELETE", "/skServer/security/devices/\(id)")
+        }
+    }
+
+    /// A new install has the demo to look at. Removing it takes it out of the list, and the way back to it stays.
+    @MainActor func testDemoBoat() {
+        launch()
+        see(app.buttons["Try the demo"])
+        // It opens only when someone chooses it.
+        launch(isFresh: false)
+        see(app.buttons["Try the demo"]).tap()
+        see(app.staticTexts["Demo boat"].firstMatch)
+        picture("2 The demo", after: 8)
+        go(to: "Account")
+        see(labeled("Demo boat")).tap()
+        see(app.buttons["More for Demo boat"]).tap()
+        see(app.buttons["Remove"]).tap()
+        see(app.alerts.buttons["Remove"]).tap()
+        see(app.buttons["Find my boat"])
+        launch(isFresh: false)
+        see(app.buttons["Try the demo"]).tap()
+        see(app.staticTexts["Demo boat"].firstMatch)
+        launch(isFresh: false)
+        see(app.staticTexts["Demo boat"].firstMatch)
+    }
+
+    /// Without the demo, the saved list is the same as one from before the app had it.
+    @MainActor func testDemoBoatBesideYourOwn() {
+        launch()
+        connect(to: servers[0])
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        see(app.navigationBars["Aurora"])
+        go(to: "Account")
+        see(labeled("Aurora,")).tap()
+        see(app.buttons["More for Demo boat"]).tap()
+        see(app.buttons["Remove"]).tap()
+        see(app.alerts.buttons["Remove"]).tap()
+        XCTAssertTrue(app.buttons["More for Demo boat"].waitForNonExistence(timeout: 5))
+        launch(isFresh: false)
+        go(to: "Account")
+        see(labeled("Aurora")).tap()
+        see(app.buttons["Add a boat"]).tap()
+        see(app.buttons["Try the demo"])
+        picture("1 Adding a boat", after: 1)
+        app.buttons["Try the demo"].tap()
+        see(app.navigationBars["Demo boat"])
+        // Account still has the list open.
+        go(to: "Account")
+        see(app.buttons["More for Demo boat"])
+        see(labeled("Aurora, "))
+        picture("2 Both boats", after: 1)
+        labeled("Aurora, ").tap()
+        see(app.navigationBars["Aurora"])
     }
 
     /// A boat that goes quiet can keep a connection open without ever answering on it.
@@ -150,7 +365,7 @@ final class AppTests: XCTestCase {
         let way = try await Way(to: servers[0])
         launch()
         connect(to: way.address)
-        see(app.buttons["Sign in"]).tap()
+        see(app.buttons["Sign in with a password"]).tap()
         signIn()
         see(app.staticTexts["Freeboard-SK"])
         way.isOpen = false
@@ -174,15 +389,18 @@ final class AppTests: XCTestCase {
     @MainActor func testTwoBoats() {
         launch()
         connect(to: servers[0])
-        see(app.buttons["Sign in"]).tap()
+        see(app.buttons["Sign in with a password"]).tap()
         signIn()
         see(app.staticTexts["Freeboard-SK"])
-        go(to: "Account")
-        see(labeled("Aurora,")).tap()
-        see(app.buttons["Add a server"]).tap()
+        // Through Home's title, which is about the boat that is open.
+        see(app.buttons["Switch boats"]).tap()
+        see(app.buttons["Edit servers"]).tap()
+        see(app.buttons["Add a boat"]).tap()
         connect(to: servers[1])
-        see(app.buttons["Ask for access"])
+        see(app.buttons["Request access"])
         picture("1 Second boat")
+        // The boat behind the sheet has this button too.
+        app.buttons.matching(identifier: "Sign in with a password").allElementsBoundByIndex.first(where: \.isHittable)?.tap()
         signIn()
         see(app.navigationBars["Wren"])
         go(to: "Home")
@@ -219,7 +437,7 @@ final class AppTests: XCTestCase {
     @MainActor func testAlertOnALockedPhone() {
         launch(["appearance": "dark"])
         connect(to: servers[0])
-        see(app.buttons["Sign in"]).tap()
+        see(app.buttons["Sign in with a password"]).tap()
         signIn()
         see(app.staticTexts["Freeboard-SK"])
         go(to: "Account")
@@ -236,7 +454,7 @@ final class AppTests: XCTestCase {
         for path in ["mob", "navigation.anchor"] { try await raise(path, "normal", "") }
         launch()
         connect(to: servers[0])
-        see(app.buttons["Sign in"]).tap()
+        see(app.buttons["Sign in with a password"]).tap()
         signIn()
         see(app.staticTexts["Freeboard-SK"])
         go(to: "Account")
@@ -245,8 +463,11 @@ final class AppTests: XCTestCase {
         picture("1 What a server's row can do", after: 1)
         see(app.buttons["Rename"]).tap()
         see(app.buttons["Cancel"]).tap()
-        see(app.buttons["Add a server"]).tap()
+        see(app.buttons["Add a boat"]).tap()
         connect(to: servers[1])
+        // The boat behind the sheet has this button too.
+        see(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Connect to '")).firstMatch)
+        app.buttons.matching(identifier: "Sign in with a password").allElementsBoundByIndex.first(where: \.isHittable)?.tap()
         signIn()
         see(app.navigationBars["Wren"])
         go(to: "Home")
@@ -294,7 +515,7 @@ final class AppTests: XCTestCase {
         try await raise("navigation.anchor", "normal", "")
         launch()
         connect(to: servers[0])
-        see(app.buttons["Sign in"]).tap()
+        see(app.buttons["Sign in with a password"]).tap()
         see(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Your password goes to'")).firstMatch)
         signIn()
         see(app.staticTexts["Freeboard-SK"])

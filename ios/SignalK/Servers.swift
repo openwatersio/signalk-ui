@@ -5,7 +5,8 @@ import SignalKCore
 import SignalKServer
 import WebKit
 
-/// Every server this device knows, and which one is open. All stay connected while the app is in front.
+/// Every server this device knows, and which one is open. All stay connected while the app is in front, except the demo,
+/// which nobody waits to hear from: it connects while it's open, and opens only when someone chooses it.
 @Observable
 final class Servers {
     private(set) var sessions: [Session] = []
@@ -29,11 +30,14 @@ final class Servers {
         // A UI test starts from a new install.
         if CommandLine.arguments.contains("-reset") { defaults.dictionaryRepresentation().keys.forEach(defaults.removeObject) }
         #endif
-        let (saved, unread) = defaults.data(forKey: Self.key).map(SavedServer.all) ?? ([], [])
+        let kept = defaults.data(forKey: Self.key)
+        let (saved, unread) = kept.map(SavedServer.all) ?? ([.demo], [])
         self.unread = unread
         sessions = saved.map(session)
         openID = defaults.string(forKey: Self.openKey).flatMap(UUID.init)
-        if open == nil { openID = sessions.first?.id }
+        if open == nil { openID = own.first?.id }
+        // From now on this isn't a new install, so a demo that is removed stays out of the list until someone asks for it.
+        if kept == nil { save() }
         // What belongs to one this version can't read waits for a version that can.
         guard unread.isEmpty else { return }
         secrets.keepOnly(saved.map(\.id))
@@ -41,6 +45,11 @@ final class Servers {
     }
 
     var open: Session? { sessions.first { $0.id == openID } }
+
+    /// Every boat but the demo.
+    var own: [Session] { sessions.filter { !$0.server.isDemo } }
+
+    private var connected: [Session] { sessions.filter { !$0.server.isDemo || $0.id == openID } }
 
     private func session(_ server: SavedServer) -> Session {
         let id = server.id
@@ -58,7 +67,7 @@ final class Servers {
     }
 
     func start() {
-        sessions.forEach { $0.start() }
+        connected.forEach { $0.start() }
         guard monitor == nil else { return }
         let monitor = NWPathMonitor()
         // Another network can have another boat at the same address, so finding the right one starts over.
@@ -77,35 +86,55 @@ final class Servers {
     private func moved(to path: NWPath) {
         defer { network = path }
         guard let network, network != path, path.status == .satisfied else { return }
-        sessions.forEach { $0.restart() }
+        connected.forEach { $0.restart() }
+    }
+
+    /// The address, when another boat in the list goes by the same name.
+    func tellingAddress(of session: Session) -> String? {
+        let isShared = sessions.contains { $0 !== session && $0.server.name.localizedCaseInsensitiveCompare(session.server.name) == .orderedSame }
+        return isShared ? session.address.withoutScheme : nil
     }
 
     func open(_ session: Session, at place: Place? = nil) {
+        if let open, open !== session, open.server.isDemo { open.stop() }
         openID = session.id
+        if monitor != nil { session.start() }
         if let place { destination = place }
         save()
     }
 
-    /// Adds a server and opens it. One that is already here learns another address, unless that would undo its https.
+    /// Opens the demo, and puts it in the list when it isn't there: someone can have removed it, or have saved their list before
+    /// there was one.
+    func openDemo() {
+        if let demo = sessions.first(where: \.server.isDemo) { return open(demo, at: .home) }
+        let demo = session(.demo)
+        sessions.append(demo)
+        open(demo, at: .home)
+    }
+
+    /// Adds a boat, which stays closed until someone is through the ways into it. One that is already here opens, and learns another
+    /// address, unless that would undo its https.
     func add(_ arrival: Arrival, name: String, certificate: String?) throws(UsesHTTPS) -> Session {
-        if let known = sessions.first(where: { $0.server.vessel == arrival.vessel }) {
+        // The demo matches only at its own address, and is the better answer there.
+        let matching = sessions.filter { $0.server.matches(arrival) }
+        if let known = matching.first(where: \.server.isDemo) ?? matching.first {
             guard known.add(arrival, certificate: certificate) else { throw UsesHTTPS(name: known.server.name) }
             open(known, at: .home)
             return known
         }
         let added = session(SavedServer(name: name, arrival: arrival, certificate: certificate))
         sessions.append(added)
-        open(added, at: .home)
+        save()
         added.start()
         return added
     }
 
     /// Forgets a server, with its sign-in and whatever its web apps kept here.
     func remove(_ session: Session) {
-        session.stop()
+        session.discard()
         secrets.forget(session.id)
         sessions.removeAll { $0.id == session.id }
-        if openID == session.id { openID = sessions.first?.id }
+        if openID == session.id { openID = own.first?.id }
         save()
         let id = session.id
         WebAppPage.close(id)
@@ -129,7 +158,7 @@ final class Servers {
 
     /// The most urgent alarm on a boat that isn't open, and how many more there are. A web app covers the open one's too.
     func alarm(isMenuCovered: Bool) -> (first: Alarm, more: Int)? {
-        let shown = sessions.filter { isMenuCovered || $0.id != openID }.flatMap(alarms)
+        let shown = connected.filter { isMenuCovered || $0.id != openID }.flatMap(alarms)
             .filter { !$0.session.closedIDs.contains($0.notification.id) }
         guard let first = shown.max(by: { $0.notification.level < $1.notification.level }) else { return nil }
         return (first, shown.count - 1)
@@ -138,6 +167,11 @@ final class Servers {
     private func alarms(on session: Session) -> [Alarm] {
         session.notifications.filter { !$0.isAcknowledged && $0.level >= .alarm }.map { Alarm(session: session, notification: $0) }
     }
+}
+
+extension String {
+    /// An address as people write it.
+    var withoutScheme: String { replacing(/^https?:\/\//, with: "") }
 }
 
 struct UsesHTTPS: Error {

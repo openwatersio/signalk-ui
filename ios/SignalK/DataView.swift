@@ -147,7 +147,7 @@ private struct ValueView: View {
     }
 
     @Environment(Session.self) private var session
-    private var title: String { session.data.value?.items[path]?.leafName ?? notified.first?.subjectName ?? pathName(path) }
+    private var title: String { session.data.value?.items[path]?.leafName ?? notified.first.map(session.subjectName(of:)) ?? pathName(path) }
     /// Several can be about one thing, such as two people overboard.
     private var notified: [BoatNotification] { session.notifications.filter { $0.subject == path } }
 

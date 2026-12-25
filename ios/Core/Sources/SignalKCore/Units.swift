@@ -6,15 +6,24 @@ public struct DisplayUnits: Sendable, Equatable {
     public var symbol: String?
     /// Such as "0.0" for one decimal place.
     public var displayFormat: String?
+    var targetUnit: String?
+    /// Whether someone chose this number of decimals. The server's own presets
+    /// show every angle with one, so that counts only when it is stored for the value, or the server can't say.
+    var isFormatChosen: Bool
 
     public init(formula: String? = nil, symbol: String? = nil, displayFormat: String? = nil) {
         self.formula = formula
         self.symbol = symbol
         self.displayFormat = displayFormat
+        isFormatChosen = displayFormat != nil
     }
 
     init(_ json: JSON) {
         self.init(formula: json["formula"]?.string, symbol: json["symbol"]?.string, displayFormat: json["displayFormat"]?.string)
+        targetUnit = json["targetUnit"]?.string
+        if let stored = json["override"], stored != .null, ["0.0", ".0"].contains(displayFormat) {
+            isFormatChosen = stored["displayFormat"] != nil
+        }
     }
 }
 
@@ -72,9 +81,12 @@ public enum Units {
         formula.wholeMatch(of: /formatDuration(\w+)\(\s*value\s*\)/).map { String($0.1) }
     }
 
+    /// An imported preset can hold anything as its format.
+    private static let mostDecimals = 100
+
     private static func decimals(_ format: String?) -> Int? {
         guard let format, !format.isEmpty else { return nil }
-        return format.firstMatch(of: /\.(0+)/)?.1.count ?? 0
+        return min(format.firstMatch(of: /\.(0+)/)?.1.count ?? 0, mostDecimals)
     }
 
     private static func defaultDecimals(_ value: Double) -> Int { abs(value) >= 100 ? 0 : abs(value) >= 10 ? 1 : 2 }

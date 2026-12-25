@@ -122,7 +122,9 @@ struct ServerChoices: View {
         Picker("Boat", selection: Binding { servers.openID } set: { id in
             if let chosen = servers.sessions.first(where: { $0.id == id }) { servers.open(chosen) }
         }) {
-            ForEach(servers.sessions) { Text($0.server.name).tag(Optional($0.id)) }
+            ForEach(servers.sessions) { session in
+                Text([session.server.name, servers.tellingAddress(of: session)].compactMap(\.self).joined(separator: ", ")).tag(Optional(session.id))
+            }
         }
         .pickerStyle(.inline)
         .labelsHidden()

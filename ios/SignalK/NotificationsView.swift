@@ -5,17 +5,21 @@ import SwiftUI
 /// What on the boat needs someone, most urgent first.
 struct NotificationsView: View {
     @Environment(Session.self) private var session
+    @Environment(\.joining) @Binding private var joining
 
     var body: some View {
         NavigationStack {
-            BoatContent(hasContent: session.state == .open || !session.notifications.isEmpty) {
-                if session.notifications.isEmpty {
+            BoatContent(hasContent: session.state == .open || !session.notifications.isEmpty || request != nil) {
+                if session.notifications.isEmpty, request == nil {
                     ContentUnavailableView(
                         "Nothing needs your attention", systemImage: "bell",
                         description: Text("Notifications show up here when something does."))
                 } else {
                     TimelineView(.periodic(from: .now, by: 1)) { timeline in
-                        List(session.notifications) { row($0, now: timeline.date) }
+                        List {
+                            if !session.notifications.isEmpty { Section { ForEach(session.notifications) { row($0, now: timeline.date) } } }
+                            if let request { Section { requestRow(request) } }
+                        }
                     }
                 }
             }
@@ -23,6 +27,23 @@ struct NotificationsView: View {
             .background(Color(.systemGroupedBackground), ignoresSafeAreaEdges: .all)
             .navigationTitle("Notifications")
             .navigationDestination(for: DataStep.self, destination: DataPage.init)
+        }
+    }
+
+    /// This device's own request for access, and what it needs.
+    private var request: (title: String, line: String)? {
+        if let asked = session.server.asked { return ("Waiting for approval", "To approve “\(asked.device)”") }
+        return session.refusal.map { ($0.text, "You can request access again.") }
+    }
+
+    private func requestRow(_ request: (title: String, line: String)) -> some View {
+        Button { joining = .status } label: {
+            Label {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(request.title).foregroundStyle(Color.primary)
+                    Text(request.line).font(.subheadline).foregroundStyle(Color.secondary)
+                }
+            } icon: { Image(systemName: "person.badge.key").foregroundStyle(Color.secondary) }
         }
     }
 
@@ -35,13 +56,14 @@ struct NotificationsView: View {
 }
 
 struct NotificationLabel: View {
+    @Environment(Session.self) private var session
     let notification: BoatNotification
     let now: Date
 
     var body: some View {
         Label {
             VStack(alignment: .leading, spacing: 2) {
-                Text(notification.title)
+                Text(session.title(of: notification))
                 Text(notification.standing(now: now)).font(.subheadline).foregroundStyle(.secondary)
             }
         } icon: {

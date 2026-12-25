@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, Row } from '@/components/Card'
 import { Confirm } from '@/components/Confirm'
+import { LeaveGuard } from '@/components/LeaveGuard'
 import { Loaded, Message } from '@/components/Message'
 import { Lead } from '@/components/Lead'
 import { Page, Section } from '@/components/Page'
@@ -146,15 +147,13 @@ function Priority({ saved, found }: { saved: Priorities; found: SourceGroup[] })
           onCancel={reset}
           onSave={() =>
             save.mutate(prioritiesToServer(saved, groups, new Set(Object.keys(edits)), fallback), {
-              onSuccess: () => {
-                reset()
-                toast.success('Saved')
-              },
+              onSuccess: reset,
               onError: (problem) => toast.error('Couldn’t save', { description: problem.message })
             })
           }
         />
       )}
+      <LeaveGuard when={isChanged} isSaving={save.isPending} />
     </>
   )
 }

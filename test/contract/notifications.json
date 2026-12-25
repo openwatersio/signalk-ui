@@ -1338,6 +1338,228 @@
         ]
       },
       "title": "Apparent wind angle between 11.5° port and 17.2° starboard"
+    },
+    {
+      "name": "keeps a message with a name the value no longer has",
+      "path": "notifications.environment.depth.belowTransducer",
+      "source": "self.notificationhandler",
+      "value": {
+        "state": "alarm",
+        "message": "Depth at the dock at or below 2",
+        "method": ["visual"]
+      },
+      "meta": {
+        "displayName": "Keel depth",
+        "units": "m",
+        "zones": [
+          {
+            "upper": 2,
+            "state": "alarm"
+          }
+        ]
+      },
+      "title": "Depth at the dock at or below 2"
+    },
+    {
+      "name": "keeps a message with the path of a value that has a name now",
+      "path": "notifications.environment.depth.belowTransducer",
+      "source": "self.notificationhandler",
+      "value": {
+        "state": "alarm",
+        "message": "environment.depth.belowTransducer at or below 2",
+        "method": ["visual"]
+      },
+      "meta": {
+        "displayName": "Keel depth",
+        "units": "m",
+        "zones": [
+          {
+            "upper": 2,
+            "state": "alarm"
+          }
+        ]
+      },
+      "title": "environment.depth.belowTransducer at or below 2"
+    },
+    {
+      "name": "reads a tiny number as JavaScript writes it",
+      "path": "notifications.environment.inside.gas",
+      "source": "self.notificationhandler",
+      "value": {
+        "state": "alarm",
+        "message": "environment.inside.gas at or above 1.5e-7",
+        "method": ["visual"]
+      },
+      "meta": {
+        "units": "ratio",
+        "displayUnits": {
+          "targetUnit": "ppb",
+          "formula": "value * 1000000000",
+          "symbol": "ppb",
+          "displayFormat": "0",
+          "override": {}
+        },
+        "zones": [
+          {
+            "lower": 1.5e-7,
+            "state": "alarm"
+          }
+        ]
+      },
+      "title": "Inside gas at or above 150 ppb"
+    },
+    {
+      "name": "says only the name for a limit with no ends",
+      "path": "notifications.environment.depth.belowTransducer",
+      "source": "self.notificationhandler",
+      "value": {
+        "state": "alarm",
+        "message": "Keel depth",
+        "method": ["visual"]
+      },
+      "meta": {
+        "units": "m",
+        "displayName": "Keel depth",
+        "zones": [
+          {
+            "state": "alarm"
+          }
+        ]
+      },
+      "title": "Keel depth"
+    },
+    {
+      "name": "keeps a number as the server never writes it",
+      "path": "notifications.environment.depth.belowTransducer",
+      "source": "self.notificationhandler",
+      "value": {
+        "state": "warn",
+        "message": "Keel depth at or below 2.00",
+        "method": ["visual"]
+      },
+      "meta": {
+        "units": "m",
+        "displayName": "Keel depth",
+        "zones": [
+          {
+            "upper": 2,
+            "state": "warn"
+          },
+          {
+            "lower": 5,
+            "state": "alarm",
+            "message": "Keel depth at or below 2.00"
+          }
+        ]
+      },
+      "title": "Keel depth at or below 2.00"
+    },
+    {
+      "name": "keeps the decimals someone chose",
+      "path": "notifications.navigation.courseOverGroundTrue",
+      "source": "self.notificationhandler",
+      "value": {
+        "state": "warn",
+        "message": "navigation.courseOverGroundTrue at or above 1.5795229730548355",
+        "method": ["visual"]
+      },
+      "meta": {
+        "units": "rad",
+        "displayUnits": {
+          "targetUnit": "degree",
+          "formula": "value * 57.29577951308231",
+          "symbol": "°",
+          "displayFormat": "0.0",
+          "override": {
+            "displayFormat": "0.0"
+          }
+        },
+        "zones": [
+          {
+            "lower": 1.5795229730548355,
+            "state": "warn"
+          }
+        ]
+      },
+      "title": "True course over ground at or above 90.5°"
+    },
+    {
+      "name": "reads a name stored with spaces around it",
+      "path": "notifications.environment.depth.belowTransducer",
+      "source": "self.notificationhandler",
+      "value": {
+        "state": "warn",
+        "message": " Keel depth  at or below 2",
+        "method": ["visual"]
+      },
+      "meta": {
+        "displayName": " Keel depth ",
+        "units": "m",
+        "displayUnits": {
+          "formula": "value * 3.28084",
+          "symbol": "ft",
+          "displayFormat": "0.0"
+        },
+        "zones": [
+          {
+            "state": "warn",
+            "upper": 2
+          }
+        ]
+      },
+      "title": "Keel depth at or below 6.6 ft"
+    },
+    {
+      "name": "names a value whose stored name is only spaces",
+      "path": "notifications.environment.depth.belowTransducer",
+      "source": "self.notificationhandler",
+      "value": {
+        "state": "warn",
+        "message": "   at or below 2",
+        "method": ["visual"]
+      },
+      "meta": {
+        "displayName": "  ",
+        "units": "m",
+        "displayUnits": {
+          "formula": "value * 3.28084",
+          "symbol": "ft",
+          "displayFormat": "0.0"
+        },
+        "zones": [
+          {
+            "state": "warn",
+            "upper": 2
+          }
+        ]
+      },
+      "title": "Depth below transducer at or below 6.6 ft"
+    },
+    {
+      "name": "keeps a number with an exponent the server never writes",
+      "path": "notifications.environment.depth.belowTransducer",
+      "source": "self.notificationhandler",
+      "value": {
+        "state": "warn",
+        "message": "Keel depth at or below 2e+0",
+        "method": ["visual"]
+      },
+      "meta": {
+        "displayName": "Keel depth",
+        "units": "m",
+        "displayUnits": {
+          "formula": "value * 3.28084",
+          "symbol": "ft",
+          "displayFormat": "0.0"
+        },
+        "zones": [
+          {
+            "state": "warn",
+            "upper": 2
+          }
+        ]
+      },
+      "title": "Keel depth at or below 2e+0"
     }
   ]
 }

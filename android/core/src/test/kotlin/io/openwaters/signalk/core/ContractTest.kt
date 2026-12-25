@@ -74,6 +74,9 @@ class ContractTest(@Suppress("unused") private val name: String, private val che
                 "values" to { c ->
                     assertEquals(c["expected"].string, BoatData.text(c["value"]!!, (c["meta"] as? JsonObject)?.let(::Meta)))
                 },
+                "sides" to { c ->
+                    assertEquals(c["expected"].string, BoatData.text(c["value"]!!, (c["meta"] as? JsonObject)?.let(::Meta), c["path"].string!!))
+                },
                 "matches" to { c ->
                     val item = BoatData.from(c["tree"]!!).items.getValue(c["path"].string!!)
                     assertEquals(c["expected"].bool, item.matches(c["query"].string!!))
@@ -91,7 +94,29 @@ class ContractTest(@Suppress("unused") private val name: String, private val che
                     assertEquals(c["expected"]["value"].string, trail.value)
                 },
             ),
+            "ladder" to mapOf(
+                "levels" to { c ->
+                    val attempt = notification(c).attemptAfter((c["seconds"].number!! * 1000).toLong())
+                    assertEquals(c["expected"]["attention"].string!!.lowercase(), attempt.attention.name.replace("_", "").lowercase())
+                    assertEquals(c["expected"]["makesSound"].bool, attempt.makesSound)
+                },
+                "clock" to { c ->
+                    var opens = 0.0
+                    val climbs = c["steps"].array.fold(Climbs()) { climbs, step ->
+                        val now = timeOf(step["now"].string)!!
+                        val boatAhead = timeOf((step["boatTime"] ?: step["now"]).string)!! - now
+                        val next = step["opens"].number ?: 1.0
+                        climbs.follow(step["notifications"].array.map(::notification), now, boatAhead, cameBack = next != opens).also { opens = next }
+                    }
+                    for (one in c["steps"].array.last()["notifications"].array)
+                        assertEquals(timeOf(c["expected"][one["key"].string!!].string), climbs.since(notification(one)))
+                },
+            ),
             "notifications" to mapOf(
+                "limits" to { c ->
+                    val notification = BoatNotification.read(c["path"].string!!, c["value"]!!, source = c["source"].string)!!
+                    assertEquals(c["title"].string, notification.title((c["meta"] as? JsonObject)?.let(::Meta)))
+                },
                 "read" to { c -> assertMatches(c["expected"]!!, read(c)?.let(::json) ?: JsonNull) },
                 "apply" to { c ->
                     val end = c["deltas"].array.fold(BoatNotifications()) { now, delta -> now.apply(Delta.from(delta)) }
@@ -166,6 +191,13 @@ class ContractTest(@Suppress("unused") private val name: String, private val che
 
         private fun read(c: JsonElement) =
             BoatNotification.read(c["path"].string!!, c["value"]!!, c["timestamp"].string, c["source"].string)
+
+        internal fun notification(c: JsonElement): BoatNotification {
+            val status = obj("silenced" to c["isSilenced"], "acknowledged" to c["isAcknowledged"])
+            val method = JsonArray(if (c["hasSound"].bool == false) emptyList() else listOf(JsonPrimitive("sound")))
+            val value = obj("state" to c["level"], "method" to method, "status" to status, "createdAt" to c["createdAt"])
+            return BoatNotification.read("notifications.${c["key"].string ?: "a"}", value, c["timestamp"].string, c["source"].string)!!
+        }
 
         private fun obj(vararg fields: Pair<String, Any?>) = JsonObject(
             fields.filter { it.second != null }.associate { (key, value) ->

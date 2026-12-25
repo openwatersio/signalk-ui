@@ -47,7 +47,8 @@ fun DataPage(session: Session, path: String, onBack: (() -> Unit)?, onOpen: (Str
     val state by session.data.collectAsStateWithLifecycle()
     val now by rememberNow()
     val data = state.data
-    val notifications = session.state.collectAsStateWithLifecycle().value.notifications.ordered.filter { path.isNotEmpty() && it.subject == path }
+    val boat by session.state.collectAsStateWithLifecycle()
+    val notifications = boat.notifications.ordered.filter { path.isNotEmpty() && it.subject == path }
     // One can be about nothing the boat reports, such as a man overboard, and can't wait for the rest.
     if (data.items.isEmpty() && notifications.isNotEmpty()) return ValuePage(session, path, null, onBack)
     if (data.items.isEmpty()) {
@@ -66,7 +67,7 @@ fun DataPage(session: Session, path: String, onBack: (() -> Unit)?, onOpen: (Str
     if (path.isNotEmpty() && level.levels.isEmpty() && level.values.isEmpty()) return ValuePage(session, path, level.own, onBack)
     val values = listOfNotNull(level.own) + level.values
     ListPage(BoatData.levelName(path), onBack) {
-        about(notifications) { now }
+        about(notifications, boat::titleOf) { now }
         group(level.levels, key = { "level $it" }) { below, index ->
             Row(BoatData.levelName(below), index, level.levels.size, { onOpen(below) }, icon = if (path.isEmpty()) iconOf(below) else null)
         }

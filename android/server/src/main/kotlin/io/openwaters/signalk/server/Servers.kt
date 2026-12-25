@@ -1,31 +1,42 @@
 package io.openwaters.signalk.server
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import java.util.UUID
 
 /** Where the device keeps its servers. */
 interface ServerStore {
-    fun load(): List<SavedServer>
+    /** Nothing on a new install, where none were ever saved. */
+    fun load(): List<SavedServer>?
     fun save(servers: List<SavedServer>)
     /** The server that was open last. */
     var openId: String?
 }
 
-/** The boats this device knows, and the one that is open. */
+/**
+ * The boats this device knows, and the one that is open. All stay connected, except the demo, which nobody waits to hear
+ * from: it connects while it's open, and opens only when someone chooses it.
+ */
 class Servers(private val store: ServerStore, private val clients: Clients, private val scope: CoroutineScope) {
-    private val _all: MutableStateFlow<List<Session>> = MutableStateFlow(store.load().map(::session))
+    private val _all: MutableStateFlow<List<Session>> = MutableStateFlow((store.load() ?: listOf(SavedServer.demo()).also(store::save)).map(::session))
     val all: StateFlow<List<Session>> = _all.asStateFlow()
-    private val _open = MutableStateFlow(_all.value.find { it.id == store.openId } ?: _all.value.firstOrNull())
+    /** Every boat but the demo. The demo coming or going says nothing new about them. */
+    val own: Flow<List<Session>> = _all.map { all -> all.filter { !it.saved.value.isDemo } }.distinctUntilChanged()
+    private val _open = MutableStateFlow(_all.value.find { it.id == store.openId } ?: ownBoat())
     val open: StateFlow<Session?> = _open.asStateFlow()
+
+    private fun ownBoat() = _all.value.find { !it.saved.value.isDemo }
 
     /** Whether every server stays connected. */
     var isRunning = false
         set(value) {
             field = value
-            for (session in _all.value) if (value) session.start() else session.stop()
+            for (session in _all.value) if (value && (!session.saved.value.isDemo || session == _open.value)) session.start() else session.stop()
         }
 
     /** For when the device leaves a network, since another boat can have the same address on the next. Nothing more is sent. */
@@ -53,7 +64,11 @@ class Servers(private val store: ServerStore, private val clients: Clients, priv
     }
 
     /** The boat in the list that is the one that answered. */
-    fun known(boat: Reached.Boat) = _all.value.find { it.saved.value.self == boat.self }
+    fun known(boat: Reached.Boat): Session? {
+        val same = _all.value.filter { it.saved.value.self == boat.self }
+        // A boat of someone's own can have the demo's ID, and its alarms matter. So the demo is only what answers at its address.
+        return same.find { it.saved.value.isDemo && boat.url in it.saved.value.addresses } ?: same.find { !it.saved.value.isDemo }
+    }
 
     /**
      * Adds the boat that answered and opens it. A boat already in the list gets the address, and isn't listed twice.
@@ -78,8 +93,20 @@ class Servers(private val store: ServerStore, private val clients: Clients, priv
     }
 
     fun open(session: Session) {
+        _open.value?.let { if (it != session && it.saved.value.isDemo) it.stop() }
         _open.value = session
         store.openId = session.id
+        if (isRunning) session.start()
+    }
+
+    /** Opens the demo, and puts it in the list when it isn't there: someone can have removed it, or have saved their list before there was one. */
+    fun openDemo(): Session {
+        val demo = _all.value.find { it.saved.value.isDemo } ?: session(SavedServer.demo()).also {
+            _all.value += it
+            save()
+        }
+        open(demo)
+        return demo
     }
 
     fun remove(session: Session) {
@@ -87,7 +114,7 @@ class Servers(private val store: ServerStore, private val clients: Clients, priv
         _all.value -= session
         save()
         if (_open.value == session) {
-            _open.value = _all.value.firstOrNull()
+            _open.value = ownBoat()
             store.openId = _open.value?.id
         }
     }

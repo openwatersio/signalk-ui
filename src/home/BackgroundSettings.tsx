@@ -57,7 +57,6 @@ export function BackgroundSettings() {
     setIsSaving(true)
     try {
       await saveBackgroundForBoat(showing)
-      toast.success('Saved for everyone', { description: 'People who chose their own background keep it.' })
     } catch (error) {
       toast.error('Couldn’t save for everyone', { description: (error as Error).message })
     } finally {

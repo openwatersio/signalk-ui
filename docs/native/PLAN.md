@@ -244,7 +244,7 @@ The loop is a job on the Mac and not an open Claude session, because a session's
 - **Data comes before Notifications** because a notification opens the value it's about.
 - **Widgets have no stage yet.** Home's [widgets and pages](../specs/widgets.md), and the same widgets on the phone's own home screen, wait for the format to settle on the web. They are placed among these stages then.
 - **Testers get a build each night** from stage 2 on, as [releasing.md](releasing.md) says, so each layout and alert is tried on real phones as it is built.
-- **Stage 3 follows the web's ladder.** Its rule and its clock are in [ladder.json](../../test/contract/ladder.json), which each app gets when its pin moves. The sound and the screens aren't built on the web yet.
+- **Stage 3 follows the web's ladder.** Its rule and its clock are in [ladder.json](../../test/contract/ladder.json), and both apps run the same cases. The sound and the screens aren't built on the web yet.
 - **In stages 2 to 4 the pin moves by hand,** once per area. Starting the loop sooner would have it chase the web and the backlog at the same time.
 - **Stage 1 answers the risky questions on purpose:** plain HTTP, the permission prompts, recognizing the right boat, the web view's sign-in, Night, and alerts. Local Push on iOS can't be tried until Apple allows it, so stage 1 tries Android's route and iOS's notifications without it.
 
@@ -266,7 +266,7 @@ The loop is a job on the Mac and not an open Claude session, because a session's
 | Android SDK and an emulator on the Mac Studio | Installed |
 | GitHub's macOS machines | In use. They are free for a public repository |
 | The app's permanent ID | `io.openwaters.signalk`, on both stores |
-| The app's name | "Signal K", to be agreed with the project before anyone outside the team tests it |
+| The app's name | "Signal K", to be agreed with the project before the [store releases](releasing.md#the-name) |
 | Critical alerts and Local Push entitlements | Requested in stage 3 from the Apple developer account |
 | Real phones, and Wi-Fi without internet | Needed in stage 1. A simulator can't show whether an alarm wakes anyone |
 | App Store Connect and Play Console entries, and the secrets for the nights | Needed for the [nightly builds](releasing.md) |

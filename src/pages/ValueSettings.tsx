@@ -247,16 +247,13 @@ function Editor({ item, units, onClose }: ValueSettingsProps & { units: ReturnTy
           onCancel={() => setForm(initial)}
           onSave={() =>
             save.mutate(changes, {
-              onSuccess: () => {
-                toast.success('Saved')
-                onClose(true)
-              },
+              onSuccess: () => onClose(true),
               onError: (error) => toast.error('Couldn’t save', { description: error.message })
             })
           }
         />
       )}
-      <LeaveGuard when={isChanged && !save.isPending} />
+      <LeaveGuard when={isChanged} isSaving={save.isPending} />
     </div>
   )
 }

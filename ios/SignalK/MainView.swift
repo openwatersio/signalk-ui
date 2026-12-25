@@ -6,23 +6,41 @@ enum Place: String {
     case home, data, notifications, account
 }
 
-/// The main menu: a glass bar on a phone, and a bar or a sidebar on a tablet. Without a server there is only one thing to
-/// do, so it's the whole screen.
+/// The main menu: a glass bar on a phone, and a bar or a sidebar on a tablet. Until a boat is open there is only one thing
+/// to do, so it's the whole screen.
 struct MainView: View {
     @Environment(Servers.self) private var servers
     @SceneStorage("place") private var place = Place.home
-    @State private var isSigningIn = false
+    @State private var joining: Joining?
+    /// The boat someone is getting into. An alert can open another, which nobody asked to get into.
+    @State private var joiningBoat: UUID?
 
     var body: some View {
         if let session = servers.open {
+            let joining = Binding {
+                joiningBoat == session.id ? joining : nil
+            } set: {
+                joining = $0
+                joiningBoat = session.id
+            }
             menu(session)
                 .environment(session)
-                .sheet(isPresented: $isSigningIn) {
-                    NavigationStack { SignInView(session: session).id(session.id) }.themed()
+                .sheet(item: joining, onDismiss: session.forgetRefusal) { way in
+                    NavigationStack {
+                        if way == .password {
+                            SignInView(session: session)
+                        } else {
+                            JoinView(session: session, asksAtOnce: way == .request) { joining.wrappedValue = nil }
+                        }
+                    }
+                    .id(session.id)
+                    .themed()
                 }
-                .environment(\.isSigningIn, $isSigningIn)
+                .environment(\.joining, joining)
+                // Coming back to the first boat later would open it again, and ask again.
+                .onChange(of: session.id) { self.joining = nil }
         } else {
-            NavigationStack { AddServerView(isFirst: true) }
+            AddServerView(isFirst: true)
         }
     }
 
@@ -45,8 +63,8 @@ struct MainView: View {
 }
 
 extension EnvironmentValues {
-    /// Whether the sign-in for the boat that is open shows.
-    @Entry var isSigningIn: Binding<Bool> = .constant(false)
+    /// The way into the boat that is open, while someone is taking it.
+    @Entry var joining: Binding<Joining?> = .constant(nil)
 }
 
 /// The one line that matters wherever you are, in the system's own place for it: an alarm on another boat, or that this
@@ -81,7 +99,7 @@ struct AlarmLine: View {
     @Environment(Servers.self) private var servers
 
     var body: some View {
-        let text = "\(alarm.session.server.name): \(alarm.notification.title)"
+        let text = "\(alarm.session.server.name): \(alarm.session.title(of: alarm.notification))"
         HStack(spacing: 0) {
             Button { servers.open(alarm.session, at: .notifications) } label: {
                 StatusLine(text: text, more: more, systemImage: alarm.notification.level.systemImage, color: .red)
@@ -123,7 +141,7 @@ private struct StatusLine: View {
 /// What a page shows in place of the boat's own content, until there is some.
 struct BoatContent<Content: View>: View {
     @Environment(Session.self) private var session
-    @Environment(\.isSigningIn) @Binding private var isSigningIn
+    @Environment(\.joining) @Binding private var joining
     let hasContent: Bool
     @ViewBuilder let content: Content
 
@@ -131,11 +149,22 @@ struct BoatContent<Content: View>: View {
         switch session.state {
         case .needsSignIn:
             ContentUnavailableView {
-                Label(session.isSignedOut ? "Sign in again" : "Sign in to \(session.server.name)", systemImage: "person.badge.key")
+                Label(session.isSignedOut ? "Your access ended" : "Connect to \(session.server.name)", systemImage: "person.badge.key")
             } description: {
-                Text(session.server.asked == nil ? "This boat shows nothing until someone signs in." : "Waiting for an admin")
+                if session.server.asked != nil {
+                    Text("Waiting for approval")
+                } else if let refusal = session.refusal {
+                    Text(refusal.text)
+                }
             } actions: {
-                Button(session.server.asked == nil ? "Sign in" : "See the request") { isSigningIn = true }.buttonStyle(.borderedProminent)
+                if session.server.asked != nil {
+                    Button("See the request") { joining = .status }.mainButton()
+                } else if session.access?.canAsk == true {
+                    Button("Request access") { joining = .request }.mainButton()
+                    Button("Sign in with a password") { joining = .password }
+                } else {
+                    Button("Sign in with a password") { joining = .password }.mainButton()
+                }
             }
         case .otherBoat:
             ContentUnavailableView(

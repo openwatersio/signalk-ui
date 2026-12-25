@@ -1,6 +1,17 @@
 # Server issues
 
-Problems in Signal K server that this UI runs into, each with where it is, how it shows, what the UI does about it, and whether a fix is upstream yet. Each one is meant to become an issue or pull request on [SignalK/signalk-server](https://github.com/SignalK/signalk-server). Features the server lacks are in [the roadmap](plans/roadmap.md#server-changes-to-propose-later).
+What we noticed about Signal K server while building a second interface on it. Much of it is behavior that the stock admin UI never runs into, and some of it may be on purpose. Each entry says where it is, what happens, and what this UI does about it. **Status** says whether it is reported upstream. An entry without one hasn't been checked.
+
+Each one is meant to become an issue or pull request on [SignalK/signalk-server](https://github.com/SignalK/signalk-server), and most aren't reported yet. **Evidence** says how sure we are: some were reproduced on a running server, and others only read in the source, so they need a second look first. Corrections are welcome. Features we would like are in [the roadmap](ROADMAP.md#server-changes-to-propose).
+
+These would help other clients the most:
+
+- [A connection's defaults are in the admin UI](#a-connections-defaults-are-in-the-admin-ui), so one added by anything else can name devices by an address that changes, or never send to the bus.
+- [Nothing says that saved settings wait for a restart](#nothing-says-that-saved-settings-wait-for-a-restart), so each browser has to remember it.
+- [The message for a limit without one is in stored units](#the-message-for-a-limit-without-one-is-in-stored-units), so the text of an alarm can be in radians or kelvin.
+- [Standard paths have no gauge range](#standard-paths-have-no-gauge-range) and [no short name](#standard-paths-have-no-short-name), so each app makes up its own.
+- [Removing a value's limits leaves its notification going](#removing-a-values-limits-leaves-its-notification-going) until the server restarts or limits are set again.
+- [A change to metadata doesn't say whether it is all of it](#a-change-to-metadata-doesnt-say-whether-it-is-all-of-it), so a client can keep a name that was removed.
 
 ## Display units stick in the REST tree
 
@@ -134,7 +145,7 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **Where:** `src/zones.ts`, `defaultZoneMessage`. It puts a limit's `lower` and `upper` into the sentence as they are stored. The wording came in with [#3329](https://github.com/SignalK/signalk-server/pull/3329).
 - **What happens:** an alarm limit saved without a message raises a notification that gives its range in the SI unit, unrounded and without naming the unit: radians for an angle, kelvin for a temperature, pascals for a pressure. Every client that shows a notification's message shows that. An angle to port also has a minus sign where people say the side.
 - **Evidence:** seen on 2.38.2. A limit from -179° to 179° on the apparent wind angle raised "environment.wind.angleApparent between -3.1241393610698505 and 3.1241393610698505".
-- **In this UI:** the message is optional when adding a limit. The web UI [writes its own sentence](specs/notifications.md#the-message) from the stored limit, only when the sentence is certainly the server's. The native apps put the value's name in place of its path and show the rest as it is.
+- **In this UI:** the message is optional when adding a limit. The web UI and the native apps work around it by [writing their own sentence](specs/notifications.md#the-message) from the stored limit, only when the sentence is certainly the server's. The workaround can go once the notification carries the limits as numbers.
 - **What would need to change:** the sentence would give the limits rounded, with a unit, in the boat's preferred units. One message goes to everyone, so it can't follow each person's units. For that, the notification would also have to carry the limits as numbers, so each client can write its own sentence.
 - **Status:** not reported upstream.
 
@@ -147,7 +158,7 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **What would need to change:** `null` would count as missing, or be refused when a limit is saved.
 - **Status:** not reported upstream.
 
-## The standard admin UI crashes when web apps are off
+## The standard admin UI doesn't open when web apps are off
 
 - **Where:** `src/serverroutes.ts`, `serveIndexWithAddonScripts`. It lists `app.addons`, `app.pluginconfigurators` and `app.embeddablewebapps`, which only the `webapps` interface sets.
 - **What happens:** with `interfaces.webapps` set to `false`, `GET /admin/` throws on the unset lists inside a file callback, and the request never gets an answer. Turning the interface back on then takes another client or an edit to `settings.json`.
@@ -256,6 +267,15 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **In this UI:** dismissed add-ons are saved as patches, and read again every minute while one is failing.
 - **Status:** not reported upstream.
 
+## An access request can't be taken back
+
+- **Where:** `src/requestResponse.ts` and `src/tokensecurity.ts`. A request has an address to read how it stands, and none to withdraw it.
+- **What happens:** someone who stops waiting, or chooses to sign in with a password instead, leaves the request in the admin's list until the server forgets it, an hour or more later. Asking again adds a second one for the same phone. Approving the first lets nobody in, since the phone no longer asks about it.
+- **Evidence:** reproduced on 2.38.2 with the native apps. After going back from a request, it was still listed at `/skServer/security/access/requests`.
+- **In this UI:** the native apps stop asking about it and forget it. Each request ends in a short code, so an admin can match it to the one on the phone's screen.
+- **What would need to change:** `DELETE` on the request's address, from whoever knows it, would withdraw it and send `ACCESS_REQUEST`.
+- **Status:** not reported upstream.
+
 ## An access request expires without telling anyone
 
 - **Where:** `src/requestResponse.ts`, `pruneRequests`. It deletes requests older than an hour, every 15 minutes, without sending `ACCESS_REQUEST`.
@@ -321,4 +341,60 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **Evidence:** reproduced on 2.38.2. Saving settings answered 200, and the restart after it 401.
 - **In this UI:** the bar has no button when security is off, and asks people to restart Signal K themselves.
 - **What would need to change:** `allowRestart` would allow it with security off, as saving settings is allowed. Anyone on the network could then restart the server, so it may be on purpose. If so, allowing it only while a saved change waits would be enough here.
+- **Status:** not reported upstream.
+
+## Every value's units look stored when they are read together
+
+- **Where:** the REST answer for `/signalk/v1/api/vessels/self/meta?displayUnitsOverride=true`.
+- **What happens:** `displayUnitsOverride=true` asks which display units are stored for a value, in `displayUnits.override`. Read for one value, it is empty when nothing is stored. Read for all of them at once, it holds a unit and a format for every value, stored or not.
+- **Evidence:** seen on 2.38.2, comparing that answer with the one for each value at `/signalk/v1/api/vessels/self/<path>/meta?displayUnitsOverride=true`.
+- **In this UI:** nothing uses the answer for all of them. The native apps take it from the stream, the tree and each value's own metadata.
+- **What would need to change:** the answer for all of them would leave `override` empty for a value with nothing stored.
+- **Status:** not reported.
+
+## A plugin can't offer a landing page
+
+- **Where:** `src/serverroutes.ts`, the `/` route, which goes to `settings.landingPage`, or to a webapp whose display name is the host name, or else to `/admin/`. `writeSettingsFile` in `src/config/config.ts` saves the whole of `app.config.settings`.
+- **What happens:** a plugin has no supported way to be the page the server opens. If it sets `app.config.settings.landingPage` while it runs, the next save of anything, such as a server setting or a source's name, writes that to `settings.json`. Once the plugin is uninstalled, the server still redirects there without checking that the page exists, so its own address answers 404 until someone edits the file by hand. `PUT /skServer/settings` ignores `landingPage`, and no page in the standard admin UI has it.
+- **Evidence:** reproduced on 2.38.2. After a plugin set it, `PUT /skServer/settings` and `PUT /skServer/sourceAliases` each saved it. With the plugin uninstalled and the server restarted, `/` redirected to a 404.
+- **In this UI:** [the plugin](../plugin/landingPage.cjs) leaves the setting alone. It puts a route of its own ahead of the server's in Express's list of routes, which plugins aren't meant to reach. If a later server hides that list, the server's address opens what it would without this plugin. When the server loads the plugin with `/ui/` saved, the plugin removes it with the server's own `writeSettingsFile`, which isn't meant for plugins either. It leaves the file alone, and says so in the log, while the server runs on sample data or on settings it couldn't read. It can't remove it once it is uninstalled.
+- **What would need to change:** a plugin could offer a landing page that lasts only while it runs, and this one would then drop its route. The server would open `/admin/` when the page in its settings is gone, and admins could choose the page in the settings.
+- **Status:** not reported upstream.
+
+## A refused request answers with part of a web page
+
+- **Where:** `src/tokensecurity.ts`, `permissionDeniedMessage` and `http_authorize`.
+- **What happens:** a request without permission gets `You do not have permission to view this resource, <a href='/admin/#/login'>Please Login</a>` as plain text, unless it asks for JSON alone. One whose session has ended gets `Unauthorized` or `bad auth token`. All three have status 401, so only the words tell a session that ended from someone who isn't allowed.
+- **Evidence:** read in 2.38.2, and seen when a session ends during a save.
+- **In this UI:** the three texts are replaced by plain ones, and any 401 asks who is signed in again.
+- **Status:** not reported.
+
+## A connection's defaults are in the admin UI
+
+- **Where:** `src/interfaces/providers.ts`, `applyProviderSettings`, which saves a new connection as it was sent. The defaults are in the admin UI's `ProvidersConfiguration.tsx`.
+- **What happens:** a connection added by anything else goes without them, and a missing one doesn't mean what a new connection gets:
+  - `useCanName` is on for new connections. Without it, NMEA 2000 devices are named by their address on the bus, which can change, so a saved source priority or name can end up on another device.
+  - `createDevice` is on for new Yacht Devices connections. See [the next entry](#a-yacht-devices-connection-without-createdevice-never-sends).
+  - `mxpgnBusOrder` is off for new NMEA 0183 connections. Without it, NMEA 2000 data in `$MXPGN` sentences is read with its bytes the other way around.
+- **Evidence:** the missing settings were reproduced on 2.38.2, by adding the same connection in both UIs. What the first and last one change was read in `n2k-signalk.ts` and `nmea0183-signalk.ts`.
+- **In this UI:** a new connection is saved with the same settings, and a browser test compares the two for the NMEA 2000 and NMEA 0183 types and playback from a file.
+- **What would need to change:** the server would fill in what is missing when a connection is added with `POST`. Saved connections would stay as they are.
+- **Status:** not reported upstream.
+
+## A Yacht Devices connection without createDevice never sends
+
+- **Where:** `ydgw02.js` in `@canboat/canboatjs`, `cansend` and `_transform`. It is ready to send when `createDevice` is `false`, or once its device has an address when it is `true`.
+- **What happens:** when `createDevice` isn't set, neither is ever the case. Data arrives as usual, and what Signal K and its add-ons send to the bus is dropped without an error, such as AIS targets, an autopilot's commands and the requests that ask devices who they are. The admin UI shows the setting as off, the same as `false`.
+- **Evidence:** reproduced with canboatjs 3.20.0, which comes with 2.38.2, by giving its stream the same message to send with each value. It sent the message with `true` and `false`, and nothing without the setting. Not tried with a gateway.
+- **In this UI:** new connections are saved with it on. Saved ones aren't changed, except that one switched to a Yacht Devices gateway from something else gets it too. It may not be enough over UDP, where the server's own notes say the gateway doesn't pass on what it is sent.
+- **What would need to change:** treating a missing `createDevice` as `false` would let these connections send.
+- **Status:** not reported upstream.
+
+## A removed Yacht Devices connection keeps sending
+
+- **Where:** `ydgw02.js` in `@canboat/canboatjs`, whose `end` does nothing, and `simple.js` in `@signalk/streams`, which has every Yacht Devices connection send through the same `ydwg02-out` event.
+- **What happens:** with `createDevice` on, a connection's device goes on sending its heartbeat after the connection is removed or turned off, until the server restarts. With another Yacht Devices connection open, its gateway sends them on. Two such connections at once also send each other's messages, so a boat with two buses gets both on each.
+- **Evidence:** reproduced with canboatjs 3.20.0 by ending its stream and listening for the event. That both connections listen to it was read in `simple.js`. Not tried with gateways.
+- **In this UI:** nothing. The admin UI's connections do the same.
+- **What would need to change:** `end` would stop the device, and each connection would have an event of its own.
 - **Status:** not reported upstream.

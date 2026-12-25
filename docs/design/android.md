@@ -135,4 +135,5 @@ A rule marked **ours** is our own choice where Google gives none.
 ## Starting
 
 - The system's splash screen, and none of our own. [Android](https://developer.android.com/develop/ui/views/launch/splash-screen)
+- **Ours:** The first pages have a title and full-width buttons in the middle of the screen. Request access and Sign in with a password are both filled, and the way past is a text button. The arrow and the system's Back both undo the last step.
 - The icon has a one-color version for people who tint their icons. [Android](https://developer.android.com/develop/ui/views/launch/icon_design_adaptive)

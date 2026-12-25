@@ -55,7 +55,6 @@ export function AccessRequestRow({ request: r }: { request: AccessRequest }) {
   const reply = async (approve: boolean) => {
     try {
       await answer.mutateAsync({ id: r.accessIdentifier, approve, permissions, expiration })
-      toast.success(`${approve ? 'Approved' : 'Denied'} ${requesterName(r)}`)
     } catch (problem) {
       toast.error('Couldn’t answer it', { description: (problem as Error).message })
     }
