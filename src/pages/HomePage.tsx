@@ -220,7 +220,7 @@ export function HomePage() {
   // A ready-made page, which shows what it finds on the boat in place of what someone put there.
   const preset = presetOf(page?.preset)
   const isChart = !!preset?.hasChart
-  const chart = useChart(apps.data, layout.lastUsed, !layout.isPending)
+  const chart = useChart(apps.data, layout.lastUsed, !layout.isPending && !layout.error)
   // Pages with a chart that have been shown, in that order. Each keeps its chart running while Home is open.
   const [charts, setCharts] = useState<string[]>([])
   const pageId = pageIds(pages)[current]

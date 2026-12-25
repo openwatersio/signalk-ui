@@ -19,7 +19,7 @@ export const chartFor = (apps: App[], lastUsed?: Record<string, number>): App | 
 export function useChart(apps: App[] = [], lastUsed?: Record<string, number>, isReady = true) {
   const [id, setId] = useState<string>()
   const app = apps.find((each) => each.id === id) ?? chartFor(apps, lastUsed)
-  // Before the layout has loaded, nothing is known of what was opened last.
+  // Until the layout has loaded, nothing is known of what was opened last.
   if (isReady && app && app.id !== id) setId(app.id)
   return app
 }

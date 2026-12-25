@@ -17,6 +17,7 @@ import { addressOf } from '@/addons/AddonList'
 import type { Change, Addon } from '@/addons/model'
 import { useAddon } from '@/addons/useAddons'
 import { alongWith, useInstallOf } from '@/addons/useInstallOf'
+import { useLayout } from '@/home/useLayout'
 import { queries, useUninstall } from '@/server/queries'
 import { PluginSettings } from '@/settings/PluginSettings'
 import { useTurnOn } from '@/settings/useTurnOn'
@@ -92,6 +93,7 @@ function Heading({ addon: e }: { addon: Addon }) {
 /** The one thing you most likely came to do. */
 function MainAction({ addon: e }: { addon: Addon }) {
   const install = useInstallOf(e)
+  const { markUsed } = useLayout()
   const size = 'w-full px-7 @lg:w-auto'
   const [isAsking, setIsAsking] = useState(false)
   const { comesAlong } = install
@@ -102,7 +104,12 @@ function MainAction({ addon: e }: { addon: Addon }) {
   return (
     <div className="flex flex-none flex-col gap-3 @lg:flex-row">
       {e.installed?.open && (
-        <ButtonLink variant={e.installed.update ? 'raised' : 'default'} className={size} href={e.installed.open}>
+        <ButtonLink
+          variant={e.installed.update ? 'raised' : 'default'}
+          className={size}
+          href={e.installed.open}
+          onClick={() => markUsed(e.id)}
+        >
           Open
         </ButtonLink>
       )}

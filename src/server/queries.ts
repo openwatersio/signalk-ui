@@ -305,8 +305,8 @@ export type AppDataScope = 'user' | 'global'
 const appData = (scope: AppDataScope) => `/signalk/v1/applicationData/${scope}/signalk-ui/1.0.0`
 
 /** Replaces one part, such as `home/pages`, and leaves the others as they are. */
-export const saveAppData = (scope: AppDataScope, part: string, value: unknown) =>
-  request(`${appData(scope)}/${part}`, { method: 'POST', body: value })
+export const saveAppData = (scope: AppDataScope, part: string, value: unknown, { keepalive = false } = {}) =>
+  request(`${appData(scope)}/${part}`, { method: 'POST', body: value, keepalive })
 
 /** A file of its own, with nothing but dismissals at the top, so saving one needs nothing else to be there first. */
 const DISMISSED = '/signalk/v1/applicationData/global/signalk-ui-failing-addons/1.0.0'

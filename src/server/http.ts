@@ -8,16 +8,19 @@ export class ServerError extends Error {
 }
 
 interface Options {
-  method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
+  method?: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'DELETE'
   body?: unknown
   signal?: AbortSignal
+  /** Sent to the end even if the page is left meanwhile. Browsers take no more than 64 KB this way. */
+  keepalive?: boolean
 }
 
 /** Every request to the server goes through here. `path` is absolute, such as `/skServer/plugins`. */
-export async function request<T>(path: string, { method = 'GET', body, signal }: Options = {}): Promise<T> {
+export async function request<T>(path: string, { method = 'GET', body, signal, keepalive }: Options = {}): Promise<T> {
   const response = await fetch(path, {
     method,
     signal,
+    keepalive,
     credentials: 'same-origin',
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body)

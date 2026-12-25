@@ -3,23 +3,13 @@ import { ButtonLink } from '@/components/ButtonLink'
 import { Loading, Message } from '@/components/Message'
 import { Button } from '@/components/ui/button'
 import { useConnectionState } from '@/server/connection'
+import { request, ServerError } from '@/server/http'
 import { useIsAdmin } from '@/server/queries'
 import { AppFrame } from './AppFrame'
 import type { App } from './model'
 
 // A chart on an old tablet over a boat's Wi-Fi takes a while, and longer than this looks broken.
 const PATIENCE_MS = 20_000
-
-/**
- * Whether what loaded is an error in place of the app. The browser says a frame has loaded either way. When the
- * server couldn't be reached the frame holds the browser's own error page, which can't be looked into.
- */
-function holdsError(frame: HTMLIFrameElement) {
-  if (!frame.contentDocument || !frame.contentWindow) return true
-  const [page] = frame.contentWindow.performance.getEntriesByType('navigation') as PerformanceNavigationTiming[]
-  // Browsers that don't tell the status leave it out.
-  return (page?.responseStatus ?? 0) >= 400
-}
 
 /** The chart in its place on a page, or what happened to it. */
 export function ChartFrame({ app }: { app?: App }) {
@@ -43,6 +33,18 @@ function Running({ app }: { app: App }) {
     const timer = setTimeout(() => setState('slow'), PATIENCE_MS)
     return () => clearTimeout(timer)
   }, [state, attempt])
+  // A frame says it has loaded when the server answered with an error, and Safari's says nothing when there was no answer,
+  // so the server is asked for the page as well.
+  useEffect(() => {
+    const asking = new AbortController()
+    request(app.open, { method: 'HEAD', signal: asking.signal }).catch((error: unknown) => {
+      if (asking.signal.aborted) return
+      const isAnswer = error instanceof ServerError && error.status > 0
+      // Without an answer to this, a chart that is there stays.
+      setState((now) => (now === 'ready' && !isAnswer ? now : 'failed'))
+    })
+    return () => asking.abort()
+  }, [app.open, attempt])
   // A chart that failed while the boat was out of reach is tried again when it is back.
   const isLost = useConnectionState() === 'lost'
   const wasLost = useRef(isLost)
@@ -55,7 +57,12 @@ function Running({ app }: { app: App }) {
       <AppFrame
         key={attempt}
         app={app}
-        onLoad={(event) => setState(holdsError(event.currentTarget) ? 'failed' : 'ready')}
+        onLoad={(event) => {
+          // The browser's own error page can't be looked into. Nor can another site the chart leads to later, which is no
+          // error, so only the first page counts.
+          const next = event.currentTarget.contentDocument ? 'ready' : 'failed'
+          setState((now) => (now === 'loading' || now === 'slow' ? next : now))
+        }}
       />
       {state !== 'ready' && (
         <Notice>
