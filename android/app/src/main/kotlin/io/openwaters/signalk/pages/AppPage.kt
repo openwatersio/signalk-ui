@@ -71,6 +71,7 @@ import io.openwaters.signalk.server.sha256
 import java.io.ByteArrayInputStream
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -122,6 +123,8 @@ private fun WebApp(session: Session, origin: String, path: String, files: WebApp
     val page = MaterialTheme.colorScheme.background.toArgb()
     val filter = MaterialTheme.pictureFilter
     val context = LocalContext.current
+    // Not state, since nothing is drawn again while another app is in front.
+    val end = remember { AtomicBoolean() }
     // The page goes on asking on its own, so its sign-in is only there while this boat is known to be at the address.
     LaunchedEffect(view) {
         val web = view ?: return@LaunchedEffect
@@ -131,6 +134,7 @@ private fun WebApp(session: Session, origin: String, path: String, files: WebApp
         combine(session.state.map { it.url == origin }, snapshotFlow { files.isOut }) { isHere, isOut ->
             if (isHere) Boat.HERE else if (isOut) Boat.OUT_OF_REACH else Boat.AWAY
         }.distinctUntilChanged().collectLatest { boat ->
+            if (end.get()) return@collectLatest
             // On the same network it only dropped the connection. Another one takes the sign-in away by itself.
             if (boat == Boat.OUT_OF_REACH) {
                 wasOut = true
@@ -143,6 +147,7 @@ private fun WebApp(session: Session, origin: String, path: String, files: WebApp
                 // The page can close meanwhile, and its sign-in doesn't wait for the next one.
                 if (session.state.value.url != origin && !files.isOut) signIn(session, origin)
             }
+            if (end.get()) return@collectLatest
             wasOut = false
             signIn(session, origin)
             // One that connected again before its sign-in was back sees nothing, and wouldn't say so.
@@ -151,10 +156,14 @@ private fun WebApp(session: Session, origin: String, path: String, files: WebApp
             withheld = timesWithheld
         }
     }
-    // It is gone at once, even while another app is in front and nothing here is drawn.
+    // It is gone at once, and its sign-in with it, even while another app is in front and nothing here is drawn.
     LaunchedEffect(view) {
         val web = view ?: return@LaunchedEffect
-        session.closings.collect { web.loadUrl("about:blank") }
+        session.closings.collect {
+            end.set(true)
+            web.loadUrl("about:blank")
+            cookiesOf(session).withhold(origin)
+        }
     }
     var isReady by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
