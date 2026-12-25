@@ -26,6 +26,7 @@ The [philosophy](docs/philosophy.md) says what this UI is for. Before adding som
 | [src/settings](src/settings)                 | The form made from a plugin's settings                                                                          |
 | [src/panel](src/panel)                       | The frame for plugins that bring their own settings screen                                                      |
 | [src/server](src/server)                     | The only code that talks to Signal K                                                                            |
+| [gallery](gallery)                           | A page for working on widgets, with each one drawn in every state. It isn't in the build                        |
 | [plugin](plugin)                             | The Signal K plugin                                                                                             |
 | [design](design)                             | The colors and corners the web and native apps share                                                            |
 | [test/contract](test/contract)               | Test cases the web and native apps share                                                                        |
@@ -71,6 +72,7 @@ To work against another Signal K server, skip `npm run server`, copy [.env.examp
 | `npm test`                              | Runs the unit tests                                                                                                                                                                                              |
 | `npm run test:e2e`                      | Runs the browser tests on their own servers, including a real install, restart and uninstall. Needs `npx playwright install chromium` once, and the internet                                                     |
 | `npm run screenshots`                   | Takes the pictures in the README and the feature pages again, into [docs/screenshots](docs/screenshots), using the browser tests' servers. [scripts/screenshots.spec.ts](scripts/screenshots.spec.ts) lists them |
+| `npm run gallery`                       | Takes a picture of each widget in every state. See [Widget gallery](#widget-gallery)                                                                                                                             |
 | `npm run build`                         | Builds the UI into `dist/`, which is what the plugin serves                                                                                                                                                      |
 | `npm run server -- --no-security`       | Runs the local server with security off                                                                                                                                                                          |
 
@@ -79,6 +81,14 @@ Name a browser test file in full, with `.spec.ts`. The name is matched against t
 The browser tests run in parallel, and each worker has a Signal K server of its own that keeps its state from one test to the next. Any other test may run before or after a test on the same server, so a test can't rely on what another left behind, and puts back a change that another could trip over. To use fewer workers on a busy machine, run `npm run test:e2e -- --workers=2`. The servers' logs are in `test-results/`.
 
 Each checkout runs the browser tests on its own ports, so test runs in different worktrees can go at the same time without sharing servers. Two runs in one checkout can't: the second one deletes the first one's files. The first run in a checkout claims a free slot from 1 to 99 in `.git/e2e-port-slots/`, which all worktrees share, and keeps it. CI uses slot 0. To choose the slot yourself, set `E2E_PORT_SLOT`. [test/ports.ts](test/ports.ts) works out each worker's ports from the slot.
+
+### Widget gallery
+
+`npm run dev` also serves the widget gallery, at http://localhost:5173/ui/gallery.html. It draws every widget in every state, at each size it comes in, as large as Home draws it on a tablet and on a phone. The values are samples, so it needs no Signal K server. Use it to check a change to a widget instead of building a page for that.
+
+The address holds what is shown: `?widget=battery&look=night` is one widget in the night colors, and `#tank` goes to the tank. The widgets come from [the catalog](src/widgets/catalog.ts) and the states from each one's readings and preview, so a new widget or size is there without changing the gallery. To add a state, add it to [gallery/states.ts](gallery/states.ts).
+
+`npm run gallery` takes a picture of each widget into `screens/gallery/`, in the light colors. Name some widgets to take only theirs, and add `--look dark`, `--look night` or `--look all` for other colors: `npm run gallery -- battery tank --look all`.
 
 ## Checks
 
@@ -145,6 +155,7 @@ A pull request that notably changes what people see or touch includes screenshot
 - Put a before and an after side by side when the change alters something that already exists.
 - Use a short recording in place of a screenshot for motion, dragging or a sequence of steps.
 - `npm run screens -- '#/data' '#/settings'` takes pictures of the screens you name at phone, tablet and wide widths, and puts them side by side on a sheet in `screens/`. [scripts/screens.mjs](scripts/screens.mjs) says how to choose the colors, and how to take a state that needs some steps first. Give the sets from before and after a change a folder each, with `--out`.
+- For a change to a widget, `npm run gallery -- battery` takes a picture of it in [every state](#widget-gallery). It takes `--out` too.
 - Take them from the branch as it stands, and replace them when later commits change what they show.
 
 Changes nobody would notice by looking, such as a refactor, a test or a one-pixel fix, don't need one. When unsure, include one.

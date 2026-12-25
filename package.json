@@ -46,6 +46,7 @@
     "test:e2e": "playwright test",
     "screenshots": "playwright test --config playwright.screenshots.config.ts",
     "screens": "node scripts/screens.mjs",
+    "gallery": "node scripts/gallery.mjs",
     "video:alerts": "node scripts/alerts-video.mjs",
     "prepublishOnly": "npm run check && npm test && npm run build"
   },
