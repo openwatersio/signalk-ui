@@ -444,6 +444,11 @@ class ServersTest {
         assertEquals(SignOut.REFUSED, told.await())
         assertNull(session.saved.value.tokenFor(boat.url))
         assertEquals(1, servers.all.value.size)
+        // The app can be closed before anyone sees that, and this phone still counts on alarms.
+        assertTrue(SavedServer.from(store.kept.single().json, emptyMap())!!.hasSignedIn)
+        assertFalse(state.isVisitor)
+        session.signOut()
+        assertFalse(session.state.value.hasSignedIn || store.kept.single().hasSignedIn)
     }
 
     /** A page from something on the way says nothing about the sign-in. */
@@ -566,9 +571,26 @@ class ServersTest {
         withTimeout(5.seconds) { session.data.first { it.data.items.isNotEmpty() } }
         boat.say("navigation.speedOverGround", "3")
         withTimeout(5.seconds) { session.data.first { it.data.items["navigation.speedOverGround"]?.text == "3 m/s" } }
+        assertFalse(session.data.value.isOld)
         reader.cancel()
         until { boat.sent.indexOfLast { "notifications.*" in it } > boat.sent.indexOfFirst { "unsubscribe" in it }.coerceAtLeast(0) }
         assertTrue(boat.sent.any { "unsubscribe" in it })
+        assertTrue(session.data.value.isOld)
+    }
+
+    /** What it said before can be from long ago by the time someone reads it again. */
+    @Test fun dataIsOldOnceTheConnectionIsLost() = runBlocking<Unit> {
+        val boat = boat(isLocked = false)
+        val session = add(boat.url)
+        val reader = launch { session.data.collect {} }
+        withTimeout(5.seconds) { session.data.first { it.data.items.isNotEmpty() && !it.isOld } }
+        boat.instead["/signalk/v1/api/vessels/self"] = { boat.json("Busy", 503) }
+        boat.socket!!.close(1000, null)
+        withTimeout(5.seconds) { session.data.first { it.isOld && it.error != null } }
+        boat.instead.clear()
+        session.reloadData()
+        withTimeout(5.seconds) { session.data.first { !it.isOld } }
+        reader.cancel()
     }
 
     @Test fun dropsWhatEndedWhileAway() = runBlocking<Unit> {
@@ -793,7 +815,7 @@ class ServersTest {
         val state = SessionState(access = session.state.value.access)
         val mob = BoatNotification.read("notifications.mob", Json.parseToJsonElement("""{"state":"emergency","method":["sound"]}"""))!!
         assertEquals(Attention.SHOWN, state.attempt(mob, 0).attention)
-        assertEquals(Attention.REACHING_OUT, state.copy(wasSignedOut = true).attempt(mob, 0).attention)
+        assertEquals(Attention.REACHING_OUT, state.copy(hasSignedIn = true).attempt(mob, 0).attention)
         assertEquals(Attention.REACHING_OUT, state.copy(access = null).attempt(mob, 0).attention)
     }
 
@@ -813,6 +835,30 @@ class ServersTest {
         assertNull(session.state.value.requests)
     }
 
+    /** The server would give it to whichever asked first. */
+    @Test fun approvesNoneOfTwoWithTheSameName() = runBlocking<Unit> {
+        val boat = boat()
+        boat.requests = """[{"requestId":"1","accessIdentifier":"anna","accessDescription":"Tablet"},{"requestId":"2","accessIdentifier":"anna"}]"""
+        val session = add(boat.url).signedIn()
+        val requests = session.until { it.requests != null }.requests!!
+        assertTrue(runCatching { session.answer(requests[1], approves = true, Permission.ADMIN, Expiration.NEVER) }.isFailure)
+        assertEquals(emptyList<String>(), boat.answers.toList())
+        // Without the list, nobody can tell which of the two that answered.
+        boat.instead["/skServer/security/access/requests"] = { boat.json("<html>Marina Wi-Fi</html>") }
+        session.answer(requests[1], approves = false, Permission.ADMIN, Expiration.NEVER)
+        assertEquals(listOf("1", "2"), session.state.value.requests?.map { it.id })
+    }
+
+    @Test fun anAnsweredRequestGoesWithoutTheList() = runBlocking<Unit> {
+        val boat = boat()
+        boat.requests = """[{"requestId":"1","accessIdentifier":"a"},{"requestId":"2","accessIdentifier":"b"}]"""
+        val session = add(boat.url).signedIn()
+        val requests = session.until { it.requests != null }.requests!!
+        boat.instead["/skServer/security/access/requests"] = { boat.json("<html>Marina Wi-Fi</html>") }
+        session.answer(requests[0], approves = true, Permission.READ_ONLY, Expiration.NEVER)
+        assertEquals(listOf("2"), session.state.value.requests?.map { it.id })
+    }
+
     @Test fun onlyAnAdminHearsWhoAsks() = runBlocking<Unit> {
         val boat = boat()
         boat.level = "readwrite"
@@ -824,6 +870,10 @@ class ServersTest {
         boat.instead["/skServer/security/access/requests"] = { boat.json("""{"message":"Busy"}""", 503) }
         session.reconnect()
         assertEquals("Busy", session.until { it.requestsError != null }.requestsError)
+        boat.instead.clear()
+        boat.instead["/skServer/security/access/requests"] = { boat.json("<html>Marina Wi-Fi</html>") }
+        session.reloadRequests()
+        session.until { it.requestsError == "Signal K answered with something else." }
         boat.instead.clear()
         session.reloadRequests()
         assertNull(session.until { it.requests != null }.requestsError)

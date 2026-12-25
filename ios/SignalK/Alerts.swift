@@ -218,14 +218,12 @@ struct Alerting: ViewModifier {
 
     private func raised(at now: Date) -> [Alerts.Raised] {
         servers.own.flatMap { session in
-            // Whoever isn't signed in can't answer, so nothing insists that they do. One whose access ended counted on the alarms.
-            let isPlain = session.access?.canSignIn == true && !session.isSignedOut
-            return session.notifications.filter { !$0.isAcknowledged }.map {
+            session.notifications.filter { !$0.isAcknowledged }.map {
                 let attempt = session.climbs.attempt($0, at: now)
                 return Alerts.Raised(
                     id: "\(session.id) \($0.id)", title: session.title(of: $0), isUnworded: $0.waitsForWords && session.learning.contains($0.subject),
                     boat: servers.own.count > 1 ? session.server.name : nil,
-                    server: session.id, notification: $0.id, level: $0.level, attempt: isPlain ? attempt.plain : attempt,
+                    server: session.id, notification: $0.id, level: $0.level, attempt: session.isVisitor ? attempt.plain : attempt,
                     serverID: $0.serverID, createdAt: $0.createdAt)
             }
         }

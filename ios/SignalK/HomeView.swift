@@ -109,6 +109,7 @@ private struct BoatTitle: ViewModifier {
                 }
             }
             .sheet(isPresented: $isEditing) { NavigationStack { ServersView(isSheet: true) }.themed() }
+            .onChange(of: servers.timesTouched) { isEditing = false }
     }
 
     private let icon = "arrow.left.arrow.right"

@@ -64,7 +64,7 @@ struct AlarmPage: View {
                 .accessibilityHidden(true)
             VStack(spacing: 8) {
                 PageTitle(session.title(of: notification))
-                if let item = session.data.value?.items[notification.subject], !item.reading.isTimedOut {
+                if let item = session.data.value?.items[notification.subject], !session.isDataOld, !item.reading.isTimedOut {
                     ReadingText(parts: item.valueParts(of: item.reading), isSubject: true)
                 }
                 TimelineView(.periodic(from: .now, by: 1)) { Text(notification.standing(now: $0.date)).foregroundStyle(.secondary) }

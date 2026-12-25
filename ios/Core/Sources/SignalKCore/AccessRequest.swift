@@ -62,7 +62,9 @@ public struct AccessRequest: Sendable, Hashable, Identifiable {
         guard let id = json["requestId"]?.string, let identifier = json["accessIdentifier"]?.string else { return nil }
         self.id = id
         self.identifier = identifier
-        isPerson = json["clientRequest"]?["accessRequest"]?["userId"]?.string?.isEmpty == false
+        let asked = json["clientRequest"]?["accessRequest"]
+        // The server takes one that gives both for a device, whatever it calls itself.
+        isPerson = asked?["clientId"]?.string?.isEmpty != false && asked?["userId"]?.string?.isEmpty == false
         let given = json["permissions"]?.string.flatMap(Permission.init)
         wanted = json["requestedPermissions"]?.bool == true ? given : nil
         permission = given ?? .readonly
@@ -76,7 +78,8 @@ public struct AccessRequest: Sendable, Hashable, Identifiable {
     /// Whether a path is where the server says that one was made or answered.
     public static func isAbout(_ path: String) -> Bool { path.hasPrefix("notifications.security.accessRequest.") }
 
-    public static func all(_ json: JSON) -> [AccessRequest] { (json.array ?? []).compactMap(AccessRequest.init) }
+    /// Everything a list has that can be answered, or nothing for something that isn't one.
+    public static func all(_ json: JSON) -> [AccessRequest]? { json.array?.compactMap(AccessRequest.init) }
 
     /// "Galley tablet wants access", or "anna wants an account".
     public var title: String { isPerson ? "\(identifier) wants an account" : "\(description ?? identifier) wants access" }

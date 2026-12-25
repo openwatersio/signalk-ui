@@ -128,7 +128,7 @@ fun AlarmPage(session: Session, key: String, onBack: () -> Unit, onData: (String
             }
         },
     ) {
-        if (item != null && !item.reading.isTimedOut) ReadingText(item.partsOf(item.reading), MaterialTheme.typography.displayMedium)
+        if (item != null && !data.isOld && !item.reading.isTimedOut) ReadingText(item.partsOf(item.reading), MaterialTheme.typography.displayMedium)
         Text(notification.standing(now), color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (item != null) TextButton({ onData(notification.subject) }, Modifier.padding(top = 8.dp)) { Text(state.subjectNameOf(notification)) }
     }

@@ -15,6 +15,8 @@ final class Servers {
     var destination: Place?
     /// The notification someone touched, for its page to open.
     var touched: Touched?
+    /// Counts them, so whatever covers the page closes.
+    private(set) var timesTouched = 0
 
     struct Touched: Equatable {
         let boat: UUID
@@ -113,6 +115,7 @@ final class Servers {
     /// Opens a notification's page, from wherever someone touched it.
     func open(_ session: Session, showing id: String) {
         touched = Touched(boat: session.id, id: id)
+        timesTouched += 1
         open(session, at: .notifications)
     }
 

@@ -35,6 +35,9 @@ public final class Session: Identifiable {
     public private(set) var access: Access?
     /// The server no longer takes the sign-in this device had.
     public private(set) var isSignedOut = false
+    /// Someone who isn't signed in where they could be, so they have nothing to answer. Whoever lost a sign-in without signing
+    /// out still counts on this device, and hears alarms as before.
+    public var isVisitor: Bool { access?.canSignIn == true && !server.hasSignedIn }
     /// How the last request for access ended, when it didn't end well.
     public private(set) var refusal: Refusal?
     /// What decides the colors when the boat chooses them. Missing until the boat has been asked.
@@ -54,6 +57,8 @@ public final class Session: Identifiable {
     public private(set) var learning: Set<String> = []
     /// The boat's data. Kept current while something reads it.
     public private(set) var data: Loading<BoatData> = .waiting
+    /// Nothing has followed the data since it was read, so what it says can be from long ago.
+    public private(set) var isDataOld = false
     /// The apps on Home, in the order someone arranged them.
     public private(set) var apps: Loading<[WebApp]> = .waiting
     /// Every app the server has, whether or not Home shows it.
@@ -134,6 +139,7 @@ public final class Session: Identifiable {
     /// Connects, and keeps connecting until stopped.
     public func start() {
         guard running == nil else { return }
+        if !server.hasSignedIn, server.addresses.contains(where: { token(at: $0) != nil }) { server.hasSignedIn = true }
         if state != .open { state = .connecting }
         lostAt = lostAt ?? .now
         running = Task { [weak self] in
@@ -242,6 +248,7 @@ public final class Session: Identifiable {
         // Another boat may be at the address by the time it is used again.
         link = nil
         isFollowing = false
+        isDataOld = true
         loading?.cancel()
         loading = nil
         readingRequests?.cancel()
@@ -458,7 +465,9 @@ public final class Session: Identifiable {
     // MARK: - Answering
 
     /// The server refuses an answer from anyone who may only look.
-    public func canAcknowledge(_ notification: BoatNotification) -> Bool { access?.canWrite == true && notification.canAcknowledge }
+    public func canAcknowledge(_ notification: BoatNotification) -> Bool { 
+        access?.canWrite == true && notification.canAcknowledge && notification.serverID != nil
+    }
 
     /// Says for everyone that someone has seen it. The change comes back from the boat, as it does to every other device.
     public func acknowledge(_ notification: BoatNotification) async throws {
@@ -475,7 +484,10 @@ public final class Session: Identifiable {
         let read = requestReads
         let answer: Loading<[AccessRequest]>
         do {
-            answer = .loaded(AccessRequest.all(try await link.json(Self.requestsPath)))
+            guard let all = AccessRequest.all(try await link.json(Self.requestsPath)) else {
+                throw ServerError(status: nil, message: "The server answered with something else.")
+            }
+            answer = .loaded(all)
         } catch {
             // Those already here can still be answered.
             guard !(error is CancellationError), requests.value == nil else { return }
@@ -494,9 +506,17 @@ public final class Session: Identifiable {
     }
 
     public func answer(_ request: AccessRequest, approves: Bool, permission: Permission, expiration: Expiration) async throws {
+        // The server gives the answer to the first with the name, which can be a stranger's.
+        let isShared = requests.value?.count { $0.identifier == request.identifier } ?? 0 > 1
+        if approves, isShared {
+            throw ServerError(status: nil, message: "Another request uses the same name. Deny both, and they can ask again.")
+        }
         let body = JSON.object(["permissions": .string(permission.rawValue), "expiration": .string(expiration.rawValue)])
         let path = "\(Self.requestsPath)/\(request.identifier.asPathPart)/\(approves ? "approved" : "denied")"
         _ = try await reachable().json(path, method: "PUT", body: body)
+        // Reading the list can fail, and one that is answered can't be answered again. Of two with the same name, only the list
+        // tells which is left.
+        if !isShared, let left = requests.value?.filter({ $0.id != request.id }) { requests = .loaded(left) }
         await loadRequests()
     }
 
@@ -611,6 +631,7 @@ public final class Session: Identifiable {
                 if Task.isCancelled { return }
                 feed.load(tree: tree)
                 data = .loaded(feed.data)
+                isDataOld = false
             } catch is CancellationError {
             } catch {
                 feed.stopLoading()
@@ -622,6 +643,7 @@ public final class Session: Identifiable {
     private func unfollow() {
         guard isFollowing else { return }
         isFollowing = false
+        isDataOld = true
         loading?.cancel()
         // The only unsubscribe the server accepts for data ends every subscription, so the rest start again.
         send(.object(["context": "*", "unsubscribe": .array([.object(["path": "*"])])]))
@@ -668,6 +690,7 @@ public final class Session: Identifiable {
         era += 1
         secrets.setToken(token, for: id, at: address)
         server.asked = nil
+        server.hasSignedIn = true
         refusal = nil
         isSignedOut = false
         forgetBoat()
@@ -678,6 +701,7 @@ public final class Session: Identifiable {
     public func signOut() {
         era += 1
         secrets.forget(id)
+        server.hasSignedIn = false
         forgetBoat()
         onSignOut(true)
         access = nil

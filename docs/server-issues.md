@@ -251,6 +251,24 @@ These would help other clients the most:
 - **In this UI:** it relies on this. An admin can give more or less than was asked for. A fix that made the named permission win would ignore that choice without saying so, so any change upstream should keep the approver's choice. A browser test approves a device with more than it asked for.
 - **Status:** not reported upstream.
 
+## An answer to an access request goes to the first one with the name
+
+- **Where:** `src/tokensecurity.ts`, `setAccessRequestStatus`. It finds the request by `accessIdentifier`, which is a device's `clientId` or a person's user name, and not by `requestId`.
+- **What happens:** someone's request for an account can wait beside a device's with the same name, since only a device's request is checked against those waiting. An admin who approves the person's gives that permission to whichever came first. A device can ask as `anna` just before Anna does and get what she was given.
+- **Evidence:** reproduced on 2.38.2 by a test of the iPhone app. With a tablet and a person asking under one name, denying the person's denied the tablet's.
+- **In this UI:** the phone apps won't approve either of two with the same name, and say to deny both. The web approves whichever the server finds.
+- **What would need to change:** take the `requestId` in the address, and refuse a second request with a name that is waiting.
+- **Status:** not reported upstream.
+
+## An access request can be from a person and a device at once
+
+- **Where:** `src/tokensecurity.ts`, `validateAccessRequest` and `setAccessRequestStatus`. The first accepts anything with a `userId` and a password. The second makes a device's token whenever there is a `clientId`.
+- **What happens:** a request with both looks like a person's to a page that goes by `userId`. Approving it gives a device access, and the admin was never asked when that should end.
+- **Evidence:** read in 2.38.2.
+- **In this UI:** the phone apps show it as a device, with its expiration. The web shows it as a person.
+- **What would need to change:** refuse a request with both.
+- **Status:** not reported upstream.
+
 ## Application data doesn't exist with security off
 
 - **Where:** `src/interfaces/applicationData.js`. It stops before adding its routes when security is off, and answers every save with 405.

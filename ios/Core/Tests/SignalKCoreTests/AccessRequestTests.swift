@@ -37,7 +37,16 @@ import Testing
     }
 
     @Test func leavesOutWhatCannotBeAnswered() throws {
-        #expect(AccessRequest.all(try JSON.parse(#"[{"requestId":"1"},{"requestId":"2","accessIdentifier":"b"}]"#)).map(\.id) == ["2"])
+        #expect(AccessRequest.all(try JSON.parse(#"[{"requestId":"1"},{"requestId":"2","accessIdentifier":"b"}]"#))?.map(\.id) == ["2"])
+        #expect(AccessRequest.all(try JSON.parse("[]")) == [])
+        #expect(AccessRequest.all(try JSON.parse(#"{"error":"Busy"}"#)) == nil)
+    }
+
+    /// The server gives a device access for it, so its access can run out.
+    @Test func isADeviceWhenItSaysBoth() throws {
+        let request = try read(
+            #"{"requestId":"1","accessIdentifier":"x","accessDescription":"Tablet","clientRequest":{"accessRequest":{"userId":"anna","password":"p","clientId":"x"}}}"#)
+        #expect(request?.isPerson == false && request?.title == "Tablet wants access")
     }
 
     @Test func aDeviceThatCannotAnswerIsNotPressed() {

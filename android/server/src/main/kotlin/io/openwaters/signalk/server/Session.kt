@@ -99,6 +99,8 @@ data class SessionState(
     val isCatchingUp: Boolean = false,
     /** The keys of those it has said again so far, while it is. */
     val heardAgain: Set<String> = emptySet(),
+    /** Someone has signed in here and not signed out since, even where the server no longer takes the sign-in. */
+    val hasSignedIn: Boolean = false,
     /** Everyone and everything asking for access, once an admin's phone has heard. */
     val requests: List<AccessRequest>? = null,
     /** Why it couldn't hear of any. */
@@ -111,13 +113,13 @@ data class SessionState(
     val answersRequests get() = access?.let { it.isAdmin && !it.isOpen } == true
 
     /** The server refuses an answer from anyone who may only look. */
-    fun canAcknowledge(notification: BoatNotification) = access?.canWrite == true && notification.canAcknowledge
+    fun canAcknowledge(notification: BoatNotification) = access?.canWrite == true && notification.canAcknowledge && notification.id != null
 
     /**
-     * Someone who isn't signed in where they could be, so they have nothing to answer. Whoever the server put out still counts
-     * on this phone, and hears alarms as before.
+     * Someone who isn't signed in where they could be, so they have nothing to answer. Whoever lost a sign-in without signing out
+     * still counts on this phone, and hears alarms as before.
      */
-    val isVisitor get() = access?.canSignIn == true && !wasSignedOut
+    val isVisitor get() = access?.canSignIn == true && !hasSignedIn
 
     /** How hard to try about a notification on this phone. */
     fun attempt(notification: BoatNotification, now: Long) = climbs.attempt(notification, now).let { if (isVisitor) it.plain else it }
@@ -138,7 +140,13 @@ enum class SignOut {
 }
 
 /** Your own boat's data, while something reads it. */
-data class DataState(val data: BoatData = BoatData(), val isLoading: Boolean = true, val error: String? = null)
+data class DataState(
+    val data: BoatData = BoatData(),
+    val isLoading: Boolean = true,
+    val error: String? = null,
+    /** Nothing has followed it since it was read, so what it says can be from long ago. */
+    val isOld: Boolean = false,
+)
 
 /** The apps on the boat's server. */
 data class HomeState(
@@ -167,7 +175,7 @@ class Session(
     val id = saved.id
     private val _saved = MutableStateFlow(saved)
     val saved: StateFlow<SavedServer> = _saved.asStateFlow()
-    private val _state = MutableStateFlow(SessionState())
+    private val _state = MutableStateFlow(SessionState(hasSignedIn = saved.hasSignedIn))
     val state: StateFlow<SessionState> = _state.asStateFlow()
     private val _data = MutableStateFlow(DataState())
     /** Follows the boat's data while anyone collects it. */
@@ -342,6 +350,7 @@ class Session(
             } finally {
                 if (this@Session.stream === stream) this@Session.stream = null
                 coroutineContext[Job]?.children?.forEach { it.cancel() }
+                _data.update { it.copy(isOld = true) }
                 // Nothing more is coming that an alert should wait for.
                 _state.update { it.copy(learning = emptySet(), isCatchingUp = false) }
             }
@@ -469,10 +478,18 @@ class Session(
     suspend fun answer(request: AccessRequest, approves: Boolean, permission: Permission, expiration: Expiration) {
         scope.async(line) {
             val http = reachable()
+            // The server gives the answer to the first with the name, which can be a stranger's.
+            val isShared = state.value.requests.orEmpty().count { it.identifier == request.identifier } > 1
+            if (approves && isShared) {
+                throw ServerError(409, "Another request uses the same name. Deny both, and they can ask again.")
+            }
             http.ask(
                 "$REQUESTS/${part(request.identifier)}/${if (approves) "approved" else "denied"}",
                 JsonObject(mapOf("permissions" to JsonPrimitive(permission.id), "expiration" to JsonPrimitive(expiration.id))), "PUT",
             )
+            // Reading the list can fail, and one that is answered can't be answered again. Of two with the same name, only the
+            // list tells which is left.
+            if (!isShared) _state.update { state -> state.copy(requests = state.requests?.filter { it.id != request.id }) }
             readRequestsNow(http)
         }.await()
     }
@@ -505,7 +522,7 @@ class Session(
         }
         if (!state.value.answersRequests) return show { it.copy(requests = null, requestsError = null) }
         try {
-            val found = AccessRequest.all(http.ask(REQUESTS))
+            val found = AccessRequest.all(http.ask(REQUESTS)) ?: throw ServerError(200, "Signal K answered with something else.")
             show { it.copy(requests = found, requestsError = null) }
         } catch (error: IOException) {
             // Those already here can still be answered.
@@ -580,6 +597,7 @@ class Session(
             loadData()
         } else {
             stopLoading()
+            _data.update { it.copy(isOld = true) }
             // The only unsubscribe the server accepts. It ends every subscription, so the others start again.
             stream.send(request("*", "unsubscribe", JsonObject(mapOf("path" to JsonPrimitive("*")))))
             if (followsConditions) subscribe(stream, *Conditions.PATHS.toTypedArray())
@@ -702,12 +720,12 @@ class Session(
 
     private fun signedIn(token: String, user: String, url: String) {
         era++
-        save { it.copy(signIns = it.signIns + (url to SignIn(token, user)), request = null) }
+        save { it.copy(signIns = it.signIns + (url to SignIn(token, user)), request = null, hasSignedIn = true) }
         startOver()
     }
 
     private fun startOver() {
-        _state.update { it.copy(wasSignedOut = false, refusal = null) }
+        _state.update { it.copy(wasSignedOut = false, refusal = null, hasSignedIn = saved.value.hasSignedIn) }
         forget()
         // The server decides what a connection may see when it opens.
         restartLater()
@@ -730,7 +748,7 @@ class Session(
 
     suspend fun signOut() = withContext(line) {
         era++
-        save { it.copy(signIns = emptyMap(), request = null) }
+        save { it.copy(signIns = emptyMap(), request = null, hasSignedIn = false) }
         startOver()
         _signOuts.tryEmit(SignOut.CHOSEN)
     }

@@ -38,8 +38,21 @@ class AccessRequestTest {
         assertFalse("secret" in request.toString())
     }
 
-    @Test fun leavesOutWhatCannotBeAnswered() =
-        assertEquals(listOf("2"), AccessRequest.all(Json.parseToJsonElement("""[{"requestId":"1"},{"requestId":"2","accessIdentifier":"b"}]""")).map { it.id })
+    @Test fun leavesOutWhatCannotBeAnswered() {
+        fun all(json: String) = AccessRequest.all(Json.parseToJsonElement(json))?.map { it.id }
+        assertEquals(listOf("2"), all("""[{"requestId":"1"},{"requestId":"2","accessIdentifier":"b"}]"""))
+        assertEquals(emptyList<String>(), all("[]"))
+        assertEquals(null, all("""{"error":"Busy"}"""))
+    }
+
+    /** The server gives a device access for it, so its access can run out. */
+    @Test fun isADeviceWhenItSaysBoth() {
+        val request = read(
+            """{"requestId":"1","accessIdentifier":"x","accessDescription":"Tablet","clientRequest":{"accessRequest":{"userId":"anna","password":"p","clientId":"x"}}}""",
+        )!!
+        assertFalse(request.isPerson)
+        assertEquals("Tablet wants access", request.title)
+    }
 
     @Test fun aDeviceThatCannotAnswerIsNotPressed() {
         assertEquals(Attempt(Attention.SHOWN, true), Attempt(Attention.REACHING_OUT, true).plain)

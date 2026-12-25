@@ -148,7 +148,11 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         await until("asks again") { session.state == .needsSignIn }
         #expect(session.isSignedOut && secrets.token(for: session.id, at: arrival.address) == nil)
         #expect(secrets.token(for: session.id, at: Live.nowhere) == "elsewhere")
+        // The app can be closed before anyone sees that, and this device still counts on alarms.
+        let kept = try JSONDecoder().decode(SavedServer.self, from: JSONEncoder().encode(session.server))
+        #expect(kept.hasSignedIn && !session.isVisitor)
         session.signOut()
+        #expect(!session.server.hasSignedIn)
         #expect(secrets.token(for: session.id, at: Live.nowhere) == nil && chosen == [false, true])
         session.stop()
     }
@@ -265,6 +269,32 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         guard case .waiting = admin.requests else { return #expect(Bool(false), "Still says who asked") }
         admin.stop()
         device.stop()
+    }
+
+    /// The server gives the answer to whichever asked first.
+    @Test func approvesNoneOfTwoWithTheSameName() async throws {
+        let session = try await session()
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        try await session.signIn(name: "admin", password: "admin")
+        await until("knows who is asking") { session.requests.value != nil }
+        let name = "same-\(UUID().uuidString.prefix(6))"
+        func waiting() -> [AccessRequest] { session.requests.value?.filter { $0.identifier == name } ?? [] }
+        let anyone = Connection(address: session.address)
+        for body: JSON in [
+            .object(["clientId": .string(name), "description": "Tablet", "permissions": "readwrite"]),
+            .object(["userId": .string(name), "password": "secret"])
+        ] { _ = try await anyone.json("/signalk/v1/access/requests", method: "POST", body: body) }
+        await until("hears of both") { waiting().count == 2 }
+        #expect(waiting().map(\.isPerson) == [false, true])
+        let person = try #require(waiting().last)
+        await #expect(throws: ServerError.self) { try await session.answer(person, approves: true, permission: .admin, expiration: .never) }
+        #expect(waiting().count == 2)
+        try await session.answer(person, approves: false, permission: .readonly, expiration: .never)
+        #expect(waiting().map(\.isPerson) == [true], "The server denied the other one")
+        try await session.answer(person, approves: false, permission: .readonly, expiration: .never)
+        #expect(waiting().isEmpty)
+        session.stop()
     }
 
     @Test(.timeLimit(.minutes(1))) func hearsTheBoatAnswer() async throws {

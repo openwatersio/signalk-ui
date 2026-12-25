@@ -1,5 +1,6 @@
 package io.openwaters.signalk.core
 
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 
 /** What someone may do on the boat, as an admin gives it. */
@@ -45,15 +46,18 @@ data class AccessRequest(
         /** Whether a path is where the server says that one was made or answered. */
         fun isAbout(path: String) = path.startsWith("notifications.security.accessRequest.")
 
-        fun all(json: JsonElement) = json.array.mapNotNull(::of)
+        /** Everything a list has that can be answered, or null for something that isn't one. */
+        fun all(json: JsonElement) = (json as? JsonArray)?.mapNotNull(::of)
 
         /** Reads one, or nothing when it says neither who asks nor which one it is. */
         fun of(json: JsonElement): AccessRequest? {
             val given = json["permissions"].string?.let { id -> Permission.entries.find { it.id == id } }
+            val asked = json["clientRequest"]["accessRequest"]
             return AccessRequest(
                 id = json["requestId"].string ?: return null,
                 identifier = json["accessIdentifier"].string ?: return null,
-                isPerson = !json["clientRequest"]["accessRequest"]["userId"].string.isNullOrEmpty(),
+                // The server takes one that gives both for a device, whatever it calls itself.
+                isPerson = asked["clientId"].string.isNullOrEmpty() && !asked["userId"].string.isNullOrEmpty(),
                 description = json["accessDescription"].string?.trim()?.ifEmpty { null },
                 wanted = given.takeIf { json["requestedPermissions"].bool == true },
                 permission = given ?: Permission.READ_ONLY,

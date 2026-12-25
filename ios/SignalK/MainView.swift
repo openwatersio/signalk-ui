@@ -39,6 +39,7 @@ struct MainView: View {
                 .environment(\.joining, joining)
                 // Coming back to the first boat later would open it again, and ask again.
                 .onChange(of: session.id) { self.joining = nil }
+                .onChange(of: servers.timesTouched) { self.joining = nil }
         } else {
             AddServerView(isFirst: true)
         }

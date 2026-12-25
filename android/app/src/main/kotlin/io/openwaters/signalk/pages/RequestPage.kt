@@ -17,6 +17,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,11 +34,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.openwaters.signalk.CenteredPage
 import io.openwaters.signalk.Loading
 import io.openwaters.signalk.MainButton
+import io.openwaters.signalk.Message
 import io.openwaters.signalk.Page
 import io.openwaters.signalk.R
 import io.openwaters.signalk.core.AccessRequest
 import io.openwaters.signalk.core.Expiration
 import io.openwaters.signalk.core.Permission
+import io.openwaters.signalk.server.ServerError
 import io.openwaters.signalk.server.Session
 import java.io.IOException
 import java.time.DateTimeException
@@ -57,7 +60,10 @@ fun RequestPage(session: Session, id: String, onBack: () -> Unit) {
     if (current != null) last = current
     val isKnown = state.requests != null || !state.answersRequests && state.access != null
     LaunchedEffect(isKnown, current == null) { if (isKnown && current == null) onBack() }
-    val request = last ?: return Page({}, onBack) { Loading(Modifier.padding(it)) }
+    val request = last ?: return Page({}, onBack) { inside ->
+        val why = state.requestsError ?: return@Page Loading(Modifier.padding(inside))
+        Message("Couldn’t load access requests", why, Modifier.padding(inside)) { TextButton(session::reloadRequests) { Text("Try again") } }
+    }
     var permission by rememberSaveable { mutableStateOf(request.permission) }
     var expiration by rememberSaveable { mutableStateOf(Expiration.NEVER) }
     var isBusy by remember { mutableStateOf(false) }
@@ -70,7 +76,7 @@ fun RequestPage(session: Session, id: String, onBack: () -> Unit) {
             try {
                 session.answer(request, approves, permission, expiration)
             } catch (error: IOException) {
-                problem = "Couldn’t answer it. ${error.message}"
+                problem = "Couldn’t answer it. ${(error as? ServerError)?.message ?: "Can’t reach Signal K."}"
             } finally {
                 isBusy = false
             }
