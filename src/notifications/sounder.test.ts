@@ -81,9 +81,37 @@ it('snoozes an alarm for 5 minutes, or for as long as someone picks', () => {
   sounder.snooze(raised('alarm'), 'untilItEnds')
   vi.advanceTimersByTime(24 * 3600_000)
   expect(sounder.state).toBeUndefined()
+  // A value that hovers at its limit hasn't ended.
   hears({ notifications: [] })
   hears({ notifications: [raised('alarm')] })
+  expect(sounder.state).toBeUndefined()
+  hears({ notifications: [] })
+  vi.advanceTimersByTime(61_000)
+  hears({})
+  hears({ notifications: [raised('alarm')] })
   expect(sounder.state?.is).toBe('sounding')
+})
+
+it('leaves another tab’s snooze alone while it has lost the boat', () => {
+  hears({ hasNotifications: true, isUpToDate: true })
+  hears({ state: 'lost' })
+  const kept = JSON.stringify({ [raised('alarm').key]: { at: START, level: 'alarm' } })
+  localStorage.setItem('signalk-ui.snoozed', kept)
+  dispatchEvent(new StorageEvent('storage', { key: 'signalk-ui.snoozed' }))
+  vi.advanceTimersByTime(5000)
+  expect(localStorage.getItem('signalk-ui.snoozed')).toBe(kept)
+})
+
+it('sounds though the browser refuses to keep a snooze', () => {
+  hears({ hasNotifications: true, isUpToDate: true, notifications: [raised('alarm')] })
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('Full')
+  })
+  sounder.snooze(raised('alarm'))
+  expect(sounder.state).toBeUndefined()
+  hears({ notifications: [raised('emergency')] })
+  expect(sounder.state).toEqual({ is: 'sounding', level: 'emergency' })
+  vi.restoreAllMocks()
 })
 
 it('keeps a snooze when the page opens again, before the boat has said what there is', () => {

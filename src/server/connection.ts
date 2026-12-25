@@ -325,12 +325,13 @@ class Connection {
       const wasLost = this.state === 'lost'
       this.missing = undefined
       cameLive()
+      // The server sends every one it has when asked, so any it dropped while away go too. Before anyone hears that it
+      // is open, or what was listed when it was lost would pass for what the boat says now.
+      this.opens++
+      this.isUpToDate = false
       this.set('open')
       if (wasLost) void this.refresh(() => this.socket === socket && this.state === 'open')
       void this.askForConditions(socket)
-      // The server sends every one it has when asked, so any it dropped while away go too.
-      this.opens++
-      this.isUpToDate = false
       this.setNotified(new Map())
       this.subscribeToNotifications()
       // The server answers in order, so its answer to this comes after the last one it had. It changes nothing there.

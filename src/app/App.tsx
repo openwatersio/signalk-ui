@@ -212,11 +212,7 @@ function SignInPage() {
   // Set by a page that needed an admin, so signing in carries on to it.
   const { from } = (useLocation().state ?? {}) as { from?: string }
   return login?.authenticationRequired && login.status !== 'loggedIn' ? (
-    <div className="flex h-full flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <SignIn />
-      </div>
-    </div>
+    <SignIn />
   ) : (
     <Navigate to={from ?? '/'} replace />
   )

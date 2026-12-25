@@ -11,7 +11,7 @@ import { useNow } from '@/data/useBoatData'
 import { AccessRequestRow, useAccessRequests } from '@/notifications/AccessRequest'
 import { useHousekeeping, useHousekeepingChecks } from '@/notifications/housekeeping'
 import { subjectOf, titleOf, type BoatNotification } from '@/notifications/model'
-import { Answers, LevelIcon, standing, useSnooze } from '@/notifications/parts'
+import { Answers, LevelIcon, Standing } from '@/notifications/parts'
 import { useBoatNotifications, useConnectionState, useIsBoatUpToDate } from '@/server/connection'
 import { dataPath } from './DataPage'
 import { useIsAdmin } from '@/server/queries'
@@ -124,7 +124,6 @@ function Notifications({
  * chevron as on every other row.
  */
 function BoatRow({ notification, now }: { notification: BoatNotification; now: number }) {
-  const snooze = useSnooze(notification, now)
   return (
     <div
       role="listitem"
@@ -140,7 +139,7 @@ function BoatRow({ notification, now }: { notification: BoatNotification; now: n
       >
         <span className="block leading-snug font-medium">{titleOf(notification)}</span>
         <span className="block truncate text-sm leading-snug text-muted-foreground">
-          {standing(notification, now, snooze)}
+          <Standing notification={notification} now={now} />
         </span>
       </Link>
       <Answers notification={notification} className="relative" />

@@ -149,6 +149,9 @@ test('an alarm says to touch the page for sound, until someone does', async ({ p
   await raise('alarm')
   await expect(page.getByText('Going too fast')).toBeVisible()
   await expect(line).toBeVisible()
+  // The page that lists it has no toast.
+  await page.goto('#/notifications')
+  await expect(page.getByRole('listitem').getByText('Alarm · touch for sound')).toBeVisible()
   await page.getByRole('main').click({ position: { x: 5, y: 300 } })
   await expect(line).toHaveCount(0)
 })

@@ -51,7 +51,7 @@ One notification sounds at a time, the most urgent, and in a browser with severa
 - **Acknowledging it on any device** stops the sound on all of them, and [snoozing](#answering) stops it on one.
 - **A limit with its sound turned off** makes none, and neither does one nobody has set a sound for. Its row on the value's page says "No sound". An emergency sounds either way.
 - **Preferences** has a switch for sound, its volume, and a test. They belong to the device. Sound is on to begin with.
-- **"Touch for sound"** is on an alarm's toast while the browser is holding sound back, which most do until someone touches the page.
+- **"Touch for sound"** is on an alarm, wherever it shows, while the browser is holding sound back, which most do until someone touches the page.
 - **An iPhone switched to silent** still sounds an alarm, where the browser allows it, and stays quiet for a chime.
 
 ## Answering
@@ -76,6 +76,8 @@ Other than Snooze, answers go to Signal K and come back to every device. Someone
 - It works while the UI is open. It can't reach a phone that is asleep or ashore, and an iPhone or iPad makes no sound while another app is in front.
 - After Signal K stops answering, an alarm that was sounding goes on until it is snoozed or this device's sound is turned off, since nothing says that it ended.
 - Signal K's own Silence, which stops the sound for every app and never comes back, isn't offered. One used elsewhere is followed.
+- Sound settings and snoozes are kept for each address. A device with the UI open at two addresses of the same boat sounds twice.
+- **Until it ends** can end early when the page is opened again, on every tab of that device. The page can't tell a new alarm from one whose value dipped back inside its limit for a moment, so it sounds. For a source that doesn't say when it raised the alarm, such as NMEA 2000, that happens an hour after the snooze.
 - An app that makes its own alarm sound, such as KIP, sounds as well.
 - It keeps no history. A notification leaves the list when it ends.
 - With security off, dismissing a failing add-on hides it in that browser only, because Signal K keeps nothing for apps then.

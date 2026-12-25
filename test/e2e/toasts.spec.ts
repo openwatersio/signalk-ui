@@ -131,7 +131,7 @@ test('a snoozed alarm stays away on that device, until it gets worse', async ({ 
   await toast.getByRole('button', { name: 'Snooze' }).click()
   await expect(toast).toHaveCount(0)
   await page.reload()
-  await expect(bell(page)).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Notifications, 1 waiting' })).toBeVisible()
   await page.waitForTimeout(500)
   await expect(toast).toHaveCount(0)
 })

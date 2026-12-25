@@ -18,18 +18,36 @@ export type Snoozes = ReadonlyMap<string, Snooze>
 
 const urgency = (level: UrgentLevel) => URGENT_LEVELS.indexOf(level)
 
+/** A page redraws every few seconds, so what it takes for now can be a little before the snooze. */
+const SLACK_MS = 10_000
+
 /** Whether time is up, or the device's clock was set back to before it started. */
-const isOver = ({ at, until }: Snooze, now: number) => at > now || (until !== undefined && until <= now)
+const isOver = ({ at, until }: Snooze, now: number) => at > now + SLACK_MS || (until !== undefined && until <= now)
 
 export function snoozeOf(snoozes: Snoozes, { key, level }: Pick<BoatNotification, 'key' | 'level'>, now: number) {
   const snooze = snoozes.get(key)
   return snooze && !isOver(snooze, now) && urgency(level) <= urgency(snooze.level) ? snooze : undefined
 }
 
-/** The snoozes that still count. One with a length outlasts a value that hovers at its limit. */
-export const stillSnoozed = (snoozes: Snoozes, listed: readonly { key: string }[], now: number): Snoozes => {
-  const keys = new Set(listed.map(({ key }) => key))
-  const left = [...snoozes].filter(([key, s]) => !isOver(s, now) && (s.until !== undefined || keys.has(key)))
+/** How long one until it ends is trusted by a page that just opened, when nothing says if it ended in between. */
+const TRUSTED_MS = 60 * 60_000
+
+/**
+ * The snoozes that still count, now that the climbs went from `before` to `after`. One with a length outlasts what it
+ * was given to. One until it ends goes with the climb, which a value that hovers at its limit doesn't end.
+ */
+export function stillSnoozed(snoozes: Snoozes, before: Clock, after: Clock, now: number): Snoozes {
+  const counts = (key: string, snooze: Snooze) => {
+    const climb = after.climbs.get(key)
+    if (isOver(snooze, now) || (climb && urgency(climb.level) > urgency(snooze.level))) return false
+    if (snooze.until !== undefined) return true
+    if (!climb) return false
+    const was = before.climbs.get(key)
+    // It starts over when it gets less urgent too, and is still the same one.
+    if (was && (was.since === climb.since || was.level !== climb.level)) return true
+    return was || climb.says ? climb.since <= snooze.at : now - snooze.at <= TRUSTED_MS
+  }
+  const left = [...snoozes].filter(([key, snooze]) => counts(key, snooze))
   return left.length === snoozes.size ? snoozes : new Map(left)
 }
 

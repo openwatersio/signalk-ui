@@ -16,7 +16,7 @@ export default defineConfig({
   reporter: process.env.CI ? 'github' : 'list',
   use: {
     actionTimeout: 15_000,
-    // Otherwise every page says that sound is off until it is touched, which moves what is under it.
+    // Otherwise nothing sounds until a test touches the page.
     launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure'

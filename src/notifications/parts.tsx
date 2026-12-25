@@ -12,7 +12,7 @@ import { ServerError } from '@/server/http'
 import { useAcknowledge, useCanWrite } from '@/server/queries'
 import { useSaysOnPage } from './inView'
 import { snoozeOf, type Snooze } from './sound'
-import { sounder, useSnoozes } from './sounder'
+import { sounder, useAlarming, useSnoozes, useSound } from './sounder'
 import { titleOf, type BoatNotification, type UrgentLevel } from './model'
 
 /** Each level has its own shape as well as a color, so they can be told apart at night and without color. */
@@ -46,6 +46,19 @@ export function standing(notification: BoatNotification, now: number, snooze?: S
   return when ? `${level} · ${when}` : level
 }
 
+/** Whether this one should sound here and can't: a browser makes no sound until someone has touched the page. */
+export const useIsUnheard = (key?: string) => {
+  const isBlocked = useSound()?.is === 'blocked'
+  return useAlarming().some((one) => one === key) && isBlocked
+}
+
+/** Where it stands, or how to hear it. */
+export function Standing({ notification, now }: { notification: BoatNotification; now: number }) {
+  const snooze = useSnooze(notification, now)
+  const isUnheard = useIsUnheard(notification.key) && !snooze
+  return isUnheard ? `${LEVEL_NAMES[notification.level]} · touch for sound` : standing(notification, now, snooze)
+}
+
 function whyNot(error: Error) {
   const status = error instanceof ServerError ? error.status : undefined
   if (status === 401 || status === 403) return 'You don’t have permission to answer notifications.'
@@ -60,7 +73,7 @@ const LENGTHS = [
 ] as const
 
 /** One that is snoozed on this device, if it still is. */
-export const useSnooze = (notification: BoatNotification, now: number) => snoozeOf(useSnoozes(), notification, now)
+const useSnooze = (notification: BoatNotification, now: number) => snoozeOf(useSnoozes(), notification, now)
 
 interface AnswersProps {
   notification: BoatNotification
@@ -156,7 +169,7 @@ export function NotificationCard({ notification, now }: { notification: BoatNoti
       <p className="min-w-44 flex-1">
         <span className="block leading-snug font-medium">{titleOf(notification)}</span>
         <span className="block text-sm text-muted-foreground">
-          {standing(notification, now, useSnooze(notification, now))}
+          <Standing notification={notification} now={now} />
         </span>
       </p>
       <Answers notification={notification} className="ml-auto" />

@@ -106,7 +106,7 @@ For the last kind, a device counts from when it first saw the notification. One 
 - **A climb never starts later than the device first saw the notification,** whatever time it carries.
 - **The boat's clock can be wrong,** such as a Raspberry Pi's before it has GPS. Ages are measured by the clock in the server's first message, not the device's own.
 - **It starts again when the priority changes,** up or down. A created time says when the notification was first raised, so a device that saw the change counts from then.
-- **It waits while the boat is out of reach,** since the notification may have ended or been answered. What was sounding goes on, and climbs no further until the boat is heard again.
+- **It waits while the boat is out of reach,** since the notification may have ended or been answered. What was sounding goes on, and climbs no further until the boat is heard again. Its sound still builds within its level.
 - **It carries on through a dropped connection,** for a notification that is back within 5 minutes, unless it carries a later time than before, which usually means it was raised again in between. That is the same time the [toasts](#toasts) allow.
 - **It starts again after a restart that forgot the answer.** Somebody had already seen it, so it doesn't come back at its loudest. The time it carries counts only if it is later than the last one, since a boat's clock can go back when it restarts.
 
@@ -137,6 +137,7 @@ Two answers: one for this device, and one for everyone.
 - **One at a time.** Both are for one notification, since an answer that covers everything hides the one that arrived a moment before the tap.
 - **Snooze starts at the first touch,** for 5 minutes, and then offers 1 hour or until it ends. An emergency is snoozed for 1 minute, with nothing to pick. Anyone can snooze, signed in or not.
 - **A snooze is for what it was given to.** Another alarm sounds, and so does the same one once it is more urgent.
+- **One until it ends doesn't outlive what it was for.** It goes when the notification was raised again after it. When nothing says whether it was, a page that opens trusts the snooze for an hour.
 - **Signal K's Silence isn't offered.** It stops the sound for everyone, has no end and can't be undone, which is neither of the two answers. One that another app sends is followed, except for an emergency, which Signal K says can't be silenced.
 
 ## Fewer notifications

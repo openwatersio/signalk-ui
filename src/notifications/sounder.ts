@@ -20,7 +20,7 @@ export const LOWEST_VOLUME = 10
 const DEFAULTS: SoundSettings = { isOn: true, volume: 75 }
 const TICK_MS = 1000
 const ECHO_MS = 2000
-/** Long enough to hear it reach full volume. */
+/** Long enough to hear that it builds. */
 const TEST_MS = 13_000
 
 /** What the page says about sound on this device. */
@@ -158,11 +158,13 @@ class Sounder {
   /** Hides one on this device and stops its sound here, until it gets more urgent. Nobody else is told. */
   snooze({ key, level }: BoatNotification, ms: number | 'untilItEnds' = SNOOZE_MS[level]) {
     const at = Date.now()
-    this.setSnoozes(new Map(this.snoozes).set(key, { at, level, ...(ms !== 'untilItEnds' && { until: at + ms }) }))
+    this.setSnoozes(this.allSnoozes().set(key, { at, level, ...(ms !== 'untilItEnds' && { until: at + ms }) }))
   }
 
   wake({ key }: Pick<BoatNotification, 'key'>) {
-    this.setSnoozes(new Map([...this.snoozes].filter(([other]) => other !== key)))
+    const snoozes = this.allSnoozes()
+    snoozes.delete(key)
+    this.setSnoozes(snoozes)
   }
 
   /** Plays an alarm on this device, as it builds. */
@@ -180,13 +182,22 @@ class Sounder {
     return () => this.listeners.delete(notify)
   }
 
+  /** With any that another tab has just kept, so that keeping this tab's doesn't lose them. */
+  private allSnoozes = () => new Map([...this.snoozes, ...readSnoozes()])
+
   private setSnoozes(snoozes: Snoozes) {
     this.snoozes = snoozes
+    this.keepSnoozes()
     this.update()
     this.notify()
-    // Last, since a browser can refuse to keep it.
-    if (snoozes.size) localStorage.setItem(SNOOZED, JSON.stringify(Object.fromEntries(snoozes)))
-    else localStorage.removeItem(SNOOZED)
+  }
+
+  private keepSnoozes() {
+    try {
+      localStorage.setItem(SNOOZED, JSON.stringify(Object.fromEntries(this.snoozes)))
+    } catch {
+      // A browser can refuse to. They still count on this page, and sound matters more.
+    }
   }
 
   /** Someone can touch an app inside the page, which the page isn't told about but the browser counts. */
@@ -277,16 +288,17 @@ class Sounder {
     }
     this.awaySince = connection.state === 'open' && isUpToDate ? undefined : (this.awaySince ?? now)
     const at = { now, opens, boatAhead }
+    const before = this.clock
     // The clock has to see the list start over, to tell what was raised again from what never ended.
     if (opens !== this.clock.opens && this.heard) this.clock = keepTime(this.clock, [], at)
     if (!isUpToDate) return
     this.listed = notifications
     this.clock = keepTime(this.clock, notifications, at)
-    const snoozes = stillSnoozed(this.snoozes, notifications, now)
-    if (snoozes === this.snoozes) return
-    this.snoozes = snoozes
+    // A page that has lost the boat doesn't know what another tab snoozed.
+    if (this.awaySince || stillSnoozed(this.snoozes, before, this.clock, now) === this.snoozes) return
+    this.snoozes = stillSnoozed(this.allSnoozes(), before, this.clock, now)
+    this.keepSnoozes()
     this.notify()
-    localStorage.setItem(SNOOZED, JSON.stringify(Object.fromEntries(snoozes)))
   }
 
   private setAlarming(alarming: readonly string[]) {

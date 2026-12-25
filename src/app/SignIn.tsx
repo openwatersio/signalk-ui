@@ -38,14 +38,12 @@ export function SignInAgain({ username, onLeave }: SignInAgainProps) {
   return (
     <Dialog.Root open>
       <Dialog.Portal>
-        <Dialog.Popup aria-label={title} className="fixed inset-0 z-50 flex flex-col bg-background outline-none">
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            <SignInForm title={title} username={username}>
-              <Button variant="link" onClick={onLeave}>
-                Leave without saving
-              </Button>
-            </SignInForm>
-          </div>
+        <Dialog.Popup aria-label={title} className="fixed inset-0 z-50 overflow-y-auto bg-background outline-none">
+          <SignInForm title={title} username={username}>
+            <Button variant="link" onClick={onLeave}>
+              Leave without saving
+            </Button>
+          </SignInForm>
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>

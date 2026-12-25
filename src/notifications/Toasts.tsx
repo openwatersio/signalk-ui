@@ -16,9 +16,9 @@ import { close, idOf, NONE, track, type Lists, type Waiting } from './arrivals'
 import { useAnnouncements, type Announcement } from './housekeeping'
 import { useOnPage } from './inView'
 import { inOrder, subjectOf, titleOf, URGENT_LEVELS, type BoatNotification } from './model'
-import { Answers, LevelIcon, standing } from './parts'
+import { Answers, LevelIcon, Standing, useIsUnheard } from './parts'
 import { snoozeOf, type Snoozes } from './sound'
-import { useAlarming, useSnoozes, useSound } from './sounder'
+import { useAlarming, useSnoozes } from './sounder'
 
 /** One thing a toast can show. Those in the same list are in the order they are shown. */
 interface Item extends Waiting {
@@ -96,12 +96,13 @@ function fromBoat(n: BoatNotification, { onPage, alarming, snoozes, picking, now
 }
 
 /** Says only that something sounds, for a sign-in page that anyone may be looking at. */
-const unnamed = ({ notification }: Item): Item & { id: string } => ({
+const unnamed = ({ notification }: Item, isUnheard: boolean): Item & { id: string } => ({
   key: 'unnamed',
   id: 'unnamed',
   urgency: 0,
   stays: true,
-  title: `${/^[AEIOU]/.test(LEVEL_NAMES[notification!.level]) ? 'An' : 'A'} ${LEVEL_NAMES[notification!.level].toLowerCase()} is sounding`,
+  title: `${/^[AEIOU]/.test(LEVEL_NAMES[notification!.level]) ? 'An' : 'A'} ${LEVEL_NAMES[notification!.level].toLowerCase()} ${isUnheard ? 'needs an answer' : 'is sounding'}`,
+  line: isUnheard ? 'Touch for sound' : undefined,
   notification
 })
 
@@ -145,7 +146,8 @@ function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[
     )
   // It still sounds, so there has to be a way to stop it.
   const hidden = canSee('boat') ? undefined : lists.boat?.find((n) => alarming.includes(n.key) && !n.isQuiet)
-  const staying = hidden ? [unnamed(hidden)] : showing.filter((item) => item.stays)
+  const isUnheard = useIsUnheard(hidden?.key)
+  const staying = hidden ? [unnamed(hidden, isUnheard)] : showing.filter((item) => item.stays)
   const leaving = showing.filter((item) => !item.stays)
   const needsAnswer = staying.some((item) => item.notification)
   // An app that fills the screen covers the toast.
@@ -208,6 +210,7 @@ interface ToastProps {
 /** The most urgent of them, and how many more there are. */
 function Toast({ items: [first, ...others], onClose, onPicking, onOpen }: ToastProps) {
   const { icon: Icon, notification, stays, title, line, to, state } = first!
+  const now = useNow()
   return (
     <div
       role="group"
@@ -235,7 +238,9 @@ function Toast({ items: [first, ...others], onClose, onPicking, onOpen }: ToastP
             <p className="leading-snug font-medium">{title}</p>
           )}
           <p className="flex gap-2 text-sm leading-snug text-muted-foreground">
-            <span className="truncate">{notification && to ? <Standing notification={notification} /> : line}</span>
+            <span className="truncate">
+              {notification && to ? <Standing notification={notification} now={now} /> : line}
+            </span>
             {others.length > 0 && (
               // Taller than its words, to be easy to touch.
               <Link
@@ -265,12 +270,4 @@ function Toast({ items: [first, ...others], onClose, onPicking, onOpen }: ToastP
       </div>
     </div>
   )
-}
-
-/** Where it stands, or how to hear it: a browser makes no sound until someone has touched the page. */
-function Standing({ notification }: { notification: BoatNotification }) {
-  const now = useNow()
-  const isUnheard = useSound()?.is === 'blocked'
-  const isAlarming = useAlarming().includes(notification.key)
-  return isUnheard && isAlarming ? `${LEVEL_NAMES[notification.level]} · touch for sound` : standing(notification, now)
 }
