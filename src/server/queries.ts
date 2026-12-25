@@ -362,24 +362,11 @@ export function useSignIn() {
   })
 }
 
-/** Asks the admins for an account. Whoever answers picks its permission. */
-export const useRequestAccount = () =>
-  useMutation({
-    mutationFn: async (body: { userId: string; password: string }) => {
-      const { requestId } = await request<{ requestId?: string }>('/signalk/v1/access/requests', {
-        method: 'POST',
-        body
-      })
-      if (!requestId) throw new Error('Couldn’t send the request.')
-      return requestId
-    }
-  })
-
 type Answer = 'pending' | 'approved' | 'denied' | 'expired'
 
 /** How a request for an account stands, asked every few seconds, since the server tells nobody who isn't signed in. */
-export const useAccountRequest = (id: string) =>
-  useQuery({
+export const accountRequest = (id: string) =>
+  queryOptions({
     queryKey: ['accountRequest', id],
     queryFn: async (): Promise<Answer> => {
       try {
@@ -399,6 +386,27 @@ export const useAccountRequest = (id: string) =>
     retry: false,
     refetchInterval: ({ state }) => (!state.data || state.data === 'pending' ? 3000 : false)
   })
+
+/** Asks the admins for an account. Whoever answers picks its permission. */
+export function useRequestAccount() {
+  const client = useQueryClient()
+  return useMutation({
+    /** `before` is an earlier request for the same username. */
+    mutationFn: async ({ before, ...body }: { userId: string; password: string; before?: string }) => {
+      // A second one would wait forever, since the server answers the first.
+      if (before) {
+        const answer = await client.fetchQuery({ ...accountRequest(before), staleTime: 0 }).catch(() => 'pending')
+        if (answer === 'pending') throw new Error('You already asked for that username with another password.')
+      }
+      const { requestId } = await request<{ requestId?: string }>('/signalk/v1/access/requests', {
+        method: 'POST',
+        body
+      })
+      if (!requestId) throw new Error('Couldn’t send the request.')
+      return requestId
+    }
+  })
+}
 
 export function useSignOut() {
   const client = useQueryClient()

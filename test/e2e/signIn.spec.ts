@@ -92,6 +92,13 @@ test.describe('someone without an account', () => {
     await expect(waiting(page)).toBeVisible()
     await answer('denied')
     await expect(page.getByRole('heading', { name: 'Your request was denied' })).toBeVisible()
+    // Nothing is waiting any more, so the same username with another password is a new request.
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await page.getByRole('button', { name: 'Request an account' }).click()
+    await page.getByLabel('Password').fill('another-password')
+    await page.getByRole('button', { name: 'Request account' }).click()
+    await expect(waiting(page)).toBeVisible()
+    await answer('denied')
     await page.getByRole('button', { name: 'Ask again' }).click()
     await expect(page.getByLabel('Username')).toHaveValue('')
     await page.getByRole('button', { name: 'Sign in' }).click()

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/Card'
 import { Spinner } from '@/components/Message'
 import { ServerError } from '@/server/http'
-import { useAccountRequest, useRequestAccount, useSignIn } from '@/server/queries'
+import { accountRequest, useRequestAccount, useSignIn } from '@/server/queries'
 import { Entry, EntryField, Username } from './Entry'
 
 /** What someone asked for. The server can't take it back, so it counts until an admin answers or it expires. */
@@ -71,14 +72,14 @@ function Ask({ asked, onAsked, onLeave }: AskProps) {
     const password = String(form.get('password'))
     send.reset()
     setRefused(undefined)
-    // A second request for the same username would wait forever, since the server answers the first.
-    if (asked?.username === username) {
-      if (asked.password === password) return onAsked(asked)
-      return setRefused('You already asked for that username with another password.')
-    }
+    const before = asked?.username === username ? asked : undefined
+    if (before?.password === password) return onAsked(before)
     // Its page in Users would be the one that adds a user.
     if (username.toLowerCase() === 'new') return setRefused('Choose another username.')
-    send.mutate({ userId: username, password }, { onSuccess: (id) => onAsked({ id, username, password }) })
+    send.mutate(
+      { userId: username, password, before: before?.id },
+      { onSuccess: (id) => onAsked({ id, username, password }) }
+    )
   }
   return (
     <Entry title="Request an account">
@@ -103,7 +104,8 @@ function Ask({ asked, onAsked, onLeave }: AskProps) {
         </form>
       </Card>
       <div className="mt-5 text-center">
-        <Button variant="link" onClick={onLeave}>
+        {/* Leaving before the server has answered would lose track of the request. */}
+        <Button variant="link" onClick={onLeave} disabled={send.isPending}>
           Sign in
         </Button>
       </div>
@@ -119,7 +121,7 @@ interface WaitingProps {
 }
 
 function Waiting({ asked: { id, username, password }, onCancel, onAskAgain, onLeave }: WaitingProps) {
-  const { data: answer } = useAccountRequest(id)
+  const { data: answer } = useQuery(accountRequest(id))
   const { mutate: signIn } = useSignIn()
   const latest = useRef(onLeave)
   useEffect(() => {
