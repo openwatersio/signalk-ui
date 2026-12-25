@@ -5,7 +5,7 @@ import { report } from '../report'
 test('browses the boat’s data side by side, live', async ({ page }) => {
   let drops = 0
   page.on('websocket', (socket) => socket.on('close', () => drops++))
-  await page.goto('#/addons')
+  await page.goto('#/plugins')
   await page.getByRole('link', { name: 'Data' }).first().click()
   // A tablet has room for the first group's values from the start.
   await expect(page.getByRole('link', { name: /^Navigation/ })).toHaveAttribute('aria-current', 'page')

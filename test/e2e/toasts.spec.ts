@@ -317,14 +317,14 @@ test('an update that needs a restart says so on every page, below no toast', asy
   says(kip)
   await expect(bar).toContainText('KIP')
   await expect(toasts(page).filter({ hasText: 'Restart' })).toHaveCount(0)
-  for (const address of ['./#/notifications', './#/addons/updates', './#/addons/%40mxtommy%2Fkip', './#/']) {
+  for (const address of ['./#/notifications', './#/plugins/updates', './#/plugins/%40mxtommy%2Fkip', './#/']) {
     await page.goto(address)
     await expect(bar.getByRole('button', { name: 'Restart' })).toBeEnabled()
     await expect(page.getByRole('button', { name: 'Restart' })).toHaveCount(1)
   }
 })
 
-test.describe('a failing add-on', () => {
+test.describe('a failing plugin', () => {
   const DISMISSED = '/signalk/v1/applicationData/global/signalk-ui-failing-addons/1.0.0'
   const ID = 'udp-nmea-sender'
   const MINUTE = 60_000
@@ -367,7 +367,7 @@ test.describe('a failing add-on', () => {
     const toast = toasts(page).getByRole('link', { name: /has a problem/ })
     await expect(toasts(page)).toContainText('No route to host')
     await toast.click()
-    await expect(page).toHaveURL(/#\/addons\/%40signalk%2Fudp-nmea-plugin$/)
+    await expect(page).toHaveURL(/#\/plugins\/%40signalk%2Fudp-nmea-plugin$/)
   })
 
   test('is dismissed for every admin, until it fails again after it has worked', async ({ page, browser }) => {

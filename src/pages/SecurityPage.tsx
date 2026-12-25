@@ -51,7 +51,7 @@ function TurnOn() {
       <Card className="mb-6 p-4">
         <p className="font-medium">Security is off</p>
         <p className="mt-1 text-sm text-muted-foreground">
-          Anyone on the boat’s network can change settings, install add-ons and control equipment. Turn it on to have
+          Anyone on the boat’s network can change settings, install plugins and control equipment. Turn it on to have
           people sign in. You’ll be the first admin.
         </p>
       </Card>

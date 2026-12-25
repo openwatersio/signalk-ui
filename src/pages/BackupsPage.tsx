@@ -22,11 +22,11 @@ const CONTENTS: Record<string, string> = {
   'baseDeltas.json': 'The boat’s details',
   'defaults.json': 'The boat’s details, as older versions keep them',
   'priorities.json': 'Source priority',
-  'plugin-config-data': 'Add-on settings',
-  'appstore-cache': 'The add-on store’s list, saved for use offline',
+  'plugin-config-data': 'Plugin settings',
+  'appstore-cache': 'The plugin store’s list, saved for use offline',
   serverState: 'Things Signal K remembers between restarts',
-  'package.json': 'Which add-ons are installed',
-  node_modules: 'Add-ons themselves',
+  'package.json': 'Which plugins and apps are installed',
+  node_modules: 'Plugins and apps themselves',
   applicationData: 'Apps’ saved data',
   resources: 'Routes, waypoints and other resources',
   unitpreferences: 'Unit presets and other unit settings'
@@ -39,7 +39,7 @@ export function BackupsPage() {
       <Section title="Back up" description="Keep it somewhere other than the computer Signal K runs on.">
         <Card>
           <Row
-            title="Include add-ons"
+            title="Include plugins and apps"
             line="Larger, but saves reinstalling them"
             htmlFor="with-addons"
             end={<Switch id="with-addons" checked={withAddons} onCheckedChange={setWithAddons} />}

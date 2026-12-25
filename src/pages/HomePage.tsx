@@ -821,7 +821,7 @@ function GridTile({
 function NoApps() {
   const isAdmin = useIsAdmin()
   return (
-    <Message title="No apps yet" action={isAdmin && <ButtonLink to="/addons/add">Add an add-on</ButtonLink>}>
+    <Message title="No apps yet" action={isAdmin && <ButtonLink to="/plugins/add">Install an app</ButtonLink>}>
       {isAdmin
         ? 'Chart plotters, instrument screens and other apps you install show up here.'
         : 'Apps an admin installs on this boat show up here.'}

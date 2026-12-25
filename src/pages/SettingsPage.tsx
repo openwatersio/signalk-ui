@@ -81,12 +81,12 @@ export function SettingsPage() {
         <Message
           title={`No settings match “${query.trim()}”`}
           action={
-            <ButtonLink variant="secondary" to={`/addons?q=${encodeURIComponent(query)}`}>
-              Search add-ons
+            <ButtonLink variant="secondary" to={`/plugins?q=${encodeURIComponent(query)}`}>
+              Search plugins
             </ButtonLink>
           }
         >
-          Looking for an add-on? Its settings are on its own page.
+          Looking for a plugin? Its settings are on its own page.
         </Message>
       )}
     </Page>

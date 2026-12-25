@@ -13,7 +13,7 @@ import { createSearch } from '@/addons/search'
 import { CATEGORIES } from '@/addons/starterSet'
 import { useCatalog } from '@/addons/useAddons'
 
-/** The first page of the catalog. docs/features/add-ons.md says what goes on it and why. */
+/** The first page of the catalog. docs/features/plugins.md says what goes on it and why. */
 export function AddPage() {
   const { all, rank, popular, recent, catalog } = useCatalog()
   const [params, setParams] = useSearchParams()
@@ -22,8 +22,8 @@ export function AddPage() {
   const search = useMemo(() => createSearch(all, rank), [all, rank])
   const setQuery = (q: string) => setParams(q ? { q } : {}, { replace: true })
   return (
-    <Page wide title="Add an add-on" back="/addons">
-      <SearchField label="Search all add-ons" value={query} onChange={setQuery} />
+    <Page wide title="Install a plugin" back="/plugins">
+      <SearchField label="Search all plugins" value={query} onChange={setQuery} />
       <CatalogState catalog={catalog}>
         {query.trim() ? (
           <Results query={query.trim()} found={search(query)} onClear={() => setQuery('')} />
@@ -44,7 +44,7 @@ export function AddPage() {
             )}
             <Section>
               <Card>
-                <Row to="/addons/add/all" title="All add-ons" />
+                <Row to="/plugins/add/all" title="All plugins" />
               </Card>
             </Section>
           </>
@@ -90,7 +90,7 @@ const Categories = () => (
       return (
         <Link
           key={name}
-          to={`/addons/add/category/${index}`}
+          to={`/plugins/add/category/${index}`}
           className="flex min-h-16 items-center gap-3 rounded-card bg-card px-4 py-3 shadow-card outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-muted @2xl:min-h-28 @2xl:flex-col @2xl:items-start @2xl:justify-between"
         >
           <Icon className="size-6 flex-none text-primary" strokeWidth={1.75} />
@@ -111,7 +111,7 @@ export function CategoryPage() {
   const search = useMemo(() => createSearch(inCategory(index), rank, index), [inCategory, index, rank])
   const found = search(query)
   return (
-    <Page wide title={name} back="/addons/add">
+    <Page wide title={name} back="/plugins/add">
       <SearchField
         label={`Search ${name}`}
         value={query}
@@ -127,7 +127,7 @@ export function CategoryPage() {
           <Message
             title={`Nothing in ${name} matches “${query.trim()}”`}
             action={
-              <ButtonLink to={`/addons/add?q=${encodeURIComponent(query.trim())}`}>Search all add-ons</ButtonLink>
+              <ButtonLink to={`/plugins/add?q=${encodeURIComponent(query.trim())}`}>Search all plugins</ButtonLink>
             }
           />
         )}
@@ -144,9 +144,9 @@ export function AllPage() {
   const search = useMemo(() => createSearch(all, rank), [all, rank])
   const found = search(query)
   return (
-    <Page wide title="All add-ons" back="/addons/add">
+    <Page wide title="All plugins" back="/plugins/add">
       <SearchField
-        label="Search all add-ons"
+        label="Search all plugins"
         value={query}
         onChange={(q) => setParams(q ? { q } : {}, { replace: true })}
       />
@@ -172,11 +172,11 @@ function CatalogState({
   catalog: ReturnType<typeof useCatalog>['catalog']
   children: ReactNode
 }) {
-  if (catalog.isPending) return <Loading label="Loading add-ons" />
+  if (catalog.isPending) return <Loading label="Loading plugins" />
   if (catalog.isOffline)
     return (
-      <Message title="Couldn’t load the add-on store" action={<Button onClick={catalog.retry}>Try again</Button>}>
-        Signal K needs the internet to find new add-ons. The ones you have still work.
+      <Message title="Couldn’t load the plugin store" action={<Button onClick={catalog.retry}>Try again</Button>}>
+        Signal K needs the internet to find new plugins. The ones you have still work.
       </Message>
     )
   return children

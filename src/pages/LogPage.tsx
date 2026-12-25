@@ -18,7 +18,7 @@ export function LogPage() {
   const id = useParams().id!
   const { addon, isPending } = useAddon(id)
   if (!addon?.installed)
-    return <Page back="/addons">{isPending ? <Loading /> : <Message title="This add-on isn’t installed" />}</Page>
+    return <Page back="/plugins">{isPending ? <Loading /> : <Message title="Not installed" />}</Page>
   return <Log addon={addon} />
 }
 

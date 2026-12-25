@@ -26,7 +26,7 @@ const WORDS: Record<string, { title: string; ok?: string; warn?: string; fail?: 
   },
   audit: { title: 'Security audit' },
   'has-providers': {
-    title: 'Serves other add-ons',
+    title: 'Serves other plugins',
     ok: 'It offers something others can use, such as weather, charts or history'
   }
 }

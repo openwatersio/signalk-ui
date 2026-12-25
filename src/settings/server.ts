@@ -80,7 +80,7 @@ export const dataLogs: ServerForm = {
   schema: ({ logCountToKeep }) => ({
     type: 'object',
     properties: {
-      enablePluginLogging: on('Allow add-ons to keep data logs', 'Each add-on’s log page turns its own on.'),
+      enablePluginLogging: on('Allow plugins to keep data logs', 'Each plugin’s log page turns its own on.'),
       loggingDirectory: {
         type: 'string',
         title: 'Folder',
@@ -129,12 +129,12 @@ const FEATURES: { name: string; title: string; features: Record<string, Feature>
     }
   },
   {
-    name: 'addons',
-    title: 'Add-ons and apps',
+    name: 'plugins',
+    title: 'Plugins and apps',
     features: {
       appstore: {
-        title: 'Add-on store',
-        loss: 'Add-ons can’t be found, installed, updated or uninstalled, and Signal K can’t be updated.'
+        title: 'Plugin store',
+        loss: 'Plugins can’t be found, installed, updated or uninstalled, and Signal K can’t be updated.'
       },
       plugins: { title: 'Plugins', loss: 'Every plugin stops, including the one this interface runs on.' },
       wasm: { title: 'WebAssembly plugins' },

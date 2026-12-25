@@ -51,7 +51,7 @@ export function DataLogsPage() {
               </Card>
             ) : (
               <Message title="No data logs">
-                Turn on “Keep a data log” for a connection or an add-on to record one.
+                Turn on “Keep a data log” for a connection or a plugin to record one.
               </Message>
             )
           }
