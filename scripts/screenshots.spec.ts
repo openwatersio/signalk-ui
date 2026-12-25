@@ -174,6 +174,29 @@ test('Home: a ready-made page', async ({ page }) => {
   await shoot(page, 'home-electrical')
 })
 
+const UNDERWAY_PAGE = { id: 'underway', name: 'Underway', icon: 'sailboat', preset: 'underway', items: [] }
+/** The chart draws its map from the internet, some time after it has loaded. */
+const underway = async (page: Page, look: Look) => {
+  await save({ pages: [PAGES[0], UNDERWAY_PAGE], background: { kind: 'none' } })
+  await open(page, look, './#/?page=underway')
+  await expect(page.frameLocator('iframe').locator('fb-map-toolbar').first()).toBeAttached()
+  await page.waitForTimeout(5000)
+}
+
+test('Home: a chart beside widgets', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 700 })
+  await underway(page, 'dark')
+  await shoot(page, 'home-underway')
+})
+
+test.describe('on a phone', () => {
+  test.use({ ...phone, viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
+  test('Home: a chart over a panel of widgets', async ({ page }) => {
+    await underway(page, 'light')
+    await shoot(page, 'home-underway-phone')
+  })
+})
+
 test('Home: choosing a widget', async ({ page }) => {
   await open(page, 'light', './')
   await page.getByRole('button', { name: 'More' }).click()

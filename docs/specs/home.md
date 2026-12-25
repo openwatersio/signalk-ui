@@ -1,6 +1,6 @@
 # Home
 
-**Status: partly built.** Apps, arranging, the header, the background, several pages and nine kinds of widget are built. [Pages](#pages) and [Presets](#presets) say how each differs from what is built.
+**Status: partly built.** Apps, arranging, the header, the background, several pages, a page led by a chart and nine kinds of widget are built. [Pages](#pages) and [Presets](#presets) say how each differs from what is built.
 
 Home is the landing page for everyday users. Eventually it's the interface to a boat and its data: from it you open apps and see how the boat's systems are doing.
 
@@ -185,7 +185,7 @@ Underway, on a tablet
 +---------------------------------+---------------+
 ```
 
-Moving between pages, adding, naming and ordering them are built. Items on a page are in one list, packed together from the top, and only app icons and widgets can be on it. The rest of this section is not built.
+Moving between pages, adding, naming and ordering them are built. Items on a page are in one list, packed together from the top, and only app icons and widgets can be on it. The [Underway preset](#presets) shows a chart in a fixed arrangement, fitted to each kind of screen as in [On other screens](#on-other-screens), with one difference: the button that opens the app full screen is in the page bar, because on a phone Freeboard-SK's own buttons, man overboard among them, reach the corners of the frame. The rest of this section is not built.
 
 ### The grid
 
@@ -332,7 +332,7 @@ A preset makes a page. It is code that looks at what the boat reports, picks wid
 - **Names come from the boat.** A device is called by the `name` it reports, and failing that by where it is: `electrical.batteries.house` is "House battery". A numbered one is called by its kind, with a number only when there is more than one: "Fuel tank", "Fresh water tank 2".
 - **More than a page holds** goes on a second page.
 
-What is built differs: Electrical, Tanks, Engines and Sailing are offered when adding a page, and a page made from one is worked out again each time it opens, with what someone hid, moved or resized kept beside it. Such a page becomes an ordinary one, holding what it showed, the first time Home is changed.
+What is built differs: Underway, Electrical, Tanks, Engines and Sailing are offered when adding a page, and a page made from one is worked out again each time it opens, with what someone hid, moved or resized kept beside it. Such a page becomes an ordinary one, holding what it showed, the first time Home is changed. Underway is saved the same way, as the name of its preset and no items, until the grid can hold a frame.
 
 ## Later
 

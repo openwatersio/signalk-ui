@@ -24,9 +24,23 @@ The widgets are the ones that come with the UI. A plugin can't add its own yet. 
 
 ## Pages
 
-Home can have several pages, to swipe between or choose by name. A page can be empty, or a ready-made one that looks at what the boat reports and lays it out: Electrical, Tanks, Engines or Sailing. Only the ones with something to show are offered. A battery added to the boat later appears on the page by itself.
+Home can have several pages, to swipe between or choose by name. A page can be empty, or a ready-made one that looks at what the boat reports and lays it out: Underway, Electrical, Tanks, Engines or Sailing. Only the ones with something to show are offered. A battery added to the boat later appears on the page by itself.
 
 <img src="../screenshots/home-electrical.png" alt="The ready-made Electrical page, with batteries, solar and a charger" width="800">
+
+## Underway
+
+The Underway page has a chart with speed, depth, wind and course beside it. To add it, choose Edit Home from the More menu, then the plus beside the pages. The chart is the chart app you opened last, and Freeboard-SK until you open another. It works as it does on its own, and it keeps running while you look at another page of Home.
+
+<img src="../screenshots/home-underway.png" alt="The Underway page on a tablet, with a chart over two thirds of it and speed, depth, wind and course beside it" width="800">
+
+On a tablet held upright the readings are under the chart. On a phone the chart fills the page, and a panel at the bottom shows the four readings in small. Pull the panel up, or touch it, to see the widgets.
+
+<img src="../screenshots/home-underway-phone.png" alt="The Underway page on a phone, with the chart above a closed panel that shows speed, depth, wind and course" width="300">
+
+A finger on the chart moves the chart. To go to another page, touch its tab or dot, or swipe across the widgets. The button beside the search opens the chart app on its own.
+
+The arrangement is fixed. A reading can be hidden while editing, and widgets and apps can be added after the readings.
 
 ## Background
 
