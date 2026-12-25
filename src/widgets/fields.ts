@@ -9,12 +9,17 @@ import type { Kind, SlotDef } from './types'
  */
 export interface Field {
   id: string
-  /** How it is shown: its value as text, or as text over a bar that fills when it is the main field. */
-  show: 'number' | 'level'
+  /**
+   * How it is shown: its value as text, as text over a bar that fills, or on a dial. A bar and a dial are drawn for the
+   * main field, and any other is text.
+   */
+  show: 'number' | 'level' | 'gauge'
   /** Where its value is, below the widget's device. */
   path: string
   /** What to call it, where a name made from its path won't do. */
   title?: string
+  /** A word beside its value, such as "Oil", where the unit doesn't say what it is. */
+  label?: string
   kind?: Kind
   /** The one thing to see at a glance. Without one it is the first. */
   main?: boolean
@@ -29,20 +34,42 @@ export const slotsOf = (fields: readonly Field[]): Record<string, SlotDef> =>
     [...fields.filter(({ main }) => main), ...fields.filter(({ main }) => !main)].map(
       ({ id, show, path, title, kind = 'number' }) => [
         id,
-        { title: title ?? pathName(path), kind, under: path, ...(show === 'level' && { scaled: true }) }
+        {
+          title: title ?? pathName(path),
+          kind,
+          under: path,
+          ...(show !== 'number' && { scaled: true }),
+          ...(show === 'gauge' && { dial: true })
+        }
       ]
     )
   )
 
+type Align = 'start' | 'center' | 'end'
+
 const column = (grow: number, ...children: Part[]): Part => ({ is: 'stack', grow, children })
 const row = (grow: number, ...children: Part[]): Part => ({ is: 'stack', direction: 'row', grow, children })
-const reading = ({ id }: Field, align: 'start' | 'center' | 'end', grow = 1): Part => ({
+const number = ({ id }: Field, align: Align, grow = 1): Part => ({
   is: 'value',
   value: id,
   unit: 'inline',
   align,
   grow
 })
+
+/** A lesser field: its number, after its word when it has one. */
+const reading = (field: Field, align: Align): Part =>
+  field.label ? row(1, { is: 'label', text: field.label }, number(field, 'end')) : number(field, align)
+
+/** The main field: a dial, a number over its bar, or a number over its word and unit. */
+function lead({ id, show, label }: Field, align: Align, grow = 1): Part[] {
+  if (show === 'gauge') return [{ is: 'gauge', value: id, grow }]
+  if (show === 'number') return [{ is: 'value', value: id, grow, ...(label && { label }) }]
+  return [
+    { is: 'value', value: id, unit: 'inline', align, grow },
+    { is: 'bar', value: id }
+  ]
+}
 
 /** How many fields besides the main one stay readable at each size. */
 const ROOM: Record<Size, number> = { '1x1': 1, '1x2': 2, '2x1': 2, '2x2': 4 }
@@ -56,31 +83,39 @@ export function layOut(fields: readonly Field[], size: Size, absent: ReadonlySet
   const main = reported.find((field) => field.main) ?? reported[0]
   if (!main) return undefined
   const rest = reported.filter((field) => field !== main).slice(0, ROOM[size])
-  const bar: Part[] = main.show === 'level' ? [{ is: 'bar', value: main.id }] : []
 
-  // Alone it has the whole tile, and a unit has a line of its own.
-  if (!rest.length)
-    return bar.length
-      ? column(1, reading(main, size === '2x1' ? 'start' : 'center'), ...bar)
-      : { is: 'value', value: main.id }
+  if (!rest.length) return column(1, ...lead(main, size === '2x1' ? 'start' : 'center'))
 
-  // One cell holds two numbers or a number and its bar. The second number says more.
-  if (size === '1x1') return column(1, reading(main, 'center', 3), reading(rest[0]!, 'center', 2))
+  // One cell holds two numbers, or one number and its bar or dial. The second number says more.
+  if (size === '1x1')
+    return column(
+      1,
+      ...(main.label ? lead(main, 'center', 3) : [number(main, 'center', 3)]),
+      column(2, reading(rest[0]!, 'center'))
+    )
 
   if (size === '2x1')
-    return row(1, column(3, reading(main, 'start'), ...bar), column(2, ...rest.map((field) => reading(field, 'end'))))
+    return row(
+      1,
+      column(3, ...lead(main, 'start')),
+      column(rest.some((field) => field.label) ? 3 : 2, ...rest.map((field) => reading(field, 'end')))
+    )
 
   // One cell is too narrow for two numbers side by side.
-  if (size === '1x2')
-    return column(1, reading(main, 'center', 2), ...bar, ...rest.map((field) => reading(field, 'center')))
+  if (size === '1x2') return column(1, ...lead(main, 'center', 2), ...rest.map((field) => reading(field, 'center')))
 
-  // In two columns. One that is on its own sits under the main field, and an odd one at the end keeps to its column.
+  const isDial = main.show === 'gauge'
+  // A word and a number need the width, so up to three have a line each.
+  if (rest.length < 4 && rest.some((field) => field.label))
+    return column(1, ...lead(main, 'center', isDial ? 5 : 3), ...rest.map((field) => reading(field, 'end')))
+
+  // Two columns.
   const pairs = rest.flatMap((_, index) => (index % 2 ? [] : [rest.slice(index, index + 2)]))
   return column(
     1,
-    reading(main, 'center', 3),
-    ...bar,
+    ...lead(main, 'center', isDial ? 5 : 3),
     ...pairs.map(([left, right]) =>
+      // One on its own sits under the main field, and an odd one at the end keeps to its column.
       row(1, reading(left!, rest.length > 1 ? 'start' : 'center'), ...(right ? [reading(right, 'end')] : []))
     )
   )

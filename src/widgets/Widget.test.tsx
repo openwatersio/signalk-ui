@@ -44,3 +44,15 @@ it('says so when the boat reports nothing about the battery', () => {
   draw()
   screen.getByText('Not reported right now')
 })
+
+it('names the unit and the reading under a number that takes the main one’s place', () => {
+  const COOLANT = 'propulsion.port.coolantTemperature'
+  render(
+    <Widget
+      item={{ type: 'widget', id: 'e', widget: 'engine', root: 'propulsion.port', size: '2x2' }}
+      context={contextOf({ path: COOLANT, value: 355, meta: { units: 'K' } })}
+    />
+  )
+  screen.getByText('355')
+  screen.getByText('Coolant K')
+})
