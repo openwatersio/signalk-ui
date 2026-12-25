@@ -331,3 +331,12 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **In this UI:** nothing uses the answer for all of them. The native apps take it from the stream, the tree and each value's own metadata.
 - **What would need to change:** the answer for all of them would leave `override` empty for a value with nothing stored.
 - **Status:** not reported.
+
+## A plugin can't offer a landing page
+
+- **Where:** `src/serverroutes.ts`, the `/` route, which goes to `settings.landingPage`, or to a webapp whose display name is the host name, or else to `/admin/`. `writeSettingsFile` in `src/config/config.ts` saves the whole of `app.config.settings`.
+- **What happens:** a plugin has no supported way to be the page the server opens. If it sets `app.config.settings.landingPage` while it runs, the next save of anything, such as a server setting or a source's name, writes that to `settings.json`. Once the plugin is uninstalled, the server still redirects there without checking that the page exists, so its own address answers 404 until someone edits the file by hand. `PUT /skServer/settings` ignores `landingPage`, and no page in the standard admin UI has it.
+- **Evidence:** reproduced on 2.38.2. After a plugin set it, `PUT /skServer/settings` and `PUT /skServer/sourceAliases` each saved it. With the plugin uninstalled and the server restarted, `/` redirected to a 404.
+- **In this UI:** [the plugin](../plugin/landingPage.cjs) leaves the setting alone. It puts a route of its own ahead of the server's in Express's list of routes, which plugins aren't meant to reach. If a later server hides that list, the server's address opens what it would without this plugin. When the server loads the plugin with `/ui/` saved, the plugin removes it with the server's own `writeSettingsFile`, which isn't meant for plugins either. It leaves the file alone, and says so in the log, while the server runs on sample data or on settings it couldn't read. It can't remove it once it is uninstalled.
+- **What would need to change:** a plugin could offer a landing page that lasts only while it runs, and this one would then drop its route. The server would open `/admin/` when the page in its settings is gone, and admins could choose the page in the settings.
+- **Status:** not reported upstream.
