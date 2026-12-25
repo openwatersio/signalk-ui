@@ -160,8 +160,12 @@ struct BoatContent<Content: View>: View {
                 if session.server.asked != nil {
                     Button("See the request") { joining = .status }.mainButton()
                 } else if session.access?.canAsk == true {
-                    Button("Request access") { joining = .request }.mainButton()
-                    Button("Sign in with a password") { joining = .password }
+                    VStack(spacing: 12) {
+                        Button { joining = .request } label: { WideLabel("Request access") }
+                        Button { joining = .password } label: { WideLabel("Sign in with a password") }
+                    }
+                    .mainButton()
+                    .controlSize(.large)
                 } else {
                     Button("Sign in with a password") { joining = .password }.mainButton()
                 }
@@ -206,7 +210,7 @@ struct CertificateView: View {
             Text(certificate.name)
             Text(certificate.readable).font(.caption.monospaced())
         } actions: {
-            Button("Trust it", action: trust).buttonStyle(.bordered)
+            Button("Trust certificate", action: trust).buttonStyle(.bordered)
         }
     }
 }

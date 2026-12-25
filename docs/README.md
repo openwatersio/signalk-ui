@@ -20,7 +20,7 @@
 
 - [Home](specs/home.md): apps, the header, the background, pages and nine kinds of widget are built. Placing things freely, app frames and pages that come pre-installed are not
 - [Widgets](specs/widgets.md): the format for widgets, for us, add-ons and people. A draft
-- [Notifications](specs/notifications.md): the page is [built](features/notifications.md). This is the design for what comes next, such as sound and escalation
+- [Notifications](specs/notifications.md): the page is [built](features/notifications.md). This is the design, with what comes next, such as taking over the screen
 
 ## Native apps
 

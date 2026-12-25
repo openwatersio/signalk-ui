@@ -11,7 +11,7 @@ import { useNow } from '@/data/useBoatData'
 import { AccessRequestRow, useAccessRequests } from '@/notifications/AccessRequest'
 import { useHousekeeping, useHousekeepingChecks } from '@/notifications/housekeeping'
 import { subjectOf, titleOf, type BoatNotification } from '@/notifications/model'
-import { Answers, LevelIcon, standing } from '@/notifications/parts'
+import { Answers, LevelIcon, Standing } from '@/notifications/parts'
 import { useBoatNotifications, useConnectionState, useIsBoatUpToDate } from '@/server/connection'
 import { dataPath } from './DataPage'
 import { useIsAdmin } from '@/server/queries'
@@ -138,9 +138,11 @@ function BoatRow({ notification, now }: { notification: BoatNotification; now: n
         className="min-w-0 flex-1 outline-none after:absolute after:inset-0 focus-visible:after:ring-3 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset"
       >
         <span className="block leading-snug font-medium">{titleOf(notification)}</span>
-        <span className="block truncate text-sm leading-snug text-muted-foreground">{standing(notification, now)}</span>
+        <span className="block truncate text-sm leading-snug text-muted-foreground">
+          <Standing notification={notification} now={now} />
+        </span>
       </Link>
-      <Answers notification={notification} iconsOnly className="relative" />
+      <Answers notification={notification} className="relative" />
       <ChevronRight className="size-5 flex-none text-muted-foreground/70" />
     </div>
   )

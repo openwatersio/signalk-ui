@@ -17,7 +17,7 @@ export const test = base.extend<{ photos: void }>({
   // A request that is still being answered as the test ends would otherwise fail it.
   page: async ({ page }, runTest) => {
     await runTest(page)
-    await page.unrouteAll({ behavior: 'ignoreErrors' })
+    if (!page.isClosed()) await page.unrouteAll({ behavior: 'ignoreErrors' })
   },
   photos: [
     async ({ context }, use) => {

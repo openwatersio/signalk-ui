@@ -14,12 +14,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -27,6 +32,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -39,19 +45,21 @@ import io.openwaters.signalk.core.Side
 import io.openwaters.signalk.core.ValuePart
 import io.openwaters.signalk.pages.AddServerPage
 import io.openwaters.signalk.pages.AlertsPage
-import io.openwaters.signalk.pages.ServersPage
-import io.openwaters.signalk.pages.SignInPage
 import io.openwaters.signalk.pages.JoinPage
 import io.openwaters.signalk.pages.Joining
+import io.openwaters.signalk.pages.ServersPage
+import io.openwaters.signalk.pages.SignInPage
 import io.openwaters.signalk.pages.signedInAs
 import io.openwaters.signalk.server.Clients
 import io.openwaters.signalk.server.SavedServer
 import io.openwaters.signalk.server.ServerStore
 import io.openwaters.signalk.server.Servers
+import java.net.ServerSocket
+import kotlin.math.absoluteValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
-import kotlin.math.absoluteValue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -184,6 +192,40 @@ class PagesTest {
         text("wren.local:3000").assertDoesNotExist()
         text("a.local:3000").assertIsDisplayed()
         text("b.local:3000").assertIsDisplayed()
+    }
+
+    @Test fun onlyTheBoatBeingConnectedToSpinsWhileItsAddressesChange() {
+        fun boat(self: String, vararg hosts: String) = NearbyBoat("Aurora", self, hosts.map { "http://$it:3000" })
+        // Nothing answers there, and it takes a while to find out.
+        val found = MutableStateFlow(listOf(boat("a", "192.0.2.1"), boat("b", "192.0.2.2")))
+        show { AddServerPage(remember { boats(0) }, onBack = {}, nearby = { found }) { _, _, _ -> } }
+        val spinners = compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate), useUnmergedTree = true)
+        spinners.assertCountEquals(0)
+        compose.mainClock.autoAdvance = false
+        text("192.0.2.1:3000").performClick()
+        compose.mainClock.advanceTimeByFrame()
+        spinners.assertCountEquals(1)
+        found.value = listOf(boat("a", "192.0.2.1", "192.0.2.3"), boat("b", "192.0.2.2"))
+        compose.mainClock.advanceTimeBy(100)
+        spinners.assertCountEquals(1)
+    }
+
+    @Test fun goingBackGivesUpOnTheAddress(): Unit = ServerSocket(0).use { silent ->
+        show { AddServerPage(remember { boats(0) }, onBack = {}, nearby = { flowOf(emptyList()) }) { _, _, _ -> } }
+        text("Enter an address").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("127.0.0.1:${silent.localPort}")
+        text("Connect").performClick()
+        val asked = silent.accept()
+        compose.onNodeWithContentDescription("Back").performClick()
+        // Hanging up is an answer too, and nobody waits for it any more.
+        asked.close()
+        silent.close()
+        val until = System.currentTimeMillis() + 1500
+        while (System.currentTimeMillis() < until) {
+            compose.waitForIdle()
+            compose.onNodeWithText("Can’t reach", substring = true).assertDoesNotExist()
+            Thread.sleep(50)
+        }
     }
 
     @Test fun theDemoIsOfferedToSomeoneWithABoat() {
