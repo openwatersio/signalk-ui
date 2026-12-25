@@ -215,7 +215,12 @@ it('has the notifications the boat already had once the server answers what came
 
   // A new connection starts the list over, and is up to date once it has answered too.
   expect(connection.isUpToDate).toBe(true)
+  const passedFor: boolean[] = []
+  const stop = connection.subscribe(() => passedFor.push(connection.isUpToDate))
   socket.onopen!()
+  stop()
+  // Not even for a moment does the old list pass for the new one.
+  expect(new Set(passedFor)).toEqual(new Set([false]))
   expect(connection.notifications).toEqual([])
   expect(connection.isUpToDate).toBe(false)
   socket.receive({ requestId: sent[at]!.requestId, statusCode: 404 })

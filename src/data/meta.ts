@@ -93,6 +93,12 @@ export const methodsOf = (meta: Meta = {}) =>
     })
   ) as MetaForm['methods']
 
+/** Whether a limit makes no sound when it alerts. An emergency always does, and being back to normal never alerts. */
+export function isSilent(zone: Zone, meta?: Meta) {
+  const level = levelOf(zone)
+  return level !== 'emergency' && level !== 'nominal' && !methodsOf(meta)[level].sound
+}
+
 /**
  * How a level alerts when a limit first uses it. A level that has been set, or that a limit already uses, stays as it
  * is, since it is shared by every limit at that level. Being back to normal needs no sound.

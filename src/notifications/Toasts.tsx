@@ -8,6 +8,7 @@ import { usePublishedHeight } from '@/components/usePublishedHeight'
 import { Button } from '@/components/ui/button'
 import { useNow } from '@/data/useBoatData'
 import { dataPath } from '@/pages/DataPage'
+import { LEVEL_NAMES } from '@/data/meta'
 import { useBoatNotifications, useConnectionOpens, useHasBoatNotifications } from '@/server/connection'
 import { useIsAdmin, useLogin } from '@/server/queries'
 import { isPerson, requestTitle, useAccessRequests } from './AccessRequest'
@@ -15,13 +16,16 @@ import { close, idOf, NONE, track, type Lists, type Waiting } from './arrivals'
 import { useAnnouncements, type Announcement } from './housekeeping'
 import { useOnPage } from './inView'
 import { inOrder, subjectOf, titleOf, URGENT_LEVELS, type BoatNotification } from './model'
-import { Answers, LevelIcon, standing } from './parts'
+import { Answers, LevelIcon, Standing, useIsUnheard } from './parts'
+import { snoozeOf, type Snoozes } from './sound'
+import { useAlarming, useSnoozes } from './sounder'
 
 /** One thing a toast can show. Those in the same list are in the order they are shown. */
 interface Item extends Waiting {
   title: string
   line?: string
-  to: string
+  /** Missing when it says nothing of what it's about. */
+  to?: string
   /** Goes along to the page, out of its address. */
   state?: object
   icon?: LucideIcon
@@ -31,7 +35,7 @@ type ItemLists = Record<string, Item[] | undefined>
 
 /**
  * Says what in Notifications needs an answer, over whatever page is open, until someone answers or it ends. What else
- * has just joined shows for a while and leaves by itself. Closing one changes nothing in Notifications.
+ * has just joined shows for a while and leaves by itself. Closing or snoozing one changes nothing in Notifications.
  */
 export function Toasts() {
   return useIsAdmin() ? <ForAdmins /> : <Arrivals />
@@ -62,15 +66,27 @@ const announced = (all: Announcement[] | undefined, { pathname, search }: Locati
       [a.to, ...(a.alsoOn ?? [])].some((page) => page.split('?')[0] === pathname)
   }))
 
-function fromBoat(n: BoatNotification, onPage: readonly string[]): Item {
-  const stays = n.level === 'alarm' || n.level === 'emergency'
+interface OnDevice {
+  onPage: readonly string[]
+  alarming: readonly string[]
+  snoozes: Snoozes
+  /** The one someone is picking a length for, whose toast stays meanwhile. */
+  picking?: string
+  now: number
+}
+
+function fromBoat(n: BoatNotification, { onPage, alarming, snoozes, picking, now }: OnDevice): Item {
+  const isUrgent = n.level === 'alarm' || n.level === 'emergency'
+  // A warning that nobody answered sounds like an alarm by now, so it needs its toast back to be answered on.
+  const hasClimbed = !isUrgent && alarming.includes(n.key)
+  const stays = isUrgent || hasClimbed
   return {
     key: n.key,
-    urgency: URGENT_LEVELS.indexOf(n.level),
+    urgency: URGENT_LEVELS.indexOf(n.level) + (hasClimbed ? 0.5 : 0),
     stays,
     isNewsAgain: stays,
-    // Silence isn't an answer.
-    isQuiet: n.isAcknowledged || (n.isSilenced && !stays),
+    // One silenced by another app still waits for an answer.
+    isQuiet: n.isAcknowledged || (n.isSilenced && !stays) || (picking !== n.key && !!snoozeOf(snoozes, n, now)),
     incident: n.id,
     isInView: onPage.includes(n.key),
     title: titleOf(n),
@@ -79,20 +95,36 @@ function fromBoat(n: BoatNotification, onPage: readonly string[]): Item {
   }
 }
 
+/** Says only that something sounds, for a sign-in page that anyone may be looking at. */
+const unnamed = ({ notification }: Item, isUnheard: boolean): Item & { id: string } => ({
+  key: 'unnamed',
+  id: 'unnamed',
+  urgency: 0,
+  stays: true,
+  title: `${/^[AEIOU]/.test(LEVEL_NAMES[notification!.level]) ? 'An' : 'A'} ${LEVEL_NAMES[notification!.level].toLowerCase()} ${isUnheard ? 'needs an answer' : 'is sounding'}`,
+  line: isUnheard ? 'Touch for sound' : undefined,
+  notification
+})
+
 function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[] | undefined> }) {
   const { data: login } = useLogin()
   const boat = useBoatNotifications()
   const hasBoat = useHasBoatNotifications()
   const opens = useConnectionOpens()
   const location = useLocation()
-  const onPage = useOnPage()
-  const isInView = location.pathname === '/notifications'
+  // The page to sign in again covers whatever was in view.
+  const isCovered = !!login?.hasEnded
+  const visible = useOnPage()
+  const isInView = location.pathname === '/notifications' && !isCovered
+  const now = useNow()
+  const [picking, setPicking] = useState<string>()
+  const alarming = useAlarming()
+  const onDevice = { onPage: isCovered ? [] : visible, alarming, snoozes: useSnoozes(), picking, now }
   const lists: ItemLists = {
-    boat: hasBoat ? inOrder(boat).map((n) => fromBoat(n, onPage)) : undefined,
+    boat: hasBoat ? inOrder(boat).map((n) => fromBoat(n, onDevice)) : undefined,
     ...Object.fromEntries(Object.entries(forAdmins).map(([list, all]) => [list, announced(all, location)]))
   }
 
-  const now = useNow()
   const [before, setArrivals] = useState(NONE)
   // Kept up while drawing, so nothing shows for a moment that shouldn't. The same lists change nothing the second time.
   const arrivals = track(before, lists as Lists, { now, opens, isInView })
@@ -112,18 +144,28 @@ function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[
         items.map(({ id }) => id)
       )
     )
-  const staying = showing.filter((item) => item.stays)
+  // It still sounds, so there has to be a way to stop it.
+  const hidden = canSee('boat') ? undefined : lists.boat?.find((n) => alarming.includes(n.key) && !n.isQuiet)
+  const isUnheard = useIsUnheard(hidden?.key)
+  const staying = hidden ? [unnamed(hidden, isUnheard)] : showing.filter((item) => item.stays)
   const leaving = showing.filter((item) => !item.stays)
+  const needsAnswer = staying.some((item) => item.notification)
   // An app that fills the screen covers the toast.
   useEffect(() => {
-    if (arrivals.alarms && document.fullscreenElement) document.exitFullscreen().catch(() => {})
-  }, [arrivals.alarms])
+    if ((arrivals.alarms || needsAnswer) && document.fullscreenElement) document.exitFullscreen().catch(() => {})
+  }, [arrivals.alarms, needsAnswer])
   return createPortal(
     <Stack>
       {/* Always there, since a dialog hides all but the live regions it finds when it opens. */}
       <div aria-live="assertive">
         {/* One at a time, so an alarm that hasn't been read isn't closed with the one that has. */}
-        {staying.length > 0 && <Toast items={staying} onClose={() => closeAll(staying.slice(0, 1))} />}
+        {staying.length > 0 && (
+          <Toast
+            items={staying}
+            onClose={() => closeAll(staying.slice(0, 1))}
+            onPicking={(isPicking) => setPicking(isPicking ? staying[0]!.notification?.key : undefined)}
+          />
+        )}
       </div>
       <div aria-live="polite">
         {leaving.length > 0 && (
@@ -159,13 +201,16 @@ function Stack({ children }: { children: ReactNode }) {
 interface ToastProps {
   items: Item[]
   onClose: () => void
+  /** Someone is picking how long to snooze the first of them. */
+  onPicking?: (isPicking: boolean) => void
   /** Something it leads to was opened. */
   onOpen?: () => void
 }
 
 /** The most urgent of them, and how many more there are. */
-function Toast({ items: [first, ...others], onClose, onOpen }: ToastProps) {
+function Toast({ items: [first, ...others], onClose, onPicking, onOpen }: ToastProps) {
   const { icon: Icon, notification, stays, title, line, to, state } = first!
+  const now = useNow()
   return (
     <div
       role="group"
@@ -180,16 +225,22 @@ function Toast({ items: [first, ...others], onClose, onOpen }: ToastProps) {
           Icon && <Icon className="size-6 flex-none text-primary" />
         )}
         <div className="min-w-0 flex-1">
-          <Link
-            to={to}
-            state={state}
-            onClick={onOpen}
-            className="outline-none after:absolute after:inset-0 focus-visible:after:rounded-card focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
-          >
-            <span className="line-clamp-2 leading-snug font-medium">{title}</span>
-          </Link>
+          {to ? (
+            <Link
+              to={to}
+              state={state}
+              onClick={onOpen}
+              className="outline-none after:absolute after:inset-0 focus-visible:after:rounded-card focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
+            >
+              <span className="line-clamp-2 leading-snug font-medium">{title}</span>
+            </Link>
+          ) : (
+            <p className="leading-snug font-medium">{title}</p>
+          )}
           <p className="flex gap-2 text-sm leading-snug text-muted-foreground">
-            <span className="truncate">{notification ? <Standing notification={notification} /> : line}</span>
+            <span className="truncate">
+              {notification && to ? <Standing notification={notification} now={now} /> : line}
+            </span>
             {others.length > 0 && (
               // Taller than its words, to be easy to touch.
               <Link
@@ -202,19 +253,21 @@ function Toast({ items: [first, ...others], onClose, onOpen }: ToastProps) {
             )}
           </p>
         </div>
-        <Button variant="ghost" size="icon" aria-label="Close" className="relative -m-2.5" onClick={onClose}>
-          <X className="size-5" />
-        </Button>
+        {stays && notification ? (
+          // One at a time, so what someone started on one doesn't carry over to the next.
+          <Answers
+            key={notification.key}
+            notification={notification}
+            onPicking={onPicking}
+            canAnswer={!!to}
+            className="relative self-center"
+          />
+        ) : (
+          <Button variant="ghost" size="icon" aria-label="Close" className="relative -m-2.5" onClick={onClose}>
+            <X className="size-5" />
+          </Button>
+        )}
       </div>
-      {stays && notification && (
-        <div className="mt-3 pl-9 empty:hidden">
-          <Answers notification={notification} className="relative" />
-        </div>
-      )}
     </div>
   )
-}
-
-function Standing({ notification }: { notification: BoatNotification }) {
-  return standing(notification, useNow())
 }
