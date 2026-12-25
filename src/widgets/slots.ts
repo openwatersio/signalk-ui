@@ -205,7 +205,9 @@ export function slotData(
     if (value !== undefined) return parts(value, places)
     // An angle with sides is in degrees when nothing else is asked for.
     const unit = unitOf(display, isSided ? DEGREES.symbol : stored)
-    return { text: '—', unit: SIGNS.has(unit ?? '') ? undefined : unit }
+    if (SIGNS.has(unit ?? '')) return { text: '—', unit: undefined }
+    // Where a number would have it: an angle with sides has its unit within its text.
+    return isSided ? { text: withUnit('—', unit), unit: undefined } : { text: '—', unit }
   }
   return {
     isSet: !!choice?.path,

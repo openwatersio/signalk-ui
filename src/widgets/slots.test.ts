@@ -219,10 +219,16 @@ describe('slotData', () => {
       undefined
     ],
     ['an angle with sides', { units: 'rad' }, true, undefined],
-    ['an angle with sides in radians', { units: 'rad', displayUnits: { formula: 'value', symbol: 'rad' } }, true, 'rad']
-  ])('keeps the unit when there is no number, for %s', (_, meta, sides, unit) => {
+    [
+      'an angle with sides in radians',
+      { units: 'rad', displayUnits: { formula: 'value', symbol: 'rad' } },
+      true,
+      undefined,
+      '— rad'
+    ]
+  ])('keeps the unit when there is no number, for %s', (_, meta, sides, unit, text = '—') => {
     const it = item('a.b', null, meta)
-    expect(slotData({ path: it.path, sides }, contextOf(it))).toMatchObject({ text: '—', unit })
+    expect(slotData({ path: it.path, sides }, contextOf(it))).toMatchObject({ text, unit })
   })
 
   it('says nothing is chosen', () => {

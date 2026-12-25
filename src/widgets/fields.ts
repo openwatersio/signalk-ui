@@ -124,8 +124,8 @@ const ROOM: Record<Size, number> = { '1x1': 1, '1x2': 2, '2x1': 2, '2x2': 4 }
 const ALIKE: Record<Size, number> = { '1x1': 2, '1x2': 3, '2x1': 2, '2x2': 4 }
 
 /**
- * Lays a widget's fields out for a size: the main one with the most room, or as much as the next in the smallest tile when that one has a word, then as many of the rest as stay readable,
- * in their order. A field the boat doesn't report leaves no gap, and the next takes its place, the main one's too.
+ * Lays a widget's fields out for a size: the main one with at least as much room as any other, then as many of the
+ * rest as stay readable, in their order. A field the boat doesn't report leaves no gap, and the next takes its place, the main one's too.
  * Where they don't all fit, the ones in the most serious state are kept. Numbers with no main one among them share the
  * room equally.
  */
