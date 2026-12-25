@@ -2,7 +2,7 @@
 
 ## What good looks like
 
-Home Assistant, [Homey](https://homey.app) and Apple Home are the references. What they share, and how they differ, is in [design systems and references](research/09-design-systems.md).
+Home Assistant, [Homey](https://homey.app) and Apple Home are the references. What they share, and how they differ, is in [design systems and references](../research/09-design-systems.md).
 
 - Mobile first
 - Simple, clean, well-organized interfaces
@@ -27,7 +27,7 @@ What comes with that choice:
 - It only works with React. Add-ons built with other tools need another way to match, such as shared colors and spacing.
 - The components are copied into the project, so we pull in fixes ourselves.
 
-What we judged them on, most important first, with the comparison in [the research](research/09-design-systems.md):
+What we judged them on, most important first, with the comparison in [the research](../research/09-design-systems.md):
 
 1. **Good on phones and tablets first.** Touch-sized controls, a bottom bar, panels that slide up.
 2. **Has the familiar pieces we need.** Lists, settings forms, context menus, search, a tree view.

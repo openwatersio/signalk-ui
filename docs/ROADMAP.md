@@ -1,15 +1,15 @@
 # Roadmap
 
-One place for everyone aboard to run the boat: captain and crew see how it is doing and open their apps, and admins set it up and look after it. It installs as a plugin on a released Signal K server and runs beside the stock admin UI, whose features and ideas it builds on. Add-ons can build on it in turn. Why it exists is in [philosophy.md](../philosophy.md), where things live is in [structure.md](../structure.md), and how it looks is in [look.md](../look.md). If this plan disagrees with them, they win.
+One place for everyone aboard to run the boat: captain and crew see how it is doing and open their apps, and admins set it up and look after it. It installs as a plugin on a released Signal K server and runs beside the stock admin UI, whose features and ideas it builds on. Add-ons can build on it in turn.
 
-## Two needs come first
-
-1. It's a pleasure to look at.
-2. I can find what I'm looking for.
+- [Philosophy](philosophy.md): Why it exists
+- [Design guidelines](design/README.md): How it looks
+- [Contributing](../CONTRIBUTING.md): How to build it
+- [Structure](structure.md): Where things live
 
 ## Stages
 
-Releases go to npm as the work lands, so people can use what is ready beside the stock admin UI. The first ones are alphas. Anything on `main` can be tried first as a [preview build](../../CONTRIBUTING.md#previews).
+Releases go to npm as the work lands, so people can use what is ready beside the stock admin UI. The first ones are alphas. Anything on `main` can be tried first as a [preview build](../CONTRIBUTING.md#previews).
 
 | Stage | Delivers | Done when |
 | --- | --- | --- |
@@ -26,8 +26,8 @@ Stages 2 and 3 are outlines. What testers say about each stage shapes the next.
 ## Where it stands
 
 - **Built:** Add-ons, most of Settings, Data for one vessel at a time, the Notifications page, and Home with its apps, widgets and pages. Every "must" in the [parity table](#parity) works, except custom units, one path across every vessel, and plugins' own settings screens made for React 16, which open in the stock UI.
-- **Prototype:** the [iOS](../../ios/parity.md) and [Android](../../android/parity.md) apps, which do much less than the web UI.
-- **Not there:** alarm sounds in the web UI, notifications while it's closed, widgets made by people or plugins, which wait for the [widget format](../specs/widgets.md), NMEA 2000 instances, Bluetooth, single sign-on settings and developer tools.
+- **Prototype:** the [iOS](../ios/parity.md) and [Android](../android/parity.md) apps, which do much less than the web UI.
+- **Not there:** alarm sounds in the web UI, notifications while it's closed, widgets made by people or plugins, which wait for the [widget format](specs/widgets.md), NMEA 2000 instances, Bluetooth, single sign-on settings and developer tools.
 
 ### By area
 
@@ -36,9 +36,9 @@ Stages 2 and 3 are outlines. What testers say about each stage shapes the next.
 | **Add-ons** | The installed list, each add-on's page with its settings, status, log and about, on and off, the catalog by category, install, update, uninstall, choosing a version, the install log, what an add-on needs, its release notes, the registry's checks and the author's test results, full-screen screenshots, and plugins' own settings screens in a frame | Plugins' settings screens that need React 16 link to the stock UI |
 | **Settings** | Boat, GPS antennas, users, devices, security and the first admin, connections with their health and the devices behind them, naming those devices, source priority, data timeouts, network settings, server features, server update, logs with debug switches, data logs, the history provider, backups and restore | NMEA 2000 instances and conflicts, Bluetooth, single sign-on settings, developer tools, and a list of every alert under Settings > Data |
 | **Data** | Browsing by path in columns, search and a source filter that narrow the tree, live values in the preferred units, sources for each value, timed-out values, a value's settings (names, units, gauge range, updates, timeout), alarm limits with how each one alerts, each person's choice of units with a default for the boat, and presets that admins change, import, export and delete under Settings, the data of other vessels and everything else on AIS, and pausing the values | Custom units, seeing one path across every vessel |
-| **Notifications** | Notifications in the main menu for everyone, with what the boat's data raises, most urgent first, and acknowledge and silence shared by every device. Admins also get add-on updates, a Signal K update, access requests to approve or deny, a failing add-on, and a history add-on that isn't running. Values with a notification are marked in Data, and a toast says what has just arrived | Sound, and getting louder when nobody answers. See [what is built](../features/notifications.md) and [the design](../specs/notifications.md) |
+| **Notifications** | Notifications in the main menu for everyone, with what the boat's data raises, most urgent first, and acknowledge and silence shared by every device. Admins also get add-on updates, a Signal K update, access requests to approve or deny, a failing add-on, and a history add-on that isn't running. Values with a notification are marked in Data, and a toast says what has just arrived | Sound, and getting louder when nobody answers. See [what is built](features/notifications.md) and [the design](specs/notifications.md) |
 | **Home** | The installed apps and widgets for the boat's data, which people can arrange on several pages, and a launcher that finds any of them. Widgets for one value are a number, a level and a gauge, and those for a device are a battery, a tank, an engine, a solar charger, a charger and an alternator. Ready-made pages for Electrical, Tanks, Engines and Sailing fill themselves from what the boat reports. A background, plain or a photo | Pages arranged freely on a grid, apps shown beside widgets, pages that come pre-installed, a layout for each screen, switches and graphs, a wind instrument, and widgets made by people and add-ons |
-| **Search** | Search within Data, within Settings down to single settings, and within Add-ons | Search across the whole app. See [structure.md](../structure.md#search) |
+| **Search** | Search within Data, within Settings down to single settings, and within Add-ons | Search across the whole app. See [structure.md](structure.md#search) |
 | **Restart** | A bar over every page with a Restart button for admins, shared by every change that needs one and kept through a reload | Settings that wait are kept in each browser, so another device doesn't see them |
 
 ### Data, in order
@@ -50,7 +50,7 @@ The stock UI's other Data pages land elsewhere: NMEA Discovery and the BLE Manag
 
 ### Parity
 
-The [parity table](../research/01-admin-ui.md#parity), row by row, with every "must" first. It covers what the stock admin UI does, so it leaves out new work such as Notifications.
+The [parity table](research/01-admin-ui.md#parity), row by row, with every "must" first. It covers what the stock admin UI does, so it leaves out new work such as Notifications.
 
 | Feature | Level | State |
 | --- | --- | --- |
@@ -63,7 +63,7 @@ The [parity table](../research/01-admin-ui.md#parity), row by row, with every "m
 | Plugin configuration from JSON Schema | must | Done |
 | Plugin-supplied configuration panels | must | Done for React 19. Older ones link to the stock UI |
 | Opening all existing webapps | must | Done. Apps open inside this UI |
-| Data Browser | must | Done by path, with search and a source filter, for the boat and for other vessels, and [pause](../features/data.md#pausing). One path across every vessel is still to do |
+| Data Browser | must | Done by path, with search and a source filter, for the boat and for other vessels, and [pause](features/data.md#pausing). One path across every vessel is still to do |
 | Restart and restart-required state | must | Done, with the limits under Restart above |
 | Vessel identity and dimensions | must | Done |
 | Units | must | Each value's unit, each person's preset and the boat's, and custom presets with import, export and delete. Custom units are still to do |
@@ -92,9 +92,9 @@ The [parity table](../research/01-admin-ui.md#parity), row by row, with every "m
 - **The server shows up as an add-on** in the installed list.
 - **A user or connection named "new"** can't be opened, because `new` is the address for adding one.
 - **The account menu's Restart** doesn't first check that the server can restart itself, or wait for add-ons that are still installing.
-- **Units stick for other apps on older servers.** This UI's request for the boat's data sets off a server bug that pins display units in REST responses. Data takes units from the live connection, so it isn't affected. See [server-issues.md](../server-issues.md#display-units-stick-in-the-rest-tree).
-- **The boat's unit preset is saved as a whole file**, so two admins saving at the same moment can lose one change. Saving or deleting a preset saves that file again, so open pages get the new units. See [server-issues.md](../server-issues.md#the-boats-unit-preset-can-only-be-saved-as-a-whole-file).
-- **Only admins can change one kind of value**, in a preset everyone shares. See [server-issues.md](../server-issues.md#only-admins-can-change-one-kind-of-value).
+- **Units stick for other apps on older servers.** This UI's request for the boat's data sets off a server bug that pins display units in REST responses. Data takes units from the live connection, so it isn't affected. See [server-issues.md](server-issues.md#display-units-stick-in-the-rest-tree).
+- **The boat's unit preset is saved as a whole file**, so two admins saving at the same moment can lose one change. Saving or deleting a preset saves that file again, so open pages get the new units. See [server-issues.md](server-issues.md#the-boats-unit-preset-can-only-be-saved-as-a-whole-file).
+- **Only admins can change one kind of value**, in a preset everyone shares. See [server-issues.md](server-issues.md#only-admins-can-change-one-kind-of-value).
 
 ## Stage 1: Add-ons
 
@@ -119,7 +119,7 @@ Open and save the settings of the 100 most relevant add-ons unchanged, and compa
 
 ## Stage 2: Full admin
 
-Everything else in [structure.md](../structure.md). The "must" rows of the [parity table](../research/01-admin-ui.md#parity) come first, so everyday jobs can be done in one place.
+Everything else in [structure.md](structure.md). The "must" rows of the [parity table](research/01-admin-ui.md#parity) come first, so everyday jobs can be done in one place.
 
 ## Stage 3: The boat
 
@@ -127,20 +127,20 @@ This is new work, beyond what the stock admin UI does.
 
 ### Notifications
 
-The goal is **one place for everything on the boat that needs the crew's attention**. The page is built: it lists what the boat's data, add-ons and Signal K raise, and an answer on one device reaches them all. A toast says what needs an answer or has just arrived. See [how it works](../features/notifications.md).
+The goal is **one place for everything on the boat that needs the crew's attention**. The page is built: it lists what the boat's data, add-ons and Signal K raise, and an answer on one device reaches them all. A toast says what needs an answer or has just arrived. See [how it works](features/notifications.md).
 
-Next are sound that starts gently and getting louder when nobody answers. After that comes reaching people who aren't at a screen. The [design](../specs/notifications.md#stages) has the stages.
+Next are sound that starts gently and getting louder when nobody answers. After that comes reaching people who aren't at a screen. The [design](specs/notifications.md#stages) has the stages.
 
 ### Home
 
-People arrange apps and widgets on Home's pages, or add a ready-made page that finds the boat's devices. Next are widgets described as a list of fields, and pages arranged freely with apps shown beside widgets. The milestones are in [home.md](../specs/home.md), and the order for widgets is in [widgets.md](../specs/widgets.md#build-order). KIP and Skip are a good guide to what people want: gauges, wind, batteries, tanks, switches, trends and night mode.
+People arrange apps and widgets on Home's pages, or add a ready-made page that finds the boat's devices. Next are widgets described as a list of fields, and pages arranged freely with apps shown beside widgets. The milestones are in [home.md](specs/home.md), and the order for widgets is in [widgets.md](specs/widgets.md#build-order). KIP and Skip are a good guide to what people want: gauges, wind, batteries, tanks, switches, trends and night mode.
 
 Add-ons can add widgets to it, in the same format as ours. Skip ([skip#744](https://github.com/halos-org/skip/issues/744)) and Plotter Extensions ([#2773](https://github.com/SignalK/signalk-server/pull/2773)) are working on related formats worth sharing.
 
 ## How it's built
 
 - **An ordinary Signal K plugin.** It needs no server changes.
-- **[shadcn](https://ui.shadcn.com)**, which brings React and Tailwind. See [why](../look.md#choosing-a-design-system).
+- **[shadcn](https://ui.shadcn.com)**, which brings React and Tailwind. See [why](design/look.md#choosing-a-design-system).
 - **Colors, corners, spacing and type are set in one place**, so light, dark and night work from the start and themes can come later.
 - **Custom settings screens run in their own frame**, with React 19 and the Bootstrap styles they expect. Their styles then can't affect the rest of the UI. The frame separates styles and scripts, and is not a security boundary.
 - **One module talks to the server.** The admin endpoints are undocumented and can change.
@@ -167,7 +167,7 @@ Current browsers only: Safari 16.4, Chrome 111 or Firefox 128 and later, which i
 
 ## Server changes to propose
 
-None of these is needed to run this UI. What looks like a bug or a gap in what the server does today is in [server-issues.md](../server-issues.md).
+None of these is needed to run this UI. What looks like a bug or a gap in what the server does today is in [server-issues.md](server-issues.md).
 
 1. Load new add-ons without a restart
 2. A setting for which UI opens first
@@ -175,7 +175,7 @@ None of these is needed to run this UI. What looks like a bug or a gap in what t
 4. Connection types described as data, so a second UI doesn't have to copy the forms
 5. Labels on every log line, so logs can be filtered by add-on or connection
 6. Whether a restart is needed, kept by the server, so every browser and device sees the same notice. The UI keeps it in the browser until then
-7. What notifications need: a created time, silence that ends, answers kept across a restart, history and more, listed in [notifications.md](../specs/notifications.md#what-needs-the-server)
+7. What notifications need: a created time, silence that ends, answers kept across a restart, history and more, listed in [notifications.md](specs/notifications.md#what-needs-the-server)
 
 ## Open decisions
 
@@ -185,4 +185,4 @@ None of these is needed to run this UI. What looks like a bug or a gap in what t
 
 ## Research
 
-The research behind this is listed in the [docs index](../README.md#research).
+The research behind this is listed in the [docs index](README.md#research).

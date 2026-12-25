@@ -8,7 +8,7 @@ It works like the home screen on a phone or tablet, with apps and widgets on pag
 
 The grid of apps is where Home starts. Widgets are where it's going, so that what plugins know shows on Home itself. The reasons are in the [philosophy](../philosophy.md).
 
-Where Home sits among the other sections is in [structure.md](../structure.md), and how it looks is in [look.md](../look.md).
+Where Home sits among the other sections is in [structure.md](../structure.md), and how it looks is in [look.md](../design/look.md).
 
 ## Milestones
 

@@ -1,6 +1,6 @@
 # The design on web, iOS and Android
 
-How each part of the web UI's design becomes native. [look.md](../look.md) says what good looks like, and [tokens.json](../../design/tokens.json) holds the values all three share. What a screen has to get right is in the [design guidelines](../design/README.md), with a page each for [iOS](../design/ios.md) and [Android](../design/android.md). The [plan](PLAN.md) covers building the apps, and [web-patterns.md](web-patterns.md) lists what the web could change to suit them better.
+How each part of the web UI's design becomes native. [look.md](../design/look.md) says what good looks like, and [tokens.json](../../design/tokens.json) holds the values all three share. What a screen has to get right is in the [design guidelines](../design/README.md), with a page each for [iOS](../design/ios.md) and [Android](../design/android.md). The [plan](PLAN.md) covers building the apps, and [web-patterns.md](web-patterns.md) lists what the web could change to suit them better.
 
 ## The rule
 

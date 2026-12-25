@@ -1,26 +1,11 @@
 # Docs
 
-The core docs, which guide everything in the UI, are in this folder:
-
 - [Philosophy](philosophy.md): what this UI is for, and what plugins and interfaces each do
-- [What a plugin shouldn't have to build](plugins.md): the jobs every plugin shares, which belong to the interface
-- [Where things live](structure.md): the sections, their names and where each thing goes
-- [How it looks](look.md): the look, the design system and why
-- [Design guidelines](design/README.md): the rules a screen is checked against, with a page each for the [web](design/web.md), [iOS](design/ios.md) and [Android](design/android.md)
+- [Structure](structure.md): the sections, their names and where each thing goes
+- [Design guidelines](design/README.md): the rules a screen is checked against
+- [Contributing](../CONTRIBUTING.md): the process for building and contributing to this project
+- [Roadmap](ROADMAP.md): the stages, what is done and what comes next
 - [Server issues](server-issues.md): what this UI runs into in Signal K server, with the evidence for each
-
-The rest have a folder for each kind, so it's clear what is built, what is proposed and what is background.
-
-| Folder | What's in it | How to read it |
-| --- | --- | --- |
-| [design](design) | What a screen has to get right, shared and on each platform | The rules to check a screen against |
-| [features](features) | How something built works, and why | True of the UI today |
-| [specs](specs) | What something should do | The design to build to. Each says at the top how much is built |
-| [plans](plans) | What gets built, and in what order | Where things stand and what's next |
-| [native](native) | The iOS and Android apps | The plan, and how the design becomes native |
-| [research](research) | What we found out before deciding | A snapshot from its date. It isn't a decision, and isn't kept up to date |
-
-What the UI is for is in the [README](../README.md). What each part of it does, with pictures, is under [Features](#features).
 
 ## Features
 
@@ -36,10 +21,6 @@ What the UI is for is in the [README](../README.md). What each part of it does, 
 - [Home](specs/home.md): apps, the header, the background, pages and nine kinds of widget are built. Placing things freely, app frames and pages that come pre-installed are not
 - [Widgets](specs/widgets.md): the format for widgets, for us, add-ons and people. A draft
 - [Notifications](specs/notifications.md): the page is [built](features/notifications.md). This is the design for what comes next, such as sound and escalation
-
-## Plans
-
-- [Roadmap](plans/roadmap.md): the stages, what is done and what comes next
 
 ## Native apps
 

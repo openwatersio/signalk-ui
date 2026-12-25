@@ -2,7 +2,7 @@
 
 **Status: the page and the first version of the banner are built, and the rest is a proposal.** What works today is in [features/notifications.md](../features/notifications.md).
 
-The goal is **one place for everything on the boat that needs the crew's attention**, from a low tank to a dragging anchor. This is the design for reaching it: how something gets noticed, how loud it is, and how it's answered. The evidence is in [research/07-notifications.md](../research/07-notifications.md), where the Notifications list sits is in [structure.md](../structure.md), and how it looks is in [look.md](../look.md).
+The goal is **one place for everything on the boat that needs the crew's attention**, from a low tank to a dragging anchor. This is the design for reaching it: how something gets noticed, how loud it is, and how it's answered. The evidence is in [research/07-notifications.md](../research/07-notifications.md), where the Notifications list sits is in [structure.md](../structure.md), and how it looks is in [look.md](../design/look.md).
 
 ## Why
 

@@ -1,6 +1,6 @@
 # Design systems and references
 
-A comparison of five design systems for this UI, and what Home Assistant, Homey and Apple Home have in common. The choices that came from it are in [how it looks](../look.md).
+A comparison of five design systems for this UI, and what Home Assistant, Homey and Apple Home have in common. The choices that came from it are in [how it looks](../design/look.md).
 
 ## Design systems on paper
 

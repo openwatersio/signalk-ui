@@ -42,4 +42,4 @@ Restart is also in the account menu for admins, for any other time. If Signal K 
 
 ## What still needs the stock admin UI
 
-Bluetooth, NMEA 2000 instance conflicts, setting up single sign-on, and the developer tools. The [roadmap](../plans/roadmap.md#parity) keeps the full list.
+Bluetooth, NMEA 2000 instance conflicts, setting up single sign-on, and the developer tools. The [roadmap](../ROADMAP.md#parity) keeps the full list.
