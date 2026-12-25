@@ -31,6 +31,7 @@ import io.openwaters.signalk.server.Servers
 import io.openwaters.signalk.server.Session
 import io.openwaters.signalk.single
 import kotlinx.coroutines.launch
+import java.util.UUID
 
 /** The open boat and who is signed in to it, and what is set for this device. */
 @Composable
@@ -58,14 +59,17 @@ fun AccountPage(
     val canSignIn = (signIn == null || isStrange) && (access?.canSignIn == true || state.connection == Connection.LOCKED)
     val hasSession = signIn != null && !isStrange
     ListPage("Account") {
-        val rows = 2 + if (canSignIn || hasSession) 1 else 0
+        val isWaiting = canSignIn && saved.request != null
+        val canAsk = canSignIn && !isWaiting && access?.canAsk == true
+        val rows = 2 + (if (canSignIn || hasSession) 1 else 0) + if (canAsk) 1 else 0
         single {
             Row(
                 saved.name, count = rows, onClick = { isSwitching = true }.takeIf { all.size > 1 }, icon = R.drawable.ic_design,
                 line = {
                     Text(
                         when {
-                            hasSession -> "Signed in as ${access?.name.takeIf { !signIn.user.startsWith("Signal K on") } ?: signIn.user}"
+                            hasSession -> signedInAs(access?.name ?: signIn.user)
+                            isWaiting -> "Waiting for approval"
                             canSignIn -> "Not signed in"
                             access != null -> "Security is off, so nobody signs in"
                             else -> "Not connected"
@@ -76,7 +80,11 @@ fun AccountPage(
             )
         }
         item { Row("Servers", 1, rows, { onOpen(Screen.Servers) }, R.drawable.ic_providers) }
-        if (canSignIn) item { Row("Sign in", 2, rows, { onOpen(Screen.SignIn) }, R.drawable.ic_account) }
+        if (isWaiting) item { Row("See the request", 2, rows, { onOpen(Screen.Join(Joining.CLOSED)) }, R.drawable.ic_account) }
+        else if (canSignIn) {
+            if (canAsk) item { Row("Request access", 2, rows, { onOpen(Screen.Join(Joining.ASKED)) }, R.drawable.ic_account) }
+            item { Row(WITH_PASSWORD, rows - 1, rows, { onOpen(Screen.SignIn) }, R.drawable.ic_key) }
+        }
         if (hasSession) item { Row("Sign out", 2, rows, { signingOut = session }, R.drawable.ic_account) }
         single(title = "This device") {
             Row(
@@ -112,3 +120,6 @@ fun AccountPage(
     }
     if (isSwitching) ServerSwitcher(servers, session, onServer, onServers = { onOpen(Screen.Servers) }) { isSwitching = false }
 }
+
+/** An approved device is known to the server by an ID, which says nothing to anyone. */
+internal fun signedInAs(name: String) = if (runCatching { UUID.fromString(name) }.isSuccess) "Approved by an admin" else "Signed in as $name"

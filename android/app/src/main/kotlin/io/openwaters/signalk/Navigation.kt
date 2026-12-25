@@ -9,6 +9,7 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import io.openwaters.signalk.pages.Joining
 
 /** A page. Its [address] is what is kept while the app is away. */
 sealed class Screen(val address: String) {
@@ -22,15 +23,18 @@ sealed class Screen(val address: String) {
     data object Servers : Screen("servers")
     data object AddServer : Screen("add")
     data object SignIn : Screen("sign-in")
+    /** The ways into a boat. */
+    data class Join(val how: Joining) : Screen("join ${how.name}")
     data object Alerts : Screen("alerts")
 
     /** Whether the main menu makes room for it. */
-    val isFullScreen get() = this is App || this == AddServer
+    val isFullScreen get() = this is App || this == AddServer || this == Join(Joining.ADDED)
 
     companion object {
         fun at(address: String): Screen = when (address.substringBefore(' ')) {
             "app" -> App(address.substringAfter(' '))
             "data" -> Data(address.substringAfter(' ', ""))
+            "join" -> Join(Joining.valueOf(address.substringAfter(' ')))
             else -> listOf(Home, Notifications, Account, Servers, AddServer, SignIn, Alerts).first { it.address == address }
         }
     }
@@ -61,7 +65,9 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
 
     /** Touching the place that is already open goes back to its start. */
     fun go(to: Place) {
-        if (to == place) startOver(to) else place = to
+        if (to == place) return startOver(to)
+        closeJoin()
+        place = to
     }
 
     fun open(screen: Screen) {
@@ -77,7 +83,11 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
     /** Leaves any web app, wherever someone is now. */
     fun closeApps() = stacks.values.forEach { stack -> stack.removeAll { it is Screen.App } }
 
+    /** Leaving the ways into a boat closes them, or coming back would send the request for access again. */
+    private fun closeJoin() = stacks.getValue(place).removeAll { it is Screen.Join }
+
     fun showNotifications() {
+        closeJoin()
         startOver(Place.NOTIFICATIONS)
         place = Place.NOTIFICATIONS
     }
@@ -86,6 +96,30 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
     fun show(boat: String) {
         if (this.boat != null && boat != this.boat) startOver()
         this.boat = boat
+    }
+
+    /** Goes on with a boat that was just added. */
+    fun arrive(boat: String, last: String?, asks: Boolean) {
+        this.last = last
+        show(boat)
+        startOver()
+        place = Place.HOME
+        if (asks) open(Screen.Join(Joining.ADDED))
+    }
+
+    /** The boat that was open before the one just added. */
+    var last: String? = null
+        private set
+
+    /** Goes back to choosing a boat, with this one open behind it when there is one. */
+    fun chooseAgain(boat: String?) {
+        boat?.let(::show)
+        startOver()
+        place = Place.HOME
+        if (boat == null) return
+        place = Place.ACCOUNT
+        open(Screen.Servers)
+        open(Screen.AddServer)
     }
 
     fun startOver() = Place.entries.forEach(::startOver)
@@ -98,11 +132,12 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
     companion object {
         val Saver = listSaver<Navigator, String>(
             save = { navigator ->
-                listOf(navigator.place.name, navigator.boat.orEmpty()) + navigator.stacks.flatMap { (place, screens) -> screens.map { "${place.name} ${it.address}" } }
+                listOf(navigator.place.name, "${navigator.boat.orEmpty()} ${navigator.last.orEmpty()}") + navigator.stacks.flatMap { (place, screens) -> screens.map { "${place.name} ${it.address}" } }
             },
             restore = { kept ->
                 val screens = kept.drop(2).groupBy({ Place.valueOf(it.substringBefore(' ')) }, { Screen.at(it.substringAfter(' ')) })
-                Navigator(Place.valueOf(kept.first()), screens, kept[1].ifEmpty { null })
+                Navigator(Place.valueOf(kept.first()), screens, kept[1].substringBefore(' ').ifEmpty { null })
+                    .apply { last = kept[1].substringAfter(' ', "").ifEmpty { null } }
             },
         )
     }

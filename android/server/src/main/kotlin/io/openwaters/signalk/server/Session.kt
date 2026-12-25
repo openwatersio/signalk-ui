@@ -79,6 +79,8 @@ data class SessionState(
     val singleSignOn: String? = null,
     /** The server no longer takes the sign-in it gave. */
     val wasSignedOut: Boolean = false,
+    /** A request for access is on its way to the server. */
+    val isAsking: Boolean = false,
     val refusal: Refusal? = null,
     /** What decides the colors when the boat chooses them. Missing until the boat has been asked. */
     val conditions: Conditions? = null,
@@ -559,7 +561,11 @@ class Session(
         signedIn(answer["token"].string ?: throw IOException("Signal K didn’t answer the sign-in."), user, http.url)
     }
 
+    /** Counts the times that who is let in here changed. An answer to a request made before the last one is too late. */
+    @Volatile private var era = 0
+
     private fun signedIn(token: String, user: String, url: String) {
+        era++
         save { it.copy(signIns = it.signIns + (url to SignIn(token, user)), request = null) }
         startOver()
     }
@@ -587,13 +593,28 @@ class Session(
     }
 
     suspend fun signOut() = withContext(line) {
+        era++
         save { it.copy(signIns = emptyMap(), request = null) }
         startOver()
         _signOuts.tryEmit(SignOut.CHOSEN)
     }
 
-    /** Asks an admin to let this device in. */
-    suspend fun askForAccess(description: String) = withContext(line) {
+    /**
+     * Asks an admin to let this device in, and does nothing while another request is waiting. It goes on when whoever asked has
+     * left the page, since the server may have the request by then.
+     */
+    suspend fun askForAccess(description: String) = scope.async(line) {
+        if (state.value.isAsking || saved.value.request != null) return@async
+        _state.update { it.copy(isAsking = true) }
+        try {
+            send(description)
+        } finally {
+            _state.update { it.copy(isAsking = false) }
+        }
+    }.await()
+
+    private suspend fun send(description: String) {
+        val before = era
         val clientId = UUID.randomUUID().toString()
         val http = verified(state.value.url ?: throw IOException(UNREACHABLE))
         val answer = http.ask(
@@ -601,9 +622,13 @@ class Session(
             JsonObject(mapOf("clientId" to clientId, "description" to description, "permissions" to "readwrite").mapValues { JsonPrimitive(it.value) }),
         )
         val href = answer["href"].string?.takeIf { it.startsWith("/") } ?: throw IOException("Signal K didn’t take the request.")
+        if (era != before) return
         _state.update { it.copy(refusal = null) }
         save { it.copy(request = PendingRequest(http.url, href, clientId, description)) }
     }
+
+    /** Someone has seen how the last request ended. */
+    fun forgetRefusal() = _state.update { it.copy(refusal = null) }
 
     fun stopWaiting() = save { it.copy(request = null) }
 
@@ -650,8 +675,10 @@ class Session(
         val before = _saved.value
         save(how)
         val after = _saved.value
-        if (before.addresses.any { it in after.addresses && before.certificates[it] != after.certificates[it] }) _signOuts.tryEmit(SignOut.REPLACED)
-        else if (!after.signIns.keys.containsAll(before.signIns.keys)) _signOuts.tryEmit(SignOut.REFUSED)
+        if (before.addresses.any { it in after.addresses && before.certificates[it] != after.certificates[it] }) {
+            era++
+            _signOuts.tryEmit(SignOut.REPLACED)
+        } else if (!after.signIns.keys.containsAll(before.signIns.keys)) _signOuts.tryEmit(SignOut.REFUSED)
         restartLater()
     }
 

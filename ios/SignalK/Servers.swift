@@ -89,6 +89,12 @@ final class Servers {
         connected.forEach { $0.restart() }
     }
 
+    /// The address, when another boat in the list goes by the same name.
+    func tellingAddress(of session: Session) -> String? {
+        let isShared = sessions.contains { $0 !== session && $0.server.name.localizedCaseInsensitiveCompare(session.server.name) == .orderedSame }
+        return isShared ? session.address.withoutScheme : nil
+    }
+
     func open(_ session: Session, at place: Place? = nil) {
         if let open, open !== session, open.server.isDemo { open.stop() }
         openID = session.id
@@ -97,7 +103,8 @@ final class Servers {
         save()
     }
 
-    /// Adds a server and opens it. One that is already here learns another address, unless that would undo its https.
+    /// Adds a boat, which stays closed until someone is through the ways into it. One that is already here opens, and learns another
+    /// address, unless that would undo its https.
     func add(_ arrival: Arrival, name: String, certificate: String?) throws(UsesHTTPS) -> Session {
         if let known = sessions.first(where: { $0.server.matches(arrival) }) {
             guard known.add(arrival, certificate: certificate) else { throw UsesHTTPS(name: known.server.name) }
@@ -106,14 +113,14 @@ final class Servers {
         }
         let added = session(SavedServer(name: name, arrival: arrival, certificate: certificate))
         sessions.append(added)
-        open(added, at: .home)
+        save()
         added.start()
         return added
     }
 
     /// Forgets a server, with its sign-in and whatever its web apps kept here.
     func remove(_ session: Session) {
-        session.stop()
+        session.discard()
         secrets.forget(session.id)
         sessions.removeAll { $0.id == session.id }
         if openID == session.id { openID = own.first?.id }
@@ -149,6 +156,11 @@ final class Servers {
     private func alarms(on session: Session) -> [Alarm] {
         session.notifications.filter { !$0.isAcknowledged && $0.level >= .alarm }.map { Alarm(session: session, notification: $0) }
     }
+}
+
+extension String {
+    /// An address as people write it.
+    var withoutScheme: String { replacing(/^https?:\/\//, with: "") }
 }
 
 struct UsesHTTPS: Error {
