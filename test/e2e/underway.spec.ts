@@ -286,6 +286,15 @@ test.describe('on a tablet', () => {
       await hasLoaded(page)
     })
 
+  test('shows a chart that is there, though asking the server about it got no answer', async ({ page }) => {
+    await seed(TWO)
+    await standIn(page)
+    await page.route(CHART, (route) => (route.request().method() === 'HEAD' ? route.abort() : route.fallback()))
+    await openPage(page)
+    await expect(widgets(page)).toHaveCount(4)
+    await expect(page.getByText('Freeboard-SK didn’t load')).toHaveCount(0)
+  })
+
   test('leaves the chart be when it leads to another site', async ({ page, baseURL }) => {
     await seed(TWO)
     await standIn(page)

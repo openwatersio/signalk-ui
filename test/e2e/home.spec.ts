@@ -32,6 +32,44 @@ test('opens an app beside the menu, and Home leads back', async ({ page }) => {
   await expect(app).toHaveCount(0)
 })
 
+test.describe('an app on its own', () => {
+  const KIP = '**/@mxtommy/kip/'
+  const PAGE = './#/apps/%40mxtommy%2Fkip'
+
+  test('says so when it doesn’t load, and tries again', async ({ page }) => {
+    await page.route(KIP, (route) => route.fulfill({ status: 500, body: 'Broken' }))
+    await page.goto(PAGE)
+    await expect(page.getByText('KIP didn’t load')).toBeVisible()
+    await page.unroute(KIP)
+    await page.route(KIP, (route) => route.fulfill({ contentType: 'text/html', body: 'Instruments' }))
+    await page.getByRole('button', { name: 'Try again' }).click()
+    await expect(page.frameLocator('iframe').getByText('Instruments')).toBeVisible()
+    await expect(page.getByText('KIP didn’t load')).toHaveCount(0)
+    await expect(page.getByRole('status', { name: 'Loading KIP' })).toHaveCount(0)
+  })
+
+  test('can be used while part of it never finishes loading, such as a camera’s picture', async ({ page }) => {
+    await page.route('**/camera.mjpeg', () => {})
+    await page.route(KIP, (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<button>Turn left</button><img src="/camera.mjpeg">' })
+    )
+    await page.goto(PAGE)
+    await page.frameLocator('iframe').getByRole('button', { name: 'Turn left' }).click()
+    await expect(page.getByRole('status', { name: 'Loading KIP' })).toHaveCount(0)
+  })
+
+  test('can be on another site', async ({ page, baseURL }) => {
+    // The same server by its other name, which a browser takes for another site.
+    const elsewhere = `${baseURL!.replace('localhost', '127.0.0.1')}/signalk`
+    expect(elsewhere).not.toContain('localhost')
+    await page.route(KIP, (route) => route.fulfill({ status: 302, headers: { location: elsewhere } }))
+    await page.goto(PAGE)
+    await expect(page.frameLocator('iframe').getByText('endpoints')).toBeVisible()
+    await expect(page.getByRole('status', { name: 'Loading KIP' })).toHaveCount(0)
+    await expect(page.getByText('KIP didn’t load')).toHaveCount(0)
+  })
+})
+
 test('keeps Settings, notifications and the account in the menu, at every size', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('./')

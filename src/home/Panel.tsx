@@ -18,7 +18,7 @@ import type { WidgetItem } from './model'
 
 // As many as fit across a phone, in numbers large enough to read at arm's length.
 const SHOWN = 4
-// How much of the chart an open panel can cover. Some of it always shows, and the handle is never pushed off the top.
+// How much of what it opens over an open panel can cover. Some of it always shows, and the handle is never pushed off the top.
 const COVERS = 0.75
 // In rem: the handle, and what shows under it while the panel is closed.
 const HANDLE = 1.5
@@ -32,7 +32,7 @@ export const settles = (open: number, speed: number) => (Math.abs(speed) > FLICK
 
 interface PanelProps {
   /** What it opens over. */
-  chart: RefObject<HTMLElement | null>
+  over: RefObject<HTMLElement | null>
   /** The widgets whose main values show while it is closed. */
   summary: WidgetItem[]
   context: Context
@@ -44,10 +44,10 @@ interface PanelProps {
 }
 
 /**
- * The widgets of a page whose chart fills a phone. Closed, it shows the main value of the first few. It is pulled up,
- * touched or opened with its handle to show them all. It opens over the chart, which keeps its size.
+ * The widgets of a page whose app frame fills a phone. Closed, it shows the main value of the first few. It is pulled up,
+ * touched or opened with its handle to show them all. It opens over the frame, which keeps its size.
  */
-export function Panel({ chart, summary, context, isEditing, foot, children }: PanelProps) {
+export function Panel({ over, summary, context, isEditing, foot, children }: PanelProps) {
   const [isOpen, setIsOpen] = useState(false)
   // How far open it is while a finger has it, from 0 to 1.
   const [held, setHeld] = useState<number>()
@@ -55,7 +55,7 @@ export function Panel({ chart, summary, context, isEditing, foot, children }: Pa
   const id = useId()
   const box = useRef<HTMLElement>(null)
   const body = useRef<HTMLDivElement>(null)
-  const { height, scrolls } = useOpenHeight(chart, body)
+  const { height, scrolls } = useOpenHeight(over, body)
 
   const drag = useRef<{ id: number; x: number; y: number; from: number; at: number; time: number; speed: number }>(
     undefined
@@ -69,7 +69,7 @@ export function Panel({ chart, summary, context, isEditing, foot, children }: Pa
     drag.current = undefined
     const isInside = isOpen && !!body.current?.contains(event.target as Node)
     if (isInside && (isEditing || scrolls)) return
-    // Holds on to a mouse that goes over the chart, whose frame would otherwise take the rest of the drag. What was
+    // Holds on to a mouse that goes over the app, whose frame would otherwise take the rest of the drag. What was
     // pressed is what holds it, so letting go is still a click there.
     ;(event.target as Element).setPointerCapture(event.pointerId)
     drag.current = {
@@ -156,7 +156,7 @@ export function Panel({ chart, summary, context, isEditing, foot, children }: Pa
           event.stopPropagation()
         }}
       >
-        {/* As tall as the panel is closed, so opening it changes nothing about the chart. */}
+        {/* As tall as the panel is closed, so opening it changes nothing about the app. */}
         <div className="relative" style={{ height: `${HANDLE + CLOSED}rem` }}>
           <div className="absolute inset-x-0 bottom-0 rounded-t-2xl bg-(--solid) shadow-[0_-2px_12px_rgb(0_0_0/0.18)]">
             <button
@@ -214,11 +214,11 @@ export function Panel({ chart, summary, context, isEditing, foot, children }: Pa
   )
 }
 
-/** How tall what is inside is when open, held to a share of the chart, and whether it then scrolls. */
-function useOpenHeight(chart: RefObject<HTMLElement | null>, body: RefObject<HTMLElement | null>) {
+/** How tall what is inside is when open, held to a share of what it opens over, and whether it then scrolls. */
+function useOpenHeight(under: RefObject<HTMLElement | null>, body: RefObject<HTMLElement | null>) {
   const [size, setSize] = useState({ content: 0, room: 0, closed: 0 })
   useLayoutEffect(() => {
-    const over = chart.current!
+    const over = under.current!
     const measure = () => {
       const closed = CLOSED * parseFloat(getComputedStyle(document.documentElement).fontSize)
       setSize({ content: body.current!.offsetHeight, room: closed + over.clientHeight * COVERS, closed })
@@ -228,7 +228,7 @@ function useOpenHeight(chart: RefObject<HTMLElement | null>, body: RefObject<HTM
     observer.observe(over)
     observer.observe(body.current!)
     return () => observer.disconnect()
-  }, [chart, body])
+  }, [under, body])
   const { content, room, closed } = size
   return { height: { open: Math.max(closed, Math.min(content, room)), closed }, scrolls: content > room }
 }

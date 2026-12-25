@@ -1,12 +1,11 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { cn } from 'cn'
 import type { Context } from '@/widgets/slots'
-import { ChartFrame } from './ChartFrame'
-import type { App, WidgetItem } from './model'
+import type { WidgetItem } from './model'
 import { Panel } from './Panel'
 
 /**
- * How a page led by a chart is fitted to the screen: `side` has the widgets beside the chart, `stacked` has them under
+ * How a page led by an app frame is fitted to the screen: `side` has the widgets beside the frame, `stacked` has them under
  * it, and `panel` has them in a panel that is pulled up over it.
  */
 export type Arrangement = 'side' | 'stacked' | 'panel'
@@ -42,14 +41,15 @@ export const READINGS_GRID: Record<Arrangement, string> = {
   panel: 'grid auto-rows-[7.75rem] grid-cols-2 gap-1'
 }
 
-interface ChartPageProps {
-  /** Hidden, the chart keeps running, so coming back to it is instant. */
+interface FramePageProps {
+  /** Hidden, the app keeps running, so coming back to it is instant. */
   isShown: boolean
-  app?: App
+  /** The frame that leads the page, or what stands in its place. */
+  frame: ReactNode
   arrangement: Arrangement
   /** Which side the page comes in from. */
   enter?: string
-  /** Shown over the chart, such as the field that names the page. */
+  /** Shown over the frame, such as the field that names the page. */
   above?: ReactNode
   /** The widgets whose main values show while the panel is closed. */
   summary: WidgetItem[]
@@ -57,17 +57,17 @@ interface ChartPageProps {
   isEditing: boolean
   /** What stays under the panel, open or closed. */
   foot?: ReactNode
-  /** Everything beside the chart. */
+  /** Everything beside the frame. */
   children: ReactNode
 }
 
 /**
- * A page led by a chart, in an arrangement that suits the screen. The chart is an app running in a frame, and a frame
- * that is moved in the document starts over, so it is the same element in every arrangement and while hidden.
+ * A page led by an app frame, in an arrangement that suits the screen. A frame that is moved in the document starts over,
+ * so it is the same element in every arrangement and while hidden.
  */
-export function ChartPage({
+export function FramePage({
   isShown,
-  app,
+  frame,
   arrangement,
   enter,
   above,
@@ -76,9 +76,9 @@ export function ChartPage({
   isEditing,
   foot,
   children
-}: ChartPageProps) {
+}: FramePageProps) {
   const isPanel = arrangement === 'panel'
-  // Hidden, it keeps the size it had. A chart that was given no room at all would come back somewhere else.
+  // Hidden, it keeps the size it had. An app that was given no room at all could come back changed, as a chart does in another place.
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState<{ width: number; height: number }>()
   useLayoutEffect(() => {
@@ -109,18 +109,18 @@ export function ChartPage({
           ref={box}
           style={isShown ? undefined : { ...size, flex: 'none' }}
           className={cn(
-            'min-h-0 min-w-0',
-            // Twelve columns, of which the chart has eight.
+            'relative min-h-0 min-w-0',
+            // Twelve columns, of which the frame has eight.
             arrangement === 'side' ? 'flex-[2]' : 'flex-1',
             // Set in as far as the widgets are in their places, so their edges line up.
             !isPanel && 'm-1 overflow-hidden rounded-xl shadow-card'
           )}
         >
-          <ChartFrame app={app} />
+          {frame}
         </div>
         {isShown &&
           (isPanel ? (
-            <Panel chart={box} summary={summary} context={context} isEditing={isEditing} foot={foot}>
+            <Panel over={box} summary={summary} context={context} isEditing={isEditing} foot={foot}>
               {children}
             </Panel>
           ) : (

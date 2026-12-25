@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { chartFor } from './chart'
-import { arrangementFor } from './ChartPage'
+import { arrangementFor } from './FramePage'
 import { buildApps } from './model'
 import { settles } from './Panel'
 

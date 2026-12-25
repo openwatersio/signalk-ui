@@ -56,7 +56,8 @@ import { isFocusTaken } from '@/home/menuFocus'
 import { AddPage, PageDots, PageField, PageIcon, PageTabs, useIsWide, useSwipe } from '@/home/Pages'
 import { Found } from '@/home/Found'
 import { useChart } from '@/home/chart'
-import { ChartPage, READINGS_GRID, useArrangement } from '@/home/ChartPage'
+import { AppFrame, InPlace } from '@/home/AppFrame'
+import { FramePage, READINGS_GRID, useArrangement } from '@/home/FramePage'
 import { GRID, SPANS } from '@/home/grid'
 import { ownPage, presetOf, sectionsOf, type Preset } from '@/home/presets'
 import { useApps } from '@/home/useApps'
@@ -219,12 +220,12 @@ export function HomePage() {
   const name = pageName(page, current)
   // A ready-made page, which shows what it finds on the boat in place of what someone put there.
   const preset = presetOf(page?.preset)
-  const isChart = !!preset?.hasChart
+  const isFramed = !!preset?.hasChart
   const chart = useChart(apps.data, layout.lastUsed, !layout.isPending && !layout.error)
-  // Pages with a chart that have been shown, in that order. Each keeps its chart running while Home is open.
-  const [charts, setCharts] = useState<string[]>([])
+  // Pages led by an app frame that have been shown, in that order. Each keeps its app running while Home is open.
+  const [framed, setFramed] = useState<string[]>([])
   const pageId = pageIds(pages)[current]
-  if (isChart && pageId && !charts.includes(pageId)) setCharts([...charts, pageId])
+  if (isFramed && pageId && !framed.includes(pageId)) setFramed([...framed, pageId])
   const enter = cn(turned === 1 && 'animate-page-next', turned === -1 && 'animate-page-previous')
   const heading = (
     <PageHeading
@@ -247,10 +248,10 @@ export function HomePage() {
   )
   const changePreset = (next: Pages) => draft && setDraft(setPage(draft, current, next))
   return (
-    <div ref={box} className={cn('relative flex flex-col', isChart ? 'h-full' : 'min-h-full')}>
+    <div ref={box} className={cn('relative flex flex-col', isFramed ? 'h-full' : 'min-h-full')}>
       <Page
         wide
-        compact={isChart}
+        compact={isFramed}
         // The first page is the boat's own. The others are known by their names, which their tabs already show.
         title={current === 0 ? (boat ?? 'Home') : isWide ? undefined : name}
         center={
@@ -264,16 +265,16 @@ export function HomePage() {
               onChange={draft ? (change) => setDraft(changePage(draft, current, change)) : undefined}
             />
           ) : (
-            // Without a panel to stand on, the bar is the one place on a page with a chart that has room for them.
-            isChart && arrangement !== 'panel' && dots
+            // Without a panel to stand on, the bar is the one place on a page led by an app that has room for them.
+            isFramed && arrangement !== 'panel' && dots
           )
         }
         heading={
-          current === 0 && !isChart ? (
+          current === 0 && !isFramed ? (
             <Header />
           ) : isWide ? (
             <h1 className="sr-only">{name}</h1>
-          ) : isChart ? (
+          ) : isFramed ? (
             // While editing the bar is full of buttons, and the field that names the page is under it.
             !draft && (
               <h1 className="flex min-w-0 items-center gap-2 px-1 text-lg font-semibold">
@@ -333,8 +334,8 @@ export function HomePage() {
             </>
           ) : (
             <>
-              {/* Here and not on the chart, whose own buttons reach every corner of it on a small screen. */}
-              {isChart && chart && (
+              {/* Here and not on the app, whose own buttons reach every corner of it on a small screen. */}
+              {isFramed && chart && (
                 <ButtonLink
                   to={appPath(chart.id)}
                   variant="raised"
@@ -389,7 +390,7 @@ export function HomePage() {
                     isEditing={!!draft}
                     // What was added by hand follows, so the page is never called empty for want of what it finds.
                     isAlone={!shown.length}
-                    grid={isChart ? READINGS_GRID[arrangement] : undefined}
+                    grid={isFramed ? READINGS_GRID[arrangement] : undefined}
                     onChange={changePreset}
                     onOwn={() => changePreset(ownPage(preset, items, page))}
                   />
@@ -428,15 +429,15 @@ export function HomePage() {
             )
             return (
               <>
-                {charts.map((id) => {
-                  const isShown = isChart && id === pageId
+                {framed.map((id) => {
+                  const isShown = isFramed && id === pageId
                   // One whose page was removed, or is an ordinary page now, stops.
                   if (!presetOf(pages[ids.indexOf(id)]?.preset)?.hasChart) return null
                   return (
-                    <ChartPage
+                    <FramePage
                       key={id}
                       isShown={isShown}
-                      app={chart}
+                      frame={chart ? <AppFrame app={chart} /> : <NoChart />}
                       arrangement={arrangement}
                       enter={enter}
                       above={isShown && draft && !isWide && <div className="flex-none pb-3">{heading}</div>}
@@ -452,10 +453,10 @@ export function HomePage() {
                     >
                       {isShown && content}
                       {isShown && arrangement !== 'panel' && credit}
-                    </ChartPage>
+                    </FramePage>
                   )
                 })}
-                {!isChart && (
+                {!isFramed && (
                   <div
                     // Made anew for each page, so each comes in from the side it was turned to from.
                     key={pageId}
@@ -530,8 +531,8 @@ export function HomePage() {
           }}
         </Loaded>
       </Page>
-      {/* A page with a chart has the dots and the photo's credit among its widgets, so the chart gets the height. */}
-      {!isChart && (
+      {/* A page led by an app has the dots and the photo's credit among its widgets, so the app gets the height. */}
+      {!isFramed && (
         <>
           {/* Above whatever the page scrolls under them, and at the bottom of a page too short to scroll. */}
           {/* Keeps the photo's credit at the bottom of a page too short to scroll, as the dots do. */}
@@ -909,6 +910,17 @@ function GridTile({
         </DropdownMenuContent>
       </DropdownMenu>
     </li>
+  )
+}
+
+function NoChart() {
+  const isAdmin = useIsAdmin()
+  return (
+    <InPlace>
+      <Message title="No chart app" action={isAdmin && <ButtonLink to="/plugins">See plugins</ButtonLink>}>
+        Freeboard-SK may have been turned off or uninstalled.
+      </Message>
+    </InPlace>
   )
 }
 

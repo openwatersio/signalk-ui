@@ -25,7 +25,7 @@ export function AppPage() {
               It may have been turned off or uninstalled.
             </Message>
           )
-        return <AppFrame key={app.id} app={app} />
+        return <AppFrame app={app} />
       }}
     </Loaded>
   )
