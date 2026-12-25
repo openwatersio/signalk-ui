@@ -59,7 +59,7 @@ fun DataPage(session: Session, path: String, onBack: (() -> Unit)?, onOpen: (Str
                     Button(session::reloadData) { Text("Try again") }
                 }
                 state.isLoading -> Loading(Modifier.padding(inside))
-                else -> Message("No data yet", "Data shows up here as connections and add-ons send it.", Modifier.padding(inside))
+                else -> Message("No data yet", "Data shows up here as connections and plugins send it.", Modifier.padding(inside))
             }
         }
     }

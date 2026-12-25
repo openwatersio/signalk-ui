@@ -1,12 +1,12 @@
 # Starter set
 
-Our own names, short lines and categories for the add-ons people are most likely to want: 100 add-ons in 10 categories. A draft to check. See [add-ons](../../docs/features/add-ons.md) for why.
+Our own names, short lines and categories for the plugins people are most likely to want: 100 plugins in 10 categories. A draft to check. See [plugins](../../docs/features/plugins.md) for why.
 
-Chosen from the catalog on 2026-12-20, mostly by downloads, GitHub stars and how many other add-ons recommend them, plus some for jobs that would otherwise be missing. The short lines come from each project's own description. The add-ons haven't been installed or tried.
+Chosen from the catalog on 2026-12-20, mostly by downloads, GitHub stars and how many other plugins recommend them, plus some for jobs that would otherwise be missing. The short lines come from each project's own description. The plugins haven't been installed or tried.
 
 ## Charts and places
 
-| Add-on | Name | Short line |
+| Plugin | Name | Short line |
 | --- | --- | --- |
 | [@signalk/freeboard-sk](https://github.com/SignalK/freeboard-sk) | Freeboard-SK | Chart plotter for any screen |
 | [signalk-binnacle](https://github.com/NearlCrews/signalk-binnacle) | Binnacle | Chart plotter with night themes |
@@ -25,7 +25,7 @@ Chosen from the catalog on 2026-12-20, mostly by downloads, GitHub stars and how
 
 ## Anchoring and safety
 
-| Add-on | Name | Short line |
+| Plugin | Name | Short line |
 | --- | --- | --- |
 | [signalk-anchoralarm-plugin](https://github.com/sbender9/signalk-anchoralarm-plugin) | Anchor Alarm | Watches for a dragging anchor |
 | [hoekens-anchor-alarm](https://github.com/hoeken/hoekens-anchor-alarm) | Hoeken's Anchor Alarm | Anchor alarm with a scope calculator |
@@ -40,7 +40,7 @@ Chosen from the catalog on 2026-12-20, mostly by downloads, GitHub stars and how
 
 ## AIS and radar
 
-| Add-on | Name | Short line |
+| Plugin | Name | Short line |
 | --- | --- | --- |
 | [signalk-aiscast](https://github.com/openwatersio/aiscast) | aiscast | Nearby traffic without an AIS receiver |
 | [signalk-aisstream](https://github.com/KEGustafsson/signalk-aisstream) | Aisstream | AIS traffic over the internet |
@@ -51,7 +51,7 @@ Chosen from the catalog on 2026-12-20, mostly by downloads, GitHub stars and how
 
 ## Weather and tides
 
-| Add-on | Name | Short line |
+| Plugin | Name | Short line |
 | --- | --- | --- |
 | [@signalk/open-meteo-provider](https://github.com/SignalK/openmeteo-provider-plugin) | Open-Meteo | Weather forecasts from Open-Meteo |
 | [signalk-virtual-weather-sensors](https://github.com/NearlCrews/signalk-virtual-weather-sensors) | Virtual Weather Sensors | Online weather as if from your own sensors |
@@ -66,7 +66,7 @@ Chosen from the catalog on 2026-12-20, mostly by downloads, GitHub stars and how
 
 ## Instruments and displays
 
-| Add-on | Name | Short line |
+| Plugin | Name | Short line |
 | --- | --- | --- |
 | [@mxtommy/kip](https://github.com/mxtommy/Kip) | KIP | Build your own instrument screens |
 | [@halos-org/skip](https://github.com/halos-org/skip) | Skip | Instrument screens, based on KIP |
@@ -84,7 +84,7 @@ Chosen from the catalog on 2026-12-20, mostly by downloads, GitHub stars and how
 
 ## Sailing and steering
 
-| Add-on | Name | Short line |
+| Plugin | Name | Short line |
 | --- | --- | --- |
 | [@signalk/signalk-autopilot](https://github.com/SignalK/signalk-autopilot) | Autopilot | Controls your autopilot |
 | [signalk-pypilot-newui](https://github.com/Aitonos/signalk-pypilot-newui) | PyPilot New-UI | Controls a pypilot autopilot |
@@ -99,7 +99,7 @@ Chosen from the catalog on 2026-12-20, mostly by downloads, GitHub stars and how
 
 ## Power, tanks and engines
 
-| Add-on | Name | Short line |
+| Plugin | Name | Short line |
 | --- | --- | --- |
 | [@signalk/vedirect-serial-usb](https://github.com/SignalK/vedirect-serial-usb) | Victron VE.Direct | Victron data over a VE.Direct USB cable |
 | [signalk-venus-plugin](https://github.com/sbender9/signalk-venus-plugin) | Victron Venus | Connects a Victron GX system |
@@ -116,7 +116,7 @@ Chosen from the catalog on 2026-12-20, mostly by downloads, GitHub stars and how
 
 ## Logbook and tracking
 
-| Add-on | Name | Short line |
+| Plugin | Name | Short line |
 | --- | --- | --- |
 | [@meri-imperiumi/signalk-logbook](https://github.com/meri-imperiumi/signalk-logbook) | Logbook | Semi-automatic logbook |
 | [signalk-nmea0183-logger](https://github.com/mendelams/signalk-nmea0183-logger) | Sailing Log & Analysis | Records your voyages and how you sailed |
@@ -130,7 +130,7 @@ Chosen from the catalog on 2026-12-20, mostly by downloads, GitHub stars and how
 
 ## Alerts and automation
 
-| Add-on | Name | Short line |
+| Plugin | Name | Short line |
 | --- | --- | --- |
 | [signalk-alert-center](https://github.com/arodus/signalk-alert-center) | Alert Center | Sends alerts to your phone and keeps a history |
 | [signalk-notification-player](https://github.com/davidsanner/signalk-notification-player) | Notification Player | Plays and speaks alerts out loud |
@@ -145,7 +145,7 @@ Chosen from the catalog on 2026-12-20, mostly by downloads, GitHub stars and how
 
 ## Connections and tools
 
-| Add-on | Name | Short line |
+| Plugin | Name | Short line |
 | --- | --- | --- |
 | [signalk-to-influxdb2](https://www.npmjs.com/package/signalk-to-influxdb2) | InfluxDB 2 | Saves boat data to InfluxDB |
 | [signalk-to-nmea2000](https://github.com/SignalK/signalk-to-nmea2000) | NMEA 2000 Output | Sends Signal K data to NMEA 2000 |

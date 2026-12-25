@@ -9,6 +9,6 @@ Worth trying:
 • Find a value in Data, such as depth or battery voltage
 • Turn on Alerts in Account, send a test and lock your phone
 
-This is an early test build. It mostly shows things: to change settings, manage add-ons or acknowledge an alarm, use Signal K in a browser. Alarms stop about half a minute after you leave the app, so never make it your only alarm.
+This is an early test build. It mostly shows things: to change settings, manage plugins or acknowledge an alarm, use Signal K in a browser. Alarms stop about half a minute after you leave the app, so never make it your only alarm.
 
 Tell us what breaks or confuses you: Send Beta Feedback in TestFlight, or github.com/openwatersio/signalk-ui/issues
