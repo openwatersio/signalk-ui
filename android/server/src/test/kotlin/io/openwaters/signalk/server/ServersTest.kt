@@ -551,6 +551,8 @@ class ServersTest {
         until { boat.socket != null }
         boat.say("notifications.navigation.anchor", """{"state":"alarm","message":"Anchor dragging","method":["sound"]}""")
         assertEquals("Anchor dragging", session.until { it.notifications.ordered.isNotEmpty() }.notifications.mostUrgent?.title)
+        // This connection may not have asked yet, and its answer would go nowhere once it is closed.
+        until { boat.sayDone != null }
         boat.saysWhenDone = false
         boat.sayDone = null
         boat.socket!!.close(1000, null)
