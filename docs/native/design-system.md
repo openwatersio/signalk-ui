@@ -213,10 +213,10 @@ iOS has no menu on a large title, and one drawn by hand is missing from VoiceOve
 | Saving one | The share sheet, once the file has arrived. It saves to Files or hands the file to another app | The system's screen for choosing a place. The file goes there once all of it has arrived |
 | While it's on its way | A spinner beside Reload | The line under the title, as for a page |
 | Once it's there | The sheet shows it | "Saved" and the name someone gave it |
-| When it fails | "Couldn’t save the file" in an alert | The same in a snackbar. Half a file is deleted, and one it was to replace is left alone until all of the new one is here |
+| When it fails | "Couldn’t save the file" in an alert | The same in a snackbar. Half of a new file is deleted where the place allows it, and one it was to replace is left alone until all of the new one is here |
 | Choosing one | The system's menu: Photos, the camera or Files | The system's file chooser, or its photo picker when the web app wants only pictures |
 
-**Choosing a file doesn't cost someone their page.** Android's chooser is another app, and Android takes the network from the one behind it after a few seconds. A web app keeps its page and its sign-in through that. It loads again only when the device changed networks or was turned meanwhile.
+**Choosing a file doesn't cost someone their page.** Android's chooser is another app, and Android takes the network from the one behind it after a few seconds. A web app keeps its page and its sign-in through that. It loads again only when the device changed networks or was turned meanwhile, or when the boat isn't found again. Its sign-in is gone by then too.
 
 **A web app can't watch or listen.** On iOS it can be given a picture or a video that someone takes for it. Asking for the camera or microphone itself is refused on both.
 

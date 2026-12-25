@@ -19,6 +19,7 @@ import androidx.activity.result.contract.ActivityResultContracts.StartActivityFo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -60,7 +61,7 @@ fun rememberWebAppFiles(origin: String, say: (String) -> Unit): WebAppFiles {
     }
     val saver = rememberLauncherForActivityResult(StartActivityForResult()) {
         files.back()
-        val place = it.data?.data?.takeIf { _ -> it.resultCode == Activity.RESULT_OK }
+        val place = if (it.resultCode == Activity.RESULT_OK) it.data?.files()?.firstOrNull() else null
         // The page is gone when the device was turned meanwhile, and the system may have made a file for it.
         if (!files.placed(place) && place != null) {
             context.discardEmpty(place)
@@ -91,7 +92,7 @@ class WebAppFiles internal constructor(private val origin: String, private val c
     val isOut get() = out > 0
 
     /** How many are, since a download can come while someone is choosing a file. */
-    internal var out = 0
+    internal var out by mutableIntStateOf(0)
 
     /** An answer can be to a question from before the device was turned, which this one never asked. */
     internal fun back() {
@@ -222,8 +223,10 @@ class WebAppFiles internal constructor(private val origin: String, private val c
                 withContext(Dispatchers.IO) { all.appendBytes(part) }
                 page.tell("next", download)
             }
-            isHere = true
-            withContext(Dispatchers.IO) { all.inputStream().use { context.fill(place, it) } }
+            withContext(Dispatchers.IO) {
+                isHere = true
+                all.inputStream().use { context.fill(place, it) }
+            }
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
                 kept?.delete()

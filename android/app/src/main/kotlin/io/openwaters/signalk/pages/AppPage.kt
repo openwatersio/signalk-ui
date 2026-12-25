@@ -50,6 +50,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
@@ -66,16 +67,22 @@ import io.openwaters.signalk.BackButton
 import io.openwaters.signalk.Loading
 import io.openwaters.signalk.Message
 import io.openwaters.signalk.pictureFilter
+import io.openwaters.signalk.server.Connection
 import io.openwaters.signalk.server.Session
 import io.openwaters.signalk.server.sha256
 import java.io.ByteArrayInputStream
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
+import kotlin.time.Duration.Companion.milliseconds
 
 /** A web app from the boat, already signed in. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -125,13 +132,26 @@ private fun WebApp(session: Session, origin: String, path: String, files: WebApp
         val web = view ?: return@LaunchedEffect
         var wasAway = false
         var withheld = timesWithheld
-        session.state.map { it.url == origin }.distinctUntilChanged().collect { isHere ->
+        var wasOut = false
+        combine(session.state.map { it.url == origin }, snapshotFlow { files.isOut }) { isHere, isOut ->
+            if (isHere) Boat.HERE else if (isOut) Boat.OUT_OF_REACH else Boat.AWAY
+        }.distinctUntilChanged().collectLatest { boat ->
             // On the same network it only dropped the connection. Another one takes the sign-in away by itself.
-            if (!isHere && files.isOut) return@collect
+            if (boat == Boat.OUT_OF_REACH) {
+                wasOut = true
+                return@collectLatest
+            }
+            // Loading again would lose the file that was just chosen, so the boat has a chance to be found again. The first
+            // try can fail because Android hasn't given the network back, and a long one is still looking.
+            if (boat == Boat.AWAY && wasOut) {
+                delay(BACK_MS.milliseconds)
+                session.state.first { it.connection != Connection.CONNECTING }
+            }
+            wasOut = false
             signIn(session, origin)
             // One that connected again before its sign-in was back sees nothing, and wouldn't say so.
-            if (isHere && (wasAway || withheld != timesWithheld)) web.reload()
-            wasAway = !isHere
+            if (boat == Boat.HERE && (wasAway || withheld != timesWithheld)) web.reload()
+            wasAway = boat == Boat.AWAY
             withheld = timesWithheld
         }
     }
@@ -261,6 +281,12 @@ else WebStorage.getInstance()
 /** One from https also counts for http at the same host, which can neither replace nor remove it. */
 private fun CookieManager.withhold(url: String, then: () -> Unit = {}) =
     setCookie(url.replaceFirst("http:", "https:"), "$COOKIE=; Path=/; Max-Age=0; Secure") { then() }
+
+/** Where a page's boat is. It can't be reached while one of the system's screens is in front of the app. */
+private enum class Boat { HERE, OUT_OF_REACH, AWAY }
+
+/** How long a page at least waits for its boat after one of the system's screens. */
+private const val BACK_MS = 5_000L
 
 /** Whether a web app can be asking for anything. Finding out from the browser itself would load all of it. */
 private var hasOpenedOne = false

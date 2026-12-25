@@ -74,7 +74,7 @@ class WebAppFilesTest {
         assertEquals("years of routes", someones.readText())
     }
 
-    @Test fun aDownloadThatDidNotFitRemovesOnlyANewFile() {
+    @Test fun aDownloadThatDidNotFitDeletesOnlyANewFile() {
         val (made, someones) = files()
         for (file in listOf(made, someones)) assertThrows(IOException::class.java) { context.fill(file.place, Broken()) }
         assertFalse(made.exists())
@@ -104,9 +104,17 @@ class WebAppFilesTest {
         }
     }
 
-    /** Fails before a byte is written, when a file being replaced is empty already. */
+    /** Gives half a file. */
     private class Broken : InputStream() {
-        override fun read(): Int = throw IOException("No room.")
+        private var left = 10
+
+        override fun read(): Int = if (left-- > 0) 'x'.code else throw IOException("No room.")
+
+        // The one it stands in for hands over what it has first.
+        override fun read(into: ByteArray, from: Int, length: Int): Int {
+            into[from] = read().toByte()
+            return 1
+        }
     }
 
     class Places : DocumentsProvider() {
