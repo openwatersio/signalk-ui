@@ -6,6 +6,7 @@
 // It clears the app's data, so it only runs on an emulator, and only on the one it is given.
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 
@@ -22,8 +23,8 @@ const adbPath = sdk ? path.join(sdk, 'platform-tools/adb') : 'adb'
 if (!/^emulator-\d+$/.test(serial ?? '')) {
   throw new Error('Set ANDROID_SERIAL to the emulator to record, such as emulator-5554. `adb devices` lists them.')
 }
-// The emulator's console takes a command as words between spaces.
-if (/\s/.test(file)) throw new Error(`The emulator can't record to a path with a space in it: ${file}`)
+// The emulator's console can't take a path with a space in it, and a recording that fails shouldn't replace a good one.
+const recording = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'alerts-video-')), 'alerts.webm')
 
 const adb = (...args) =>
   execFileSync(adbPath, ['-s', serial, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
@@ -68,7 +69,11 @@ async function find(matches, name, seconds = 15) {
 }
 
 async function tap(text) {
-  const [{ x, y }] = await find((shown) => shown === text, text)
+  const [item] = await find((shown) => shown === text, text)
+  await tapOn(item)
+}
+
+async function tapOn({ text, x, y }) {
   shell(`input tap ${Math.round(x)} ${Math.round(y)}`)
   console.log(`Tapped ${text}`)
   await sleep(800)
@@ -91,11 +96,16 @@ const headers = { Authorization: `Bearer ${token}`, Cookie: `JAUTHENTICATION=${t
 
 /** Approves only the phone that shows its request, since others on the network can ask too. */
 async function approvePhone() {
-  const waiting = await (await request('/skServer/security/access/requests', { headers })).json()
-  const isShown = (text) => waiting.some((one) => one.accessDescription === text)
-  const [{ text }] = await find(isShown, 'A request that the server knows')
-  const { accessIdentifier } = waiting.find((one) => one.accessDescription === text)
-  await request(`/skServer/security/access/requests/${encodeURIComponent(accessIdentifier)}/approved`, {
+  const end = Date.now() + 15_000
+  let asking
+  while (!asking) {
+    if (Date.now() > end) throw new Error(`${server} has no request that the phone shows`)
+    const waiting = await (await request('/skServer/security/access/requests', { headers })).json()
+    const shown = onScreen().map((item) => item.text)
+    asking = waiting.find((one) => shown.includes(one.accessDescription))
+    if (!asking) await sleep(500)
+  }
+  await request(`/skServer/security/access/requests/${encodeURIComponent(asking.accessIdentifier)}/approved`, {
     method: 'PUT',
     headers,
     // Each recording asks as a new phone, and none needs its access for longer.
@@ -155,8 +165,7 @@ try {
   shell('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard; input keyevent KEYCODE_HOME')
   await sleep(1000)
 
-  fs.mkdirSync(path.dirname(file), { recursive: true })
-  emulator('screenrecord', 'start', '--time-limit', String(LIMIT), file)
+  emulator('screenrecord', 'start', '--time-limit', String(LIMIT), recording)
   isRecording = true
   const started = Date.now()
   shell(`am start -n ${APP}/.MainActivity`)
@@ -164,10 +173,12 @@ try {
 
   await tap('Find my boat')
   await tap('Allow')
-  await sleep(1500)
+  await find((text) => text === boat, boat)
+  // Boats turn up one at a time, and another with this name can be the next.
+  await sleep(4000)
   const boats = await find((text) => text === boat, boat)
   if (boats.length > 1) throw new Error(`More than one boat on this network is called ${boat}`)
-  await tap(boat)
+  await tapOn(boats[0])
   await tap('Request access')
   await sleep(2500)
   await approvePhone()
@@ -218,6 +229,10 @@ try {
       console.error(`Couldn't clean up: ${error.message}`)
     }
   }
-  if (isDone) console.log(`Recorded ${file}`)
-  else if (isRecording) console.log(`Stopped early, so ${file} isn't complete`)
+  if (isDone) {
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.copyFileSync(recording, file)
+    console.log(`Recorded ${file}`)
+  }
+  fs.rmSync(path.dirname(recording), { recursive: true })
 }
