@@ -79,7 +79,7 @@ Built last, after the web's own redesign.
 | Reaching a boat over Wi-Fi without internet | Different on purpose. Android sends a browser over mobile data there. The app stays on the Wi-Fi, unless a VPN is on |
 | A demo boat to look at, saved on a new install and offered wherever a boat is added | Different on purpose. A browser is already at a boat |
 | Finding boats on the network | Different on purpose. A browser can't look for them |
-| Alarms while the app is closed | Different on purpose. A web page can't stay connected with the screen locked. The app can, when someone turns it on. One that nobody answers gets louder. One stopped on the phone stays stopped there until its priority rises |
+| Alarms while the app is closed | Different on purpose. A web page can't stay connected with the screen locked. The app can, when someone turns it on. The most urgent keeps the sound. One that nobody answers gets louder. One stopped on the phone stays stopped there until its priority rises |
 | Signal K's own notices for admins: a plugin that fails, updates, and a restart that is waiting | Behind. None are shown |
 | A mark in Data on a value with a notification, and on the levels that lead to it | Behind. Only the page it's about shows it |
 | Pausing Data to read a value | Behind |

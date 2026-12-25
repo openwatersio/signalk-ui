@@ -19,6 +19,8 @@ struct JoinView: View {
     /// Right after the boat was added, when only looking is one of the choices.
     var isNew = false
     var asksAtOnce = false
+    /// Whether there is anything behind this to go back to.
+    var canClose = true
     let onDone: () -> Void
     @State private var isDone = false
     @State private var hasAnswered = false
@@ -55,7 +57,10 @@ struct JoinView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { if !isNew { ToolbarItem(placement: .cancellationAction) { Button("Close", action: leave) } } }
+        .toolbar {
+            // A new boat follows other pages, so the way back has the other corner.
+            if canClose { ToolbarItem(placement: isNew ? .topBarTrailing : .cancellationAction) { Button("Close", action: leave) } }
+        }
         .navigationDestination(isPresented: isWaiting) { waiting }
         .task {
             if isNew { await answer() }
@@ -93,7 +98,7 @@ struct JoinView: View {
                 if session.access?.canAsk == true {
                     Button(action: ask) { WideLabel("Request access", isBusy: session.isAsking) }.disabled(session.isAsking)
                 }
-                NavigationLink { SignInView(session: session, onDone: leave) } label: { WideLabel("Sign in with a password") }
+                NavigationLink { SignInView(session: session, onDone: leave, canClose: canClose) } label: { WideLabel("Sign in with a password") }
             }
             .mainButton()
             if isNew, canLook { Button("Continue without signing in", action: look) }
@@ -110,7 +115,7 @@ struct JoinView: View {
             if canLook { Button(action: leave) { WideLabel("Continue while you wait") }.mainButton() }
             if isStatus { Button("Cancel request", action: session.stopAsking) }
         }
-        .toolbar { if asksAtOnce, !canLook { ToolbarItem(placement: .confirmationAction) { Button("Close", action: leave) } } }
+        .toolbar { if canClose, !isStatus, !canLook { ToolbarItem(placement: .topBarTrailing) { Button("Close", action: leave) } } }
     }
 
     private func look() {

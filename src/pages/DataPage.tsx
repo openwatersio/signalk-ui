@@ -45,7 +45,7 @@ import {
 } from '@/data/model'
 import { formatNumber } from '@/data/units'
 import { Reading } from '@/components/Reading'
-import { LEVEL_NAMES, type Level } from '@/data/meta'
+import { isSilent, LEVEL_NAMES, type Level } from '@/data/meta'
 import { connectionOf, deviceOf, fromSource } from '@/data/sources'
 import { usePausableData } from '@/data/pause'
 import { useNow } from '@/data/useBoatData'
@@ -619,7 +619,10 @@ function ItemDetail({
                   key={i}
                   to={isAdmin ? limitTo(i) : undefined}
                   title={zone.message || level || 'Limit'}
-                  line={zone.message ? level : undefined}
+                  line={
+                    [zone.message && level, isSilent(zone, item.meta) && 'No sound'].filter(Boolean).join(' · ') ||
+                    undefined
+                  }
                   end={rangeOf(zone)}
                 />
               )

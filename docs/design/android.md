@@ -76,7 +76,7 @@ A rule marked **ours** is our own choice where Google gives none.
 - A floating button is for the one thing a page is for, such as making something new. [Material](https://m3.material.io/components/floating-action-button/guidelines) **Ours:** a short list in settings ends with an "Add" row instead, as Android's own Wi-Fi settings do.
 - On a tablet the floating button moves to the top of the rail. [Material](https://m3.material.io/components/navigation-rail/guidelines)
 - A list can scroll far enough that the floating button covers none of it. **Ours.**
-- One filled button on a page, with one to three words. [Material](https://m3.material.io/components/buttons/guidelines)
+- One filled button on a page, with one to three words. Two choices that are equally good are both filled. [Material](https://m3.material.io/components/buttons/guidelines)
 
 ## Asking and telling
 
