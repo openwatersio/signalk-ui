@@ -546,7 +546,7 @@ function gauge(part: Part, drawing: Drawing) {
         {slot.scale && !isAngle && (
           // Left out where the dial is too small for them to be read.
           <g
-            className="[@container_(max-height:7.5rem)]:hidden [@container_(max-width:7.5rem)]:hidden"
+            className="[@container_(max-height:6.5rem)]:hidden [@container_(max-width:6.5rem)]:hidden"
             fill="var(--muted-foreground)"
             fontSize="7"
             textAnchor="middle"
