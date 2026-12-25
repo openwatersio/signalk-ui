@@ -43,3 +43,4 @@
 - [Design systems](research/09-design-systems.md): the comparison behind how it looks
 - [Plugin settings screens](research/10-plugin-settings-screens.md): why plugins write their own, and what a declared form would need
 - [Gauge ranges](research/11-gauge-ranges.md): where each default range comes from, and which values have no honest one
+- [Charts and map plugins](research/12-charts-and-map-plugins.md): what the chart apps offer, what plugins use from them, and links to charting apps outside Signal K
