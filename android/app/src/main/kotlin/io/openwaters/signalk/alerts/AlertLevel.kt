@@ -18,6 +18,7 @@ enum class AlertLevel(val label: String, val description: String, private val im
 
     companion object {
         const val LISTENING = "listening"
+        const val HEADING = "heading"
 
         /** Nothing for one that someone acknowledged, which disappears from every device. */
         fun of(attention: Attention) = when (attention) {
@@ -46,8 +47,15 @@ enum class AlertLevel(val label: String, val description: String, private val im
                 description = "Shows that alerts are on, and which boats they come from"
                 setShowBadge(false)
             }
+            // Its own channel, so turning off one kind of alert leaves the headings of the others.
+            val heading = NotificationChannel(HEADING, "Boats", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "The name of the boat above its alerts, without a sound"
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                setSound(null, null)
+                setShowBadge(false)
+            }
             val manager = context.getSystemService(NotificationManager::class.java)
-            manager.createNotificationChannels(levels + listening)
+            manager.createNotificationChannels(levels + listening + heading)
             // Early test builds made this one, and Android's settings go on listing it.
             manager.deleteNotificationChannel("listed")
         }
