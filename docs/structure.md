@@ -1,6 +1,6 @@
 # Where things live
 
-This is how the UI is organized. Developer tools, the search for the whole app and a list of every alert are not built yet. The [roadmap](plans/roadmap.md) has what remains.
+This is how the UI is organized. Developer tools, the search for the whole app and a list of every alert are not built yet. The [roadmap](ROADMAP.md) has what remains.
 
 ## Goal
 
@@ -9,7 +9,7 @@ Two needs come first:
 1. **It's a pleasure to look at.**
 2. **I can find what I'm looking for.**
 
-This document covers the second: what the sections are, what they're called, and where each thing goes. The first is in [how it looks](look.md).
+This document covers the second: what the sections are, what they're called, and where each thing goes. The first is in [how it looks](design/look.md).
 
 ## Outline
 

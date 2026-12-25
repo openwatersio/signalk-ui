@@ -6,7 +6,9 @@ Rules for how every screen is laid out and worded, on the web, iOS and Android, 
 - [iOS](ios.md)
 - [Android](android.md)
 
-A rule that holds everywhere goes on this page. One that holds on a single platform goes on that platform's page, which also decides how a shared rule looks there. [How it looks](../look.md) covers the references and the visual direction, and [the design on web, iOS and Android](../native/design-system.md) says what each part of the web UI becomes in the apps.
+[How it looks](look.md) covers the references, the visual direction and the choice of design system.
+
+A rule that holds everywhere goes on this page. One that holds on a single platform goes on that platform's page, which also decides how a shared rule looks there. [The design on web, iOS and Android](../native/design-system.md) says what each part of the web UI becomes in the apps.
 
 Each rule is a pattern that holds everywhere, with an example of where it applies. When feedback on one screen shows a gap, the rule it belongs to is sharpened, or a new one is added when it fits none. A rule that names a single screen is not finished.
 

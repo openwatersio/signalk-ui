@@ -1,6 +1,16 @@
 # Server issues
 
-Problems in Signal K server that this UI runs into, each with where it is, how it shows, what the UI does about it, and whether a fix is upstream yet. Each one is meant to become an issue or pull request on [SignalK/signalk-server](https://github.com/SignalK/signalk-server). Features the server lacks are in [the roadmap](plans/roadmap.md#server-changes-to-propose-later).
+What we noticed about Signal K server while building a second interface on it. Much of it is behavior that the stock admin UI never runs into, and some of it may be on purpose. Each entry says where it is, what happens, and what this UI does about it. **Status** says whether it is reported upstream. An entry without one hasn't been checked.
+
+Each one is meant to become an issue or pull request on [SignalK/signalk-server](https://github.com/SignalK/signalk-server), and most aren't reported yet. **Evidence** says how sure we are: some were reproduced on a running server, and others only read in the source, so they need a second look first. Corrections are welcome. Features we would like are in [the roadmap](ROADMAP.md#server-changes-to-propose).
+
+These would help other clients the most:
+
+- [Nothing says that saved settings wait for a restart](#nothing-says-that-saved-settings-wait-for-a-restart), so each browser has to remember it.
+- [The message for a limit without one is in stored units](#the-message-for-a-limit-without-one-is-in-stored-units), so the text of an alarm can be in radians or kelvin.
+- [Standard paths have no gauge range](#standard-paths-have-no-gauge-range) and [no short name](#standard-paths-have-no-short-name), so each app makes up its own.
+- [Removing a value's limits leaves its notification going](#removing-a-values-limits-leaves-its-notification-going) until the server restarts or limits are set again.
+- [A change to metadata doesn't say whether it is all of it](#a-change-to-metadata-doesnt-say-whether-it-is-all-of-it), so a client can keep a name that was removed.
 
 ## Display units stick in the REST tree
 
@@ -147,7 +157,7 @@ Problems in Signal K server that this UI runs into, each with where it is, how i
 - **What would need to change:** `null` would count as missing, or be refused when a limit is saved.
 - **Status:** not reported upstream.
 
-## The standard admin UI crashes when web apps are off
+## The standard admin UI doesn't open when web apps are off
 
 - **Where:** `src/serverroutes.ts`, `serveIndexWithAddonScripts`. It lists `app.addons`, `app.pluginconfigurators` and `app.embeddablewebapps`, which only the `webapps` interface sets.
 - **What happens:** with `interfaces.webapps` set to `false`, `GET /admin/` throws on the unset lists inside a file callback, and the request never gets an answer. Turning the interface back on then takes another client or an edit to `settings.json`.
