@@ -1,6 +1,6 @@
 # Releasing the apps to testers
 
-The [Nightly workflow](../../.github/workflows/nightly.yml) uploads the iOS app to TestFlight and the Android app to Google Play's internal testing. It can't publish to anyone else: neither upload reaches the public stores or a public test.
+The [Nightly workflow](../../.github/workflows/nightly.yml) uploads the iOS app to TestFlight and the Android app to Google Play's internal testing. Those testers are people we add. Neither upload reaches the public stores, and [the public tests](#public-tests) get only the builds someone picks for them.
 
 ## What a night does
 
@@ -28,6 +28,8 @@ Each build comes with a text for people who have never seen the app. TestFlight 
 - [android.txt](testers/android.txt), up to about 400 characters. Google Play takes 500, and the titles need the rest.
 
 When a change to ios.txt is merged, the [Tester notes workflow](../../.github/workflows/tester-notes.yml) also puts it on the newest TestFlight build, and keeps the list of changes under it. Android testers see it with the next upload, and a changed text alone doesn't start one.
+
+The newest build isn't always the one in the public test. To change the text there, edit that build's **What to Test** in App Store Connect.
 
 ## Privacy
 
@@ -136,6 +138,36 @@ Run the workflow by hand until the app arrives on a phone. Then list the apps th
 gh variable set NIGHTLY_APPS --repo openwatersio/signalk-ui --body "ios android"
 ```
 
-## Later
+## Public tests
 
-Wider testing, with TestFlight's public link and Google Play's closed testing, waits until stage 3's alerts work and the app's name is agreed with the Signal K project. A build that goes there is a nightly someone has picked.
+The [README](../../README.md#install) tells people how to join. A build that goes to a public test is a nightly someone has picked.
+
+### iPhone and iPad
+
+Anyone can join with the public link in the README, once its group has a build that Apple has approved. Without one, the link says that the beta isn't accepting new testers.
+
+The nightly doesn't add builds to that group. To give it a newer one, in [App Store Connect](https://appstoreconnect.apple.com/apps):
+
+1. On the app's **TestFlight** tab, under **External Testing**, choose the group with the public link.
+2. Click **Add Builds** and choose the build.
+3. Keep the **What to Test** text the build came with, which is [ios.txt](testers/ios.txt) and the list of changes.
+4. Tick **Automatically notify testers** and submit it. Apple reviews the first build of each version in full, and may let later builds of that version through without one.
+
+A build stops working after 90 days, so the group needs a newer one before then. The nightly's own monthly upload doesn't reach it.
+
+### Android
+
+There is no public test yet. The README links to a [Google Group](https://groups.google.com/g/signalk-android) that anyone can join to hear when there is one. Only its owners can post, or see who has joined.
+
+It will be Google Play's open testing, which anyone can join from a link. Before a build can go there:
+
+- every declaration under **App content** has to be filled in, including both in step 5 of [Google Play](#google-play). The one left is for the `connectedDevice` foreground service, which needs its video
+- the store listing needs its text and pictures
+- the app needs a link to the [privacy policy](../../PRIVACY.md) inside it, which Google asks of every app
+- Google has to review the release
+
+When it opens, write to the group, and put the test's link in the README in place of the group's.
+
+### The name
+
+Both apps are called Signal K, which needs the Signal K project's agreement. The store releases wait for it. The public tests don't. Without it, the apps get [a name and icon of their own](PLAN.md#risks) and keep their ID.
