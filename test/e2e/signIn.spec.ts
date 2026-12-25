@@ -15,6 +15,15 @@ test('signs in, after a wrong password', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Find an app' })).toBeVisible()
 })
 
+test('opens an address from an earlier release after signing in', async ({ page }) => {
+  await page.goto('./#/addons?q=udp')
+  await page.getByLabel('Username').fill('admin')
+  await page.getByLabel('Password').fill('admin')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page).toHaveURL(/#\/plugins\?q=udp$/)
+  await expect(page.getByLabel('Search installed plugins')).toHaveValue('udp')
+})
+
 test.describe('when a session ends with unsaved changes', () => {
   test.use({ storageState: SIGNED_IN })
   // The page's own copy, so that ending it leaves the other tests signed in.

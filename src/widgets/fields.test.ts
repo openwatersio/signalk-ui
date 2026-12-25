@@ -99,9 +99,9 @@ describe('layOut', () => {
 
   it('gives readings with words a line each until there are four', () => {
     const { fields } = typeOf('engine')!
-    const linesOf = (absent: Set<string>) => ((layOut(fields!, '2x2', absent)?.children ?? []) as Part[]).length - 1
-    expect(linesOf(without('alternator'))).toBe(3)
-    expect(linesOf(all)).toBe(2)
+    const columnsOf = (absent: Set<string>) => (layOut(fields!, '2x2', absent)!.children as Part[]).at(-1)!.columns
+    expect(columnsOf(without('alternator'))).toBe(1)
+    expect(columnsOf(all)).toBe(2)
   })
 
   it('has nothing to draw when the boat reports none of them', () => {
