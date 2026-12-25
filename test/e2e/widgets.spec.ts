@@ -477,3 +477,65 @@ test('shows an angle with its sign when someone turns port and starboard off', a
     .poll(async () => JSON.stringify(await stored('user')))
     .toContain('"value":{"path":"steering.rudderAngle","sides":false}')
 })
+
+test('draws an engine’s other readings in one size, on one line with their words', async ({ page }) => {
+  const reading = (value: number, symbol: string, displayFormat = '0') => ({
+    value,
+    $source: 'test',
+    timestamp: new Date().toISOString(),
+    meta: { units: 'x', displayUnits: { formula: 'value', symbol, displayFormat } }
+  })
+  await report(page, {
+    propulsion: {
+      port: {
+        revolutions: reading(1800, 'rpm'),
+        coolantTemperature: reading(82, '°C'),
+        oilPressure: reading(4.1, 'bar', '0.0'),
+        temperature: reading(88, '°C'),
+        alternatorVoltage: reading(14.1, 'V', '0.0')
+      }
+    }
+  })
+  const engine = { type: 'widget', widget: 'engine', root: 'propulsion.port' }
+  await seed('user', [
+    { ...engine, id: 'large', size: '2x2' },
+    { ...engine, id: 'wide', size: '2x1' }
+  ])
+  await page.goto('/')
+  for (const [index, shown] of [
+    ['Coolant', 'Oil', 'Temp', 'Alt'],
+    ['Coolant', 'Oil']
+  ].entries()) {
+    const tile = tileOf(page, 'engine').nth(index)
+    const drawn = []
+    for (const word of shown)
+      drawn.push(
+        await tile.getByText(word, { exact: true }).evaluate((label) => {
+          // Where a line's letters stand, found by putting something with no height on it.
+          const baseline = (element: Element) => {
+            const mark = document.createElement('span')
+            mark.style.display = 'inline-block'
+            element.append(mark)
+            const { bottom } = mark.getBoundingClientRect()
+            mark.remove()
+            return bottom
+          }
+          const number = label.parentElement!.querySelector('.tabular-nums')!
+          const { left, right } = label.parentElement!.getBoundingClientRect()
+          return {
+            size: getComputedStyle(number).fontSize,
+            apart: Math.abs(baseline(label) - baseline(number)),
+            fits: label.getBoundingClientRect().right <= number.getBoundingClientRect().left,
+            left,
+            right
+          }
+        })
+      )
+    expect(new Set(drawn.map(({ size }) => size)).size).toBe(1)
+    for (const { apart, fits } of drawn) {
+      expect(apart).toBeLessThan(1)
+      expect(fits).toBe(true)
+    }
+    if (shown.length > 2) expect(drawn[1]!.left - drawn[0]!.right).toBeGreaterThanOrEqual(20)
+  }
+})
