@@ -619,3 +619,52 @@ for (const width of [320, 390, 412, 430])
       expect(isCut, `${text}`).toBe(false)
     }
   })
+
+for (const width of [320, 390, 412, 430])
+  test(`says how much a tank holds in the longest way that fits a phone ${width} wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    const tank = (volume: number, capacity: number) => ({
+      currentLevel: { ...plain(0.62, ''), meta: { units: 'ratio' } },
+      currentVolume: plain(volume, 'L'),
+      capacity: plain(capacity, 'L')
+    })
+    await report(page, { tanks: { fuel: { 7: tank(24, 200), 8: tank(12400, 20000) } } })
+    await seed('user', [
+      ...(['1x2', '1x1', '2x1'] as const).flatMap((size) =>
+        [7, 8].map((id) => ({ type: 'widget', widget: 'tank', root: `tanks.fuel.${id}`, id: `${id}-${size}`, size }))
+      ),
+      ...(['1x2', '1x1', '2x1'] as const).map((size) => ({
+        type: 'widget',
+        widget: 'bar',
+        id: `bar-${size}`,
+        size,
+        paths: { value: { path: 'tanks.fuel.7.currentLevel' } },
+        options: { label: 'Fuel' }
+      }))
+    ])
+    await page.goto('/')
+    const tanks = page.locator('[data-widget="tank"]')
+    await expect(tanks.getByText('24 L of 200 L', { exact: true })).not.toHaveCount(0)
+    await expect(tanks.getByText('12400 L', { exact: true })).toBeVisible()
+    await expect(tanks.getByText('12400 L of 20000 L', { exact: true })).toBeVisible()
+    if (width === 412) await expect(tanks.getByText('24 of 200 L', { exact: true })).toBeVisible()
+
+    const drawn = await page.locator('[data-widget] :is(.tabular-nums, .truncate)').evaluateAll((all) =>
+      all.map((each) => {
+        const inside = each.getBoundingClientRect()
+        const tile = each.closest('[data-widget]')!.getBoundingClientRect()
+        return {
+          text: each.textContent,
+          size: parseFloat(getComputedStyle(each).fontSize),
+          fits: inside.left >= tile.left && inside.right <= tile.right && inside.bottom <= tile.bottom,
+          isCut: each.classList.contains('truncate') && each.scrollWidth > each.clientWidth
+        }
+      })
+    )
+    expect(drawn.length).toBeGreaterThanOrEqual(20)
+    for (const { text, size, fits, isCut } of drawn) {
+      expect(size, `${text}`).toBeGreaterThanOrEqual(12)
+      expect(fits, `${text}`).toBe(true)
+      expect(isCut, `${text}`).toBe(false)
+    }
+  })

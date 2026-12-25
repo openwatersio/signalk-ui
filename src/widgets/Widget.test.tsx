@@ -119,3 +119,45 @@ describe('a solar charger that reports more than fits', () => {
     expect(say(solar, context).text).toBe('186 W, 13 A, Battery 14 V, Panel 60 V, alarm')
   })
 })
+
+describe('a tank', () => {
+  const tank = { type: 'widget', id: 't', widget: 'tank', root: 'tanks.fuel.0', size: '2x1' } as const
+  const liters = (path: string, value: number, more: object = {}) => ({
+    path: `tanks.fuel.0.${path}`,
+    value,
+    meta: { units: 'm3', displayUnits: { formula: 'value * 1000', symbol: 'L', displayFormat: '0' }, ...more }
+  })
+  const level = {
+    path: 'tanks.fuel.0.currentLevel',
+    value: 0.62,
+    meta: { units: 'ratio', displayUnits: { formula: 'value * 100', symbol: '%', displayFormat: '0' } }
+  }
+  const volume = liters('currentVolume', 0.124)
+  const capacity = liters('capacity', 0.2)
+
+  it.each([
+    ['both', [level, volume, capacity], '124 L of 200 L', '62%, 124 L of 200 L'],
+    ['only its volume', [level, volume], '124 L', '62%, 124 L'],
+    ['only its capacity', [level, capacity], 'Capacity 200 L', '62%, Capacity 200 L'],
+    ['no level', [volume, capacity], 'of 200 L', '124 L of 200 L']
+  ])('says how much it holds with %s', (_, items, drawn, said) => {
+    const context = contextOf(...items)
+    render(<Widget item={tank} context={context} />)
+    screen.getByText(drawn)
+    expect(say(tank, context).text).toBe(said)
+  })
+
+  it('names both units where someone chose different ones', () => {
+    const gallons = liters('capacity', 0.2, {
+      displayUnits: { formula: 'value * 264.172', symbol: 'gal', displayFormat: '0' }
+    })
+    render(<Widget item={tank} context={contextOf(volume, gallons)} />)
+    screen.getByText('L of 53 gal')
+  })
+
+  it('colors its volume in an alarm zone', () => {
+    const low = liters('currentVolume', 0.024, { zones: [{ upper: 0.03, state: 'alarm' }] })
+    render(<Widget item={tank} context={contextOf(level, low, capacity)} />)
+    expect(screen.getByText('24 L of 200 L').style.color).toBe('var(--destructive)')
+  })
+})

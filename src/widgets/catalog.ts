@@ -1,11 +1,8 @@
 import { slotsOf, type Field } from './fields'
-import type { Part } from './tree'
 import { MAX_DECIMALS, type Sample, type WidgetType } from './types'
 
 const decimals = { type: 'integer', title: 'Decimal places', minimum: 0, maximum: MAX_DECIMALS } as const
 const options = { type: 'object', properties: { decimals } } as const
-
-const column = (...children: Part[]): Part => ({ is: 'stack', children })
 
 const percent = { units: 'ratio', displayUnits: { formula: 'value * 100', symbol: '%', displayFormat: '0' } }
 const celsius = { units: 'K', displayUnits: { formula: 'value - 273.15', symbol: '°C', displayFormat: '0' } }
@@ -48,6 +45,21 @@ const CHARGING: Field[] = [
   { id: 'temperature', show: 'number', path: 'temperature' }
 ]
 
+const TANK: Field[] = [
+  { id: 'level', show: 'level', path: 'currentLevel', title: 'Level', kind: 'ratio', main: true },
+  { id: 'volume', show: 'number', path: 'currentVolume', title: 'Volume', of: 'capacity' }
+]
+
+const LEVEL: Field[] = [
+  {
+    id: 'value',
+    show: 'level',
+    title: 'Value',
+    required: true,
+    suggest: ['tanks.*.*.currentLevel', 'electrical.batteries.*.capacity.stateOfCharge']
+  }
+]
+
 /** What a charger and an alternator both report, drawn the same way. */
 const charging = {
   widgets: 1,
@@ -81,25 +93,8 @@ export const TYPES: WidgetType[] = [
     category: 'Basics',
     sizes: ['2x1', '1x2', '1x1'],
     defaultSize: '2x1',
-    slots: {
-      value: {
-        title: 'Value',
-        kind: 'number',
-        required: true,
-        scaled: true,
-        suggest: ['tanks.*.*.currentLevel', 'electrical.batteries.*.capacity.stateOfCharge']
-      }
-    },
-    body: [
-      {
-        sizes: ['1x2'],
-        ...column(
-          { is: 'bar', value: 'value', direction: 'up', grow: 4 },
-          { is: 'value', value: 'value', unit: 'inline' }
-        )
-      },
-      column({ is: 'value', value: 'value', unit: 'inline', align: 'start' }, { is: 'bar', value: 'value' })
-    ],
+    fields: LEVEL,
+    slots: slotsOf(LEVEL),
     options,
     preview: { value: { name: 'Fuel', value: 0.62, meta: percent } }
   },
@@ -157,30 +152,8 @@ export const TYPES: WidgetType[] = [
     sizes: ['1x2', '1x1', '2x1'],
     defaultSize: '1x2',
     device: { title: 'Tank', each: 'tanks.*.*', noun: 'tank', sample: 'Fuel tank' },
-    slots: {
-      level: { title: 'Level', kind: 'ratio', scaled: true, under: 'currentLevel' },
-      volume: { title: 'Volume', kind: 'number', under: 'currentVolume' },
-      capacity: { title: 'Capacity', kind: 'number', under: 'capacity' }
-    },
-    body: [
-      {
-        sizes: ['1x2'],
-        ...column(
-          { is: 'bar', value: 'level', direction: 'up', grow: 4 },
-          { is: 'value', value: 'level', unit: 'inline' },
-          { is: 'label', text: { join: [{ slot: 'volume' }, ' of ', { slot: 'capacity' }] }, align: 'center' }
-        )
-      },
-      {
-        sizes: ['1x1'],
-        ...column({ is: 'value', value: 'level', unit: 'inline', align: 'start' }, { is: 'bar', value: 'level' })
-      },
-      column(
-        { is: 'value', value: 'level', unit: 'inline', align: 'start' },
-        { is: 'bar', value: 'level' },
-        { is: 'label', text: { join: [{ slot: 'volume' }, ' of ', { slot: 'capacity' }] } }
-      )
-    ],
+    fields: TANK,
+    slots: slotsOf(TANK),
     preview: {
       level: sample('Level', 0.62, 'ratio', percent),
       volume: sample('Volume', 0.124, 'm3', {

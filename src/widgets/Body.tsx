@@ -3,8 +3,9 @@ import { cn } from 'cn'
 import { withinTurn } from '@/data/angles'
 import type { Size } from '@/home/model'
 import { Sided } from '@/components/Sided'
+import { useFitting } from './fit'
 import { WIDGET_ICONS } from './icons'
-import { shareOf, zoneShares, type SlotData, type State } from './slots'
+import { saidOf, severityOf, shareOf, zoneShares, type SlotData, type State } from './slots'
 import { isPart, roleFor, slotsIn, textOf, type Part, type Role, type Scope } from './tree'
 
 /** The color each role is drawn in. A widget names a role and never a color, so it follows light, dark and night. */
@@ -31,6 +32,9 @@ export interface Drawing extends Scope {
 
 /** The slot a part shows, when it names one that the widget has. */
 const slotOf = (part: Part, { slots }: Scope) => (typeof part.value === 'string' ? slots[part.value] : undefined)
+
+/** The slot a part's value is a share of, such as a tank's capacity. */
+const wholeOf = (part: Part, { slots }: Scope) => (typeof part.of === 'string' ? slots[part.of] : undefined)
 
 // The parts that are drawn to fill what room there is. Words and marks take only what they need.
 const GROWS = new Set(['stack', 'value', 'readings', 'equals', 'bar', 'gauge'])
@@ -146,11 +150,17 @@ function value(part: Part, drawing: Drawing) {
   const align = part.align === 'start' || part.align === 'end' ? part.align : 'center'
   // The box is measured, so the number is sized to the room this part has and not to the whole tile.
   const box = { ...room(part), containerType: 'size' } as CSSProperties
+  const whole = wholeOf(part, drawing)
   if (unit === 'below')
     return (
       <Stacked
         slot={shown}
-        word={part.label === undefined ? '' : textOf(part.label, drawing)}
+        note={noteOf(
+          part.label === undefined ? '' : textOf(part.label, drawing),
+          // The whole says the unit of both, unless they differ.
+          whole && whole.unit === shown.unit ? '' : shown.unit,
+          whole && `of ${saidOf(whole)}`
+        )}
         align={align}
         style={room(part)}
       />
@@ -204,7 +214,7 @@ function equals(part: Part, drawing: Drawing) {
       className={cn(MEASURED, 'grid')}
     >
       {shown.map(({ slot, word }, index) => (
-        <Stacked key={index} slot={slot} word={word} widest={widest} />
+        <Stacked key={index} slot={slot} note={noteOf(word, slot.unit)} widest={widest} />
       ))}
     </span>
   )
@@ -292,18 +302,20 @@ function Readings({ part, drawing }: { part: Part; drawing: Drawing }) {
   )
 }
 
+const noteOf = (...words: (string | false | undefined)[]) => words.filter(Boolean).join(' ')
+
 interface StackedProps {
   slot: SlotData
-  /** Said before the unit. */
-  word: string
+  /** The small text under it. */
+  note: string
   align?: keyof typeof ITEMS
   /** The room of the longest number it is one of, so that they all come out one size. */
   widest?: number
   style?: CSSProperties
 }
 
-/** A number with its word and unit under it, as large as fits its box. */
-function Stacked({ slot, word, align = 'center', widest = roomOf(slot), style }: StackedProps) {
+/** A number with its unit under it, as large as fits its box. */
+function Stacked({ slot, note, align = 'center', widest = roomOf(slot), style }: StackedProps) {
   return (
     <span
       style={{ ...style, containerType: 'size' }}
@@ -311,9 +323,7 @@ function Stacked({ slot, word, align = 'center', widest = roomOf(slot), style }:
     >
       <Figure slot={slot} style={fit(widest, 100, 64)} />
       {/* Kept even when empty, so the number sits at the same height in every tile. */}
-      <span className="h-4 flex-none text-xs leading-4 text-muted-foreground">
-        {[word, slot.unit].filter(Boolean).join(' ')}
-      </span>
+      <span className="h-4 flex-none text-xs leading-4 text-muted-foreground">{note}</span>
     </span>
   )
 }
@@ -342,6 +352,41 @@ function label(part: Part, drawing: Drawing) {
       {textOf(part.text, drawing)}
     </span>
   )
+}
+
+/** How much there is of a whole, as small text on one line: "124 L of 200 L", or as much of that as fits. */
+function Portion({ part, drawing }: { part: Part; drawing: Drawing }) {
+  const slot = slotOf(part, drawing)
+  const whole = wholeOf(part, drawing)
+  const word = part.label === undefined ? '' : textOf(part.label, drawing)
+  const { box, wording } = useFitting(wordingsOf(slot, whole, word))
+  const worst = [slot, whole].reduce((a, b) => (severityOf(b?.state) > severityOf(a?.state) ? b : a))
+  const state = worst?.state ?? 'normal'
+  return (
+    <span
+      ref={box}
+      style={{ ...room(part), color: isOff(state) ? COLORS[state] : undefined }}
+      className={cn(
+        'min-w-0 truncate text-xs leading-tight text-muted-foreground tabular-nums',
+        part.align === 'center' && 'text-center',
+        part.align === 'end' && 'text-end'
+      )}
+    >
+      {wording}
+    </span>
+  )
+}
+
+/** The ways to say a portion, longest first. */
+function wordingsOf(slot: SlotData | undefined, whole: SlotData | undefined, word: string) {
+  const ofWhole = whole && `of ${saidOf(whole)}`
+  // On its own, a whole can't be left as a number that reads as how much there is.
+  if (!slot) return ofWhole ? [`${word} ${saidOf(whole)}`.trim(), ofWhole] : []
+  const own = saidOf(slot)
+  const all = ofWhole
+    ? [`${own} ${ofWhole}`, ...(slot.unit === whole.unit ? [`${slot.text} ${ofWhole}`] : []), own]
+    : [own]
+  return word ? [`${word} ${all[0]}`, ...all] : all
 }
 
 function icon(part: Part, drawing: Drawing) {
@@ -528,6 +573,7 @@ const PARTS: Record<string, (part: Part, drawing: Drawing) => ReactNode> = {
   readings: (part, drawing) => <Readings part={part} drawing={drawing} />,
   equals,
   label,
+  portion: (part, drawing) => <Portion part={part} drawing={drawing} />,
   icon,
   bar,
   gauge,
