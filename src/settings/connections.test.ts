@@ -12,6 +12,47 @@ const nmea: Connection = {
 }
 
 describe('connections', () => {
+  it('reads ports and speeds that were saved as text', () => {
+    const typed = { ...nmea, options: { ...nmea.options, port: '10110', baudrate: '' } }
+    expect(toForm(typed)).toMatchObject({ port: 10110, baudrate: undefined })
+  })
+
+  it('offers what needs canboat only with canboat, unless it is what the connection uses', () => {
+    const canboat: Connection = { id: 'n2k', type: 'NMEA2000', options: { type: 'canbus', interface: 'can0' } }
+    const offers = (...args: Parameters<typeof connectionSchema>) =>
+      ['ngt-1', 'canbus'].filter((kind) => JSON.stringify(connectionSchema(...args)).includes(`"const":"${kind}"`))
+    expect(offers([])).toEqual([])
+    expect(offers([], undefined, true)).toEqual(['ngt-1', 'canbus'])
+    expect(offers([], canboat)).toEqual(['canbus'])
+    expect(offers([], { ...canboat, options: { type: 'mystery' } })).toEqual([])
+    const file: Connection = { id: 'f', type: 'FileStream', options: { dataType: 'NMEA2000', filename: '/x.log' } }
+    const readsFiles = (...args: Parameters<typeof connectionSchema>) =>
+      JSON.stringify(connectionSchema(...args)).includes('"title":"NMEA 2000, read by canboat"')
+    expect([readsFiles([]), readsFiles([], undefined, true), readsFiles([], file)]).toEqual([false, true, true])
+    // Its fields show, where a way of connecting this doesn't know has none.
+    expect(toServer({ ...toForm(canboat), interface: 'can1' }, canboat).options!.interface).toBe('can1')
+  })
+
+  it('clears a password, which the server keeps when it is left out', () => {
+    const gateway: Connection = {
+      id: 'ipg',
+      type: 'NMEA2000',
+      options: { type: 'maretron-ipg-canboatjs', host: 'ipg100', port: 6543, password: 'secret' }
+    }
+    const save = (password?: string) => toServer({ ...toForm(gateway), password }, gateway).options!.password
+    expect(save()).toBe('')
+    expect(save('other')).toBe('other')
+    // One the form doesn't show stays.
+    const other = { ...gateway, options: { type: 'mystery', password: 'secret' } }
+    expect(toServer(toForm(other), other).options!.password).toBe('secret')
+    expect(toServer({ id: 'new', type: 'NMEA2000', kind: 'maretron-ipg-canboatjs' }).options).toEqual({
+      type: 'maretron-ipg-canboatjs',
+      host: 'ipg100',
+      port: 6543,
+      useCanName: true
+    })
+  })
+
   it('names the type and how it connects', () => {
     expect(typeTitle(nmea)).toBe('NMEA 0183 · TCP, from another device')
     expect(typeTitle({ type: 'FileStream' })).toBe('Playback from a file')
@@ -125,8 +166,8 @@ describe('connections', () => {
 
   it('lets a connection named elsewhere keep its name', () => {
     const named = { ...nmea, id: 'nav.plotter' }
-    expect(JSON.stringify(connectionSchema([], named))).not.toContain('pattern')
-    expect(JSON.stringify(connectionSchema([], nmea))).toContain('pattern')
+    expect(connectionSchema([], named).properties!.id).not.toHaveProperty('pattern')
+    expect(connectionSchema([], nmea).properties!.id).toHaveProperty('pattern')
   })
 
   it('reads a playback file', () => {

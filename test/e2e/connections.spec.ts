@@ -1,3 +1,6 @@
+import { once } from 'node:events'
+import { connect, createServer, type AddressInfo, type Server, type Socket } from 'node:net'
+import { NMEA0183_PORT } from '../ports'
 import { expect, test, type Page } from '../server'
 
 /*
@@ -11,6 +14,8 @@ const FIELDS = [
   { label: /^Baud rate/, name: 'baudrate', value: '57600' },
   { label: /^Address/, name: 'host', value: '127.0.0.1' },
   { label: /^Network port/, name: 'port', value: '10199' },
+  { label: /^Sending port/, name: 'inputPort', value: '10198' },
+  { label: /^Password/, name: 'password', value: 'maretron' },
   { label: /^Interface/, name: 'interface', value: 'can7' },
   { label: /^File/, name: 'filename', value: '/none.log' }
 ]
@@ -28,12 +33,23 @@ const KINDS: Record<string, { type: string; kinds: Record<string, string> }> = {
       'Digital Yacht NavLink 2, over TCP': 'navlink2-tcp-canboatjs',
       'Actisense W2K-1, N2K ASCII': 'w2k-1-n2k-ascii-canboatjs',
       'Actisense W2K-1, Actisense format': 'w2k-1-n2k-actisense-canboatjs',
-      'CAN bus on Signal K’s computer (SocketCAN)': 'canbus-canboatjs'
+      'CAN bus on Signal K’s computer (SocketCAN)': 'canbus-canboatjs',
+      'Maretron IPG100, over TCP': 'maretron-ipg-canboatjs',
+      'Another gateway, over TCP': 'n2k-ip-gateway-canboatjs',
+      'canboat-pipeline, over TCP': 'canboat-csv-canboatjs',
+      'Actisense NGT-1, over USB, read by canboat': 'ngt-1',
+      'CAN bus on Signal K’s computer, read by canboat': 'canbus'
     }
   },
   'NMEA 0183': {
     type: 'NMEA0183',
-    kinds: { 'Serial port or USB': 'serial', 'TCP, from another device': 'tcp', UDP: 'udp', gpsd: 'gpsd' }
+    kinds: {
+      'Serial port or USB': 'serial',
+      'TCP, from another device': 'tcp',
+      'TCP, sent to Signal K, usually on port 10110': 'tcpserver',
+      UDP: 'udp',
+      gpsd: 'gpsd'
+    }
   }
 }
 
@@ -42,6 +58,10 @@ const choose = async (page: Page, list: string, option: string) => {
   await page.getByRole('option', { name: option, exact: true }).click()
 }
 
+/** Both UIs offer what needs canboat only where the server finds it, and it isn't on the computer these run on. */
+const hasCanboat = (page: Page, has: boolean) =>
+  page.route('**/skServer/hasAnalyzer', (route) => route.fulfill({ json: has }))
+
 const startHere = async (page: Page, type: string) => {
   await page.goto('#/settings/connections')
   await page.getByRole('link', { name: 'Add connection' }).click()
@@ -49,7 +69,7 @@ const startHere = async (page: Page, type: string) => {
 }
 
 /** Adds a connection here, off so that nothing tries to reach it, and returns the fields it was asked for. */
-async function addHere(page: Page, id: string, type: string, kind?: string) {
+async function addHere(page: Page, id: string, type: string, kind?: string, format?: string) {
   await startHere(page, type)
   await page.getByLabel(/^Name/).fill(id)
   await page.getByRole('switch', { name: 'Turned on' }).click()
@@ -61,6 +81,7 @@ async function addHere(page: Page, id: string, type: string, kind?: string) {
     await input.fill(field.value)
     asked.push(field)
   }
+  if (format) await choose(page, 'Format', format)
   await page.getByRole('button', { name: 'Add connection' }).click()
   await expect(page).toHaveURL(new RegExp(`/connections/${id}$`))
   return asked
@@ -77,6 +98,8 @@ async function addThere(page: Page, id: string, type: string, chosen: [string, s
   await page.locator('label:has([name="enabled"])').click()
   await page.locator(`select[name="options.${chosen[0]}"]`).selectOption(chosen[1])
   for (const { name, value } of fields) await page.locator(`input[name="options.${name}"]`).fill(value)
+  const format = page.locator('select[name="options.format"]')
+  if (await format.count()) await format.selectOption('ydraw')
   await page.getByRole('button', { name: 'Apply' }).click()
   await expect(page.getByRole('button', { name: 'Apply' })).toHaveCount(0)
 }
@@ -116,6 +139,7 @@ const comparable = ({ options, ...rest }: Omit<Saved, 'id'>) => ({
 
 for (const [title, { type, kinds }] of Object.entries(KINDS)) {
   test(`compares every way to connect to ${title}`, async ({ page }) => {
+    await hasCanboat(page, true)
     await startHere(page, title)
     await page.getByRole('combobox', { name: 'Connection method' }).click()
     await expect(page.getByRole('option')).toHaveText(Object.keys(kinds))
@@ -123,7 +147,14 @@ for (const [title, { type, kinds }] of Object.entries(KINDS)) {
 
   for (const [kind, value] of Object.entries(kinds))
     test(`saves ${title}, ${kind}, as the standard admin UI does`, async ({ page }) => {
-      const fields = await addHere(page, 'here', title, kind)
+      await hasCanboat(page, true)
+      const fields = await addHere(
+        page,
+        'here',
+        title,
+        kind,
+        value === 'n2k-ip-gateway-canboatjs' ? 'Yacht Devices RAW' : undefined
+      )
       await addThere(page, 'there', type, ['type', value], fields)
       const [here, there] = await readBoth(page)
       const { options, ...rest } = comparable(there!)
@@ -133,9 +164,157 @@ for (const [title, { type, kinds }] of Object.entries(KINDS)) {
     })
 }
 
-test('saves playback from a file as the standard admin UI does', async ({ page }) => {
-  const fields = await addHere(page, 'here', 'Playback from a file')
-  await addThere(page, 'there', 'FileStream', ['dataType', 'NMEA0183'], fields)
-  const [here, there] = await readBoth(page)
-  expect(comparable(here!)).toEqual(comparable(there!))
+for (const [format, value] of [
+  ['NMEA 0183', 'NMEA0183'],
+  ['NMEA 2000, read by canboat', 'NMEA2000']
+] as const)
+  test(`saves playback of ${format} from a file as the standard admin UI does`, async ({ page }) => {
+    await hasCanboat(page, true)
+    const fields = await addHere(page, 'here', 'Playback from a file', undefined, format)
+    await addThere(page, 'there', 'FileStream', ['dataType', value], fields)
+    const [here, there] = await readBoth(page)
+    expect(comparable(here!)).toEqual(comparable(there!))
+  })
+
+test('saves Signal K over a serial port as the standard admin UI does', async ({ page }) => {
+  const fields = await addHere(page, 'here', 'Signal K', 'Serial port or USB')
+  await addThere(page, 'there', 'SignalK', ['type', 'serial'], fields)
+  const [here, there] = (await readBoth(page)).map((saved) => comparable(saved!))
+  // It leaves this on every new connection, and only NMEA 2000 reads it.
+  delete there!.options.useCanName
+  expect(here).toEqual(there)
+})
+
+const add = async (page: Page, connection: object) =>
+  expect((await page.request.post('/skServer/providers', { data: connection })).ok()).toBe(true)
+
+test('offers what needs canboat only where it is installed, and keeps a connection that uses it', async ({ page }) => {
+  await add(page, { id: 'here', enabled: false, type: 'NMEA2000', options: { type: 'canbus', interface: 'can3' } })
+  await hasCanboat(page, false)
+  await startHere(page, 'NMEA 2000')
+  await page.getByRole('combobox', { name: 'Connection method' }).click()
+  await expect(page.getByRole('option', { name: 'Another gateway, over TCP' })).toBeVisible()
+  await expect(page.getByRole('option', { name: /read by canboat/ })).toHaveCount(0)
+  await page.goto('#/settings/connections/here')
+  await page.reload()
+  await expect(page.getByLabel(/^Interface/)).toHaveValue('can3')
+})
+
+// The app can't ask before it leaves for an address typed by hand.
+test('leaves behind what was typed when the address changes by hand', async ({ page }) => {
+  const options = { type: 'tcp', host: 'plotter', port: 10110 }
+  await add(page, { id: 'here', enabled: false, logging: false, type: 'NMEA0183', options })
+  await startHere(page, 'NMEA 2000')
+  await page.getByLabel(/^Name/).fill('half')
+  await choose(page, 'Connection method', 'Another gateway, over TCP')
+  await page.getByLabel(/^Address/).fill('elsewhere')
+  await page.goto('#/settings/connections/here')
+  await expect(page.getByRole('heading', { name: 'here' })).toBeVisible()
+  await expect(page.getByLabel(/^Address/)).toHaveValue('plotter')
+  await expect(page.getByLabel(/^Name/)).toHaveValue('here')
+  await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0)
+
+  const users = '/skServer/security/users'
+  try {
+    for (const name of ['mate', 'cook'])
+      expect((await page.request.post(`${users}/${name}`, { data: { type: 'readonly', password: 'x' } })).ok()).toBe(
+        true
+      )
+    await page.goto('#/settings/users/mate')
+    await page.getByLabel(/^New password/).fill('for the mate')
+    await page.goto('#/settings/users/cook')
+    await expect(page.getByRole('heading', { name: 'cook' })).toBeVisible()
+    await expect(page.getByLabel(/^New password/)).toHaveValue('')
+  } finally {
+    for (const name of ['mate', 'cook']) await page.request.delete(`${users}/${name}`)
+  }
+})
+
+test('changes one that the standard admin UI saved', async ({ page }) => {
+  // It saves ports as text, and nothing for a format left at its default.
+  const options = { type: 'maretron-ipg-canboatjs', host: 'ipg', port: '6500', password: 'secret', deviceInstance: 3 }
+  await add(page, { id: 'here', enabled: false, logging: false, type: 'NMEA2000', options })
+  await add(page, {
+    id: 'there',
+    enabled: false,
+    logging: false,
+    type: 'NMEA2000',
+    options: { type: 'n2k-ip-gateway-canboatjs', host: 'gateway', port: '2500' }
+  })
+  await page.goto('#/settings/connections/there')
+  await expect(page.getByRole('combobox', { name: 'Format' })).toContainText('candump3')
+  // Opening it isn't a change.
+  await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0)
+
+  await page.goto('#/settings/connections/here')
+  await expect(page.getByLabel(/^Password/)).toHaveAttribute('type', 'password')
+  await page.getByLabel(/^Password/).fill('a"b')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Signal K can’t use a password with quotation marks or tabs')).toBeVisible()
+  await page.getByLabel(/^Password/).fill('')
+  await page.getByLabel(/^Address/).fill('ipg.local')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0)
+  const [here] = await readBoth(page)
+  expect(here!.options).toEqual({ ...options, host: 'ipg.local', port: 6500, password: '' })
+})
+
+/* The bus as each kind of gateway sends it: the rate of turn, from a device at address 14. */
+const GATEWAYS: Record<string, { kind: string; send: (socket: Socket) => void }> = {
+  maretron: {
+    kind: 'maretron-ipg-canboatjs',
+    send: (socket) => {
+      socket.write('CONNECTED\t1\0')
+      socket.write(Buffer.from('a5a3f1130e08ff5e7d0000ffffff', 'hex'))
+    }
+  },
+  gateway: {
+    kind: 'n2k-ip-gateway-canboatjs',
+    send: (socket) => socket.write('(1502979132.106111) can0 09F1130E#FF5E7D0000FFFFFF\n')
+  },
+  pipeline: {
+    kind: 'canboat-csv-canboatjs',
+    send: (socket) => socket.write('2026-05-29T19:16:04.826Z,2,127251,14,255,8,ff,5e,7d,00,00,ff,ff,ff\r\n')
+  }
+}
+
+const sourcesOf = async (page: Page, path: string) => {
+  const response = await page.request.get(`/signalk/v1/api/vessels/self/${path}`)
+  return response.ok() ? JSON.stringify(await response.json()) : ''
+}
+
+for (const [name, { kind, send }] of Object.entries(GATEWAYS))
+  test(`hears a ${name}`, async ({ page }) => {
+    const sockets: Socket[] = []
+    const server: Server = createServer((socket) => {
+      sockets.push(socket)
+      socket.on('error', () => {})
+      const timer = setInterval(() => send(socket), 500)
+      socket.on('close', () => clearInterval(timer))
+    }).listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    const { port } = server.address() as AddressInfo
+    try {
+      const options = { type: kind, host: '127.0.0.1', port, inputPort: port, useCanName: true }
+      await add(page, { id: name, enabled: true, type: 'NMEA2000', options })
+      await expect.poll(() => sourcesOf(page, 'navigation/rateOfTurn'), { timeout: 30_000 }).toContain(`${name}.`)
+    } finally {
+      await page.request.delete(`/skServer/providers/${name}`)
+      for (const socket of sockets) socket.destroy()
+      server.close()
+    }
+  })
+
+test('hears what is sent to Signal K’s own NMEA 0183 port', async ({ page }) => {
+  await add(page, { id: 'own-port', enabled: true, type: 'NMEA0183', options: { type: 'tcpserver' } })
+  const socket = connect(NMEA0183_PORT, '127.0.0.1')
+  try {
+    await once(socket, 'connect')
+    const timer = setInterval(() => socket.write('$IIROT,35.6,A*16\r\n'), 500)
+    socket.on('close', () => clearInterval(timer))
+    await expect.poll(() => sourcesOf(page, 'navigation/rateOfTurn')).toContain('own-port.')
+  } finally {
+    await page.request.delete('/skServer/providers/own-port')
+    socket.destroy()
+  }
 })

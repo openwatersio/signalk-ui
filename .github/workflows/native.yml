@@ -55,14 +55,13 @@ jobs:
           esac
           # The first push to a branch has no commit before it.
           git cat-file -e "$BASE^{commit}" 2>/dev/null || BASE=$(git hash-object -t tree /dev/null)
-          files=$(git diff --name-only "$BASE" HEAD)
-          changed() { if grep -qE "$1" <<< "$files"; then echo true; else echo false; fi; }
-          {
-            # The iOS app is tested against the servers that script starts.
-            echo "ios=$(changed '^(ios/|\.github/workflows/(native|ios-app)\.yml$|scripts/(server\.mjs|ci-mac/find\.sh)$|mise\.toml$)')"
-            echo "android=$(changed '^(android/|\.github/workflows/native\.yml$)')"
-            echo "ios-job=$(changed '^\.github/workflows/ios-app\.yml$')"
-          } | tee -a "$GITHUB_OUTPUT"
+          # Without --no-renames, a file moved out of an app would only show up where it went.
+          files=$(git diff --name-only --no-renames "$BASE" HEAD)
+          # Each on its own line, so that a script that fails stops the job.
+          ios=$(scripts/affects-native.sh ios <<< "$files")
+          android=$(scripts/affects-native.sh android <<< "$files")
+          job=$(if grep -qxF .github/workflows/ios-app.yml <<< "$files"; then echo true; else echo false; fi)
+          printf '%s\n' "ios=$ios" "android=$android" "ios-job=$job" | tee -a "$GITHUB_OUTPUT"
 
   ios-core:
     name: iOS core
