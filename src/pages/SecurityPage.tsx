@@ -55,7 +55,7 @@ function SecurityOff() {
         </Message>
       </Page>
     )
-  // One for both forms, so that neither can be sent while the other hasn't been answered.
+  // One for both forms, so that switching between them can't send the second before the first is answered.
   const send = (username: string, body: Parameters<typeof enable.mutateAsync>[0]) =>
     // Awaited, because the callbacks of mutate are dropped when someone leaves the page before it has answered.
     enable.mutateAsync(body).then(() => {

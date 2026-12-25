@@ -190,7 +190,9 @@ test('starts over without them', async ({ page, baseURL }) => {
 
 test('starts with a first admin on a server that can’t turn security off', async ({ page }) => {
   await page.route('**/skServer/security/hasBackup', (route) => route.fulfill({ status: 404, body: 'Cannot GET' }))
+  const answered = page.waitForResponse('**/skServer/security/hasBackup')
   await page.goto('#/settings/security')
+  await answered
   await expect(page.getByRole('switch', { name: 'Allow anyone to view data' })).toBeVisible()
   await expect(turnOff(page)).toHaveCount(0)
   await page.route('**/skServer/loginStatus', (route) =>
@@ -210,6 +212,8 @@ test('leaves the button out for an admin who has no password', async ({ page }) 
 })
 
 test('starts with a first admin on a boat that never had security', async ({ page }) => {
+  // Starting over leaves one behind on this worker's server.
+  await page.route('**/skServer/security/hasBackup', (route) => route.fulfill({ json: { hasBackup: false } }))
   await page.route('**/skServer/loginStatus', (route) =>
     route.fulfill({ json: { status: 'notLoggedIn', authenticationRequired: false } })
   )
