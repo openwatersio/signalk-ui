@@ -145,7 +145,7 @@ private fun WebApp(session: Session, origin: String, path: String, files: WebApp
                 session.lookTwice()
             } finally {
                 // The page can close meanwhile, and its sign-in doesn't wait for the next one.
-                if (session.state.value.url != origin && !files.isOut) signIn(session, origin)
+                if (session.state.value.url != origin && !files.isOut) cookiesOf(session).withhold(origin)
             }
             if (end.get()) return@collectLatest
             wasOut = false
