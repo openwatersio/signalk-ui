@@ -181,7 +181,7 @@ The items match the web's: Home, Data, Add-ons, Notifications and Account. Notif
 
 **Account is a screen in the apps.** On the web it opens a menu, but a tab has to lead somewhere. It lists the server that is open and who is signed in, a way to [switch](#servers), Appearance, Preferences, Settings, Help, and Sign out. On a tablet, Settings has its own place in the menu, as on the web.
 
-**Settings in Account opens the web's, for now.** Only admins see the row, and only while the boat is connected. It opens the web UI's Settings inside the app, already signed in, since someone who was approved as a device has no password to give a browser. Where the web UI is missing or turned off, it opens the stock admin UI. The apps' own Settings pages take over the same row when they exist.
+**Settings in Account opens the web UI's Settings, for now.** Only admins see the row, and only while the boat is connected. The page opens inside the app, already signed in, since someone who was approved as a device has no password to give a browser. Where the web UI is missing or turned off, it opens the stock admin UI. The apps' own Settings pages take over the same row when they exist.
 
 **A page from the boat is told whether the app is light or dark.** The app can be set apart from the device, and a page that asks gets the app's answer. Night counts as dark.
 

@@ -20,7 +20,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 
 | Address | Page | State |
 | --- | --- | --- |
-| `settings` | Settings | Behind. An admin opens the web's from Account, already signed in |
+| `settings` | Settings | Behind. An admin opens the web UI's Settings from Account, already signed in |
 | `settings/boat` | The boat | Behind |
 | `settings/antennas` | Antennas | Behind |
 | `settings/users` | Users | Behind |
