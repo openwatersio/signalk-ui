@@ -34,7 +34,7 @@ export function useArrangement(box: RefObject<HTMLElement | null>) {
   return arrangement
 }
 
-/** How the widgets the page found are laid out, when nothing has been added to them. */
+/** How the widgets the page found are laid out. What is added goes under them. */
 export const READINGS_GRID: Record<Arrangement, string> = {
   // In quarters even while there are fewer, so another that arrives changes the size of none.
   side: 'grid h-full grid-rows-[repeat(4,minmax(7rem,1fr))] gap-1',

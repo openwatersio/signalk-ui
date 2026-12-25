@@ -202,17 +202,40 @@ test.describe('on a tablet', () => {
     await expect(page).not.toHaveURL(/page=/)
   })
 
-  test('keeps a widget added to it, under the ones it found', async ({ page }) => {
-    await seed([
-      TWO[0]!,
-      { ...UNDERWAY, items: [{ type: 'widget', id: 'house', widget: 'battery', root: 'electrical.batteries.house' }] }
-    ])
-    await standIn(page)
-    await report(page)
-    await openPage(page)
-    await expect(page.locator('[data-widget="battery"]')).toBeVisible()
-    await expect(widgets(page)).toHaveCount(4)
-  })
+  for (const [turned, viewport] of [
+    ['on its side', TABLET],
+    ['upright', { width: TABLET.height, height: TABLET.width }]
+  ] as const)
+    test(`keeps a widget added to it under the ones it found, which stay in their column or row, ${turned}`, async ({
+      page
+    }) => {
+      await page.setViewportSize(viewport)
+      const places = async () =>
+        Promise.all((await widgets(page).all()).map(async (widget) => (await widget.boundingBox())!))
+      await seed(TWO)
+      await standIn(page)
+      await report(page)
+      await openPage(page)
+      await expect(widgets(page)).toHaveCount(4)
+      const alone = await places()
+      await seed([
+        TWO[0]!,
+        { ...UNDERWAY, items: [{ type: 'widget', id: 'house', widget: 'battery', root: 'electrical.batteries.house' }] }
+      ])
+      await page.reload()
+      await hasLoaded(page)
+      const added = page.locator('[data-widget="battery"]')
+      await expect(added).toBeAttached()
+      await expect(widgets(page)).toHaveCount(4)
+      const now = await places()
+      // They can be shorter, to make room, but stay in the same columns and rows.
+      for (const [index, { x, y, width }] of now.entries()) {
+        expect(x).toBeCloseTo(alone[index]!.x, 0)
+        expect(width).toBeCloseTo(alone[index]!.width, 0)
+        expect(y > now[0]!.y).toBe(alone[index]!.y > alone[0]!.y)
+      }
+      expect((await added.boundingBox())!.y).toBeGreaterThan(Math.max(...now.map(({ y, height }) => y + height)))
+    })
 
   test('says so when there is no chart app, and still shows the widgets', async ({ page }) => {
     await seed(TWO)

@@ -389,7 +389,7 @@ export function HomePage() {
                     isEditing={!!draft}
                     // What was added by hand follows, so the page is never called empty for want of what it finds.
                     isAlone={!shown.length}
-                    grid={isChart ? (shown.length ? GRID : READINGS_GRID[arrangement]) : undefined}
+                    grid={isChart ? READINGS_GRID[arrangement] : undefined}
                     onChange={changePreset}
                     onOwn={() => changePreset(ownPage(preset, items, page))}
                   />
