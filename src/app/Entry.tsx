@@ -15,7 +15,7 @@ export function Entry({ title, children }: { title: string; children: ReactNode 
   )
 }
 
-export function Field({ label, ...input }: { label: string } & ComponentProps<typeof Input>) {
+export function EntryField({ label, ...input }: { label: string } & ComponentProps<typeof Input>) {
   return (
     <label className="block space-y-1.5">
       <span className="font-medium">{label}</span>
@@ -25,5 +25,12 @@ export function Field({ label, ...input }: { label: string } & ComponentProps<ty
 }
 
 export const Username = (props: ComponentProps<typeof Input>) => (
-  <Field label="Username" name="username" autoComplete="username" autoCapitalize="none" autoCorrect="off" {...props} />
+  <EntryField
+    label="Username"
+    name="username"
+    autoComplete="username"
+    autoCapitalize="none"
+    autoCorrect="off"
+    {...props}
+  />
 )

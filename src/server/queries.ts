@@ -365,8 +365,14 @@ export function useSignIn() {
 /** Asks the admins for an account. Whoever answers picks its permission. */
 export const useRequestAccount = () =>
   useMutation({
-    mutationFn: (body: { userId: string; password: string }) =>
-      request<{ requestId: string }>('/signalk/v1/access/requests', { method: 'POST', body })
+    mutationFn: async (body: { userId: string; password: string }) => {
+      const { requestId } = await request<{ requestId?: string }>('/signalk/v1/access/requests', {
+        method: 'POST',
+        body
+      })
+      if (!requestId) throw new Error('Couldn’t send the request.')
+      return requestId
+    }
   })
 
 type Answer = 'pending' | 'approved' | 'denied' | 'expired'
@@ -381,10 +387,12 @@ export const useAccountRequest = (id: string) =>
           `/signalk/v1/requests/${encodeURIComponent(id)}`
         )
         if (state !== 'COMPLETED') return 'pending'
-        return accessRequest?.permission === 'APPROVED' ? 'approved' : 'denied'
+        if (accessRequest?.permission === 'APPROVED') return 'approved'
+        return accessRequest?.permission === 'DENIED' ? 'denied' : 'expired'
       } catch (error) {
-        // It forgets a request after an hour or more, and when it restarts.
-        if (error instanceof ServerError && error.message.endsWith('not found')) return 'expired'
+        // It forgets a request after an hour or more, and when it restarts. See docs/server-issues.md for why the text counts.
+        if (error instanceof ServerError && (error.status === 404 || error.message.endsWith('not found')))
+          return 'expired'
         throw error
       }
     },

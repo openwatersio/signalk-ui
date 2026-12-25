@@ -4,17 +4,23 @@ import { Card } from '@/components/Card'
 import { Spinner } from '@/components/Message'
 import { ServerError } from '@/server/http'
 import { useAccountRequest, useRequestAccount, useSignIn } from '@/server/queries'
-import { Entry, Field, Username } from './Entry'
+import { Entry, EntryField, Username } from './Entry'
 
-interface Asked {
+/** What someone asked for. The server can't take it back, so it counts until an admin answers or it expires. */
+export interface Asked {
   id: string
   username: string
   password: string
 }
 
+interface RequestAccountProps {
+  asked?: Asked
+  onAsked: (asked?: Asked) => void
+  onLeave: () => void
+}
+
 /** Asks for an account, waits here until an admin answers, and then signs them in. */
-export function RequestAccount({ onLeave }: { onLeave: () => void }) {
-  const [asked, setAsked] = useState<Asked>()
+export function RequestAccount({ asked, onAsked, onLeave }: RequestAccountProps) {
   const [isWaiting, setIsWaiting] = useState(false)
   if (asked && isWaiting)
     return (
@@ -22,7 +28,7 @@ export function RequestAccount({ onLeave }: { onLeave: () => void }) {
         asked={asked}
         onCancel={() => setIsWaiting(false)}
         onAskAgain={() => {
-          setAsked(undefined)
+          onAsked(undefined)
           setIsWaiting(false)
         }}
         onLeave={onLeave}
@@ -32,7 +38,7 @@ export function RequestAccount({ onLeave }: { onLeave: () => void }) {
     <Ask
       asked={asked}
       onAsked={(next) => {
-        setAsked(next)
+        onAsked(next)
         setIsWaiting(true)
       }}
       onLeave={onLeave}
@@ -44,12 +50,11 @@ function whyNot(error: Error) {
   const status = error instanceof ServerError ? error.status : undefined
   if (status === 403) return 'This boat isn’t taking requests for accounts.'
   if (error.message === 'User already exists') return 'Someone already has that username.'
-  if (error.message.startsWith('Identifier must not')) return 'A username can’t contain / or \\.'
+  if (error.message.startsWith('Identifier must not')) return 'Choose another username, without / or \\.'
   return error.message || 'Couldn’t send the request.'
 }
 
 interface AskProps {
-  /** What they asked for before, which an admin can still answer. */
   asked?: Asked
   onAsked: (asked: Asked) => void
   onLeave: () => void
@@ -57,34 +62,39 @@ interface AskProps {
 
 function Ask({ asked, onAsked, onLeave }: AskProps) {
   const send = useRequestAccount()
+  const [refused, setRefused] = useState<string>()
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     // A phone's keyboard adds a space after a word it suggests.
     const username = String(form.get('username')).trim()
     const password = String(form.get('password'))
-    // The server can't take a request back, and would list a second one beside it.
-    if (asked?.username === username && asked.password === password) return onAsked(asked)
-    send.mutate(
-      { userId: username, password },
-      { onSuccess: ({ requestId: id }) => onAsked({ id, username, password }) }
-    )
+    send.reset()
+    setRefused(undefined)
+    // A second request for the same username would wait forever, since the server answers the first.
+    if (asked?.username === username) {
+      if (asked.password === password) return onAsked(asked)
+      return setRefused('You already asked for that username with another password.')
+    }
+    // Its page in Users would be the one that adds a user.
+    if (username.toLowerCase() === 'new') return setRefused('Choose another username.')
+    send.mutate({ userId: username, password }, { onSuccess: (id) => onAsked({ id, username, password }) })
   }
   return (
     <Entry title="Request an account">
       <Card>
         <form onSubmit={submit} className="space-y-4 p-5">
           <Username defaultValue={asked?.username} pattern=".*\S.*" autoFocus />
-          <Field
+          <EntryField
             label="Password"
             name="password"
             type="password"
             autoComplete="new-password"
             defaultValue={asked?.password}
           />
-          {send.isError && (
+          {(refused || send.isError) && (
             <p role="alert" className="text-destructive">
-              {whyNot(send.error)}
+              {refused ?? whyNot(send.error!)}
             </p>
           )}
           <Button type="submit" className="w-full" disabled={send.isPending}>
@@ -140,11 +150,9 @@ function Waiting({ asked: { id, username, password }, onCancel, onAskAgain, onLe
         <div role="status" aria-label="Waiting for approval">
           <Spinner className="size-7" />
         </div>
-        {!isApproved && (
-          <Button variant="link" onClick={onCancel}>
-            Cancel
-          </Button>
-        )}
+        <Button variant="link" onClick={onCancel}>
+          Cancel
+        </Button>
       </div>
     </Entry>
   )

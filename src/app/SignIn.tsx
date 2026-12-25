@@ -7,13 +7,15 @@ import { Switch } from '@/components/ui/switch'
 import { Card } from '@/components/Card'
 import { Spinner } from '@/components/Message'
 import { queries, useLogin, useSignIn } from '@/server/queries'
-import { Entry, Field, Username } from './Entry'
-import { RequestAccount } from './RequestAccount'
+import { Entry, EntryField, Username } from './Entry'
+import { RequestAccount, type Asked } from './RequestAccount'
 
 export function SignIn() {
   const { data: login } = useLogin()
   const [isAsking, setIsAsking] = useState(false)
-  if (isAsking) return <RequestAccount onLeave={() => setIsAsking(false)} />
+  // Kept while they are back here, since an admin can still answer it.
+  const [asked, setAsked] = useState<Asked>()
+  if (isAsking) return <RequestAccount asked={asked} onAsked={setAsked} onLeave={() => setIsAsking(false)} />
   return (
     <SignInForm title="Sign in to Signal K">
       {login?.allowNewUserRegistration && (
@@ -84,7 +86,7 @@ function SignInForm({ title, username, children }: { title: string; username?: s
       <Card>
         <form onSubmit={submit} className="space-y-4 p-5">
           <Username defaultValue={username} readOnly={!!username} autoFocus={!username} />
-          <Field
+          <EntryField
             label="Password"
             name="password"
             type="password"
