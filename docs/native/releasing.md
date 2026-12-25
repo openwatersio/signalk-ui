@@ -94,7 +94,7 @@ The distribution certificate and the App Store Connect key belong to the Open Wa
    ```
 
 4. Upload the first bundle by hand, which is the only way Google Play takes it. Run the workflow for `android`: its last step fails, but the signed bundle is on the run's page as `android-signed`. In Play Console, create a release under **Testing > Internal testing** with it, and add testers there, up to 100.
-5. Fill in what Play Console asks for under **App content**. The alerts service needs a declaration for its `connectedDevice` foreground service with a short video of it working, and another for full-screen notifications.
+5. Fill in what Play Console asks for under **App content**. The alerts service needs a declaration for its `connectedDevice` foreground service with a [short video of it working](#the-alerts-video), and another for full-screen notifications.
 6. Let GitHub act for Google Play without keeping a Google key. In a Google Cloud project that belongs to Open Waters, with `PROJECT_ID` and `PROJECT_NUMBER` replaced:
 
    ```bash
@@ -129,6 +129,27 @@ The distribution certificate and the App Store Connect key belong to the Open Wa
    | `PLAY_WORKLOAD_IDENTITY_PROVIDER` | `projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/signalk-ui/providers/github` |
    | `PLAY_SERVICE_ACCOUNT` | `signalk-play-upload@PROJECT_ID.iam.gserviceaccount.com` |
    | `PLAY_RELEASE_STATUS` | `draft` if Google Play answers that it takes only drafts, which it can until the app's setup is finished. Someone then has to release each build in Play Console. Otherwise leave it out |
+
+### The alerts video
+
+[alerts-video.mjs](../../scripts/alerts-video.mjs) records it on an emulator. Record it again when a release changes how a phone finds a boat, pairs with it, or shows an alarm, then put the new link in the declaration.
+
+On a Mac, start the server and the emulator from Terminal. macOS can keep programs that other apps start off the local network, and then the phone finds no boats.
+
+1. Start a test boat, with a port that nothing else uses:
+
+   ```bash
+   SIGNALK_DEV_DIR=.signalk/video SIGNALK_DEV_NAME=Aurora PORT=3019 npm run server
+   ```
+
+2. Start an emulator in English that runs Android API 37 or later with a 1080 × 1920 screen, and install the build to show on it. Keep one for this, since recording clears the app's data and changes some of the emulator's settings.
+3. Record, with the emulator's name from `adb devices`. The script needs `adb` on your path, or `ANDROID_HOME`:
+
+   ```bash
+   ANDROID_SERIAL=emulator-5554 PORT=3019 npm run video:alerts
+   ```
+
+4. Watch `.signalk/alerts-video.webm` with the sound on. The list of boats shows every one on your network, so check that you're happy for their names to be seen.
 
 ### Turning on the nights
 
