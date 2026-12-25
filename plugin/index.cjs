@@ -1,5 +1,6 @@
 const path = require('node:path')
 const backgrounds = require('./backgrounds.cjs')
+const landingPage = require('./landingPage.cjs')
 
 const ADDRESS = '/ui/'
 const WEBAPP = '/signalk-ui'
@@ -14,8 +15,8 @@ const FILES = path.join(__dirname, '../dist')
 module.exports = function (app) {
   let running = false
   let registered = false
-  const settings = () => app.config?.settings
   const photos = backgrounds(app)
+  const landing = landingPage(app, ADDRESS)
 
   return {
     id: 'signalk-ui',
@@ -34,9 +35,7 @@ module.exports = function (app) {
     },
     start(options) {
       running = true
-      const wanted = options?.landingPage !== false
-      if (wanted && settings() && !settings().landingPage) settings().landingPage = ADDRESS
-      if (!wanted) releaseLandingPage()
+      landing.set(options?.landingPage !== false)
       photos.start()
       if (registered) return
       registered = true
@@ -59,13 +58,8 @@ module.exports = function (app) {
     stop() {
       running = false
       photos.stop()
-      releaseLandingPage()
+      landing.set(false)
     }
-  }
-
-  // The server sometimes saves its settings, ours included, so a landing page of /ui/ counts as ours whoever wrote it.
-  function releaseLandingPage() {
-    if (settings()?.landingPage === ADDRESS) delete settings().landingPage
   }
 }
 
