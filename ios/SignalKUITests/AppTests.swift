@@ -519,9 +519,15 @@ final class AppTests: XCTestCase {
         let alert = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Anchor dragging'")).firstMatch
         let isHeard = alert.waitForExistence(timeout: 15 * patience)
         picture("3 From the boat while locked")
+        // It calms down, and what is up says so.
+        try await raise("navigation.anchor", "warn", "Anchor dragging")
+        let calmer = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Anchor dragging' AND label CONTAINS 'Warning'")).firstMatch
+        let isLowered = calmer.waitForExistence(timeout: 10 * patience)
+        picture("4 Calmer")
         try await raise("mob", "normal", "")
         try await raise("navigation.anchor", "normal", "")
         XCTAssertTrue(isHeard)
+        XCTAssertTrue(isLowered, "Still up as an alarm")
     }
 }
 

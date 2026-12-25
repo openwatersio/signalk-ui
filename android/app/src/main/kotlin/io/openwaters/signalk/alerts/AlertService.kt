@@ -77,8 +77,8 @@ class AlertService : Service() {
     private val room = Room<Shown>(MOST_UP)
     /** Raises each again, once there is room for it. */
     private val again = mutableMapOf<String, () -> Unit>()
-    /** When each last got new words, by the phone's time since it started. */
-    private val saidAt = mutableMapOf<String, Long>()
+    /** When each was last posted, by the phone's time since it started. */
+    private val postedAt = mutableMapOf<String, Long>()
     /** Those with new words that wait until the sound has had time. */
     private val rewording = mutableMapOf<String, Job>()
     private var soundingAgain: Job? = null
@@ -100,7 +100,7 @@ class AlertService : Service() {
                 _up.update { it + (left.tag to left.notification.extras.getLong(SINCE)) }
                 // What it says now is still to be heard.
                 said[left.tag] = ""
-                if (left.tag != TEST) room.enter(left.tag, shown.getValue(left.tag))
+                if (left.tag != TEST) room.enter(left.tag, shown.getValue(left.tag), isAlwaysIn = true, ::takeDown)
             }
         scope.launch {
             // The demo's are nobody's to answer.
@@ -128,6 +128,8 @@ class AlertService : Service() {
         if (intent?.action == STOP) stop(intent.getStringExtra(TAG).orEmpty(), UrgentLevel.entries[intent.getIntExtra(PRIORITY, 0)], intent.getLongExtra(SINCE, 0))
         if (intent?.action == TEST) scope.launch {
             delay(TEST_DELAY)
+            // One from a moment ago would keep it quiet.
+            end(TEST)
             raise(TEST, null, Shown(AlertLevel.SOUNDING, UrgentLevel.ALARM), "Test alarm", "This is how an alarm from the boat reaches you.", R.drawable.ic_alarm)
             if (!(application as SignalKApp).alerts.isOn) stopSelf()
         }
@@ -211,10 +213,9 @@ class AlertService : Service() {
         if (stopped.staysStopped(tag, now.priority)) return
         // Android stops the sound of one that is only posted again.
         if (session != null && before == now && said[tag] == "$title\n$text") return
-        // New words end the sound, and an anchor alarm that counts the distance has some every second.
-        val isRinging = level.isAlarm && !now.isSilent && before == now
-        val left = Sounding.RING - (SystemClock.elapsedRealtime() - (saidAt[tag] ?: 0))
-        if (isRinging && tag in saidAt && left > 0) {
+        // New words start the sound of one that insists over, and an anchor alarm that counts the distance has some every second.
+        val left = Sounding.RING - (SystemClock.elapsedRealtime() - (postedAt[tag] ?: 0))
+        if (level == AlertLevel.REACHING_OUT && before == now && tag in postedAt && left > 0) {
             if (rewording[tag]?.isActive != true) rewording[tag] = scope.launch {
                 delay(left.milliseconds)
                 rewording.remove(tag)
@@ -223,7 +224,6 @@ class AlertService : Service() {
             return
         }
         if (session != null && !room.enter(tag, now, isAlwaysIn = tag == lostTag(session), ::takeDown)) return
-        saidAt[tag] = SystemClock.elapsedRealtime()
         val isUp = said.put(tag, "$title\n$text") != null
         val insists = level == AlertLevel.REACHING_OUT
         // New words alone make no sound, and a test is always heard.
@@ -257,7 +257,8 @@ class AlertService : Service() {
     }
 
     private fun post(tag: String, notice: Notice, withSound: Boolean) {
-        if (!withSound && notice.loud != null) muted += tag else muted -= tag
+        if (notice.loud != null) if (withSound) muted -= tag else muted += tag
+        postedAt[tag] = SystemClock.elapsedRealtime()
         manager.notify(tag, ID, if (withSound) notice.loud ?: notice.silent else notice.silent)
         if (checking?.isActive != true) checking = scope.launch {
             while (!posted.isEmpty) {
@@ -284,7 +285,7 @@ class AlertService : Service() {
         said.remove(tag)
         loud.remove(tag)
         muted.remove(tag)
-        saidAt.remove(tag)
+        postedAt.remove(tag)
         rewording.remove(tag)?.cancel()
         sounding.ended(tag)
         giveSoundBack(isAfterSound = false)
