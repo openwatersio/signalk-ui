@@ -496,7 +496,11 @@ function gauge(part: Part, drawing: Drawing) {
       <span
         className={cn('absolute inset-0 flex flex-col items-center justify-center gap-[3cqh]', !isAngle && 'pt-[7cqh]')}
       >
-        <Figure slot={slot} style={fit(roomOf(slot), isAngle ? 60 : 46, isSmall ? 30 : 26)} />
+        <Figure
+          slot={slot}
+          // A long number in a phone's smallest tile comes closer to the dial instead of being too small to read.
+          style={{ fontSize: `max(0.75rem, ${fit(roomOf(slot), isAngle ? 60 : 46, isSmall ? 30 : 26).fontSize})` }}
+        />
         {(slot.unit || !isAngle) && <span className="text-xs leading-none text-muted-foreground">{slot.unit}</span>}
       </span>
     </span>

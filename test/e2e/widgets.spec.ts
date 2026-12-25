@@ -554,7 +554,12 @@ for (const width of [320, 390, 412, 430])
           alternatorVoltage: plain(14.1, 'V', '0.0')
         }
       },
-      electrical: { solar: { 9: { panelPower: plain(186, 'W'), voltage: plain(13.6, 'V', '0.0') } } }
+      electrical: {
+        solar: { 9: { panelPower: plain(186, 'W'), voltage: plain(13.6, 'V', '0.0') } },
+        chargers: { 9: { voltage: plain(14.4, 'V', '0.0'), current: plain(-112.4, 'A', '0.0') } },
+        alternators: { 9: { voltage: plain(14.4, 'V', '0.0'), current: plain(100, 'A', '0.0') } }
+      },
+      navigation: { log: plain(12345.6, 'nm', '0.0') }
     })
     const engine = { type: 'widget', widget: 'engine', root: 'propulsion.port' }
     const solar = { type: 'widget', widget: 'solar-charger', root: 'electrical.solar.9' }
@@ -562,7 +567,23 @@ for (const width of [320, 390, 412, 430])
       { ...engine, id: 'large', size: '2x2' },
       { ...engine, id: 'wide', size: '2x1' },
       { ...solar, id: 'small', size: '1x1' },
-      { ...solar, id: 'wide-solar', size: '2x1' }
+      { ...solar, id: 'wide-solar', size: '2x1' },
+      ...['charger', 'alternator'].flatMap((widget) =>
+        ['1x1', '2x1'].map((size) => ({
+          type: 'widget',
+          widget,
+          root: `electrical.${widget}s.9`,
+          id: `${widget}-${size}`,
+          size
+        }))
+      ),
+      ...['number', 'gauge'].map((widget) => ({
+        type: 'widget',
+        widget,
+        paths: { value: { path: 'navigation.log' } },
+        id: widget,
+        size: '1x1'
+      }))
     ])
     await page.goto('/')
     await expect(page.getByText('14.1')).toBeVisible()
@@ -579,6 +600,14 @@ for (const width of [320, 390, 412, 430])
         }
       })
     )
+    for (const widget of ['charger', 'alternator'])
+      for (const tile of await page.locator(`[data-widget="${widget}"]`).all()) {
+        const sizes = await tile
+          .locator('.tabular-nums')
+          .evaluateAll((all) => all.map((number) => parseFloat(getComputedStyle(number).fontSize)))
+        expect(sizes).toHaveLength(2)
+        expect(sizes[0]).toBeCloseTo(sizes[1]!, 1)
+      }
     for (const { text, size, fits, isCut } of numbers) {
       expect(size, `${text}`).toBeGreaterThanOrEqual(12)
       expect(fits, `${text}`).toBe(true)
