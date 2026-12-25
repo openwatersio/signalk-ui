@@ -97,11 +97,19 @@ test('one of two tabs sounds, and the other when it closes', async ({ page, cont
   await raise('alarm')
   for (const tab of [page, other]) await expect(tab.getByText('Going too fast')).toBeVisible()
   const counts = async () => [await tones(page), await tones(other)]
-  await expect.poll(async () => Math.max(...(await counts()))).toBeGreaterThan(5)
-  expect(Math.min(...(await counts()))).toBe(0)
-  const [quiet, loud] = (await counts())[0] === 0 ? [page, other] : [other, page]
-  await loud!.close()
-  await expect.poll(() => tones(quiet!)).toBeGreaterThan(2)
+  // One that hears of it later can take it over from the first, and then only that one goes on.
+  let loud: Page[] = []
+  await expect(async () => {
+    const before = await counts()
+    await page.waitForTimeout(4000)
+    const after = await counts()
+    loud = [page, other].filter((_, i) => after[i]! > before[i]!)
+    expect(loud).toHaveLength(1)
+  }).toPass()
+  const quiet = loud[0] === page ? other : page
+  const before = await tones(quiet)
+  await loud[0]!.close()
+  await expect.poll(() => tones(quiet)).toBeGreaterThan(before + 2)
 })
 
 test('Preferences turns sound off, sets its volume and tests it', async ({ page }) => {
