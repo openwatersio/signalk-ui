@@ -1,8 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { connection } from '@/server/connection'
-import { lookFor, type Look } from './look'
+import { lookFor, LOOKS, showLook, type Look } from './look'
 
-export const LOOKS = { light: 'Light', dark: 'Dark', night: 'Night' } as const satisfies Record<Look, string>
 /** Automatic follows the boat, and the device when the boat doesn't say. Anything else stays as chosen. */
 export type Theme = 'auto' | Look
 
@@ -29,12 +28,10 @@ function currentLook(): Look {
   return savedLook(LAST_KEY) ?? lookFor({}, prefersDark.matches)
 }
 
-/** Colors are in styles/theme.css. This only says which set to use. */
 export function applyTheme() {
   look = currentLook()
   if (current === 'auto' && connection.conditions) localStorage.setItem(LAST_KEY, look)
-  document.documentElement.dataset.theme = look
-  document.documentElement.classList.toggle('dark', look !== 'light')
+  showLook(look)
   colorWindow()
   for (const listener of listeners) listener()
 }
