@@ -20,7 +20,7 @@ These are the ideas behind it. They guide what gets built here, and what is bett
 | Data | Data | Built |
 | Notifications | Notifications | Built. Sound and escalation are not. See the [spec](specs/notifications.md) |
 | Settings | Its page in Add-ons, as a form made from its schema | Built |
-| Widgets | Home | A [draft format](specs/widgets.md). Not built |
+| Widgets | Home, and a phone's own home screen | A [draft format](specs/widgets.md). Not built |
 | Things on a map | A chart app | Not designed here |
 
 Home opens every webapp on the boat, and will keep doing so. Some jobs, such as a chart, deserve an app of their own.
