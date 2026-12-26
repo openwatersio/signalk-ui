@@ -87,11 +87,19 @@ test('offers no restart that Signal K would refuse, with security off', async ({
 })
 
 test('holds Restart back while something is being installed', async ({ page }) => {
-  await page.route('**/skServer/appstore/install*/**', () => {})
-  await page.goto('#/plugins/signalk-tides')
-  await page.getByRole('button', { name: 'Install', exact: true }).click()
+  let isInstalling = true
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    const store = await response.json()
+    const tides = store.available.find((e: { name: string }) => e.name === 'signalk-tides')
+    await route.fulfill({ response, json: { ...store, installing: isInstalling ? [{ ...tides, isInstalling }] : [] } })
+  })
   await page.goto('#/settings/server')
-  await expect(page.getByRole('main').getByRole('button', { name: 'Restart', exact: true })).toBeDisabled()
+  const button = page.getByRole('main').getByRole('button', { name: 'Restart', exact: true })
+  await expect(button).toBeDisabled()
+  isInstalling = false
+  await page.reload()
+  await expect(button).toBeEnabled()
 })
 
 test('asks for a restart when the server says that a moved antenna needs one', async ({ page }) => {

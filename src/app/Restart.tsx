@@ -132,12 +132,11 @@ export function useCanRestart() {
 }
 
 /** Whether a restart would cut off something on its way: a plugin or Signal K being installed, updated or uninstalled. */
-export function useIsRestartHeld() {
-  const { changed, catalog } = usePlugins()
+export function useIsInstalling() {
+  const { changed } = usePlugins()
   // The server looks each one up before it says that it's on its way.
   const isAsking = useIsMutating({ mutationKey: USES_NPM }) > 0
-  // Until the store has answered, nothing says whether there are any.
-  return catalog.isPending || isAsking || changed.some(isBusy)
+  return isAsking || changed.some(isBusy)
 }
 
 const isDone = ({ change }: Plugin) => change?.step === 'done'
@@ -172,12 +171,13 @@ function Names({ of: things }: { of: { name: string }[] }) {
  * finishes any number of changes. For admins, since only they can restart it, and only once they can press the button.
  */
 export function RestartBar() {
-  const { changed } = usePlugins()
+  const { changed, catalog } = usePlugins()
+  const isInstalling = useIsInstalling()
   const settings = useWaiting()
   const { ask } = useRestart()
   const canRestart = useCanRestart()
-  const isHeld = useIsRestartHeld()
-  const waiting = isHeld ? [] : [...changed.filter(isDone).map(nameOf), ...settings]
+  // Until the store has answered, nothing says whether anything is.
+  const waiting = catalog.isPending || isInstalling ? [] : [...changed.filter(isDone).map(nameOf), ...settings]
   return (
     // Always there, since a screen reader only says what joins a live region it already knows.
     <div role="status" className="flex-none">

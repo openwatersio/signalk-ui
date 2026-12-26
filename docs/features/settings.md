@@ -64,7 +64,7 @@ Some changes take effect only when Signal K restarts, such as network settings, 
 - With security disabled, Signal K refuses to restart itself. The bar has no button then, and asks for a restart by hand. The boat's page doesn't offer one either.
 - Settings that wait are remembered in the browser that saved them, so an admin on another device doesn't see those in the bar.
 
-Restart Signal K is also on the boat's page for admins, under Server, for any other time. It waits while anything is being installed, updated or uninstalled. If Signal K can't be reached or doesn't answer, a message says that it couldn't be restarted.
+Restart Signal K is also on the boat's page for admins, under Server, for any other time. The button is disabled while anything is being installed, updated or uninstalled. If Signal K can't be reached or doesn't answer, a message says that it couldn't be restarted.
 
 ## What isn't in Settings
 
