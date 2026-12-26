@@ -135,16 +135,22 @@ interface FigureProps {
   room: number
   /** Its size, which reads the room from `ROOM`. */
   style: CSSProperties
+  /** What the room is of, when it is that of several numbers sized together. */
+  of?: string
 }
 
-function Figure({ slot, room, style }: FigureProps) {
+function Figure({ slot, room, style, of = slot.format ?? '' }: FigureProps) {
   // The room is held and then eased, so a number that changes length neither flickers between sizes nor jumps to one.
-  // Another value, unit or number of decimals is sized afresh.
-  const held = useHeld(room, `${slot.name} ${slot.format ?? ''}`)
+  // Another value, or the same one written another way, is sized afresh.
+  const held = useHeld(room, of)
   return (
     <span
       style={
-        { ...style, '--figure-room': held, color: isOff(slot.state) ? COLORS[slot.state] : undefined } as CSSProperties
+        {
+          ...style,
+          '--figure-room': Number(held.toFixed(2)),
+          color: isOff(slot.state) ? COLORS[slot.state] : undefined
+        } as CSSProperties
       }
       className="leading-none font-semibold tracking-tight whitespace-nowrap tabular-nums transition-[--figure-room] duration-300 ease-out motion-reduce:transition-none"
     >
@@ -215,14 +221,22 @@ const shownIn = (part: Part, drawing: Drawing) =>
     return slot ? [{ child, slot, word: child.label === undefined ? '' : textOf(child.label, drawing) }] : []
   })
 const widestOf = (shown: { slot: SlotData }[]) => Math.max(USUAL, ...shown.map(({ slot }) => roomOf(slot)))
+/**
+ * The room of the longest of several numbers, held for them all at once: they keep one size while one of them is
+ * held, and the hold outlasts a number that is drawn anew.
+ */
+function useWidest(shown: { slot: SlotData }[]) {
+  const of = shown.map(({ slot }) => slot.format ?? '').join('\n')
+  return { widest: useHeld(widestOf(shown), of), of }
+}
 
 /** Between numbers centered in columns of their own, in rem. */
 const CENTERED_GAP = 1
 
 /** Several values that matter alike, side by side in numbers of one size, each over its word and unit. */
-function equals(part: Part, drawing: Drawing) {
+function Equals({ part, drawing }: { part: Part; drawing: Drawing }) {
   const shown = shownIn(part, drawing)
-  const widest = widestOf(shown)
+  const { widest, of } = useWidest(shown)
   return (
     <span
       style={{
@@ -235,7 +249,7 @@ function equals(part: Part, drawing: Drawing) {
       className={cn(MEASURED, 'grid')}
     >
       {shown.map(({ slot, word }, index) => (
-        <Stacked key={index} slot={slot} note={noteOf(word, slot.unit)} widest={widest} />
+        <Stacked key={index} slot={slot} note={noteOf(word, slot.unit)} widest={widest} of={of} />
       ))}
     </span>
   )
@@ -252,7 +266,7 @@ function Readings({ part, drawing }: { part: Part; drawing: Drawing }) {
   )
   const taken = words.reduce((a, b) => a + b, 0) + COLUMN_GAP * (count - 1)
   const unit = Math.max(0, ...shown.map(({ slot }) => smallWidth(slot.unit ?? '', 0.25)))
-  const widest = widestOf(shown)
+  const { widest, of } = useWidest(shown)
   const hasWords = words.some(Boolean)
   // The narrowest it can be with words beside the numbers.
   const needed = taken + count * (unit + SMALLEST * widest)
@@ -296,6 +310,7 @@ function Readings({ part, drawing }: { part: Part; drawing: Drawing }) {
                 <Figure
                   slot={slot}
                   room={widest}
+                  of={of}
                   style={{ fontSize: `min(100cqw / ${ROOM}, 100cqh - 0.875rem, 1.5rem)` }}
                 />
                 <span className="max-w-full truncate text-xs leading-[0.875rem] text-muted-foreground">
@@ -312,6 +327,7 @@ function Readings({ part, drawing }: { part: Part; drawing: Drawing }) {
                 <Inline
                   slot={slot}
                   room={widest}
+                  of={of}
                   style={{ fontSize: `min((100cqw - ${words[index % count]! + unit}rem) / ${ROOM}, 72cqh)` }}
                 />
               </span>
@@ -334,17 +350,27 @@ interface StackedProps {
   align?: keyof typeof ITEMS
   /** The room of the longest number it is one of, so that they all come out one size. */
   widest?: number
+  /** What that room is of. */
+  of?: string
   style?: CSSProperties
 }
 
 /** A number with its unit under it, as large as fits its box. */
-function Stacked({ slot, note, noteState = 'normal', align = 'center', widest = roomOf(slot), style }: StackedProps) {
+function Stacked({
+  slot,
+  note,
+  noteState = 'normal',
+  align = 'center',
+  widest = roomOf(slot),
+  of,
+  style
+}: StackedProps) {
   return (
     <span
       style={{ ...style, containerType: 'size' }}
       className={cn(MEASURED, 'flex flex-col justify-center gap-[5cqh]', ITEMS[align])}
     >
-      <Figure slot={slot} room={widest} style={fit(100, 64)} />
+      <Figure slot={slot} room={widest} of={of} style={fit(100, 64)} />
       {/* Kept even when empty, so the number sits at the same height in every tile. */}
       <span
         style={{ color: isOff(noteState) ? COLORS[noteState] : undefined }}
@@ -357,10 +383,10 @@ function Stacked({ slot, note, noteState = 'normal', align = 'center', widest = 
 }
 
 /** A number with its unit after it. */
-function Inline({ slot, room, style, hasUnit = true }: FigureProps & { hasUnit?: boolean }) {
+function Inline({ slot, room, style, of, hasUnit = true }: FigureProps & { hasUnit?: boolean }) {
   return (
     <span className="flex flex-none items-baseline gap-1">
-      <Figure slot={slot} room={room} style={style} />
+      <Figure slot={slot} room={room} of={of} style={style} />
       {hasUnit && slot.unit && <span className="text-xs text-muted-foreground">{slot.unit}</span>}
     </span>
   )
@@ -613,7 +639,7 @@ const PARTS: Record<string, (part: Part, drawing: Drawing) => ReactNode> = {
   stack,
   value,
   readings: (part, drawing) => <Readings part={part} drawing={drawing} />,
-  equals,
+  equals: (part, drawing) => <Equals part={part} drawing={drawing} />,
   label,
   portion: (part, drawing) => <Portion part={part} drawing={drawing} />,
   icon,

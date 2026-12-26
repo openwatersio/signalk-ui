@@ -49,6 +49,17 @@ describe('the room a number is sized for', () => {
     expect(result.current).toBe(2.5)
   })
 
+  it('holds a length in between in its turn', () => {
+    const { result, rerender } = held(3)
+    rerender({ width: 2.5, of: 'Current A' })
+    pass(HOLD - 1)
+    rerender({ width: 2, of: 'Current A' })
+    pass(1)
+    expect(result.current).toBe(2.5)
+    pass(HOLD)
+    expect(result.current).toBe(2)
+  })
+
   it('starts afresh for another value', () => {
     const { result, rerender } = held(3)
     rerender({ width: 2, of: 'Voltage V' })

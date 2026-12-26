@@ -85,6 +85,22 @@ describe('a charger', () => {
     }
   })
 
+  it('keeps its numbers one size when an alarm puts a shorter one in a longer one’s place', () => {
+    for (const size of ['1x1', '2x1'] as const) {
+      const { rerender, unmount } = charger(size, VOLTAGE, CURRENT)
+      rerender(
+        <Widget
+          item={{ type: 'widget', id: 'c', widget: 'charger', root: at, size }}
+          context={contextOf(VOLTAGE, CURRENT, HOT)}
+        />
+      )
+      const roomOf = (text: string) => screen.getByText(text).style.getPropertyValue('--figure-room')
+      expect(roomOf('14.4')).not.toBe('')
+      expect(roomOf('14.4')).toBe(roomOf('370'))
+      unmount()
+    }
+  })
+
   it('shows a temperature in an alarm zone', () => {
     charger('2x1', VOLTAGE, CURRENT, HOT)
     screen.getByText('14.4')

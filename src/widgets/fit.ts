@@ -46,14 +46,18 @@ export function useHeld(width: number, of: string) {
   if (held.of !== of || width > held.width) setHeld({ width, of })
   const room = held.of === of ? Math.max(width, held.width) : width
   const latest = useRef(width)
+  /** The longest it has been since the hold began. */
+  const longest = useRef(width)
   useEffect(() => {
     latest.current = width
+    longest.current = Math.max(longest.current, width)
   })
   const isShorter = width < room
   useEffect(() => {
     if (!isShorter) return
-    // Counted from when it last was that long, whatever shorter lengths it has had since.
-    const timer = setTimeout(() => setHeld({ width: latest.current, of }), HOLD)
+    longest.current = latest.current
+    // Counted from when it last was that long. A length in between that it has had since is held in its turn.
+    const timer = setTimeout(() => setHeld({ width: longest.current, of }), HOLD)
     return () => clearTimeout(timer)
   }, [isShorter, room, of])
   return room

@@ -37,7 +37,7 @@ export interface SlotData {
   side?: Side | null
   /** The longest an angle from the bow reads, so it turns without changing size. */
   widest?: string
-  /** What sets how the number is written, so a change of that is told from a change of the value. */
+  /** Which reading it is and what sets how its number is written, so a change of those is told from a change of the value. */
   format?: string
   name: string
   /** What to call it where the name doesn't fit. */
@@ -213,7 +213,13 @@ export function slotData(
   }
   const read = (places = decimals) => ({
     ...written(places),
-    format: `${places ?? display?.displayFormat ?? ''} ${display?.targetUnit ?? display?.symbol ?? ''}`
+    format: [
+      choice?.path,
+      choice?.source,
+      isSided,
+      places ?? display?.displayFormat,
+      display?.targetUnit ?? display?.symbol
+    ].join(' ')
   })
   return {
     isSet: !!choice?.path,
