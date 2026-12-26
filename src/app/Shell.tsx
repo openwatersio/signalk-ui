@@ -6,7 +6,6 @@ import { useIsAdmin } from '@/server/queries'
 import { Spinner } from '@/components/Message'
 import { usePublishedHeight } from '@/components/usePublishedHeight'
 import { BackgroundProvider, photoFailed, useBackground } from '@/home/backgrounds'
-import { AccountMenu } from './AccountMenu'
 import { Logo } from './Logo'
 import { menuIcon, menuItem, NAVIGATION, SETTINGS } from './navigation'
 import { Notifications } from './Notifications'
@@ -16,8 +15,8 @@ import { mix, parse, scrimFor, shade, toHex, topOf, type Rgb, type Top } from '.
 
 /**
  * The menu around every page: a bar at the bottom on a phone, icons down the side on a small tablet, a full list on
- * anything wider. An open app gets the room, so the list stays as icons. Settings, notifications and the account sit
- * at its foot, so they are there whatever the page is.
+ * anything wider. An open app gets the room, so the list stays as icons. Notifications and Settings sit at its
+ * foot, so they are there whatever the page is.
  */
 export function Shell() {
   const main = useScrollMemory()
@@ -44,9 +43,8 @@ export function Shell() {
         ))}
         {/* One row with the rest on a phone, and pushed to the foot of the side menu. */}
         <div className="contents md:mt-auto md:flex md:flex-col md:gap-1">
-          {isAdmin && <Destination {...SETTINGS} isWide={isWide} className="hidden md:flex" />}
           <Notifications isWide={isWide} />
-          <AccountMenu isWide={isWide} />
+          <Destination {...SETTINGS} isWide={isWide} />
         </div>
       </nav>
       {/* Pages keep clear of a status bar the page runs under. Only the photo goes behind it. */}
@@ -178,21 +176,14 @@ function useWindowColor(color: Rgb) {
   useEffect(() => () => setWindowColor(), [])
 }
 
-function Destination({
-  label,
-  icon: Icon,
-  to,
-  also,
-  isWide,
-  className
-}: (typeof NAVIGATION)[number] & { isWide: boolean; className?: string }) {
+function Destination({ label, icon: Icon, to, also, isWide }: (typeof NAVIGATION)[number] & { isWide: boolean }) {
   const { pathname } = useLocation()
   const isCurrent = to === '/' ? pathname === '/' : pathname === to || pathname.startsWith(`${to}/`)
   return (
     <Link
       to={to}
       aria-current={isCurrent || (also && pathname.startsWith(also)) ? 'page' : undefined}
-      className={cn(menuItem(isWide), className)}
+      className={menuItem(isWide)}
     >
       <Icon className={menuIcon(isWide)} />
       {label}

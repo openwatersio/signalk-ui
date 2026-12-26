@@ -5,7 +5,7 @@ import type { Theme } from './theme'
 import { LOOKS } from './look'
 import { setTheme, useLook, useTheme } from './theme'
 
-/** Chooses the colors, on the Preferences page. The choice is kept on this device, since each screen has its own light. */
+/** Chooses the colors, on the first page of Settings. The choice is kept on this device, since each screen has its own light. */
 export function AppearanceSettings() {
   const theme = useTheme()
   const look = useLook()

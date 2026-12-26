@@ -69,8 +69,11 @@ const merge = (into: Record<string, unknown>, from: Record<string, unknown>): Re
 }
 
 /** Gives the boat more to report than the sample data has, for this page only. Call it before the page loads. */
-export const report = (page: Page, more: Record<string, unknown> = DEVICES) =>
-  page.route('**/signalk/v1/api/vessels/self?*', async (route) => {
+export const report = async (page: Page, more: Record<string, unknown> = DEVICES) => {
+  if ('name' in more)
+    await page.route('**/signalk/v1/api/vessels/self/name', (route) => route.fulfill({ json: more.name }))
+  await page.route('**/signalk/v1/api/vessels/self?*', async (route) => {
     const response = await route.fetch()
     await route.fulfill({ response, json: merge((await response.json()) as Record<string, unknown>, more) })
   })
+}

@@ -27,6 +27,7 @@ const PAGES = {
   'source device': '#/settings/connections/nmea0183-sample-data/devices/II',
   settings: '#/settings',
   'settings search': '#/settings?q=port',
+  'the boat’s page': '#/settings/server',
   boat: '#/settings/boat',
   antennas: '#/settings/antennas',
   users: '#/settings/users',
@@ -58,7 +59,9 @@ for (const [name, address] of Object.entries(PAGES)) {
     await expect(
       page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: NOTIFICATIONS })
     ).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Account' })).toBeVisible()
+    await expect(
+      page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings', exact: true })
+    ).toBeVisible()
     const title = page.getByRole('heading', { level: 1 })
     for (const width of [320, page.viewportSize()!.width]) {
       await page.setViewportSize({ width, height: 820 })
@@ -82,7 +85,7 @@ test('the bar is as tall without a menu as with one, so titles stay in place', a
   }
   // Neither has Back, which would hold the bar open by itself.
   const withMenu = await heightOn('#/plugins', 'Plugins', 1)
-  expect(await heightOn('#/settings', 'Settings', 0)).toBe(withMenu)
+  expect(await heightOn('#/notifications', 'Notifications', 0)).toBe(withMenu)
 })
 
 test('the bar stays, and takes over the title once it scrolls away', async ({ page }) => {

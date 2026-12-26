@@ -509,6 +509,72 @@ test.describe('a tile’s menu that is still fading out', () => {
   })
 })
 
+test('marks a value in an alarm zone, and its number stays as it was', async ({ page }) => {
+  // One name after another gets too long for its line, so one of them fits only without a mark beside it.
+  const NAMES = Array.from({ length: 12 }, (_, index) => `Bilge ${'level '.repeat(6).slice(0, 2 * index + 1)}m`)
+  const boat = (state: string) => ({
+    bilge: Object.fromEntries(
+      NAMES.map((displayName, index) => [
+        `at${index}`,
+        {
+          value: 12.5,
+          $source: 'test',
+          timestamp: new Date().toISOString(),
+          meta: { units: 'm', displayName, zones: [{ lower: 10, state, message: 'High' }] }
+        }
+      ])
+    )
+  })
+  await page.routeWebSocket('**/signalk/v1/stream**', () => {})
+  await seed('user', [
+    ...NAMES.map((_, index) => ({
+      type: 'widget',
+      id: `full${index}`,
+      widget: 'number',
+      size: '1x1',
+      options: { name: 'full' },
+      paths: { value: { path: `bilge.at${index}` } }
+    })),
+    ...['number', 'bar', 'gauge'].map((widget) => ({
+      type: 'widget',
+      id: widget,
+      widget,
+      size: '1x1',
+      options: { range: { lower: 0, upper: 20 } },
+      paths: { value: { path: 'bilge.at11' } }
+    }))
+  ])
+  const numbers = () =>
+    page.locator('[data-widget] .tabular-nums').evaluateAll((all) =>
+      all.map((number) => {
+        const { x, y, width, height } = number.getBoundingClientRect()
+        return [x, y, width, height]
+      })
+    )
+  await report(page, boat('normal'))
+  await page.goto('./')
+  await expect(page.locator('[data-widget] .tabular-nums')).toHaveCount(15)
+  await page.evaluate(() => document.fonts.ready)
+  await expect(page.locator('[data-mark]')).toHaveCount(0)
+  const before = await numbers()
+
+  for (const state of ['warn', 'alarm']) {
+    await report(page, boat(state))
+    await page.reload()
+    await expect(page.locator(`[data-mark=${state}]`)).toHaveCount(15)
+    await page.evaluate(() => document.fonts.ready)
+    expect(await numbers()).toEqual(before)
+  }
+  // The mark is all inside its tile.
+  const inside = await page.locator('[data-mark]').evaluateAll((marks) =>
+    marks.map((mark) => {
+      const [own, tile] = [mark.getBoundingClientRect(), mark.closest('[data-widget]')!.getBoundingClientRect()]
+      return own.width >= 14 && own.top >= tile.top && own.right <= tile.right
+    })
+  )
+  expect(inside).not.toContain(false)
+})
+
 test('shows an angle with its sign when someone turns port and starboard off', async ({ page }) => {
   await report(page, {
     steering: {

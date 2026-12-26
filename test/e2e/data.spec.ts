@@ -4,7 +4,11 @@ import { report } from '../report'
 
 test('browses the boat’s data side by side, live', async ({ page }) => {
   let drops = 0
-  page.on('websocket', (socket) => socket.on('close', () => drops++))
+  const sent: unknown[] = []
+  page.on('websocket', (socket) => {
+    socket.on('close', () => drops++)
+    socket.on('framesent', ({ payload }) => sent.push(JSON.parse(String(payload))))
+  })
   await page.goto('#/plugins')
   await page.getByRole('link', { name: 'Data' }).first().click()
   // A tablet has room for the first group's values from the start.
@@ -46,6 +50,8 @@ test('browses the boat’s data side by side, live', async ({ page }) => {
   await page.getByRole('link', { name: 'Settings' }).first().click()
   await page.waitForTimeout(1500)
   expect(drops).toBe(0)
+  const all = sent.filter((message) => JSON.stringify(message).includes('"path":"*"'))
+  expect(all.at(-1)).toHaveProperty('unsubscribe')
 })
 
 test('Back steps up the path, however you got there', async ({ page }) => {

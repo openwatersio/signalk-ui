@@ -3,6 +3,7 @@ import { cn } from 'cn'
 import { withinTurn } from '@/data/angles'
 import type { Size } from '@/home/model'
 import { Sided } from '@/components/Sided'
+import { LEVEL_ICONS } from '@/notifications/levels'
 import { useFitting, useHeld } from './fit'
 import { WIDGET_ICONS } from './icons'
 import { saidOf, severityOf, shareOf, zoneShares, type SlotData, type State } from './slots'
@@ -23,6 +24,13 @@ const ROLE_COLORS: Record<Role, string> = {
 /** The color a state is drawn in. A value outside every zone takes the color of the words around it. */
 const COLORS: Record<State, string> = { normal: ROLE_COLORS.accent, ...ROLE_COLORS }
 export const isOff = (state: State) => state !== 'normal' && state !== 'nominal'
+
+/** The shape of an alarm zone, in its color. What it is on says the state in words, so a screen reader skips it. */
+export function StateMark({ state, className }: { state: State; className?: string }) {
+  if (state === 'normal' || state === 'nominal') return null
+  const Icon = LEVEL_ICONS[state]
+  return <Icon aria-hidden data-mark={state} className={className} style={{ color: COLORS[state] }} />
+}
 
 export interface Drawing extends Scope {
   size: Size
