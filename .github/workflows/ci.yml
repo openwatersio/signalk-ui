@@ -61,14 +61,21 @@ jobs:
           echo "web=$(scripts/affects-web.sh <<< "$files")" | tee -a "$GITHUB_OUTPUT"
 
   # Runs the built UI against a Signal K server installed for the run,
-  # including a real install, restart and uninstall of a plugin.
+  # including a real install, restart and uninstall of a plugin. The tests keep a
+  # machine's processors busy, so three machines each run a third of them.
   e2e:
+    # GitHub adds the part to the name.
     name: Browser tests
     needs: changes
     # Runs unless the check above says it doesn't need to. A skipped job counts as passed.
     if: ${{ !cancelled() && needs.changes.outputs.web != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      # What fails in one part says nothing about the others.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -83,12 +90,12 @@ jobs:
 
       - run: npx playwright install --with-deps chromium
 
-      - run: npm run test:e2e
+      - run: npm run test:e2e -- --shard=${{ matrix.part }}/${{ strategy.job-total }}
 
       - if: ${{ !cancelled() && failure() }}
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: test-results
+          name: test-results-${{ matrix.part }}-of-${{ strategy.job-total }}
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
