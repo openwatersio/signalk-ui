@@ -96,7 +96,9 @@ The goal is one place for everything on the boat that needs the crew's attention
 
 A sign-in can end while someone is changing settings. The sign-in page then covers the page they were on, and what they entered is still there once they sign in again.
 
-When a person or device requests access, an admin answers it in Notifications.
+Where Security lets people request accounts, the sign-in page has [Request an account](features/signing-in.md#requesting-an-account).
+
+A device's request is answered in Notifications too.
 
 ## Where each page goes
 

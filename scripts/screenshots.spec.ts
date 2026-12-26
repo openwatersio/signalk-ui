@@ -221,6 +221,29 @@ test('Settings: finding one', async ({ page }) => {
   await shoot(page, 'settings-search')
 })
 
+test.describe('Signing in', () => {
+  test.use({ storageState: { cookies: [], origins: [] } })
+
+  test('Signing in: requesting an account', async ({ page, playwright, baseURL }) => {
+    const admin = await playwright.request.newContext({ baseURL, storageState: SIGNED_IN })
+    const config = '/skServer/security/config'
+    const before = await (await admin.get(config)).json()
+    expect(await admin.put(config, { data: { ...before, allowNewUserRegistration: true } })).toBeOK()
+    try {
+      await page.setViewportSize({ width: 1100, height: 640 })
+      await page.emulateMedia({ colorScheme: 'light' })
+      await page.goto('./')
+      await page.getByRole('button', { name: 'Request an account' }).click()
+      await page.getByLabel('Username').fill('sam')
+      await page.getByLabel('Password').fill('a-password')
+      await shoot(page, 'request-account')
+    } finally {
+      await admin.put(config, { data: before })
+      await admin.dispose()
+    }
+  })
+})
+
 test('Notifications: the list', async ({ page }) => {
   const waiting = {
     'notifications.electrical.batteries.house.capacity.stateOfCharge': ['warn', 'House battery is at 20%'],

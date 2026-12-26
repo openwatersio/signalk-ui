@@ -1,4 +1,4 @@
-import { expect, SIGNED_IN, test, type BrowserContext, type Page } from '../fixtures'
+import { expect, SIGNED_IN, test, type BrowserContext, type Locator, type Page } from '../fixtures'
 import { report } from '../report'
 import { SERVER_URL } from '../ports'
 
@@ -112,31 +112,63 @@ test('an alarm keeps its toast while its card is out of sight', async ({ page })
   await expect(toasts(page).getByRole('group', { name: 'Fuel is under a quarter' })).toBeVisible()
 })
 
-test('a snoozed alarm stays away on that device, until it gets worse', async ({ page }) => {
+test('a silenced alarm still waits on every screen, until it gets worse or someone acknowledges it', async ({
+  page,
+  context
+}) => {
+  const other = await context.newPage()
+  await open(other)
   await open(page)
   await says({ [FAST]: DRAGGING })
-  const toast = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
+  const [toast, there] = [page, other].map((screen) =>
+    toasts(screen).getByRole('group', { name: 'The anchor is dragging' })
+  ) as [Locator, Locator]
   await expect(toast.getByRole('button', { name: 'Close' })).toHaveCount(0)
-  await toast.getByRole('button', { name: 'Snooze' }).click()
-  await page.getByRole('menuitem', { name: 'Until it ends' }).click()
-  await expect(toast).toHaveCount(0)
-  await bell(page).click()
-  await expect(page.getByRole('main').getByText('The anchor is dragging')).toBeVisible()
-  await page.goBack()
-  await page.waitForTimeout(500)
-  await expect(toast).toHaveCount(0)
+  await toast.getByRole('button', { name: 'Silence' }).click()
+  for (const one of [toast, there]) {
+    await expect(one).toContainText('Alarm · silenced')
+    await expect(one.getByRole('button')).toHaveCount(1)
+    await expect(one.getByRole('button')).toHaveAccessibleName('Acknowledge')
+  }
   // Many sources repeat themselves.
   await says({ [FAST]: DRAGGING })
   await page.waitForTimeout(500)
-  await expect(toast).toHaveCount(0)
+  await expect(toast).toContainText('Alarm · silenced')
+  // Signal K refuses to silence an emergency.
   await says({ [FAST]: { ...DRAGGING, state: 'emergency' } })
-  await expect(toast.getByRole('img', { name: 'Emergency' })).toBeVisible()
-  await toast.getByRole('button', { name: 'Snooze' }).click()
-  await expect(toast).toHaveCount(0)
-  await page.reload()
-  await expect(page.getByRole('link', { name: 'Notifications, 1 waiting' })).toBeVisible()
-  await page.waitForTimeout(500)
-  await expect(toast).toHaveCount(0)
+  await expect(toast).toContainText('Emergency · just now')
+  await expect(toast.getByRole('button')).toHaveCount(1)
+  await there.getByRole('button', { name: 'Acknowledge' }).click()
+  for (const one of [toast, there]) await expect(one).toHaveCount(0)
+})
+
+test('the alarm that sounds comes before a newer one that was silenced', async ({ page }) => {
+  await open(page)
+  await says({ [FAST]: DRAGGING })
+  await expect(toasts(page).getByRole('group', { name: 'The anchor is dragging' })).toBeVisible()
+  await says({ [LOW]: { ...LOW_FUEL, state: 'alarm', method: ['visual', 'sound'] } })
+  const newer = toasts(page).getByRole('group', { name: 'Fuel is under a quarter' })
+  await newer.getByRole('button', { name: 'Silence' }).click()
+  const sounding = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
+  await expect(sounding).toContainText('and 1 more')
+  await sounding.getByRole('button', { name: 'Silence' }).click()
+  await expect(toasts(page).getByRole('group')).toContainText('Alarm · silenced')
+})
+
+test('says that an answer was refused, though its toast has gone', async ({ page }) => {
+  await open(page)
+  await says({ [FAST]: DRAGGING })
+  let refuse = () => {}
+  const waits = new Promise<void>((done) => (refuse = done))
+  await page.route('**/notifications/*/silence', async (route) => {
+    await waits
+    await route.fulfill({ status: 403, json: {} })
+  })
+  await toasts(page).getByRole('button', { name: 'Silence' }).click()
+  await bell(page).click()
+  await expect(toasts(page).getByRole('group')).toHaveCount(0)
+  refuse()
+  await expect(page.getByText('Couldn’t silence it')).toBeVisible()
 })
 
 test('an app leaves full screen for an alarm, and not for a warning', async ({ page }) => {
@@ -213,11 +245,9 @@ test('an alarm can be seen and answered over an open dialog, which stays open', 
   await says({ [FAST]: DRAGGING })
   // Found by its role, so a screen reader finds it too.
   const toast = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
-  await toast.getByRole('button', { name: 'Snooze' }).click()
-  await page.getByRole('menuitem', { name: 'For 5 minutes' }).click()
-  await expect(toast).toHaveCount(0)
+  await toast.getByRole('button', { name: 'Silence' }).click()
+  await expect(toast).toContainText('Alarm · silenced')
   await expect(dialog).toBeVisible()
-  await says({ [FAST]: { ...DRAGGING, state: 'emergency' } })
   await toast.getByRole('button', { name: 'Acknowledge' }).click()
   await expect(toast).toHaveCount(0)
   await expect(dialog).toBeVisible()
@@ -230,9 +260,8 @@ test('a sign-in page over unsaved changes hides what is new from whoever is look
   await says({ [FAST]: DRAGGING })
   await toasts(page)
     .getByRole('group', { name: 'The anchor is dragging' })
-    .getByRole('button', { name: 'Snooze' })
+    .getByRole('button', { name: 'Acknowledge' })
     .click()
-  await page.getByRole('menuitem', { name: 'For 5 minutes' }).click()
   await says({ [OTHER]: { ...FLAT, state: 'alarm' } })
   const toast = toasts(page).getByRole('group', { name: 'The bow battery is low' })
   await expect(toast).toBeVisible()
@@ -247,7 +276,7 @@ test('a sign-in page over unsaved changes hides what is new from whoever is look
   await expect(toast).toBeVisible()
   // Raised meanwhile, so it is news.
   await expect(toasts(page).getByRole('group', { name: 'Fuel is under a quarter' })).toBeVisible()
-  // Snoozed before, and still is.
+  // Answered before, and still is.
   await expect(toasts(page).getByRole('group')).toHaveCount(2)
 })
 
@@ -262,30 +291,21 @@ test('an alarm that makes no sound shows over a sign-in page that covers unsaved
   const signIn = page.getByRole('dialog', { name: 'Sign in to save your changes' })
   await expect(signIn).toBeVisible()
   await says({ [OTHER]: FLAT, [FAST]: { ...DRAGGING, method: ['visual'] } })
-  // Anyone may be looking, so it doesn't say what is wrong. Only who is signed in can acknowledge.
+  // Anyone may be looking, so it doesn't say what is wrong, and only who is signed in can answer.
   const toast = toasts(page).getByRole('group', { name: 'An alarm needs an answer' })
   await expect(toast).toBeVisible()
   await expect(toasts(page).getByRole('group')).toHaveCount(1)
-  await expect(toast.getByRole('button')).toHaveCount(1)
+  await expect(toasts(page).getByRole('button')).toHaveCount(0)
   await expect(toasts(page).getByText('The anchor is dragging')).toHaveCount(0)
-  await toast.getByRole('button', { name: 'Snooze' }).click()
-  await page.getByRole('menuitem', { name: 'For 5 minutes' }).click()
-  await expect(toast).toHaveCount(0)
   // Of two as urgent, the one that sounds comes first, however old.
   await says({ [LOW]: { ...LOW_FUEL, state: 'alarm', method: ['visual', 'sound'] } })
   const sounding = toasts(page).getByRole('group', { name: 'An alarm is sounding' })
   await expect(sounding).toBeVisible()
   await says({ [OTHER]: { ...FLAT, state: 'alarm', method: ['visual'] } })
-  await expect(sounding).toContainText('and 1 more')
-  // It is quiet from the first touch, while someone picks how long.
-  await sounding.getByRole('button', { name: 'Snooze' }).click()
-  await expect(page.getByRole('menuitem', { name: 'For 5 minutes' })).toBeVisible()
-  await expect(toast).toContainText('and 1 more')
-  await expect(sounding).toHaveCount(0)
-  await page.keyboard.press('Escape')
-  // More urgent, so it is back. An emergency always sounds.
+  await expect(sounding).toContainText('and 2 more')
+  // An emergency always sounds.
   await says({ [FAST]: { ...DRAGGING, state: 'emergency', method: ['visual'] } })
-  await expect(toasts(page).getByRole('group', { name: 'An emergency is sounding' })).toContainText('and 1 more')
+  await expect(toasts(page).getByRole('group', { name: 'An emergency is sounding' })).toContainText('and 2 more')
   await signIn.getByLabel('Password').fill('admin')
   await signIn.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByLabel('Delay (seconds)')).toHaveValue('30')
@@ -324,6 +344,10 @@ test('that page doesn’t name an alarm that the boat hides from visitors', asyn
         for (const { addedNodes, removedNodes } of changes)
           for (const node of [...addedNodes, ...removedNodes]) seen.push(node.textContent ?? '')
       }).observe(document.body, { childList: true, subtree: true })
+      // On a slow screen, some of the page can draw between who is signed in changing and the rest hearing of it.
+      const { setTimeout } = window
+      window.setTimeout = ((run: TimerHandler, ms = 0, ...rest: unknown[]) =>
+        setTimeout(run, ms || 100, ...rest)) as typeof window.setTimeout
     })
     await page.getByRole('button', { name: 'Leave without saving' }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0)

@@ -16,7 +16,7 @@ The goal is **one place for everything on the boat that needs the crew's attenti
 1. **One place.** Everything that needs the crew is here, whatever raised it. Nobody has to check each app.
 2. **Calm by default.** Most notifications start as something you can see, and get louder only when nobody answers or things get worse.
 3. **Never quiet when it matters.** A man overboard, a fire or a dragging anchor is immediate, everywhere, with no steps to climb.
-4. **One answer for the whole boat.** Acknowledge on a phone and the helm display stops too.
+4. **One answer for the whole boat.** Silence or acknowledge on a phone and the helm display stops too.
 5. **One notification system a plugin can rely on** in place of building its own.
 6. **The same on every client.** A browser tab, the installed web app and a native app agree on what a notification is and how urgent it has become.
 
@@ -66,7 +66,7 @@ Five levels of attention. Each notification starts on one, and climbs while nobo
 
 ### Where each priority starts
 
-The times are starting points, to be tuned on a boat. On the web they are set in one place, [ladder.ts](../../src/notifications/ladder.ts), with how often a chime repeats and how long a snooze lasts. How an alarm builds is beside its notes, in [player.ts](../../src/notifications/player.ts). The times of the sounds are the web's own. The climb is checked by the [cases](../../test/contract/ladder.json) the native apps share.
+The times are starting points, to be tuned on a boat. On the web they are set in one place, [ladder.ts](../../src/notifications/ladder.ts), with how often a chime repeats. How an alarm builds is beside its notes, in [player.ts](../../src/notifications/player.ts). The times of the sounds are the web's own. The climb is checked by the [cases](../../test/contract/ladder.json) the native apps share.
 
 | Priority | Starts at | Climbs while unanswered | Stops at |
 | --- | --- | --- | --- |
@@ -126,19 +126,18 @@ A browser tab only does any of this while it's open and awake. Reaching a device
 
 ## Answering
 
-Two answers: one for this device, and one for everyone.
+Two answers, both for everyone.
 
 | Action | What it does | Ends |
 | --- | --- | --- |
-| **Snooze** | Stops the sound and takes the toast away on this device only. The notification stays in the list, still unanswered | When its time is up, the priority rises or someone ends it early |
-| **Acknowledge** | "I've seen it." Sound and motion stop on every device, and the notification stays listed while the condition lasts | When the priority rises |
+| **Silence** | "I hear it." The sound stops on every device. The notification still waits for someone to acknowledge it | When the priority rises, or it ends and comes back |
+| **Acknowledge** | "I've seen it." Sound and motion stop on every device, and the notification stays listed while the condition lasts | When the priority rises, or it ends and comes back |
 
-- **Acknowledge is shared.** Signal K sends it to every client, so one device answers for all.
+- **Both are Signal K's own.** It sends them to every client, so one device answers for all, whichever app is on it. Nothing about an answer is kept on a device.
 - **One at a time.** Both are for one notification, since an answer that covers everything hides the one that arrived a moment before the tap.
-- **Snooze starts at the first touch,** for 5 minutes, and then offers 1 hour or until it ends. An emergency is snoozed for 1 minute, with nothing to pick. Anyone can snooze, signed in or not.
-- **A snooze is for what it was given to.** Another alarm sounds, and so does the same one once it is more urgent.
-- **One until it ends doesn't outlive what it was for.** It goes when the notification was raised again after it. When nothing says whether it was, a page that opens trusts the snooze for an hour.
-- **Signal K's Silence isn't offered.** It stops the sound for everyone, has no end and can't be undone, which is neither of the two answers. One that another app sends is followed, except for an emergency, which Signal K says can't be silenced.
+- **An emergency has only Acknowledge,** because Signal K refuses to silence one.
+- **An alert has only Acknowledge,** because it chimes once. So does a notification that makes no sound, or is already silenced.
+- **Only someone who may write to Signal K can answer.** Anyone else has no buttons, and can turn all sound off for their own device in Preferences.
 
 ## Fewer notifications
 
@@ -196,18 +195,18 @@ Whatever needs an answer, or joins Notifications while the UI is open, is also a
 
 - **Alarms, emergencies and access requests stay** until someone answers on any device, or they end. The rest leave after 8 seconds, including alerts, warnings, updates and failing plugins.
 - **One that stays comes back** when the app opens, or when someone leaves Notifications without having closed it, until it's answered.
-- **An alarm or emergency has no way to close it,** only Snooze and Acknowledge, so that what each press does is clear. A warning is the same once it has climbed to an alarm's sound.
+- **An alarm or emergency has no way to close it,** only Silence and Acknowledge, so that what each press does is clear. A warning is the same once it has climbed to an alarm's sound.
 - **Anyone can close the others,** which changes nothing in Notifications. One that stays is then hidden on that screen until the app is opened again, it becomes more urgent, or it is raised again, as it is when Signal K restarts.
-- **Silence isn't enough.** An alarm silenced from another app is still unanswered, so its toast stays.
+- **Silence isn't enough.** A silenced alarm still waits for someone to acknowledge it, so its toast stays, says "Alarm · silenced", and has only Acknowledge. A warning that had climbed to an alarm's sound makes none once it is silenced, so its toast goes.
 - **An alarm or emergency is answered on its toast.** An access request isn't, because it needs a permission, and a device's needs an expiration too. Its toast has no Approve or Deny.
 - **Touching one opens what its row opens.** The toast for an access request opens the request in Notifications, where its choices are in view.
 - **An app leaves full screen** when an alarm or emergency arrives, because an app that fills the screen covers the toast.
-- **Two at most:** one for those that stay and one for those that leave. Each shows the most urgent, and "and 2 more" leads to Notifications. An access request comes after any alarm.
+- **Two at most:** one for those that stay and one for those that leave. Each shows the most urgent, and of two as urgent the one that sounds, and "and 2 more" leads to Notifications. An access request comes after any alarm.
 - **Of those that leave, only what is new.** What was there when the page connected isn't, and neither is what the server sends again within 5 minutes of the connection coming back. One raised while the connection was away is. One that becomes more urgent is new again.
 - **A value that hovers at its limit** doesn't toast again within a minute, unless it's an alarm or an emergency.
 - **None while Notifications is the open page,** since everything is in view there. Opening it takes them away, and those that stay come back on leaving it, unless someone closed them first. Nothing gets one on the page it leads to either, such as an alarm on the page of its value while it can be seen there, or on another that shows the same, such as Updates for an update that failed. One that stays comes back once it can't be seen.
 - **On the sign-in page too,** for someone who can see the boat without signing in.
-- **Over the sign-in page that covers unsaved changes,** whatever stays shows for as long as Signal K sends it, whether or not it makes a sound. It says only "An alarm needs an answer", or "An alarm is sounding", since anyone may be looking, and how many more there are. That is so on a boat open to everyone too, which can hide some notifications from visitors. It has Snooze and no Acknowledge, which needs a sign-in, and leads nowhere.
+- **Over the sign-in page that covers unsaved changes,** whatever stays shows for as long as Signal K sends it, whether or not it makes a sound. It says only "An alarm needs an answer", or "An alarm is sounding", since anyone may be looking, and how many more there are. That is so on a boat open to everyone too, which can hide some notifications from visitors. It has no answers, which need a sign-in, and leads nowhere.
 
 ### Failing plugins
 
@@ -319,13 +318,12 @@ Each of these is part of the design and can't be built under the second rule. Un
 | Change | What it allows | In the proposed Alerts API |
 | --- | --- | --- |
 | **A created time on every notification** | A device that wakes late climbs on time | Yes |
-| **Silence that ends** | Silence comes back after 2 minutes, or 30 seconds for an emergency | Yes |
+| **Silence that ends** | [Quiet for a while](../server-issues.md#a-silenced-alarm-stays-silent), for an emergency too. Silence comes back after 2 minutes, or 30 seconds for an emergency | Yes |
 | **Answers kept across a restart** | A restart at anchor doesn't sound everything again | Yes |
 | **History, with who answered** | A list of what happened overnight, and how often each notification fires | Yes |
 | **A wait, released** | Limits that ignore a brief dip | Merged separately ([#3367](https://github.com/SignalK/signalk-server/pull/3367)) |
 | **A margin on limits** | A value hovering at a limit gives one notification | No |
 | **A notification for lost data** | A dead depth sounder is a warning | Close: it marks a notification whose source went quiet |
-| **Snooze** | Hide a notification for an hour, 8 hours, or until it's next back to normal, visibly | No |
 | **Ladder settings for each notification** | An admin changes where one notification starts and how fast it climbs | No |
 | **Silence for people who can't write** | A display that isn't signed in can stop a siren ([#2528](https://github.com/SignalK/signalk-server/issues/2528)) | Not checked |
 | **Where to send push** | Reaching a phone that is asleep or ashore | No |
@@ -342,15 +340,17 @@ Most of the list is in the Alerts API, for notifications raised through it. The 
 - **A boat's clock that is set while a device is connected** throws off the start of whatever is raised after, since the device only hears the server's time when it connects. If the clock was fast, it can start at its loudest.
 - **A boat's clock that is set after a notification was raised** can make its climb start early, at its loudest, or late. The notification carries the old time, and the server says its own only when the connection opens.
 - **A created time can make a climb start early** on a device that opens after the priority rose, since it says only when the notification was first raised.
-- **An alarm can arrive without sound after a silenced warning,** from a plugin that copies the method of the notification it replaces, as an anchor alarm is known to. It looks the same as one an admin turned the sound off for, so it stops at Shown.
-- **Silence doesn't come back.** Until the server times it, a silenced warning stays quiet until someone looks or it becomes an alarm.
+- **An alarm can arrive without sound after [a warning that was silenced or acknowledged](../server-issues.md#an-answered-warning-can-take-the-sound-off-the-alarm-after-it),** from a plugin that copies the method of the notification it replaces, as the Anchor Alarm plugin does. It looks the same as one an admin turned the sound off for, so it stops at Shown.
+- **Silence has no end.** Until the server times it, a silenced notification stays quiet until it ends or gets more urgent, whether or not anyone acknowledges it.
+- **A value that hovers at its limit sounds again** each time it comes back, even just after someone silenced or acknowledged it, since Signal K takes it for a new notification.
+- **A device that can't answer can't stop one alarm.** Someone who isn't signed in, or can only view, can turn all sound off in Preferences, emergencies included. Its toast can't be closed either. The sign-in page that covers unsaved changes doesn't lead there, so its sound lasts until someone signs in, leaves the page or answers elsewhere.
 - **A restart forgets every answer.** Notifications that were acknowledged sound again on every device.
 - **A browser can't be relied on to wake anyone.** A sleeping tablet or a phone on silent plays nothing. The wired sounder is the dependable route until push exists.
 - **Whether the sounds are heard over an engine, or wake anyone, is untested.** Both have to be tried on a boat.
 - **An acknowledge doesn't reach NMEA 2000 devices.** The chart plotter that raised a notification keeps sounding. The Alarm Silencer plugin sends it back today.
 - **A recovered plugin is only noticed while an admin has the UI open.** A dismissed failure can stay hidden through a recovery, or another failed install, that nobody saw. The 10 minutes start again when the connection drops.
 - **With security off, a dismissed plugin is hidden in one browser only.**
-- **With the server's notification handling turned off**, notifications carry nothing to answer with, so they are listed with only Snooze. Saying so, with a link to the setting, is still to do.
+- **With the server's notification handling turned off**, notifications carry nothing to answer with, so they are listed without answers, and only turning sound off in Preferences stops them. Saying so, with a link to the setting, is still to do.
 
 ## Open decisions
 

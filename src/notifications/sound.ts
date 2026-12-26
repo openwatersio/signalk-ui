@@ -6,50 +6,7 @@ import { URGENT_LEVELS, type BoatNotification, type UrgentLevel } from './model'
 export type Alarm = 'alarm' | 'urgent' | 'emergency'
 export type Chime = 'alert' | 'warning'
 
-/** Someone snoozed a notification on this device, for as long as it gets no more urgent. */
-export interface Snooze {
-  at: number
-  /** Missing when it lasts until the notification ends. */
-  until?: number
-  level: UrgentLevel
-}
-/** By the notification's key. */
-export type Snoozes = ReadonlyMap<string, Snooze>
-
 const urgency = (level: UrgentLevel) => URGENT_LEVELS.indexOf(level)
-
-/** A page redraws every few seconds, so what it takes for now can be a little before the snooze. */
-const SLACK_MS = 10_000
-
-/** Whether time is up, or the device's clock was set back to before it started. */
-const isOver = ({ at, until }: Snooze, now: number) => at > now + SLACK_MS || (until !== undefined && until <= now)
-
-export function snoozeOf(snoozes: Snoozes, { key, level }: Pick<BoatNotification, 'key' | 'level'>, now: number) {
-  const snooze = snoozes.get(key)
-  return snooze && !isOver(snooze, now) && urgency(level) <= urgency(snooze.level) ? snooze : undefined
-}
-
-/** How long one until it ends is trusted by a page that just opened, when nothing says if it ended in between. */
-const TRUSTED_MS = 60 * 60_000
-
-/**
- * The snoozes that still count, now that the climbs went from `before` to `after`. One with a length outlasts what it
- * was given to. One until it ends goes with the climb, which a value that hovers at its limit doesn't end.
- */
-export function stillSnoozed(snoozes: Snoozes, before: Clock, after: Clock, now: number): Snoozes {
-  const counts = (key: string, snooze: Snooze) => {
-    const climb = after.climbs.get(key)
-    if (isOver(snooze, now) || (climb && urgency(climb.level) > urgency(snooze.level))) return false
-    if (snooze.until !== undefined) return true
-    if (!climb) return false
-    const was = before.climbs.get(key)
-    // It starts over when it gets less urgent too, and is still the same one.
-    if (was && (was.since === climb.since || was.level !== climb.level)) return true
-    return was || climb.says ? climb.since <= snooze.at : now - snooze.at <= TRUSTED_MS
-  }
-  const left = [...snoozes].filter(([key, snooze]) => counts(key, snooze))
-  return left.length === snoozes.size ? snoozes : new Map(left)
-}
 
 /** What each notification last chimed for, or would have, by its key. */
 export type Heard = ReadonlyMap<string, { since: number; level: UrgentLevel; at: number }>
@@ -62,7 +19,7 @@ export interface Hearing {
   loudest?: { level: UrgentLevel; alarm: Alarm }
   /** A chime that is due now. None is while an alarm sounds. */
   chime?: { key: string; level: UrgentLevel; chime: Chime }
-  /** Every one that has climbed as far as an alarm sound, snoozed or not. */
+  /** Every one that has climbed as far as an alarm sound. */
   alarming: readonly string[]
 }
 
@@ -74,7 +31,6 @@ export function hear(
   before: Heard | undefined,
   listed: readonly Listed[],
   { climbs }: Clock,
-  snoozes: Snoozes,
   now: number,
   asOf = now
 ): Hearing {
@@ -89,12 +45,10 @@ export function hear(
     const since = climbs.get(n.key)?.since ?? now
     const seconds = (asOf - since) / 1000
     const { attention, makesSound } = attentionFor(n, seconds)
-    const isSnoozed = !!snoozeOf(snoozes, n, now)
     if (makesSound && ATTENTION.indexOf(attention) >= ATTENTION.indexOf('sounding')) {
       // So that it says nothing new if it gets less urgent.
       heard.set(n.key, { since, level: n.level, at: now })
       alarming.push(n.key)
-      if (isSnoozed) continue
       const rank = ATTENTION.indexOf(attention) * URGENT_LEVELS.length + urgency(n.level)
       if (loudest && loudest.rank >= rank) continue
       const alarm = n.level === 'emergency' ? 'emergency' : attention === 'reachingOut' ? 'urgent' : 'alarm'
@@ -106,7 +60,7 @@ export function hear(
     const isNew = last ? last.since !== since && urgency(n.level) >= urgency(last.level) : !!before
     const isAgain = attention === 'asking' && !!last && now - last.at >= chimesEvery(seconds) * 1000
     const isDue = makesSound && (isNew || isAgain)
-    if (isDue && !isSnoozed && (!chiming || urgency(n.level) > urgency(chiming.level))) chiming = n
+    if (isDue && (!chiming || urgency(n.level) > urgency(chiming.level))) chiming = n
     if (!last || isDue || last.since !== since || last.level !== n.level)
       heard.set(n.key, { since, level: n.level, at: isDue || !last ? now : last.at })
   }
