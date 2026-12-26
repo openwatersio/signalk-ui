@@ -175,13 +175,17 @@ final class Servers {
     /// The most urgent alarm on a boat that isn't open, and how many more there are. A web app covers the open one's too.
     func alarm(isMenuCovered: Bool) -> (first: Alarm, more: Int)? {
         let shown = connected.filter { isMenuCovered || $0.id != openID }.flatMap(alarms)
-            .filter { !$0.session.closedIDs.contains($0.notification.id) }
         guard let first = shown.max(by: { $0.notification.level < $1.notification.level }) else { return nil }
         return (first, shown.count - 1)
     }
 
+    /// What the line on an open web app stands for, each by its boat and its place there.
+    var alarmsNow: [String: BoatNotification] {
+        Dictionary(connected.flatMap(alarms).map { ("\($0.session.id) \($0.notification.id)", $0.notification) }) { first, _ in first }
+    }
+
     private func alarms(on session: Session) -> [Alarm] {
-        session.notifications.filter { !$0.isAcknowledged && $0.level >= .alarm }.map { Alarm(session: session, notification: $0) }
+        session.notifications.filter { !$0.isAcknowledged && $0.level >= .alarm && !session.closedIDs.contains($0.id) }.map { Alarm(session: session, notification: $0) }
     }
 }
 

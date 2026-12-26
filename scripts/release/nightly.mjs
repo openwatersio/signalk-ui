@@ -75,6 +75,9 @@ export function isWanted({ app, event, chosen, scheduled, isChanged }) {
   return (scheduled ?? '').split(/[\s,]+/).includes(app) && isChanged
 }
 
+/** An app's folder, without the files beside its code that only people and git read, as in affects-native.sh. */
+export const contentsOf = (app) => ['--', app, `:(exclude,glob)${app}/*.md`, `:(exclude)${app}/.gitignore`]
+
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim()
 const isKnown = (commit) => {
   try {
@@ -88,7 +91,7 @@ const isKnown = (commit) => {
 /** Titles of what was merged into an app since a commit. A merge commit's own subject only names the branch. */
 function titlesSince(since, app) {
   if (!since) return []
-  const log = git('log', '--first-parent', '--format=%s%x1f%b%x1e', `${since}..HEAD`, '--', app)
+  const log = git('log', '--first-parent', '--format=%s%x1f%b%x1e', `${since}..HEAD`, ...contentsOf(app))
   return log
     .split('\x1e')
     .map((entry) => entry.trim().split('\x1f'))
@@ -114,7 +117,7 @@ async function main() {
   const outputs = { number: buildNumber(new Date()) }
   for (const app of Object.keys(APPS)) {
     const since = found[app] && isKnown(found[app]) ? found[app] : undefined
-    const isChanged = !since || unsure.has(app) || git('diff', '--name-only', since, 'HEAD', '--', app) !== ''
+    const isChanged = !since || unsure.has(app) || git('diff', '--name-only', since, 'HEAD', ...contentsOf(app)) !== ''
     const isUploading = isWanted({
       app,
       event: env.GITHUB_EVENT_NAME,
