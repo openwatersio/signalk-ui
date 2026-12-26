@@ -122,7 +122,7 @@ export function ConnectionPage() {
     const next = toServer(form, connection)
     save.mutate(next, {
       onSuccess: () => {
-        if (connection && next.id !== id) moveAsked(id, next.id, remoteOf(toForm(connection)))
+        if (connection && next.id !== id) moveAsked(connection.id, next.id, remoteOf(toForm(connection)))
         if (isNew || next.id !== id) void navigate(pathOf(next.id), { replace: true, state: SAVED })
       },
       onError: (problem) => toast.error('Couldn’t save', { description: problem.message })
