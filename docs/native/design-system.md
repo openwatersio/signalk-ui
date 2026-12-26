@@ -171,6 +171,8 @@ With Reduce Transparency on, iOS makes the glass solid. The apps check that Home
 
 ### The main menu
 
+This section describes the menu the apps have today. The one they are built toward, with the dashboards in it, a bell for Notifications and Settings in place of Account, is in [the main menu's spec](../specs/navigation.md).
+
 | | Phone | Tablet |
 | --- | --- | --- |
 | **Web** | A bar at the bottom | A strip of icons, or a full list when wide |
@@ -179,9 +181,9 @@ With Reduce Transparency on, iOS makes the glass solid. The apps check that Home
 
 **A phone on its side has little height.** On Android the menu moves to the side there, as a rail, and titles are small. While someone types, the title bar goes too, so the field stays in view above the keyboard.
 
-The items match the web's: Home, Data, Plugins, Notifications and Account. Notifications shows a badge and is for everyone, since it holds the boat's alarms. Plugins is for admins, and joins when it's built, [last](PLAN.md#stages).
+The items today match the web's: Home, Data, Plugins, Notifications and Account. Notifications shows a badge and is for everyone, since it holds the boat's alarms. Plugins is for admins, and joins when it's built, [last](PLAN.md#stages).
 
-**Account is a screen in the apps.** On the web it opens a menu, but a tab has to lead somewhere. It lists the server that is open and who is signed in, a way to [switch](#servers), Units, Appearance, Settings, Help, Sign out and, last, the privacy policy. That row leaves the app, so it opens in the browser. On a tablet, Settings has its own place in the menu, as on the web.
+**Account is a screen in the apps today.** On the web it opens a menu, but a tab has to lead somewhere. It lists the server that is open and who is signed in, a way to [switch](#servers), Units, Appearance, Settings, Help, Sign out and, last, the privacy policy. That row leaves the app, so it opens in the browser. On a tablet, Settings has its own place in the menu, as on the web.
 
 **What the web has in Preferences are rows of Account.** Units sits with the boat, because the boat keeps the choice and every device follows it. Appearance and alerts are this device's own. The Units row says which units someone sees, and leads to a page with each choice and a few of its units under it. For someone who can't choose, the row still says which units they see and leads nowhere. That is how both systems show something that is only there to read, so there is no line that explains it.
 

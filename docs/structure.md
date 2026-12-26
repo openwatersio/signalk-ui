@@ -1,6 +1,6 @@
 # Where things live
 
-This is how the UI is organized. Developer tools, the search for the whole app and a list of every alert are not built yet. The [roadmap](ROADMAP.md) has what remains.
+This is how the UI is organized. Developer tools, the search for the whole app and a list of every alert are not built yet. Neither is the main menu as it is here: today it also has Notifications and Account, Settings is for admins, and dashboards are tabs or dots inside Home. The [roadmap](ROADMAP.md) has what remains.
 
 ## Goal
 
@@ -15,34 +15,34 @@ This document covers the second: what the sections are, what they're called, and
 
 **Main menu**
 
-- **Home**: the landing page for everyday users
+- **Home**: the landing page for everyday users, and the first dashboard. Each one someone adds comes after it
 - **Data**: the home for the boat's data
   - Browse by path, in columns that drill down
   - Search and a source filter, which both narrow the same tree
 - **Plugins** (admins): what's installed, and a place to add more
-- **Settings** (admins)
-  - **Boat**: name, MMSI, dimensions, ship type, sensor offsets
-  - **Connections**: each connection and its health, the devices behind it, and later NMEA 2000 instances and Bluetooth
-  - **Data**: alerts, priority and whether instruments can set the course, data timeouts and when other boats are forgotten, which plugin answers questions about the past, and units: the default preset and the presets themselves
-  - **Users**
-  - **Devices**: the tablets, displays and apps that sign in
-  - **Security**: enabling and disabling security, public viewing, who can request access, and single sign-on under "Advanced"
-  - **Server**: a section on the Settings page itself, with the version and its update, then network, the server log, data logs, backups and server features
-  - **Developer tools**: Fiddler, Path Reference, OpenApi, AsyncApi
+- **Settings**
+  - **The boat's page**: who is signed in, with sign in and sign out. For admins, also restart and the boat's settings:
+    - **Boat**: name, MMSI, dimensions, ship type, sensor offsets
+    - **Connections**: each connection and its health, the devices behind it, and later NMEA 2000 instances and Bluetooth
+    - **Data**: alerts, priority and whether instruments can set the course, data timeouts and when other boats are forgotten, which plugin answers questions about the past, and units: the default preset and the presets themselves
+    - **Users**
+    - **Devices**: the tablets, displays and apps that sign in
+    - **Security**: enabling and disabling security, public viewing, who can request access, and single sign-on under "Advanced"
+    - **Server**: a section on the boat's page itself, with the version and its update, then network, the server log, data logs, backups and server features
+    - **Developer tools**: Fiddler, Path Reference, OpenApi, AsyncApi
+  - **Preferences**, for everyone: appearance, units, sound and the Home background
+  - **Help**, for everyone, and the standard admin UI, for admins
 
 **On every page**
 
-- **Notifications**: one place for everything on the boat that needs the crew's attention
-- **Current user**: preferences (including appearance, units and the Home background), help, restart (admins), sign in and sign out
+- **Notifications**: a bell, which opens one place for everything on the boat that needs the crew's attention
 - **Search**: one search for the whole app. See [Search](#search)
 
-On a tablet or laptop the main menu runs down the side, with Home, Data and Plugins at the top and Settings, Notifications and the account at the bottom. On a wide screen each shows its icon and label, and Notifications shows a count. On a narrower screen, or while an app is open, the menu is a narrow strip: each item is an icon with a small label under it, and the bell has a dot when something is waiting.
+The main menu runs down the left on a tablet or laptop, and along the bottom on a phone. It holds the dashboards, Home first, then Data, Plugins and Settings. A phone's bar has room for five, and when there are more the fifth is More, with the rest. [The main menu's spec](specs/navigation.md) has the details, for the phone apps too.
 
-On a phone the menu is a bar along the bottom with Home, Data, Plugins, Notifications and the account. Settings is in the account menu there.
+The bar at the top of each page holds Back, the page's actions, the bell, and a More menu when the page has less common actions. Back returns to the page before. On a page opened from a link it goes up to the page above, and in Data it always goes up a level.
 
-The bar at the top of each page holds Back, the page's actions and a More menu when the page has less common actions. Back returns to the page before. On a page opened from a link it goes up to the page above, and in Data it always goes up a level.
-
-Plugins and Settings are for admins only. Other people see Home, Data, Notifications and the account.
+Plugins and the boat's settings are for admins only. Everyone has Home, Data, Notifications and Settings.
 
 ## Home
 
@@ -79,7 +79,7 @@ One landing page with what you have and a place to add more. A plugin's settings
 
 ## Notifications
 
-The goal is one place for everything on the boat that needs the crew's attention. It's one page, which the bell in the main menu opens. How it works is in [notifications.md](features/notifications.md). What you see depends on who you are:
+The goal is one place for everything on the boat that needs the crew's attention. It's one page, which the bell on every page opens. How it works is in [notifications.md](features/notifications.md). What you see depends on who you are:
 
 | | Examples |
 | --- | --- |
@@ -90,7 +90,7 @@ The goal is one place for everything on the boat that needs the crew's attention
 
 | The boat is set up with | What you see |
 | --- | --- |
-| Security enabled, public viewing allowed | Home, without signing in. The current user link says "Sign in" |
+| Security enabled, public viewing allowed | Home, without signing in. The boat's page in Settings has "Sign in" |
 | Security enabled, no public viewing | The sign-in page first |
 | Security disabled | No sign-in page. Settings says that anyone can change anything, on the row that leads to Security, where an earlier admin can enable it again |
 
@@ -135,10 +135,10 @@ Every page in the stock UI.
 | Security > Users | **Settings > Users** |
 | Security > Devices | **Settings > Devices**, with clear names instead of IDs |
 | Security > Access Requests | **Notifications**, where an admin chooses the permission and, for a device, when it expires, and approves or denies. They have no page of their own |
-| Documentation | A **Help** link in the same menu as the current user. Pages also link to the part of the docs that explains them |
+| Documentation | A **Help** link on the first page of Settings. Pages also link to the part of the docs that explains them |
 | Path Reference | **Settings > Developer tools**. Might be built into Data at some point later, low priority |
 | OpenApi, AsyncApi | **Settings > Developer tools** |
-| Login, Register | Through the current user link. See [Signing in](#signing-in) |
+| Login, Register | On the boat's page in Settings. See [Signing in](#signing-in) |
 
 ## Finding things
 
@@ -152,12 +152,12 @@ A check on the outline. Each should have one obvious answer.
 | Find out why there's no wind | Data |
 | Choose which GPS to use | Data, on position. Also Settings > Data > Priority |
 | Set a low battery alarm | Data, on the battery. Also Settings > Data > Alerts |
-| See depth in feet | Current user > Preferences |
-| Turn on dark or night colors | Current user > Preferences |
+| See depth in feet | Settings > Preferences |
+| Turn on dark or night colors | Settings > Preferences |
 | Let a new tablet connect | Notifications |
 | See what needs updating | Notifications |
 | See why an alarm is sounding | Notifications |
-| Restart the server | The bar at the top of every page, when a change needs it. Otherwise the account menu |
+| Restart the server | The bar at the top of every page, when a change needs it. Otherwise the boat's page in Settings |
 
 ## Open questions
 

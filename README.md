@@ -47,7 +47,7 @@ The colors [follow the boat](docs/features/colors.md): light by day, dark at nig
 
 ### Dashboards and widgets
 
-[Home](docs/features/home.md) is a set of pages you arrange yourself, with widgets and apps side by side. Ready-made pages find the batteries, tanks and engines the boat reports and lay them out for you.
+[Home](docs/features/home.md) is the first of the dashboards you arrange yourself, with widgets and apps side by side. Ready-made ones find the batteries, tanks and engines the boat reports and lay them out for you.
 
 <img src="docs/screenshots/home-photo.jpg" alt="Home over a photo of rippling blue water, with widgets for a battery, an engine, solar, tanks, speed, wind, depth and course" width="800">
 
