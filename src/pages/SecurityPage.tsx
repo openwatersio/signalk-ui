@@ -1,22 +1,142 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useState, type FormEvent } from 'react'
 import type { RJSFSchema } from '@rjsf/utils'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { needsRestartFor } from '@/app/waiting'
 import { Card } from '@/components/Card'
-import { Loaded, Loading, Message } from '@/components/Message'
+import { Loaded, Loading, Message, Spinner } from '@/components/Message'
 import { Page } from '@/components/Page'
-import { queries, useEnableSecurity, useLogin, useSaveSecurity } from '@/server/queries'
+import { Button } from '@/components/ui/button'
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle
+} from '@/components/ui/alert-dialog'
+import { Input } from '@/components/ui/input'
+import {
+  queries,
+  useDisableSecurity,
+  useEnableSecurity,
+  useIsTurningOff,
+  useLogin,
+  useSaveSecurity
+} from '@/server/queries'
 import { explainErrors, securitySchema, securityToForm, securityToServer } from '@/settings/security'
+import { TurningOff } from './UsersPage'
 
 const SettingsForm = lazy(() => import('@/settings/SettingsForm'))
 
 export function SecurityPage() {
   const { data: login } = useLogin()
+  if (!login?.authenticationRequired) return <SecurityOff />
   return (
     <Page title="Security" back="/settings">
-      {login?.authenticationRequired ? <SecuritySettings /> : <TurnOn />}
+      <SecuritySettings />
     </Page>
+  )
+}
+
+/** Someone who had security on turns it back on as one of its admins. Anyone else becomes the first. */
+function SecurityOff() {
+  const { data: login } = useLogin()
+  const backup = useQuery(queries.securityBackup)
+  const enable = useEnableSecurity()
+  const [admin, setAdmin] = useState<string>()
+  const [isStartingOver, setIsStartingOver] = useState(false)
+  if (login?.securityWasEnabled || admin)
+    return (
+      <Page title="Security" back="/settings">
+        <Message title="Security turns on when Signal K restarts">
+          Signal K can’t restart itself until security is on, so restart it the way you normally do. Then sign in
+          {admin && ` as ${admin}`}.
+        </Message>
+      </Page>
+    )
+  // One for both forms, so that switching between them can't send the second before the first is answered.
+  const send = (username: string, body: Parameters<typeof enable.mutateAsync>[0]) =>
+    // Awaited, because the callbacks of mutate are dropped when someone leaves the page before it has answered.
+    enable.mutateAsync(body).then(() => {
+      needsRestartFor('Security')
+      setAdmin(username)
+    })
+  const choose = (startOver: boolean) => {
+    enable.reset()
+    setIsStartingOver(startOver)
+  }
+  return (
+    <Page title={backup.data ? 'Security is off' : 'Security'} back="/settings">
+      <Loaded query={backup} what="the security settings">
+        {(hasBackup) =>
+          hasBackup && !isStartingOver ? (
+            <TurnBackOn enable={enable} send={send} onStartOver={() => choose(true)} />
+          ) : (
+            <>
+              <TurnOn isSaving={enable.isPending} send={send} />
+              {hasBackup && (
+                <div className="mt-6 text-center">
+                  <Button variant="link" disabled={enable.isPending} onClick={() => choose(false)}>
+                    Use an earlier admin
+                  </Button>
+                </div>
+              )}
+            </>
+          )
+        }
+      </Loaded>
+    </Page>
+  )
+}
+
+type Send = (
+  username: string,
+  body: Parameters<ReturnType<typeof useEnableSecurity>['mutateAsync']>[0]
+) => Promise<void>
+
+interface TurnBackOnProps {
+  enable: ReturnType<typeof useEnableSecurity>
+  send: Send
+  onStartOver: () => void
+}
+
+function TurnBackOn({ enable, send, onStartOver }: TurnBackOnProps) {
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const username = String(form.get('username')).trim()
+    // The form shows what went wrong.
+    send(username, { restore: true, username, password: String(form.get('password')) }).catch(() => {})
+  }
+  return (
+    <>
+      <Card>
+        <form onSubmit={submit} className="space-y-4 p-5">
+          <label className="block space-y-1.5">
+            <span className="font-medium">Username</span>
+            <Input name="username" autoComplete="username" autoCapitalize="none" autoCorrect="off" required />
+          </label>
+          <label className="block space-y-1.5">
+            <span className="font-medium">Password</span>
+            <Input name="password" type="password" autoComplete="current-password" required />
+          </label>
+          {enable.isError && (
+            <p role="alert" className="text-destructive">
+              {enable.error.message}
+            </p>
+          )}
+          <Button type="submit" className="w-full" disabled={enable.isPending}>
+            {enable.isPending && <Spinner className="text-current" />} Turn on security
+          </Button>
+        </form>
+      </Card>
+      <div className="mt-5 text-center">
+        <Button variant="link" disabled={enable.isPending} onClick={onStartOver}>
+          Start over with a new admin
+        </Button>
+      </div>
+    </>
   )
 }
 
@@ -36,16 +156,7 @@ const firstAdminSchema: RJSFSchema = {
 }
 
 /** Security starts with one admin, and takes effect when Signal K next starts. */
-function TurnOn() {
-  const enable = useEnableSecurity()
-  const [admin, setAdmin] = useState<string>()
-  if (admin)
-    return (
-      <Message title="Security turns on when Signal K restarts">
-        Signal K can’t restart itself until security is on, so restart it the way you normally do. Then sign in as{' '}
-        {admin}.
-      </Message>
-    )
+function TurnOn({ isSaving, send }: { isSaving: boolean; send: Send }) {
   return (
     <>
       <Card className="mb-6 p-4">
@@ -60,20 +171,15 @@ function TurnOn() {
           schema={firstAdminSchema}
           uiSchema={{ password: { 'ui:widget': 'password', 'ui:options': { autocomplete: 'new-password' } } }}
           configuration={{}}
-          isSaving={enable.isPending}
+          isSaving={isSaving}
           isFirstTime={false}
           saveLabel="Turn on security"
           saveStatus="Not turned on yet"
           transformErrors={explainErrors}
           onSave={(form) => {
             const body = form as { userId: string; password: string; allow_readonly: boolean }
-            // Awaited, because the callbacks of mutate are dropped when someone leaves the page before it has answered.
-            void enable.mutateAsync(body).then(
-              () => {
-                needsRestartFor('Security')
-                setAdmin(body.userId)
-              },
-              (problem: Error) => toast.error('Couldn’t turn on security', { description: problem.message })
+            send(body.userId, body).catch((problem: Error) =>
+              toast.error('Couldn’t turn on security', { description: problem.message })
             )
           }}
         />
@@ -85,6 +191,14 @@ function TurnOn() {
 function SecuritySettings() {
   const config = useQuery(queries.security)
   const save = useSaveSecurity()
+  const users = useQuery(queries.users)
+  const isTurningOff = useIsTurningOff()
+  const backup = useQuery(queries.securityBackup)
+  const { data: login } = useLogin()
+  // The server asks for a password, which someone who signs in through another site doesn't have.
+  const me = users.data?.find((u) => u.userId === login?.username && u.type === 'admin' && !u.isOIDC)
+  if (isTurningOff === undefined) return <Loading />
+  if (isTurningOff) return <TurningOff />
   return (
     <Loaded query={config} what="the security settings">
       {(current) =>
@@ -109,9 +223,66 @@ function SecuritySettings() {
                 )
               }
             />
+            {me && typeof backup.data === 'boolean' && <TurnOff username={me.userId} isSaving={save.isPending} />}
           </Suspense>
         )
       }
     </Loaded>
+  )
+}
+
+function TurnOff({ username, isSaving }: { username: string; isSaving: boolean }) {
+  const disable = useDisableSecurity()
+  const [isAsking, setIsAsking] = useState(false)
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const password = String(new FormData(event.currentTarget).get('password'))
+    void disable.mutateAsync({ username, password }).then(
+      () => needsRestartFor('Security'),
+      () => {}
+    )
+  }
+  return (
+    <>
+      <Button
+        variant="secondary"
+        className="mt-6 w-full text-destructive"
+        disabled={isSaving}
+        onClick={() => {
+          disable.reset()
+          setIsAsking(true)
+        }}
+      >
+        Turn off security
+      </Button>
+      <AlertDialog open={isAsking} onOpenChange={(open) => !disable.isPending && setIsAsking(open)}>
+        <AlertDialogContent>
+          <form onSubmit={submit} className="contents">
+            <AlertDialogHeader>
+              <AlertDialogTitle>Turn off security?</AlertDialogTitle>
+            </AlertDialogHeader>
+            {/* For password managers, which fill in the password of the account they see. */}
+            <input type="text" name="username" autoComplete="username" value={username} readOnly hidden />
+            <label className="block space-y-1.5">
+              <span className="font-medium">Password</span>
+              <Input name="password" type="password" autoComplete="current-password" autoFocus required />
+            </label>
+            {disable.isError && (
+              <p role="alert" className="text-destructive">
+                {disable.error.message === 'Invalid username or password'
+                  ? 'That password isn’t right.'
+                  : disable.error.message}
+              </p>
+            )}
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={disable.isPending}>Cancel</AlertDialogCancel>
+              <Button type="submit" variant="destructive" disabled={disable.isPending}>
+                {disable.isPending && <Spinner className="text-current" />} Turn off
+              </Button>
+            </AlertDialogFooter>
+          </form>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   )
 }

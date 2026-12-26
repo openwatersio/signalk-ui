@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Where the camera puts what someone takes for a web app. -->
+<paths>
+    <cache-path name="camera" path="web-app-camera/" />
+</paths>
