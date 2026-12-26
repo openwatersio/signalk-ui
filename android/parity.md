@@ -12,7 +12,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `apps/:id` | An open web app | Behind. Apps open full screen and signed in, with an alarm on any boat in a bar above them. One can save a file, be given one or a picture someone takes for it, and fill the screen with a video or anything else. None can have the device's location |
 | `data` | Data | Behind. One level at a time, with no search and no other vessels |
 | `data/*` | A level, value or other vessel | Behind. Shows levels and values, without a value's limits, and can't change anything. Sources go by their raw names |
-| `preferences` | Preferences | Behind |
+| `preferences` | Preferences | Behind. Account has the choice of units, with the boat's default, and the colors. A choice that isn't saved says why under it. No sounds to choose, and no photo |
 | `notifications` | Notifications | Behind. Silences and acknowledges alarms and answers requests for access, and can't filter |
 | `sign-in` | Signing in | Different on purpose. One page offers Request access, a password, or only looking where the boat allows it. Single sign-on needs a browser the server can send back from, so the app says it can't use it |
 
@@ -43,7 +43,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `settings/connections/:id` | One connection | Behind |
 | `settings/connections/:id/devices/:device` | A device on a connection | Behind |
 | `settings/history` | History | Behind |
-| `settings/units` | Units | Behind. Values follow the units and decimals the boat has, and only the web can change them |
+| `settings/units` | Units | Behind. An admin can make their own units the default. Only the web can make, change or delete a set of units |
 | `settings/units/:id` | One set of units | Behind |
 
 ## Plugins

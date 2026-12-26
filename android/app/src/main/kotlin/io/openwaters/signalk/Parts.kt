@@ -52,6 +52,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -214,6 +215,7 @@ fun Footer(text: String) = Text(
  *
  * @param value what it is set to or reads, at its end, or under the title when the text is large.
  * @param end what someone touches or looks for at its end, which stays there.
+ * @param isAction whether touching it does something at once, on a page where the rows beside it are choices.
  * @param isSelected for one of several to choose from, whether it is the one chosen.
  */
 @Composable
@@ -229,12 +231,13 @@ fun Row(
     end: (@Composable () -> Unit)? = null,
     stacks: Boolean = false,
     isSelected: Boolean? = null,
+    isAction: Boolean = false,
 ) {
     val isStacked = value != null && (stacks || end != null || LocalDensity.current.fontScale >= LARGE_TEXT)
     val under: (@Composable () -> Unit)? = if (!isStacked) line else { { Column { value(); line?.invoke() } } }
     val trailing = end ?: value.takeIf { !isStacked }
     val shapes = ListItemDefaults.segmentedShapes(index, count)
-    val headline: @Composable () -> Unit = { Text(title) }
+    val headline: @Composable () -> Unit = { Text(title, color = if (isAction) MaterialTheme.colorScheme.primary else Color.Unspecified) }
     val colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     if (onClick == null) SegmentedListItem(
         shapes, colors = colors, leadingContent = leading, trailingContent = trailing, supportingContent = under, content = headline,
