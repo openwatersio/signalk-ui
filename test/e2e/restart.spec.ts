@@ -62,6 +62,23 @@ test('says so when the request to restart never reaches Signal K', async ({ page
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
 })
 
+test('is as far from the bottom of its box as from the top while it restarts', async ({ page }) => {
+  await page.route('**/skServer/restart', (route) => route.fulfill({ json: 'Restarting' }))
+  await page.goto('#/plugins')
+  await page.getByRole('button', { name: 'Account' }).click()
+  await page.getByRole('menuitem', { name: 'Restart Signal K' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Restart' }).click()
+  const title = page.getByRole('heading', { name: 'Restarting Signal K…' })
+  await expect(title).toBeVisible()
+  const box = page.getByRole('alertdialog').filter({ has: title })
+  await expect(async () => {
+    const [inner, outer] = [(await title.boundingBox())!, (await box.boundingBox())!]
+    const above = inner.y - outer.y
+    const below = outer.y + outer.height - inner.y - inner.height
+    expect(Math.abs(above - below)).toBeLessThan(1)
+  }).toPass({ timeout: 5000 })
+})
+
 test('offers no restart that Signal K would refuse, with security off', async ({ page }) => {
   await page.route('**/skServer/loginStatus', (route) =>
     route.fulfill({ json: { status: 'notLoggedIn', authenticationRequired: false } })
@@ -83,6 +100,22 @@ test('asks for a restart when the server says that a moved antenna needs one', a
   await page.getByRole('option', { name: 'Both, as separate sources' }).click()
   await save(page)
   await expect(restartBar(page)).toContainText('GPS antennas')
+})
+
+test('stays short at every width, however much waits', async ({ page }) => {
+  await page.addInitScript(() => {
+    for (let i = 10; i < 29; i++)
+      localStorage.setItem(`signalk-ui.waiting.AIS data (NMEA0183) forwarder ${i}`, String(Date.now() + i))
+  })
+  await page.goto('#/settings')
+  const names = restartBar(page).getByText(/and 16 more$/)
+  for (const width of [1440, 820, 390]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect(names).toBeVisible()
+    const lines = await names.evaluate((p) => p.clientHeight / parseFloat(getComputedStyle(p).lineHeight))
+    expect(Math.round(lines)).toBeLessThanOrEqual(2)
+  }
+  await expect(restartBar(page).getByRole('button', { name: 'Restart' })).toBeEnabled()
 })
 
 test('names everything that waits on a phone', async ({ page }) => {

@@ -243,13 +243,14 @@ These would help other clients the most:
 - **In this UI:** a plugin that isn't in the answer can't be found, as though it didn't exist. The browser tests start several servers, so they share npm's answers through [test/npm-search.mjs](../test/npm-search.mjs).
 - **Status:** not reported upstream.
 
-## The permission a device asks for isn't what the server checks
+## A device can choose its own permission, whatever the approver picks
 
-- **Where:** `src/tokensecurity.ts`, `setAccessRequestStatus`. It looks for `requestedPermissions` on `request.clientRequest`, while `requestAccess` sets it on the request itself.
-- **What happens:** the check is never true, so approving gives the permission in the answer, even to a device that named one. The code reads as though the named one should win, and the stock UI shows it as fixed.
-- **Evidence:** read in 2.38.2, and seen there: a device that asked for `readwrite` was approved as `admin` and got it.
-- **In this UI:** it relies on this. An admin can give more or less than was asked for. A fix that made the named permission win would ignore that choice without saying so, so any change upstream should keep the approver's choice. A browser test approves a device with more than it asked for.
-- **Status:** not reported upstream.
+- **Where:** `src/tokensecurity.ts`, `setAccessRequestStatus`. It reads `requestedPermissions` from `request.clientRequest`, which for a request over a WebSocket is the message as the device sent it.
+- **What happens:** a device that adds `requestedPermissions: true` to its message, next to `accessRequest`, gets the permission it named in `accessRequest.permissions`. The approver's choice is ignored and isn't checked, so a device approved as read only can become an admin. Requests over HTTP aren't affected, because the server puts the body inside `accessRequest`. Neither is a device that only names a permission: the approver's choice counts.
+- **Evidence:** read in 2.38.2, and reproduced there and on `master` by the test in the pull request below. On 2.38.2 a device that asked for `readwrite` in the usual way was approved as `admin` and got it.
+- **In this UI:** an admin can give more or less than was asked for, and a device that does this gets what it named instead. Devices shows the permission it really has. A browser test approves a device with more than it asked for.
+- **What would need to change:** grant only what the approver chose, and always check it.
+- **Status:** fixed by [#3497](https://github.com/SignalK/signalk-server/pull/3497), which is open.
 
 ## A device's description can be anything
 
@@ -285,12 +286,30 @@ These would help other clients the most:
 - **What would need to change:** `DELETE` on the request's address, from whoever knows it, would withdraw it and send `ACCESS_REQUEST`.
 - **Status:** not reported upstream.
 
+## An answer to an access request goes to the first one with the name
+
+- **Where:** `src/tokensecurity.ts`, `setAccessRequestStatus`. It finds the request by `accessIdentifier`, which is a device's `clientId` or a person's user name, and not by `requestId`.
+- **What happens:** someone's request for an account can wait beside a device's with the same name, since only a device's request is checked against those waiting. An admin who approves the person's gives that permission to whichever came first. A device can ask as `anna` just before Anna does and get what she was given.
+- **Evidence:** reproduced on 2.38.2 by the browser tests, with a tablet and a person asking under one name.
+- **In this UI:** the web reads the list again before it approves, and won't approve either of two with the same name. Deny denies as many as the list has with the name. The phone apps do the same. A request that arrives between the reading and the approval can still get it.
+- **What would need to change:** take the `requestId` in the address, and refuse a second request with a name that is waiting.
+- **Status:** not reported upstream.
+
+## An access request can be from a person and a device at once
+
+- **Where:** `src/tokensecurity.ts`, `validateAccessRequest` and `setAccessRequestStatus`. The first accepts anything with a `userId` and a password. The second makes a device's token whenever there is a `clientId`.
+- **What happens:** a request with both looks like a person's to a page that goes by `userId`. Approving it gives a device access, and the admin was never asked when that should end.
+- **Evidence:** reproduced on 2.38.2 by a browser test.
+- **In this UI:** the web and the phone apps show it as a device's, with its expiration.
+- **What would need to change:** refuse a request with both.
+- **Status:** not reported upstream.
+
 ## Two requests for one username make two accounts
 
 - **Where:** `src/tokensecurity.ts`, `requestAccess` and `setAccessRequestStatus`. A device's second request is refused while its first is waiting. A person's isn't, and approving one doesn't check whether the username has been taken since.
 - **What happens:** two people can ask for the same username, each with their own password. An admin sees two requests that look the same, and an answer goes by username, so it lands on the older one whichever was pressed. Approving both keeps two accounts under one name. Deleting that user removes one of them, and the other can still sign in.
 - **Evidence:** reproduced on 2.38.2. Two requests for `sam` were both answered 202 and both approved, `/skServer/security/users` listed `sam` twice, and one was left after `DELETE /skServer/security/users/sam`.
-- **In this UI:** the sign-in page doesn't ask again for the username it last asked for while that is still waiting. Two people still can, and so can someone who reloads the page, leaves it, or asks for another username in between. The list then shows both requests, and Users shows both accounts.
+- **In this UI:** the sign-in page doesn't ask again for the username it last asked for while that is still waiting. Two people still can, and so can someone who reloads the page, leaves it, or asks for another username in between. The list then shows both requests, and an admin can only deny them. Two approved in the standard admin UI both show in Users.
 - **What would need to change:** refuse a request for a username that is already waiting, as for a device, check again on approval, and answer by the request's own ID.
 - **Status:** not reported upstream.
 
@@ -328,6 +347,15 @@ These would help other clients the most:
 - **In this UI:** the page and the phone apps ask about a request that doesn't exist right after subscribing, and what comes before the 404 was already there. On a boat with very many notifications and a slow link, one that comes after it looks new.
 - **Status:** not reported upstream.
 
+## A notification can have a state Signal K doesn't have
+
+- **Where:** the server passes on whatever state it is given. Two of its own neighbors send `warning`, where Signal K's name is `warn`: [signalk-venus-plugin](https://github.com/sbender9/signalk-venus-plugin) up to 2.4.1, in `convertAlarmToNotification`, and `@signalk/n2k-signalk` 4.7.0 for Simrad alarms, in `simrad/130850`.
+- **What happens:** an app that goes by the names Signal K has shows nothing. Every warning from a Victron system is missing from it, such as two devices with the same name on a VE.Can network. The server also ranks an unknown state as low as `normal`, so one that was acknowledged, ended and came back can arrive already acknowledged.
+- **Evidence:** seen on a boat with 2.37.0, at `notifications.electrical.vecan.vecan0.sameUniqueNameUsed`. The ranking is `syncFromNotificationUpdate` in `src/api/notifications/alarm.ts`, read in 2.38.2.
+- **In this UI:** a state it doesn't know counts as a warning. Only `normal`, `nominal` and a missing state show nothing.
+- **What would need to change:** n2k-signalk would send `warn`, and the server would refuse, log or rank a state that isn't one of its own.
+- **Status:** fixed in signalk-venus-plugin by [#205](https://github.com/sbender9/signalk-venus-plugin/pull/205), in the 2.5.0 beta. The rest isn't reported upstream.
+
 ## A plugin's error has no start time
 
 - **Where:** `src/index.ts`, `doSetProviderStatus`.
@@ -347,9 +375,45 @@ These would help other clients the most:
 ## A finished server update is forgotten without the internet
 
 - **Where:** `src/interfaces/appstore.js`, `sendAppStoreChangedEvent` and the store list.
-- **What happens:** when npm can't say which server version is the latest, the server takes it to be `0.0.0`. It lists its own update as installing only when the latest version is newer than the one running, so an update that is installed and waits for a restart drops out of the list.
+- **What happens:** when npm can't say which server version is the latest, the server takes it to be `0.0.0`. It lists its own update as installing only when the latest version is newer than the one running, so its update drops out of the list, both while it installs and once it waits for a restart.
 - **Evidence:** read in 2.38.0, not yet reproduced.
-- **In this UI:** the bar that asks for a restart goes, and Settings says that Signal K is up to date, though it hasn't restarted.
+- **In this UI:** the bar that asks for a restart goes, and Settings says that Signal K is up to date, though it hasn't restarted. While the update installs, the bar can ask for a restart that other changes wait for, and that would cut the update off.
+- **Status:** not reported upstream.
+
+## A search of the network gets in the way of itself and of new connections
+
+- **Where:** `src/discovery.ts` and `src/interfaces/providers.ts`, behind `PUT /skServer/runDiscovery`.
+- **What happens:** a search listens on UDP ports 2000, 2002 and 2052 for 5 to 10 seconds, and nothing else can. A connection that is added on one of them meanwhile fails with "address already in use" and doesn't try again. A second search meanwhile hears nothing on them. Starting a search empties the server's list without telling anyone, so whoever connects next gets the last search's results. Saving with `wasDiscovered` before any search since a restart fails, because the list doesn't exist yet.
+- **Evidence:** read in 2.38.2.
+- **In this UI:** Add connection doesn't search again within ten seconds, and leaves out what already is a connection. It doesn't send `wasDiscovered`. Something from an earlier search can show up in the list after the connection to Signal K drops. A connection that is typed in for one of those ports, and added within ten seconds, needs to be turned off and on.
+- **What would need to change:** the ports would be shared or let go when a connection needs them, an empty list would be sent when a search starts, and the list would exist from the start.
+- **Status:** not reported upstream.
+
+## A search of the network throws when it finds a gateway
+
+- **Where:** `discover` in canboatjs, `lib/discovery.ts`, which `PUT /skServer/runDiscovery` runs.
+- **What happens:** when it hears a Yacht Devices gateway on UDP port 2002, it closes its socket. Five seconds later its timer closes the same socket again, and Node throws `ERR_SOCKET_DGRAM_NOT_RUNNING`. The server catches it and goes on, with "Uncaught exception" in its log.
+- **Evidence:** read in canboatjs as shipped with 2.38.2. Closing a socket twice was reproduced in Node, not on a server with a gateway.
+- **In this UI:** Add connection starts a search each time it opens, as the stock admin UI's Connections page does, so the message can show up in the log.
+- **What would need to change:** the timer would close the socket only if nothing was found, as the search for the Maretron IPG100 beside it does.
+- **Status:** not reported upstream.
+
+## A request to another server fails without saying why
+
+- **Where:** `src/serverroutes.ts`, `pickAccessRequestReply`, behind `POST /skServer/requestAccess` and `POST /skServer/checkAccessRequest`.
+- **What happens:** the reply has only the state, the request's ID, the permission and the token. The other server's status code and message are left out, so "doesn't accept requests from devices" and "already asked" both come back as `COMPLETED` with nothing else. A request that the other server has dropped, after an hour or a restart, comes back as "Could not connect to Signal K server", the same as when it can't be reached. The permission says only `APPROVED`, not what was granted.
+- **Evidence:** read in 2.38.2.
+- **In this UI:** a request that is turned away at once says "Couldn't request access" without a reason. One that the other server has dropped keeps saying "Waiting for approval" until it is 75 minutes old. What was granted is read with a second request, `POST /skServer/testSignalKConnection`.
+- **What would need to change:** the reply would pass on the other server's status code and message, with a state of its own for a request it doesn't know.
+- **Status:** not reported upstream.
+
+## Removing a UDP connection throws
+
+- **Where:** `src/udp.ts` and `src/simple.ts` in `@signalk/streams`, and `identifyPluginFromStack` in `src/index.ts`.
+- **What happens:** ending a UDP connection closes its socket and ends the rest of its pipeline. The end of the pipeline ends the connection again, which closes the socket a second time, and Node throws `ERR_SOCKET_DGRAM_NOT_RUNNING`. The server catches it and goes on. It then looks for the name of a plugin anywhere in the error's file paths, so a server installed in a folder whose path holds a plugin's name reports the error as that plugin's.
+- **Evidence:** seen on 2.38.2 when removing an NMEA 0183 connection over UDP that was on. The server's folder had `signalk-ui` in its path, and `signalk-ui` got the status "Uncaught error: Not running".
+- **In this UI:** the connection is removed, and the error is only in the server log unless a path matches.
+- **What would need to change:** the connection would close its socket only once, and plugins would be matched by the folder they are installed in.
 - **Status:** not reported upstream.
 
 ## Nothing says that saved settings wait for a restart
@@ -368,6 +432,33 @@ These would help other clients the most:
 - **Evidence:** reproduced on 2.38.2. With `ws` off, `/signalk/v1/stream` answers 404, and `/skServer/settings`, `loginStatus`, `nodeInfo` and `vessel` have no uptime or start time.
 - **In this UI:** the first restart after "Live data over WebSocket" is turned off shows by `/signalk/v1/stream` answering 404 once the server is back, with `ws` off in its settings. With live data still off, a later one is only known when this UI asked for it. After one done by hand, the bar that asks for a restart stays up.
 - **What would need to change:** an HTTP answer, such as `/skServer/loginStatus`, would give the time the server started.
+- **Status:** not reported upstream.
+
+## Changing anything about security after turning it off stops the server
+
+- **Where:** `src/serverroutes.ts`, `POST /skServer/disableSecurity`, and what changes security after it: `PUT /skServer/security/config`, adding a user, and answering a request for access.
+- **What happens:** turning security off moves `security.json` aside, and the running server keeps the old users until it restarts. Until then, a change reads the missing file and replaces the users in memory with nothing, or with only the user it added. Signal K then answers every request from someone signed in with an error, refuses to sign anyone in and won't restart itself. Someone has to restart it by hand.
+- **Evidence:** reproduced on 2.38.2. After `disableSecurity` and then `PUT /skServer/security/config`, `loginStatus` answered 500, signing in 502 and `/skServer/restart` 401. The other two are read in the code.
+- **In this UI:** once security is turned off, the Security, Users and Devices pages say that Signal K has to restart, and offer nothing to save. A page that was already open looks at the users before it sends any change to security. Someone who turns security off in the moment between that look and the change still causes it.
+- **What would need to change:** `disableSecurity` could restart the server itself, or changes to security could be refused until it restarts. A flag in `loginStatus` would tell a client that security is about to go off. Today it can only tell from an empty list of users beside a backup.
+- **Status:** not reported upstream.
+
+## An admin's password can be guessed without limit with security off
+
+- **Where:** `src/serverroutes.ts`, `POST /skServer/enableSecurity` with `restore`. Signing in is limited to a number of tries, and this isn't.
+- **What happens:** with security off, anyone on the network can try passwords for an earlier admin as fast as the server answers. The same password works once security is back on.
+- **Evidence:** reproduced on 2.38.2. 150 wrong passwords in a row each answered 401.
+- **In this UI:** nothing.
+- **What would need to change:** the limit that signing in has.
+- **Status:** not reported upstream.
+
+## The key behind every sign-in can be downloaded with security off
+
+- **Where:** `src/serverroutes.ts`, `GET /skServer/backup`. With security off it answers anyone, and the backup has the whole configuration folder in it.
+- **What happens:** the backup holds `security.json.disabled`, with the users' password hashes, and `security-secret.key`, which signs every session. Turning security back on with the same users keeps the same key. Whoever took a copy can then sign in as anyone.
+- **Evidence:** reproduced on 2.38.2. A backup taken with security off, by someone who never signed in, had both files in it. That the key is enough to sign in as anyone is read in the code.
+- **In this UI:** nothing prevents it. The feature page says that anyone could have copied the accounts. **Start over with a new admin** makes a new key, unless `SECRETKEY` sets one for the server.
+- **What would need to change:** leave both files out of a backup made with security off, and make a new key when security is turned back on. People and devices would then sign in again.
 - **Status:** not reported upstream.
 
 ## The server won't restart itself with security off
@@ -410,7 +501,7 @@ These would help other clients the most:
 - **Where:** `src/interfaces/providers.ts`, `applyProviderSettings`, which saves a new connection as it was sent. The defaults are in the admin UI's `ProvidersConfiguration.tsx`.
 - **What happens:** a connection added by anything else goes without them, and a missing one doesn't mean what a new connection gets:
   - `useCanName` is on for new connections. Without it, NMEA 2000 devices are named by their address on the bus, which can change, so a saved source priority or name can end up on another device.
-  - `createDevice` is on for new Yacht Devices connections. See [the next entry](#a-yacht-devices-connection-without-createdevice-never-sends).
+  - `createDevice` is on for new Yacht Devices connections, except one over UDP without an address, which would send to every device on the network. That one is left without `createDevice` and gets it along with an address. See [the next entry](#a-yacht-devices-connection-without-createdevice-never-sends).
   - `mxpgnBusOrder` is off for new NMEA 0183 connections. Without it, NMEA 2000 data in `$MXPGN` sentences is read with its bytes the other way around.
 - **Evidence:** the missing settings were reproduced on 2.38.2, by adding the same connection in both UIs. What the first and last one change was read in `n2k-signalk.ts` and `nmea0183-signalk.ts`.
 - **In this UI:** a new connection is saved with the same settings, and a browser test compares the two for the NMEA 2000 and NMEA 0183 types, Signal K over a serial port, and playback from a file.
@@ -422,8 +513,8 @@ These would help other clients the most:
 - **Where:** `ydgw02.js` in `@canboat/canboatjs`, `cansend` and `_transform`. It is ready to send when `createDevice` is `false`, or once its device has an address when it is `true`.
 - **What happens:** when `createDevice` isn't set, neither is ever the case. Data arrives as usual, and what Signal K and its plugins send to the bus is dropped without an error, such as AIS targets, an autopilot's commands and the requests that ask devices who they are. The admin UI shows the setting as off, the same as `false`.
 - **Evidence:** reproduced with canboatjs 3.20.0, which comes with 2.38.2, by giving its stream the same message to send with each value. It sent the message with `true` and `false`, and nothing without the setting. Not tried with a gateway.
-- **In this UI:** new connections are saved with it on. Saved ones aren't changed, except that one switched to a Yacht Devices gateway from something else gets it too. It may not be enough over UDP, where the server's own notes say the gateway doesn't pass on what it is sent.
-- **What would need to change:** treating a missing `createDevice` as `false` would let these connections send.
+- **In this UI:** new connections are saved with it on, except one over UDP without an address. Saved ones aren't changed, except that one switched to a Yacht Devices gateway from something else gets it, and so does one over UDP when it gets its first address. It may not be enough over UDP, where the server's own notes say the gateway doesn't pass on what it is sent.
+- **What would need to change:** treating a missing `createDevice` as `false` would let these connections send. This UI relies on them not sending when there is no address, so one over UDP would then need an address before it sends.
 - **Status:** not reported upstream.
 
 ## A Maretron gateway's password can end up in the log
@@ -487,10 +578,10 @@ These would help other clients the most:
 ## An answered warning can take the sound off the alarm after it
 
 - **Where:** `src/api/notifications/alarm.ts`, `alignAlarmMethod()`.
-- **What happens:** the server answers by taking `sound` out of the notification's own `method`, or everything when it is acknowledged. A plugin that raises the next level with the method it finds there then raises it without sound. The Anchor Alarm plugin does, in `getAnchorAlarmDelta`: with its warning turned on, silencing or acknowledging the warning means the alarm for a dragging anchor makes no sound. The server clears `silenced`, but nothing puts the sound back.
-- **Evidence:** a warning silenced on 2.38.2, then an alarm sent with the warning's method: it arrives with `method: ["visual"]` and `silenced: false`. What the plugin does is from reading its code.
+- **What happens:** the server answers by taking `sound` out of the notification's own `method`, or everything when it is acknowledged. A plugin that raises the next level with the method it finds there then raises it without sound. The Anchor Alarm plugin does, in `getAnchorAlarmDelta`: with its warning turned on, silencing or acknowledging the warning means the alarm for a dragging anchor makes no sound. signalk-venus-plugin does too, in `convertAlarmToNotification`, so a Victron warning that someone answered and that then gets worse makes no sound. The server clears `silenced`, but nothing puts the sound back.
+- **Evidence:** a warning silenced on 2.38.2, then an alarm sent with the warning's method: it arrives with `method: ["visual"]` and `silenced: false`. What the Anchor Alarm plugin does is from reading its code. What the Victron plugin does was read in 2.4.1 and its main branch, and running the server's own `Alarm` with the values it sends gives the same silent alarm.
 - **In this UI:** that alarm shows and makes no sound, because it looks the same as one an admin turned the sound off for.
-- **What would need to change:** leave `method` as it was sent and say what was answered in `status` alone, or keep the original method beside it. The plugin could also stop copying.
+- **What would need to change:** leave `method` as it was sent and say what was answered in `status` alone, or keep the original method beside it. The plugins could also stop copying.
 
 ## A screen that isn't signed in can't silence an alarm
 

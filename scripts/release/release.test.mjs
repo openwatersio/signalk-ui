@@ -1,8 +1,9 @@
 // @vitest-environment node
+import { execFileSync } from 'node:child_process'
 import { generateKeyPairSync, verify } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { buildNumber, isWanted, lastUploads, notesFrom, withText } from './nightly.mjs'
+import { buildNumber, contentsOf, isWanted, lastUploads, notesFrom, withText } from './nightly.mjs'
 import { signIn, upload } from './play.mjs'
 import { connect, finish, profile, replaceText, token } from './testflight.mjs'
 
@@ -53,6 +54,20 @@ describe('lastUploads', () => {
 
   it('finds nothing before the first one', async () =>
     expect(await lastUploads([], async () => [])).toEqual({ found: {}, unsure: new Set() }))
+})
+
+it('leaves out only the notes beside an app’s code', () => {
+  for (const app of ['ios', 'android']) {
+    const files = execFileSync('git', ['ls-files', ...contentsOf(app)], { encoding: 'utf8' })
+      .trim()
+      .split('\n')
+    const all = execFileSync('git', ['ls-files', '--', app], { encoding: 'utf8' }).trim().split('\n')
+    const left = all.filter((file) => !files.includes(file))
+    expect(left).toEqual(
+      [`${app}/.gitignore`, `${app}/README.md`, `${app}/parity.md`].filter((file) => all.includes(file))
+    )
+    expect(files).toContain(`${app}/contract/starter-set.md`)
+  }
 })
 
 describe('isWanted', () => {

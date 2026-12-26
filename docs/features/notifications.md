@@ -49,6 +49,7 @@ Every device with the UI open sounds for the boat's notifications, and tries har
 One notification sounds at a time, the most urgent, and in a browser with several tabs open one tab does. An alert or warning that was already there when the page opened doesn't chime for having been there.
 
 - **[Silencing or acknowledging it](#answering)** on any device stops the sound on all of them.
+- **A state Signal K has no name for,** such as `warning` or `critical`, counts as a warning. Only `normal`, `nominal` and no state at all mean that nothing is wrong.
 - **A limit with its sound turned off** makes none, and neither does one nobody has set a sound for. Its row on the value's page says "No sound". An emergency sounds either way.
 - **Preferences** has a switch for sound, its volume, and a test. They belong to the device. Sound is on to begin with.
 - **"Touch for sound"** is on an alarm, wherever it shows, while the browser is holding sound back, which most do until someone touches the page.
@@ -63,7 +64,7 @@ A warning or an alarm has two answers, and both are for everyone.
 
 An emergency has only Acknowledge, because Signal K doesn't let one be silenced. So does an alert, or anything else with no sound left to stop.
 
-**Approve** and **Deny** answer an access request. They come under the permission and, for a device, when it expires, which are always in view. The permission starts as what was asked for, or Read only when nothing was, and can be anything up to Admin. Requests have no page in Settings, since once answered there is nothing left to manage: an approved person is in Users, and a device in Devices.
+**Approve** and **Deny** answer an access request. They come under the permission and, for a device, when it expires, which are always in view. The permission starts as what was asked for, or Read only when nothing was, and can be anything up to Admin. Requests have no page in Settings, since once answered there is nothing left to manage: an approved person is in Users, and a device in Devices. When two requests use the same name, neither can be approved, because Signal K goes by the name and could give the answer to the other one. Deny on either denies both, and they can ask again.
 
 **Dismiss** hides a failing plugin from Notifications for every admin on every device, while it stays marked in Plugins. It comes back if the plugin fails again after working for 10 minutes, or if another try at installing it fails. A plugin that reports an error is listed once the error has lasted a minute.
 

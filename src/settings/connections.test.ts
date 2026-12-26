@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import validator from '@rjsf/validator-ajv8'
 import type { Connection } from '@/server/types'
-import { connectionSchema, toForm, toServer, typeTitle } from './connections'
+import { connectionSchema, describeFound, foundForm, notAdded, toForm, toServer, typeTitle } from './connections'
 
 const nmea: Connection = {
   id: 'plotter',
@@ -173,5 +174,86 @@ describe('connections', () => {
   it('reads a playback file', () => {
     const file: Connection = { id: 'f', type: 'FileStream', options: { dataType: 'NMEA0183', filename: '/x.log' } }
     expect(toServer(toForm(file), file).options).toEqual({ dataType: 'NMEA0183', filename: '/x.log' })
+  })
+})
+
+describe('what Signal K found on the network', () => {
+  const signalK = (type: string, port: number): Connection => ({
+    id: `${type}-openplotter.local:${port} (10.0.0.9)`,
+    type: 'SignalK',
+    enabled: false,
+    options: { type, host: 'openplotter.local', port, address: '10.0.0.9' }
+  })
+  const zeus: Connection = {
+    id: 'Zeus (12345)',
+    type: 'NMEA0183',
+    enabled: true,
+    options: { type: 'tcp', host: '10.0.0.5', port: 10110 }
+  }
+
+  it('is listed by name and type, and by how it connects when two are alike', () => {
+    const lines = (...found: Connection[]) => describeFound(found).map(({ name, line }) => [name, line])
+    expect(lines(zeus, signalK('ws', 3000))).toEqual([
+      ['Zeus (12345)', 'NMEA 0183'],
+      ['openplotter.local', 'Signal K']
+    ])
+    expect(lines(signalK('ws', 3000), signalK('wss', 3443))).toEqual([
+      ['openplotter.local', 'Signal K · WebSocket'],
+      ['openplotter.local', 'Signal K · Secure WebSocket']
+    ])
+  })
+
+  it('starts as Signal K offers it, with a name that can be used', () => {
+    const named = (id: string, existing: string[] = []) =>
+      foundForm(
+        { ...zeus, id },
+        existing.map((each) => ({ ...zeus, id: each }))
+      ).id
+    expect(named('Zeus (12345)')).toBe('Zeus-12345')
+    expect(named('Maretron-IPG-10.0.0.5')).toBe('Maretron-IPG-10-0-0-5')
+    expect(named('New.local')).toBe('New-2')
+    expect(named('WLN10', ['WLN10', 'WLN10-2'])).toBe('WLN10-3')
+    expect(foundForm({ ...zeus, enabled: true }, []).enabled).toBe(true)
+    expect(foundForm({ ...zeus, enabled: undefined }, []).enabled).toBe(true)
+    expect(foundForm({ ...signalK('ws', 3000), enabled: undefined }, []).enabled).toBe(false)
+    expect(foundForm({ ...signalK('ws', 3000), enabled: false }, [])).toMatchObject({
+      id: 'openplotter',
+      enabled: false,
+      kind: 'ws',
+      port: 3000
+    })
+  })
+
+  it('leaves out what is already a connection', () => {
+    const wlan: Connection = { id: 'WLN10', type: 'NMEA0183', options: { type: 'udp', port: '2000' } }
+    const saved = (c: Connection, options: object) => ({ ...c, id: 'mine', options: { ...c.options, ...options } })
+    const found = [wlan, zeus, signalK('ws', 3000)]
+    expect(notAdded(found, [])).toEqual(found)
+    expect(notAdded(found, [saved(wlan, { port: 2000 }), saved(signalK('ws', 3000), { host: '10.0.0.9' })])).toEqual([
+      zeus
+    ])
+    expect(notAdded([zeus], [saved(zeus, { host: '10.0.0.6' })])).toEqual([zeus])
+  })
+
+  it('only listens to a gateway without an address, and keeps asking for one that was set', () => {
+    const gateway: Connection = {
+      id: 'YDGW',
+      type: 'NMEA2000',
+      options: { type: 'ydwg02-udp-canboatjs', port: '2002' }
+    }
+    const form = foundForm(gateway, [])
+    expect(toServer(form).options).toMatchObject({ useCanName: true, port: 2002 })
+    expect(toServer(form).options).not.toHaveProperty('createDevice')
+    expect(toServer({ ...form, host: '10.0.0.7' }).options!.createDevice).toBe(true)
+    // One that got its address later sends too.
+    const listening = { ...gateway, options: toServer(form).options }
+    expect(toServer({ ...toForm(listening), host: '10.0.0.7' }, listening).options!.createDevice).toBe(true)
+    expect(toServer(toForm(listening), listening).options).not.toHaveProperty('createDevice')
+    const isValid = (form: object, current?: Connection) => {
+      const schema = connectionSchema([], current)
+      return validator.isValid(schema, form, schema)
+    }
+    expect(isValid(form)).toBe(true)
+    expect(isValid(form, { ...gateway, options: { ...gateway.options, host: '10.0.0.7' } })).toBe(false)
   })
 })

@@ -13,6 +13,15 @@ final class Servers {
     private(set) var openID: UUID?
     /// Where in the menu to go next, such as after touching an alert.
     var destination: Place?
+    /// The notification someone touched, for its page to open.
+    var touched: Touched?
+    /// Counts them, so whatever covers the page closes.
+    private(set) var timesTouched = 0
+
+    struct Touched: Equatable {
+        let boat: UUID
+        let id: String
+    }
 
     @ObservationIgnored private let secrets = Keychain()
     @ObservationIgnored private let defaults: UserDefaults
@@ -103,6 +112,13 @@ final class Servers {
         save()
     }
 
+    /// Opens a notification's page, from wherever someone touched it.
+    func open(_ session: Session, showing id: String) {
+        touched = Touched(boat: session.id, id: id)
+        timesTouched += 1
+        open(session, at: .notifications)
+    }
+
     /// Opens the demo, and puts it in the list when it isn't there: someone can have removed it, or have saved their list before
     /// there was one.
     func openDemo() {
@@ -159,13 +175,17 @@ final class Servers {
     /// The most urgent alarm on a boat that isn't open, and how many more there are. A web app covers the open one's too.
     func alarm(isMenuCovered: Bool) -> (first: Alarm, more: Int)? {
         let shown = connected.filter { isMenuCovered || $0.id != openID }.flatMap(alarms)
-            .filter { !$0.session.closedIDs.contains($0.notification.id) }
         guard let first = shown.max(by: { $0.notification.level < $1.notification.level }) else { return nil }
         return (first, shown.count - 1)
     }
 
+    /// What the line on an open web app stands for, each by its boat and its place there.
+    var alarmsNow: [String: BoatNotification] {
+        Dictionary(connected.flatMap(alarms).map { ("\($0.session.id) \($0.notification.id)", $0.notification) }) { first, _ in first }
+    }
+
     private func alarms(on session: Session) -> [Alarm] {
-        session.notifications.filter { !$0.isAcknowledged && $0.level >= .alarm }.map { Alarm(session: session, notification: $0) }
+        session.notifications.filter { !$0.isAcknowledged && $0.level >= .alarm && !session.closedIDs.contains($0.id) }.map { Alarm(session: session, notification: $0) }
     }
 }
 
@@ -181,4 +201,10 @@ struct UsesHTTPS: Error {
 extension Session {
     /// The most urgent notification nobody has acknowledged.
     var urgent: BoatNotification? { notifications.first { !$0.isAcknowledged } }
+
+    /// How much needs someone here: what the boat raises, and who asks for access. Not being able to tell counts as one.
+    var waitingCount: Int {
+        let asking = if case .failed = requests { 1 } else { requests.value?.count ?? 0 }
+        return notifications.count { !$0.isAcknowledged } + asking
+    }
 }

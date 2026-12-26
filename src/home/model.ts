@@ -1,4 +1,4 @@
-import { iconOf, nameOf, openAddress } from '@/plugins/model'
+import { iconOf, nameOf, openAddress, THIS_UI } from '@/plugins/model'
 import { STARTER_ENTRIES } from '@/plugins/starterSet'
 import type { Zero } from '@/data/angles'
 import type { Webapp } from '@/server/types'
@@ -83,7 +83,7 @@ export interface LayoutPage {
 }
 
 /** This UI and the stock admin UI are apps to the server, but opening either from here leads nowhere new. */
-const HIDDEN = new Set(['signalk-ui', '@signalk/server-admin-ui'])
+const HIDDEN = new Set([THIS_UI, '@signalk/server-admin-ui'])
 
 /** Built from the server's app list alone, which needs no internet and no admin rights. */
 export function buildApps(webapps: Webapp[] = []): App[] {

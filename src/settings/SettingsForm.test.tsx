@@ -63,11 +63,69 @@ it('can’t cancel what is already being saved', async () => {
   expect(screen.getByRole('button', { name: 'Cancel' })).toHaveProperty('disabled', true)
 })
 
+it('has nothing unsaved when a default brings up more settings with defaults', async () => {
+  show(connectionSchema([]), { enabled: true, logging: false })
+  expect(await screen.findByLabelText('Baud rate')).toHaveProperty('value', '115200')
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+})
+
 it('undoes changes', async () => {
   const { user } = show(schema, { name: 'Bow' })
   await user.type(screen.getByLabelText(/^Name/), ' anchor')
   await user.click(screen.getByRole('button', { name: 'Cancel' }))
   expect(screen.getByLabelText(/^Name/)).toHaveProperty('value', 'Bow')
+})
+
+it('has nothing to save when it opens on a heading, which plugins make from a setting that is always null', async () => {
+  const heading: RJSFSchema = { type: 'null', title: 'Notifications' }
+  const { onSave, user } = show(
+    {
+      properties: {
+        path: { type: 'string', title: 'Path', default: '/charts' },
+        heading,
+        more: { type: 'object', properties: { heading } },
+        kind: {
+          type: 'object',
+          oneOf: [{ title: 'One', properties: { heading, name: { type: 'string', title: 'Name' } } }]
+        }
+      }
+    },
+    { path: '/charts' }
+  )
+  expect(await screen.findAllByLabelText('Path')).toHaveLength(1)
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+  await user.type(screen.getByLabelText('Path'), '/more')
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ path: '/charts/more' }))
+})
+
+it('saves a heading that the plugin requires', async () => {
+  const { onSave, user } = show(
+    {
+      required: ['heading'],
+      properties: { heading: { type: 'null', title: 'Notifications' }, name: { type: 'string', title: 'Name' } }
+    },
+    {}
+  )
+  await user.type(await screen.findByLabelText('Name'), 'Bow')
+  await user.click(save())
+  expect(onSave).toHaveBeenCalledWith({ heading: null, name: 'Bow' })
+})
+
+it('has something to save once an empty group is added', async () => {
+  const named: RJSFSchema = { type: 'object', properties: { label: { type: 'string', title: 'Label' } } }
+  const { user } = show(
+    {
+      properties: {
+        engines: { type: 'object', title: 'Engines', additionalProperties: named }
+      }
+    },
+    {}
+  )
+  await user.click(await screen.findByRole('button', { name: /^Add/ }))
+  expect(save()).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
 })
 
 it('says what is wrong next to the setting, and does not save', async () => {

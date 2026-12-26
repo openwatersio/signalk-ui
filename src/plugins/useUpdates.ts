@@ -1,6 +1,6 @@
 import { useMutationState } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { useInstall } from '@/server/queries'
+import { USES_NPM, useInstall } from '@/server/queries'
 import { hasUpdate, type Plugin } from './model'
 import { usePlugins } from './usePlugins'
 
@@ -9,7 +9,7 @@ export function useUpdates() {
   const { installed, catalog } = usePlugins()
   const { mutateAsync: install } = useInstall()
   const starting = useMutationState({
-    filters: { mutationKey: ['install'], status: 'pending' },
+    filters: { mutationKey: [...USES_NPM, 'install'], status: 'pending' },
     select: (mutation) => (mutation.state.variables as { name: string }).name
   })
   const available = installed.filter(hasUpdate)

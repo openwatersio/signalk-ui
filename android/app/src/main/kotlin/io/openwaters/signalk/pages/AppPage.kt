@@ -4,8 +4,6 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.ColorMatrixColorFilter
-import android.graphics.Paint
 import android.net.http.SslCertificate
 import android.net.http.SslError
 import android.net.Uri
@@ -42,6 +40,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -56,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.edit
@@ -96,9 +96,15 @@ fun AppPage(session: Session, onBack: () -> Unit, find: (HomeState) -> BoatApp?)
     if (state.isClosed) url = null else if (state.url != null && url != state.url) url = state.url
     val messages = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val full = remember { FullScreen() }
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text(app?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) }, navigationIcon = { BackButton(onBack) })
+            TopAppBar(
+                title = { Text(app?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                // It stays, so the page under a video keeps its size. TalkBack would still find it there.
+                modifier = if (full.view == null) Modifier else Modifier.clearAndSetSemantics {},
+                navigationIcon = { BackButton(onBack) },
+            )
         },
         snackbarHost = { SnackbarHost(messages) },
     ) { inside ->
@@ -111,15 +117,19 @@ fun AppPage(session: Session, onBack: () -> Unit, find: (HomeState) -> BoatApp?)
                 var stops by remember { mutableIntStateOf(0) }
                 key(origin, stops) {
                     val files = rememberWebAppFiles(origin) { scope.launch { messages.showSnackbar(it) } }
-                    WebApp(session, origin, app.open, files, Modifier.padding(inside).imePadding(), onStop = { stops++ })
+                    WebApp(session, origin, app.open, files, full, Modifier.padding(inside).imePadding(), onStop = { stops++ })
                 }
             }
         }
     }
+    full.view?.let { key(it) { FilledScreen(it, MaterialTheme.pictureFilter, full::leave) } }
 }
 
 @Composable
-private fun WebApp(session: Session, origin: String, path: String, files: WebAppFiles, modifier: Modifier, onStop: () -> Unit) {
+private fun WebApp(
+    session: Session, origin: String, path: String, files: WebAppFiles, full: FullScreen, modifier: Modifier, onStop: () -> Unit,
+) {
+    DisposableEffect(full) { onDispose(full::hide) }
     var progress by remember { mutableIntStateOf(0) }
     var canGoBack by remember { mutableStateOf(false) }
     var isDrawn by remember { mutableStateOf(false) }
@@ -199,6 +209,9 @@ private fun WebApp(session: Session, origin: String, path: String, files: WebApp
                             files.choose(params, answer)
                             return true
                         }
+
+                        override fun onShowCustomView(view: View, page: CustomViewCallback) = full.show(view, page)
+                        override fun onHideCustomView() = full.hide()
                     }
                     loadUrl(origin + path)
                     view = this
@@ -216,10 +229,7 @@ private fun WebApp(session: Session, origin: String, path: String, files: WebApp
                 web.dispatchConfigurationChanged(web.resources.configuration)
             }
             web.alpha = if (isDrawn) 1f else 0f
-            web.setLayerType(
-                if (filter == null) View.LAYER_TYPE_NONE else View.LAYER_TYPE_HARDWARE,
-                filter?.let { Paint().apply { colorFilter = ColorMatrixColorFilter(it.values) } },
-            )
+            web.redden(filter)
         }
         val bar = Modifier.fillMaxWidth().align(Alignment.TopCenter)
         if (progress < 100) LinearProgressIndicator({ progress / 100f }, bar) else if (files.isSaving) LinearProgressIndicator(bar)

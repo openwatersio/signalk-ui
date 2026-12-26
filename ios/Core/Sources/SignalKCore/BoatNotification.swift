@@ -37,7 +37,7 @@ public struct BoatNotification: Sendable, Equatable, Identifiable {
     public var id: String { Self.key(path, source) }
 
     /// Whether it was raised apart from another at the same place. Most keep one id for good and carry no time, and don't show it.
-    func isAnother(than last: BoatNotification) -> Bool {
+    public func isAnother(than last: BoatNotification) -> Bool {
         areDifferent(serverID, last.serverID) || areDifferent(createdAt, last.createdAt)
     }
 
@@ -47,10 +47,18 @@ public struct BoatNotification: Sendable, Equatable, Identifiable {
 
     static func key(_ path: String, _ source: String?) -> String { "\(path) \(source ?? "")" }
 
-    /// Reads one from the value at its path. Nothing comes back for normal, nominal, a cleared one, or anything else.
+    /// How urgent a state is, or nothing when it's fine. Signal K passes on whatever a plugin sends, so one it doesn't have a
+    /// name for counts as a warning: something is wrong, and nobody knows how badly.
+    private static func level(of state: String) -> UrgentLevel? {
+        let name = state.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if ["", "normal", "nominal"].contains(name) { return nil }
+        return UrgentLevel(rawValue: name) ?? .warn
+    }
+
+    /// Reads one from the value at its path. Nothing comes back for normal, nominal, a cleared one, or one without a state.
     public init?(path: String, value: JSON, timestamp: String? = nil, source: String? = nil) {
         guard path.hasPrefix(Self.prefix), !Self.housekeeping.contains(where: path.hasPrefix),
-            let level = value["state"]?.string.flatMap(UrgentLevel.init)
+            let level = value["state"]?.string.flatMap(Self.level(of:))
         else { return nil }
         let status = value["status"]
         self.path = path
@@ -64,9 +72,9 @@ public struct BoatNotification: Sendable, Equatable, Identifiable {
         isSilenced = status?["silenced"]?.bool ?? false
         isAcknowledged = status?["acknowledged"]?.bool ?? false
         acknowledgedAt = status?["acknowledgedAt"]?.string
-        // The server leaves both of its own flags on after an answer, and refuses to silence an emergency.
+        // The server leaves both of its own flags on after an answer, and refuses to silence an emergency. An alert only chimes once.
         let isOpen = serverID != nil && !isAcknowledged
-        canSilence = isOpen && status?["canSilence"]?.bool == true && hasSound && !isSilenced && level != .emergency
+        canSilence = isOpen && status?["canSilence"]?.bool == true && hasSound && !isSilenced && (level == .warn || level == .alarm)
         canAcknowledge = isOpen && status?["canAcknowledge"]?.bool == true
     }
 
@@ -141,7 +149,8 @@ public struct BoatNotification: Sendable, Equatable, Identifiable {
             text.flatMap(date).map { BoatData.ago(seconds: now.timeIntervalSince($0)) }
         }
         if isAcknowledged { return "\(level.name) · acknowledged" + (ago(acknowledgedAt).map { " \($0)" } ?? "") }
-        if isSilenced { return "\(level.name) · silenced" }
+        // Signal K never lets an emergency be silenced, whatever an instrument's own status says.
+        if isSilenced, level != .emergency { return "\(level.name) · silenced" }
         return [level.name, ago(createdAt ?? timestamp)].compactMap(\.self).joined(separator: " · ")
     }
 }

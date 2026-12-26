@@ -41,6 +41,16 @@ import type {
   UnitPreference,
   Webapp
 } from './types'
+import { toForm } from '@/settings/connections'
+import {
+  addressOf,
+  answerOf,
+  remoteOf,
+  saveAsked,
+  type AccessReply,
+  type Remote,
+  type RemoteRequest
+} from '@/settings/remoteAccess'
 
 /** Where one of your own boat's values keeps its metadata. */
 export const metaUrl = (path: string) =>
@@ -64,6 +74,15 @@ export function createQueryClient() {
 /* Reading */
 
 const readLogin = () => request<LoginStatus>('/skServer/loginStatus')
+
+async function readBackup() {
+  try {
+    return (await request<{ hasBackup: boolean }>('/skServer/security/hasBackup')).hasBackup
+  } catch (error) {
+    if (error instanceof ServerError && error.status === 404) return null
+    throw error
+  }
+}
 
 export const queries = {
   login: queryOptions({
@@ -96,6 +115,8 @@ export const queries = {
       return [...new Set([...Object.keys(position.values ?? {}), ...(position.$source ? [position.$source] : [])])]
     }
   }),
+  /** Whether the server kept the users and devices from before security was turned off. Null from one older than 2.25, which can't turn it off. */
+  securityBackup: queryOptions({ queryKey: ['securityBackup'], queryFn: readBackup }),
   users: queryOptions({ queryKey: ['users'], queryFn: () => request<User[]>('/skServer/security/users') }),
   devices: queryOptions({ queryKey: ['devices'], queryFn: () => request<Device[]>('/skServer/security/devices') }),
   /** Kept current by server events once read. */
@@ -128,6 +149,13 @@ export const queries = {
   restore: queryOptions({
     queryKey: ['restore'],
     queryFn: (): RestoreStatus | null => null,
+    staleTime: Infinity,
+    enabled: false
+  }),
+  /** What Signal K has found on the network. It only comes as events, and the last one comes again on connecting. */
+  discovered: queryOptions({
+    queryKey: ['discovered'],
+    queryFn: (): Connection[] => [],
     staleTime: Infinity,
     enabled: false
   }),
@@ -413,6 +441,66 @@ export function useRequestAccount() {
   })
 }
 
+/* Another Signal K server. This one passes each request on, and answers with an error in place of a status. */
+
+/** How a request for access stands, asked every few seconds, since only the other server knows. */
+export const remoteAnswer = (remote: Remote, asked: RemoteRequest) =>
+  queryOptions({
+    queryKey: ['remoteAnswer', asked.id],
+    queryFn: async () =>
+      answerOf(
+        await request<AccessReply>('/skServer/checkAccessRequest', {
+          method: 'POST',
+          body: { ...remote, requestId: asked.id }
+        }).catch(() => ({ state: 'ERROR' })),
+        asked
+      ),
+    // An answer holds a token, which isn't to be kept around.
+    gcTime: 0,
+    retry: false,
+    // An approved one too, until its token is saved.
+    refetchInterval: 5000
+  })
+
+interface RemoteLogin {
+  success: boolean
+  /** Whether the server was there, though it refused the token. */
+  connected?: boolean
+  userLevel?: string
+}
+
+/** What a token lets someone do on another server. */
+export const remoteLogin = (remote?: Remote, token?: string) =>
+  queryOptions({
+    queryKey: ['remoteLogin', remote, token],
+    queryFn: () =>
+      request<RemoteLogin>('/skServer/testSignalKConnection', { method: 'POST', body: { ...remote, token } }),
+    gcTime: 0,
+    retry: false
+  })
+
+/** Asks an admin of another server to let this one in. */
+export function useRequestRemoteAccess() {
+  return useMutation({
+    mutationFn: async ({ remote, name }: { remote: Remote; name: string }): Promise<RemoteRequest> => {
+      const { state, requestId, error } = await request<AccessReply>('/skServer/requestAccess', {
+        method: 'POST',
+        // It refuses a second request from the same ID, even once the first is forgotten here, and its admin UI can't answer one with other characters.
+        body: {
+          ...remote,
+          clientId: `${name.replace(/[^\w.-]/g, '-')}-${Date.now()}`,
+          description: `Signal K Server connection: ${name}`
+        }
+      })
+      if (state !== 'PENDING' || !requestId) throw new Error(error)
+      const asked = { id: requestId, at: Date.now() }
+      // Here, so that it isn't lost when someone leaves the page first.
+      saveAsked(name, remote, asked)
+      return asked
+    }
+  })
+}
+
 export function useSignOut() {
   const client = useQueryClient()
   return useMutation({
@@ -487,10 +575,29 @@ export function useSaveAntennas() {
 const user = (id: string) => `/skServer/security/users/${encodeURIComponent(id)}`
 const device = (id: string) => `/skServer/security/devices/${encodeURIComponent(id)}`
 
+/**
+ * Throws when security was turned off and Signal K has yet to restart, which a page that was already open may not know.
+ * A change to security would then stop Signal K from answering anyone. See docs/server-issues.md.
+ */
+async function checkStillOn(client: QueryClient) {
+  // Not the query, which could give an answer to something asked before.
+  const users = await request<User[]>('/skServer/security/users')
+  if (users.length || !(await readBackup())) return
+  client.setQueryData(queries.users.queryKey, users)
+  client.setQueryData(queries.securityBackup.queryKey, true)
+  throw new Error('Signal K has to restart first.')
+}
+
 /** Every change to security comes back as plain text, and the lists are read again. */
-function useSecurityChange<T>(key: readonly unknown[], mutationFn: (input: T) => Promise<unknown>) {
+function useSecurityChange<T>(key: readonly unknown[], change: (input: T) => Promise<unknown>) {
   const client = useQueryClient()
-  return useMutation({ mutationFn, onSuccess: () => client.invalidateQueries({ queryKey: key }) })
+  return useMutation({
+    mutationFn: async (input: T) => {
+      await checkStillOn(client)
+      return change(input)
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: key })
+  })
 }
 
 export const useAddUser = () =>
@@ -521,23 +628,68 @@ export const useUpdateDevice = () =>
 export const useDeleteDevice = () =>
   useSecurityChange(queries.devices.queryKey, (clientId: string) => request(device(clientId), { method: 'DELETE' }))
 
+/** What tells one request from another. The whole of it can carry a password, and what a change is given is kept for a while. */
+type Asked = Pick<AccessRequest, 'requestId' | 'accessIdentifier'>
+
+/** Those waiting under a name now, read from the server because it says nothing when one ends by itself. */
+async function waitingAs(name: string) {
+  const all = await request<unknown>('/skServer/security/access/requests')
+  if (!Array.isArray(all)) throw new Error('Signal K answered with something else.')
+  return (all as AccessRequest[]).filter((r) => r.accessIdentifier === name)
+}
+
+/**
+ * Refuses to approve a request that the server might take for another. It goes by the name alone and answers the first
+ * one with it, so a stranger's device asking under someone's name would get what they were given.
+ */
+async function checkStillAlone({ requestId, accessIdentifier }: Asked) {
+  const [first, ...others] = await waitingAs(accessIdentifier)
+  if (others.length) throw new Error('Another request uses the same name. Deny both, and they can ask again.')
+  if (first?.requestId !== requestId) throw new Error('It has ended, or was answered somewhere else.')
+}
+
 export function useAnswerRequest() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: ({
-      id,
+    mutationFn: async ({
+      asked: { requestId, accessIdentifier },
       approve,
       ...body
     }: {
-      id: string
+      asked: Asked
       approve: boolean
       permissions: Permission
       expiration: string
-    }) =>
-      request(`/skServer/security/access/requests/${encodeURIComponent(id)}/${approve ? 'approved' : 'denied'}`, {
-        method: 'PUT',
-        body
-      }),
+    }) => {
+      await checkStillOn(client)
+      const answer = (status: string) =>
+        request(`/skServer/security/access/requests/${encodeURIComponent(accessIdentifier)}/${status}`, {
+          method: 'PUT',
+          body
+        })
+      if (approve) {
+        await checkStillAlone({ requestId, accessIdentifier })
+        return answer('approved')
+      }
+      // A denial goes to the first with the name too. All of them are denied, or the one meant could be the one left.
+      // When the list can't be read, that is as many as the page shows. One that arrives meanwhile is answered last, so
+      // it stays.
+      const isSame = (r: AccessRequest) => r.accessIdentifier === accessIdentifier
+      const same = await waitingAs(accessIdentifier).then(
+        (waiting) => waiting.length,
+        () => client.getQueryData(queries.accessRequests.queryKey)?.filter(isSame).length ?? 1
+      )
+      await answer('denied')
+      try {
+        for (let left = same - 1; left > 0; left--) await answer('denied')
+      } catch (problem) {
+        // Someone else can answer one in the meantime. Signal K answers with a 500 when none is left.
+        if (!(problem instanceof ServerError && problem.status === 500)) throw problem
+      }
+    },
+    // One that was refused may be gone from the server's list, and nothing else says so. Not waited for, so the reason
+    // shows at once.
+    onError: () => void client.invalidateQueries({ queryKey: queries.accessRequests.queryKey }),
     onSuccess: () =>
       Promise.all([
         client.invalidateQueries({ queryKey: queries.accessRequests.queryKey }),
@@ -553,12 +705,55 @@ export const useSaveSecurity = () =>
     request('/skServer/security/config', { method: 'PUT', body: config })
   )
 
+type FirstAdmin = { userId: string; password: string; allow_readonly: boolean }
+/** Brings back everyone there was before security was turned off, for one of the admins among them. */
+type EarlierAdmin = { restore: true; username: string; password: string }
+
 /** Only offered while there are no users. It takes effect when Signal K next starts. */
-export const useEnableSecurity = () =>
-  useMutation({
-    mutationFn: (body: { userId: string; password: string; allow_readonly: boolean }) =>
-      request('/skServer/enableSecurity', { method: 'POST', body })
+export function useEnableSecurity() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (body: FirstAdmin | EarlierAdmin) => request('/skServer/enableSecurity', { method: 'POST', body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: queries.login.queryKey })
   })
+}
+
+/** For an admin with a password. It takes effect when Signal K restarts, and until then nobody can turn it back on. */
+export function useDisableSecurity() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: { username: string; password: string }) => {
+      await checkStillOn(client)
+      return request('/skServer/disableSecurity', { method: 'POST', body })
+    },
+    onSuccess: () => {
+      // What it has done by now, so that no page offers a change while the lists are read again.
+      client.setQueryData(queries.users.queryKey, [])
+      client.setQueryData(queries.securityBackup.queryKey, true)
+      return Promise.all(
+        [queries.users, queries.devices, queries.security, queries.securityBackup].map(({ queryKey }) =>
+          client.invalidateQueries({ queryKey })
+        )
+      )
+    }
+  })
+}
+
+/**
+ * Whether security was turned off and Signal K has yet to restart. The server says so only by having put its users away,
+ * and saving a security setting then would stop it from answering anyone. Undefined until it's known.
+ */
+export function useIsTurningOff() {
+  const { data: login } = useLogin()
+  const isAdmin = useIsAdmin()
+  const canAsk = isAdmin && !!login?.authenticationRequired
+  const users = useQuery({ ...queries.users, enabled: canAsk })
+  const isEmpty = users.data?.length === 0
+  const backup = useQuery({ ...queries.securityBackup, enabled: isEmpty })
+  if (!canAsk) return false
+  if (users.isPending || (isEmpty && backup.isPending)) return undefined
+  return isEmpty && !!backup.data
+}
 
 /** Takes effect when Signal K restarts. */
 export function useSaveServerSettings() {
@@ -609,6 +804,32 @@ export function useSaveConnection() {
         ? request(`/skServer/providers/${encodeURIComponent(c.originalId)}`, { method: 'PUT', body: c })
         : request('/skServer/providers', { method: 'POST', body: c }),
     onSuccess: () => client.invalidateQueries({ queryKey: queries.connections.queryKey })
+  })
+}
+
+/** Adds the token another server gave to what the connection is by now, since that can be long after it was asked for. */
+export function useSaveToken() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, remote, token }: { id: string; remote: Remote; token: string }) => {
+      const now = (await client.fetchQuery({ ...queries.connections, staleTime: 0 })).find((c) => c.id === id)
+      const there = now && remoteOf(toForm(now))
+      if (!there || addressOf(there) !== addressOf(remote)) throw new Error('The connection has changed.')
+      const body = { ...now, options: { ...now.options, token }, originalId: id }
+      await request(`/skServer/providers/${encodeURIComponent(id)}`, { method: 'PUT', body })
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: queries.connections.queryKey })
+  })
+}
+
+/** Everything found comes as an event, so this only starts it. The server drops what it found before. */
+export function useDiscover() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () => {
+      client.setQueryData(queries.discovered.queryKey, [])
+      return request('/skServer/runDiscovery', { method: 'PUT' })
+    }
   })
 }
 
@@ -684,9 +905,13 @@ export function useRestore() {
   })
 }
 
+/** Every request that has npm install, update or uninstall something, which a restart would cut off. */
+export const USES_NPM = ['usesNpm']
+
 export function useUpdateServer() {
   const client = useQueryClient()
   return useMutation({
+    mutationKey: [...USES_NPM, 'server'],
     mutationFn: (version: string) =>
       request(`/skServer/appstore/install/signalk-server/${encodeURIComponent(version)}`, { method: 'POST' }),
     onSuccess: () => refreshStore(client)
@@ -700,7 +925,7 @@ const refreshStore = (client: QueryClient) =>
 export function useInstall() {
   const client = useQueryClient()
   return useMutation({
-    mutationKey: ['install'],
+    mutationKey: [...USES_NPM, 'install'],
     mutationFn: (body: { name: string; version: string }) =>
       request('/skServer/appstore/install-with-deps', { method: 'POST', body }),
     onSuccess: () => refreshStore(client)
@@ -710,6 +935,7 @@ export function useInstall() {
 export function useUninstall() {
   const client = useQueryClient()
   return useMutation({
+    mutationKey: [...USES_NPM, 'uninstall'],
     mutationFn: ({ name, deleteData }: { name: string; deleteData: boolean }) =>
       request(`/skServer/appstore/remove/${packagePath(name)}`, { method: 'POST', body: { deleteData } }),
     onSuccess: () => refreshStore(client)

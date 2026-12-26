@@ -33,8 +33,23 @@ final class AppTests: XCTestCase {
         add(picture)
     }
 
+    /// Looks before it waits, because XCTest's own waits sleep for a second before their first look.
+    @MainActor private func appears(_ element: XCUIElement, within seconds: Double) -> Bool {
+        element.exists || element.waitForExistence(timeout: seconds * patience)
+    }
+
+    /// Waits for whichever comes first.
+    @MainActor private func wait(within seconds: Double, until isDone: () -> Bool) -> Bool {
+        let end = Date(timeIntervalSinceNow: seconds * patience)
+        while !isDone() {
+            guard Date() < end else { return false }
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.25))
+        }
+        return true
+    }
+
     @MainActor @discardableResult private func see(_ element: XCUIElement, _ line: UInt = #line) -> XCUIElement {
-        XCTAssertTrue(element.waitForExistence(timeout: 15 * patience), "Never saw \(element)", line: line)
+        XCTAssertTrue(appears(element, within: 15), "Never saw \(element)", line: line)
         return element
     }
 
@@ -42,7 +57,7 @@ final class AppTests: XCTestCase {
     @MainActor private func openAddress() {
         let find = app.buttons["Find my boat"]
         let enter = app.buttons["Enter an address"]
-        XCTAssertTrue(find.waitForExistence(timeout: 5 * patience) || enter.waitForExistence(timeout: 10 * patience), "Nowhere to add a boat")
+        XCTAssertTrue(wait(within: 15) { find.exists || enter.exists }, "Nowhere to add a boat")
         if find.exists { find.tap() }
         see(enter).tap()
         see(app.textFields["Address"])
@@ -65,10 +80,22 @@ final class AppTests: XCTestCase {
         if password == "admin" { declineToSave() }
     }
 
+    /// The boat behind a sheet has this button too, and the sheet's own can't be touched until it has arrived.
+    @MainActor private func signInOnTop() {
+        let buttons = app.buttons.matching(identifier: "Sign in with a password")
+        var button: XCUIElement?
+        _ = wait(within: 15) {
+            button = buttons.allElementsBoundByIndex.first(where: \.isHittable)
+            return button != nil
+        }
+        XCTAssertNotNil(button, "No way to sign in")
+        button?.tap()
+    }
+
     /// The system offers to keep the password, over whatever comes next. It ignores a touch while it is still arriving.
     @MainActor private func declineToSave() {
         let button = app.buttons["Not Now"]
-        guard button.waitForExistence(timeout: 6 * patience) else { return }
+        guard appears(button, within: 6) else { return }
         for _ in 0..<5 where button.exists {
             button.tap()
             _ = button.waitForNonExistence(timeout: 2)
@@ -87,8 +114,17 @@ final class AppTests: XCTestCase {
     @MainActor private func turnOnAlerts() {
         see(app.buttons["Alerts"]).tap()
         see(app.switches.firstMatch).switches.firstMatch.tap()
-        if springboard.buttons["Allow"].waitForExistence(timeout: 5 * patience) { springboard.buttons["Allow"].tap() }
-        XCTAssertTrue(see(app.buttons["Send a test"]).wait(for: \.isEnabled, toEqual: true, timeout: 15 * patience), "Alerts are not on")
+        let allow = springboard.buttons["Allow"]
+        let test = see(app.buttons["Send a test"])
+        // The system asks only once for each install, and ignores a touch while its question is still arriving.
+        let isOn = wait(within: 20) {
+            if allow.exists {
+                allow.tap()
+                _ = allow.waitForNonExistence(timeout: 2)
+            }
+            return test.isEnabled
+        }
+        XCTAssertTrue(isOn, "Alerts are not on")
     }
 
     @MainActor func testFirstBoatFromAddressToLiveValue() async throws {
@@ -120,7 +156,7 @@ final class AppTests: XCTestCase {
         see(app.searchFields.firstMatch)
         app.searchFields.firstMatch.typeText("panel")
         see(app.staticTexts["Instrument Panel"])
-        XCTAssertFalse(app.staticTexts["KIP"].exists)
+        XCTAssertTrue(wait(within: 15) { !app.staticTexts["KIP"].exists }, "The search left it in")
         picture("3b Search")
         let close = app.buttons.matching(NSPredicate(format: "label IN {'Close', 'Cancel', 'close'}")).firstMatch
         // Where there is none, an empty search lists every app.
@@ -241,8 +277,9 @@ final class AppTests: XCTestCase {
         app.terminate()
         launch(isFresh: false)
         go(to: "Account")
-        XCTAssertFalse(app.staticTexts["Connect to Wren"].exists, "Asked again")
+        // Only there once the boat has said who may look, and it would ask soon after.
         see(app.buttons["Sign in with a password"])
+        XCTAssertFalse(app.staticTexts["Connect to Wren"].waitForExistence(timeout: 1 * patience), "Asked again")
         picture("2 Account", after: 1)
         app.buttons["Request access"].tap()
         see(app.buttons["Continue while you wait"]).tap()
@@ -267,10 +304,10 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(row.waitForNonExistence(timeout: 5 * patience), "The request is still there")
     }
 
-    /// Asks the second server, as its admin.
-    @MainActor private func admin(_ method: String, _ path: String, _ body: [String: Any]? = nil) async throws -> Any {
+    /// Asks a server as its admin, and the second one unless told otherwise.
+    @MainActor @discardableResult private func admin(_ method: String, _ path: String, _ body: [String: Any]? = nil, on boat: Int = 1) async throws -> Any {
         func ask(_ method: String, _ path: String, _ body: [String: Any]?, token: String? = nil) async throws -> Any {
-            var request = URLRequest(url: URL(string: servers[1] + path)!)
+            var request = URLRequest(url: URL(string: servers[boat] + path)!)
             request.httpMethod = method
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
@@ -456,7 +493,7 @@ final class AppTests: XCTestCase {
         see(app.staticTexts["Freeboard-SK"])
         way.isOpen = false
         app.staticTexts["Freeboard-SK"].tap()
-        XCTAssertTrue(app.staticTexts["Couldn’t open Freeboard-SK"].waitForExistence(timeout: 40 * patience), "Still waiting")
+        XCTAssertTrue(appears(app.staticTexts["Couldn’t open Freeboard-SK"], within: 40), "Still waiting")
         picture("1 No answer")
         app.navigationBars.buttons["Reload"].tap()
         XCTAssertTrue(app.staticTexts["Couldn’t open Freeboard-SK"].waitForNonExistence(timeout: 5), "Reload did nothing")
@@ -466,9 +503,11 @@ final class AppTests: XCTestCase {
         // The page is there this time, and has to come back on its own.
         way.isOpen = false
         app.navigationBars.buttons["Reload"].tap()
-        XCTAssertTrue(app.staticTexts["Couldn’t open Freeboard-SK"].waitForExistence(timeout: 60 * patience), "Still waiting")
+        XCTAssertTrue(appears(app.staticTexts["Couldn’t open Freeboard-SK"], within: 60), "Still waiting")
         way.isOpen = true
         see(app.webViews.firstMatch.buttons.firstMatch)
+        // The old page shows until the new one loads or fails.
+        XCTAssertFalse(app.staticTexts["Couldn’t open Freeboard-SK"].waitForExistence(timeout: 2 * patience), "It didn’t come back")
         picture("2 Answered")
     }
 
@@ -520,6 +559,96 @@ final class AppTests: XCTestCase {
         }
     }
 
+    @MainActor func testWebAppFillsTheScreen() async throws {
+        let way = try await Way(to: servers[0])
+        way.pages = [
+            "/@signalk/freeboard-sk/": ("text/html", """
+                <meta name="viewport" content="width=device-width">
+                <body style="margin: 80px; font-size: 24px">
+                <div id="chart" style="background: white">
+                <button onclick="(chart.requestFullscreen?.() ?? Promise.reject()).catch(() => got.textContent = 'Not offered')">Fill</button><br><br>
+                <button onclick="document.exitFullscreen()">Leave</button>
+                <p id="got">Small</p>
+                </div>
+                <script>document.onfullscreenchange = () => got.textContent = document.fullscreenElement ? 'Filled' : 'Small'</script>
+                """)
+        ]
+        launch()
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        see(app.staticTexts["Freeboard-SK"]).tap()
+        let page = app.webViews.firstMatch
+
+        see(page.buttons["Fill"]).tap()
+        see(page.staticTexts["Filled"])
+        picture("1 Filled", after: 2)
+        page.buttons["Leave"].tap()
+        see(page.staticTexts["Small"])
+        see(app.buttons["Reload"])
+
+        // An alarm shows in a line that a full screen would cover.
+        page.buttons["Fill"].tap()
+        see(page.staticTexts["Filled"])
+        try await raise("mob", "emergency", "")
+        let line = labeled("Aurora: Man overboard")
+        let isSeen = line.waitForExistence(timeout: 10 * patience) && line.isHittable
+        let isSmall = page.staticTexts["Small"].waitForExistence(timeout: 10 * patience)
+        picture("2 An alarm", after: 1)
+        // While it stands there, nothing covers it for longer than a moment.
+        page.buttons["Fill"].tap()
+        try await Task.sleep(for: .seconds(4))
+        let isKept = page.staticTexts["Small"].exists && line.isHittable
+        try await raise("mob", "normal", "")
+        XCTAssertTrue(isSeen && isSmall && isKept, "The alarm is covered: \(isSeen) \(isSmall) \(isKept)")
+        XCTAssertTrue(line.waitForNonExistence(timeout: 10 * patience))
+        page.buttons["Fill"].tap()
+        see(page.staticTexts["Filled"])
+
+        // WebKit fills a window of its own, which the Night colors don't reach.
+        try await report(["environment.mode": "night", "navigation.state": "sailing"])
+        let isSmallAtNight = page.staticTexts["Small"].waitForExistence(timeout: 10 * patience)
+        page.buttons["Fill"].tap()
+        let isLeftOut = page.staticTexts["Not offered"].waitForExistence(timeout: 10 * patience)
+        try await report(["environment.mode": "day", "navigation.state": "moored"])
+        XCTAssertTrue(isSmallAtNight && isLeftOut, "It fills the screen at Night: \(isSmallAtNight) \(isLeftOut)")
+        app.terminate()
+        launch(["appearance": "night"], isFresh: false)
+        go(to: "Home")
+        see(app.staticTexts["Freeboard-SK"]).tap()
+        see(page.buttons["Fill"]).tap()
+        see(page.staticTexts["Not offered"])
+    }
+
+    /// The page of someone whose sign-in has ended goes, also from full screen, and one without it takes its place.
+    @MainActor func testWebAppClosesFromFullScreen() async throws {
+        let way = try await Way(to: servers[0])
+        way.pages = [
+            "/@signalk/freeboard-sk/": ("text/html", """
+                <meta name="viewport" content="width=device-width">
+                <body style="margin: 80px; font-size: 24px">
+                <button onclick="document.body.requestFullscreen()">Fill</button>
+                <p id="got">Small</p>
+                <script>document.onfullscreenchange = () => got.textContent = document.fullscreenElement ? 'Filled' : 'Left'</script>
+                """)
+        ]
+        launch()
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        see(app.staticTexts["Freeboard-SK"]).tap()
+        see(app.webViews.buttons["Fill"]).tap()
+        see(app.webViews.staticTexts["Filled"])
+
+        way.isOpen = false
+        way.pages["/skServer/loginStatus"] = (
+            "application/json", #"{"status":"notLoggedIn","readOnlyAccess":true,"authenticationRequired":true}"#)
+        way.isOpen = true
+        see(app.webViews.staticTexts["Small"])
+        picture("1 As nobody", after: 2)
+        XCTAssertFalse(app.webViews.staticTexts["Left"].exists || app.webViews.staticTexts["Filled"].exists, "The old page is still there")
+    }
+
     /// From the system's sheet to the folder it opens on.
     @MainActor private func saveToFiles(_ name: String) {
         let save = see(app.cells.matching(NSPredicate(format: "label == 'Save to Files'")).firstMatch)
@@ -554,8 +683,7 @@ final class AppTests: XCTestCase {
         see(app.buttons["Request access"])
         see(app.buttons["Close"])
         picture("1a Second boat", after: 1)
-        // The boat behind the sheet has this button too.
-        app.buttons.matching(identifier: "Sign in with a password").allElementsBoundByIndex.first(where: \.isHittable)?.tap()
+        signInOnTop()
         see(app.textFields["User name"])
         picture("1b Second sign-in", after: 1)
         signIn()
@@ -603,7 +731,7 @@ final class AppTests: XCTestCase {
         picture("1 Alerts")
         XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
         let alert = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Test alarm'")).firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 25 * patience))
+        XCTAssertTrue(appears(alert, within: 25))
         picture("2 Lock screen")
     }
 
@@ -622,9 +750,8 @@ final class AppTests: XCTestCase {
         see(app.buttons["Cancel"]).tap()
         see(app.buttons["Add a boat"]).tap()
         connect(to: servers[1])
-        // The boat behind the sheet has this button too.
         see(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Connect to '")).firstMatch)
-        app.buttons.matching(identifier: "Sign in with a password").allElementsBoundByIndex.first(where: \.isHittable)?.tap()
+        signInOnTop()
         signIn()
         see(app.navigationBars["Wren"])
         go(to: "Home")
@@ -642,8 +769,10 @@ final class AppTests: XCTestCase {
         try await raise("navigation.anchor", "normal", "")
         try await raise("navigation.anchor", "alarm", "Anchor dragging")
         see(app.buttons["Aurora: Anchor dragging"]).tap()
+        see(app.buttons["Acknowledge"])
+        see(app.staticTexts["Anchor dragging"].firstMatch)
         // Closing changed nothing on the boat.
-        see(app.navigationBars["Notifications"])
+        goBack()
         see(app.staticTexts["Man overboard"].firstMatch)
         for path in ["mob", "navigation.anchor"] { try await raise(path, "normal", "") }
     }
@@ -692,10 +821,8 @@ final class AppTests: XCTestCase {
         try await Task.sleep(for: .seconds(8))
         picture("1 Alarm over a web app")
         line.tap()
-        see(app.navigationBars["Notifications"])
-        see(app.staticTexts["Man overboard"].firstMatch).tap()
-        see(app.navigationBars["Man overboard"])
-        XCTAssertFalse(app.staticTexts["Nothing is reporting this"].exists)
+        see(app.buttons["Acknowledge"])
+        see(app.staticTexts["Man overboard"].firstMatch)
         picture("2 About no value")
 
         // Someone has seen it, so opening the app again doesn't announce it.
@@ -711,17 +838,98 @@ final class AppTests: XCTestCase {
         try await Task.sleep(for: .seconds(8))
         try await raise("navigation.anchor", "alarm", "Anchor dragging")
         let alert = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Anchor dragging'")).firstMatch
-        let isHeard = alert.waitForExistence(timeout: 15 * patience)
+        let isHeard = appears(alert, within: 15)
         picture("3 From the boat while locked")
         // It calms down, and what is up says so.
         try await raise("navigation.anchor", "warn", "Anchor dragging")
         let calmer = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Anchor dragging' AND label CONTAINS 'Warning'")).firstMatch
-        let isLowered = calmer.waitForExistence(timeout: 10 * patience)
+        let isLowered = appears(calmer, within: 10)
         picture("4 Calmer")
         try await raise("mob", "normal", "")
         try await raise("navigation.anchor", "normal", "")
         XCTAssertTrue(isHeard)
         XCTAssertTrue(isLowered, "Still up as an alarm")
+    }
+
+    /// Answers from an alarm's page, from the list, and to a device that asks for access.
+    @MainActor func testAnswering() async throws {
+        for path in ["mob", "navigation.anchor", "environment.depth.belowTransducer"] { try await raise(path, "normal", "") }
+        launch()
+        connect(to: servers[0])
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        see(app.staticTexts["Freeboard-SK"])
+        go(to: "Account")
+        turnOnAlerts()
+        go(to: "Home")
+        try await raise("environment.depth.belowTransducer", "alarm", "Shallow water")
+        let banner = springboard.otherElements.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Shallow water'")).firstMatch
+        XCTAssertTrue(appears(banner, within: 10))
+        banner.tap()
+        see(app.buttons["Acknowledge"])
+        picture("1 Alarm", after: 3)
+        app.buttons["Silence"].tap()
+        see(app.staticTexts["Alarm · silenced"])
+        XCTAssertTrue(app.buttons["Silence"].waitForNonExistence(timeout: 5 * patience), "Silences twice")
+        picture("1 Silenced", after: 1)
+        app.buttons["Acknowledge"].tap()
+        see(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'acknowledged'")).firstMatch)
+        XCTAssertTrue(app.buttons["Acknowledge"].waitForNonExistence(timeout: 5 * patience), "Asks again")
+        picture("2 Acknowledged", after: 1)
+        see(app.buttons["Depth below transducer"]).tap()
+        see(app.navigationBars["Below transducer"])
+        goBack()
+
+        try await raise("navigation.anchor", "alarm", "Anchor dragging")
+        goBack()
+        let anchor = see(app.cells.containing(.staticText, identifier: "Anchor dragging").firstMatch)
+        anchor.swipeLeft()
+        picture("3 Swiped", after: 1)
+        see(app.buttons["Silence"])
+        see(app.buttons["Acknowledge"]).tap()
+        see(anchor.staticTexts.matching(NSPredicate(format: "label CONTAINS 'acknowledged'")).firstMatch)
+
+        let tablet = "Galley tablet \(UUID().uuidString.prefix(4))"
+        let id = UUID().uuidString.lowercased()
+        var asking = URLRequest(url: URL(string: servers[0] + "/signalk/v1/access/requests")!)
+        asking.httpMethod = "POST"
+        asking.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        asking.httpBody = try JSONSerialization.data(withJSONObject: ["clientId": id, "description": tablet, "permissions": "readwrite"])
+        _ = try await URLSession.shared.data(for: asking)
+        picture("4 Someone asks", after: 3)
+        see(app.staticTexts["\(tablet) wants access"]).tap()
+        see(app.buttons["Approve"])
+        see(app.staticTexts["Can see the boat’s data and change it, such as steering"])
+        picture("5 Request", after: 1)
+        app.buttons["Approve"].tap()
+        addTeardownBlock { @MainActor in try await self.admin("DELETE", "/skServer/security/devices/\(id)", on: 0) }
+        see(app.navigationBars["Notifications"])
+        XCTAssertTrue(app.staticTexts["\(tablet) wants access"].waitForNonExistence(timeout: 5 * patience), "Still asks")
+
+        see(app.staticTexts["Anchor dragging"].firstMatch).tap()
+        see(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'acknowledged'")).firstMatch)
+        try await raise("navigation.anchor", "normal", "")
+        see(app.staticTexts["This has ended"])
+        try await raise("environment.depth.belowTransducer", "normal", "")
+    }
+
+    /// Someone who isn't signed in has nothing to answer.
+    @MainActor func testAlarmWithoutSigningIn() async throws {
+        try await letAnyoneRead(true)
+        try await raise("mob", "emergency", "", on: 1)
+        launch()
+        connect(to: servers[1])
+        see(app.buttons["Continue without signing in"]).tap()
+        see(app.staticTexts["Freeboard-SK"])
+        go(to: "Notifications")
+        let row = see(app.cells.containing(.staticText, identifier: "Man overboard").firstMatch)
+        row.swipeLeft()
+        XCTAssertFalse(app.buttons["Acknowledge"].waitForExistence(timeout: 2))
+        row.tap()
+        see(app.navigationBars["Man overboard"])
+        XCTAssertFalse(app.buttons["Acknowledge"].exists)
+        XCTAssertFalse(app.staticTexts["Nothing is reporting this"].exists)
+        try await raise("mob", "normal", "", on: 1)
     }
 }
 

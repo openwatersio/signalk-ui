@@ -78,7 +78,6 @@ jobs:
       app: android
 
   # The next run also looks for the jobs whose names start with "Upload on", which may have sent Apple a build.
-  # A release waits longer for our Mac than a test does, because GitHub often has none free.
   find-mac:
     name: Find a Mac to upload
     needs: [select, test-ios]
@@ -101,7 +100,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           LABEL: ci-mac-${{ github.run_id }}-${{ github.run_attempt }}-upload
           COMMIT: ${{ github.sha }}
-          LINE: 10800
 
   upload-ours:
     name: Upload on our Mac

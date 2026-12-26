@@ -166,6 +166,54 @@ test('says what is happening where the button was', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Open' })).toBeVisible()
 })
 
+test('opens a plugin’s app beside the menu, and asks first only when something was changed', async ({ page }) => {
+  // A real plugin's form, with a heading. The form fills that in by itself, which is nobody's change.
+  await page.route('**/skServer/plugins', async (route) => {
+    const response = await route.fetch()
+    const plugins = await response.json()
+    const kip = {
+      id: 'kip',
+      packageName: '@mxtommy/kip',
+      name: 'KIP',
+      version: '1.0.0',
+      schema: {
+        type: 'object',
+        properties: {
+          chartPath: { type: 'string', title: 'Chart path', default: '/charts' },
+          _notificationsHeader: { type: 'null', title: 'Notifications' }
+        }
+      },
+      data: { enabled: true, configuration: { chartPath: '/charts' } }
+    }
+    const others = plugins.filter((each: { packageName: string }) => each.packageName !== kip.packageName)
+    await route.fulfill({ response, json: [...others, kip] })
+  })
+  const asked: string[] = []
+  page.on('dialog', (dialog) => {
+    asked.push(dialog.type())
+    void dialog.accept()
+  })
+  const open = page.getByRole('link', { name: 'Open', exact: true })
+  const app = page.locator('iframe')
+  await page.goto('#/plugins/%40mxtommy%2Fkip')
+  const path = page.getByLabel('Chart path')
+  await expect(path).toHaveValue('/charts')
+  await open.click()
+  await expect(app).toHaveAttribute('src', '/@mxtommy/kip/')
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
+  // By address, since the app can add its own steps to the history.
+  await page.goto('#/plugins/%40mxtommy%2Fkip')
+  await path.fill('/elsewhere')
+  await open.click()
+  const dialog = page.getByRole('alertdialog', { name: 'Leave without saving?' })
+  await dialog.getByRole('button', { name: 'Keep editing' }).click()
+  await expect(path).toHaveValue('/elsewhere')
+  await open.click()
+  await dialog.getByRole('button', { name: 'Leave' }).click()
+  await expect(app).toBeVisible()
+  expect(asked).toEqual([])
+})
+
 test('the list leads to the updates', async ({ page }) => {
   await page.route('**/skServer/appstore/available/', async (route) => {
     const response = await route.fetch()

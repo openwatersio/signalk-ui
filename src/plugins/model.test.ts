@@ -50,6 +50,11 @@ describe('buildPlugins', () => {
     expect(e.installed?.open).toBe('/admin/#/e/_a_b_c')
   })
 
+  it('has no way to open this UI from itself', () => {
+    const e = only({ webapps: [{ name: 'signalk-ui', version: '1.0.0', keywords: ['signalk-webapp'] }] })
+    expect(e.installed?.open).toBeUndefined()
+  })
+
   it('leaves out the standard admin UI', () => {
     expect(buildPlugins({ webapps: [{ name: '@signalk/server-admin-ui', version: '1.0.0' }] })).toEqual([])
   })

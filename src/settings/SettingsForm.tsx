@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { type ComponentType, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
-import Form from '@rjsf/core'
+import Form, { getDefaultRegistry } from '@rjsf/core'
 import {
   deepEquals,
   type ErrorTransformer,
+  type FieldProps,
   type RJSFSchema,
   type RJSFValidationError,
   type UiSchema
@@ -24,6 +25,13 @@ const FORM_ID = 'settings'
 /** Gives every error, which is what it takes to tell the ones on the page from the rest. */
 const validator = customizeValidator({ suppressDuplicateFiltering: 'all' })
 
+const NullField = getDefaultRegistry().fields.NullField as ComponentType<FieldProps>
+/**
+ * Plugins make headings from a setting that is always null. RJSF fills each in when the form opens, which would count as
+ * a change that nobody made. A required one has to be there to save.
+ */
+const fields = { NullField: (props: FieldProps) => (props.required ? <NullField {...props} /> : null) }
+
 interface SettingsFormProps {
   schema: RJSFSchema
   uiSchema?: UiSchema
@@ -38,6 +46,8 @@ interface SettingsFormProps {
   saveLabel?: string
   /** What hasn't happened yet, beside that button. */
   saveStatus?: string
+  /** What goes above the form and changes a setting it doesn't show, which is saved along with the rest. */
+  above?: (data: Record<string, unknown>, change: (more: Record<string, unknown>) => void) => ReactNode
   /** Gives a long form its own search box, for settings that Settings doesn't search. */
   canSearch?: boolean
 }
@@ -60,6 +70,7 @@ function PageForm({
   transformErrors,
   saveLabel,
   saveStatus = 'Not added yet',
+  above,
   canSearch
 }: SettingsFormProps) {
   const schema = useMemo(() => asObject(given), [given])
@@ -92,6 +103,7 @@ function PageForm({
 
   return (
     <div className="@container">
+      {above?.(data, (more) => setData((now) => ({ ...now, ...more })))}
       {canSearch && countFields(schema) > LONG_FORM && (
         <div className="mb-4">
           <SearchField label="Search these settings" value={find} onChange={setFind} />
@@ -109,6 +121,7 @@ function PageForm({
               validator={validator}
               templates={templates}
               widgets={widgets}
+              fields={fields}
               noHtml5Validate
               showErrorList={false}
               transformErrors={(errors, ui) => {
