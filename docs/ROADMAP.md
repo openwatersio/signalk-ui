@@ -153,7 +153,7 @@ Current browsers only: Safari 16.4, Chrome 111 or Firefox 128 and later, which i
 ## Testing
 
 - **Plugins:** the settings and custom screens of real plugins, on every change.
-- **Full flow:** install, restart, set up, turn on, update and uninstall, against the current released server.
+- **Full flow:** install, restart, set up, enable, update and uninstall, against the current released server.
 - **Accessibility:** readable contrast in every theme, and full keyboard use.
 - **Speed:** on a Raspberry Pi with 30 or more plugins, and on a real tablet and phone.
 
