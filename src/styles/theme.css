@@ -14,6 +14,13 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* The room a widget's number is sized for. A number, so its size can ease from one to the next. */
+@property --figure-room {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 2.08;
+}
+
 @theme inline {
   /* Two movements at different speeds, so the pair never quite repeats. */
   --animate-wiggle: wiggle-turn 0.13s ease-in-out infinite alternate, wiggle-shift 0.17s ease-in-out infinite alternate;
