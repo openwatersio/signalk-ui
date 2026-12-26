@@ -471,10 +471,10 @@ export function useRequestRemoteAccess() {
     mutationFn: async ({ remote, name }: { remote: Remote; name: string }): Promise<RemoteRequest> => {
       const { state, requestId, error } = await request<AccessReply>('/skServer/requestAccess', {
         method: 'POST',
-        // It refuses a second request from the same ID, even once the first is forgotten here.
+        // It refuses a second request from the same ID, even once the first is forgotten here, and its admin UI can't answer one with other characters.
         body: {
           ...remote,
-          clientId: `${name.replace(/[\\/\0]/g, '-')}-${Date.now()}`,
+          clientId: `${name.replace(/[^\w.-]/g, '-')}-${Date.now()}`,
           description: `Signal K Server connection: ${name}`
         }
       })

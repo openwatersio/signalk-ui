@@ -55,6 +55,14 @@ export function saveAsked(id: string, remote: Remote, asked?: RemoteRequest) {
   }
 }
 
+/** Keeps waiting under the new name of a connection that was renamed. */
+export function moveAsked(from: string, to: string, remote?: Remote) {
+  const asked = remote && readAsked(from, remote)
+  if (!asked) return
+  saveAsked(to, remote, asked)
+  saveAsked(from, remote)
+}
+
 export interface AccessReply {
   state: string
   requestId?: string

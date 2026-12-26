@@ -497,6 +497,27 @@ test.describe('access to another Signal K server', () => {
     await expect(token(page)).toHaveValue('its-own')
   })
 
+  test('waits on under a new name, and is dropped when the address changes', async ({ page }) => {
+    await page.getByRole('button', { name: 'Request access' }).click()
+    await expect(page.getByText('Waiting for approval')).toBeVisible()
+    await page.getByLabel(/^Name/).fill('there')
+    await page.getByRole('button', { name: 'Save' }).click()
+    await expect(page).toHaveURL(/\/connections\/there$/)
+    await page.reload()
+    await expect(page.getByText('Waiting for approval')).toBeVisible()
+    const there = (await connections(page)).find(({ id }) => id === 'there')!
+    const data = { ...there, options: { ...there.options, host: 'elsewhere.local' } }
+    expect((await page.request.put('/skServer/providers/there', { data })).ok()).toBe(true)
+    const device = await answer(page, 'approved')
+    try {
+      await expect(page.getByText('The connection has changed.')).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Request access' })).toBeVisible()
+      expect((await connections(page)).find(({ id }) => id === 'there')!.options.token).toBeFalsy()
+    } finally {
+      await page.request.delete(`/skServer/security/devices/${device}`)
+    }
+  })
+
   test('says when it is denied, and can be asked for again or canceled', async ({ page }) => {
     await page.getByRole('button', { name: 'Request access' }).click()
     await answer(page, 'denied')
