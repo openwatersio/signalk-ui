@@ -65,6 +65,15 @@ export function createQueryClient() {
 
 const readLogin = () => request<LoginStatus>('/skServer/loginStatus')
 
+async function readBackup() {
+  try {
+    return (await request<{ hasBackup: boolean }>('/skServer/security/hasBackup')).hasBackup
+  } catch (error) {
+    if (error instanceof ServerError && error.status === 404) return null
+    throw error
+  }
+}
+
 export const queries = {
   login: queryOptions({
     queryKey: ['login'],
@@ -96,6 +105,8 @@ export const queries = {
       return [...new Set([...Object.keys(position.values ?? {}), ...(position.$source ? [position.$source] : [])])]
     }
   }),
+  /** Whether the server kept the users and devices from before security was turned off. Null from one older than 2.25, which can't turn it off. */
+  securityBackup: queryOptions({ queryKey: ['securityBackup'], queryFn: readBackup }),
   users: queryOptions({ queryKey: ['users'], queryFn: () => request<User[]>('/skServer/security/users') }),
   devices: queryOptions({ queryKey: ['devices'], queryFn: () => request<Device[]>('/skServer/security/devices') }),
   /** Kept current by server events once read. */
@@ -491,10 +502,29 @@ export function useSaveAntennas() {
 const user = (id: string) => `/skServer/security/users/${encodeURIComponent(id)}`
 const device = (id: string) => `/skServer/security/devices/${encodeURIComponent(id)}`
 
+/**
+ * Throws when security was turned off and Signal K has yet to restart, which a page that was already open may not know.
+ * A change to security would then stop Signal K from answering anyone. See docs/server-issues.md.
+ */
+async function checkStillOn(client: QueryClient) {
+  // Not the query, which could give an answer to something asked before.
+  const users = await request<User[]>('/skServer/security/users')
+  if (users.length || !(await readBackup())) return
+  client.setQueryData(queries.users.queryKey, users)
+  client.setQueryData(queries.securityBackup.queryKey, true)
+  throw new Error('Signal K has to restart first.')
+}
+
 /** Every change to security comes back as plain text, and the lists are read again. */
-function useSecurityChange<T>(key: readonly unknown[], mutationFn: (input: T) => Promise<unknown>) {
+function useSecurityChange<T>(key: readonly unknown[], change: (input: T) => Promise<unknown>) {
   const client = useQueryClient()
-  return useMutation({ mutationFn, onSuccess: () => client.invalidateQueries({ queryKey: key }) })
+  return useMutation({
+    mutationFn: async (input: T) => {
+      await checkStillOn(client)
+      return change(input)
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: key })
+  })
 }
 
 export const useAddUser = () =>
@@ -558,6 +588,7 @@ export function useAnswerRequest() {
       permissions: Permission
       expiration: string
     }) => {
+      await checkStillOn(client)
       const answer = (status: string) =>
         request(`/skServer/security/access/requests/${encodeURIComponent(accessIdentifier)}/${status}`, {
           method: 'PUT',
@@ -601,12 +632,55 @@ export const useSaveSecurity = () =>
     request('/skServer/security/config', { method: 'PUT', body: config })
   )
 
+type FirstAdmin = { userId: string; password: string; allow_readonly: boolean }
+/** Brings back everyone there was before security was turned off, for one of the admins among them. */
+type EarlierAdmin = { restore: true; username: string; password: string }
+
 /** Only offered while there are no users. It takes effect when Signal K next starts. */
-export const useEnableSecurity = () =>
-  useMutation({
-    mutationFn: (body: { userId: string; password: string; allow_readonly: boolean }) =>
-      request('/skServer/enableSecurity', { method: 'POST', body })
+export function useEnableSecurity() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (body: FirstAdmin | EarlierAdmin) => request('/skServer/enableSecurity', { method: 'POST', body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: queries.login.queryKey })
   })
+}
+
+/** For an admin with a password. It takes effect when Signal K restarts, and until then nobody can turn it back on. */
+export function useDisableSecurity() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: { username: string; password: string }) => {
+      await checkStillOn(client)
+      return request('/skServer/disableSecurity', { method: 'POST', body })
+    },
+    onSuccess: () => {
+      // What it has done by now, so that no page offers a change while the lists are read again.
+      client.setQueryData(queries.users.queryKey, [])
+      client.setQueryData(queries.securityBackup.queryKey, true)
+      return Promise.all(
+        [queries.users, queries.devices, queries.security, queries.securityBackup].map(({ queryKey }) =>
+          client.invalidateQueries({ queryKey })
+        )
+      )
+    }
+  })
+}
+
+/**
+ * Whether security was turned off and Signal K has yet to restart. The server says so only by having put its users away,
+ * and saving a security setting then would stop it from answering anyone. Undefined until it's known.
+ */
+export function useIsTurningOff() {
+  const { data: login } = useLogin()
+  const isAdmin = useIsAdmin()
+  const canAsk = isAdmin && !!login?.authenticationRequired
+  const users = useQuery({ ...queries.users, enabled: canAsk })
+  const isEmpty = users.data?.length === 0
+  const backup = useQuery({ ...queries.securityBackup, enabled: isEmpty })
+  if (!canAsk) return false
+  if (users.isPending || (isEmpty && backup.isPending)) return undefined
+  return isEmpty && !!backup.data
+}
 
 /** Takes effect when Signal K restarts. */
 export function useSaveServerSettings() {
