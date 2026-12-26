@@ -658,8 +658,28 @@ test('adds a connection, changes it, turns it off and removes it', async ({ page
   await page.getByRole('option', { name: 'TCP, from another device' }).click()
   await expect(page.getByLabel('Network port')).toHaveValue('10110')
   await page.getByLabel('Address').fill('127.0.0.1')
-  await page.getByRole('button', { name: 'Add connection' }).click()
+  // The saved connection's page is there as soon as its address is, so nothing can be typed in the form it replaces.
+  await page.evaluate(() => {
+    const replaceState = history.replaceState.bind(history)
+    history.replaceState = (...to) => {
+      replaceState(...to)
+      queueMicrotask(() => (document.body.dataset.titleOnArrival ??= document.querySelector('h1')?.textContent ?? ''))
+    }
+  })
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => (answer = resolve))
+  await page.route('**/skServer/providers', async (route) => {
+    if (route.request().method() === 'POST') await held
+    await route.fallback()
+  })
+  await page.getByLabel('Network port').focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Saving…')).toBeVisible()
+  await page.keyboard.type('9')
+  await expect(page.getByLabel('Network port')).toHaveValue('10110')
+  answer()
   await expect(page).toHaveURL(/#\/settings\/connections\/plotter$/)
+  await expect(page.locator('body')).toHaveAttribute('data-title-on-arrival', 'plotter')
 
   const read = async () =>
     ((await (await page.request.get('/skServer/providers')).json()) as { id: string; enabled?: boolean }[]).find(

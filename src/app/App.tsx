@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query'
-import { createHashRouter, Navigate, Outlet, RouterProvider, useLocation } from 'react-router'
+import { createHashRouter, Navigate, Outlet, useLocation } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
 import { Button } from '@/components/ui/button'
 import { Loading, Message } from '@/components/Message'
 import { AddPage, AllPage, CategoryPage } from '@/pages/AddPage'
