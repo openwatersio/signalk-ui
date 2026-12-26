@@ -1131,6 +1131,8 @@ class Session(
                     readStore(reachable())
                     if (_housekeeping.value.restart != Restart.Asking) return@async
                     if (_housekeeping.value.waitingForRestart == null) return@async say(null)
+                    // Without an answer, that install could be under way.
+                    if (!isStoreCurrent) return@async say(Restart.Failed(storeProblem ?: "It didn’t answer."))
                 }
                 withTimeoutOrNull(RESTART_LIMIT_MS.milliseconds) { reachable().ask("/skServer/restart", method = "PUT") } ?: throw IOException()
                 null

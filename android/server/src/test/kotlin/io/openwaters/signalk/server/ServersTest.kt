@@ -210,6 +210,26 @@ class ServersTest {
         again.cancel()
     }
 
+    @Test fun aRestartIsNotSentWhenTheStoreCannotSayWhatIsUnderWay() = runBlocking<Unit> {
+        val boat = busyBoat()
+        val good = boat.instead["/skServer/appstore/available/"]!!
+        val session = add(boat.url).signedIn()
+        val looking = launch { session.housekeeping.collect {} }
+        session.untilHouse { it.waitingForRestart != null }
+        looking.cancel()
+        until { boat.eventSocket == null }
+        boat.instead["/skServer/appstore/available/"] = { boat.json("""{"message":"Busy"}""", 503) }
+        val again = launch { session.housekeeping.collect {} }
+        assertEquals("Wind", session.untilHouse { it.error == "Busy" }.waitingForRestart)
+        session.restartServer()
+        assertEquals(Restart.Failed("Busy"), session.housekeeping.value.restart)
+        assertEquals(emptyList<String>(), boat.answers.toList())
+        boat.instead["/skServer/appstore/available/"] = good
+        session.restartServer()
+        assertEquals("PUT /skServer/restart", boat.answers.single())
+        again.cancel()
+    }
+
     @Test fun aFailingListDoesNotKeepTheStoreFromBeingAskedAgain() = runBlocking<Unit> {
         val boat = busyBoat()
         val good = boat.instead["/skServer/appstore/available/"]!!

@@ -435,7 +435,7 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         await first.value
 
         way.answer(Self.dismissals, with: #"{"cantRun moon":{},"change moon":{}}"#)
-        way.answer("/skServer/plugins", with: #"[{"id":"moon","packageName":"moon","name":"Moon","version":"1.0.0","type":"wasm","state":"disabled","data":{}}]"#, after: 7)
+        way.answer("/skServer/plugins", with: #"[{"id":"moon","packageName":"moon","name":"Moon","version":"1.0.0","type":"wasm","state":"disabled","data":{}}]"#, after: 40)
         way.answer(Self.store, with: Self.installing(#"{"name":"wind"},{"name":"moon","isInstalling":true}"#), after: 2)
         let again = Task { await session.keepHousekeeping() }
         await until("reads what was dismissed") { session.housekeeping.dismissed == ["cantRun moon", "change moon"] }
@@ -443,8 +443,31 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         await session.restartServer()
         #expect(session.serverRestart == nil)
         #expect(!way.asked.contains("PUT /skServer/restart"))
-        try await Task.sleep(for: .seconds(5))
+        try await Task.sleep(for: .seconds(6))
         #expect(!way.asked.contains("POST " + Self.dismissals))
+        again.cancel()
+        session.stop()
+    }
+
+    @Test func aRestartIsNotSentWhenTheStoreCannotSayWhatIsUnderWay() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        let session = try await busySession(way)
+        let first = Task { await session.keepHousekeeping() }
+        await until("hears what Signal K needs") { !session.housekeeping.isPending }
+        first.cancel()
+        await first.value
+
+        way.answer(Self.store, with: #"{"message":"Busy"}"#, status: 503)
+        let again = Task { await session.keepHousekeeping() }
+        await until("asks the store again") { session.housekeepingError == "Busy" }
+        #expect(session.housekeeping.waitingForRestart == "Wind")
+        await session.restartServer()
+        #expect(session.serverRestart == .failed("Busy"))
+        #expect(!way.asked.contains("PUT /skServer/restart"))
+
+        way.answer(Self.store, with: Self.installing(#"{"name":"wind","displayName":"Wind"}"#))
+        await session.restartServer()
+        #expect(way.asked.contains("PUT /skServer/restart"))
         again.cancel()
         session.stop()
     }

@@ -1081,6 +1081,8 @@ public final class Session: Identifiable {
                 await readStore(link)
                 guard serverRestart == .asking else { return }
                 if housekeeping.waitingForRestart == nil { return serverRestart = nil }
+                // Without an answer, that install could be under way.
+                if !isStoreCurrent { return serverRestart = .failed(storeProblem?.message ?? "It didn’t answer.") }
             }
             _ = try await link.json("/skServer/restart", method: "PUT", within: 10)
         } catch {
