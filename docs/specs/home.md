@@ -336,7 +336,7 @@ A preset makes a page. It is code that looks at what the boat reports, picks wid
 
 What is built differs in three ways. "Add a page" gives each preset's name, what it shows and how much of it was found, without drawing it. Items have no places, so they are packed in the preset's order. Nothing goes on a second page, and a full one scrolls.
 
-Version 0.1 saved a page made from a preset by the preset's name, with what someone hid, moved, resized or added. Such a page is still worked out from what the boat reports each time it opens. It is saved as an ordinary page the first time someone changes it, and changing another page leaves it alone, so the engines of a boat at the dock aren't lost from it.
+Versions 0.1 and 0.2 saved a page made from a preset by the preset's name, with what someone hid, moved, resized or added. Such a page is still worked out from what the boat reports each time it opens. It is saved as an ordinary page the first time someone changes it, and changing another page leaves it alone, so the engines of a boat at the dock aren't lost from it.
 
 ## Later
 
