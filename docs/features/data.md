@@ -16,7 +16,9 @@ Courses, headings and bearings are in whole degrees. For decimals, choose Decima
 
 A value in parts, such as the current's drift and set, shows each part in the units you prefer for that kind of value.
 
-Search and the source filter narrow what is shown without leaving the page. Search finds a value by its name, its short or long name, its path or its description. Other vessels on AIS are at the end of the first level, nearest first, and each opens into its own data.
+A [notification](notifications.md) marks the value it's about and the levels that lead to it, until someone acknowledges it. One about part of a value is on that value. When nothing reports that value, it still has a row, with a dash for its reading, and its page shows the notification.
+
+Search and the source filter narrow what is shown without leaving the page, and a level is marked only when it leads to a notification that is still shown. Search finds a value by its name, its short or long name, its path or its description. Other vessels on AIS are at the end of the first level, nearest first, and each opens into its own data.
 
 ## Alarm limits
 

@@ -30,7 +30,7 @@ A plugin doesn't need to know about this UI. It raises a notification in Signal 
   - Several at once share a toast. A page that already says the same shows none.
   - An app that fills the screen leaves full screen when an alarm or emergency needs an answer.
 - **The bell** in the main menu, on every page, leads to the list. It counts what is waiting and takes the color of the most urgent.
-- **In Data,** a value with a notification is marked, and so are the levels that lead to it. The notification is also a card on that value's page.
+- **In Data,** a value with a notification is marked, and so are the levels that lead to it. The notification is also a card on that value's page. One about something that reports no data has a row where its data would be.
 - **Each row** leads to where it's dealt with: the value it's about, or the page for that update. An access request is answered in place.
 
 <img src="../screenshots/notifications-toast.png" alt="A toast over Home saying the anchor is dragging" width="800">

@@ -1,4 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { useQueries } from '@tanstack/react-query'
 import { cn } from 'cn'
 import {
   Bell,
@@ -43,6 +44,7 @@ import {
   type Item,
   type Zone
 } from '@/data/model'
+import { markAt, missingFrom, placedIn, placesOf, withMissing, type Placed } from '@/data/notified'
 import { formatNumber } from '@/data/units'
 import { Reading } from '@/components/Reading'
 import { isSilent, LEVEL_NAMES, type Level } from '@/data/meta'
@@ -51,13 +53,13 @@ import { usePausableData } from '@/data/pause'
 import { useNow } from '@/data/useBoatData'
 import { addressOf, asPosition, LIST_ADDRESS, matchesVessel, placeAt, SELF, vesselName } from '@/data/vessels'
 import { devicePath, SourceFilter, useConnectionName, useSourceName } from '@/pages/SourcePage'
-import { about, subjectOf, type BoatNotification } from '@/notifications/model'
+import { subjectOf, type BoatNotification } from '@/notifications/model'
 import { LevelIcon as NotificationIcon, NotificationCard } from '@/notifications/parts'
 import { LimitEditor } from '@/pages/LimitEditor'
 import { ValueSettings } from '@/pages/ValueSettings'
 import { VesselList } from '@/pages/VesselList'
 import { useBoatNotifications } from '@/server/connection'
-import { useIsAdmin } from '@/server/queries'
+import { queries, useIsAdmin } from '@/server/queries'
 import { SAVED } from '@/settings/saved'
 import { Disclosure } from '@/settings/Disclosure'
 
@@ -68,6 +70,8 @@ import { Disclosure } from '@/settings/Disclosure'
  * you move around.
  */
 const NONE: readonly BoatNotification[] = []
+const UNMARKED: readonly Placed[] = []
+const dataOf = <T,>(results: { data: T }[]) => results.map(({ data }) => data)
 const aboutOnly = (notifications: readonly BoatNotification[], path: string) =>
   notifications.filter((n) => subjectOf(n) === path)
 
@@ -149,14 +153,26 @@ export function DataPage() {
   const { items: own } = data.own
   const { vessels, isPaused } = data
   const reported = useMemo(() => (source ? fromSource(everything, source) : everything), [everything, source])
-  const items = useMemo(
-    () => (query && !isList ? reported.filter((item) => matches(item, query)) : reported),
-    [reported, query, isList]
+  const notifications = useBoatNotifications()
+  // What a notification is about has a place even when nothing reports it.
+  const isOwnPending = data.own.isPending
+  const missing = useMemo(
+    () => (isOwnPending ? [] : missingFrom(own, notifications)),
+    [own, notifications, isOwnPending]
   )
+  const metas = useQueries({ queries: missing.map(queries.valueMeta), combine: dataOf })
+  const ownItems = useMemo(() => withMissing(own, missing, metas), [own, missing, metas])
+  const items = useMemo(() => {
+    // Notifications are your own boat's, and a source shows only what it sends.
+    const listed = isOther || source ? reported : withMissing(reported, missing, metas)
+    return query && !isList ? listed.filter((item) => matches(item, query)) : listed
+  }, [reported, missing, metas, query, source, isList, isOther])
+  // Each belongs to the same place whatever a search or source hides.
+  const placed = useMemo(() => placesOf(ownItems, notifications), [ownItems, notifications])
+  const marked = useMemo(() => (isOther ? UNMARKED : placedIn(items, placed)), [items, placed, isOther])
   // A search or source can hide where you are. Without either, a path that nothing reports says so.
   const at = useMemo(() => (query || source ? within(items, asked) : asked), [items, asked, query, source])
   const sourceName = useSourceName()
-  const notifications = useBoatNotifications()
   const frame = useRef<HTMLDivElement>(null)
   const columns = useColumns(frame)
   const sideBySide = columns > 1
@@ -186,8 +202,12 @@ export function DataPage() {
   const value = trail.at(-1)?.kind === 'value' ? at : undefined
   const item = value ? reported.find((i) => i.path === value) : undefined
   const all = source && value ? everything.find((i) => i.path === value) : undefined
-  // Several can be about one thing, such as two people overboard.
-  const notified = value ? aboutOnly(notifications, value) : NONE
+  // Several can be about one thing, such as two people overboard, or about part of a value, which has no page.
+  const notified = useMemo(() => {
+    if (!value || isOther) return NONE
+    const here = new Set(placed.filter((p) => p.path === value).map((p) => p.notification))
+    return notifications.filter((n) => here.has(n) || subjectOf(n) === value)
+  }, [notifications, placed, value, isOther])
   const limitParam = search.get('limit')
   const limit =
     limitParam === 'new' ? 'new' : limitParam !== null && /^\d+$/.test(limitParam) ? Number(limitParam) : undefined
@@ -215,10 +235,8 @@ export function DataPage() {
     column.kind === 'vessels'
       ? 'Other vessels'
       : column.kind === 'value'
-        ? item
-          ? itemName(item)
-          : // Named by the same rule as a reported value, so the heading only changes for one given a name of its own.
-            itemName({ path: column.path })
+        ? // Named by the same rule as a reported value, so the heading only changes for one given a name of its own.
+          itemName(item ?? items.find((i) => i.path === column.path) ?? { path: column.path })
         : column.path || column.context === SELF
           ? levelName(column.path)
           : vessel!
@@ -318,7 +336,7 @@ export function DataPage() {
         />
       )
     const isCurrent = column.context === context && !isList
-    const level = levelOf(isCurrent ? items : own, column.path)
+    const level = levelOf(isCurrent ? items : ownItems, column.path)
     const values = level.own ? [level.own, ...level.values] : level.values
     const open = sideBySide && next && next.kind !== 'vessels' ? next.path : undefined
     const to = (path: string) => pathOf({ ...column, path })
@@ -326,6 +344,7 @@ export function DataPage() {
     // One can be about a whole level, such as the anchor. Notifications are your own boat's.
     const isOwn = column.context === SELF
     const here = isOwn && column.path ? aboutOnly(notifications, column.path) : NONE
+    const marks = !isOwn ? UNMARKED : isCurrent ? marked : placed
     return (
       <div className="space-y-6">
         {here.length > 0 && <NotificationCards notifications={here} />}
@@ -340,7 +359,7 @@ export function DataPage() {
                   current={path === open}
                   media={column.path === '' && <LevelIcon icon={Icon} />}
                   title={levelName(path)}
-                  end={isOwn && <Notified notification={about(notifications, path, true)} />}
+                  end={<Notified notification={markAt(marks, path, true)} />}
                 />
               )
             })}
@@ -353,7 +372,7 @@ export function DataPage() {
             open={open}
             to={to}
             line={line}
-            notifications={isOwn ? notifications : NONE}
+            notificationOf={(item) => markAt(marks, item.path)}
           />
         )}
         {isTop && hasOthers && (
@@ -495,7 +514,8 @@ interface ValuesProps {
   to: (path: string) => string
   /** The second line of each value. */
   line: (item: Item) => ReactNode
-  notifications: readonly BoatNotification[]
+  /** What marks each value. */
+  notificationOf: (item: Item) => BoatNotification | undefined
 }
 
 /** Marks a row that has a notification, or leads to one. */
@@ -505,7 +525,7 @@ function Notified({ notification }: { notification?: BoatNotification }) {
   ) : null
 }
 
-function Values({ items, name, open, to, line, notifications }: ValuesProps) {
+function Values({ items, name, open, to, line, notificationOf }: ValuesProps) {
   return (
     <Card>
       {items.map((item) => (
@@ -517,7 +537,7 @@ function Values({ items, name, open, to, line, notifications }: ValuesProps) {
           line={line(item)}
           end={
             <>
-              <Notified notification={about(notifications, item.path)} />
+              <Notified notification={notificationOf(item)} />
               <span className="max-w-[45cqw] truncate text-base text-foreground tabular-nums">
                 <Reading value={item.value} meta={item.meta} path={item.path} />
               </span>
