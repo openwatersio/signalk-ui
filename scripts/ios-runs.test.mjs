@@ -176,6 +176,9 @@ group('whatToDo', () => {
     expect(whatToDo([...done, job('iOS app / Test', 'in_progress')])).toBe('leave')
     for (const conclusion of ['failure', 'cancelled', 'timed_out'])
       expect(whatToDo([pins, core, job('Android', 'completed', conclusion), finding]), conclusion).toBe('leave')
+    expect(whatToDo([...done, job('iOS app / Test', 'completed', 'cancelled'), finding])).toBe('leave')
+    const again = job('iOS app again on our Mac / Test', 'completed', 'failure', [{ conclusion: 'failure' }])
+    expect(whatToDo([...done, again, finding])).toBe('leave')
     const broken = job('iOS app on our Mac / Test', 'completed', 'failure', [{ conclusion: 'failure' }])
     expect(whatToDo([...done, broken, job('Find a Mac again', 'in_progress')])).toBe('leave')
   })
@@ -258,6 +261,13 @@ group('stopOlder', () => {
       }
     ]
     expect(await stop({ before: 'server', commit: 'back', runs })).toEqual([])
+  })
+
+  it('stops nothing once a job of its own run has failed, even if others go on', async () => {
+    const failed = [pins, job('iOS core', 'completed', 'failure'), job('Android', 'completed', 'success'), finding]
+    const own = { id: 4, name: 'back', jobs: [[...done, finding], failed] }
+    const older = { id: 3, name: 'server', jobs: inLine }
+    expect(await stop({ before: 'server', commit: 'back', runs: [own, older] })).toEqual([])
   })
 
   it('stops nothing if its own run is cancelled just before', async () => {

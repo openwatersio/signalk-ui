@@ -7,7 +7,6 @@ import { createHash, randomUUID } from 'node:crypto'
 import { appendFileSync } from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
-import { hasFailed } from './ci-mac/ci-mac.mjs'
 
 const big = { encoding: 'utf8', maxBuffer: 1024 ** 3 }
 const git = (...args) => execFileSync('git', args, big).trimEnd()
@@ -91,21 +90,27 @@ export function describe(commit) {
 
 const isOpen = ({ status }) => status !== 'completed'
 const isIOS = ({ name }) => name.startsWith('iOS app')
+const isOnOurs = ({ name }) => /^iOS app (again )?on our Mac/.test(name)
 const isFinding = ({ name }) => name.startsWith('Find a Mac')
 
 /** Whether a run is about to test the app, or doing so. */
 export const isTesting = (jobs) => jobs.some((job) => isOpen(job) && (isIOS(job) || isFinding(job)))
+
+/** Whether something has gone wrong in a run, even if other jobs go on. */
+export function hasGoneWrong(jobs) {
+  const isFine = ({ conclusion }) => ['success', 'skipped'].includes(conclusion)
+  // GitHub calls a job cancelled when it had no machine for it, or when it ran out of time.
+  if (jobs.some((job) => !isFinding(job) && !isOnOurs(job) && !isOpen(job) && !isFine(job))) return true
+  // A job that lost our Mac has failed too, but none of its steps have, and then the run is in line again.
+  return jobs.some((job) => isOnOurs(job) && job.steps?.some(({ conclusion }) => conclusion === 'failure'))
+}
 
 /**
  * What to do with an older run: stop it if it only waits for a Mac, leave it if its tests have one or something has gone
  * wrong, and otherwise look again, because its other jobs may be the only ones to test their part of that commit.
  */
 export function whatToDo(jobs) {
-  const isFine = ({ conclusion }) => ['success', 'skipped'].includes(conclusion)
-  // GitHub calls a job cancelled when it had no machine for it, or when it ran out of time.
-  if (jobs.some((job) => !isIOS(job) && !isFinding(job) && !isOpen(job) && !isFine(job))) return 'leave'
-  // A job that lost our Mac has failed too, but none of its steps have, and then the run is in line again.
-  if (hasFailed(jobs) || jobs.some((job) => isIOS(job) && isOpen(job))) return 'leave'
+  if (hasGoneWrong(jobs) || jobs.some((job) => isIOS(job) && isOpen(job))) return 'leave'
   const others = ['Check pins', 'iOS core', 'Android'].map((name) => jobs.find((job) => job.name === name))
   if (others.some((job) => !job || isOpen(job))) return 'wait'
   const open = jobs.filter(isOpen)
@@ -178,7 +183,7 @@ export async function stopOlder({ before, commit }, call = ask, pause = 30_000) 
   let isReady = false
   for (const end = Date.now() + 20 * 60_000; Date.now() < end; await sleep(pause)) {
     try {
-      const { workflow_runs: runs } = await call('GET', 'workflows/native.yml/runs?branch=main&event=push&per_page=50')
+      const { workflow_runs: runs } = await call('GET', 'workflows/native.yml/runs?branch=main&event=push&per_page=100')
       const own = runs.find((run) => run.head_sha === commit)
       if (!own) continue
       if (hasEnded(own)) return console.log('Its own run ended without a pass, so the others go on.')
@@ -197,8 +202,8 @@ export async function stopOlder({ before, commit }, call = ask, pause = 30_000) 
           const todo = whatToDo(await jobsOf(run))
           if (todo === 'wait') continue
           if (todo === 'stop') {
-            // The older run is the only one left if this one has ended since.
-            if (hasEnded(await call('GET', `runs/${own.id}`))) return
+            // The older run is the only one left if this one has ended or failed since.
+            if (hasEnded(await call('GET', `runs/${own.id}`)) || hasGoneWrong(await jobsOf(own))) return
             await call('POST', `runs/${run.id}/cancel`)
           }
           settled.add(run.id)
