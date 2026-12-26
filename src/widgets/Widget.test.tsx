@@ -96,6 +96,29 @@ describe('a charger', () => {
   })
 })
 
+describe('the mark of an alarm zone', () => {
+  const marksFor = (state: string) => {
+    const { container, unmount } = draw({
+      path: CHARGE,
+      value: 0.1,
+      meta: { units: 'ratio', zones: [{ upper: 0.2, state }] }
+    })
+    const marks = [...container.querySelectorAll('[data-mark]')].map((mark) => mark.innerHTML)
+    unmount()
+    return marks
+  }
+
+  it('is one shape for each level, so none is told by its color alone', () => {
+    const shapes = ['alert', 'warn', 'alarm', 'emergency'].map(marksFor)
+    for (const marks of shapes) expect(marks).toHaveLength(1)
+    expect(new Set(shapes.flat()).size).toBe(4)
+  })
+
+  it('is not on a value that is fine', () => {
+    for (const state of ['normal', 'nominal']) expect(marksFor(state)).toEqual([])
+  })
+})
+
 describe('a solar charger that reports more than fits', () => {
   const solar = {
     type: 'widget',

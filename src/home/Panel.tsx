@@ -10,7 +10,7 @@ import {
 } from 'react'
 import { cn } from 'cn'
 import { Sided } from '@/components/Sided'
-import { roomOf, smallWidth, USUAL } from '@/widgets/Body'
+import { roomOf, smallWidth, StateMark, USUAL } from '@/widgets/Body'
 import { typeOf } from '@/widgets/catalog'
 import { optionsOf, readWidget, type Context, type Reading, type State } from '@/widgets/slots'
 import { describe } from '@/widgets/Widget'
@@ -297,6 +297,7 @@ function Summary({ items, context, isHidden, opacity, onOpen }: SummaryProps) {
                     reading.state !== main?.state && STATE_COLORS[reading.state]
                   )}
                 >
+                  <StateMark state={reading.state} className="-mt-0.5 mr-1 inline size-3.5" />
                   {optionsOf(item).name === 'full' ? reading.name : (reading.short ?? reading.name)}
                 </span>
                 <span className="flex flex-wrap items-baseline justify-center gap-x-0.5">

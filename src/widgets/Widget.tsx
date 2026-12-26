@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react'
 import { cn } from 'cn'
 import type { Size, WidgetItem } from '@/home/model'
-import { hasUnknownPart, isOff, PartView } from './Body'
+import { hasUnknownPart, isOff, PartView, StateMark } from './Body'
 import { typeOf } from './catalog'
 import { layOut } from './fields'
 import { useFitting } from './fit'
@@ -77,9 +77,16 @@ export function Widget({ item, context }: { item: WidgetItem; context: Context }
         <Note title={reading.name || type.name}>Not reported right now</Note>
       ) : (
         <>
-          <Name short={reading.short} show={options.name}>
-            {reading.name}
-          </Name>
+          <span className="flex flex-none items-start gap-1">
+            {/* A name on two lines keeps the mark's room at all times, so a mark never wraps it anew and moves the number. */}
+            <span className={cn('min-w-0 flex-1', options.name === 'full' && !isOff(reading.state) && 'mr-5')}>
+              <Name short={reading.short} show={options.name}>
+                {reading.name}
+              </Name>
+            </span>
+            {/* Shorter to the layout than the name beside it, so the row is as tall without it. */}
+            <StateMark state={reading.state} className="-mt-px -mb-1 size-4 flex-none" />
+          </span>
           <span className="mt-1.5 flex min-h-0 flex-1 flex-col">
             <PartView
               part={part}

@@ -718,6 +718,40 @@ test.describe('on a phone', () => {
     await expect(page.getByText('Photo by')).toBeInViewport({ ratio: 1 })
   })
 
+  test('the closed panel marks a value in an alarm zone, and its number stays as it was', async ({ page }) => {
+    const boat = (state: string) => ({
+      environment: {
+        depth: {
+          belowTransducer: {
+            value: 1.8,
+            $source: 'test',
+            timestamp: new Date().toISOString(),
+            meta: { units: 'm', zones: [{ upper: 2, state, message: 'Shallow' }] }
+          }
+        }
+      }
+    })
+    await page.routeWebSocket('**/signalk/v1/stream**', () => {})
+    await seed(TWO)
+    await standIn(page)
+    const depth = summary(page).getByRole('listitem').nth(1)
+    const box = () => depth.locator('.tabular-nums').boundingBox()
+    await report(page, boat('normal'))
+    await openPage(page)
+    await expect(depth).toContainText('1.8')
+    await page.evaluate(() => document.fonts.ready)
+    await expect(summary(page).locator('[data-mark]')).toHaveCount(0)
+    const before = await box()
+
+    await report(page, boat('alarm'))
+    await page.reload()
+    await hasLoaded(page)
+    await expect(summary(page).locator('[data-mark]')).toHaveCount(1)
+    await expect(depth.locator('[data-mark=alarm]')).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    expect(await box()).toEqual(before)
+  })
+
   for (const width of [320, 390])
     test(`long numbers are readable and apart from each other ${width} wide`, async ({ page }) => {
       const long = (value: number, symbol: string, displayFormat: string) => ({
