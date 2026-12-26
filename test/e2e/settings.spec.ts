@@ -386,7 +386,7 @@ test('asks before turning off a feature this UI needs', async ({ page }) => {
   await page.goto('#/settings/features')
   await page.getByRole('switch', { name: 'Plugins', exact: true }).click()
   await page.getByRole('button', { name: 'Save' }).click()
-  const dialog = page.getByRole('alertdialog', { name: 'Turn off Plugins?' })
+  const dialog = page.getByRole('alertdialog', { name: 'Disable Plugins?' })
   await expect(dialog).toContainText('/admin/')
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   await expect(dialog).toBeHidden()
@@ -401,7 +401,7 @@ test('asks before turning off a feature this UI needs', async ({ page }) => {
 
   await page.getByRole('switch', { name: 'Web apps' }).click()
   await page.getByRole('button', { name: 'Save' }).click()
-  await page.getByRole('button', { name: 'Turn off' }).click()
+  await page.getByRole('button', { name: 'Disable' }).click()
   await expect.poll(() => sent.length).toBe(2)
   expect(sent[1]).toMatchObject({ interfaces: { webapps: false } })
   await page.unrouteAll({ behavior: 'ignoreErrors' })
@@ -679,7 +679,7 @@ test('adds a connection, changes it, turns it off and removes it', async ({ page
   await page.getByRole('button', { name: 'Back' }).click()
   await page.getByRole('switch', { name: 'plotter on' }).click()
   await expect.poll(async () => (await read())?.enabled).toBe(false)
-  await expect(page.getByRole('link', { name: /^plotter\s*Off/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /^plotter\s*Disabled/ })).toBeVisible()
 
   await page.getByRole('link', { name: /^plotter/ }).click()
   await page.getByRole('button', { name: 'More' }).click()

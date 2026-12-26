@@ -24,7 +24,7 @@ export function VersionsPage() {
         // The catalog says whether the server holds this one back, and what else it needs.
         <Loading />
       ) : addon?.installed?.blockedUpdate ? (
-        <Message title="Updates are turned off">This server keeps {addon.name} at the version it has.</Message>
+        <Message title="Updates are disabled">This server keeps {addon.name} at the version it has.</Message>
       ) : addon ? (
         <Versions addon={addon} />
       ) : (

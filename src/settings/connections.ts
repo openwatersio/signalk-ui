@@ -291,7 +291,7 @@ export function connectionSchema(ports: string[], current?: Connection, hasCanbo
         // One made elsewhere keeps its name.
         ...((!current || new RegExp(ID_PATTERN).test(current.id)) && { pattern: ID_PATTERN })
       },
-      enabled: { type: 'boolean', title: 'Turned on', default: true },
+      enabled: { type: 'boolean', title: 'Enabled', default: true },
       logging: {
         type: 'boolean',
         title: 'Keep a data log',

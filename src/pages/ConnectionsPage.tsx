@@ -38,7 +38,7 @@ const pathOf = (id: string) => `/settings/connections/${encodeURIComponent(id)}`
 function useHealth(c: Connection): { text: string; isProblem: boolean } {
   const status = useQuery(queries.statuses).data?.find((s) => s.statusType === 'provider' && s.id === c.id)
   const rate = useQuery(queries.statistics).data?.providerStatistics?.[c.id]?.deltaRate
-  if (c.enabled === false) return { text: 'Off', isProblem: false }
+  if (c.enabled === false) return { text: 'Disabled', isProblem: false }
   if (status?.type === 'error') return { text: status.message, isProblem: true }
   const flow = rate === undefined ? undefined : rate ? `${Math.round(rate)} updates a second` : 'No data coming in'
   return { text: [flow, status?.message].filter(Boolean).join(' · ') || typeTitle(c), isProblem: rate === 0 }

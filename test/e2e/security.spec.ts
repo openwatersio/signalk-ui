@@ -5,8 +5,8 @@ import { SETTINGS, SIGNED_IN } from '../signalk'
 import { SERVER_URL } from '../ports'
 
 const heading = (page: Page, name: string) => page.getByRole('heading', { name, level: 1 })
-const turnOff = (page: Page) => page.getByRole('button', { name: 'Turn off security' })
-const dialog = (page: Page) => page.getByRole('alertdialog', { name: 'Turn off security?' })
+const turnOff = (page: Page) => page.getByRole('button', { name: 'Disable security' })
+const dialog = (page: Page) => page.getByRole('alertdialog', { name: 'Disable security?' })
 
 interface Login {
   authenticationRequired?: boolean
@@ -61,13 +61,13 @@ test('turns security off, and back on with the same people', async ({ page, brow
     await page.goto('#/settings/security')
     await turnOff(page).click()
     await dialog(page).getByLabel('Password').fill('wrong')
-    await dialog(page).getByRole('button', { name: 'Turn off' }).click()
+    await dialog(page).getByRole('button', { name: 'Disable' }).click()
     await expect(dialog(page).getByRole('alert')).toHaveText('That password isn’t right.')
     expect(await isOn()).toBe(true)
 
     await dialog(page).getByLabel('Password').fill('admin')
-    await dialog(page).getByRole('button', { name: 'Turn off' }).click()
-    const waiting = page.getByText('Security turns off when Signal K restarts')
+    await dialog(page).getByRole('button', { name: 'Disable' }).click()
+    const waiting = page.getByText('Security will be disabled when Signal K restarts')
     await expect(waiting).toBeVisible()
     await expect(dialog(page)).toHaveCount(0)
     await saving.getByRole('button', { name: 'Save' }).click()
@@ -94,7 +94,7 @@ test('turns security off, and back on with the same people', async ({ page, brow
     await expect(bar).toContainText('Security')
     await bar.getByRole('button', { name: 'Restart' }).click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Restart' }).click()
-    await expect(heading(page, 'Security is off')).toBeVisible({ timeout: 60_000 })
+    await expect(heading(page, 'Security is disabled')).toBeVisible({ timeout: 60_000 })
     await expect(bar).toHaveCount(0)
 
     // Someone who never signed in can't bring it back without the password of an earlier admin.
@@ -107,7 +107,7 @@ test('turns security off, and back on with the same people', async ({ page, brow
     ]) {
       await theirs.getByLabel('Username').fill(username!)
       await theirs.getByLabel('Password').fill(password!)
-      await theirs.getByRole('button', { name: 'Turn on security' }).click()
+      await theirs.getByRole('button', { name: 'Enable security' }).click()
       await expect(theirs.getByRole('alert')).toHaveText('Invalid username or password')
       expect((await login())?.securityWasEnabled).toBe(false)
     }
@@ -118,10 +118,10 @@ test('turns security off, and back on with the same people', async ({ page, brow
     await page.getByRole('button', { name: 'Use an earlier admin' }).click()
     await page.getByLabel('Username').fill('admin')
     await page.getByLabel('Password').fill('admin')
-    await page.getByRole('button', { name: 'Turn on security' }).click()
-    await expect(page.getByText('Security turns on when Signal K restarts')).toBeVisible()
+    await page.getByRole('button', { name: 'Enable security' }).click()
+    await expect(page.getByText('Security will be enabled when Signal K restarts')).toBeVisible()
     await page.reload()
-    await expect(page.getByText('Security turns on when Signal K restarts')).toBeVisible()
+    await expect(page.getByText('Security will be enabled when Signal K restarts')).toBeVisible()
 
     await restartByHand(true)
     // The session from before is good again.
@@ -167,8 +167,8 @@ test('starts over without them', async ({ page, baseURL }) => {
     await page.getByLabel('Username').fill(admin.username)
     await page.getByLabel('Password').fill(admin.password)
     await page.getByRole('switch', { name: 'Allow anyone to view data' }).click()
-    await page.getByRole('button', { name: 'Turn on security' }).click()
-    await expect(page.getByText('Security turns on when Signal K restarts')).toBeVisible()
+    await page.getByRole('button', { name: 'Enable security' }).click()
+    await expect(page.getByText('Security will be enabled when Signal K restarts')).toBeVisible()
   } finally {
     await expect.poll(isOn, { timeout: 60_000 }).toBeDefined()
     if (!(await isOn()) && !(await login())?.securityWasEnabled)
@@ -200,7 +200,7 @@ test('starts with a first admin on a server that can’t turn security off', asy
     route.fulfill({ json: { status: 'notLoggedIn', authenticationRequired: false } })
   )
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Turn on security' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Enable security' })).toBeVisible()
 })
 
 test('leaves the button out for an admin who has no password', async ({ page }) => {
@@ -235,8 +235,8 @@ test('is turning off as soon as the server says so, before the users are read ag
   await page.goto('#/settings/security')
   await turnOff(page).click()
   await dialog(page).getByLabel('Password').fill('admin')
-  await dialog(page).getByRole('button', { name: 'Turn off' }).click()
-  await expect(page.getByText('Security turns off when Signal K restarts')).toBeVisible()
+  await dialog(page).getByRole('button', { name: 'Disable' }).click()
+  await expect(page.getByText('Security will be disabled when Signal K restarts')).toBeVisible()
   await expect(page.getByRole('switch')).toHaveCount(0)
 })
 

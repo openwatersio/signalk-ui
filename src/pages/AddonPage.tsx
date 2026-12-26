@@ -62,7 +62,7 @@ function Details({ addon: e }: { addon: Addon }) {
       {e.change && <ChangeNotice addon={e} change={e.change} />}
       {e.installed?.cantRun && (
         <Notice>
-          This plugin can’t run, because WebAssembly is turned off on this server.{' '}
+          This plugin can’t run, because WebAssembly is disabled on this server.{' '}
           <Link className="font-medium text-primary" to="/settings/features?setting=plugins_wasm">
             Open Server features
           </Link>
@@ -273,7 +273,7 @@ function Overview({ addon: e }: { addon: Addon }) {
       {plugin && <Row title="Log" to={addressOf(e, 'log')} />}
       <Row
         title="About"
-        line={blockedUpdate && 'Updates are turned off on this server'}
+        line={blockedUpdate && 'Updates are disabled on this server'}
         to={addressOf(e, 'about')}
         end={version}
       />

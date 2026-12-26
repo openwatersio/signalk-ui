@@ -26,7 +26,7 @@ This document covers the second: what the sections are, what they're called, and
   - **Data**: alerts, priority and whether instruments can set the course, data timeouts and when other boats are forgotten, which plugin answers questions about the past, and units: the default preset and the presets themselves
   - **Users**
   - **Devices**: the tablets, displays and apps that sign in
-  - **Security**: security on or off, public viewing, who can request access, and single sign-on under "Advanced"
+  - **Security**: enabling and disabling security, public viewing, who can request access, and single sign-on under "Advanced"
   - **Server**: a section on the Settings page itself, with the version and its update, then network, the server log, data logs, backups and server features
   - **Developer tools**: Fiddler, Path Reference, OpenApi, AsyncApi
 
@@ -92,7 +92,7 @@ The goal is one place for everything on the boat that needs the crew's attention
 | --- | --- |
 | Security on, public viewing allowed | Home, without signing in. The current user link says "Sign in" |
 | Security on, no public viewing | The sign-in page first |
-| Security off | No sign-in page. Settings says that anyone can change anything, on the row that leads to Security, where an earlier admin can turn it back on |
+| Security disabled | No sign-in page. Settings says that anyone can change anything, on the row that leads to Security, where an earlier admin can enable it again |
 
 A sign-in can end while someone is changing settings. The sign-in page then covers the page they were on, and what they entered is still there once they sign in again.
 
@@ -124,7 +124,7 @@ Every page in the stock UI.
 | Apps & Plugins > Configuration: default history provider | **Settings > History**. Notifications says when the chosen plugin isn't running. A running plugin that keeps history links there from its own page |
 | Server > Settings: the boat | **Settings > Boat**, with the sensor offsets |
 | Server > Settings: server options | Each on the page about it. Ports, HTTPS and discovery are in **Settings > Server > Network**, with the technical ones under "Advanced". Request logging is with the server log, and API-only courses are with **Source priority** |
-| Server > Settings: interfaces | **Settings > Server > Server features**, explained in plain words. It asks before turning off one this UI needs, and says how to get back |
+| Server > Settings: interfaces | **Settings > Server > Server features**, explained in plain words. It asks before disabling one this UI needs, and says how to get back |
 | Server > Settings: Bluetooth | **Settings > Connections** |
 | Server > Settings: data logs | **Settings > Server > Data logs**, with the files |
 | Server > Settings: data timeouts, pruning other boats | **Settings > Data timeouts**, next to Priority |

@@ -15,13 +15,13 @@ Settings is where admins set up the boat, the people and devices that use it, it
 
 A connection can be any kind that the standard admin UI has. NMEA 2000 comes through a gateway, a CAN bus or [canboat](https://github.com/canboat/canboat), NMEA 0183 and Signal K over a network or a serial port, and SeaTalk 1 through GPIO. A recorded file can be played back too. What canboat reads is a choice only when it is installed on Signal K's computer.
 
-Add connection searches the network when it opens, and lists what it finds under Discovered connections. Choosing one fills in the form, which can be changed before it's added. Another Signal K server starts turned off, since on a shared network it can be someone else's boat. Signal K can find other Signal K servers, B&G, Simrad and Lowrance displays, the Digital Yacht WLN10, Yacht Devices gateways that send over UDP, and the Maretron IPG100. The list leaves when nothing is found.
+Add connection searches the network when it opens, and lists what it finds under Discovered connections. Choosing one fills in the form, which can be changed before it's added. Another Signal K server starts disabled, since on a shared network it can be someone else's boat. Signal K can find other Signal K servers, B&G, Simrad and Lowrance displays, the Digital Yacht WLN10, Yacht Devices gateways that send over UDP, and the Maretron IPG100. The list leaves when nothing is found.
 
 <img src="../screenshots/discovered-connections.png" alt="Add connection, with a chart plotter and another Signal K server listed over the form" width="800">
 
 ### Another Signal K server
 
-The page of a connection to another Signal K server over WebSocket shows its authentication token and what it is allowed to do there. Request access asks for a token. The page then says Waiting for approval until an admin of the other server answers, which can take a while: the request stays in this browser for whoever comes back to the page. Once it's approved, the token is saved, and a connection that is turned on starts again with it. Clearing the token stops using it.
+The page of a connection to another Signal K server over WebSocket shows its authentication token and what it is allowed to do there. Request access asks for a token. The page then says Waiting for approval until an admin of the other server answers, which can take a while: the request stays in this browser for whoever comes back to the page. Once it's approved, the token is saved, and a connection that is enabled starts again with it. Clearing the token stops using it.
 
 <img src="../screenshots/remote-access.png" alt="A connection to another Signal K server, with its permission and token above its settings" width="800">
 
@@ -39,11 +39,11 @@ If someone's sign-in ends while they are changing a form, the sign-in page cover
 
 The Save button leaves once everything is saved. If something couldn't be saved, a short message says why. It shows over the page for a few seconds and can be closed. Several messages share one toast, which shows the most urgent first and says how many more there are.
 
-## Turning security off and on
+## Disabling and enabling security
 
-An admin turns security off at the end of Settings > Security, with their password. It goes off when Signal K restarts, which the bar at the top offers. Until then the Security, Users and Devices pages say so and can't be changed, and it can't be undone.
+An admin disables security at the end of Settings > Security, with their password. It is disabled when Signal K restarts, which the bar at the top offers. Until then the Security, Users and Devices pages say so and can't be changed, and it can't be undone.
 
-While it is off, anyone on the boat's network can change anything, or [copy what it takes to sign in later](../server-issues.md#the-key-behind-every-sign-in-can-be-downloaded-with-security-off). The page is titled "Security is off". Signal K keeps the users and devices, and one of the earlier admins brings them all back with their username and password. **Start over with a new admin** begins without them, and nobody's earlier sign-in works any more. Either way, Signal K then has to be restarted by hand, since it doesn't restart itself with security off.
+While it is disabled, anyone on the boat's network can change anything, or [copy what it takes to sign in later](../server-issues.md#the-key-behind-every-sign-in-can-be-downloaded-with-security-off). The page is titled "Security is disabled". Signal K keeps the users and devices, and one of the earlier admins brings them all back with their username and password. **Start over with a new admin** begins without them, and nobody's earlier sign-in works any more. Either way, Signal K then has to be restarted by hand, since it doesn't restart itself with security disabled.
 
 The button is left out for an admin who signs in through another site, because Signal K asks for a password that they don't have.
 
@@ -53,7 +53,7 @@ Some changes take effect only when Signal K restarts, such as network settings, 
 
 - While a plugin is still being installed, updated or uninstalled, or waits its turn, there is no bar, since a restart would cut it off. The bar comes once all of them are over. Each plugin's own page shows how far it is.
 - When more than four things wait, the bar names three and says how many more there are. The names take two lines at most, and long ones are cut short.
-- With security off, Signal K refuses to restart itself. The bar has no button then, and asks for a restart by hand. The account menu doesn't offer one either.
+- With security disabled, Signal K refuses to restart itself. The bar has no button then, and asks for a restart by hand. The account menu doesn't offer one either.
 - Settings that wait are remembered in the browser that saved them, so an admin on another device doesn't see those in the bar.
 
 Restart is also in the account menu for admins, for any other time. If Signal K can't be reached or doesn't answer, a message says that it couldn't be restarted.

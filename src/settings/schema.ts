@@ -47,7 +47,7 @@ export function summaryOf(value: unknown): string {
   if (Array.isArray(value)) return value.length ? String(value.length) : 'None'
   if (value && typeof value === 'object') {
     const isOn = Object.entries(value).find(([key, v]) => typeof v === 'boolean' && /^(enabled?|active|on)$/i.test(key))
-    if (isOn) return isOn[1] ? 'On' : 'Off'
+    if (isOn) return isOn[1] ? 'Enabled' : 'Disabled'
   }
   return ''
 }

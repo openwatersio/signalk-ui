@@ -49,7 +49,7 @@ const isInUpdates = ({ installed, change }: Addon) => !!installed && change?.kin
 function wordsFor({ id, name, change, installed }: Addon, problem: Problem) {
   if (id === SERVER_PACKAGE) return { title: 'Couldn’t update Signal K', line: 'The server log says why' }
   if (problem === 'change') return { title: `Couldn’t ${change!.kind} ${name}`, line: 'Its page says what went wrong' }
-  if (problem === 'cantRun') return { title: `${name} can’t run`, line: 'WebAssembly is turned off' }
+  if (problem === 'cantRun') return { title: `${name} can’t run`, line: 'WebAssembly is disabled' }
   const status = installed?.status
   // Between two tries it says something else.
   return { title: `${name} has a problem`, line: status?.type === 'error' ? status.message : status?.lastError }

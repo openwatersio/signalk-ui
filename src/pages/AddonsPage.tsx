@@ -124,7 +124,7 @@ export function AddonsPage() {
 /** What an add-on says about itself matters most when it's a problem. */
 function statusLine(e: Addon) {
   const status = e.installed?.status
-  if (e.installed?.cantRun) return <span className="text-destructive">WebAssembly is turned off</span>
+  if (e.installed?.cantRun) return <span className="text-destructive">WebAssembly is disabled</span>
   if (status?.type === 'error') return <span className="text-destructive">{status.message}</span>
   return e.line
 }

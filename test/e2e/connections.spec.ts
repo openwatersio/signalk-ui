@@ -74,7 +74,7 @@ const startHere = async (page: Page, type: string) => {
 async function addHere(page: Page, id: string, type: string, kind?: string, format?: string) {
   await startHere(page, type)
   await page.getByLabel(/^Name/).fill(id)
-  await page.getByRole('switch', { name: 'Turned on' }).click()
+  await page.getByRole('switch', { name: 'Enabled' }).click()
   if (kind) await choose(page, 'Connection method', kind)
   const asked = []
   for (const field of FIELDS) {
@@ -341,9 +341,9 @@ test('fills in the form from what Signal K hears on the network', async ({ page 
     await expect(page.getByLabel(/^Network port/)).toHaveValue('2000')
     await expect(page.getByLabel(/^Name/)).toHaveValue('WLN10')
     await page.getByLabel(/^Name/).fill('here')
-    await expect(page.getByRole('switch', { name: 'Turned on' })).toBeChecked()
+    await expect(page.getByRole('switch', { name: 'Enabled' })).toBeChecked()
     // Removing one that is on makes the server report an error, which the next test would see. See docs/server-issues.md.
-    await page.getByRole('switch', { name: 'Turned on' }).click()
+    await page.getByRole('switch', { name: 'Enabled' }).click()
     await page.getByRole('button', { name: 'Add connection' }).click()
     await expect(page).toHaveURL(/\/connections\/here$/)
     const [saved] = (await connections(page)).filter(({ id }) => id === 'here')
@@ -383,7 +383,7 @@ test('lists what was found over the form, and keeps what was typed', async ({ pa
   await row.click()
   await dialog.getByRole('button', { name: 'Leave' }).click()
   await expect(page.getByLabel(/^Name/)).toHaveValue('openplotter')
-  await expect(page.getByRole('switch', { name: 'Turned on' })).not.toBeChecked()
+  await expect(page.getByRole('switch', { name: 'Enabled' })).not.toBeChecked()
   await expect(page.getByLabel(/^Address/)).toHaveValue('openplotter.local')
   // Back to the list, which is still there.
   await page.goBack()

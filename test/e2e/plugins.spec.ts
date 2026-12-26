@@ -338,7 +338,7 @@ test('says when the versions can’t be loaded, or the server won’t change the
     await route.fulfill({ response, json: { ...(await response.json()), updates } })
   })
   await page.reload()
-  await expect(page.getByText('Updates are turned off')).toBeVisible()
+  await expect(page.getByText('Updates are disabled')).toBeVisible()
   await expect(page.getByRole('button', { name: /^Install/ })).toHaveCount(0)
 })
 
