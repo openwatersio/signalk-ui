@@ -10,12 +10,23 @@ export class ServerError extends Error {
 /** What a read says when the answer is something other than what was asked for. */
 export const NOT_AN_ANSWER = 'Signal K answered with something else.'
 
+/** What a page opens with, once any comments and XML declaration before it are out of the way. */
+const OPENS_PAGE = /^<(!doctype|html|head|body|meta|title|script)[\s>]/i
+
 /**
- * A web page, going by how it starts: after any comments or XML declaration, a doctype or one of the tags a page opens
- * with. Signal K answers some requests in plain text, and none with a page. The `Content-Type` can't tell them apart,
- * since Signal K sends its plain text as `text/html`.
+ * Whether text is a web page, going by how it starts. Signal K answers some requests in plain text, and none with a
+ * page. The `Content-Type` can't tell them apart, since Signal K sends its plain text as `text/html`.
  */
-const IS_PAGE = /^(\s|<\?xml[^>]*\?>|<!--[\s\S]*?-->)*<(!doctype|html|head|body|meta|title|script)[\s>]/i
+function isPage(text: string) {
+  let rest = text.trimStart()
+  // Each comment or declaration is passed over once, so a long run of them takes no longer than its length.
+  for (;;) {
+    const end = rest.startsWith('<!--') ? '-->' : rest.startsWith('<?xml') ? '?>' : undefined
+    const at = end ? rest.indexOf(end) : -1
+    if (!end || at < 0) return OPENS_PAGE.test(rest)
+    rest = rest.slice(at + end.length).trimStart()
+  }
+}
 
 interface Options {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
@@ -45,7 +56,7 @@ export async function request<T>(path: string, { method = 'GET', body, signal }:
   if (!response.ok) throw new ServerError(response.status, plainly(messageFrom(data) || response.statusText))
   // Something between here and Signal K answered in its place, such as a proxy with its sign-in page.
   // Only text that isn't JSON: a value Signal K has stored can be any text.
-  if (data === text && IS_PAGE.test(text)) throw new ServerError(response.status, NOT_AN_ANSWER)
+  if (data === text && isPage(text)) throw new ServerError(response.status, NOT_AN_ANSWER)
   return data as T
 }
 

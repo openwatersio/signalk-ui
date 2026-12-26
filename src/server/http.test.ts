@@ -35,6 +35,19 @@ describe('request', () => {
     expect((failed as ServerError).status).toBe(200)
   })
 
+  it('reads past any number of comments without slowing down', async () => {
+    const comments = '<!-- a -->\n'.repeat(5000)
+    answers(`${comments}<div>not a page that is known</div>`)
+    const before = performance.now()
+    expect(await request('/skServer/plugins')).toContain('<div>')
+    expect(performance.now() - before).toBeLessThan(1000)
+    answers(`${comments}<html></html>`)
+    await expect(request('/skServer/plugins')).rejects.toMatchObject({ message: NOT_AN_ANSWER })
+    // A comment that never ends isn't a page.
+    answers('<!-- <html>')
+    expect(await request('/skServer/plugins')).toBe('<!-- <html>')
+  })
+
   it('says what Signal K said when it refuses', async () => {
     answers('<!DOCTYPE html><html><body><pre>Cannot GET /x</pre></body></html>', {
       status: 404,
