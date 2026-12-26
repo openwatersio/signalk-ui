@@ -1,6 +1,6 @@
 # Privacy policy
 
-Effective December 25, 2026
+Effective December 26, 2026
 
 This policy covers the Signal K apps for iPhone, iPad and Android that are built from this repository. They are made by Open Water Software, LLC, doing business as Open Waters ("Open Waters", "we" or "us").
 
@@ -23,7 +23,7 @@ The apps can open web apps that are installed on your server, such as charts. Ot
 
 On an iPhone or iPad, a web app can ask for your location. It gets it only if you allow it, and you can change that in Settings. We don't receive your location.
 
-A web app can also ask you for a file. It gets only the files you choose, and on an iPhone or iPad the pictures and videos you take for it, once you allow the camera and microphone. They go to the web app, not to us.
+A web app can also ask you for a file. It gets only the files you choose, and the pictures and videos you take for it. On an iPhone or iPad you allow the camera and microphone first. On Android your camera app takes them. They go to the web app, not to us.
 
 ## Information on your device
 

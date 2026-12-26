@@ -37,7 +37,7 @@ public struct BoatNotification: Sendable, Equatable, Identifiable {
     public var id: String { Self.key(path, source) }
 
     /// Whether it was raised apart from another at the same place. Most keep one id for good and carry no time, and don't show it.
-    func isAnother(than last: BoatNotification) -> Bool {
+    public func isAnother(than last: BoatNotification) -> Bool {
         areDifferent(serverID, last.serverID) || areDifferent(createdAt, last.createdAt)
     }
 
