@@ -22,8 +22,8 @@ export function useBoatData(context = SELF) {
     isCurrent,
     /** The whole of it has been read, or couldn't be. Live updates can arrive before that, with only part of it. */
     isRead: !tree.isPending,
-    /** It is being read again, so what is here can be from before the boat last changed. */
-    isReading: tree.isFetching,
+    /** It was read since this page opened, or has been kept current, and isn't being read again. */
+    isFresh: !tree.isFetching && (isCurrent || tree.isFetchedAfterMount),
     error: tree.error,
     refetch: tree.refetch
   }

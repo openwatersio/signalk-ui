@@ -48,8 +48,10 @@ function Attempt({ app, onRetry }: { app: App; onRetry: () => void }) {
   // so the server is asked for the page as well.
   const [answer, setAnswer] = useState<'yes' | 'no' | 'none'>()
   const [isSlow, setIsSlow] = useState(false)
+  const [hasLooked, setHasLooked] = useState(false)
 
-  const hasFailed = answer === 'no' || (answer === 'none' && page !== 'app')
+  // With no answer about the page, the frame may still have it. Safari's doesn't say when it hasn't, so it is looked into.
+  const hasFailed = answer === 'no' || (answer === 'none' && (page === 'closed' || (!page && hasLooked)))
   const isReady =
     !hasFailed &&
     (page === 'app' || // A server that never says is taken for one that would have said yes, since something did load.
@@ -60,7 +62,6 @@ function Attempt({ app, onRetry }: { app: App; onRetry: () => void }) {
     void hasPage(app.open, asking.signal).then((found) => asking.signal.aborted || setAnswer(found))
     return () => asking.abort()
   }, [app.open])
-  // With no answer about the page, the frame can still turn out to have it.
   const isSettled = isReady || (hasFailed && !(answer === 'none' && !page))
   useEffect(() => {
     if (isSettled) return
@@ -68,6 +69,7 @@ function Attempt({ app, onRetry }: { app: App; onRetry: () => void }) {
     const looking = setInterval(() => {
       const content = frame.current?.contentDocument
       if (content && content.URL !== 'about:blank' && content.readyState !== 'loading') setPage((now) => now ?? 'app')
+      setHasLooked(true)
     }, LOOK_MS)
     return () => {
       clearTimeout(timer)

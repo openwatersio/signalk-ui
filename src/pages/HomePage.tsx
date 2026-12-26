@@ -92,7 +92,7 @@ export function HomePage() {
   const apps = useApps()
   const background = useShownBackground()
   const boat = useBoatName()
-  const { items, isRead, isReading, error: unread } = useBoatData()
+  const { items, isRead, isFresh, error: unread } = useBoatData()
   // As one string, so the layout is worked out again only when what the boat reports of these changes.
   const starters = starterPaths(new Map(items.map((item) => [item.path, item]))).join(' ')
   const layout = useLayout(apps.data, starters)
@@ -191,7 +191,7 @@ export function HomePage() {
   // So are the pages a new Home has, and one saved by the name of its preset. Without that data they would be saved
   // with nothing on them, for good. With data from the last visit, they would lack what was switched on since.
   const isFound = layout.isDefault || layout.pages.some((page) => page.preset)
-  const isKnown = isRead && !(isFound && (isReading || unread))
+  const isKnown = isRead && !(isFound && (!isFresh || unread))
   const isReady = !!apps.data && !layout.isPending && !layout.error && !layout.isUnsure && isKnown
   const edit = () => {
     if (!isReady) return

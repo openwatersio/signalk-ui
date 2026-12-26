@@ -58,10 +58,16 @@ test.describe('an app on its own', () => {
           ? route.abort()
           : route.fulfill({ contentType: 'text/html', body: '<button>Turn left</button><img src="/camera.mjpeg">' })
       )
+      // Seen by the page itself, since a click waits for whatever covers the app to go.
+      await page.addInitScript(() =>
+        new MutationObserver(() => {
+          if (document.body?.innerText.includes('didn’t load')) document.documentElement.dataset.failed = 'yes'
+        }).observe(document, { childList: true, subtree: true })
+      )
       await page.goto(PAGE)
       await page.frameLocator('iframe').getByRole('button', { name: 'Turn left' }).click()
       await expect(page.getByRole('status', { name: 'Loading KIP' })).toHaveCount(0)
-      await expect(page.getByText('KIP didn’t load')).toHaveCount(0)
+      await expect(page.locator('html')).not.toHaveAttribute('data-failed')
     })
 
   test('is not waited for without end when the server never says whether it is there', async ({ page }) => {
