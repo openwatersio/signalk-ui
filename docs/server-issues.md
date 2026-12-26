@@ -243,13 +243,14 @@ These would help other clients the most:
 - **In this UI:** a plugin that isn't in the answer can't be found, as though it didn't exist. The browser tests start several servers, so they share npm's answers through [test/npm-search.mjs](../test/npm-search.mjs).
 - **Status:** not reported upstream.
 
-## The permission a device asks for isn't what the server checks
+## A device can choose its own permission, whatever the approver picks
 
-- **Where:** `src/tokensecurity.ts`, `setAccessRequestStatus`. It looks for `requestedPermissions` on `request.clientRequest`, while `requestAccess` sets it on the request itself.
-- **What happens:** the check is never true, so approving gives the permission in the answer, even to a device that named one. The code reads as though the named one should win, and the stock UI shows it as fixed.
-- **Evidence:** read in 2.38.2, and seen there: a device that asked for `readwrite` was approved as `admin` and got it.
-- **In this UI:** it relies on this. An admin can give more or less than was asked for. A fix that made the named permission win would ignore that choice without saying so, so any change upstream should keep the approver's choice. A browser test approves a device with more than it asked for.
-- **Status:** not reported upstream.
+- **Where:** `src/tokensecurity.ts`, `setAccessRequestStatus`. It reads `requestedPermissions` from `request.clientRequest`, which for a request over a WebSocket is the message as the device sent it.
+- **What happens:** a device that adds `requestedPermissions: true` to its message, next to `accessRequest`, gets the permission it named in `accessRequest.permissions`. The approver's choice is ignored and isn't checked, so a device approved as read only can become an admin. Requests over HTTP aren't affected, because the server puts the body inside `accessRequest`. Neither is a device that only names a permission: the approver's choice counts.
+- **Evidence:** read in 2.38.2, and reproduced there and on `master` by the test in the pull request below. On 2.38.2 a device that asked for `readwrite` in the usual way was approved as `admin` and got it.
+- **In this UI:** an admin can give more or less than was asked for, and a device that does this gets what it named instead. Devices shows the permission it really has. A browser test approves a device with more than it asked for.
+- **What would need to change:** grant only what the approver chose, and always check it.
+- **Status:** fixed by [#3497](https://github.com/SignalK/signalk-server/pull/3497), which is open.
 
 ## A device's description can be anything
 
