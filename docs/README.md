@@ -15,6 +15,7 @@
 - [Data](features/data.md): browsing what the boat reports, alarm limits, and pausing
 - [Notifications](features/notifications.md): one place for everything on the boat that needs the crew's attention
 - [Settings](features/settings.md): what is where, and finding a single setting
+- [Signing in](features/signing-in.md): requesting an account, and what happens when a sign-in ends
 
 ## Specs
 

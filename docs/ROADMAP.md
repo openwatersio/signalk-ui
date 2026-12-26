@@ -134,7 +134,7 @@ Every device with the UI open sounds, and tries harder the longer nobody answers
 
 ### Home
 
-People arrange apps and widgets on Home's pages, or add a ready-made page that finds the boat's devices. Next are widgets described as a list of fields, and pages arranged freely with apps shown beside widgets. The milestones are in [home.md](specs/home.md), and the order for widgets is in [widgets.md](specs/widgets.md#build-order). KIP and Skip are a good guide to what people want: gauges, wind, batteries, tanks, switches, trends and night mode.
+People arrange apps and widgets on Home's pages, or add a ready-made page that finds the boat's devices. Next are switches, and pages arranged freely with apps shown beside widgets. The milestones are in [home.md](specs/home.md), and the order for widgets is in [widgets.md](specs/widgets.md#build-order). KIP and Skip are a good guide to what people want: gauges, wind, batteries, tanks, switches, trends and night mode.
 
 Plugins can add widgets to it, in the same format as ours. Skip ([skip#744](https://github.com/halos-org/skip/issues/744)) and Plotter Extensions ([#2773](https://github.com/SignalK/signalk-server/pull/2773)) are working on related formats worth sharing.
 
