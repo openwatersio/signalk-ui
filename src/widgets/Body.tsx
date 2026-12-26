@@ -135,20 +135,28 @@ interface FigureProps {
   room: number
   /** Its size, which reads the room from `ROOM`. */
   style: CSSProperties
-  /** What the room is of, when it is that of several numbers sized together. */
+  /** What the room is of, when it is that of several numbers sized together and held for them all. */
   of?: string
 }
 
-function Figure({ slot, room, style, of = slot.format ?? '' }: FigureProps) {
-  // The room is held and then eased, so a number that changes length neither flickers between sizes nor jumps to one.
-  // Another value, or the same one written another way, is sized afresh.
-  const held = useHeld(room, of)
+/** A number, in the room of several sized together when it is one of them, or else in its own, held. */
+function Figure(props: FigureProps) {
+  return props.of === undefined ? <Alone {...props} /> : <Drawn {...props} />
+}
+
+/** A number sized by itself. Another value, or the same one written another way, is sized afresh. */
+function Alone({ slot, room, style }: FigureProps) {
+  return <Drawn slot={slot} room={useHeld(room, slot.format ?? '')} style={style} />
+}
+
+// The room is eased, so a number that changes length doesn't jump to another size.
+function Drawn({ slot, room, style }: FigureProps) {
   return (
     <span
       style={
         {
           ...style,
-          '--figure-room': Number(held.toFixed(2)),
+          '--figure-room': Number(room.toFixed(2)),
           color: isOff(slot.state) ? COLORS[slot.state] : undefined
         } as CSSProperties
       }
@@ -223,10 +231,14 @@ const shownIn = (part: Part, drawing: Drawing) =>
 const widestOf = (shown: { slot: SlotData }[]) => Math.max(USUAL, ...shown.map(({ slot }) => roomOf(slot)))
 /**
  * The room of the longest of several numbers, held for them all at once: they keep one size while one of them is
- * held, and the hold outlasts a number that is drawn anew.
+ * held, and the hold outlasts a number that is drawn anew. It is of everything the widget reads and not only of what
+ * shows, so it also outlasts an alarm that puts one reading in another's place.
  */
-function useWidest(shown: { slot: SlotData }[]) {
-  const of = shown.map(({ slot }) => slot.format ?? '').join('\n')
+function useWidest(shown: { slot: SlotData }[], { slots }: Drawing) {
+  const of = Object.keys(slots)
+    .sort()
+    .map((name) => slots[name]?.format ?? '')
+    .join('\n')
   return { widest: useHeld(widestOf(shown), of), of }
 }
 
@@ -236,7 +248,7 @@ const CENTERED_GAP = 1
 /** Several values that matter alike, side by side in numbers of one size, each over its word and unit. */
 function Equals({ part, drawing }: { part: Part; drawing: Drawing }) {
   const shown = shownIn(part, drawing)
-  const { widest, of } = useWidest(shown)
+  const { widest, of } = useWidest(shown, drawing)
   return (
     <span
       style={{
@@ -266,7 +278,7 @@ function Readings({ part, drawing }: { part: Part; drawing: Drawing }) {
   )
   const taken = words.reduce((a, b) => a + b, 0) + COLUMN_GAP * (count - 1)
   const unit = Math.max(0, ...shown.map(({ slot }) => smallWidth(slot.unit ?? '', 0.25)))
-  const { widest, of } = useWidest(shown)
+  const { widest, of } = useWidest(shown, drawing)
   const hasWords = words.some(Boolean)
   // The narrowest it can be with words beside the numbers.
   const needed = taken + count * (unit + SMALLEST * widest)
