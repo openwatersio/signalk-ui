@@ -24,9 +24,9 @@ A rule marked **ours** is our own choice where Apple gives none.
 
 - The tab bar only goes places. An action belongs in the toolbar or on the page. [HIG](https://developer.apple.com/design/human-interface-guidelines/tab-bars#Best-practices)
 - No tab is ever hidden or disabled. One with nothing in it opens, and says why. [HIG](https://developer.apple.com/design/human-interface-guidelines/tab-bars#Best-practices)
-- Five tabs fit on an iPhone. With more places than that, the fifth is the system's own More, which lists the rest. [HIG](https://developer.apple.com/design/human-interface-guidelines/tab-bars) **Ours:** the tabs are Home's pages, then Data and Settings, as [the main menu](../specs/navigation.md) says.
+- Five tabs fit on an iPhone. With more places than that, the fifth is the system's own More, which lists the rest. [HIG](https://developer.apple.com/design/human-interface-guidelines/tab-bars) **Ours:** the tabs are the dashboards, then Data and Settings, as [the main menu](../specs/navigation.md) says.
 - On iPad the tab bar can turn into a sidebar, and the person chooses with the system's own button. [HIG](https://developer.apple.com/design/human-interface-guidelines/tab-bars#iPadOS)
-- **Ours:** Swiping never moves between tabs, and a page of Home is a tab.
+- **Ours:** Swiping never moves between tabs, and a dashboard is a tab.
 - The system's back button always shows, and swiping back always works. A page that can't be left by swiping should have been a sheet. [HIG](https://developer.apple.com/design/human-interface-guidelines/gestures#Custom-gestures)
 - A badge on a tab means something needs attention. **Ours:** Notifications has no tab, so its count is on the bell. The badge on the app's icon counts unread notifications and nothing else. [HIG](https://developer.apple.com/design/human-interface-guidelines/notifications#Badging)
 

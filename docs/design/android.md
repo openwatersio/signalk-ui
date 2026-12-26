@@ -24,14 +24,14 @@ A rule marked **ours** is our own choice where Google gives none.
 
 ## Moving around
 
-- Three to five places in the main menu, each with one or two words. [Material](https://m3.material.io/components/navigation-bar/guidelines) **Ours:** they are Home's pages, then Data and Settings, as [the main menu](../specs/navigation.md) says. With more than five, the fifth on a phone is More, which opens a sheet with the rest.
+- Three to five places in the main menu, each with one or two words. [Material](https://m3.material.io/components/navigation-bar/guidelines) **Ours:** they are the dashboards, then Data and Settings, as [the main menu](../specs/navigation.md) says. With more than five, the fifth on a phone is More, which opens a sheet with the rest.
 - The menu is a bar at the bottom of a phone and a rail at the side of a tablet, never both. [Material](https://m3.material.io/components/navigation-rail/guidelines)
 - The open place has a filled icon, and the others are outlined. [Material](https://m3.material.io/components/navigation-bar/guidelines)
 - Touching the open place again scrolls to the top. [Material](https://m3.material.io/components/navigation-bar/guidelines) **Ours:** it also goes back to that place's first page.
 - Home is the start. Back from another place returns there, and Back on Home leaves the app. [Android](https://developer.android.com/guide/navigation/principles#fixed_start_destination)
 - Inside the app, the arrow in the bar and the Back gesture lead to the same page. Only Back can leave the app, so Home has no arrow. [Android](https://developer.android.com/guide/navigation/principles) **Ours:** in an open web app, Back goes through its own pages first, and the arrow closes it.
 - Each place keeps its own history. [Android](https://developer.android.com/guide/navigation/backstack/multi-back-stacks)
-- Swiping never moves between places in the menu, and a page of Home is one. [Material](https://m3.material.io/components/navigation-bar/guidelines)
+- Swiping never moves between places in the menu, and a dashboard is one. [Material](https://m3.material.io/components/navigation-bar/guidelines)
 - **Ours:** The menu stays under an open web app on a phone.
 - An arrow goes back to the page before. An X closes something that opened over the page. [Material](https://m3.material.io/components/dialogs/guidelines)
 

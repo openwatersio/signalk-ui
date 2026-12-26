@@ -1,10 +1,10 @@
 # Home
 
-**Status: partly built.** Apps, arranging, the header, the background, several pages and nine kinds of widget are built. [Pages](#pages) and [Presets](#presets) say how each differs from what is built.
+**Status: partly built.** Apps, arranging, the header, the background, several dashboards and nine kinds of widget are built. [Dashboards](#dashboards) and [Presets](#presets) say how each differs from what is built.
 
 Home is the landing page for everyday users. Eventually it's the interface to a boat and its data: from it you open apps and see how the boat's systems are doing.
 
-It works like the home screen on a phone or tablet, with apps and widgets on several pages. Each page is a place in the [main menu](navigation.md). The [Victron Cerbo GX](../research/05-marine-displays.md) shows the kind of screens it should be able to display.
+It works like the home screen on a phone or tablet, with apps and widgets on dashboards. Home is the first dashboard, and someone can add more, such as Sailing or Electrical. Each is a place in the [main menu](navigation.md). The [Victron Cerbo GX](../research/05-marine-displays.md) shows the kind of screens it should be able to display.
 
 The grid of apps is where Home starts. Widgets are where it's going, so that what plugins know shows on Home itself. The reasons are in the [philosophy](../philosophy.md).
 
@@ -17,7 +17,7 @@ Where Home sits among the other sections is in [structure.md](../structure.md), 
 | **1. Apps** | An icon for every installed app, in place of the stock Webapps page |
 | **2. Arrange and launch** | Editing and moving the apps, and a launcher that searches and browses every installed app |
 | **3. Widgets** | Tiles that show and control the boat's data, beside the apps |
-| **4. Pages** | Several pages, each arranged freely on a grid, with apps shown in place beside widgets, and presets to start from |
+| **4. Dashboards** | Several dashboards, each arranged freely on a grid, with apps shown in place beside widgets, and presets to start from |
 | **Later** | An arrangement for each device, and choosing what opens first |
 
 ## What the server gives us
@@ -66,7 +66,7 @@ Open questions:
 
 ### What gets stored
 
-The grid is built from a list of pages, each a list of items. An item is an app, `{ type: 'app', id }`, or a [widget](#milestone-3-widgets). Once someone changes Home, that list is saved in one of the places under [Saving](#saving).
+The grid is built from a list of dashboards, each a list of items. An item is an app, `{ type: 'app', id }`, or a [widget](#milestone-3-widgets). Once someone changes Home, that list is saved in one of the places under [Saving](#saving).
 
 ### Tests
 
@@ -79,7 +79,7 @@ The grid is built from a list of pages, each a list of items. An item is an app,
 
 ### Editing
 
-Holding an app picks it up and starts editing in the same press, so it can be dragged straight to its new place. "Edit" in the page's menu starts editing too. The apps wiggle, unless the device asks for less motion, and the page bar shows only Add, a button that removes the page when there is more than one, and Done, and Cancel once something has changed. While editing, an app follows a finger as soon as it moves, and the page scrolls from the space around the apps or when an app is dragged to the edge. A button on the corner of each icon removes it. Everything a drag does can also be done without one (move earlier, move later, remove), because drags fail on a wet screen.
+Holding an app picks it up and starts editing in the same press, so it can be dragged straight to its new place. "Edit" in the dashboard's menu starts editing too. The apps wiggle, unless the device asks for less motion, and the page bar shows only Add, a button that removes the dashboard when there is more than one, and Done, and Cancel once something has changed. While editing, an app follows a finger as soon as it moves, and it all scrolls from the space around the apps or when an app is dragged to the edge. A button on the corner of each icon removes it. Everything a drag does can also be done without one (move earlier, move later, remove), because drags fail on a wet screen.
 
 Nothing is saved until Done, and Cancel leaves Home as it was. Leaving the page with changes asks first. Editing waits until the saved layout has loaded. For an admin, Done asks whether to save for them or for everyone.
 
@@ -158,7 +158,7 @@ The format, the types and the order they are built in are in [widgets.md](widget
 - **Touching one** opens its value in Data. While editing it opens a menu with Settings, the sizes, and the same moves an app has.
 - **States.** A value in an alarm zone is drawn in the zone's color. One the server has stopped hearing shows a dimmed dash, since the server sends no value for it. A path the boat doesn't report shows a dash, and keeps its place for when it comes back.
 
-Widgets are saved in the layout as items of type `widget`, holding only what the person chose. [widgets.md](widgets.md#a-widget-on-a-page) has the fields.
+Widgets are saved in the layout as items of type `widget`, holding only what the person chose. [widgets.md](widgets.md#a-widget-on-a-dashboard) has the fields.
 
 ### What comes next
 
@@ -166,9 +166,9 @@ Widgets that people and plugins make, and a tap that opens a larger view. See th
 
 KIP and Skip are a good guide to what people want from widgets: gauges, wind, batteries, tanks, switches, trends and night mode.
 
-## Pages
+## Dashboards
 
-Home has several pages, each a place in the [main menu](navigation.md). A page is a grid that holds widgets, app icons and app frames, each where someone put it.
+A dashboard is a place in the [main menu](navigation.md): a grid that holds widgets, app icons and app frames, each where someone put it. Home is the one everybody starts with, and it is a dashboard like any other. The labels in the app still say "page", as in "Add a page".
 
 ```
 Underway, on a tablet
@@ -183,53 +183,53 @@ Underway, on a tablet
 +---------------------------------+---------------+
 ```
 
-Several pages, and adding, naming and ordering them, are built inside Home, and move to the main menu. Items on a page are in one list, packed together from the top, and only app icons and widgets can be on it. The rest of this section is not built.
+Having several, and adding, naming and ordering them, are built inside Home, and move to the main menu. Items on a dashboard are in one list, packed together from the top, and only app icons and widgets can be on it. The rest of this section is not built.
 
 ### The grid
 
-- **A page is 12 columns by 8 rows, and fills the screen without scrolling** on a tablet in landscape, a laptop or a helm display. The cells stretch to fit, so a bigger screen shows the same page larger, and it can be read from further away.
+- **A dashboard is 12 columns by 8 rows, and fills the screen without scrolling** on a tablet in landscape, a laptop or a helm display. The cells stretch to fit, so a bigger screen shows the same dashboard larger, and it can be read from further away.
 - **Things go anywhere,** and empty cells stay empty. Dropping one thing on another makes the other move out of the way.
 - **Sizes are whole cells.** An app's icon is one cell. A widget is any rectangle [large enough for what it shows](widgets.md#layout-belongs-to-the-host), and an app frame any of at least four by four. A corner is dragged to change either.
-- **When a page is full,** what is added goes on a new page after it.
+- **When a dashboard is full,** what is added goes on a new one after it.
 - **Everything a drag does can be done from a menu,** for a wet screen: up, down, left, right, wider, narrower, taller and shorter.
 
 ### App frames
 
-An app can be shown in place on a page, running, beside widgets: a chart, a radar, a camera. While editing, an app's menu has "Show on the page", and "Show as an icon" to go back.
+An app can be shown in place on a dashboard, running, beside widgets: a chart, a radar, a camera. While editing, an app's menu has "Show on the dashboard", and "Show as an icon" to go back.
 
 - **It has no bar of ours.** A button on its corner opens the app full screen, and Home leads back.
-- **One or two on a page.** Each is a whole web page, and an old tablet may not run more.
-- **The same app can be on a page twice,** such as a chart zoomed in and one zoomed out. Whether each keeps its own settings is up to the app.
-- **A frame loads when its page is first shown,** and keeps running while Home is open, so coming back to a chart is instant.
+- **One or two on a dashboard.** Each is a whole web page, and an old tablet may not run more.
+- **The same app can be on a dashboard twice,** such as a chart zoomed in and one zoomed out. Whether each keeps its own settings is up to the app.
+- **A frame loads when its dashboard is first shown,** and keeps running while Home is open, so coming back to a chart is instant.
 - **It is trusted as an open app is.** See [Opening an app](#opening-an-app).
 - **On iOS and Android it is a web view,** as an app opened from Home is there.
 - **An app that is gone** leaves its place, with its name and what happened.
 
 ### On other screens
 
-The same page can be opened on a laptop, a phone and a helm display. It is arranged once, and Home fits it to the screen that shows it.
+The same dashboard can be opened on a laptop, a phone and a helm display. It is arranged once, and Home fits it to the screen that shows it.
 
-| Screen | A page led by an app frame | Any other page |
+| Screen | A dashboard led by an app frame | Any other dashboard |
 | --- | --- | --- |
 | **Landscape:** tablet, laptop, helm | As arranged | As arranged |
 | **Portrait tablet** | The frame across the top, everything else in a grid under it | Eight columns, in reading order, scrolling |
 | **Phone** | The frame fills the screen. Everything else is in a panel at the bottom | Four columns, in reading order, scrolling |
 
-- **A frame leads a page** when it covers half of it or more.
+- **A frame leads a dashboard** when it covers half of it or more.
 - **The panel** shows the main value of the first few widgets while it is closed, so speed and depth stay in sight over the chart. Pulling it up shows every widget. It never covers the whole chart unless pulled all the way.
 - **Reading order** is by row, then from left to right. Widgets keep their sizes, and one wider than the screen is made as wide as the screen.
 - **A phone's order can differ.** Moving something on a phone changes the order on every phone that shows the layout, and leaves the arrangement on larger screens alone.
 
-A page that has to be different on one screen goes in a [layout of its own](#a-layout-for-each-screen).
+A dashboard that has to be different on one screen goes in a [layout of its own](#a-layout-for-each-screen).
 
 ### A layout for each screen
 
-A layout is a set of pages. Everyone starts with one, and every screen they use shows it. A screen that needs its own pages, such as a display at the mast or the phone in a pocket, is given another.
+A layout is a set of dashboards. Everyone starts with one, and every screen they use shows it. A screen that needs its own dashboards, such as a display at the mast or the phone in a pocket, is given another.
 
 - **A layout has a name,** such as Helm or Mast. A person can have several, and any screen they sign in on can show any of them.
 - **The screen remembers which one it shows.** Changing it there changes nothing on another screen. Two screens that show the same layout both follow a change to it.
 - **A new layout starts as a copy** of the one showing, or from the [presets](#presets). They have nothing to do with each other after that.
-- **They are made and chosen in the page's menu,** under "Layout". Nobody sees more than that until they want a second one.
+- **They are made and chosen in the dashboard's menu,** under "Layout". Nobody sees more than that until they want a second one.
 - **An admin can save one for everyone,** by name. A screen where nobody is signed in can show any of the boat's layouts, so a display at the mast needs no account of its own.
 - **The address can name one,** as `?layout=` and its id, beside `?page=`. A display that opens on a fixed address then always shows the same thing, whatever was chosen on it. An address for a layout that is gone shows the usual one and says so.
 - **Removing a layout** says which it is and asks first. A screen that was showing it goes back to the person's first.
@@ -250,10 +250,10 @@ The first is what everyone gets, and the second is there when it isn't enough.
 | Setting | Does |
 | --- | --- |
 | **Name** | Says which display this is, such as "Helm" |
-| **Layout** | Which layout it shows, and the page it opens on |
+| **Layout** | Which layout it shows, and the dashboard it opens on |
 | **Keep awake** | The screen doesn't sleep while this UI is showing |
 | **Hide the menu** | The menu and page bar go away after a few seconds, and a touch at the edge they were on brings them back. An alarm still shows |
-| **Lock the layout** | Holding something doesn't start editing, and the page's menu has "Unlock" in place of "Edit". For a display that gets wet or leaned on |
+| **Lock the layout** | Holding something doesn't start editing, and the dashboard's menu has "Unlock" in place of "Edit". For a display that gets wet or leaned on |
 | **Brightness at night** | Dims the page further than the [Night colors](../features/colors.md) do |
 | **Colors** | Automatic, Light, Dark or Night |
 | **Sound** | Its volume, and whether it makes any. See [notifications](notifications.md) |
@@ -262,33 +262,33 @@ The first is what everyone gets, and the second is there when it isn't enough.
 - **Brightness never dims an alarm,** and stops where text can still be read.
 - **Keeping awake takes two ways in a browser.** The proper one is offered only over HTTPS, and most boats' servers are reached over plain HTTP. There, a silent video playing out of sight does it on most devices, once someone has touched the screen, which is what Skip relies on. Where neither works, the setting says so and points to the device's own. The iOS and Android apps can always do it.
 
-### Moving between pages
+### Moving between dashboards
 
-- **Each page is a place in the [main menu](navigation.md),** first in the list, with the page's own icon and name. That is its one way in on every screen: Home has no tabs, dots or swiping of its own.
-- **The first page is called Home** and headed by [the boat's name](#the-header). It has a house for its icon until it is given another.
-- **Every other page is headed by its own name.**
+- **Each dashboard is a place in the [main menu](navigation.md),** first in the list, with its own icon and name. That is its one way in on every screen: there are no tabs, dots or swiping between them.
+- **The first is called Home** and headed by [the boat's name](#the-header). It has a house for its icon until it is given another.
+- **Every other dashboard is headed by its own name.**
 - **On the web, Back returns to the page before,** as it does from any place in the menu. [The menu's spec](navigation.md#what-is-in-it) has the phones.
-- **The address holds the page,** as `?page=` and the page's id, so a page can be bookmarked or set as what a helm display opens on. The first page has no id in its address. An address for a page that is gone shows the first.
-- **An app frame keeps every touch that starts on it,** so dragging a chart pans the chart. Another page is reached by its name in the menu.
-- **The background photo stays put** behind every page.
+- **The address holds the dashboard,** as `?page=` and the dashboard's id, so it can be bookmarked or set as what a helm display opens on. Home has no id in its address. An address for one that is gone shows Home.
+- **An app frame keeps every touch that starts on it,** so dragging a chart pans the chart. Another dashboard is reached by its name in the menu.
+- **The background photo stays put** behind every dashboard.
 
-What is built differs: the pages are tabs in the bar at the top of Home, or dots at the bottom where there isn't room, and a swipe, a sideways scroll or an arrow key turns to the next. All of that goes once the pages are in the menu. A page's address is built, but turning a page replaces it, so Back leaves Home in one step.
+What is built differs: the dashboards are tabs in the bar at the top of Home, or dots at the bottom where there isn't room, and a swipe, a sideways scroll or an arrow key turns to the next. All of that goes once the dashboards are in the menu. A dashboard's address is built, but going to another replaces it, so Back leaves Home in one step.
 
-### Arranging pages
+### Arranging dashboards
 
-- **Adding, naming, ordering and removing a page are in the main menu while editing.** How each works in a menu with little room, such as a phone's, is an [open question](navigation.md#open-questions).
-- **A new page** goes after the last and is shown at once.
-- **Removing a page** that has things added to it asks first, and one that doesn't goes at once. The last page can't be removed.
-- **An app or widget is carried to another page** from its menu while editing: "Move to" and the page's name. It goes at the end of that page. The menu still turns the page while editing.
-- **An app added from the launcher** goes on the page that is showing. An app's icon is on Home once, whichever page that is. Its [frame](#app-frames) can be on several.
-- **Pages are saved with the layout,** in the same places and for the same people as in [Saving](#saving). An admin's "Save for everyone" gives the whole boat the same pages to start from.
-- **Dragging to the next page,** by taking an app or widget to the edge of the screen, is not built.
+- **Adding, naming, ordering and removing a dashboard are in the main menu while editing.** How each works in a menu with little room, such as a phone's, is an [open question](navigation.md#open-questions).
+- **A new dashboard** goes after the last and is shown at once.
+- **Removing a dashboard** that has things added to it asks first, and one that doesn't goes at once. The last dashboard can't be removed.
+- **An app or widget is carried to another dashboard** from its menu while editing: "Move to" and the dashboard's name. It goes at the end of that dashboard. The menu still leads to the other dashboards while editing.
+- **An app added from the launcher** goes on the dashboard that is showing. An app's icon is on one dashboard at a time. Its [frame](#app-frames) can be on several.
+- **Dashboards are saved with the layout,** in the same places and for the same people as in [Saving](#saving). An admin's "Save for everyone" gives the whole boat the same dashboards to start from.
+- **Dragging to the next dashboard,** by taking an app or widget to the edge of the screen, is not built.
 
-What is built differs in where the first of these happens. A plus after the tabs or beside the dots adds a page. A tab is dragged, or arrows at the ends of the row are touched, to move one. The name and icon are changed on the page's tab, or in its heading where the pages are dots. A button in the bar removes it.
+What is built differs in where the first of these happens. A plus after the tabs or beside the dots adds a dashboard. A tab is dragged, or arrows at the ends of the row are touched, to move one. The name and icon are changed on the dashboard's tab, or in its heading where the dashboards are dots. A button in the bar removes it.
 
 ### What is saved
 
-A layout has an `id`, a `name` and a list of `pages`. This is a page:
+A layout has an `id`, a `name` and a list of dashboards. The list is called `pages`, as the address has `?page=`, because released versions save and open them by those names. This is a dashboard:
 
 ```json
 {
@@ -305,17 +305,17 @@ A layout has an `id`, a `name` and a list of `pages`. This is a page:
 
 | Field | Meaning |
 | --- | --- |
-| `id`, `name`, `icon` | The page. `icon` is one of a set of names this UI has pictures for |
-| `items` | What is on it. A [widget](widgets.md#a-widget-on-a-page), an app's icon as `app`, or an [app frame](#app-frames) as `frame` |
+| `id`, `name`, `icon` | The dashboard. `icon` is one of a set of names this UI has pictures for |
+| `items` | What is on it. A [widget](widgets.md#a-widget-on-a-dashboard), an app's icon as `app`, or an [app frame](#app-frames) as `frame` |
 | `id` of an item | Its own, for a widget or a frame, so one app can have several frames. An icon has the app's, since it is on Home once |
 | `app` | The app a frame shows |
-| `at` | An item's top left cell, as column and row from 0. One without it goes in the first space that fits, which is how a page saved without places is laid out |
+| `at` | An item's top left cell, as column and row from 0. One without it goes in the first space that fits, which is how a dashboard saved without places is laid out |
 | `size` | Columns by rows |
 | `order` | The items' ids in the order phones show them, when someone changed it on one. Larger screens ignore it |
 
 ## Presets
 
-A preset makes a page. It is code that looks at what the boat reports, picks widgets and frames, and places them. What it makes is an ordinary page, saved like any other, and people are expected to change it.
+A preset makes a dashboard. It is code that looks at what the boat reports, picks widgets and frames, and places them. What it makes is an ordinary dashboard, saved like any other, and people are expected to change it.
 
 | Preset | Makes |
 | --- | --- |
@@ -326,32 +326,32 @@ A preset makes a page. It is code that looks at what the boat reports, picks wid
 | **Engines** | A widget for each engine |
 | **Sailing** | Wind, speed, heading and depth |
 
-- **Pages are there from the start.** A new Home has Home and Underway, and Electrical, Tanks and Engines on a boat that reports them. Nobody has to add them.
-- **Until someone changes Home, it is made afresh each time it opens,** so it suits what the boat has by then. The first change saves every page as it stands.
-- **After that a page is the person's own,** and nothing changes it for them. A battery fitted next month is added by hand, or by adding Electrical again.
-- **"Add a page" offers an empty page and every preset with something to show,** each drawn as it would look on this boat.
+- **Dashboards are there from the start.** A new Home has Home and Underway, and Electrical, Tanks and Engines on a boat that reports them. Nobody has to add them.
+- **Until someone changes one, they are made afresh each time they open,** so they suit what the boat has by then. The first change saves every dashboard as it stands.
+- **After that a dashboard is the person's own,** and nothing changes it for them. A battery fitted next month is added by hand, or by adding Electrical again.
+- **"Add a dashboard" offers an empty one and every preset with something to show,** each drawn as it would look on this boat.
 - **Underway's chart** is the installed chart app that was used last, and Freeboard-SK, which comes with the server, when none has been.
 - **Names come from the boat.** A device is called by the `name` it reports, and failing that by where it is: `electrical.batteries.house` is "House battery". A numbered one is called by its kind, with a number only when there is more than one: "Fuel tank", "Fresh water tank 2".
-- **More than a page holds** goes on a second page.
+- **More than a dashboard holds** goes on a second.
 
-What is built differs: Electrical, Tanks, Engines and Sailing are offered when adding a page, and a page made from one is worked out again each time it opens, with what someone hid, moved or resized kept beside it. Such a page becomes an ordinary one, holding what it showed, the first time Home is changed.
+What is built differs: Electrical, Tanks, Engines and Sailing are offered when adding a dashboard, and one made that way is worked out again each time it opens, with what someone hid, moved or resized kept beside it. Such a dashboard becomes an ordinary one, holding what it showed, the first time Home is changed.
 
 ## Later
 
 In the order they'd likely be built:
 
-1. **Equipment fitted later.** Offering it on the page it belongs to ("New battery found. Add it?"), or a [group that repeats a widget](widgets.md#later) for each device it finds.
-2. **Turning another screen's page,** such as the mast display's from the cockpit. Each screen's [name](#this-screen) is what it would be picked by.
+1. **Equipment fitted later.** Offering it on the dashboard it belongs to ("New battery found. Add it?"), or a [group that repeats a widget](widgets.md#later) for each device it finds.
+2. **Changing another screen's dashboard,** such as the mast display's from the cockpit. Each screen's [name](#this-screen) is what it would be picked by.
 3. **More presets,** such as a summary of the whole boat and the weather. Victron's Brief screen is the model for the first: every level on board, with power in on one side and out on the other, readable from across a cabin. See [marine displays](../research/05-marine-displays.md).
 4. **Opening first.** The server has a setting for the page it opens on, and no way to change it from a UI.
-5. **A page that comes forward on its own,** such as Underway when the boat leaves the dock. Skip has a page say which path and value bring it up.
+5. **A dashboard that comes forward on its own,** such as Underway when the boat leaves the dock. Skip has a dashboard say which path and value bring it up.
 
 ## Open decisions
 
 | Decision | Proposal |
 | --- | --- |
 | Whether 12 by 8 is the right grid | Yes on an 11 inch tablet, where a cell is about 80 px and holds an app's icon or one number. Not tried on a small tablet or a helm display |
-| Where the header goes on a page that fills the screen | On Home only. A page with a frame needs the height |
+| Where the header goes on a dashboard that fills the screen | On Home only. A dashboard with a frame needs the height |
 | How many frames keep running | The last two shown. Not measured on an old tablet |
 | Whether a plugin can ship a preset | Not yet. A preset is code, and plugins ship data |
 | A layout for the whole boat when security is off | Leave it in the browser until someone asks. Keeping it on the server means this UI's plugin stores it |

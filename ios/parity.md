@@ -8,7 +8,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 
 | Address | Page | State |
 | --- | --- | --- |
-| `/` | Home | Behind. Shows the boat's numbers among its apps, as someone arranged them, and every kind of widget as its name and main number. Everything is in one list, without the pages or the widgets a ready-made page finds, and nothing can be added, moved or removed. No photo |
+| `/` | Home | Behind. Shows the boat's numbers among its apps, as someone arranged them, and every kind of widget as its name and main number. Everything is in one list, without the other dashboards or the widgets a ready-made one finds, and nothing can be added, moved or removed. No photo |
 | `apps/:id` | An open web app | Behind. Apps open full screen and signed in. One can save a file, be given one or a picture someone takes for it, and fill the screen. At Night only a video can, since the system draws a full screen without our colors |
 | `data` | Data | Behind. One level at a time, with no search and no other vessels |
 | `data/*` | A level, value or other vessel | Behind. Shows levels and values, without a value's limits, and can't change anything. Sources go by their raw names |

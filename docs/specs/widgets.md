@@ -19,10 +19,10 @@ A widget is a tile on [Home](home.md) that shows or controls something on the bo
 | --- | --- | --- |
 | **Field** | One thing to show, and how: a number, a level, a graph | |
 | **Widget** | A list of fields | This UI, a plugin, or a person |
-| **Page** | Widgets, apps and app frames, placed on a grid. See [home.md](home.md#pages) | A person, or a preset |
-| **Preset** | Code that makes a page from what the boat has. See [home.md](home.md#presets) | This UI |
+| **Dashboard** | Widgets, apps and app frames, placed on a grid. See [home.md](home.md#dashboards) | A person, or a preset |
+| **Preset** | Code that makes a dashboard from what the boat has. See [home.md](home.md#presets) | This UI |
 
-A widget and a page are saved as plain data. A preset is code of this UI's own and is never saved: the page it makes is.
+A widget and a dashboard are saved as plain data. A preset is code of this UI's own and is never saved: the dashboard it makes is.
 
 ## A widget
 
@@ -76,7 +76,7 @@ A widget and a page are saved as plain data. A preset is code of this UI's own a
 | --- | --- |
 | `battery` | Built into this UI |
 | `ext:<package>/<id>` | A plugin's package. The same naming as [Skip's proposal](https://github.com/halos-org/skip/issues/744) |
-| None | Put together by hand. The definition is [saved in the page](#a-widget-on-a-page) |
+| None | Put together by hand. The definition is [saved in the dashboard](#a-widget-on-a-dashboard) |
 
 ## Fields
 
@@ -157,7 +157,7 @@ A tile can be any rectangle of cells. These are the sizes offered first, and the
 - **The other fields share one text size,** the largest that fits every one of them beside its word and unit. It leaves room for a few digits and a sign, so most changes to a value don't change the size. In a tile too narrow for a word and a readable number side by side, as on a phone, the words go under the numbers.
 - **The tile's frame is the host's:** background, corners, padding, the name at the top, and the stale and not-set-up states.
 - **Widgets are set in [Barlow](https://fonts.google.com/specimen/Barlow),** at a heavier weight for values than for names. Its narrow digits can be larger in the same tile, which counts for most in sunlight and from across a cabin. Digits are tabular, so a value doesn't shift as it changes. The rest of the UI keeps its own typeface.
-- **Colors are the host's,** so a widget follows light, dark and night colors, and a one-color lock screen. A person can [pick one](#a-widgets-color) for a widget on their page.
+- **Colors are the host's,** so a widget follows light, dark and night colors, and a one-color lock screen. A person can [pick one](#a-widgets-color) for a widget on their dashboard.
 
 This is the strict end, on purpose. Loosening it later breaks nothing, and tightening it would break every widget already made. The first thing to loosen, if fields alone prove too plain, is a hint such as "side by side", still laid out by the host.
 
@@ -236,7 +236,7 @@ The answer has something for each field, by its id:
 
 **Proposal: the first two, through one address.** A series is the answer for anything over time. An SVG is there for a shape of the plugin's own.
 
-**Decided: a plugin's widget never runs its own code in the app,** on the web included. One that did would be missing from the iOS and Android apps and from every phone's home screen. A plugin that needs to draw for itself has its own app, which a page can hold in a frame.
+**Decided: a plugin's widget never runs its own code in the app,** on the web included. One that did would be missing from the iOS and Android apps and from every phone's home screen. A plugin that needs to draw for itself has its own app, which a dashboard can hold in a frame.
 
 ## Drawings
 
@@ -290,7 +290,7 @@ The host refuses only what breaks a rule. A warning is the author's to weigh.
 
 ## Tapping
 
-What touching a widget does is set by whoever makes it, and the person who has it on a page can change it.
+What touching a widget does is set by whoever makes it, and the person who has it on a dashboard can change it.
 
 | `tap` | Does |
 | --- | --- |
@@ -300,7 +300,7 @@ What touching a widget does is set by whoever makes it, and the person who has i
 | `{ "data": true }` | Opens the main field's value in Data |
 | Left out | Opens a larger view of every field the widget has |
 
-- **The larger view opens over the page,** and closing it leaves the page as it was. On a phone it slides up from the bottom.
+- **The larger view opens over the dashboard,** and closing it leaves the dashboard as it was. On a phone it slides up from the bottom.
 - **It is drawn like any widget.** It has room for what the tile leaves out, such as graphs.
 - **It always links to each value in Data,** and to the plugin's app where there is one, so neither has to be the tap.
 - **A [control](#controls) works where it is touched.** The rest of the tile does what `tap` says.
@@ -338,7 +338,7 @@ A path that is only read needs no control: `light` shows whether something is on
 | `{ "open": "<address>" }` | Opens an app or page |
 
 - **A `call` goes only to an address under `/signalk/`** on the boat's own server, as the person signed in, so it can do nothing they couldn't.
-- **Letting go always counts.** A finger that slides off, a call that covers the screen or a page that is turned is the same as letting go.
+- **Letting go always counts.** A finger that slides off, a call that covers the screen or going to another dashboard is the same as letting go.
 - **A lost connection can't send the release,** so what is on the other end has to stop by itself when the writes stop coming. A held button works only where the path's metadata says that it does, and how soon. Anywhere else it is drawn as off and says why. Signal K has no field for this, so held buttons wait for [one](#open-decisions).
 
 ### Every control
@@ -346,7 +346,7 @@ A path that is only read needs no control: `light` shows whether something is on
 - **It shows what the boat reports,** not what was last pressed. After a write it shows as waiting until the path changes or the write fails, and a failure says why.
 - **It can ask first,** with `"confirm": "Raise the anchor?"`. The host can ask on its own as well, and the widget can't turn that off. A held button doesn't ask, since holding it is the deliberate part.
 - **It is off when the person can't write.** One whose value is stale still works, and says that it doesn't know what is on, because a pump may have to be stopped when its sensor has gone quiet.
-- **It keeps its own touches.** Dragging a slider doesn't turn the page. A slider writes when it is let go, or as it moves with `"live": true`, five times a second at most.
+- **It keeps its own touches.** Dragging a slider doesn't scroll the dashboard. A slider writes when it is let go, or as it moves with `"live": true`, five times a second at most.
 - **A widget from a file or a plugin says what it changes** before it is added: each path and address its controls write to.
 
 ## Making one by hand
@@ -355,11 +355,11 @@ A path that is only read needs no control: `light` shows whether something is on
 
 What is made is a definition in the format above. A battery built by hand is the same data as the one that ships with this UI, and either could be a plugin's.
 
-- **A definition made by hand is saved in the page that has it,** so anyone who can change their Home can make one. The boat's own storage can be written only by an admin.
-- **It can be copied** to another page, and saved to a file and brought in from one.
-- **Any widget can be the starting point.** "Change fields" on a built-in or a plugin's widget copies its definition into the page. It then stops following the original, and says so first.
+- **A definition made by hand is saved in the dashboard that has it,** so anyone who can change their Home can make one. The boat's own storage can be written only by an admin.
+- **It can be copied** to another dashboard, and saved to a file and brought in from one.
+- **Any widget can be the starting point.** "Change fields" on a built-in or a plugin's widget copies its definition into the dashboard. It then stops following the original, and says so first.
 
-## A widget on a page
+## A widget on a dashboard
 
 ```json
 {
@@ -377,7 +377,7 @@ What is made is a definition in the format above. A battery built by hand is the
 | Field | Meaning |
 | --- | --- |
 | `id` | Unique on the boat |
-| `at`, `size` | Where it is on the page. See [the grid](home.md#the-grid) |
+| `at`, `size` | Where it is on the dashboard. See [the grid](home.md#the-grid) |
 | `widget` | The definition's id, for one built in or a plugin's |
 | `definition` | The definition itself, for one made by hand, in place of `widget` |
 | `root` | The device it is about |
@@ -410,7 +410,7 @@ Every widget can also go on the home screen of an iPhone, iPad or Android device
 | **Controls** | Work where they are touched | Through the system's own buttons and switches, with a confirmation where the widget asks for one |
 | **Colors** | Light, dark and night | The system's too, down to one color |
 
-- `2x2`, `4x2` and `4x4` are the small, medium and large sizes on iOS. `1x1` and `2x1` go on the lock screen. A widget of another size on a page is drawn at the nearest of these.
+- `2x2`, `4x2` and `4x4` are the small, medium and large sizes on iOS. `1x1` and `2x1` go on the lock screen. A widget of another size on a dashboard is drawn at the nearest of these.
 - Sliders and held buttons don't work there, because the system allows only a touch. A slider shows its level, and a held button opens the app.
 - An old value is drawn as old. A battery that read 82% yesterday must not look like 82% now.
 - An app frame can't be a system widget, since it is a web page.
@@ -465,7 +465,7 @@ What exists: widgets saved in Home's layout, a settings form with a path picker,
 Each step is small, works on its own, and shapes the one after it.
 
 1. **A `switch`,** the first field that controls something.
-2. **A chart beside widgets:** a ready-made Underway page in a fixed arrangement, with the [panel](home.md#on-other-screens) on a phone.
+2. **A chart beside widgets:** a ready-made Underway dashboard in a fixed arrangement, with the [panel](home.md#on-other-screens) on a phone.
 3. **The [grid](home.md#the-grid),** with things placed anywhere at any size.
 4. **New widget,** from the same fields.
 
@@ -475,7 +475,7 @@ What comes after is chosen from these by what people ask for, in no order yet: t
 
 - **Import from KIP and Skip,** one way, making the nearest widget here for each of theirs. The [research](../research/06-widgets.md) has how each of them saves a dashboard.
 - **[Plotter Extension](https://github.com/SignalK/freeboard-sk/blob/master/docs/api/plotter-extensions-api.md) widgets.** They are web pages in a frame, so they can't be on a phone's home screen.
-- **A group that repeats a widget** for every device that matches a path, such as each battery under `electrical.batteries.*`. What it does when a device goes quiet has to be settled first, so that a page doesn't rearrange itself when an instrument is switched off.
+- **A group that repeats a widget** for every device that matches a path, such as each battery under `electrical.batteries.*`. What it does when a device goes quiet has to be settled first, so that a dashboard doesn't rearrange itself when an instrument is switched off.
 - **A choice of typeface for widgets,** in Preferences.
 - **More say over layout** for authors. See [Layout belongs to the host](#layout-belongs-to-the-host).
 

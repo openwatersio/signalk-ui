@@ -22,11 +22,11 @@ An angle to one side of the boat, such as the wind or the rudder, points to port
 
 The widgets are the ones that come with the UI. A plugin can't add its own yet. The [widget format](../specs/widgets.md) is the draft for that.
 
-## Pages
+## Dashboards
 
-Home can have several pages, to swipe between or choose by name. A page can be empty, or a ready-made one that looks at what the boat reports and lays it out: Electrical, Tanks, Engines or Sailing. Only the ones with something to show are offered. A battery added to the boat later appears on the page by itself.
+Home is the first dashboard, and someone can add more, to swipe between or choose by name. The app calls them "pages" for now. A dashboard can be empty, or a ready-made one that looks at what the boat reports and lays it out: Electrical, Tanks, Engines or Sailing. Only the ones with something to show are offered. A battery added to the boat later appears on the dashboard by itself.
 
-<img src="../screenshots/home-electrical.png" alt="The ready-made Electrical page, with batteries, solar and a charger" width="800">
+<img src="../screenshots/home-electrical.png" alt="The ready-made Electrical dashboard, with batteries, solar and a charger" width="800">
 
 ## Background
 

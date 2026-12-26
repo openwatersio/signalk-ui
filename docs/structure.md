@@ -1,6 +1,6 @@
 # Where things live
 
-This is how the UI is organized. Developer tools, the search for the whole app and a list of every alert are not built yet. Neither is the main menu as it is here: today it also has Notifications and Account, Settings is for admins, and Home's pages are tabs or dots inside Home. The [roadmap](ROADMAP.md) has what remains.
+This is how the UI is organized. Developer tools, the search for the whole app and a list of every alert are not built yet. Neither is the main menu as it is here: today it also has Notifications and Account, Settings is for admins, and dashboards are tabs or dots inside Home. The [roadmap](ROADMAP.md) has what remains.
 
 ## Goal
 
@@ -15,7 +15,7 @@ This document covers the second: what the sections are, what they're called, and
 
 **Main menu**
 
-- **Home**: the landing page for everyday users, and after it each page someone adds to it
+- **Home**: the landing page for everyday users, and the first dashboard. Each one someone adds comes after it
 - **Data**: the home for the boat's data
   - Browse by path, in columns that drill down
   - Search and a source filter, which both narrow the same tree
@@ -38,7 +38,7 @@ This document covers the second: what the sections are, what they're called, and
 - **Notifications**: a bell, which opens one place for everything on the boat that needs the crew's attention
 - **Search**: one search for the whole app. See [Search](#search)
 
-The main menu runs down the left on a tablet or laptop, and along the bottom on a phone. It holds Home's pages, then Data, Plugins and Settings. A phone's bar has room for five, and when there are more the fifth is More, with the rest. [The main menu's spec](specs/navigation.md) has the details, for the phone apps too.
+The main menu runs down the left on a tablet or laptop, and along the bottom on a phone. It holds the dashboards, Home first, then Data, Plugins and Settings. A phone's bar has room for five, and when there are more the fifth is More, with the rest. [The main menu's spec](specs/navigation.md) has the details, for the phone apps too.
 
 The bar at the top of each page holds Back, the page's actions, the bell, and a More menu when the page has less common actions. Back returns to the page before. On a page opened from a link it goes up to the page above, and in Data it always goes up a level.
 
