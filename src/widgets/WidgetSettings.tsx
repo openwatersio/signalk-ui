@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { cn } from 'cn'
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Card, Row } from '@/components/Card'
+import { EditableSelect } from '@/components/EditableSelect'
 import { BARE, Line } from '@/components/Line'
 import { Message } from '@/components/Message'
 import { SearchField } from '@/components/SearchField'
@@ -26,7 +27,6 @@ import {
   displayOf,
   isSetUp,
   optionsOf,
-  readWidget,
   rootOf,
   sampleOf,
   sizeOf,
@@ -156,8 +156,6 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
   // The slot a path is being chosen for.
   const [choosing, setChoosing] = useState<string>()
   const [hasProblem, setHasProblem] = useState(false)
-  // Kept apart from the name itself, which is empty between choosing to write one and writing it.
-  const [isCustom, setIsCustom] = useState(() => optionsOf(item).label !== undefined)
   // What the Advanced button last asked for. Until it is touched, Advanced is open when it has had a reason to be.
   const [asked, setAsked] = useState<boolean>()
   // A reason is something already set there, so a choice made earlier isn't hidden, or a widget with no range to
@@ -227,7 +225,11 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
   const slots = Object.entries(type.slots).filter(
     ([name, each]) => !device || (each.scaled && context.byPath.has(choiceFor(draft, type, name)?.path ?? ''))
   )
-  const automatic = readWidget({ ...draft, options: { ...draft.options, label: undefined } }, type, context).name
+  /** A name chosen from the list or written by hand. Only one of the two is kept, and an automatic name leaves nothing. */
+  const setName = (key: 'name' | 'label', next?: string) => {
+    const { name: _, label: __, ...options } = draft.options ?? {}
+    setDraft({ ...draft, options: next ? { ...options, [key]: next } : options })
+  }
   /** A change to how one slot is shown. A device's slot is then kept by its path, as one chosen by hand is. */
   const changeSlot = (name: string, change: Partial<SlotChoice>) => {
     const path = choiceFor(draft, type, name)?.path
@@ -320,9 +322,9 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
             ))}
             <Line label="Name">
               {(id) => (
-                <Choice
+                <EditableSelect
                   id={id}
-                  value={isCustom ? 'custom' : (optionsOf(draft).name ?? SAME)}
+                  value={optionsOf(draft).name ?? SAME}
                   options={[
                     [SAME, 'Automatic'],
                     // A device's name has one length.
@@ -331,33 +333,15 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
                       : ([
                           ['short', 'Short'],
                           ['full', 'Full']
-                        ] as [string, string][])),
-                    ['custom', 'Custom']
+                        ] as [string, string][]))
                   ]}
-                  onChange={(next) => {
-                    setIsCustom(next === 'custom')
-                    const options: Record<string, unknown> = { ...draft.options, name: next }
-                    // Only what someone chose is saved, and a name of their own is kept as its words alone.
-                    if (next === SAME || next === 'custom') delete options.name
-                    if (next !== 'custom') delete options.label
-                    setDraft({ ...draft, options })
-                  }}
+                  text={optionsOf(draft).label ?? ''}
+                  onChoose={(next) => setName('name', next === SAME ? undefined : next)}
+                  // Spaces alone would leave the widget with no name to see.
+                  onWrite={(words) => setName('label', words.trim() && words)}
                 />
               )}
             </Line>
-            {isCustom && (
-              <Line label="Custom name">
-                {(id) => (
-                  <Input
-                    id={id}
-                    value={optionsOf(draft).label ?? ''}
-                    placeholder={automatic}
-                    className={BARE}
-                    onChange={(event) => setOption('label', event.target.value)}
-                  />
-                )}
-              </Line>
-            )}
             {Object.entries(type.options?.properties ?? {}).map(([name, option]) => (
               <OptionField
                 key={name}

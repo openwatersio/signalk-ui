@@ -118,6 +118,26 @@ A tablet has a rail at the side:
 
 <img src="navigation/android-tablet.png" alt="An Android tablet with the dashboards, Data and Settings in a rail" width="700">
 
+## Editing the dashboards
+
+"Edit dashboards" in a dashboard's "…" menu opens one list, where each dashboard is named, given an icon, ordered and removed, and another is added. The menu follows each change.
+
+| The way in | The list | Moving without a drag |
+| --- | --- | --- |
+| <img src="navigation/edit-list-phone-menu.png" alt="Tanks on a phone with its menu open: Edit Tanks and Edit dashboards" width="200"> | <img src="navigation/edit-list-phone.png" alt="A list above the bar: Home, Underway, Electrical, Tanks and Engines, then Add a dashboard" width="200"> | <img src="navigation/edit-list-phone-move.png" alt="The same list with Move up and Move down open at the handle of Engines" width="200"> |
+
+| Folded side menu | Full side menu | Upright tablet |
+| --- | --- | --- |
+| <img src="navigation/edit-list-folded.png" alt="The same list beside a side menu folded to icons" width="330"> | <img src="navigation/edit-list-full.png" alt="The same list beside the full side menu" width="330"> | <img src="navigation/edit-list-rail.png" alt="The same list beside the rail of an upright tablet" width="220"> |
+
+### Not chosen: at its place in the menu
+
+While a dashboard is edited, touching its place in the menu again opens its name, icon, moves and removal, and a plus after the last adds one. On a phone with a full bar the plus is behind More, only the dashboard that is showing can be changed, and an iPhone's own bar can't do it.
+
+| Phone | Adding, on a phone | Full side menu |
+| --- | --- | --- |
+| <img src="navigation/edit-place-phone.png" alt="A card above the Tanks tab with a name, icons, Move earlier, Move later and Remove dashboard" width="200"> | <img src="navigation/edit-place-phone-more.png" alt="More open while editing, with Engines and Add a dashboard before Data, Plugins and Settings" width="200"> | <img src="navigation/edit-place-full.png" alt="The same card beside Tanks in the full side menu" width="330"> |
+
 ## Notifications
 
 It is a bell beside each page's buttons. Two other places for it follow, and each is drawn with an alarm and a warning waiting.
@@ -200,7 +220,7 @@ The person's name is at the foot of the side menu, and is a round button beside 
 
 ## What it changes beyond the menu
 
-- **[The Home spec](../specs/home.md#moving-between-dashboards).** Tabs, dots and swiping between dashboards go away, since neither phone swipes between places in its menu. Adding, naming, ordering and removing a dashboard move to the menu while editing. The first dashboard is still headed by the boat's name and called Home.
+- **[The Home spec](../specs/home.md#moving-between-dashboards).** Tabs, dots and swiping between dashboards go away, since neither phone swipes between places in its menu. Adding, naming, ordering and removing a dashboard are in [one list](#editing-the-dashboards). The first dashboard is still headed by the boat's name and called Home.
 - **Addresses.** `/settings` is the new first page, for everyone, and its search still finds the boat's settings. The list of the boat's settings, with who is signed in, is at `/settings/server`. It is the page `/settings` is today, and it takes the same `?search=`-style addresses a search result on it has today. Every other address stays: the pages under Settings, a dashboard as `?page=` and its id, `/preferences` and `/notifications`.
 - **Five places on a phone.** [iOS](../design/ios.md#moving-around) and [Android](../design/android.md#moving-around) both stop at five, so "…" is the fifth from five places up. Android's "…" is ours to build. On an iPhone it is the system's.
 - **Every place always shows.** Settings is there for everyone on all three, where today it is for admins.
@@ -223,6 +243,7 @@ The person's name is at the foot of the side menu, and is a round button beside 
 - **No address stops working.** The one new address is `/settings/server`, the list of the boat's settings.
 - **Account's content goes into Settings,** with the boat's settings under the boat's row.
 - **A phone keeps its tabs under an open app,** to begin with.
+- **Dashboards are named, ordered, added and removed in one list,** which "Edit dashboards" opens. Home stays first.
 - **Dashboards replace Home's tabs, dots and swiping.** A dashboard has one way in on every screen.
 - **Data has no tab of its own on a phone once there are four dashboards.** The first four places show, and Data is behind "…".
 - **Notifications is a bell beside each page's buttons.**

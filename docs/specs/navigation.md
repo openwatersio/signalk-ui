@@ -50,6 +50,24 @@ On the web, More opens a menu above the bar. On an iPhone it is the system's own
 
 On the web, a button at the head of the side menu folds it to icons with small names, the form it has beside an open app. An upright tablet always has that form. The screen remembers one choice, whatever page is open, and opening an app doesn't change it. That belongs to the screen and not to the person, so it is kept on the device.
 
+## Editing the dashboards
+
+"Edit dashboards" is in the "…" menu of every dashboard, after the item that edits the one showing, which has its name, as in "Edit Tanks". It opens one list of all the dashboards, in the menu's order, and is the same on every screen. The [drawings](../proposals/navigation.md#editing-the-dashboards) show it on each.
+
+| To | In the list |
+| --- | --- |
+| **Name one** | Its name is a field |
+| **Change its icon** | Touch the icon, which opens the icons to choose from |
+| **Order them** | Drag the handle at the end of the row. Touching the handle offers "Move up" and "Move down", for a wet screen or a keyboard |
+| **Remove one** | The trash button in its row. A dashboard with something on it asks first |
+| **Add one** | "Add a dashboard", the last row. It offers what [a preset](home.md#presets) can make, and an empty one |
+
+- **Home stays first.** Its row has no field, trash button or handle, since it keeps its name and can't be moved or removed.
+- **The menu stays in view and follows each change.** On a phone the list stands on the bar, and beside a side menu it leaves the menu clear.
+- **Nothing is saved until Done.** Cancel leaves the dashboards as they were. For an admin, Done asks [whom it is for](home.md#saving), as it does after editing a dashboard.
+- **This is the only place for it.** A dashboard's heading and its place in the menu are never fields, and the page bar has no button that removes a dashboard.
+- **The phone apps have the same list.** An iPhone's own bar can be reordered, from Edit in its More page when there are more than five places, but it can't name, add or remove one. If that Edit is offered as well, it saves the same order and keeps Home first and Data and Settings last.
+
 ## The bell
 
 Notifications is a bell beside each page's buttons, in the same corner on every page and every size of screen. It opens Notifications, whose address stays `/notifications`. As the bell in the menu does today, it counts what is waiting and takes the color of the most urgent.
@@ -116,7 +134,6 @@ No address stops working.
 
 ## Open questions
 
-The proposal doesn't answer these. Whoever builds each one proposes it with pictures before writing code.
+The proposal doesn't answer this. Whoever builds it proposes it with pictures before writing code.
 
-- **Editing dashboards in the menu.** Adding, naming, ordering and removing a dashboard move to the menu while editing. A side menu has room for that. A phone's bar shows four places, the system's bar on an iPhone can't hold a field or a drag of ours, and a folded menu has little room for a name.
 - **What else the menu over an open app holds,** in the phone apps above all, where there is no new tab to open.
