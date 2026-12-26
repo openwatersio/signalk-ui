@@ -178,7 +178,7 @@ html[data-photo]
   backdrop-filter: blur(24px) saturate(1.6);
 }
 /* These open over other words: a list of choices over a sheet that is already glass, and a toast over anything. */
-html[data-photo] :is([data-slot='select-content'], [data-toast], [data-message]) {
+html[data-photo] :is([data-slot='select-content'], [data-slot='combobox-content'], [data-toast], [data-message]) {
   background: rgb(16 24 34 / 0.96);
 }
 /* The glass already sets the menu apart from the photo, and a line along its edge reads as a scratch. */
