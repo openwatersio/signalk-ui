@@ -47,11 +47,20 @@ The colors [follow the boat](docs/features/colors.md): light by day, dark at nig
 
 ### Dashboards and widgets
 
-[Home](docs/features/home.md) is a set of pages you arrange yourself, with widgets and apps side by side. Ready-made pages find the batteries, tanks and engines the boat reports and lay them out for you. The background can be plain, a photo you choose, or one that suits the weather and the time of day.
+[Home](docs/features/home.md) is a set of pages you arrange yourself, with widgets and apps side by side. Ready-made pages find the batteries, tanks and engines the boat reports and lay them out for you.
 
-<img src="docs/screenshots/home-photo.jpg" alt="Home over a photo of a catamaran under sail, with widgets for speed, wind, depth, course and a battery" width="800">
+<img src="docs/screenshots/home-photo.jpg" alt="Home over a photo of rippling blue water, with widgets for a battery, an engine, solar, tanks, speed, wind, depth and course" width="800">
 
 The widgets are the ones that come with the UI. Plugins can't add their own yet.
+
+The [background](docs/features/home.md#background) can be plain, a photo you choose, or one that suits the weather, the light and what the boat is doing.
+
+<img src="docs/screenshots/background-turquoise.jpg" alt="Home over a photo of a boat turning over turquoise water, from above" width="270">
+<img src="docs/screenshots/background-rock.jpg" alt="Home over a photo of a rocky point in deep blue water" width="270">
+<img src="docs/screenshots/background-sunset.jpg" alt="Home over a photo of a sailboat at sunset" width="270">
+<img src="docs/screenshots/background-dawn.jpg" alt="Home over a photo of pink clouds at dawn" width="270">
+<img src="docs/screenshots/background-aurora.jpg" alt="Home over a photo of the northern lights" width="270">
+<img src="docs/screenshots/background-stars.jpg" alt="Home over a photo of the Milky Way" width="270">
 
 ### Notifications
 
