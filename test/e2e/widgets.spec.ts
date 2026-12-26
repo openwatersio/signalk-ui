@@ -170,9 +170,7 @@ test('changes a widget’s settings and size', async ({ page }) => {
   await chooseValue(page, 'speed over ground', SPEED)
   // Speed over ground has no range of its own, so the place to give it one is already open.
   await expect(settings(page).getByRole('button', { name: 'Advanced' })).toHaveAttribute('aria-expanded', 'true')
-  await settings(page).getByRole('combobox', { name: 'Name', exact: true }).click()
-  await page.getByRole('option', { name: 'Custom', exact: true }).click()
-  await settings(page).getByRole('textbox', { name: 'Custom name' }).fill('Boat speed')
+  await settings(page).getByRole('combobox', { name: 'Name', exact: true }).fill('Boat speed')
   await settings(page).getByRole('textbox', { name: 'Range from' }).fill('0')
   // Typed a key at a time, and still there when the first digit already makes a range.
   await settings(page).getByRole('textbox', { name: 'Range to' }).pressSequentially('12')
@@ -183,7 +181,7 @@ test('changes a widget’s settings and size', async ({ page }) => {
   await expect(tile.locator('svg text')).toHaveText(['0', '12'])
 
   await pick(page, tile, 'Settings')
-  await expect(settings(page).getByRole('textbox', { name: 'Custom name' })).toHaveValue('Boat speed')
+  await expect(settings(page).getByRole('combobox', { name: 'Name', exact: true })).toHaveValue('Boat speed')
   await expect(settings(page).getByRole('textbox', { name: 'Range from' })).toHaveValue('0')
   await expect(settings(page).getByRole('textbox', { name: 'Range to' })).toHaveValue('12')
   // Half a range can't be saved, and so can't take away the one already there.
@@ -212,6 +210,64 @@ test('changes a widget’s settings and size', async ({ page }) => {
   await doneAndReload(page)
   await expect(tile.getByText('Boat speed')).toBeVisible()
   expect((await tile.boundingBox())!.width).toBeLessThan(large.width * 0.75)
+})
+
+test('names a widget from the list or by typing, and saves only what was chosen', async ({ page }) => {
+  await seed('user', [
+    { type: 'widget', id: 'w1', widget: 'number', paths: { value: { path: DEPTH } }, options: { label: 'Under us' } }
+  ])
+  await page.goto('./')
+  await edit(page)
+  const tile = tileOf(page, 'number')
+  const name = settings(page).getByRole('combobox', { name: 'Name', exact: true })
+  const list = page.getByRole('listbox')
+  const saveAs = async (options: object) => {
+    await settings(page).getByRole('button', { name: 'Save', exact: true }).click()
+    await doneAndReload(page)
+    const [home] = (await stored('user')).pages
+    expect(home.items[0].options ?? {}).toEqual(options)
+    await edit(page)
+    await pick(page, tile, 'Settings')
+  }
+  await pick(page, tile, 'Settings')
+  await expect(name).toHaveValue('Under us')
+
+  // The arrow keys open the list, and Escape closes that and nothing else.
+  await name.press('ArrowDown')
+  await expect(list).toBeVisible()
+  await name.press('Escape')
+  await expect(list).toHaveCount(0)
+  await expect(name).toHaveValue('Under us')
+  await name.press('ArrowDown')
+  await expect(list.getByRole('option')).toHaveText(['Automatic', 'Short', 'Full'])
+  await expect(list.getByRole('option', { selected: true })).toHaveCount(0)
+  // It opened on the first of them.
+  await name.press('ArrowDown')
+  await name.press('Enter')
+  await expect(list).toHaveCount(0)
+  await expect(settings(page)).toBeVisible()
+  await expect(name).toHaveValue('')
+  await expect(name).toHaveAttribute('placeholder', 'Short')
+  await saveAs({ name: 'short' })
+
+  await name.click()
+  await expect(list.getByRole('option', { name: 'Short' })).toHaveAttribute('aria-selected', 'true')
+  // Typing puts the list away, and the words take the place of the choice.
+  await name.pressSequentially('Keel')
+  await expect(list).toHaveCount(0)
+  await saveAs({ label: 'Keel' })
+
+  await expect(name).toHaveValue('Keel')
+  // With nothing written, it names itself again.
+  await name.fill('')
+  await expect(name).toHaveAttribute('placeholder', 'Automatic')
+  await saveAs({})
+
+  // With the list closed, Escape is the sheet's.
+  await settings(page).getByRole('button', { name: 'Advanced' }).click()
+  await name.focus()
+  await name.press('Escape')
+  await expect(settings(page)).toHaveCount(0)
 })
 
 test('moves and removes a widget with its menu', async ({ page }) => {
@@ -394,14 +450,17 @@ test.describe('a tile’s menu that is still fading out', () => {
     await tile.click()
     await page.getByRole('menuitem', { name: 'Settings' }).click()
     await settings(page).getByRole('button', { name: 'Advanced' }).click()
-    await settings(page).getByLabel('Name').click()
+    const name = settings(page).getByRole('combobox', { name: 'Name', exact: true })
+    await name.click()
     const list = page.getByRole('listbox')
-    await expect(list.locator(':focus')).toBeVisible()
+    await expect(list).toBeVisible()
+    await expect(name).toBeFocused()
     await expect(fading(page)).toHaveCount(1)
     await expect(fading(page)).toHaveCount(0)
-    await expect(list.locator(':focus')).toBeVisible()
+    await expect(list).toBeVisible()
+    await expect(name).toBeFocused()
     await page.getByRole('option', { name: 'Short' }).click()
-    await expect(settings(page).getByLabel('Name')).toContainText('Short')
+    await expect(name).toHaveAttribute('placeholder', 'Short')
     await settings(page).getByRole('button', { name: 'Cancel' }).click()
     await expect(tile).toBeFocused()
   })

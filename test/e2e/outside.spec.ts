@@ -22,33 +22,41 @@ for (const [name, press] of Object.entries(presses)) {
     // A list opened with a finger is placed another way than one opened with a mouse.
     const open = (what: Locator) => (name === 'tap' ? what.tap() : what.click())
 
-    test('a select in a sheet closes only the select', async ({ page }) => {
-      await page.goto('./')
-      await page.getByRole('button', { name: 'More' }).click()
-      await page.getByRole('menuitem', { name: 'Edit Home' }).click()
-      await page.getByRole('button', { name: 'Add', exact: true }).click()
-      const gallery = page.getByRole('dialog', { name: 'Add a widget' })
-      await gallery.getByRole('button', { name: /^Number/ }).click()
-      const sheet = page.getByRole('dialog', { name: 'Widget settings' })
-      const advanced = sheet.getByRole('button', { name: 'Advanced' })
-      await advanced.click()
-      const select = sheet.getByRole('combobox', { name: 'Name', exact: true })
-      const at = await middle(advanced)
-      // The section's own button, and Home beside the sheet.
-      for (const [x, y] of [at, [20, 600]] as const) {
-        await open(select)
-        await expect(page.getByRole('listbox')).toBeVisible()
-        await press(page, x, y)
-        await expect(page.getByRole('listbox')).toHaveCount(0)
-        await expect(sheet).toBeVisible()
-        await expect(advanced).toHaveAttribute('aria-expanded', 'true')
-      }
-      // The next one goes through.
-      await press(page, ...at)
-      await expect(advanced).toHaveAttribute('aria-expanded', 'false')
-      await press(page, 20, 600)
-      await expect(sheet).toHaveCount(0)
-    })
+    // One that can be typed in is another component, over the same sheet.
+    for (const field of ['Unit', 'Name'])
+      test(`the ${field} select in a sheet closes only the select`, async ({ page }) => {
+        await page.goto('./')
+        await page.getByRole('button', { name: 'More' }).click()
+        await page.getByRole('menuitem', { name: 'Edit Home' }).click()
+        await page.getByRole('button', { name: 'Add', exact: true }).click()
+        const gallery = page.getByRole('dialog', { name: 'Add a widget' })
+        await gallery.getByRole('button', { name: /^Number/ }).click()
+        const sheet = page.getByRole('dialog', { name: 'Widget settings' })
+        await sheet.getByRole('button', { name: /^Value/ }).click()
+        await sheet
+          .getByRole('list', { name: 'Values' })
+          .getByRole('button')
+          .filter({ hasText: 'navigation.speedOverGround' })
+          .click()
+        const advanced = sheet.getByRole('button', { name: 'Advanced' })
+        await advanced.click()
+        const select = sheet.getByRole('combobox', { name: field, exact: true })
+        const at = await middle(advanced)
+        // The section's own button, and Home beside the sheet.
+        for (const [x, y] of [at, [20, 600]] as const) {
+          await open(select)
+          await expect(page.getByRole('listbox')).toBeVisible()
+          await press(page, x, y)
+          await expect(page.getByRole('listbox')).toHaveCount(0)
+          await expect(sheet).toBeVisible()
+          await expect(advanced).toHaveAttribute('aria-expanded', 'true')
+        }
+        // The next one goes through.
+        await press(page, ...at)
+        await expect(advanced).toHaveAttribute('aria-expanded', 'false')
+        await press(page, 20, 600)
+        await expect(sheet).toHaveCount(0)
+      })
 
     test('a select on a page closes only the select', async ({ page }) => {
       await page.goto('#/settings/units')

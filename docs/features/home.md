@@ -20,6 +20,8 @@ Each kind of widget is shown with sample values, so you can see what you're addi
 
 An angle to one side of the boat, such as the wind or the rudder, points to port or starboard with a chevron in place of a minus sign. A gauge draws an angle at its real size, with a dot where it points: the wind goes all the way around, and a rudder has a short arc at the stern. The range, where zero is, and whether an angle shows port and starboard can each be changed for one widget, under Advanced in its settings.
 
+A widget shows its value's whole name where there is room, and a short one such as AWS where there isn't. Under Advanced, Name can be set to always short or always whole. To call the widget something else, type a name in the same field. Clear it to go back.
+
 <img src="../screenshots/home-widgets.png" alt="The list of widgets, with an app first, then a number, a level and a gauge drawn with sample values" width="800">
 
 The widgets are the ones that come with the UI. A plugin can't add its own yet. The [widget format](../specs/widgets.md) is the draft for that.
