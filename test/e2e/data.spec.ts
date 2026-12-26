@@ -62,7 +62,6 @@ test('Back steps up the path, however you got there', async ({ page }) => {
 })
 
 const HEADING_META = '/signalk/v1/api/vessels/self/navigation/headingTrue/meta'
-const VECAN_META = '/signalk/v1/api/vessels/self/electrical/vecan/meta'
 const DEPTH_META = '/signalk/v1/api/vessels/self/environment/depth/belowTransducer/meta'
 
 /** Leaves the heading without decimals of its own, and the depth without limits or the sound setting they leave behind. */
@@ -347,70 +346,48 @@ test('pauses the values everywhere in Data, but not what needs someone', async (
   await expect(page.getByRole('button', { name: 'Resume' })).toHaveCount(0)
 })
 
-test('every mark leads to its notification, even when nothing reports what it’s about', async ({ page }) => {
+test('the mark on a level opens its notification, even when nothing reports what it’s about', async ({ page }) => {
   const raise = (message: string) => ({ state: 'warn', method: ['visual'], message })
   const raised = {
-    'notifications.electrical.vecan': raise('No CAN traffic'),
-    'notifications.electrical.deepTest.unit.link': raise('Link lost'),
-    'notifications.bilgeTest.pump': raise('Pump stuck'),
-    'notifications.topTest': raise('Top trouble'),
-    'notifications.environment.fillTest.level.low': raise('Too low')
+    'notifications.electrical.markTest.vecan': raise('No CAN traffic'),
+    'notifications.performance.markTest': raise('Too slow')
   }
   await page.goto('#/data')
-  await report(page, { ...raised, 'environment.fillTest.level': 11, 'electrical.batteries.linkTest.voltage': 12 })
-  const link = (name: RegExp) => page.getByRole('link', { name })
-  /** Goes down the rows one at a time, each marked, to the notification's card. */
-  const follow = async (rows: RegExp[], message: string) => {
-    await page.goto('#/data')
-    for (const row of rows) {
-      await expect(link(row).getByRole('img', { name: 'Warning' })).toBeVisible()
-      await link(row).click()
-      await expect(link(row)).toHaveAttribute('aria-current', 'page')
-    }
-    await expect(page.getByRole('region', { name: 'Value', exact: true }).getByText(message)).toBeVisible()
-  }
+  await report(page, { ...raised, 'electrical.markTest.voltage': 12 })
+  const mark = page.getByRole('link', { name: 'Warning: No CAN traffic' })
+  const value = page.getByRole('region', { name: 'Value', exact: true })
   try {
-    await follow([/^Electrical/, /^Vecan/], 'No CAN traffic')
-    await follow([/^Electrical/, /^Deep test/, /^Unit/, /^Link/], 'Link lost')
-    await follow([/^Bilge test/, /^Pump/], 'Pump stuck')
-    await follow([/^Top test/], 'Top trouble')
-    // One about part of a value is on that value, which keeps its own page.
-    await follow([/^Environment/, /^Fill test/, /^Level/], 'Too low')
-    await expect(page.getByRole('region', { name: 'Value', exact: true }).getByText('Raw data')).toBeVisible()
-    // It says nothing about another vessel's.
-    await report(page, { 'environment.fillTest.level': 12 }, 'vessels.urn:mrn:imo:mmsi:230099321')
-    await page.goto('#/data/vessels/urn:mrn:imo:mmsi:230099321/environment/fillTest/level')
-    await expect(page.getByText('Raw data')).toBeVisible()
-    await expect(page.getByRole('region', { name: 'Value', exact: true }).getByText('Too low')).toHaveCount(0)
-
-    // One named in Signal K goes by that name, and is found by it.
-    await page.goto('#/data/electrical')
-    await expect(link(/^Vecan/)).toBeVisible()
-    await page.request.put(`${VECAN_META}/displayName`, { data: { value: 'Named bus' } })
-    await page.reload()
-    await page.goto('#/data?q=named bus')
-    await expect(link(/^Named bus/).getByRole('img', { name: 'Warning' })).toBeVisible()
-
-    // A search finds them, and marks nothing that leads to what it has hidden.
-    await page.goto('#/data?q=vecan')
-    await expect(link(/^Named bus/).getByRole('img', { name: 'Warning' })).toBeVisible()
-    await page.goto('#/data?q=deepTest.unit.link')
-    await expect(link(/^Deep test/).getByRole('img', { name: 'Warning' })).toBeVisible()
-    await page.goto('#/data?q=fillTest')
-    await expect(link(/^Environment/).getByRole('img', { name: 'Warning' })).toBeVisible()
-    await page.goto('#/data?q=deepTest')
-    await expect(link(/^Electrical/).getByRole('img', { name: 'Warning' })).toBeVisible()
-    await page.goto('#/data?q=batteries')
-    await expect(link(/^Electrical/)).toBeVisible()
-    await expect(link(/^Electrical/).getByRole('img')).toHaveCount(0)
+    // From the top, from further down, and from a search that doesn't find it.
+    for (const start of ['#/data', '#/data/electrical', '#/data?q=voltage']) {
+      await page.goto(start)
+      await mark.last().click()
+      await expect(page).toHaveURL(/#\/data\/electrical\/markTest\/vecan$/)
+      await expect(value.getByText('No CAN traffic')).toBeVisible()
+    }
+    // The rest of the row still opens the level.
+    await page.goto('#/data')
+    await page.getByRole('link', { name: 'Electrical', exact: true }).click()
+    await expect(page).toHaveURL(/#\/data\/electrical$/)
+    await page.goto('#/data')
+    await page.getByRole('link', { name: 'Warning: Too slow' }).click()
+    await expect(value.getByText('Too slow')).toBeVisible()
+    // Another vessel's page for the same path says nothing about your boat.
+    await report(page, { 'performance.markTest': 3 }, 'vessels.urn:mrn:imo:mmsi:230099321')
+    await page.goto('#/data/vessels/urn:mrn:imo:mmsi:230099321/performance/markTest')
+    await expect(value.getByText('Raw data')).toBeVisible()
+    await expect(value.getByText('Too slow')).toHaveCount(0)
+    // One that ends doesn't take the focus off the level.
+    await page.goto('#/data')
+    await expect(mark).toBeVisible()
+    const level = page.getByRole('link', { name: 'Electrical', exact: true })
+    await level.focus()
+    await report(page, { 'notifications.electrical.markTest.vecan': null })
+    await expect(mark).toHaveCount(0)
+    await expect(level).toBeFocused()
   } finally {
-    await page.request.delete(`${VECAN_META}/displayName`)
     await report(page, Object.fromEntries(Object.keys(raised).map((path) => [path, null])))
   }
-  // The row goes when it ends.
-  await page.goto('#/data/electrical')
-  await expect(link(/^Batteries/)).toBeVisible()
-  await expect(link(/^Vecan/)).toHaveCount(0)
+  await expect(mark).toHaveCount(0)
 })
 
 test('stays paused through a lost connection', async ({ page }) => {
