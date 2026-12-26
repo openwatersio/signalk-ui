@@ -79,7 +79,7 @@ The grid is built from a list of dashboards, each a list of items. An item is an
 
 ### Editing
 
-Holding an app picks it up and starts editing in the same press, so it can be dragged straight to its new place. "Edit" in the dashboard's menu starts editing too. The apps wiggle, unless the device asks for less motion, and the page bar shows only Add, a button that removes the dashboard when there is more than one, and Done, and Cancel once something has changed. While editing, an app follows a finger as soon as it moves, and it all scrolls from the space around the apps or when an app is dragged to the edge. A button on the corner of each icon removes it. Everything a drag does can also be done without one (move earlier, move later, remove), because drags fail on a wet screen.
+Holding an app picks it up and starts editing in the same press, so it can be dragged straight to its new place. "Edit" in the dashboard's menu starts editing too. The apps wiggle, unless the device asks for less motion, and the page bar shows only Add and Done, and Cancel once something has changed. While editing, an app follows a finger as soon as it moves, and it all scrolls from the space around the apps or when an app is dragged to the edge. A button on the corner of each icon removes it. Everything a drag does can also be done without one (move earlier, move later, remove), because drags fail on a wet screen.
 
 Nothing is saved until Done, and Cancel leaves Home as it was. Leaving the page with changes asks first. Editing waits until the saved layout has loaded. For an admin, Done asks whether to save for them or for everyone.
 
@@ -182,7 +182,7 @@ Underway, on a tablet
 +---------------------------------+---------------+
 ```
 
-Having several, and adding, naming and ordering them, are built inside Home, and move to the main menu. Items on a dashboard are in one list, packed together from the top. Any app can be shown in place on any dashboard, one to a dashboard. It leads the dashboard whatever else is there, with everything else beside it, under it or in the panel, as in [On other screens](#on-other-screens), and it can't be moved or resized. The button that opens the app full screen is in the page bar, because on a phone Freeboard-SK's own buttons, man overboard among them, reach the corners of the frame. The rest of this section is not built.
+Having several, and adding, naming and ordering them, are built inside Home. They become places in the main menu, arranged in [one list](navigation.md#editing-the-dashboards). Items on a dashboard are in one list, packed together from the top. Any app can be shown in place on any dashboard, one to a dashboard. It leads the dashboard whatever else is there, with everything else beside it, under it or in the panel, as in [On other screens](#on-other-screens), and it can't be moved or resized. The button that opens the app full screen is in the page bar, because on a phone Freeboard-SK's own buttons, man overboard among them, reach the corners of the frame. The rest of this section is not built.
 
 ### The grid
 
@@ -266,7 +266,7 @@ The first is what everyone gets, and the second is there when it isn't enough.
 ### Moving between dashboards
 
 - **Each dashboard is a place in the [main menu](navigation.md),** first in the list, with its own icon and name. That is its one way in on every screen: there are no tabs, dots or swiping between them.
-- **The first is called Home** and headed by [the boat's name](#the-header). It has a house for its icon until it is given another.
+- **The first is called Home** and headed by [the boat's name](#the-header). It has a house for its icon.
 - **Every other dashboard is headed by its own name.**
 - **On the web, Back returns to the page before,** as it does from any place in the menu. [The menu's spec](navigation.md#what-is-in-it) has the phones.
 - **The address holds the dashboard,** as `?page=` and the dashboard's id, so it can be bookmarked or set as what a helm display opens on. Home has no id in its address. An address for one that is gone shows Home.
@@ -277,15 +277,15 @@ What is built differs: the dashboards are tabs in the bar at the top of Home, or
 
 ### Arranging dashboards
 
-- **Adding, naming, ordering and removing a dashboard are in the main menu while editing.** How each works in a menu with little room, such as a phone's, is an [open question](navigation.md#open-questions).
-- **A new dashboard** goes after the last and is shown at once.
-- **Removing a dashboard** that has things added to it asks first, and one that doesn't goes at once. The last dashboard can't be removed.
+- **Adding, naming, ordering and removing a dashboard are in one list,** which ["Edit dashboards"](navigation.md#editing-the-dashboards) in the "…" menu opens.
+- **A new dashboard** goes after the last, and is shown once the list is done.
+- **Removing a dashboard** that has things added to it asks first, and one that doesn't goes at once. Home can't be removed.
 - **An app or widget is carried to another dashboard** from its menu while editing: "Move to" and the dashboard's name. It goes at the end of that dashboard. The menu still leads to the other dashboards while editing.
 - **An app added from the launcher** goes on the dashboard that is showing. An app's icon can be on each dashboard once, and its [frame](#app-frames) on several.
 - **Dashboards are saved with the layout,** in the same places and for the same people as in [Saving](#saving). An admin's "Save for everyone" gives the whole boat the same dashboards to start from.
 - **Dragging to the next dashboard,** by taking an app or widget to the edge of the screen, is not built.
 
-What is built differs in where the first of these happens. A plus after the tabs or beside the dots adds a dashboard. A tab is dragged, or arrows at the ends of the row are touched, to move one. The name and icon are changed on the dashboard's tab, or in its heading where the dashboards are dots. A button in the bar removes it.
+What is built differs, and goes once the list is there. A plus after the tabs or beside the dots adds a dashboard. A tab is dragged, or arrows at the ends of the row are touched, to move one. The name and icon are changed on the dashboard's tab, or in its heading where the dashboards are dots. A button in the bar removes it. All of these work on Home too, which the list leaves in its place.
 
 ### What is saved
 
