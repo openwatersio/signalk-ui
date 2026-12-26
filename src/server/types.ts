@@ -9,6 +9,8 @@ export interface LoginStatus {
   username?: string
   userLevel?: 'readonly' | 'readwrite' | 'admin' | string
   noUsers?: boolean
+  /** Whether someone without an account can ask an admin for one. */
+  allowNewUserRegistration?: boolean
   oidcEnabled?: boolean
   oidcLoginUrl?: string
   oidcProviderName?: string
