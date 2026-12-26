@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { queries } from '@/server/queries'
 import { usePlugins } from './usePlugins'
+import { historyOf } from './history'
 import { compareVersions } from './versions'
 
 /** The first Signal K that says which plugins keep history, test versions of it included. */
@@ -16,19 +17,8 @@ export function useCanChooseHistory() {
 export function useHistoryProviders() {
   const { data } = useQuery(queries.history)
   const { installed, isPending, error } = usePlugins()
-  const named = (id: string) => {
-    const plugin = installed.find((e) => e.installed?.plugin?.id === id)
-    // Without the list of what is installed, a warning about one that is beats silence about it.
-    return { id, name: plugin?.name ?? id, isInstalled: !!plugin || isPending || !!error }
-  }
-  const isMissing = !!data?.configuredId && !data.configuredAvailable
   return {
-    /** False until the server has said. */
-    isKnown: !!data,
-    providers: (data?.ids ?? []).map(named),
-    /** The one answering now. */
-    inUse: data?.defaultId ? named(data.defaultId) : undefined,
-    /** The one chosen, when it isn't running. It may not be installed any more. */
-    missing: isMissing ? named(data.configuredId!) : undefined
+    /** False until the server has said. */ isKnown: !!data,
+    ...historyOf(data, installed, !isPending && !error)
   }
 }

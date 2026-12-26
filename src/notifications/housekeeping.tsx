@@ -2,15 +2,14 @@ import type { ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, CircleArrowUp, History, Puzzle, X, type LucideIcon } from 'lucide-react'
 import { useFailingPlugins } from '@/plugins/FailingPlugins'
-import { SERVER_PACKAGE, type Plugin, type Problem } from '@/plugins/model'
-import { addressOf, listNames } from '@/plugins/PluginList'
+import type { Plugin } from '@/plugins/model'
 import { usePlugins } from '@/plugins/usePlugins'
 import { useCanChooseHistory, useHistoryProviders } from '@/plugins/useHistoryProviders'
 import { useUpdates } from '@/plugins/useUpdates'
 import { Row } from '@/components/Card'
 import { Button } from '@/components/ui/button'
 import { queries } from '@/server/queries'
-import { VERSION_ADDRESS } from '@/settings/pages'
+import { UPDATES, failureNotice, historyNotice, serverUpdateNotice, updatesNotice, type Kind } from './notices'
 
 /** What a toast says about one thing, and where touching it leads. */
 export interface Announcement {
@@ -31,8 +30,6 @@ export interface Announcement {
   isNewsAgain?: boolean
 }
 
-type Kind = 'installs' | 'failing' | 'updates' | 'history'
-
 interface Housekeeping {
   id: string
   kind: Kind
@@ -41,19 +38,8 @@ interface Housekeeping {
   announcements: Announcement[]
 }
 
-const UPDATES = '/plugins/updates'
-const pageOf = (e: Plugin) => (e.id === SERVER_PACKAGE ? VERSION_ADDRESS : addressOf(e))
 /** Updates lists what is installed, with how far its update got. */
 const isInUpdates = ({ installed, change }: Plugin) => !!installed && change?.kind === 'update'
-
-function wordsFor({ id, name, change, installed }: Plugin, problem: Problem) {
-  if (id === SERVER_PACKAGE) return { title: 'Couldn’t update Signal K', line: 'The server log says why' }
-  if (problem === 'change') return { title: `Couldn’t ${change!.kind} ${name}`, line: 'Its page says what went wrong' }
-  if (problem === 'cantRun') return { title: `${name} can’t run`, line: 'WebAssembly is disabled' }
-  const status = installed?.status
-  // Between two tries it says something else.
-  return { title: `${name} has a problem`, line: status?.type === 'error' ? status.message : status?.lastError }
-}
 
 /**
  * What an admin has to deal with in Signal K itself, each leading to the page where it is dealt with. Add new kinds
@@ -66,13 +52,11 @@ export function useHousekeeping(): Housekeeping[] {
   const items: Housekeeping[] = []
   for (const failure of failing.plugins ?? []) {
     const { plugin, problem, isOld } = failure
-    const key = `${problem} ${plugin.id}`
-    const { title, line } = wordsFor(plugin, problem)
-    const to = pageOf(plugin)
+    const { id, kind, title, line, to } = failureNotice(plugin, problem)
     const alsoOn = problem === 'change' && isInUpdates(plugin) ? [UPDATES] : []
     items.push({
-      id: key,
-      kind: problem === 'change' ? 'installs' : 'failing',
+      id,
+      kind,
       content: (
         <Row
           to={to}
@@ -95,24 +79,26 @@ export function useHousekeeping(): Housekeeping[] {
           }
         />
       ),
-      announcements: [{ key, icon: Puzzle, title, line, to, alsoOn, isQuiet: isOld, isNewsAgain: true }]
+      announcements: [{ key: id, icon: Puzzle, title, line, to, alsoOn, isQuiet: isOld, isNewsAgain: true }]
     })
   }
   const serverUpdate = useQuery(queries.store).data?.serverUpdate
   if (serverUpdate) {
-    const said = { title: 'Signal K has an update', line: `Version ${serverUpdate}`, to: VERSION_ADDRESS }
+    const { id, kind, ...said } = serverUpdateNotice(serverUpdate)
     items.push({
-      id: 'server',
-      kind: 'updates',
+      id,
+      kind,
       content: <Row {...said} />,
       announcements: [{ key: `server ${serverUpdate}`, icon: CircleArrowUp, ...said }]
     })
   }
-  if (available.length)
+  const updates = updatesNotice(available)
+  if (updates) {
+    const { id, kind, ...said } = updates
     items.push({
-      id: 'updates',
-      kind: 'updates',
-      content: <UpdatesAvailable plugins={available} />,
+      id,
+      kind,
+      content: <Row {...said} />,
       announcements: available.map((e) => ({
         key: `update ${e.id} ${e.installed!.update}`,
         icon: CircleArrowUp,
@@ -121,19 +107,11 @@ export function useHousekeeping(): Housekeeping[] {
         to: UPDATES
       }))
     })
-  // One that was uninstalled isn't coming back, so there is nothing to wait for.
-  if (history.missing?.isInstalled) {
-    const said = {
-      title: `${history.missing.name} isn’t keeping history`,
-      line: history.inUse ? `${history.inUse.name} is answering for now` : 'Nothing else can answer',
-      to: '/settings/history'
-    }
-    items.push({
-      id: 'history',
-      kind: 'history',
-      content: <Row {...said} />,
-      announcements: [{ key: 'history', icon: History, ...said }]
-    })
+  }
+  const lost = historyNotice(history)
+  if (lost) {
+    const { id, kind, ...said } = lost
+    items.push({ id, kind, content: <Row {...said} />, announcements: [{ key: id, icon: History, ...said }] })
   }
   return items
 }
@@ -197,15 +175,4 @@ export function useAnnouncements(): Record<Kind, Announcement[] | undefined> {
     updates: of('updates'),
     history: of('history')
   }
-}
-
-function UpdatesAvailable({ plugins }: { plugins: Plugin[] }) {
-  const count = plugins.length
-  return (
-    <Row
-      to="/plugins/updates"
-      title={count === 1 ? '1 plugin has an update' : `${count} plugins have updates`}
-      line={listNames(plugins)}
-    />
-  )
 }
