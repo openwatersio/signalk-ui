@@ -111,7 +111,7 @@ fun AppPage(session: Session, onBack: () -> Unit, find: (HomeState) -> BoatApp?)
         val origin = url
         when {
             app == null && !home.isLoading && home.error == null ->
-                Message("This app isn’t here", "It may have been turned off or uninstalled.", Modifier.padding(inside))
+                Message("This app isn’t here", "It may have been disabled or uninstalled.", Modifier.padding(inside))
             app == null || origin == null -> Loading(Modifier.padding(inside))
             else -> {
                 var stops by remember { mutableIntStateOf(0) }

@@ -62,7 +62,7 @@ function Details({ plugin: e }: { plugin: Plugin }) {
       {e.change && <ChangeNotice plugin={e} change={e.change} />}
       {e.installed?.cantRun && (
         <Notice>
-          This plugin can’t run, because WebAssembly is turned off on this server.{' '}
+          This plugin can’t run, because WebAssembly is disabled on this server.{' '}
           <Link className="font-medium text-primary" to="/settings/features?setting=plugins_wasm">
             Open Server features
           </Link>
@@ -273,7 +273,7 @@ function Overview({ plugin: e }: { plugin: Plugin }) {
       {plugin && <Row title="Log" to={addressOf(e, 'log')} />}
       <Row
         title="About"
-        line={blockedUpdate && 'Updates are turned off on this server'}
+        line={blockedUpdate && 'Updates are disabled on this server'}
         to={addressOf(e, 'about')}
         end={version}
       />
@@ -287,7 +287,16 @@ function Enabled({ plugin }: { plugin: NonNullable<NonNullable<Plugin['installed
     <Row
       title="Enabled"
       htmlFor="enabled"
-      end={<Switch id="enabled" checked={isOn} disabled={isPending} onCheckedChange={set} />}
+      end={
+        <Switch
+          id="enabled"
+          // A plugin's own settings can have an "Enabled" too.
+          aria-label={`${plugin.name} enabled`}
+          checked={isOn}
+          disabled={isPending}
+          onCheckedChange={set}
+        />
+      }
     />
   )
 }

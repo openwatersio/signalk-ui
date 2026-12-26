@@ -157,7 +157,7 @@ function Editor({ item, limit, units, onClose }: LimitEditorProps & { units: Ret
                 sharesLevel && `For every ${LEVEL_NAMES[zone.level].toLowerCase()} limit on this value.`,
                 zone.level === 'emergency' &&
                   !methods.sound &&
-                  'An emergency sounds in this app even with this turned off.'
+                  'An emergency sounds in this app even with this disabled.'
               ]
                 .filter(Boolean)
                 .join(' ') || undefined

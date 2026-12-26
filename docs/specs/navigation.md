@@ -15,7 +15,11 @@ Drawings of every part, on each kind of screen, are in the [navigation proposal]
 
 A line parts the pages from the rest where there is room for one. In a menu down the side of the web, Settings is at the foot.
 
-A page has one way in on every screen, which is its place in the menu. Home has no tabs, dots or swiping of its own.
+A page has one way in on every screen, which is its place in the menu. Home has no tabs, dots or swiping of its own. On the web, Back returns to the page before, as it does from any place in the menu. The phone apps follow each system: on [Android](../design/android.md#moving-around) Back leads to Home, and an iPhone has no Back between tabs.
+
+Home is headed by the boat's name, and every other page by its own.
+
+A side menu or a rail with more places than the screen has height for scrolls.
 
 ## On each screen
 
@@ -38,13 +42,13 @@ A phone's bar has room for five. With five places or fewer, all of them show. Wi
 | **Three** | Home, Sailing, Electrical, Data, More | Plugins, Settings |
 | **Seven** | Home, Sailing, Electrical, Tanks, More | Engines, Anchor, Passage, then Data, Plugins, Settings |
 
-From four pages up, Data is in More. In the phone apps, three pages, Data and Settings fill the bar without More.
+From four pages up, Data is in More. The pages a [preset](home.md#presets) makes can fill the bar on a phone nobody has set up, and Data is in More there too. In the phone apps, three pages, Data and Settings fill the bar without More.
 
 On the web, More opens a menu above the bar. On an iPhone it is the system's own page. On Android it is a sheet, which is ours to build.
 
 ### Folding the side menu
 
-On the web, a button at the head of the side menu folds it to icons with small names, the form it has on an upright tablet and beside an open app. The screen remembers whether it is folded. That belongs to the screen and not to the person, so it is kept on the device.
+On the web, a button at the head of the side menu folds it to icons with small names, the form it has beside an open app. An upright tablet always has that form. The screen remembers one choice, whatever page is open, and opening an app doesn't change it. That belongs to the screen and not to the person, so it is kept on the device.
 
 ## The bell
 
@@ -73,7 +77,7 @@ Settings is in the menu for everyone. Its first row is the boat, and the rest be
 
 | Row | Leads to | Where |
 | --- | --- | --- |
-| **The boat's name,** with who is signed in under it | [The boat's page](#the-boats-page) | Everywhere |
+| **The boat's name,** with who is signed in under it, "Not signed in", or "Security is disabled, so nobody signs in" | [The boat's page](#the-boats-page) | Everywhere |
 | **Boats** | The list of boats, to switch, add and remove | The phone apps. Home keeps its own way to switch |
 | **Preferences** | Colors, units, sound and the Home background | The web |
 | **Appearance** and **Alerts,** under "This iPhone" or "This phone" | Each its own page | The phone apps |
@@ -88,9 +92,10 @@ On an iPad or an Android tablet the heading names that device in the same way.
 It is titled with the boat's name, and holds:
 
 1. **Who is signed in,** with Sign out. Someone who isn't signed in has Sign in there on the web. In the phone apps they have Request access and Sign in with a password, or See the request while one is waiting.
-2. **The boat's settings,** for admins, in the groups [Settings](../features/settings.md) has today. Restart Signal K is with them, under Server.
+2. **Units,** in the phone apps, since the boat keeps the choice.
+3. **The boat's settings,** for admins, in the groups [Settings](../features/settings.md) has today. Restart Signal K is with them, under Server.
 
-Someone who isn't an admin sees the same Settings, and a boat's page with only the first of these.
+Someone who isn't an admin sees the same Settings, and a boat's page without the boat's settings.
 
 ### Searching
 
@@ -111,15 +116,7 @@ No address stops working.
 
 ## Open questions
 
-A builder needs an answer to each of these. The proposal doesn't have one.
+The proposal doesn't answer these. Whoever builds each one proposes it with pictures before writing code.
 
 - **Editing pages in the menu.** Adding, naming, ordering and removing a page move to the menu while editing. A side menu has room for that. A phone's bar shows four places, the system's bar on an iPhone can't hold a field or a drag of ours, and a folded menu has little room for a name.
-- **Going back between pages.** Turning a page of Home today leaves nothing for Back to return to. Places in a menu usually do.
-- **Pages that are there from the start.** The [presets](home.md#presets) give a new Home up to five pages, which would put Data in More on a phone nobody has set up.
-- **How a page is headed.** The first is headed by the boat's name. Whether the others are headed by their own name on every screen, or only on a phone as today, isn't settled.
-- **What Settings says for someone who isn't signed in,** and on a boat with security off, in the line under the boat's name.
-- **Units in the phone apps.** Today both have a row for it in Account, beside the boat's. Where it goes in Settings isn't settled: on the first page, or on the boat's page, since the boat keeps the choice.
 - **What else the menu over an open app holds,** in the phone apps above all, where there is no new tab to open.
-- **Plugins for someone who isn't an admin.** It is left out of their menu today, and the proposal says that every place always shows.
-- **What the fold button changes.** Whether an upright tablet can open its menu, and whether opening it beside an app is remembered apart from the rest.
-- **More places than a side menu or a rail can show** on a short screen.

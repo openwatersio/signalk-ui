@@ -16,7 +16,7 @@ test('knows that Signal K restarted with live data off', async ({ page }) => {
   await page.goto('#/settings/features')
   await live.click()
   await save(page)
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Turn off' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Disable' }).click()
   try {
     await expect(restartBar(page)).toContainText('Server features')
     await restart(page)

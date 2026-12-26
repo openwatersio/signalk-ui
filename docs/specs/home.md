@@ -266,11 +266,13 @@ The first is what everyone gets, and the second is there when it isn't enough.
 
 - **Each page is a place in the [main menu](navigation.md),** first in the list, with the page's own icon and name. That is its one way in on every screen: Home has no tabs, dots or swiping of its own.
 - **The first page is called Home** and headed by [the boat's name](#the-header). It has a house for its icon until it is given another.
+- **Every other page is headed by its own name.**
+- **On the web, Back returns to the page before,** as it does from any place in the menu. [The menu's spec](navigation.md#what-is-in-it) has the phones.
 - **The address holds the page,** as `?page=` and the page's id, so a page can be bookmarked or set as what a helm display opens on. The first page has no id in its address. An address for a page that is gone shows the first.
 - **An app frame keeps every touch that starts on it,** so dragging a chart pans the chart. Another page is reached by its name in the menu.
 - **The background photo stays put** behind every page.
 
-What is built differs: the pages are tabs in the bar at the top of Home, or dots at the bottom where there isn't room, and a swipe, a sideways scroll or an arrow key turns to the next. All of that goes once the pages are in the menu. A page's address is built, and turning a page replaces it, so Back leaves Home in one step. Whether that stays is an [open question](navigation.md#open-questions).
+What is built differs: the pages are tabs in the bar at the top of Home, or dots at the bottom where there isn't room, and a swipe, a sideways scroll or an arrow key turns to the next. All of that goes once the pages are in the menu. A page's address is built, but turning a page replaces it, so Back leaves Home in one step.
 
 ### Arranging pages
 

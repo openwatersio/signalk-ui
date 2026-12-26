@@ -57,7 +57,7 @@ export function About({ plugin: e }: { plugin: Plugin }) {
             )}
             <Fact label="Version">{e.installed?.version ?? e.version}</Fact>
             {e.installed?.blockedUpdate && (
-              <Fact label="Newest version">{e.installed.blockedUpdate}, but updates are turned off on this server</Fact>
+              <Fact label="Newest version">{e.installed.blockedUpdate}, but updates are disabled on this server</Fact>
             )}
             {e.kind && <Fact label="Type">{KINDS[e.kind] + (e.isWasm ? ', built as WebAssembly' : '')}</Fact>}
             {e.categories.length > 0 && <Fact label="Categories">{e.categories.join(', ')}</Fact>}

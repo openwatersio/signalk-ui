@@ -34,7 +34,7 @@ Stages 2 and 3 are outlines. What testers say about each stage shapes the next.
 | Area | Built | Still to do |
 | --- | --- | --- |
 | **Plugins** | The installed list, each plugin's page with its settings, status, log and about, enabling and disabling, the catalog by category, install, update, uninstall, choosing a version, the install log, what a plugin needs, its release notes, the registry's checks and the author's test results, full-screen screenshots, and plugins' own settings screens in a frame | Plugins' settings screens that need React 16 link to the stock UI, and apps made to live inside it need to open without the rest of it around them |
-| **Settings** | Boat, GPS antennas, users, devices, security on and off and the first admin, requests for an account, connections with their health and the devices behind them, those found on the network, access to another Signal K server, naming those devices, source priority, data timeouts, network settings, server features, server update, logs with debug switches, data logs, the history provider, backups and restore | The less common options of a connection, an order of sources for one value, removing a source that is gone, one page with the server's updates, clients and uptime beside each connection and plugin, NMEA 2000 instances and conflicts, Bluetooth, single sign-on settings, developer tools, and a list of every alert under Settings > Data |
+| **Settings** | Boat, GPS antennas, users, devices, enabling and disabling security and the first admin, requests for an account, connections with their health and the devices behind them, those found on the network, access to another Signal K server, naming those devices, source priority, data timeouts, network settings, server features, server update, logs with debug switches, data logs, the history provider, backups and restore | The less common options of a connection, an order of sources for one value, removing a source that is gone, one page with the server's updates, clients and uptime beside each connection and plugin, NMEA 2000 instances and conflicts, Bluetooth, single sign-on settings, developer tools, and a list of every alert under Settings > Data |
 | **Data** | Browsing by path in columns, search and a source filter that narrow the tree, live values in the preferred units, sources for each value, timed-out values, a value's settings (names, units, gauge range, updates, timeout), alarm limits with how each one alerts, each person's choice of units with a default for the boat, and presets that admins change, import, export and delete under Settings, the data of other vessels and everything else on AIS, and pausing the values | Custom units, seeing one path across every vessel |
 | **Notifications** | Notifications in the main menu for everyone, with what the boat's data raises, most urgent first, and answers shared by every device: silence and acknowledge. Admins also get plugin updates, a Signal K update, access requests to approve or deny, a failing plugin, and a history plugin that isn't running. Values with a notification are marked in Data, and a toast says what has just arrived. Alarms sound, and build while nobody answers | Taking over the screen when nobody answers, and telling admins about setup that is waiting, such as an antenna without a position, sources nobody has put in order, or NMEA 2000 instance conflicts. See [what is built](features/notifications.md) and [the design](specs/notifications.md) |
 | **Home** | The installed apps and widgets for the boat's data, which people can arrange on several pages, and a launcher that finds any of them. Widgets for one value are a number, a level and a gauge, and those for a device are a battery, a tank, an engine, a solar charger, a charger and an alternator. Ready-made pages for Electrical, Tanks, Engines and Sailing fill themselves from what the boat reports. A background, plain or a photo | Pages arranged freely on a grid, apps shown beside widgets, pages that come pre-installed, a layout for each screen, switches and graphs, a wind instrument, and widgets made by people and plugins |
@@ -51,7 +51,7 @@ The stock UI's other Data pages land elsewhere: NMEA Discovery and the BLE Manag
 
 ### The main menu, in order
 
-The design is in [navigation.md](specs/navigation.md), and its [open questions](specs/navigation.md#open-questions) need answers before the step they are about. The web comes first, then both phone apps.
+The design is in [navigation.md](specs/navigation.md), and each of its [open questions](specs/navigation.md#open-questions) is settled with pictures before the step it is about is built. The web comes first, then both phone apps.
 
 | Step | Delivers | Waits for |
 | --- | --- | --- |
@@ -70,7 +70,7 @@ The [parity table](research/01-admin-ui.md#parity), row by row, with every "must
 | Feature | Level | State |
 | --- | --- | --- |
 | Sign in, sign out, anonymous read-only | must | Done, with requests for an account from the sign-in page |
-| Enable security, create first admin | must | Done, with turning it off, and back on with the same users and devices |
+| Enable security, create first admin | must | Done, with disabling it, and enabling it again with the same users and devices |
 | Users, devices, access requests | must | Done. Access requests are answered in Notifications |
 | Connections: list, add, edit, disable, delete | must | Done for every kind the stock UI adds. What Signal K finds on the network is offered when adding one, and a connection to another Signal K server can ask it for access. Still to do: options such as checksums and filters. Saved options that aren't shown are kept |
 | Connection health and errors | must | Done, in the connection list. One page with the whole server, its connections and its plugins is still to do |
@@ -123,7 +123,7 @@ Finding, installing, setting up and enabling a plugin happens in one place, and 
 | **Long settings** | One plugin has 241 fields. Errors have to show next to the field, and Save has to be easy to find |
 | **Settings screens made by the plugin** | 44 packages have one, including App Dock, which comes with the server. Some only work with React 16, and those link to the stock UI |
 | **Restarts** | The server only loads new plugins when it starts. The restart has to be clear, shared between several installs, and bring you back to where you were |
-| **Servers that can't restart themselves** | The server refuses when security is off, and some setups have nothing to start it again |
+| **Servers that can't restart themselves** | The server refuses when security is disabled, and some setups have nothing to start it again |
 | **A big catalog** | About 760 packages. 319 have no display name, and only 96 have download numbers, so popularity can't drive the order |
 | **No internet** | What's installed, and its settings, still work |
 

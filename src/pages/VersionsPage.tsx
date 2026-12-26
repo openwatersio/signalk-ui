@@ -24,7 +24,7 @@ export function VersionsPage() {
         // The catalog says whether the server holds this one back, and what else it needs.
         <Loading />
       ) : plugin?.installed?.blockedUpdate ? (
-        <Message title="Updates are turned off">This server keeps {plugin.name} at the version it has.</Message>
+        <Message title="Updates are disabled">This server keeps {plugin.name} at the version it has.</Message>
       ) : plugin ? (
         <Versions plugin={plugin} />
       ) : (
