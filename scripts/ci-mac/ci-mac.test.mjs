@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -356,7 +356,7 @@ cat "$n"`
     expect(find([['refused']], { ANSWER: '1' })).not.toContain('label=')
   }, 20_000)
 
-  it('goes to GitHub when no Mac answers, one goes quiet, or it takes too long', () => {
+  it('gives no label when no Mac answers, one goes quiet, or it takes too long', () => {
     expect(find([['ci-mac-5-1-upload 8', 'ci-mac-51-1 7']], { ANSWER: '1' })).not.toContain('label=')
     expect(find([line(1)], { SILENCE: '1' })).not.toContain('label=')
     const endless = Array.from({ length: 200 }, (_, id) => line(id))
@@ -438,4 +438,45 @@ it('agrees with the workflows on names', () => {
       labelFor(push, work)
     )
   }
+})
+
+describe('a run whose tests lost our Mac', () => {
+  const workflow = readFileSync('.github/workflows/native.yml', 'utf8')
+  const jobs = workflow.split(/^ {2}(?=[\w-]+:$)/m)
+  const [, , untested, verdict] = jobs
+    .find((job) => job.startsWith('native:'))
+    .split(/^ {6}- /m)
+    .slice(1)
+    .map((step) => step.split(/^ {8}run: \|\n/m)[1]?.replace(/^ {10}/gm, ''))
+  const run = (script, env) => {
+    const { status, stdout } = spawnSync('bash', ['-eo', 'pipefail', '-c', script], {
+      encoding: 'utf8',
+      env: { PATH: process.env.PATH, GITHUB_STEP_SUMMARY: '/dev/null', RETRY: 'run it again', ...env }
+    })
+    return { passes: status === 0, says: stdout.match(/^::error .*$/gm) ?? [] }
+  }
+
+  it('says why', () => {
+    const why = (env) => run(untested, env).says[0]
+    expect(why({ LABEL: 'a', TRIED: 'true', TRIED_AGAIN: 'true' })).toMatch(/twice.*memory.*run it again/)
+    expect(why({ LABEL: 'a', TRIED: 'true', TRIED_AGAIN: 'false' })).toContain('did not take them again')
+    expect(why({ LABEL: 'a', TRIED: 'false', TRIED_AGAIN: 'false' })).toContain('Only some of the jobs')
+    expect(why({ LABEL: '', TRIED: 'false', TRIED_AGAIN: 'false' })).toContain('None of our Macs')
+  })
+
+  it('fails unless the app passed, and names the merges once', () => {
+    const wanted = { PINS: 'success', CORE: 'success', ANDROID: 'skipped', WANTED: 'true', COVERS: '- a', NAMES: 'a' }
+    const merges = [expect.stringContaining('did not pass')]
+    expect(run(verdict, { ...wanted, IOS: 'success' })).toEqual({ passes: true, says: [] })
+    expect(run(verdict, { ...wanted, PASSED: 'a run' })).toEqual({ passes: true, says: [] })
+    expect(run(verdict, { ...wanted, IOS: 'failure' })).toEqual({ passes: false, says: merges })
+    expect(run(verdict, wanted)).toEqual({ passes: false, says: merges })
+    expect(run(verdict, { ...wanted, SAID_WHY: 'true' })).toEqual({ passes: false, says: [] })
+  })
+
+  it('leaves GitHub’s Macs only what ours may not take', () => {
+    const job = jobs.find((each) => each.startsWith('ios-app:'))
+    expect(job).toContain('runner: xcode-27')
+    expect(job).toContain("needs.find-mac.result == 'skipped'")
+  })
 })
