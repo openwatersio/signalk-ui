@@ -68,6 +68,12 @@ public struct Home: Sendable, Equatable {
         }
 
         public var size: CellSize { if case .widget(let widget) = self { widget.size } else { .small } }
+
+        /// Two widgets that say the same, whatever their size.
+        fileprivate func isSame(as other: Item) -> Bool {
+            guard case .widget(let one) = self, case .widget(let two) = other else { return false }
+            return one.kind == two.kind && ["paths", "root", "options"].allSatisfy { one.fields[$0] == two.fields[$0] }
+        }
     }
 
     /// Every app the server has, by name, whether or not Home shows it.
@@ -84,12 +90,18 @@ public struct Home: Sendable, Equatable {
     public init(installed: [WebApp], own: JSON?, boat: JSON?) {
         self.installed = installed
         let byID = Dictionary(installed.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        arranged = (Self.saved(own) ?? Self.saved(boat))?.compactMap { kind, id, item in
+        var shown: Set<String> = []
+        arranged = (Self.saved(own) ?? Self.saved(boat))?.compactMap { kind, id, item -> Item? in
             switch kind {
             case "app": byID[id].map(Item.app)
+            // The web can show an app in place on a page. Here that is its icon.
+            case "frame": item["app"]?.string.flatMap { byID[$0] }.map(Item.app)
             case "widget": .widget(Widget(id: id, item))
             default: nil
             }
+        }.filter { shown.insert($0.id).inserted }.reduce(into: []) { list, item in
+            // Pages on the web can show the same thing twice. In one list it is there once.
+            if !list.contains(where: { $0.isSame(as: item) }) { list.append(item) }
         }
     }
 
@@ -103,11 +115,16 @@ public struct Home: Sendable, Equatable {
 
     /// Everything on it, in order. One that nobody has arranged starts with a few of the numbers the boat reports.
     public func items(_ data: BoatData?) -> [Item] {
-        arranged ?? Self.starters(Set(data?.items.keys.map(\.self) ?? [])).map { .widget(Widget(number: $0)) } + installed.map(Item.app)
+        guard let arranged else {
+            let reported = data?.items ?? [:]
+            let live = reported.filter { $0.value.value != .null }
+            return Self.starters(Set(reported.keys), live: Set(live.keys)).map { .widget(Widget(number: $0)) } + installed.map(Item.app)
+        }
+        return arranged
     }
 
-    /// What most boats report and most people look for first. Each line is one number, from the first of its paths the boat
-    /// reports.
+    /// What most boats report and most people look for first. Each line is one number, from the first of its paths with a
+    /// value, or else the first the boat reports.
     private static let starters = [
         ["navigation.speedOverGround", "navigation.speedThroughWater"],
         ["navigation.courseOverGroundTrue", "navigation.headingTrue", "navigation.headingMagnetic"],
@@ -115,7 +132,9 @@ public struct Home: Sendable, Equatable {
         ["environment.depth.belowTransducer", "environment.depth.belowKeel", "environment.depth.belowSurface"]
     ]
 
-    static func starters(_ reported: Set<String>) -> [String] { starters.compactMap { $0.first(where: reported.contains) } }
+    static func starters(_ reported: Set<String>, live: Set<String> = []) -> [String] {
+        starters.compactMap { $0.first(where: live.contains) ?? $0.first(where: reported.contains) }
+    }
 
     /// What someone saved, from every page. Anything can be in the server's storage, so what has the wrong shape is passed
     /// over, and an ID that is there twice counts once.

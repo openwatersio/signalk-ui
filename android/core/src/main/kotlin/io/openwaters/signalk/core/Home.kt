@@ -2,6 +2,7 @@ package io.openwaters.signalk.core
 
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import java.text.Normalizer
 
@@ -86,8 +87,12 @@ class Home private constructor(
     val readsData get() = arranged == null || arranged.any { it is Item.Tile }
 
     /** Everything on it, in order. One that nobody has arranged starts with a few of the numbers the boat reports. */
-    fun items(data: BoatData?): List<Item> =
-        arranged ?: (starters(data?.items?.keys.orEmpty()).map { Item.Tile(Widget.number(it)) } + installed.map { Item.App(it) })
+    fun items(data: BoatData?): List<Item> {
+        if (arranged != null) return arranged
+        val reported = data?.items.orEmpty()
+        val live = reported.filterValues { it.value != JsonNull }
+        return starters(reported.keys, live.keys).map { Item.Tile(Widget.number(it)) } + installed.map { Item.App(it) }
+    }
 
     companion object {
         /**
@@ -104,15 +109,19 @@ class Home private constructor(
                 val id = item["id"].string!!
                 when (item["type"].string) {
                     "app" -> installed.find { it.id == id }?.let { Item.App(it) }
+                    // The web can show an app in place on a page. Here that is its icon.
+                    "frame" -> installed.find { it.id == item["app"].string }?.let { Item.App(it) }
                     "widget" -> Item.Tile(Widget(id, item))
                     else -> null
                 }
-            })
+            }.distinctBy { it.id }
+                // Pages on the web can show the same thing twice, whatever its size. In one list it is there once.
+                .distinctBy { item -> if (item is Item.Tile) item.widget.run { listOf(kind, fields["paths"], fields["root"], fields["options"]) } else item })
         }
 
         /**
-         * What most boats report and most people look for first. Each line is one number, from the first of its paths the boat
-         * reports.
+         * What most boats report and most people look for first. Each line is one number, from the first of its paths with
+         * a value, or else the first the boat reports.
          */
         private val STARTERS = listOf(
             listOf("navigation.speedOverGround", "navigation.speedThroughWater"),
@@ -121,6 +130,7 @@ class Home private constructor(
             listOf("environment.depth.belowTransducer", "environment.depth.belowKeel", "environment.depth.belowSurface"),
         )
 
-        internal fun starters(reported: Set<String>) = STARTERS.mapNotNull { paths -> paths.find { it in reported } }
+        internal fun starters(reported: Set<String>, live: Set<String> = emptySet()) =
+            STARTERS.mapNotNull { paths -> paths.find { it in live } ?: paths.find { it in reported } }
     }
 }

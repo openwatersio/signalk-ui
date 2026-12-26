@@ -59,6 +59,6 @@ describe('widgets', () => {
 
 describe('starters', () => {
   it.each(contract.starters)('$name', ({ paths, expected }) => {
-    expect(starterPaths(paths)).toEqual(expected)
+    expect(starterPaths(new Map(paths.map((path) => [path, { value: 1 }])))).toEqual(expected)
   })
 })

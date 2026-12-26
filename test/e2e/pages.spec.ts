@@ -76,6 +76,27 @@ test('one page has no dots, and its address is Home’s', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Next page' })).toHaveCount(0)
 })
 
+test('shows no pages until it knows which ones were saved', async ({ page }) => {
+  await seed(TWO)
+  let answer = () => {}
+  const answered = new Promise<void>((resolve) => (answer = resolve))
+  await page.route(`**${APP_DATA}/user/signalk-ui/**`, async (route) => {
+    await answered
+    await route.continue()
+  })
+  const boat = page.waitForResponse(/\/api\/vessels\/self\?/)
+  const apps = page.waitForResponse('**/skServer/webapps')
+  await page.goto('./', { waitUntil: 'commit' })
+  await (await boat).finished()
+  await (await apps).finished()
+  // Long enough for what has come to be drawn. The pages of a new Home would show by now.
+  await page.waitForTimeout(500)
+  await expect(page.getByRole('button', { name: 'Find an app' })).toBeVisible()
+  await expect(dots(page)).toHaveCount(0)
+  answer()
+  await expect(dots(page).getByRole('button')).toHaveText(['Home', 'Sailing'])
+})
+
 test('turns pages by tab, key and swipe, and the address follows', async ({ page }) => {
   await seed(TWO)
   await page.goto('./')
@@ -388,9 +409,18 @@ test('asks before removing a page with something on it', async ({ page }) => {
 test('an app added from the launcher goes on the page that is showing', async ({ page }) => {
   await seed([{ items: [FREEBOARD] }, { id: 'two', name: 'Second', items: [] }])
   await page.goto('./#/?page=two')
-  await page.getByRole('button', { name: 'Add', exact: true }).click()
-  await page.getByRole('button', { name: 'KIP on Home' }).click()
+  await page.getByRole('button', { name: 'Find an app' }).click()
+  await page.getByRole('button', { name: 'KIP on this page' }).click()
   await page.keyboard.press('Escape')
   await expect(tile(page, 'KIP')).toBeVisible()
   await expect.poll(async () => (await stored()).pages?.[1]?.items).toEqual([KIP])
+  // Another page has its own icon of it, and taking that off leaves this one.
+  await dots(page).getByRole('button', { name: 'Home' }).click()
+  const onPage = page.getByRole('button', { name: 'KIP on this page' })
+  await page.getByRole('button', { name: 'Find an app' }).click()
+  await onPage.click()
+  await expect.poll(async () => (await stored()).pages?.[0]?.items).toEqual([FREEBOARD, KIP])
+  await onPage.click()
+  await expect.poll(async () => (await stored()).pages?.[0]?.items).toEqual([FREEBOARD])
+  expect((await stored()).pages[1].items).toEqual([KIP])
 })

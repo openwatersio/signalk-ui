@@ -106,7 +106,7 @@ test('the launcher finds every app, puts one back, and lists the last used first
   const launcher = page.getByRole('dialog', { name: 'Apps' })
   await launcher.getByLabel('Search apps').fill('ki')
   await expect(launcher.getByRole('link')).toHaveText(['KIP'])
-  const onHome = launcher.getByRole('button', { name: 'KIP on Home' })
+  const onHome = launcher.getByRole('button', { name: 'KIP on this page' })
   await expect(onHome).toHaveAttribute('aria-pressed', 'false')
   await onHome.click()
   await expect(onHome).toHaveAttribute('aria-pressed', 'true')
@@ -167,9 +167,9 @@ test('an edit isn’t lost to Escape or to leaving the page', async ({ page }) =
   await edit(page)
   await arrange(page, 'KIP', 'Remove from Home')
   await page.getByRole('button', { name: 'Add', exact: true }).click()
-  await expect(page.getByRole('dialog', { name: 'Apps' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Add a widget' })).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('dialog', { name: 'Apps' })).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: 'Add a widget' })).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect.poll(() => order(page)).toEqual(['Freeboard-SK', 'Instrument Panel'])
 
@@ -229,7 +229,7 @@ test('shows every app when the boat’s layout can’t be read', async ({ page }
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Find an app' }).click()
   await expect(page.getByRole('link', { name: 'KIP' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'KIP on Home' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'KIP on this page' })).toHaveCount(0)
 })
 
 test('says so when someone’s own layout can’t be read', async ({ page }) => {
