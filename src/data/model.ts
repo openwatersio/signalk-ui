@@ -33,19 +33,28 @@ export interface Meta {
 }
 
 const TEXTS = ['description', 'units', 'displayName', 'shortName', 'longName'] as const
-
-/**
- * Metadata as Signal K has it, without what can't be used. Signal K stores whatever it is given, so a name or unit can be
- * a number or a list, and every screen expects text there.
- */
-export function asMeta(stored: unknown): Meta | undefined {
-  if (!isObject(stored)) return undefined
-  if (TEXTS.every((key) => stored[key] === undefined || typeof stored[key] === 'string')) return stored as Meta
-  return Object.fromEntries(
+const isText = (stored: Tree) => TEXTS.every((key) => stored[key] === undefined || typeof stored[key] === 'string')
+const onlyText = (stored: Tree) =>
+  Object.fromEntries(
     Object.entries(stored).filter(
       ([key, value]) => !TEXTS.includes(key as (typeof TEXTS)[number]) || typeof value === 'string'
     )
   )
+
+/**
+ * Metadata as Signal K has it, without a name, description or unit that isn't text, for the value or for a part of it.
+ * Signal K stores whatever it is given there, so one can be a number or a list, and every screen expects text.
+ */
+export function asMeta(stored: unknown): Meta | undefined {
+  if (!isObject(stored)) return undefined
+  const parts = isObject(stored.properties) ? Object.entries(stored.properties) : []
+  if (isText(stored) && parts.every(([, part]) => isObject(part) && isText(part))) return stored as Meta
+  return {
+    ...onlyText(stored),
+    ...(parts.length > 0 && {
+      properties: Object.fromEntries(parts.flatMap(([key, part]) => (isObject(part) ? [[key, onlyText(part)]] : [])))
+    })
+  }
 }
 
 /** One reading from one source. */
@@ -147,9 +156,10 @@ export const sourceOf = (u: Pick<NonNullable<Delta['updates']>[number], '$source
  * has been removed. A plugin's holds only what it sets.
  */
 export function updateMeta(current: Meta | undefined, given: Meta, update: Parameters<typeof sourceOf>[0]): Meta {
-  const value = asMeta(given) ?? {}
   const source = sourceOf(update)
-  if (source && source !== 'defaults') return { ...current, ...value }
+  // Checked after it is added, so a name that isn't text takes the place of the one before it, as it has on the server.
+  if (source && source !== 'defaults') return asMeta({ ...current, ...given }) ?? {}
+  const value = asMeta(given) ?? {}
   // Servers before 2.36 leave out units that come from the preset. Any stored for the value itself have been removed.
   const units = current?.displayUnits
   const isFromPreset = !!units && !units.override?.targetUnit && !units.override?.displayFormat

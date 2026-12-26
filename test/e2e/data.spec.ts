@@ -82,7 +82,8 @@ test('names a value from its path when the name stored for it is a number', asyn
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('#/data/environment/depth/belowTransducer')
   // The heading is made from the path until the value and what is stored for it have arrived.
-  await expect(page.getByRole('region', { name: 'Value', exact: true })).toBeVisible()
+  const value = page.getByRole('region', { name: 'Value', exact: true })
+  await expect(value.getByText('Depth below Transducer.', { exact: false })).toBeVisible()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Depth below transducer')
 })
 

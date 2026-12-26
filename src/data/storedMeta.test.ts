@@ -26,10 +26,31 @@ it('names a value from its path when the name stored for it isn’t text', () =>
   expect(itemName(item!)).toBe(itemName({ path: 'custom.temperature' }))
 })
 
-it('does the same for metadata that arrives later', () => {
-  const items = new Map<string, Item>(flatten({ custom: { temperature: { value: 20 } } }).map((i) => [i.path, i]))
-  const meta = [{ path: 'custom.temperature', value: STORED }]
-  const delta = { updates: [{ $source: 'a-plugin', meta }] } as unknown as Delta
+const later = (before: object | undefined, value: object, $source = 'a-plugin') => {
+  const tree = { custom: { temperature: { value: 20, ...(before && { meta: before }) } } }
+  const items = new Map<string, Item>(flatten(tree).map((i) => [i.path, i]))
+  const delta = { updates: [{ $source, meta: [{ path: 'custom.temperature', value }] }] } as unknown as Delta
   applyDelta(items, delta, 0, { newestWins: false })
-  expect(items.get('custom.temperature')!.meta).toEqual({ timeout: 30 })
+  return items.get('custom.temperature')!.meta
+}
+
+it('does the same for metadata that arrives later', () => {
+  expect(later(undefined, STORED)).toEqual({ timeout: 30 })
+  expect(later(undefined, STORED, 'defaults')).toEqual({ timeout: 30 })
+})
+
+// The server has the new one by then, so the old name would be one it no longer has.
+it('drops the name and unit a plugin replaces with ones that aren’t text', () => {
+  const before = { displayName: 'Cabin', units: 'K', timeout: 30 }
+  expect(later(before, { displayName: 23, units: 7 })).toEqual({ timeout: 30 })
+  expect(later(before, { displayName: null })).toEqual({ units: 'K', timeout: 30 })
+  expect(later(before, { timeout: 60 })).toEqual({ displayName: 'Cabin', units: 'K', timeout: 60 })
+})
+
+it('checks the unit and description of each part of a value', () => {
+  const properties = { roll: { units: 7, description: 'Roll' }, pitch: { units: 'rad' }, yaw: 'none' }
+  expect(asMeta({ units: 'rad', properties })).toEqual({
+    units: 'rad',
+    properties: { roll: { description: 'Roll' }, pitch: { units: 'rad' } }
+  })
 })
