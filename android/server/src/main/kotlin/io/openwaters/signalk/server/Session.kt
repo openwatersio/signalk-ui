@@ -8,6 +8,7 @@ import io.openwaters.signalk.core.BoatNotifications
 import io.openwaters.signalk.core.Climbs
 import io.openwaters.signalk.core.Conditions
 import io.openwaters.signalk.core.Delta
+import io.openwaters.signalk.core.Home
 import io.openwaters.signalk.core.Meta
 import io.openwaters.signalk.core.array
 import io.openwaters.signalk.core.bool
@@ -118,16 +119,16 @@ enum class SignOut {
 /** Your own boat's data, while something reads it. */
 data class DataState(val data: BoatData = BoatData(), val isLoading: Boolean = true, val error: String? = null)
 
-/** The apps on the boat's server. */
+/** The apps on the boat's server, and what is on Home. */
 data class HomeState(
-    val installed: List<BoatApp> = emptyList(),
-    /** The ones on Home, in order. */
-    val shown: List<BoatApp> = emptyList(),
+    val home: Home? = null,
     /** Where an admin changes the boat's settings, once it is known which page has them. */
     val settings: BoatApp? = null,
     val isLoading: Boolean = true,
     val error: String? = null,
-)
+) {
+    val installed get() = home?.installed.orEmpty()
+}
 
 /**
  * Everything about one server, kept current while it runs. Pages read its flows and never handle messages.
@@ -150,6 +151,9 @@ class Session(
     private val _data = MutableStateFlow(DataState())
     /** Follows the boat's data while anyone collects it. */
     val data: StateFlow<DataState> = _data.asStateFlow()
+    private val _unitDefinitions = MutableStateFlow<JsonElement?>(null)
+    /** The server's units, with a formula for each. Read along with the data. */
+    val unitDefinitions: StateFlow<JsonElement?> = _unitDefinitions.asStateFlow()
     private val _home = MutableStateFlow(HomeState())
     val home: StateFlow<HomeState> = _home.asStateFlow()
 
@@ -410,10 +414,13 @@ class Session(
             } catch (_: IOException) {
                 null
             }
+            // A widget can have a unit of its own, whatever anyone prefers.
+            val definitions = read("$UNITS_API/definitions")
+            if (definitions != null) _unitDefinitions.value = definitions
             val own = read("/signalk/v1/applicationData/user/unitpreferences/1.0.0")["activePreset"].string
                 ?.let { read("$UNITS_API/presets/${URLEncoder.encode(it, "UTF-8").replace("+", "%20")}") }
             val preset = own ?: read("$UNITS_API/active") ?: return@launch
-            val units = BoatData.partUnitsFrom(preset, read("$UNITS_API/categories"), read("$UNITS_API/definitions"), read("$UNITS_API/primary-categories"))
+            val units = BoatData.partUnitsFrom(preset, read("$UNITS_API/categories"), definitions, read("$UNITS_API/primary-categories"))
             feed.prefer(units)
             if (followsData) redrawSoon()
         }
@@ -546,9 +553,8 @@ class Session(
                     try { if (isSecure) arrangement(http, "global") else null } catch (_: IOException) { null }
                 }
                 val own = async { if (isSecure && Access.of(login).canWrite) arrangement(http, "user") else null }
-                val installed = BoatApp.from(webapps.await())
-                val shown = BoatApp.shown(installed, own.await(), boat.await())
-                _home.update { HomeState(installed, shown, it.settings, isLoading = false) }
+                val home = Home.of(BoatApp.from(webapps.await()), own.await(), boat.await())
+                _home.update { HomeState(home, it.settings, isLoading = false) }
             }
         } catch (error: IOException) {
             _home.update { it.copy(isLoading = false, error = wordsFor(error)) }
@@ -631,6 +637,7 @@ class Session(
         feed = Feed()
         heard = BoatNotifications()
         _data.value = DataState()
+        _unitDefinitions.value = null
         _home.value = HomeState()
         _state.update { it.copy(access = null, conditions = null, notifications = BoatNotifications(), climbs = Climbs(), about = emptyMap()) }
     }
