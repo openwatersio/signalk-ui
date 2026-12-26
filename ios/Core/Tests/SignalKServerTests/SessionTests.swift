@@ -277,6 +277,57 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         device.stop()
     }
 
+    @Test func choosesUnits() async throws {
+        let session = try await session()
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        #expect(session.units == nil)
+        try await session.signIn(name: "admin", password: "admin")
+        await until("knows the units") { session.units != nil }
+        let before = try #require(session.units?.boat)
+        try await session.chooseUnits(nil)
+        #expect(session.units?.own == nil && session.units?.canShareOwn == false)
+        await session.loadUnitSamples()
+        #expect(session.unitSamples["nautical-metric"] == "kn · m · °C · mbar")
+
+        let reading = Task { await session.readData() }
+        func speed() -> String? { session.data.value?.items["navigation.speedOverGround"]?.text }
+        try await session.chooseUnits("nautical-metric")
+        await until("reads a speed") { speed()?.hasSuffix("kn") == true }
+        try await session.chooseUnits("metric")
+        #expect(session.units?.own == "metric" && session.units?.boat == before)
+        await until("shows it in the new units") { speed()?.hasSuffix("km/h") == true }
+        reading.cancel()
+
+        try await session.setBoatUnits("metric")
+        #expect(session.units?.boat == "metric" && session.units?.canShareOwn == false)
+        try await session.setBoatUnits(before)
+
+        // Chosen on another device, then deleted by an admin.
+        let admin = try await admin()
+        let custom = "/signalk/v1/unitpreferences/presets/custom/test-units"
+        var preset = try #require(try await admin.json("/signalk/v1/unitpreferences/presets/metric").object)
+        preset["name"] = "Test units"
+        _ = try await admin.json(custom, method: "PUT", body: .object(preset))
+        _ = try await admin.json(
+            "/signalk/v1/applicationData/user/unitpreferences/1.0.0", method: "POST",
+            body: .array([.object(["op": "add", "path": "/activePreset", "value": "test-units"])]))
+        await until("hears of it") { session.units?.currentName == "Test units" }
+        _ = try await admin.json(custom, method: "DELETE")
+        try await session.setBoatUnits(before)
+        await until("goes back to the boat's") { session.units?.own == nil }
+        try await session.chooseUnits(nil)
+        try await session.chooseUnits(nil)
+
+        let units = session.units
+        session.stop()
+        await #expect(throws: ServerError.self) { try await session.chooseUnits("metric") }
+        #expect(session.units == units)
+        session.signOut()
+        #expect(session.units == nil && session.unitSamples.isEmpty)
+        session.stop()
+    }
+
     /// The server gives the answer to whichever asked first, so a no goes to both.
     @Test func approvesNoneOfTwoWithTheSameName() async throws {
         let session = try await session()

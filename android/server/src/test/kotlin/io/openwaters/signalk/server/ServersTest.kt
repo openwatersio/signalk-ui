@@ -23,6 +23,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
@@ -713,6 +714,79 @@ class ServersTest {
         session.reloadData()
         withTimeout(5.seconds) { session.data.first { it.data.items["environment.current"]?.text == "Drift 3.4 mph" } }
         reader.cancel()
+    }
+
+    private val unitsApi = "/signalk/v1/unitpreferences"
+    private val ownUnits = "/signalk/v1/applicationData/user/unitpreferences/1.0.0"
+
+    private fun FakeBoat.haveUnits() {
+        instead["$unitsApi/presets"] = { json("""{"builtIn":[{"name":"metric","displayName":"Metric System"},{"name":"nautical","displayName":"Nautical"}],"custom":[]}""") }
+        instead["$unitsApi/active"] = { json("""{"name":"Nautical"}""") }
+        instead["$unitsApi/presets/metric"] = { json("""{"categories":{"speed":{"symbol":"km/h"},"depth":{"symbol":"m"}}}""") }
+    }
+
+    @Test fun choosesUnitsAndGoesBackToTheBoats() = runBlocking<Unit> {
+        val boat = boat()
+        boat.level = "readwrite"
+        boat.haveUnits()
+        val session = add(boat.url).signedIn()
+        suspend fun name(expected: String) = withTimeout(5.seconds) { session.units.first { it.choice?.currentName == expected } }
+        name("Nautical")
+        session.loadUnitSamples()
+        assertEquals(mapOf("metric" to "km/h · m"), session.units.value.samples)
+
+        boat.own = """{"activePreset":"metric","primaryCategories":{}}"""
+        session.chooseUnits("metric")
+        name("Metric System")
+        session.chooseUnits(null)
+        assertEquals(
+            listOf("""[{"op":"add","path":"/activePreset","value":"metric"}]""", """[{"op":"remove","path":"/activePreset"}]"""),
+            boat.answers.filter { it.startsWith("POST $ownUnits") }.map { it.substringAfterLast(' ') },
+        )
+        // Another device chose while nobody looked, and the boat tells every device.
+        boat.own = "{}"
+        boat.socket!!.send("""{"context":"vessels.self","updates":[{"meta":[{"path":"a","value":{}},{"path":"b","value":{}}]}]}""")
+        name("Nautical")
+        val asked = boat.answers.size
+        session.chooseUnits(null)
+        assertEquals("Removed what isn’t there", asked, boat.answers.size)
+    }
+
+    @Test fun aChoiceThatIsNotSavedChangesNothing() = runBlocking<Unit> {
+        val boat = boat()
+        boat.haveUnits()
+        val session = add(boat.url).signedIn()
+        val before = withTimeout(5.seconds) { session.units.first { it.choice != null } }
+        boat.instead[ownUnits] = { boat.json("Disk full", 500) }
+        assertThrows(ServerError::class.java) { runBlocking { session.chooseUnits("metric") } }
+        boat.instead["$unitsApi/config"] = { boat.json("Disk full", 500) }
+        assertThrows(ServerError::class.java) { runBlocking { session.setBoatUnits("metric") } }
+        assertEquals(before.choice, session.units.value.choice)
+        session.signOut()
+        assertNull(session.units.value.choice)
+    }
+
+    @Test fun choosingTheBoatsKeepsItsOtherSettings() = runBlocking<Unit> {
+        val boat = boat(isLocked = false)
+        boat.haveUnits()
+        var reads = 0
+        boat.instead["$unitsApi/config"] = {
+            reads++
+            boat.json("""{"activePreset":"nautical","more":1}""")
+        }
+        val session = add(boat.url)
+        val choice = withTimeout(5.seconds) { session.units.first { it.choice != null } }.choice!!
+        assertTrue(choice.canSetBoat && !choice.canChooseOwn && choice.boat == "nautical")
+        // It answers the read, and what comes after is kept as an answer.
+        val seen = reads
+        boat.instead["$unitsApi/config"] = {
+            boat.instead.remove("$unitsApi/config")
+            reads++
+            boat.json("""{"activePreset":"nautical","more":1}""")
+        }
+        session.setBoatUnits("metric")
+        assertEquals(seen + 1, reads)
+        assertTrue("PUT $unitsApi/config {\"activePreset\":\"metric\",\"more\":1}" in boat.answers)
     }
 
     @Test fun asksForTheUnitsSomeoneStored() = runBlocking<Unit> {

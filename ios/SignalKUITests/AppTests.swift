@@ -243,6 +243,9 @@ final class AppTests: XCTestCase {
         go(to: "Account")
         XCTAssertFalse(app.staticTexts["Connect to Wren"].exists, "Asked again")
         see(app.buttons["Sign in with a password"])
+        // The boat's, which only someone signed in can change for themselves.
+        see(app.staticTexts["Units"])
+        XCTAssertFalse(labeled("Units").exists)
         picture("2 Account", after: 1)
         app.buttons["Request access"].tap()
         see(app.buttons["Continue while you wait"]).tap()
@@ -265,6 +268,48 @@ final class AppTests: XCTestCase {
         see(app.buttons["Request access"])
         app.buttons["Close"].tap()
         XCTAssertTrue(row.waitForNonExistence(timeout: 5 * patience), "The request is still there")
+    }
+
+    @MainActor func testChoosingUnits() async throws {
+        let (own, boat) = ("/signalk/v1/applicationData/user/unitpreferences/1.0.0", "/signalk/v1/unitpreferences/config")
+        let answers = (try await admin("GET", own) as? [String: Any], try await admin("GET", boat) as? [String: Any])
+        let (ownBefore, boatBefore) = (try XCTUnwrap(answers.0), try XCTUnwrap(answers.1))
+        addTeardownBlock { @MainActor in
+            _ = try await self.admin("POST", own, ownBefore)
+            _ = try await self.admin("PUT", boat, boatBefore)
+        }
+        try await admin("POST", own, [:])
+        try await admin("PUT", boat, boatBefore.merging(["activePreset": "nautical-metric"]) { $1 })
+        let way = try await Way(to: servers[1])
+        launch()
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn(password: "admin")
+        declineToSave()
+        go(to: "Account")
+        // A row's words can be its own or belong to the button it is.
+        func says(_ words: String) -> XCUIElement {
+            let kinds = [XCUIElement.ElementType.button, .staticText].map(\.rawValue)
+            return app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND elementType IN %@", words, kinds)).firstMatch
+        }
+        see(says("Nautical (Metric)"))
+        picture("1 Account", after: 1)
+        says("Units").tap()
+        see(says("km/h · m · °C · mbar"))
+        picture("2 Units")
+        says("Metric System").tap()
+        let share = see(app.buttons["Make Metric System the default"])
+        picture("3 Chosen", after: 1)
+        share.tap()
+        XCTAssertTrue(share.waitForNonExistence(timeout: 15 * patience), "The boat still has other units")
+        let now = try await admin("GET", boat) as? [String: Any]
+        XCTAssertEqual(now?["activePreset"] as? String, "metric")
+        way.isOpen = false
+        says("Imperial (UK)").tap()
+        see(says("Couldn’t change units. Can’t reach the server."))
+        picture("4 Not saved", after: 1)
+        goBack()
+        see(says("Metric System"))
     }
 
     /// Asks a server as its admin, and the second one unless told otherwise.

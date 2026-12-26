@@ -103,7 +103,7 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
             "/signalk/v1/requests/7" -> json(requestAnswer, requestStatus)
             else -> when {
                 !isIn -> json("Unauthorized", 401)
-                request.method == "PUT" || path.endsWith("/acknowledge") -> {
+                request.method != "GET" -> {
                     answers += listOf(request.method, path, request.body?.utf8().orEmpty()).joinToString(" ").trim()
                     if (request.method == "PUT") requests = "[]"
                     json("\"Request updated\"")

@@ -181,7 +181,9 @@ With Reduce Transparency on, iOS makes the glass solid. The apps check that Home
 
 The items match the web's: Home, Data, Plugins, Notifications and Account. Notifications shows a badge and is for everyone, since it holds the boat's alarms. Plugins is for admins, and joins when it's built, [last](PLAN.md#stages).
 
-**Account is a screen in the apps.** On the web it opens a menu, but a tab has to lead somewhere. It lists the server that is open and who is signed in, a way to [switch](#servers), Appearance, Preferences, Settings, Help, Sign out and, last, the privacy policy. That row leaves the app, so it opens in the browser. On a tablet, Settings has its own place in the menu, as on the web.
+**Account is a screen in the apps.** On the web it opens a menu, but a tab has to lead somewhere. It lists the server that is open and who is signed in, a way to [switch](#servers), Units, Appearance, Settings, Help, Sign out and, last, the privacy policy. That row leaves the app, so it opens in the browser. On a tablet, Settings has its own place in the menu, as on the web.
+
+**What the web has in Preferences are rows of Account.** Units sits with the boat, because the boat keeps the choice and every device follows it. Appearance and alerts are this device's own. The Units row says which units someone sees, and leads to a page with each choice and a few of its units under it. For someone who can't choose, the row still says which units the boat uses and leads nowhere. That is how both systems show something that is only there to read, so there is no line that explains it.
 
 **Settings in Account opens the web UI's Settings, for now.** Only admins see the row, and only while the boat is connected. The page opens inside the app, already signed in, since someone who was approved as a device has no password to give a browser. Where the web UI is missing or turned off, it opens the stock admin UI. The apps' own Settings pages take over the same row when they exist.
 
@@ -243,7 +245,7 @@ The last row is a real difference. The web lays plugins out in a grid of cards o
 
 | | Web | iOS | Android |
 | --- | --- | --- | --- |
-| A single switch or choice | Saves at once | The same | The same |
+| A single switch or choice | Saves at once. If it fails, a toast says why | Saves at once. If it fails, the old choice is marked again and the one touched says why, under its name | The same as iOS |
 | A form | On the page, with a bar at the bottom while something is unsaved | A sheet with Cancel and Save at the top | A full screen with Close and Save in the bar |
 | Something to answer, with choices, such as an access request | One group in the list, with the choices and then the buttons, and no lines inside it | A row that opens its own page: a `Picker` for each choice, then the yes in `.borderedProminent` and the no in `.bordered` under it | A row that opens its own page: an exposed dropdown menu for each choice, then a `Button` for the yes and a `FilledTonalButton` for the no |
 | A single name, such as renaming a boat | A dialog | A sheet at half height | A dialog |
@@ -307,7 +309,7 @@ A Live Activity and a Live Update show the same three things: the state in a wor
 | `Loading`, `Spinner` | `ProgressView` | `CircularProgressIndicator` |
 | `Loaded` with "Try again" | The same, plus `.refreshable` | The same, plus `PullToRefreshBox` |
 | Something that worked | No message. The page changes, with a haptic | No message. The page changes |
-| A toast that says it failed | In place, beside what failed. `.alert` when it can't wait | `Snackbar` with an action |
+| A toast that says it failed | In place, beside what failed. `.alert` when it can't wait | The same. `Snackbar` with an action when there is no such place |
 | `ConnectionNotice` | `tabViewBottomAccessory`, the slot above the tab bar | A bar above the content |
 | `RestartBar` | In the same place as `ConnectionNotice`, with its button | The same |
 | `AddonIcon` | An image clipped to a rounded square | The same |
@@ -342,6 +344,7 @@ Icons match by meaning, not by shape. iOS uses SF Symbols, which scale with text
 | Search | `Search` | `magnifyingglass` | `search` |
 | Filter | `ListFilter` | `line.3.horizontal.decrease` | `filter_list` |
 | Remove | `Trash2` | `trash` | `delete` |
+| Units | None | None | `straighten` |
 | Restart | `RotateCw` | `arrow.clockwise` | `refresh` |
 | Update | `CircleArrowUp` | `arrow.up.circle` | `upgrade` |
 | Help | `CircleHelp` | `questionmark.circle` | `help` |
