@@ -17,7 +17,8 @@ export function ServerPage() {
   const isAdmin = useIsAdmin()
   const name = useServerName()
   return (
-    <Page title={name} back="/settings">
+    // Without a name of its own while the boat's isn't known, so the tab isn't blank.
+    <Page title={name} name={name.trim()} back="/settings">
       {!isAdmin ? (
         <Who />
       ) : (
