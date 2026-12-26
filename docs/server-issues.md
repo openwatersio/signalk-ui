@@ -467,7 +467,7 @@ These would help other clients the most:
 - **Where:** `ydgw02.js` in `@canboat/canboatjs`, `cansend` and `_transform`. It is ready to send when `createDevice` is `false`, or once its device has an address when it is `true`.
 - **What happens:** when `createDevice` isn't set, neither is ever the case. Data arrives as usual, and what Signal K and its plugins send to the bus is dropped without an error, such as AIS targets, an autopilot's commands and the requests that ask devices who they are. The admin UI shows the setting as off, the same as `false`.
 - **Evidence:** reproduced with canboatjs 3.20.0, which comes with 2.38.2, by giving its stream the same message to send with each value. It sent the message with `true` and `false`, and nothing without the setting. Not tried with a gateway.
-- **In this UI:** new connections are saved with it on. Saved ones aren't changed, except that one switched to a Yacht Devices gateway from something else gets it too. It may not be enough over UDP, where the server's own notes say the gateway doesn't pass on what it is sent.
+- **In this UI:** new connections are saved with it on, except one over UDP without an address. Saved ones aren't changed, except that one switched to a Yacht Devices gateway from something else gets it, and so does one over UDP when it gets its first address. It may not be enough over UDP, where the server's own notes say the gateway doesn't pass on what it is sent.
 - **What would need to change:** treating a missing `createDevice` as `false` would let these connections send. This UI relies on them not sending when there is no address, so one over UDP would then need an address before it sends.
 - **Status:** not reported upstream.
 

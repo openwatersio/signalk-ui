@@ -207,11 +207,12 @@ function Discovered({ existing }: { existing: Connection[] }) {
   const isOpen = useConnectionState() === 'open'
   useEffect(() => {
     // What it finds before the connection is open would be missed.
-    if (isOpen && Date.now() - lastSearch >= SEARCH_MS) {
+    if (!isOpen) return
+    if (Date.now() - lastSearch >= SEARCH_MS) {
       lastSearch = Date.now()
       discover()
     }
-    const timer = setTimeout(() => setIsOver(true), isOpen ? lastSearch + SEARCH_MS - Date.now() : SEARCH_MS)
+    const timer = setTimeout(() => setIsOver(true), lastSearch + SEARCH_MS - Date.now())
     return () => clearTimeout(timer)
   }, [discover, isOpen])
   if (!found.length && (isOver || isError)) return null
