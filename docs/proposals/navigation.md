@@ -128,11 +128,11 @@ It is in the same corner on every page and every size of screen. An open app get
 
 | Phone | Laptop | An open app | An open app on a phone |
 | --- | --- | --- | --- |
-| <img src="navigation/bell-a-phone-quiet.png" alt="A phone with a red bell and a count of two beside Search" width="180"> | <img src="navigation/bell-a-wide.png" alt="A laptop with a red bell and a count of two beside Search" width="330"> | <img src="navigation/bell-a-app-wide.jpg" alt="KIP on a laptop under a slim bar with Back, its name, the bell and a menu" width="330"> | <img src="navigation/bell-a-app-phone.jpg" alt="KIP on a phone under the same slim bar, with no tabs" width="180"> |
+| <img src="navigation/bell-a-phone-quiet.png" alt="A phone with a red bell and a count of two beside Search" width="180"> | <img src="navigation/bell-a-wide.png" alt="A laptop with a red bell and a count of two beside Search" width="330"> | <img src="navigation/bell-a-app-wide.jpg" alt="KIP on a laptop under a slim bar with Back, its name, the bell and a menu" width="330"> | <img src="navigation/bell-a-app-phone-tabs.jpg" alt="KIP on a phone between the same slim bar and the tabs" width="180"> |
 
-On a phone the tabs can make way for the app or stay under it. Both are to be tried.
+On a phone the tabs stay under the app to begin with.
 
-| Without the tabs | With the tabs |
+| Without the tabs | With the tabs, to begin with |
 | --- | --- |
 | <img src="navigation/bell-a-app-phone.jpg" alt="KIP on a phone under the slim bar, filling the rest of the screen" width="200"> | <img src="navigation/bell-a-app-phone-tabs.jpg" alt="KIP on a phone between the slim bar and the tabs" width="200"> |
 
@@ -165,26 +165,32 @@ What changes for an open app with A:
 
 ## Account
 
-### Recommended: it becomes part of Settings
+### It becomes part of Settings
 
-Settings is in the menu for everyone. It starts with who is signed in and what belongs to this person and device. The boat's settings follow, for admins.
+Settings is in the menu for everyone. Its first row is the boat, and the rest belongs to this person and this device. The boat's row opens who is signed in and, for admins, the boat's settings.
 
-| Web, laptop | Web, phone | iPhone | Android |
+| Web, laptop | The boat's row | Web, phone | The boat's row |
 | --- | --- | --- | --- |
-| <img src="navigation/account-settings-wide.png" alt="Settings on a laptop, starting with admin and Sign out, then Preferences, then the boat's settings" width="330"> | <img src="navigation/account-settings-phone.png" alt="The same Settings on a phone" width="180"> | <img src="navigation/account-settings-iphone.png" alt="Settings on an iPhone: the boat and who is signed in, Sign out, This iPhone, then the boat's settings" width="180"> | <img src="navigation/account-settings-android.png" alt="Settings on Android: the boat, Boats, Sign out, This phone, then the boat's settings" width="180"> |
+| <img src="navigation/account-settings-wide.png" alt="Settings on a laptop: Wren, then Preferences, then Help and Standard admin UI" width="300"> | <img src="navigation/account-boat-wide.png" alt="Wren on a laptop: admin with Sign out, then the boat's settings" width="300"> | <img src="navigation/account-settings-phone.png" alt="The same Settings on a phone" width="170"> | <img src="navigation/account-boat-phone.png" alt="The same page for Wren on a phone" width="170"> |
+
+| iPhone | The boat's row | Android | The boat's row |
+| --- | --- | --- | --- |
+| <img src="navigation/account-settings-iphone.png" alt="Settings on an iPhone: Wren and Boats, then This iPhone, then Privacy policy" width="200"> | <img src="navigation/account-boat-iphone.png" alt="Wren on an iPhone: admin and Sign out, then the boat's settings" width="200"> | <img src="navigation/account-settings-android.png" alt="Settings on Android: Wren and Boats, then This phone, then Privacy policy" width="200"> | <img src="navigation/account-boat-android.png" alt="Wren on Android: admin and Sign out, then the boat's settings" width="200"> |
 
 | What Account holds | Where it goes |
 | --- | --- |
-| Who is signed in, Sign in and Sign out | The first row of Settings |
-| The boats | The first row of Settings on the phones, as in Account today. Home keeps its own way to switch |
-| Request access, Sign in with a password, See the request | The same first rows, on the phones |
-| Preferences | A row in Settings, for everyone |
+| Who is signed in, Sign in and Sign out | The boat's page |
+| Request access, Sign in with a password, See the request | The boat's page, on the phones |
+| The boat's settings, for admins | The boat's page |
+| Restart Signal K | The boat's page, under Server |
+| The boats | A row under the boat's in Settings, on the phones. Home keeps its own way to switch |
+| Preferences | A row in Settings |
 | Appearance and Alerts | "This iPhone" and "This phone" in Settings |
-| Settings | It is the place itself. On the phones the boat's settings are its last rows |
 | Help, Standard admin UI, Privacy policy | The last rows of Settings |
-| Restart Signal K | Settings, under Server |
 
-### The other way: a place for the person
+Someone who isn't an admin sees the same Settings. Their boat's page holds who is signed in and Sign out.
+
+### Not chosen: a place for the person
 
 The person's name is at the foot of the side menu, and is a round button beside the bell on a phone. It opens what Account opens today. Settings stays for admins only.
 
@@ -195,10 +201,10 @@ The person's name is at the foot of the side menu, and is a round button beside 
 ## What it changes beyond the menu
 
 - **[The Home spec](../specs/home.md#moving-between-pages).** Tabs, dots and swiping between pages go away, since neither phone swipes between places in its menu. Adding, naming, ordering and removing a page move to the menu while editing. The first page is still headed by the boat's name and called Home.
-- **Addresses.** None has to move. A page stays `?page=` and its id, Preferences stays `/preferences`, and Notifications stays `/notifications`. Settings opens for people who aren't admins, who today are told it is for admins.
+- **Addresses.** `/settings` is the new first page, for everyone, and its search still finds the boat's settings. The list of the boat's settings gets an address of its own. Every other address stays: the pages under Settings, a page as `?page=` and its id, `/preferences` and `/notifications`.
 - **Five places on a phone.** [iOS](../design/ios.md#moving-around) and [Android](../design/android.md#moving-around) both stop at five, so "…" is the fifth from five places up. Android's "…" is ours to build. On an iPhone it is the system's.
-- **Every place always shows.** The phone apps would have Settings for everyone, where today's Settings row is for admins.
-- **An open app.** With A it has a bar of ours, which settles one of the [open questions](../specs/home.md#opening-an-app): where "Open in new tab" goes. What the menu does on a phone is settled by trying it with and without the tabs.
+- **Every place always shows.** Settings is there for everyone on all three, where today it is for admins.
+- **An open app.** With A it has a bar of ours, which settles two of the [open questions](../specs/home.md#opening-an-app): "Open in new tab" goes in its menu, and a phone keeps its tabs under the app.
 - **The Underway page** in [pull request 112](https://github.com/openwatersio/signalk-ui/pull/112) becomes a place in the menu, reached by its name where a swipe over its chart would pan the chart.
 - **Widgets on the phones' Home** in [pull request 107](https://github.com/openwatersio/signalk-ui/pull/107) ends with pages swiped inside Home, as dots on an iPhone and tabs on Android. They would be places in each system's bar.
 - **Answering alarms on the phones** in [pull request 110](https://github.com/openwatersio/signalk-ui/pull/110) works in the Notifications tab. With A that page opens from the bell.
@@ -214,12 +220,13 @@ The person's name is at the foot of the side menu, and is a round button beside 
 - **"…" lists what is left in the same order.** It is called More, as both systems call it.
 - **A page's place has the page's own icon and name.**
 - **The side menu folds with a button at its head,** to the icons it already has on an upright tablet. A screen remembers it.
-- **No address moves.**
+- **No address stops working.** The one new address is the list of the boat's settings.
+- **Account's content goes into Settings,** with the boat's settings under the boat's row.
+- **A phone keeps its tabs under an open app,** to begin with.
 
 ## Questions
 
 1. **Do pages replace Home's tabs, dots and swiping?** Yes. A page then has one way in on every screen.
 2. **Does Data keep a tab on a phone once there are four pages?** No. The first four places show, and Data is behind "…".
 3. **Where does Notifications go?** A, the bell beside each page's buttons.
-4. **Does an open app get a slim bar of ours?** Yes, with A. Whether a phone keeps its tabs under it is tried both ways first.
-5. **Where does Account's content go?** Into Settings, which everyone gets.
+4. **Does an open app get a slim bar of ours?** Yes, with A.
