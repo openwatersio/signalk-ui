@@ -290,7 +290,7 @@ These would help other clients the most:
 - **Where:** `src/tokensecurity.ts`, `setAccessRequestStatus`. It finds the request by `accessIdentifier`, which is a device's `clientId` or a person's user name, and not by `requestId`.
 - **What happens:** someone's request for an account can wait beside a device's with the same name, since only a device's request is checked against those waiting. An admin who approves the person's gives that permission to whichever came first. A device can ask as `anna` just before Anna does and get what she was given.
 - **Evidence:** reproduced on 2.38.2 by the browser tests, with a tablet and a person asking under one name.
-- **In this UI:** the web reads the list again before it approves, and won't approve either of two with the same name. Deny denies as many as the list has with the name. A request that arrives between the reading and the approval can still get it.
+- **In this UI:** the web reads the list again before it approves, and won't approve either of two with the same name. Deny denies as many as the list has with the name. The phone apps do the same. A request that arrives between the reading and the approval can still get it.
 - **What would need to change:** take the `requestId` in the address, and refuse a second request with a name that is waiting.
 - **Status:** not reported upstream.
 
@@ -299,7 +299,7 @@ These would help other clients the most:
 - **Where:** `src/tokensecurity.ts`, `validateAccessRequest` and `setAccessRequestStatus`. The first accepts anything with a `userId` and a password. The second makes a device's token whenever there is a `clientId`.
 - **What happens:** a request with both looks like a person's to a page that goes by `userId`. Approving it gives a device access, and the admin was never asked when that should end.
 - **Evidence:** reproduced on 2.38.2 by a browser test.
-- **In this UI:** the web shows it as a device's, with its expiration.
+- **In this UI:** the web and the phone apps show it as a device's, with its expiration.
 - **What would need to change:** refuse a request with both.
 - **Status:** not reported upstream.
 
@@ -345,6 +345,15 @@ These would help other clients the most:
 - **Evidence:** read in 2.38.2. The cached ones are sent before the next message from the client is handled, but once more than 512 KB of anything is waiting to go out (`BACKPRESSURE_ENTER` changes how much), `BackpressureManager` holds them back while an answer to a request goes ahead.
 - **In this UI:** the page and the phone apps ask about a request that doesn't exist right after subscribing, and what comes before the 404 was already there. On a boat with very many notifications and a slow link, one that comes after it looks new.
 - **Status:** not reported upstream.
+
+## A notification can have a state Signal K doesn't have
+
+- **Where:** the server passes on whatever state it is given. Two of its own neighbors send `warning`, where Signal K's name is `warn`: [signalk-venus-plugin](https://github.com/sbender9/signalk-venus-plugin) up to 2.4.1, in `convertAlarmToNotification`, and `@signalk/n2k-signalk` 4.7.0 for Simrad alarms, in `simrad/130850`.
+- **What happens:** an app that goes by the names Signal K has shows nothing. Every warning from a Victron system is missing from it, such as two devices with the same name on a VE.Can network. The server also ranks an unknown state as low as `normal`, so one that was acknowledged, ended and came back can arrive already acknowledged.
+- **Evidence:** seen on a boat with 2.37.0, at `notifications.electrical.vecan.vecan0.sameUniqueNameUsed`. The ranking is `syncFromNotificationUpdate` in `src/api/notifications/alarm.ts`, read in 2.38.2.
+- **In this UI:** a state it doesn't know counts as a warning. Only `normal`, `nominal` and a missing state show nothing.
+- **What would need to change:** n2k-signalk would send `warn`, and the server would refuse, log or rank a state that isn't one of its own.
+- **Status:** fixed in signalk-venus-plugin by [#205](https://github.com/sbender9/signalk-venus-plugin/pull/205), in the 2.5.0 beta. The rest isn't reported upstream.
 
 ## A plugin's error has no start time
 
@@ -532,10 +541,10 @@ These would help other clients the most:
 ## An answered warning can take the sound off the alarm after it
 
 - **Where:** `src/api/notifications/alarm.ts`, `alignAlarmMethod()`.
-- **What happens:** the server answers by taking `sound` out of the notification's own `method`, or everything when it is acknowledged. A plugin that raises the next level with the method it finds there then raises it without sound. The Anchor Alarm plugin does, in `getAnchorAlarmDelta`: with its warning turned on, silencing or acknowledging the warning means the alarm for a dragging anchor makes no sound. The server clears `silenced`, but nothing puts the sound back.
-- **Evidence:** a warning silenced on 2.38.2, then an alarm sent with the warning's method: it arrives with `method: ["visual"]` and `silenced: false`. What the plugin does is from reading its code.
+- **What happens:** the server answers by taking `sound` out of the notification's own `method`, or everything when it is acknowledged. A plugin that raises the next level with the method it finds there then raises it without sound. The Anchor Alarm plugin does, in `getAnchorAlarmDelta`: with its warning turned on, silencing or acknowledging the warning means the alarm for a dragging anchor makes no sound. signalk-venus-plugin does too, in `convertAlarmToNotification`, so a Victron warning that someone answered and that then gets worse makes no sound. The server clears `silenced`, but nothing puts the sound back.
+- **Evidence:** a warning silenced on 2.38.2, then an alarm sent with the warning's method: it arrives with `method: ["visual"]` and `silenced: false`. What the Anchor Alarm plugin does is from reading its code. What the Victron plugin does was read in 2.4.1 and its main branch, and running the server's own `Alarm` with the values it sends gives the same silent alarm.
 - **In this UI:** that alarm shows and makes no sound, because it looks the same as one an admin turned the sound off for.
-- **What would need to change:** leave `method` as it was sent and say what was answered in `status` alone, or keep the original method beside it. The plugin could also stop copying.
+- **What would need to change:** leave `method` as it was sent and say what was answered in `status` alone, or keep the original method beside it. The plugins could also stop copying.
 
 ## A screen that isn't signed in can't silence an alarm
 

@@ -13,6 +13,15 @@ final class Servers {
     private(set) var openID: UUID?
     /// Where in the menu to go next, such as after touching an alert.
     var destination: Place?
+    /// The notification someone touched, for its page to open.
+    var touched: Touched?
+    /// Counts them, so whatever covers the page closes.
+    private(set) var timesTouched = 0
+
+    struct Touched: Equatable {
+        let boat: UUID
+        let id: String
+    }
 
     @ObservationIgnored private let secrets = Keychain()
     @ObservationIgnored private let defaults: UserDefaults
@@ -103,6 +112,13 @@ final class Servers {
         save()
     }
 
+    /// Opens a notification's page, from wherever someone touched it.
+    func open(_ session: Session, showing id: String) {
+        touched = Touched(boat: session.id, id: id)
+        timesTouched += 1
+        open(session, at: .notifications)
+    }
+
     /// Opens the demo, and puts it in the list when it isn't there: someone can have removed it, or have saved their list before
     /// there was one.
     func openDemo() {
@@ -181,4 +197,10 @@ struct UsesHTTPS: Error {
 extension Session {
     /// The most urgent notification nobody has acknowledged.
     var urgent: BoatNotification? { notifications.first { !$0.isAcknowledged } }
+
+    /// How much needs someone here: what the boat raises, and who asks for access. Not being able to tell counts as one.
+    var waitingCount: Int {
+        let asking = if case .failed = requests { 1 } else { requests.value?.count ?? 0 }
+        return notifications.count { !$0.isAcknowledged } + asking
+    }
 }

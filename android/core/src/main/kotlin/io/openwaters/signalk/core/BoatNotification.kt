@@ -105,22 +105,32 @@ data class BoatNotification(
 
         internal fun keyOf(path: String, source: String?) = "$path ${source.orEmpty()}"
 
-        /** Reads one from the value at its path. Nothing comes back for normal, nominal, a cleared one, or anything else. */
+        /**
+         * How urgent a state is, or nothing when it's fine. Signal K passes on whatever a plugin sends, so one it doesn't have a
+         * name for counts as a warning: something is wrong, and nobody knows how badly.
+         */
+        private fun levelOf(state: String): UrgentLevel? {
+            val name = state.trim().lowercase()
+            if (name in setOf("", "normal", "nominal")) return null
+            return UrgentLevel.entries.find { it.name.lowercase() == name } ?: UrgentLevel.WARN
+        }
+
+        /** Reads one from the value at its path. Nothing comes back for normal, nominal, a cleared one, or one without a state. */
         fun read(path: String, value: JsonElement, timestamp: String? = null, source: String? = null): BoatNotification? {
             if (!path.startsWith(PREFIX) || HOUSEKEEPING.any(path::startsWith)) return null
-            val level = UrgentLevel.entries.find { it.name.lowercase() == value["state"].string } ?: return null
+            val level = levelOf(value["state"].string.orEmpty()) ?: return null
             val status = value["status"]
             val id = value["id"].string?.ifEmpty { null }
             val hasSound = JsonPrimitive("sound") in value["method"].array
             val isSilenced = status["silenced"].bool == true
             val isAcknowledged = status["acknowledged"].bool == true
-            // The server leaves both of its own flags on after an answer, and refuses to silence an emergency.
+            // The server leaves both of its own flags on after an answer, and refuses to silence an emergency. An alert only chimes once.
             val isOpen = id != null && !isAcknowledged
             return BoatNotification(
                 path, source, id, level, value["message"].string.orEmpty().trim(), timestamp, value["createdAt"].string,
                 hasSound, isSilenced, isAcknowledged, status["acknowledgedAt"].string,
                 canSilence = isOpen && status["canSilence"].bool == true && hasSound && !isSilenced &&
-                    level != UrgentLevel.EMERGENCY,
+                    (level == UrgentLevel.WARN || level == UrgentLevel.ALARM),
                 canAcknowledge = isOpen && status["canAcknowledge"].bool == true,
             )
         }

@@ -108,6 +108,7 @@ A rule marked **ours** is our own choice where Apple gives none.
 - After a no, the app goes on working, says what is missing where it would have been, and offers a button to Settings. **Ours.**
 - Time Sensitive is for something happening now or within the hour. Critical needs Apple's approval. [HIG](https://developer.apple.com/design/human-interface-guidelines/managing-notifications#Integrating-with-Focus)
 - A notification says what is wrong without the app being opened, and its buttons do something. None of them only opens the app. [HIG](https://developer.apple.com/design/human-interface-guidelines/notifications#Notification-actions)
+- **Ours:** Touching a notification opens the page of what it's about, never only the app or a list to look through.
 - One notification for each event. [HIG](https://developer.apple.com/design/human-interface-guidelines/notifications#Best-practices) **Ours:** an alarm that nobody answers gets louder, since someone may be asleep.
 
 ## Search

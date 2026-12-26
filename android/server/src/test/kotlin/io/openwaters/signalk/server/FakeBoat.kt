@@ -28,6 +28,10 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
     var requestStatus = 200
     var level = "admin"
     var own = "{}"
+    /** Who asks for access. */
+    @Volatile var requests = "[]"
+    /** Each answer it was given, with what came along. */
+    val answers = CopyOnWriteArrayList<String>()
     /** All the boat's data, for a test that needs more than its speed. */
     @Volatile var tree: String? = null
     /** What stands in for the server on some of its paths, such as a page from something on the way. */
@@ -99,6 +103,12 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
             "/signalk/v1/requests/7" -> json(requestAnswer, requestStatus)
             else -> when {
                 !isIn -> json("Unauthorized", 401)
+                request.method == "PUT" || path.endsWith("/acknowledge") -> {
+                    answers += listOf(request.method, path, request.body?.utf8().orEmpty()).joinToString(" ").trim()
+                    if (request.method == "PUT") requests = "[]"
+                    json("\"Request updated\"")
+                }
+                path == "/skServer/security/access/requests" -> json(requests)
                 path == "/skServer/webapps" -> json("""[{"name":"kip","keywords":["signalk-webapp"]},{"name":"dock","keywords":["signalk-webapp"]}]""")
                 path.startsWith("/signalk/v1/applicationData/global") -> json("""{"home":{"pages":[{"items":[{"type":"app","id":"kip"}]}]}}""")
                 path.startsWith("/signalk/v1/applicationData") -> json(own)

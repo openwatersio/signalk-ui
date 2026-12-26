@@ -1,6 +1,7 @@
 package io.openwaters.signalk.server
 
 import io.openwaters.signalk.core.Access
+import io.openwaters.signalk.core.AccessRequest
 import io.openwaters.signalk.core.BoatApp
 import io.openwaters.signalk.core.BoatData
 import io.openwaters.signalk.core.BoatNotification
@@ -8,8 +9,10 @@ import io.openwaters.signalk.core.BoatNotifications
 import io.openwaters.signalk.core.Climbs
 import io.openwaters.signalk.core.Conditions
 import io.openwaters.signalk.core.Delta
+import io.openwaters.signalk.core.Expiration
 import io.openwaters.signalk.core.Home
 import io.openwaters.signalk.core.Meta
+import io.openwaters.signalk.core.Permission
 import io.openwaters.signalk.core.array
 import io.openwaters.signalk.core.bool
 import io.openwaters.signalk.core.get
@@ -97,15 +100,46 @@ data class SessionState(
     val isCatchingUp: Boolean = false,
     /** The keys of those it has said again so far, while it is. */
     val heardAgain: Set<String> = emptySet(),
+    /** Someone has signed in here and not signed out since, even where the server no longer takes the sign-in. */
+    val hasSignedIn: Boolean = false,
+    /** Everyone and everything asking for access, once an admin's phone has heard. */
+    val requests: List<AccessRequest>? = null,
+    /** Why it couldn't hear of any. */
+    val requestsError: String? = null,
 ) {
     fun titleOf(notification: BoatNotification) = notification.title(about[notification.subject])
     fun subjectNameOf(notification: BoatNotification) = notification.subjectName(about[notification.subject])
+
+    /** Whether this phone hears of requests for access at all. */
+    val answersRequests get() = access?.let { it.isAdmin && !it.isOpen } == true
+
+    /** What someone here can say to it. The server refuses an answer from anyone who may only look. */
+    fun answersTo(notification: BoatNotification): List<Answer> = if (access?.canWrite != true || notification.id == null) emptyList() else listOfNotNull(
+        Answer.ACKNOWLEDGE.takeIf { notification.canAcknowledge }, Answer.SILENCE.takeIf { notification.canSilence },
+    )
+
+    /**
+     * Someone who isn't signed in where they could be, so they have nothing to answer. Whoever lost a sign-in without signing out
+     * still counts on this phone, and hears alarms as before.
+     */
+    val isVisitor get() = access?.canSignIn == true && !hasSignedIn
+
+    /** How hard to try about a notification on this phone. */
+    fun attempt(notification: BoatNotification, now: Long) = climbs.attempt(notification, now).let { if (isVisitor) it.plain else it }
 
     /** The boat shows nothing until someone does something about it. A connection that is only lost comes back by itself. */
     val isClosed get() = trouble != null || connection == Connection.LOCKED
 
     /** Still what it was, except that nobody is known to be at the address. */
     internal val away get() = copy(connection = if (connection == Connection.OPEN) Connection.CONNECTING else connection, url = null)
+}
+
+/** What someone can say to a notification, for everyone on the boat. */
+enum class Answer {
+    /** Someone has seen it. */
+    ACKNOWLEDGE,
+    /** Its sound stops on every device, and it goes on asking for someone. */
+    SILENCE,
 }
 
 /** How a sign-in ended. */
@@ -117,7 +151,13 @@ enum class SignOut {
 }
 
 /** Your own boat's data, while something reads it. */
-data class DataState(val data: BoatData = BoatData(), val isLoading: Boolean = true, val error: String? = null)
+data class DataState(
+    val data: BoatData = BoatData(),
+    val isLoading: Boolean = true,
+    val error: String? = null,
+    /** Nothing has followed it since it was read, so what it says can be from long ago. */
+    val isOld: Boolean = false,
+)
 
 /** The apps on the boat's server, and what is on Home. */
 data class HomeState(
@@ -146,7 +186,7 @@ class Session(
     val id = saved.id
     private val _saved = MutableStateFlow(saved)
     val saved: StateFlow<SavedServer> = _saved.asStateFlow()
-    private val _state = MutableStateFlow(SessionState())
+    private val _state = MutableStateFlow(SessionState(hasSignedIn = saved.hasSignedIn))
     val state: StateFlow<SessionState> = _state.asStateFlow()
     private val _data = MutableStateFlow(DataState())
     /** Follows the boat's data while anyone collects it. */
@@ -175,6 +215,7 @@ class Session(
     private var heard = BoatNotifications()
     private var hasHeardAll = false
     private var readingPartUnits: Job? = null
+    private var readingRequests: Job? = null
     /** How far the boat's clock is ahead of this phone's, in milliseconds. */
     private var boatAhead = 0L
     /** What has been asked about on this connection, with the time each limit was passed. */
@@ -312,11 +353,18 @@ class Session(
                 launch { askForConditions(http, stream) }
                 launch { loadHome(http, login) }
                 launch { readName(http) }
+                launch {
+                    while (true) {
+                        readRequestsNow(http)
+                        delay(REREAD_REQUESTS_MS.milliseconds)
+                    }
+                }
                 follow()
                 for (message in stream.messages) receive(message)
             } finally {
                 if (this@Session.stream === stream) this@Session.stream = null
                 coroutineContext[Job]?.children?.forEach { it.cancel() }
+                _data.update { it.copy(isOld = true) }
                 // Nothing more is coming that an alert should wait for.
                 _state.update { it.copy(learning = emptySet(), isCatchingUp = false) }
             }
@@ -358,6 +406,7 @@ class Session(
                 learning = state.learning + (toLearn - state.about.keys),
             )
         }
+        if (delta.updates.any { update -> update.values.any { AccessRequest.isAbout(it.path) } }) readRequestsSoon()
         feed.keepMeta(delta)
         for (path in toLearn) listening?.launch {
             val reading = launch { readMeta(path) }
@@ -387,7 +436,7 @@ class Session(
 
     private suspend fun readMeta(path: String) {
         val url = state.value.url ?: return
-        val address = path.split('.').joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+        val address = path.split('.').joinToString("/", transform = ::part)
         var fields: JsonObject
         do {
             val changes = feed.metaChanges(path)
@@ -418,7 +467,7 @@ class Session(
             val definitions = read("$UNITS_API/definitions")
             if (definitions != null) _unitDefinitions.value = definitions
             val own = read("/signalk/v1/applicationData/user/unitpreferences/1.0.0")["activePreset"].string
-                ?.let { read("$UNITS_API/presets/${URLEncoder.encode(it, "UTF-8").replace("+", "%20")}") }
+                ?.let { read("$UNITS_API/presets/${part(it)}") }
             val preset = own ?: read("$UNITS_API/active") ?: return@launch
             val units = BoatData.partUnitsFrom(preset, read("$UNITS_API/categories"), definitions, read("$UNITS_API/primary-categories"))
             feed.prefer(units)
@@ -433,6 +482,118 @@ class Session(
             _state.update { it.copy(notifications = it.notifications.close(notification)) }
         }
     }
+
+    // Answering
+
+    /** Answers it for everyone. The change comes back from the boat, as it does to every other device. */
+    suspend fun answer(notification: BoatNotification, answer: Answer) {
+        val id = notification.id ?: return
+        // It goes on when whoever answered has left the page.
+        scope.async(line) { reachable().ask("/signalk/v2/api/notifications/${part(id)}/${answer.name.lowercase()}", method = "POST") }.await()
+    }
+
+    suspend fun answer(request: AccessRequest, approves: Boolean, permission: Permission, expiration: Expiration) {
+        scope.async(line) {
+            val http = reachable()
+            val before = era
+            // How many wait under its name. Without the server's list, those last heard of.
+            var named = state.value.requests.orEmpty().count { it.identifier == request.identifier }
+            if (approves) {
+                // The server gives the answer to the first with the name, which can be a stranger's, so a yes goes by its newest list.
+                val read = ++requestReads
+                val list = http.ask(REQUESTS)
+                val all = AccessRequest.all(list) ?: throw ServerError(200, "Signal K answered with something else.")
+                // Someone who signed out in the meantime gives no answer.
+                checkStill(before, http)
+                if (read == requestReads) _state.update { it.copy(requests = all, requestsError = null) }
+                named = AccessRequest.countNamed(request.identifier, list)
+                if (named > 1) throw ServerError(409, "Another request uses the same name. Deny both, and they can ask again.")
+                if (all.none { it.id == request.id }) throw hasEnded()
+            } else {
+                val list = try { http.ask(REQUESTS) } catch (_: IOException) { null }
+                checkStill(before, http)
+                if (list is JsonArray) {
+                    named = AccessRequest.countNamed(request.identifier, list)
+                    if (named == 0) {
+                        readRequestsNow(http)
+                        throw hasEnded()
+                    }
+                }
+            }
+            suspend fun send() = http.ask(
+                "$REQUESTS/${part(request.identifier)}/${if (approves) "approved" else "denied"}",
+                JsonObject(mapOf("permissions" to JsonPrimitive(permission.id), "expiration" to JsonPrimitive(expiration.id))), "PUT",
+            )
+            send()
+            // A no goes to the first with the name too. All of them are denied, or the one meant could be the one left.
+            // This can go once Signal K takes the request's own ID.
+            var denied = 1
+            if (!approves) try {
+                repeat(named - 1) {
+                    if (!isStill(before, http)) return@async
+                    send()
+                    denied++
+                }
+                denied = Int.MAX_VALUE
+            } catch (error: ServerError) {
+                // The server says this when none is left, and also when it couldn't save. Its list says which.
+                if (error.status != 500) throw error
+            }
+            if (!isStill(before, http)) return@async
+            // Reading the list can fail, and one that is answered can't be answered again.
+            _state.update { state ->
+                var left = denied
+                state.copy(requests = state.requests?.filter { if (approves) it.id != request.id else it.identifier != request.identifier || left-- <= 0 })
+            }
+            readRequestsNow(http)
+        }.await()
+    }
+
+    private fun hasEnded() = ServerError(404, "It has ended, or was answered somewhere else.")
+
+    private fun isStill(before: Int, http: Http) = era == before && state.value.url == http.url
+
+    private fun checkStill(before: Int, http: Http) {
+        if (!isStill(before, http)) throw IOException("The connection has changed.")
+    }
+
+    /** Asks again who wants access, such as after it couldn't be read. */
+    fun reloadRequests() {
+        scope.launch(line) { state.value.url?.let { readRequestsNow(http(it)) } }
+    }
+
+    private fun reachable() = http(state.value.url ?: throw IOException(UNREACHABLE))
+
+    /** The server announces an answer a moment before it takes the request off its list. */
+    private fun readRequestsSoon() {
+        val url = state.value.url ?: return
+        readingRequests?.cancel()
+        readingRequests = listening?.launch {
+            delay(ANNOUNCED_EARLY_MS.milliseconds)
+            readRequestsNow(http(url))
+        }
+    }
+
+    /** Counts the times the requests were asked for, since only the last answer is current. */
+    private var requestReads = 0
+
+    private suspend fun readRequestsNow(http: Http) {
+        val read = ++requestReads
+        val before = era
+        fun show(change: (SessionState) -> SessionState) {
+            if (read == requestReads && era == before && state.value.url == http.url) _state.update(change)
+        }
+        if (!state.value.answersRequests) return show { it.copy(requests = null, requestsError = null) }
+        try {
+            val found = AccessRequest.all(http.ask(REQUESTS)) ?: throw ServerError(200, "Signal K answered with something else.")
+            show { it.copy(requests = found, requestsError = null) }
+        } catch (error: IOException) {
+            // Those already here can still be answered.
+            show { if (it.requests == null) it.copy(requestsError = wordsFor(error)) else it }
+        }
+    }
+
+    private fun part(text: String) = URLEncoder.encode(text, "UTF-8").replace("+", "%20")
 
     private suspend fun readName(http: Http) {
         val name = try {
@@ -499,6 +660,7 @@ class Session(
             loadData()
         } else {
             stopLoading()
+            _data.update { it.copy(isOld = true) }
             // The only unsubscribe the server accepts. It ends every subscription, so the others start again.
             stream.send(request("*", "unsubscribe", JsonObject(mapOf("path" to JsonPrimitive("*")))))
             if (followsConditions) subscribe(stream, *Conditions.PATHS.toTypedArray())
@@ -620,12 +782,12 @@ class Session(
 
     private fun signedIn(token: String, user: String, url: String) {
         era++
-        save { it.copy(signIns = it.signIns + (url to SignIn(token, user)), request = null) }
+        save { it.copy(signIns = it.signIns + (url to SignIn(token, user)), request = null, hasSignedIn = true) }
         startOver()
     }
 
     private fun startOver() {
-        _state.update { it.copy(wasSignedOut = false, refusal = null) }
+        _state.update { it.copy(wasSignedOut = false, refusal = null, hasSignedIn = saved.value.hasSignedIn) }
         forget()
         // The server decides what a connection may see when it opens.
         restartLater()
@@ -639,7 +801,7 @@ class Session(
         _data.value = DataState()
         _unitDefinitions.value = null
         _home.value = HomeState()
-        _state.update { it.copy(access = null, conditions = null, notifications = BoatNotifications(), climbs = Climbs(), about = emptyMap()) }
+        _state.update { it.copy(access = null, conditions = null, notifications = BoatNotifications(), climbs = Climbs(), about = emptyMap(), requests = null, requestsError = null) }
     }
 
     /** Restarting ends whatever runs inside the connection, which may be what asked for it. */
@@ -649,7 +811,7 @@ class Session(
 
     suspend fun signOut() = withContext(line) {
         era++
-        save { it.copy(signIns = emptyMap(), request = null) }
+        save { it.copy(signIns = emptyMap(), request = null, hasSignedIn = false) }
         startOver()
         _signOuts.tryEmit(SignOut.CHOSEN)
     }
@@ -767,6 +929,10 @@ class Session(
     companion object {
         private const val SELF_API = "/signalk/v1/api/vessels/self"
         private const val NOTIFICATIONS = "notifications.*"
+        private const val REQUESTS = "/skServer/security/access/requests"
+        private const val ANNOUNCED_EARLY_MS = 1000L
+        /** The server drops a request after an hour, and doesn't say so. */
+        private const val REREAD_REQUESTS_MS = 5 * 60_000L
         private const val UNREACHABLE = "Can’t reach Signal K."
         private const val RETRY_MS = 2000L
         /** Someone may turn security off, or let everyone look. */
