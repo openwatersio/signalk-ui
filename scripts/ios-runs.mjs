@@ -96,6 +96,9 @@ const isFinding = ({ name }) => name.startsWith('Find a Mac')
 /** Whether a run is about to test the app, or doing so. */
 export const isTesting = (jobs) => jobs.some((job) => isOpen(job) && (isIOS(job) || isFinding(job)))
 
+/** Whether its tests of the app have passed. */
+const hasTested = (jobs) => jobs.some((job) => isIOS(job) && job.conclusion === 'success')
+
 /** Whether something has gone wrong in a run, even if other jobs go on. */
 export function hasGoneWrong(jobs) {
   const isFine = ({ conclusion }) => ['success', 'skipped'].includes(conclusion)
@@ -203,7 +206,10 @@ export async function stopOlder({ before, commit }, call = ask, pause = 30_000) 
           if (todo === 'wait') continue
           if (todo === 'stop') {
             // The older run is the only one left if this one has ended or failed since.
-            if (hasEnded(await call('GET', `runs/${own.id}`)) || hasGoneWrong(await jobsOf(own))) return
+            const jobs = await jobsOf(own)
+            if (hasEnded(await call('GET', `runs/${own.id}`)) || hasGoneWrong(jobs)) return
+            // It may have found no Mac since, or be between finding one and starting there.
+            if (!isTesting(jobs) && !hasTested(jobs)) continue
             await call('POST', `runs/${run.id}/cancel`)
           }
           settled.add(run.id)

@@ -442,48 +442,40 @@ it('agrees with the workflows on names', () => {
 
 describe('a run whose tests lost our Mac', () => {
   const workflow = readFileSync('.github/workflows/native.yml', 'utf8')
-  const last = workflow.slice(workflow.indexOf('\n  native:\n'))
-  const script = last.slice(last.lastIndexOf('run: |\n') + 7).replace(/^ {10}/gm, '')
-  /** What the last job says about a run, and whether it passes. */
-  const verdict = (env) => {
+  const jobs = workflow.split(/^ {2}(?=[\w-]+:$)/m)
+  const [, , untested, verdict] = jobs
+    .find((job) => job.startsWith('native:'))
+    .split(/^ {6}- /m)
+    .slice(1)
+    .map((step) => step.split(/^ {8}run: \|\n/m)[1]?.replace(/^ {10}/gm, ''))
+  const run = (script, env) => {
     const { status, stdout } = spawnSync('bash', ['-eo', 'pipefail', '-c', script], {
       encoding: 'utf8',
-      env: {
-        PATH: process.env.PATH,
-        GITHUB_STEP_SUMMARY: '/dev/null',
-        PINS: 'success',
-        CORE: 'success',
-        ANDROID: 'skipped',
-        WANTED: 'true',
-        FOUND: 'success',
-        TRIED: 'true',
-        TRIED_AGAIN: 'true',
-        RETRY: 'Run all jobs again',
-        ...env
-      }
+      env: { PATH: process.env.PATH, GITHUB_STEP_SUMMARY: '/dev/null', RETRY: 'run it again', ...env }
     })
-    return { passes: status === 0, says: stdout.match(/^::error title=iOS app not tested::(.*)$/m)?.[1] }
+    return { passes: status === 0, says: stdout.match(/^::error .*$/gm) ?? [] }
   }
 
-  it('fails and says why', () => {
-    expect(verdict({})).toEqual({ passes: false, says: expect.stringMatching(/twice.*memory.*Run all jobs again/) })
-    const once = verdict({ TRIED_AGAIN: 'false' })
-    expect(once).toEqual({ passes: false, says: expect.stringContaining('went away') })
-    const never = verdict({ TRIED: 'false', TRIED_AGAIN: 'false' })
-    expect(never).toEqual({ passes: false, says: expect.stringContaining('None of our Macs') })
+  it('says why', () => {
+    const why = (env) => run(untested, env).says[0]
+    expect(why({ LABEL: 'a', TRIED: 'true', TRIED_AGAIN: 'true' })).toMatch(/twice.*memory.*run it again/)
+    expect(why({ LABEL: 'a', TRIED: 'true', TRIED_AGAIN: 'false' })).toContain('did not take them again')
+    expect(why({ LABEL: 'a', TRIED: 'false', TRIED_AGAIN: 'false' })).toContain('Only some of the jobs')
+    expect(why({ LABEL: '', TRIED: 'false', TRIED_AGAIN: 'false' })).toContain('None of our Macs')
   })
 
-  it('says nothing of the kind when the tests ran, or did not have to', () => {
-    expect(verdict({ IOS: 'success' })).toEqual({ passes: true })
-    expect(verdict({ IOS: 'failure', OURS: 'failure' })).toEqual({ passes: false })
-    expect(verdict({ FOUND: 'skipped', IOS: 'success' })).toEqual({ passes: true })
-    expect(verdict({ FOUND: 'skipped', PASSED: 'a run' })).toEqual({ passes: true })
-    expect(verdict({ FOUND: 'skipped', WANTED: '' })).toEqual({ passes: true })
-    expect(verdict({ FOUND: 'cancelled' })).toEqual({ passes: false })
+  it('fails unless the app passed, and names the merges once', () => {
+    const wanted = { PINS: 'success', CORE: 'success', ANDROID: 'skipped', WANTED: 'true', COVERS: '- a', NAMES: 'a' }
+    const merges = [expect.stringContaining('did not pass')]
+    expect(run(verdict, { ...wanted, IOS: 'success' })).toEqual({ passes: true, says: [] })
+    expect(run(verdict, { ...wanted, PASSED: 'a run' })).toEqual({ passes: true, says: [] })
+    expect(run(verdict, { ...wanted, IOS: 'failure' })).toEqual({ passes: false, says: merges })
+    expect(run(verdict, wanted)).toEqual({ passes: false, says: merges })
+    expect(run(verdict, { ...wanted, SAID_WHY: 'true' })).toEqual({ passes: false, says: [] })
   })
 
   it('leaves GitHub’s Macs only what ours may not take', () => {
-    const job = workflow.split(/^ {2}(?=[\w-]+:$)/m).find((each) => each.startsWith('ios-app:'))
+    const job = jobs.find((each) => each.startsWith('ios-app:'))
     expect(job).toContain('runner: xcode-27')
     expect(job).toContain("needs.find-mac.result == 'skipped'")
   })
