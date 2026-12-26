@@ -29,13 +29,28 @@ interface RowProps {
   href?: string
   /** A button of its own beside the link. */
   action?: ReactNode
+  /** Keeps the chevron after `action`, for a button that is only sometimes there. */
+  chevron?: boolean
   className?: string
   /** Names the control in `end`, so pressing anywhere on the row works it. */
   htmlFor?: string
 }
 
 /** One line in a card: a link when it has `to` or `href`, a label when it has `htmlFor`, otherwise just text. */
-export function Row({ title, line, media, end, to, state, current, href, action, htmlFor, className }: RowProps) {
+export function Row({
+  title,
+  line,
+  media,
+  end,
+  to,
+  state,
+  current,
+  href,
+  action,
+  chevron,
+  htmlFor,
+  className
+}: RowProps) {
   const content = (
     <>
       {media}
@@ -45,7 +60,7 @@ export function Row({ title, line, media, end, to, state, current, href, action,
       </span>
       {end && <span className="flex flex-none items-center gap-2 text-sm text-muted-foreground">{end}</span>}
       {href && <ExternalLink className="size-4 flex-none text-muted-foreground/70" />}
-      {to && !action && <ChevronRight className="size-5 flex-none text-muted-foreground/70" />}
+      {to && !action && !chevron && <ChevronRight className="size-5 flex-none text-muted-foreground/70" />}
     </>
   )
   const style = cn(
@@ -56,10 +71,13 @@ export function Row({ title, line, media, end, to, state, current, href, action,
     (to || href) &&
       'outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset active:bg-muted',
     current && 'bg-muted hover:bg-muted',
-    to && action && 'has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50 has-[a:focus-visible]:ring-inset',
+    to &&
+      (action || chevron) &&
+      'has-[>a:focus-visible]:ring-3 has-[>a:focus-visible]:ring-ring/50 has-[>a:focus-visible]:ring-inset',
     className
   )
-  if (to && action)
+  // The same elements with and without an action, so one that comes or goes doesn't take the focus off the link.
+  if (to && (action || chevron))
     return (
       // The link covers the whole row, and the button sits on top of it.
       <div className={style}>
@@ -72,7 +90,8 @@ export function Row({ title, line, media, end, to, state, current, href, action,
         >
           {content}
         </Link>
-        <div className="relative z-10 flex-none">{action}</div>
+        {action && <div className="relative z-10 flex-none">{action}</div>}
+        {chevron && <ChevronRight className="size-5 flex-none text-muted-foreground/70" />}
       </div>
     )
   if (to)

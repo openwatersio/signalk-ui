@@ -360,6 +360,50 @@ test('pauses the values everywhere in Data, but not what needs someone', async (
   await expect(page.getByRole('button', { name: 'Resume' })).toHaveCount(0)
 })
 
+test('the mark on a level opens its notification, even when nothing reports what it’s about', async ({ page }) => {
+  const raise = (message: string) => ({ state: 'warn', method: ['visual'], message })
+  const raised = {
+    'notifications.electrical.markTest.vecan': raise('No CAN traffic'),
+    'notifications.performance.markTest': raise('Too slow')
+  }
+  await page.goto('#/data')
+  await report(page, { ...raised, 'electrical.markTest.voltage': 12 })
+  const mark = page.getByRole('link', { name: 'Warning: No CAN traffic' })
+  const value = page.getByRole('region', { name: 'Value', exact: true })
+  try {
+    // From the top, from further down, and from a search that doesn't find it.
+    for (const start of ['#/data', '#/data/electrical', '#/data?q=voltage']) {
+      await page.goto(start)
+      await mark.last().click()
+      await expect(page).toHaveURL(/#\/data\/electrical\/markTest\/vecan$/)
+      await expect(value.getByText('No CAN traffic')).toBeVisible()
+    }
+    // The rest of the row still opens the level.
+    await page.goto('#/data')
+    await page.getByRole('link', { name: 'Electrical', exact: true }).click()
+    await expect(page).toHaveURL(/#\/data\/electrical$/)
+    await page.goto('#/data')
+    await page.getByRole('link', { name: 'Warning: Too slow' }).click()
+    await expect(value.getByText('Too slow')).toBeVisible()
+    // Another vessel's page for the same path says nothing about your boat.
+    await report(page, { 'performance.markTest': 3 }, 'vessels.urn:mrn:imo:mmsi:230099321')
+    await page.goto('#/data/vessels/urn:mrn:imo:mmsi:230099321/performance/markTest')
+    await expect(value.getByText('Raw data')).toBeVisible()
+    await expect(value.getByText('Too slow')).toHaveCount(0)
+    // One that ends doesn't take the focus off the level.
+    await page.goto('#/data')
+    await expect(mark).toBeVisible()
+    const level = page.getByRole('link', { name: 'Electrical', exact: true })
+    await level.focus()
+    await report(page, { 'notifications.electrical.markTest.vecan': null })
+    await expect(mark).toHaveCount(0)
+    await expect(level).toBeFocused()
+  } finally {
+    await report(page, Object.fromEntries(Object.keys(raised).map((path) => [path, null])))
+  }
+  await expect(mark).toHaveCount(0)
+})
+
 test('stays paused through a lost connection', async ({ page }) => {
   let isReachable = true
   let stream: WebSocketRoute | undefined
