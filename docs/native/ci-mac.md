@@ -11,11 +11,19 @@ GitHub often has no Mac free, so iOS jobs go to a Mac of ours first. It runs the
 3. It registers a runner that takes one job, for that run only, and marks the commit with a status named after the run. The workflow sees the status and sends the job. These statuses also show up among a pull request's checks, always as passed.
 4. When the job ends, the copy is deleted.
 
-If no Mac answers, or ours goes away before the job finishes, the job runs on GitHub's. A test that fails on ours fails the run, and isn't tried again on GitHub's. To try it again, run all jobs again, not only the failed ones.
+If no Mac answers, the job runs on GitHub's.
 
-There is one gap. If our Mac goes away in the seconds between answering and getting the job, GitHub keeps the job waiting for up to a day. The program looks for such a job when it is back, and tries to take it three times. If a run is stuck on "iOS app on our Mac" or "Upload on our Mac", cancel it and start it again.
+If our Mac runs low on memory during a test job, the program stops the job, and it can take GitHub ten minutes to notice. **Find a Mac again** then waits up to 45 minutes for the same Mac, and the job starts over there. The Mac doesn't answer if a step had already failed, if the job ran out of time, or if the program has restarted since. Without an answer, or if the second try is stopped too, the job runs on GitHub's. An upload isn't tried again on ours, and goes to GitHub's.
 
-One virtual Mac runs at a time. If the Mac runs low on memory while it's running, the program stops it before anything else has to stop.
+If memory runs low before the job has begun, the run stays in line, and our Mac takes it once more when there is room.
+
+The alarm tests usually fail on GitHub's Macs with "Alerts are not on", because the push service in the simulator there keeps reconnecting. So a run that ends up there can fail with nothing wrong in the app. The second try can go once those tests pass there.
+
+A test that fails on ours fails the run. To try it again, run all jobs again, not only the failed ones.
+
+There is one gap. If our Mac goes away in the seconds between answering and getting the job, GitHub keeps the job waiting for up to a day. The program looks for such a job when it is back, and tries to take it three times. If a run is stuck on "iOS app on our Mac", "iOS app again on our Mac" or "Upload on our Mac", cancel it and start it again.
+
+One virtual Mac runs at a time. If the Mac runs low on memory while it's running, the program stops it before anything else has to stop. Its log then says which programs used the most, how much each used when the virtual Mac started, and the folder each runs in.
 
 ## Keeping strangers' code out
 
@@ -41,7 +49,7 @@ An upload needs five secrets: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY`, `SIGNING
 
 ## Setting it up
 
-You need to own the GitHub organization and be able to use `sudo` on the Mac. The Mac needs about 9 GB of memory to spare while a job runs, and 150 GB of disk. It has to log in by itself after a restart.
+You need to own the GitHub organization and be able to use `sudo` on the Mac. The Mac needs about 13 GB of memory to spare when a job starts, 4 of them for its other programs to grow into, and 150 GB of disk. It has to log in by itself after a restart.
 
 1. Install Tart, and prepare the virtual Mac, as in [Updating](#updating).
 2. Write `~/.config/ci-mac/config.json`. `DEFAULTS` in the program lists the settings. The ones that differ between Macs are:

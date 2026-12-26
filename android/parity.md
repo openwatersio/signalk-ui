@@ -8,12 +8,12 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 
 | Address | Page | State |
 | --- | --- | --- |
-| `/` | Home | Behind. Opens apps and finds any installed one by name, and can't add, remove or move them. No readings and no photo |
+| `/` | Home | Behind. Shows the boat's numbers among its apps, as someone arranged them, and every kind of widget as its name and main number. Everything is in one list, without the pages or the widgets a ready-made page finds, and nothing can be added, moved or removed. No photo |
 | `apps/:id` | An open web app | Behind. Apps open full screen and signed in, with an alarm on any boat in a bar above them. One can save a file and be given one, but can't take a picture for it or fill the screen with a video |
 | `data` | Data | Behind. One level at a time, with no search and no other vessels |
 | `data/*` | A level, value or other vessel | Behind. Shows levels and values, without a value's limits, and can't change anything. Sources go by their raw names |
 | `preferences` | Preferences | Behind |
-| `notifications` | Notifications | Behind. Lists what is active and this device's own request for access, and can't snooze, acknowledge or filter it |
+| `notifications` | Notifications | Behind. Lists what is active and this device's own request for access, and can't silence, acknowledge or filter it |
 | `sign-in` | Signing in | Different on purpose. One page offers Request access, a password, or only looking where the boat allows it. Single sign-on needs a browser the server can send back from, so the app says it can't use it |
 
 ## Settings

@@ -215,7 +215,9 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
             <Chooser
               title={device.title}
               line={
-                root ? `${deviceName(root, device, context.byPath)} · ${root}` : `Which ${device.noun} the widget shows`
+                root
+                  ? `${deviceName(root, device, context.byPath)} · ${root}`
+                  : `Which ${device.title.toLowerCase()} the widget shows`
               }
               onChoose={() => setChoosing(DEVICE)}
             />

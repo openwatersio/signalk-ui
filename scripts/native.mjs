@@ -25,6 +25,7 @@ function sharedAt(commit) {
     ...git('ls-tree', '--name-only', commit, ...names)
       .trim()
       .split('\n'),
+    'src/data/abbreviations.json',
     ...cases
   ]
   if (files.includes('')) throw new Error(`${commit} has no names for plugins.`)

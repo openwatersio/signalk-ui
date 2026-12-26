@@ -37,6 +37,7 @@ import { UpdatesPage } from '@/pages/UpdatesPage'
 import { FailingPlugins } from '@/plugins/FailingPlugins'
 import { Toasts } from '@/notifications/Toasts'
 import { sounder } from '@/notifications/sounder'
+import { CoveredContext } from '@/notifications/covered'
 import { connection } from '@/server/connection'
 import { ServerError } from '@/server/http'
 import { createQueryClient, forgetPerson, queries, useIsAdmin, useLogin, useSignOut } from '@/server/queries'
@@ -182,7 +183,9 @@ function Reachable() {
   return (
     <>
       {/* The server decides what a connection may see when it opens, so a new one follows every change of user. */}
-      <Session key={`${login.status} ${login.username}`} />
+      <CoveredContext value={!!login.hasEnded}>
+        <Session key={`${login.status} ${login.username}`} />
+      </CoveredContext>
       {login.hasEnded && <SignInAgain username={login.username} onLeave={leave} />}
     </>
   )

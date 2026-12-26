@@ -72,7 +72,7 @@ export function Widget({ item, context }: { item: WidgetItem; context: Context }
           {/* Naming the kind tells someone which plugin is missing. */}“{String(item.widget)}” isn’t available here.
         </Note>
       ) : !reading.isSet ? (
-        <Note title={type.name}>{type.device ? `Choose a ${type.device.noun}` : 'Choose a value'}</Note>
+        <Note title={type.name}>{`Choose ${withArticle(type.device?.title ?? 'Value')}`}</Note>
       ) : hasNothing ? (
         <Note title={reading.name || type.name}>Not reported right now</Note>
       ) : (
@@ -144,6 +144,9 @@ function Note({ title, children }: { title: string; children: ReactNode }) {
 }
 
 const NAME = 'flex-none text-xs leading-tight text-muted-foreground'
+
+/** "an engine", from the title "Engine". */
+const withArticle = (title: string) => `${/^[aeiou]/i.test(title) ? 'an' : 'a'} ${title.toLowerCase()}`
 
 interface NameProps {
   children: string

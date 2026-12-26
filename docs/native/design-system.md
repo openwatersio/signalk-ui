@@ -118,7 +118,7 @@ The bold ones are too low for small text, on the web too. Night trades some cont
 
 ## Type
 
-The apps use the system font and its named styles, so they follow the reader's text size. Geist stays on the web.
+The apps use the system font and its named styles, so they follow the reader's text size. Geist stays on the web. Home's widgets are the exception: they use Barlow in all three, because it is narrow and a number can be larger in the same tile.
 
 | Use | Web | iOS | Android |
 | --- | --- | --- | --- |
@@ -130,6 +130,8 @@ The apps use the system font and its named styles, so they follow the reader's t
 | Second line | 14 px, muted | `subheadline`, secondary | `bodyMedium`, `onSurfaceVariant` |
 | Value at the end of a row | 14 px, muted | `body`, secondary | `bodyMedium`, `onSurfaceVariant` |
 | Small label | 11 to 13 px | `footnote`, `caption` | `labelMedium` |
+| A widget's name and unit | 12 px Barlow medium, muted | 13 pt Barlow medium, which follows `caption` | 13 sp Barlow medium |
+| A widget's number | Barlow semibold, as large as the tile allows | The same | The same |
 | One value as the page's subject | 36 px semibold | `largeTitle`, semibold | `displaySmall` |
 | Logs and raw data | Monospaced | `.monospaced()` | `FontFamily.Monospace` |
 
@@ -306,7 +308,8 @@ A Live Activity and a Live Update show the same three things: the state in a wor
 | `PluginIcon` | An image clipped to a rounded square | The same |
 | `LogLines` | A monospaced list that follows the end | `LazyColumn`, the same |
 | `Readme` | A web view with scripts off | The same |
-| Home's grid | `LazyVGrid`. Hold to edit, and it wiggles | `LazyVerticalGrid`. Hold to edit, and the tile lifts |
+| Home's grid | A `Layout` of our own, in four columns on every phone, where the web has three on a narrow one. Hold to edit, and it wiggles | The same. Hold to edit, and the tile lifts |
+| A widget in an alarm zone | The number in the zone's color, with its [level's icon](#icons) beside the name | The same |
 | The launcher | `.searchable` on Home | A full-screen `SearchBar` |
 
 Everything a drag does also has a menu item and an accessibility action, as on the web.

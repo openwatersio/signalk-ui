@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { use, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from 'cn'
 import { MonitorSmartphone, UserPlus, X, type LucideIcon } from 'lucide-react'
@@ -11,21 +11,21 @@ import { useNow } from '@/data/useBoatData'
 import { dataPath } from '@/pages/DataPage'
 import { LEVEL_NAMES } from '@/data/meta'
 import { useBoatNotifications, useConnectionOpens, useHasBoatNotifications } from '@/server/connection'
-import { useIsAdmin, useLogin } from '@/server/queries'
+import { useIsAdmin } from '@/server/queries'
 import { isPerson, requestTitle, useAccessRequests } from './AccessRequest'
 import { close, idOf, NONE, track, type Lists, type Waiting } from './arrivals'
 import { useAnnouncements, type Announcement } from './housekeeping'
+import { CoveredContext } from './covered'
 import { useOnPage } from './inView'
 import { inOrder, subjectOf, titleOf, URGENT_LEVELS, type BoatNotification } from './model'
 import { Answers, LevelIcon, Standing, useIsUnheard } from './parts'
-import { snoozeOf, type Snoozes } from './sound'
-import { useAlarming, useSnoozes } from './sounder'
+import { useAlarming } from './sounder'
 
 /** One thing a toast can show. Those in the same list are in the order they are shown. */
 interface Item extends Waiting {
   title: string
   line?: string
-  /** Missing over the page to sign in again, where it says nothing of what it's about and can't be acknowledged. */
+  /** Missing over the page to sign in again, where it says nothing of what it's about and can't be answered. */
   to?: string
   /** Goes along to the page, out of its address. */
   state?: object
@@ -36,7 +36,7 @@ type ItemLists = Record<string, Item[] | undefined>
 
 /**
  * Says what in Notifications needs an answer, over whatever page is open, until someone answers or it ends. What else
- * has just joined shows for a while and leaves by itself. Closing or snoozing one changes nothing in Notifications.
+ * has just joined shows for a while and leaves by itself. Closing one changes nothing in Notifications.
  */
 export function Toasts() {
   return useIsAdmin() ? <ForAdmins /> : <Arrivals />
@@ -67,16 +67,7 @@ const announced = (all: Announcement[] | undefined, { pathname, search }: Locati
       [a.to, ...(a.alsoOn ?? [])].some((page) => page.split('?')[0] === pathname)
   }))
 
-interface OnDevice {
-  onPage: readonly string[]
-  alarming: readonly string[]
-  snoozes: Snoozes
-  /** The one someone is picking a length for, whose toast stays meanwhile. */
-  picking?: string
-  now: number
-}
-
-function fromBoat(n: BoatNotification, { onPage, alarming, snoozes, picking, now }: OnDevice): Item {
+function fromBoat(n: BoatNotification, onPage: readonly string[], alarming: readonly string[]): Item {
   const isUrgent = n.level === 'alarm' || n.level === 'emergency'
   // A warning that nobody answered sounds like an alarm by now, so it needs its toast back to be answered on.
   const hasClimbed = !isUrgent && alarming.includes(n.key)
@@ -86,8 +77,8 @@ function fromBoat(n: BoatNotification, { onPage, alarming, snoozes, picking, now
     urgency: URGENT_LEVELS.indexOf(n.level) + (hasClimbed ? 0.5 : 0),
     stays,
     isNewsAgain: stays,
-    // One silenced by another app still waits for an answer.
-    isQuiet: n.isAcknowledged || (n.isSilenced && !stays) || (picking !== n.key && !!snoozeOf(snoozes, n, now)),
+    // One that was silenced still waits for someone to acknowledge it.
+    isQuiet: n.isAcknowledged || (n.isSilenced && !stays),
     incident: n.id,
     isInView: onPage.includes(n.key),
     title: titleOf(n),
@@ -95,6 +86,10 @@ function fromBoat(n: BoatNotification, { onPage, alarming, snoozes, picking, now
     notification: n
   }
 }
+
+/** Of two as urgent, one with its sound left comes first, so what is heard isn't behind one that was silenced. */
+const byUrgency = (a: Item, b: Item) =>
+  b.urgency - a.urgency || Number(!!b.notification?.hasSound) - Number(!!a.notification?.hasSound)
 
 /** Says only that something is wrong, for a sign-in page that anyone may be looking at. */
 const unnamed = ({ notification }: Item, isHeard: boolean, isUnheard: boolean): Item & { id: string } => ({
@@ -108,21 +103,19 @@ const unnamed = ({ notification }: Item, isHeard: boolean, isUnheard: boolean): 
 })
 
 function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[] | undefined> }) {
-  const { data: login } = useLogin()
   const boat = useBoatNotifications()
   const hasBoat = useHasBoatNotifications()
   const opens = useConnectionOpens()
   const location = useLocation()
   // The page to sign in again covers whatever was in view.
-  const isCovered = !!login?.hasEnded
+  const isCovered = use(CoveredContext)
   const visible = useOnPage()
   const isInView = location.pathname === '/notifications' && !isCovered
   const now = useNow()
-  const [picking, setPicking] = useState<string>()
   const alarming = useAlarming()
-  const onDevice = { onPage: isCovered ? [] : visible, alarming, snoozes: useSnoozes(), picking, now }
+  const onPage = isCovered ? [] : visible
   const lists: ItemLists = {
-    boat: hasBoat ? inOrder(boat).map((n) => fromBoat(n, onDevice)) : undefined,
+    boat: hasBoat ? inOrder(boat).map((n) => fromBoat(n, onPage, alarming)) : undefined,
     ...Object.fromEntries(Object.entries(forAdmins).map(([list, all]) => [list, announced(all, location)]))
   }
 
@@ -145,19 +138,13 @@ function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[
     )
   // Anyone may be looking at the sign-in page that covers an ended session, and what is known here came for whoever was
   // signed in. A boat open to everyone can still hide some of it from visitors, so nothing is named until they sign in.
-  // What is urgent still shows. Of two as urgent, the one that sounds comes first, since Snooze is what stops it.
-  const sounds = (n: Item) => Number(alarming.includes(n.key))
-  const urgent = (isCovered ? (lists.boat ?? []) : [])
-    .filter((n) => n.stays && !n.isQuiet)
-    .sort((a, b) => b.urgency - a.urgency || sounds(b) - sounds(a))
-  const [hidden, ...more] = urgent
+  // What is urgent still shows.
+  const [hidden, ...more] = (isCovered ? (lists.boat ?? []) : []).filter((n) => n.stays && !n.isQuiet).sort(byUrgency)
   const isUnheard = useIsUnheard(hidden?.key)
-  // It is still here while someone picks how long to snooze it, and is quiet by then.
-  const isSnoozed = !!hidden?.notification && !!snoozeOf(onDevice.snoozes, hidden.notification, now)
-  const isHeard = !!hidden && alarming.includes(hidden.key) && !isUnheard && !isSnoozed
+  const isHeard = !!hidden && alarming.includes(hidden.key) && !isUnheard
   const staying = hidden
     ? [unnamed(hidden, isHeard, isUnheard), ...more.map((n) => ({ ...n, id: n.key }))]
-    : showing.filter((item) => item.stays)
+    : showing.filter((item) => item.stays).sort(byUrgency)
   const leaving = showing.filter((item) => !item.stays)
   const needsAnswer = staying.some((item) => item.notification)
   // An app that fills the screen covers the toast.
@@ -169,13 +156,7 @@ function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[
       {/* Always there, since a dialog hides all but the live regions it finds when it opens. */}
       <div aria-live="assertive">
         {/* One at a time, so an alarm that hasn't been read isn't closed with the one that has. */}
-        {staying.length > 0 && (
-          <Toast
-            items={staying}
-            onClose={() => closeAll(staying.slice(0, 1))}
-            onPicking={(isPicking) => setPicking(isPicking ? staying[0]!.notification?.key : undefined)}
-          />
-        )}
+        {staying.length > 0 && <Toast items={staying} onClose={() => closeAll(staying.slice(0, 1))} />}
       </div>
       <div aria-live="polite">
         {leaving.length > 0 && (
@@ -211,14 +192,12 @@ function Stack({ children }: { children: ReactNode }) {
 interface ToastProps {
   items: Item[]
   onClose: () => void
-  /** Someone is picking how long to snooze the first of them. */
-  onPicking?: (isPicking: boolean) => void
   /** Something it leads to was opened. */
   onOpen?: () => void
 }
 
 /** The most urgent of them, and how many more there are. */
-function Toast({ items: [first, ...others], onClose, onPicking, onOpen }: ToastProps) {
+function Toast({ items: [first, ...others], onClose, onOpen }: ToastProps) {
   const { icon: Icon, notification, stays, title, line, to, state } = first!
   const now = useNow()
   return (
@@ -266,13 +245,7 @@ function Toast({ items: [first, ...others], onClose, onPicking, onOpen }: ToastP
         </div>
         {stays && notification ? (
           // One at a time, so what someone started on one doesn't carry over to the next.
-          <Answers
-            key={notification.key}
-            notification={notification}
-            onPicking={onPicking}
-            canAnswer={!!to}
-            className="relative self-center"
-          />
+          to && <Answers key={notification.key} notification={notification} className="relative self-center" />
         ) : (
           <Button variant="ghost" size="icon" aria-label="Close" className="relative -m-2.5" onClick={onClose}>
             <X className="size-5" />

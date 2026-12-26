@@ -47,7 +47,7 @@ export const newUserSchema: RJSFSchema = {
   required: ['userId', 'password', 'type'],
   properties: {
     // "new" is the address of the page that adds one.
-    userId: { type: 'string', title: 'Username', pattern: '^(?!new$)[^/\\\\]+$' },
+    userId: { type: 'string', title: 'Username', pattern: '^(?![Nn][Ee][Ww]$)[^/\\\\]+$' },
     password: { type: 'string', title: 'Password', format: 'password' },
     type: permission
   }
@@ -90,7 +90,11 @@ export const deviceSchema: RJSFSchema = {
   }
 }
 
-export const deviceName = (d: Pick<Device, 'description' | 'clientId'>) => d.description?.trim() || d.clientId
+/** What a device calls itself. It can say anything when it asks for access, and the server keeps that unchecked. */
+export const descriptionOf = ({ description }: Pick<Device, 'description'>) =>
+  typeof description === 'string' ? description : undefined
+
+export const deviceName = (d: Pick<Device, 'description' | 'clientId'>) => descriptionOf(d)?.trim() || d.clientId
 
 export function accessUntil(tokenExpiry?: number, now = Date.now()) {
   if (!tokenExpiry) return 'Never expires'

@@ -1,6 +1,6 @@
 // Writes the colors and corners in design/tokens.json as CSS, Swift and Kotlin. From src/plugins/starter-set.md it writes
-// the names we gave apps, and from src/data/metadata.json the defaults for metadata, both as Swift and Kotlin. With
-// --check it only says what is stale.
+// the names we gave apps, from src/data/metadata.json the defaults for metadata, and from src/data/abbreviations.json the
+// short names of values, all as Swift and Kotlin. With --check it only says what is stale.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -153,8 +153,29 @@ ${all.map(([path, known]) => `    ${quoted(path)} to Defaults(${known.map(([name
 )
 `
 
+const shortNamesIn = (file) => Object.entries(JSON.parse(text(file)))
+const generatedShort = 'Generated from src/data/abbreviations.json by scripts/tokens.mjs. Change it there.'
+const aboutShort = 'What instruments call the common values, by path. A `*` stands for one part of a path.'
+
+const swiftShort = (names) => `// ${generatedShort}
+
+/// ${aboutShort}
+let shortNames: [String: String] = [
+${names.map(([path, short]) => `    ${JSON.stringify(path)}: ${JSON.stringify(short)}`).join(',\n')}
+]
+`
+
+const kotlinShort = (names) => `// ${generatedShort}
+package io.openwaters.signalk.core
+
+/** ${aboutShort} */
+internal val shortNames = mapOf(
+${names.map(([path, short]) => `    ${quoted(path)} to ${quoted(short)},`).join('\n')}
+)
+`
+
 // Each app reads the copy from the web commit it matches, so a new color here doesn't change it until it catches up.
-// The defaults for metadata come straight from the web's file, so that a value reads the same everywhere.
+// The defaults for metadata come straight from the web's files, so that a value reads the same everywhere.
 const outputs = [
   { from: 'design/tokens.json', to: 'src/styles/tokens.css', read: tokensIn, write: css },
   { from: 'ios/contract/tokens.json', to: 'ios/Core/Sources/SignalKCore/Tokens.swift', read: tokensIn, write: swift },
@@ -187,6 +208,18 @@ const outputs = [
     to: 'android/core/src/main/kotlin/io/openwaters/signalk/core/MetaDefaults.kt',
     read: defaultsIn,
     write: kotlinDefaults
+  },
+  {
+    from: 'ios/contract/abbreviations.json',
+    to: 'ios/Core/Sources/SignalKCore/ShortNames.swift',
+    read: shortNamesIn,
+    write: swiftShort
+  },
+  {
+    from: 'android/contract/abbreviations.json',
+    to: 'android/core/src/main/kotlin/io/openwaters/signalk/core/ShortNames.kt',
+    read: shortNamesIn,
+    write: kotlinShort
   }
 ]
 
