@@ -559,6 +559,96 @@ final class AppTests: XCTestCase {
         }
     }
 
+    @MainActor func testWebAppFillsTheScreen() async throws {
+        let way = try await Way(to: servers[0])
+        way.pages = [
+            "/@signalk/freeboard-sk/": ("text/html", """
+                <meta name="viewport" content="width=device-width">
+                <body style="margin: 80px; font-size: 24px">
+                <div id="chart" style="background: white">
+                <button onclick="(chart.requestFullscreen?.() ?? Promise.reject()).catch(() => got.textContent = 'Not offered')">Fill</button><br><br>
+                <button onclick="document.exitFullscreen()">Leave</button>
+                <p id="got">Small</p>
+                </div>
+                <script>document.onfullscreenchange = () => got.textContent = document.fullscreenElement ? 'Filled' : 'Small'</script>
+                """)
+        ]
+        launch()
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        see(app.staticTexts["Freeboard-SK"]).tap()
+        let page = app.webViews.firstMatch
+
+        see(page.buttons["Fill"]).tap()
+        see(page.staticTexts["Filled"])
+        picture("1 Filled", after: 2)
+        page.buttons["Leave"].tap()
+        see(page.staticTexts["Small"])
+        see(app.buttons["Reload"])
+
+        // An alarm shows in a line that a full screen would cover.
+        page.buttons["Fill"].tap()
+        see(page.staticTexts["Filled"])
+        try await raise("mob", "emergency", "")
+        let line = labeled("Aurora: Man overboard")
+        let isSeen = line.waitForExistence(timeout: 10 * patience) && line.isHittable
+        let isSmall = page.staticTexts["Small"].waitForExistence(timeout: 10 * patience)
+        picture("2 An alarm", after: 1)
+        // While it stands there, nothing covers it for longer than a moment.
+        page.buttons["Fill"].tap()
+        try await Task.sleep(for: .seconds(4))
+        let isKept = page.staticTexts["Small"].exists && line.isHittable
+        try await raise("mob", "normal", "")
+        XCTAssertTrue(isSeen && isSmall && isKept, "The alarm is covered: \(isSeen) \(isSmall) \(isKept)")
+        XCTAssertTrue(line.waitForNonExistence(timeout: 10 * patience))
+        page.buttons["Fill"].tap()
+        see(page.staticTexts["Filled"])
+
+        // WebKit fills a window of its own, which the Night colors don't reach.
+        try await report(["environment.mode": "night", "navigation.state": "sailing"])
+        let isSmallAtNight = page.staticTexts["Small"].waitForExistence(timeout: 10 * patience)
+        page.buttons["Fill"].tap()
+        let isLeftOut = page.staticTexts["Not offered"].waitForExistence(timeout: 10 * patience)
+        try await report(["environment.mode": "day", "navigation.state": "moored"])
+        XCTAssertTrue(isSmallAtNight && isLeftOut, "It fills the screen at Night: \(isSmallAtNight) \(isLeftOut)")
+        app.terminate()
+        launch(["appearance": "night"], isFresh: false)
+        go(to: "Home")
+        see(app.staticTexts["Freeboard-SK"]).tap()
+        see(page.buttons["Fill"]).tap()
+        see(page.staticTexts["Not offered"])
+    }
+
+    /// The page of someone whose sign-in has ended goes, also from full screen, and one without it takes its place.
+    @MainActor func testWebAppClosesFromFullScreen() async throws {
+        let way = try await Way(to: servers[0])
+        way.pages = [
+            "/@signalk/freeboard-sk/": ("text/html", """
+                <meta name="viewport" content="width=device-width">
+                <body style="margin: 80px; font-size: 24px">
+                <button onclick="document.body.requestFullscreen()">Fill</button>
+                <p id="got">Small</p>
+                <script>document.onfullscreenchange = () => got.textContent = document.fullscreenElement ? 'Filled' : 'Left'</script>
+                """)
+        ]
+        launch()
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        see(app.staticTexts["Freeboard-SK"]).tap()
+        see(app.webViews.buttons["Fill"]).tap()
+        see(app.webViews.staticTexts["Filled"])
+
+        way.isOpen = false
+        way.pages["/skServer/loginStatus"] = (
+            "application/json", #"{"status":"notLoggedIn","readOnlyAccess":true,"authenticationRequired":true}"#)
+        way.isOpen = true
+        see(app.webViews.staticTexts["Small"])
+        picture("1 As nobody", after: 2)
+        XCTAssertFalse(app.webViews.staticTexts["Left"].exists || app.webViews.staticTexts["Filled"].exists, "The old page is still there")
+    }
+
     /// From the system's sheet to the folder it opens on.
     @MainActor private func saveToFiles(_ name: String) {
         let save = see(app.cells.matching(NSPredicate(format: "label == 'Save to Files'")).firstMatch)
