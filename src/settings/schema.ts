@@ -46,8 +46,9 @@ function textOf(name: string, schema: RJSFSchema): string {
 export function summaryOf(value: unknown): string {
   if (Array.isArray(value)) return value.length ? String(value.length) : 'None'
   if (value && typeof value === 'object') {
-    const isOn = Object.entries(value).find(([key, v]) => typeof v === 'boolean' && /^(enabled?|active|on)$/i.test(key))
-    if (isOn) return isOn[1] ? 'On' : 'Off'
+    const flag = Object.entries(value).find(([key, v]) => typeof v === 'boolean' && /^(enabled?|active|on)$/i.test(key))
+    if (flag && /^enable/i.test(flag[0])) return flag[1] ? 'Enabled' : 'Disabled'
+    if (flag) return flag[1] ? 'On' : 'Off'
   }
   return ''
 }

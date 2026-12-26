@@ -29,7 +29,7 @@ test('finds, installs, sets up and removes a plugin', async ({ page }) => {
   await restart(page, PLUGIN.name)
 
   // Still on the same page, which is now where you set it up.
-  const enabled = page.getByRole('switch', { name: 'Enabled' })
+  const enabled = page.getByRole('switch', { name: `${PLUGIN.name} enabled` })
   await expect(enabled).not.toBeChecked()
   await enabled.click()
   await expect(enabled).toBeChecked()
@@ -338,7 +338,7 @@ test('says when the versions can’t be loaded, or the server won’t change the
     await route.fulfill({ response, json: { ...(await response.json()), updates } })
   })
   await page.reload()
-  await expect(page.getByText('Updates are turned off')).toBeVisible()
+  await expect(page.getByText('Updates are disabled')).toBeVisible()
   await expect(page.getByRole('button', { name: /^Install/ })).toHaveCount(0)
 })
 

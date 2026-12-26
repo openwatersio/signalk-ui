@@ -49,8 +49,8 @@ function SecurityOff() {
   if (login?.securityWasEnabled || admin)
     return (
       <Page title="Security" back="/settings">
-        <Message title="Security turns on when Signal K restarts">
-          Signal K can’t restart itself until security is on, so restart it the way you normally do. Then sign in
+        <Message title="Security will be enabled when Signal K restarts">
+          Signal K can’t restart itself until security is enabled, so restart it the way you normally do. Then sign in
           {admin && ` as ${admin}`}.
         </Message>
       </Page>
@@ -67,7 +67,7 @@ function SecurityOff() {
     setIsStartingOver(startOver)
   }
   return (
-    <Page title={backup.data ? 'Security is off' : 'Security'} back="/settings">
+    <Page title={backup.data ? 'Security is disabled' : 'Security'} back="/settings">
       <Loaded query={backup} what="the security settings">
         {(hasBackup) =>
           hasBackup && !isStartingOver ? (
@@ -127,7 +127,7 @@ function TurnBackOn({ enable, send, onStartOver }: TurnBackOnProps) {
             </p>
           )}
           <Button type="submit" className="w-full" disabled={enable.isPending}>
-            {enable.isPending && <Spinner className="text-current" />} Turn on security
+            {enable.isPending && <Spinner className="text-current" />} Enable security
           </Button>
         </form>
       </Card>
@@ -160,9 +160,9 @@ function TurnOn({ isSaving, send }: { isSaving: boolean; send: Send }) {
   return (
     <>
       <Card className="mb-6 p-4">
-        <p className="font-medium">Security is off</p>
+        <p className="font-medium">Security is disabled</p>
         <p className="mt-1 text-sm text-muted-foreground">
-          Anyone on the boat’s network can change settings, install plugins and control equipment. Turn it on to have
+          Anyone on the boat’s network can change settings, install plugins and control equipment. Enable it to have
           people sign in. You’ll be the first admin.
         </p>
       </Card>
@@ -173,13 +173,13 @@ function TurnOn({ isSaving, send }: { isSaving: boolean; send: Send }) {
           configuration={{}}
           isSaving={isSaving}
           isFirstTime={false}
-          saveLabel="Turn on security"
-          saveStatus="Not turned on yet"
+          saveLabel="Enable security"
+          saveStatus="Not enabled yet"
           transformErrors={explainErrors}
           onSave={(form) => {
             const body = form as { userId: string; password: string; allow_readonly: boolean }
             send(body.userId, body).catch((problem: Error) =>
-              toast.error('Couldn’t turn on security', { description: problem.message })
+              toast.error('Couldn’t enable security', { description: problem.message })
             )
           }}
         />
@@ -253,13 +253,13 @@ function TurnOff({ username, isSaving }: { username: string; isSaving: boolean }
           setIsAsking(true)
         }}
       >
-        Turn off security
+        Disable security
       </Button>
       <AlertDialog open={isAsking} onOpenChange={(open) => !disable.isPending && setIsAsking(open)}>
         <AlertDialogContent>
           <form onSubmit={submit} className="contents">
             <AlertDialogHeader>
-              <AlertDialogTitle>Turn off security?</AlertDialogTitle>
+              <AlertDialogTitle>Disable security?</AlertDialogTitle>
             </AlertDialogHeader>
             {/* For password managers, which fill in the password of the account they see. */}
             <input type="text" name="username" autoComplete="username" value={username} readOnly hidden />
@@ -277,7 +277,7 @@ function TurnOff({ username, isSaving }: { username: string; isSaving: boolean }
             <AlertDialogFooter>
               <AlertDialogCancel disabled={disable.isPending}>Cancel</AlertDialogCancel>
               <Button type="submit" variant="destructive" disabled={disable.isPending}>
-                {disable.isPending && <Spinner className="text-current" />} Turn off
+                {disable.isPending && <Spinner className="text-current" />} Disable
               </Button>
             </AlertDialogFooter>
           </form>

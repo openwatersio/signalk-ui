@@ -106,7 +106,7 @@ export function RestartProvider({ children }: { children: ReactNode }) {
             )}
             {state === 'refused' && (
               <AlertDialogDescription>
-                Signal K only restarts itself when security is turned on. Restart it the way you normally do.
+                Signal K only restarts itself when security is enabled. Restart it the way you normally do.
               </AlertDialogDescription>
             )}
           </AlertDialogHeader>

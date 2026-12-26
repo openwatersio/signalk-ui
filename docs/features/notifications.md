@@ -50,7 +50,7 @@ One notification sounds at a time, the most urgent, and in a browser with severa
 
 - **[Silencing or acknowledging it](#answering)** on any device stops the sound on all of them.
 - **A state Signal K has no name for,** such as `warning` or `critical`, counts as a warning. Only `normal`, `nominal` and no state at all mean that nothing is wrong.
-- **A limit with its sound turned off** makes none, and neither does one nobody has set a sound for. Its row on the value's page says "No sound". An emergency sounds either way.
+- **A limit with its sound disabled** makes none, and neither does one nobody has set a sound for. Its row on the value's page says "No sound". An emergency sounds either way.
 - **Preferences** has a switch for sound, its volume, and a test. They belong to the device. Sound is on to begin with.
 - **"Touch for sound"** is on an alarm, wherever it shows, while the browser is holding sound back, which most do until someone touches the page.
 - **An iPhone switched to silent** still sounds an alarm, where the browser allows it, and stays quiet for a chime.
@@ -70,21 +70,21 @@ An emergency has only Acknowledge, because Signal K doesn't let one be silenced.
 
 The toast of an alarm or emergency has no way to close it but these two. Any other can be closed, which answers nothing: it stays in the list, and the toast is gone from that screen until the page is opened again, it becomes more urgent, or it is raised again, as it is when Signal K restarts.
 
-Answers go to Signal K and come back to every device. Someone who isn't signed in, or can only view, has none. They can turn all sound off for their own device in Preferences, emergencies included.
+Answers go to Signal K and come back to every device. Someone who isn't signed in, or can only view, has none. They can disable all sound for their own device in Preferences, emergencies included.
 
 ## What it doesn't do yet
 
 - It works while the UI is open. It can't reach a phone that is asleep or ashore, and an iPhone or iPad makes no sound while another app is in front.
-- After Signal K stops answering, an alarm that was sounding goes on until this device's sound is turned off, since nothing says that it ended and no answer can get through. The same goes for one that sounds while Signal K's notification handling is turned off.
+- After Signal K stops answering, an alarm that was sounding goes on until this device's sound is disabled, since nothing says that it ended and no answer can get through. The same goes for one that sounds while Signal K's notification handling is disabled.
 - Nobody can quiet an alarm for a while. Silence has no end and can't be undone, so one that nobody acknowledges stays quiet until it ends or gets more urgent.
 - A value that hovers at its limit sounds again each time it comes back, even just after someone silenced it.
-- With the Anchor Alarm plugin's warning turned on, silencing or acknowledging the warning takes the sound off the alarm that follows when the anchor drags. The plugin copies the sound setting that the answer took away.
+- With the Anchor Alarm plugin's warning enabled, silencing or acknowledging the warning takes the sound off the alarm that follows when the anchor drags. The plugin copies the sound setting that the answer took away.
 - Over changes that weren't saved, the sign-in page has no answers and no way to Preferences. An alarm sounds there until someone signs in, leaves the page or answers on another device.
 - Sound settings are kept for each address. A device with the UI open at two addresses of the same boat sounds twice.
 - An app that makes its own alarm sound, such as KIP, sounds as well.
 - The sign-in page of a boat that isn't open to everyone shows no alarms, and doesn't say so. Signal K sends notifications only to someone signed in. Over changes that weren't saved, alarms show without saying what they are, until Signal K stops sending them.
 - It keeps no history. A notification leaves the list when it ends.
-- With security off, dismissing a failing plugin hides it in that browser only, because Signal K keeps nothing for apps then.
+- With security disabled, dismissing a failing plugin hides it in that browser only, because Signal K keeps nothing for apps then.
 - A failing plugin's recovery, or another failed try at installing it, is only noticed while an admin has the UI open. The 10 minutes start again when the connection drops.
 - With a dialog open, a toast can be touched or clicked but not reached with the Tab key. Closing the dialog first gets there. The sign-in page over changes that weren't saved can't be closed without signing in or giving them up.
 - Two sources reporting the same thing show as two notifications.

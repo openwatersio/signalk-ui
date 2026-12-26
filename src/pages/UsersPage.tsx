@@ -22,7 +22,7 @@ const userPath = (id: string) => `/settings/users/${encodeURIComponent(id)}`
 const failed = (what: string) => (problem: Error) => toast.error(`Couldn’t ${what}`, { description: problem.message })
 
 /** Until the restart, the server has no users to show or change. */
-export const TurningOff = () => <Message title="Security turns off when Signal K restarts" />
+export const TurningOff = () => <Message title="Security will be disabled when Signal K restarts" />
 
 /** Users only exist with security on. Without it, these pages say so and lead to turning it on. */
 export function SecurityOn({ children }: { children: ReactNode }) {
@@ -33,14 +33,14 @@ export function SecurityOn({ children }: { children: ReactNode }) {
   if (login?.authenticationRequired) return children
   return (
     <Message
-      title="Security is off"
+      title="Security is disabled"
       action={
         <ButtonLink to="/settings/security" replace>
-          Turn on security
+          Enable security
         </ButtonLink>
       }
     >
-      Anyone on the boat’s network can change anything. Turn on security to have people sign in.
+      Anyone on the boat’s network can change anything. Enable security to have people sign in.
     </Message>
   )
 }

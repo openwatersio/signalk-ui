@@ -80,7 +80,7 @@ export const dataLogs: ServerForm = {
   schema: ({ logCountToKeep }) => ({
     type: 'object',
     properties: {
-      enablePluginLogging: on('Allow plugins to keep data logs', 'Each plugin’s log page turns its own on.'),
+      enablePluginLogging: on('Allow plugins to keep data logs', 'Each plugin’s data log is enabled on its log page.'),
       loggingDirectory: {
         type: 'string',
         title: 'Folder',
@@ -213,9 +213,9 @@ export function lossesFrom({ interfaces = {} }: ServerSettings, form: Form) {
     !next.plugins && !next.webapps && (isGoing('plugins') || isGoing('webapps'))
       ? 'Neither this interface nor the standard admin UI will open after a restart. The only way back is to edit settings.json on the computer Signal K runs on.'
       : isGoing('plugins')
-        ? 'This interface won’t open after a restart. To get it back, turn Plugins on in the standard admin UI, at /admin/.'
+        ? 'This interface won’t open after a restart. To get it back, enable Plugins in the standard admin UI, at /admin/.'
         : isGoing('webapps')
-          ? 'This interface still opens, so you can turn Web apps back on here.'
+          ? 'This interface still opens, so you can enable Web apps again here.'
           : undefined
   return { losses, wayBack }
 }

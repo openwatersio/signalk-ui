@@ -124,7 +124,7 @@ export function PluginsPage() {
 /** What a plugin says about itself matters most when it's a problem. */
 function statusLine(e: Plugin) {
   const status = e.installed?.status
-  if (e.installed?.cantRun) return <span className="text-destructive">WebAssembly is turned off</span>
+  if (e.installed?.cantRun) return <span className="text-destructive">WebAssembly is disabled</span>
   if (status?.type === 'error') return <span className="text-destructive">{status.message}</span>
   return e.line
 }

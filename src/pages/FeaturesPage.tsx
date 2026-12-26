@@ -5,7 +5,7 @@ import { ServerSettingsForm } from '@/settings/ServerSettingsForm'
 
 export const FeaturesPage = () => (
   <Page title="Server features" back="/settings">
-    <Lead>Turning one off can stop apps and plugins that use it. Changes take effect when Signal K restarts.</Lead>
+    <Lead>Disabling one can stop apps and plugins that use it. Changes take effect when Signal K restarts.</Lead>
     <ServerSettingsForm
       form={features}
       name="Server features"
@@ -13,8 +13,8 @@ export const FeaturesPage = () => (
         const { losses, wayBack } = lossesFrom(settings, form)
         if (!losses.length) return
         return {
-          title: losses.length === 1 ? `Turn off ${losses[0]!.title}?` : `Turn off ${losses.length} features?`,
-          action: 'Turn off',
+          title: losses.length === 1 ? `Disable ${losses[0]!.title}?` : `Disable ${losses.length} features?`,
+          action: 'Disable',
           body: (
             <div className="space-y-2">
               {losses.map(({ title, loss }) => (
