@@ -1,4 +1,4 @@
-import { type ComponentType, useEffect, useMemo, useRef, useState } from 'react'
+import { type ComponentType, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
 import Form, { getDefaultRegistry } from '@rjsf/core'
 import {
@@ -46,6 +46,8 @@ interface SettingsFormProps {
   saveLabel?: string
   /** What hasn't happened yet, beside that button. */
   saveStatus?: string
+  /** What goes above the form and changes a setting it doesn't show, which is saved along with the rest. */
+  above?: (data: Record<string, unknown>, change: (more: Record<string, unknown>) => void) => ReactNode
   /** Gives a long form its own search box, for settings that Settings doesn't search. */
   canSearch?: boolean
 }
@@ -68,6 +70,7 @@ function PageForm({
   transformErrors,
   saveLabel,
   saveStatus = 'Not added yet',
+  above,
   canSearch
 }: SettingsFormProps) {
   const schema = useMemo(() => asObject(given), [given])
@@ -100,6 +103,7 @@ function PageForm({
 
   return (
     <div className="@container">
+      {above?.(data, (more) => setData((now) => ({ ...now, ...more })))}
       {canSearch && countFields(schema) > LONG_FORM && (
         <div className="mb-4">
           <SearchField label="Search these settings" value={find} onChange={setFind} />

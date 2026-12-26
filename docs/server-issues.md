@@ -243,13 +243,14 @@ These would help other clients the most:
 - **In this UI:** a plugin that isn't in the answer can't be found, as though it didn't exist. The browser tests start several servers, so they share npm's answers through [test/npm-search.mjs](../test/npm-search.mjs).
 - **Status:** not reported upstream.
 
-## The permission a device asks for isn't what the server checks
+## A device can choose its own permission, whatever the approver picks
 
-- **Where:** `src/tokensecurity.ts`, `setAccessRequestStatus`. It looks for `requestedPermissions` on `request.clientRequest`, while `requestAccess` sets it on the request itself.
-- **What happens:** the check is never true, so approving gives the permission in the answer, even to a device that named one. The code reads as though the named one should win, and the stock UI shows it as fixed.
-- **Evidence:** read in 2.38.2, and seen there: a device that asked for `readwrite` was approved as `admin` and got it.
-- **In this UI:** it relies on this. An admin can give more or less than was asked for. A fix that made the named permission win would ignore that choice without saying so, so any change upstream should keep the approver's choice. A browser test approves a device with more than it asked for.
-- **Status:** not reported upstream.
+- **Where:** `src/tokensecurity.ts`, `setAccessRequestStatus`. It reads `requestedPermissions` from `request.clientRequest`, which for a request over a WebSocket is the message as the device sent it.
+- **What happens:** a device that adds `requestedPermissions: true` to its message, next to `accessRequest`, gets the permission it named in `accessRequest.permissions`. The approver's choice is ignored and isn't checked, so a device approved as read only can become an admin. Requests over HTTP aren't affected, because the server puts the body inside `accessRequest`. Neither is a device that only names a permission: the approver's choice counts.
+- **Evidence:** read in 2.38.2, and reproduced there and on `master` by the test in the pull request below. On 2.38.2 a device that asked for `readwrite` in the usual way was approved as `admin` and got it.
+- **In this UI:** an admin can give more or less than was asked for, and a device that does this gets what it named instead. Devices shows the permission it really has. A browser test approves a device with more than it asked for.
+- **What would need to change:** grant only what the approver chose, and always check it.
+- **Status:** fixed by [#3497](https://github.com/SignalK/signalk-server/pull/3497), which is open.
 
 ## A device's description can be anything
 
@@ -379,6 +380,42 @@ These would help other clients the most:
 - **In this UI:** the bar that asks for a restart goes, and Settings says that Signal K is up to date, though it hasn't restarted. While the update installs, the bar can ask for a restart that other changes wait for, and that would cut the update off.
 - **Status:** not reported upstream.
 
+## A search of the network gets in the way of itself and of new connections
+
+- **Where:** `src/discovery.ts` and `src/interfaces/providers.ts`, behind `PUT /skServer/runDiscovery`.
+- **What happens:** a search listens on UDP ports 2000, 2002 and 2052 for 5 to 10 seconds, and nothing else can. A connection that is added on one of them meanwhile fails with "address already in use" and doesn't try again. A second search meanwhile hears nothing on them. Starting a search empties the server's list without telling anyone, so whoever connects next gets the last search's results. Saving with `wasDiscovered` before any search since a restart fails, because the list doesn't exist yet.
+- **Evidence:** read in 2.38.2.
+- **In this UI:** Add connection doesn't search again within ten seconds, and leaves out what already is a connection. It doesn't send `wasDiscovered`. Something from an earlier search can show up in the list after the connection to Signal K drops. A connection that is typed in for one of those ports, and added within ten seconds, needs to be turned off and on.
+- **What would need to change:** the ports would be shared or let go when a connection needs them, an empty list would be sent when a search starts, and the list would exist from the start.
+- **Status:** not reported upstream.
+
+## A search of the network throws when it finds a gateway
+
+- **Where:** `discover` in canboatjs, `lib/discovery.ts`, which `PUT /skServer/runDiscovery` runs.
+- **What happens:** when it hears a Yacht Devices gateway on UDP port 2002, it closes its socket. Five seconds later its timer closes the same socket again, and Node throws `ERR_SOCKET_DGRAM_NOT_RUNNING`. The server catches it and goes on, with "Uncaught exception" in its log.
+- **Evidence:** read in canboatjs as shipped with 2.38.2. Closing a socket twice was reproduced in Node, not on a server with a gateway.
+- **In this UI:** Add connection starts a search each time it opens, as the stock admin UI's Connections page does, so the message can show up in the log.
+- **What would need to change:** the timer would close the socket only if nothing was found, as the search for the Maretron IPG100 beside it does.
+- **Status:** not reported upstream.
+
+## A request to another server fails without saying why
+
+- **Where:** `src/serverroutes.ts`, `pickAccessRequestReply`, behind `POST /skServer/requestAccess` and `POST /skServer/checkAccessRequest`.
+- **What happens:** the reply has only the state, the request's ID, the permission and the token. The other server's status code and message are left out, so "doesn't accept requests from devices" and "already asked" both come back as `COMPLETED` with nothing else. A request that the other server has dropped, after an hour or a restart, comes back as "Could not connect to Signal K server", the same as when it can't be reached. The permission says only `APPROVED`, not what was granted.
+- **Evidence:** read in 2.38.2.
+- **In this UI:** a request that is turned away at once says "Couldn't request access" without a reason. One that the other server has dropped keeps saying "Waiting for approval" until it is 75 minutes old. What was granted is read with a second request, `POST /skServer/testSignalKConnection`.
+- **What would need to change:** the reply would pass on the other server's status code and message, with a state of its own for a request it doesn't know.
+- **Status:** not reported upstream.
+
+## Removing a UDP connection throws
+
+- **Where:** `src/udp.ts` and `src/simple.ts` in `@signalk/streams`, and `identifyPluginFromStack` in `src/index.ts`.
+- **What happens:** ending a UDP connection closes its socket and ends the rest of its pipeline. The end of the pipeline ends the connection again, which closes the socket a second time, and Node throws `ERR_SOCKET_DGRAM_NOT_RUNNING`. The server catches it and goes on. It then looks for the name of a plugin anywhere in the error's file paths, so a server installed in a folder whose path holds a plugin's name reports the error as that plugin's.
+- **Evidence:** seen on 2.38.2 when removing an NMEA 0183 connection over UDP that was on. The server's folder had `signalk-ui` in its path, and `signalk-ui` got the status "Uncaught error: Not running".
+- **In this UI:** the connection is removed, and the error is only in the server log unless a path matches.
+- **What would need to change:** the connection would close its socket only once, and plugins would be matched by the folder they are installed in.
+- **Status:** not reported upstream.
+
 ## Nothing says that saved settings wait for a restart
 
 - **Where:** `src/serverroutes.ts`, `PUT /skServer/settings` and `PUT /skServer/security/config`. The first saves the server's features, network, log and timeout settings, and answers "Settings changed". The second saves its security settings, and answers "security config saved".
@@ -395,6 +432,33 @@ These would help other clients the most:
 - **Evidence:** reproduced on 2.38.2. With `ws` off, `/signalk/v1/stream` answers 404, and `/skServer/settings`, `loginStatus`, `nodeInfo` and `vessel` have no uptime or start time.
 - **In this UI:** the first restart after "Live data over WebSocket" is turned off shows by `/signalk/v1/stream` answering 404 once the server is back, with `ws` off in its settings. With live data still off, a later one is only known when this UI asked for it. After one done by hand, the bar that asks for a restart stays up.
 - **What would need to change:** an HTTP answer, such as `/skServer/loginStatus`, would give the time the server started.
+- **Status:** not reported upstream.
+
+## Changing anything about security after turning it off stops the server
+
+- **Where:** `src/serverroutes.ts`, `POST /skServer/disableSecurity`, and what changes security after it: `PUT /skServer/security/config`, adding a user, and answering a request for access.
+- **What happens:** turning security off moves `security.json` aside, and the running server keeps the old users until it restarts. Until then, a change reads the missing file and replaces the users in memory with nothing, or with only the user it added. Signal K then answers every request from someone signed in with an error, refuses to sign anyone in and won't restart itself. Someone has to restart it by hand.
+- **Evidence:** reproduced on 2.38.2. After `disableSecurity` and then `PUT /skServer/security/config`, `loginStatus` answered 500, signing in 502 and `/skServer/restart` 401. The other two are read in the code.
+- **In this UI:** once security is turned off, the Security, Users and Devices pages say that Signal K has to restart, and offer nothing to save. A page that was already open looks at the users before it sends any change to security. Someone who turns security off in the moment between that look and the change still causes it.
+- **What would need to change:** `disableSecurity` could restart the server itself, or changes to security could be refused until it restarts. A flag in `loginStatus` would tell a client that security is about to go off. Today it can only tell from an empty list of users beside a backup.
+- **Status:** not reported upstream.
+
+## An admin's password can be guessed without limit with security off
+
+- **Where:** `src/serverroutes.ts`, `POST /skServer/enableSecurity` with `restore`. Signing in is limited to a number of tries, and this isn't.
+- **What happens:** with security off, anyone on the network can try passwords for an earlier admin as fast as the server answers. The same password works once security is back on.
+- **Evidence:** reproduced on 2.38.2. 150 wrong passwords in a row each answered 401.
+- **In this UI:** nothing.
+- **What would need to change:** the limit that signing in has.
+- **Status:** not reported upstream.
+
+## The key behind every sign-in can be downloaded with security off
+
+- **Where:** `src/serverroutes.ts`, `GET /skServer/backup`. With security off it answers anyone, and the backup has the whole configuration folder in it.
+- **What happens:** the backup holds `security.json.disabled`, with the users' password hashes, and `security-secret.key`, which signs every session. Turning security back on with the same users keeps the same key. Whoever took a copy can then sign in as anyone.
+- **Evidence:** reproduced on 2.38.2. A backup taken with security off, by someone who never signed in, had both files in it. That the key is enough to sign in as anyone is read in the code.
+- **In this UI:** nothing prevents it. The feature page says that anyone could have copied the accounts. **Start over with a new admin** makes a new key, unless `SECRETKEY` sets one for the server.
+- **What would need to change:** leave both files out of a backup made with security off, and make a new key when security is turned back on. People and devices would then sign in again.
 - **Status:** not reported upstream.
 
 ## The server won't restart itself with security off
@@ -437,7 +501,7 @@ These would help other clients the most:
 - **Where:** `src/interfaces/providers.ts`, `applyProviderSettings`, which saves a new connection as it was sent. The defaults are in the admin UI's `ProvidersConfiguration.tsx`.
 - **What happens:** a connection added by anything else goes without them, and a missing one doesn't mean what a new connection gets:
   - `useCanName` is on for new connections. Without it, NMEA 2000 devices are named by their address on the bus, which can change, so a saved source priority or name can end up on another device.
-  - `createDevice` is on for new Yacht Devices connections. See [the next entry](#a-yacht-devices-connection-without-createdevice-never-sends).
+  - `createDevice` is on for new Yacht Devices connections, except one over UDP without an address, which would send to every device on the network. That one is left without `createDevice` and gets it along with an address. See [the next entry](#a-yacht-devices-connection-without-createdevice-never-sends).
   - `mxpgnBusOrder` is off for new NMEA 0183 connections. Without it, NMEA 2000 data in `$MXPGN` sentences is read with its bytes the other way around.
 - **Evidence:** the missing settings were reproduced on 2.38.2, by adding the same connection in both UIs. What the first and last one change was read in `n2k-signalk.ts` and `nmea0183-signalk.ts`.
 - **In this UI:** a new connection is saved with the same settings, and a browser test compares the two for the NMEA 2000 and NMEA 0183 types, Signal K over a serial port, and playback from a file.
@@ -449,8 +513,8 @@ These would help other clients the most:
 - **Where:** `ydgw02.js` in `@canboat/canboatjs`, `cansend` and `_transform`. It is ready to send when `createDevice` is `false`, or once its device has an address when it is `true`.
 - **What happens:** when `createDevice` isn't set, neither is ever the case. Data arrives as usual, and what Signal K and its plugins send to the bus is dropped without an error, such as AIS targets, an autopilot's commands and the requests that ask devices who they are. The admin UI shows the setting as off, the same as `false`.
 - **Evidence:** reproduced with canboatjs 3.20.0, which comes with 2.38.2, by giving its stream the same message to send with each value. It sent the message with `true` and `false`, and nothing without the setting. Not tried with a gateway.
-- **In this UI:** new connections are saved with it on. Saved ones aren't changed, except that one switched to a Yacht Devices gateway from something else gets it too. It may not be enough over UDP, where the server's own notes say the gateway doesn't pass on what it is sent.
-- **What would need to change:** treating a missing `createDevice` as `false` would let these connections send.
+- **In this UI:** new connections are saved with it on, except one over UDP without an address. Saved ones aren't changed, except that one switched to a Yacht Devices gateway from something else gets it, and so does one over UDP when it gets its first address. It may not be enough over UDP, where the server's own notes say the gateway doesn't pass on what it is sent.
+- **What would need to change:** treating a missing `createDevice` as `false` would let these connections send. This UI relies on them not sending when there is no address, so one over UDP would then need an address before it sends.
 - **Status:** not reported upstream.
 
 ## A Maretron gateway's password can end up in the log

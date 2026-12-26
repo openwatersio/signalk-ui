@@ -69,6 +69,8 @@ function start() {
     stdio: 'inherit',
     env: { ...process.env, PORT: port, EXTERNALPORT: port }
   })
+  // For restarting it by hand, which security being off takes: `kill $(cat .signalk/server.pid)`.
+  fs.writeFileSync(path.join(home, 'server.pid'), String(child.pid))
   child.on('exit', (code) => {
     if (stopping) process.exit(0)
     if (code && Date.now() - started < 3000) {
@@ -81,7 +83,8 @@ function start() {
 }
 start()
 
-if (security && !fs.existsSync(path.join(configDir, 'security.json'))) {
+// A server whose security was turned off stays that way, with its users kept.
+if (security && !['security.json', 'security.json.disabled'].some((f) => fs.existsSync(path.join(configDir, f)))) {
   const url = `http://localhost:${port}/skServer`
   while (!(await fetch(`${url}/loginStatus`).catch(() => null))?.ok) await new Promise((r) => setTimeout(r, 500))
   const res = await fetch(`${url}/enableSecurity`, {

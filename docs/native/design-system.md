@@ -222,11 +222,15 @@ iOS has no menu on a large title, and one drawn by hand is missing from VoiceOve
 | While it's on its way | A spinner beside Reload | The line under the title, as for a page |
 | Once it's there | The sheet shows it | "Saved" and the name someone gave it |
 | When it fails | "Couldn’t save the file" in an alert | The same in a snackbar. Half of a new file is deleted where the place allows it, and one it was to replace is left alone until all of the new one is here |
-| Choosing one | The system's menu: Photos, the camera or Files | The system's file chooser, or its photo picker when the web app wants only pictures |
+| Choosing one | The system's menu: Photos, the camera or Files | The system's file chooser. For pictures or videos, the system's sheet offers the camera beside its photo picker, and a web app that asks for the camera itself opens it, unless it takes either |
 
-**Choosing a file doesn't cost someone their page.** Android's chooser is another app, and Android takes the network from the one behind it after a few seconds. A web app keeps its page and its sign-in through that. It loads again only when the device changed networks or was turned meanwhile, or when the boat isn't found again. Its sign-in is gone by then too.
+**Choosing a file doesn't cost someone their page.** Android's chooser is another app, and Android takes the network from the one behind it after a few seconds. A web app keeps its page and its sign-in through that. It loads again only when the device changed networks meanwhile, or when the boat isn't found again. Its sign-in is gone by then too.
 
-**A web app can't watch or listen.** On iOS it can be given a picture or a video that someone takes for it. Asking for the camera or microphone itself is refused on both.
+**A web app can fill the screen,** with a video or anything else, as in the platform's own browser. The system says how to leave: a swipe down or its close button on iOS, and Back on Android. Turning the device keeps the page.
+
+**Full screen never hides an alarm.** On Android the alarm's bar stays above it. On iOS the system covers the whole window, so a new alarm or touching a notification ends it, and it ends as soon as it begins until the alarm is answered or its line is closed. The system's own video player ends with it, but can still be opened while an alarm shows. Our Night colors don't reach that window either, so at Night iOS doesn't offer it. A page that was opened at Night gets it by day once it is loaded again.
+
+**A web app can't watch or listen.** It can be given a picture or a video that someone takes for it. Asking for the camera or microphone itself is refused on both.
 
 ### Pages
 
