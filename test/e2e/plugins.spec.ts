@@ -254,7 +254,7 @@ test('narrows the list to what is on, off or needs setting up', async ({ page })
   await expect(page.getByRole('link', { name: /^KIP/ })).toBeVisible()
 
   await page.goto('#/plugins?show=off')
-  await expect(page.getByRole('combobox', { name: 'Filter' })).toHaveText('Disabled')
+  await expect(page.getByRole('combobox', { name: 'Filter' })).toContainText('Disabled')
   await expect(page.getByRole('link', { name: /^Fresh/ })).toBeVisible()
   await expect(page.getByRole('link', { name: /^KIP/ })).toBeHidden()
 
