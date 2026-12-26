@@ -54,7 +54,7 @@ export function PreferencesPage() {
         <Card>
           <SelectRow
             title="Preferred units"
-            value={own ?? (canChooseOwn ? DEFAULT : (isOwnKnown && boat) || '')}
+            value={own ?? (!isOwnKnown ? '' : canChooseOwn ? DEFAULT : (boat ?? ''))}
             disabled={isPending || isSaving || (!canChooseOwn && !canSetBoat)}
             options={[
               ...(canChooseOwn ? [{ value: DEFAULT, label: 'Default', line: boat && nameOf(boat) }] : []),
