@@ -36,7 +36,7 @@ export function PluginPage() {
       )
     return (
       <Page wide back="/plugins">
-        <Message title="Not found">
+        <Message isPage title="Not found">
           {catalog.isOffline
             ? 'It isn’t installed, and the plugin store can’t be loaded without the internet.'
             : `There’s nothing called ${id}.`}

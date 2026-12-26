@@ -112,10 +112,10 @@ To go back to the released version, run `npm install signalk-ui@latest` in the s
 
 ## Pull requests
 
-While you work, run only the tests for what you are changing. Before the last review, run everything once for the side you changed, and say in the description what ran:
+Run the tests for what you are changing, and say in the description what ran. CI runs the full suites on each pull request that can affect them, so you don't need to. After changing the tests' own setup or their servers, run the full suite it affects.
 
-- **The web UI or the plugin:** `npm run check`, `npm test` and `npm run test:e2e`.
-- **A native app:** the tests in its README, for [iOS](ios/README.md) or [Android](android/README.md). Moving an app to newer shared files with `node scripts/native.mjs pin` changes that app too.
+- **The web UI or the plugin:** `npm run check`, `npm test`, and the browser tests of the pages you changed, such as `npm run test:e2e -- connections.spec.ts`. For something many pages use, run a few files near it.
+- **A native app:** the tests in its README, for [iOS](ios/README.md) or [Android](android/README.md), that cover your change. Moving an app to newer shared files with `node scripts/native.mjs pin` changes that app too.
 
 A web change doesn't need the native tests, and a native change doesn't need the browser tests.
 
@@ -170,6 +170,12 @@ Each feature has a page in [docs/features](docs/features) that says what it does
 - It leaves the README alone, unless something the README says or shows would otherwise be wrong.
 - [scripts/screenshots.spec.ts](scripts/screenshots.spec.ts) takes every picture, and names each after the page it's on. `npm run screenshots -- -g "Settings:"` takes one page's.
 - No picture is taken by hand. To add one, add a test to the script. To stop using one, delete its test and its file.
+
+## Review checks
+
+What to look for in this project, besides what any review covers:
+
+- **A check before something that can't be taken back.** Where an app asks Signal K again before it restarts it or changes something for everyone, follow what happens when that question fails, comes late or is overtaken. Unless the answer is current, nothing may be sent.
 
 ## Releases
 

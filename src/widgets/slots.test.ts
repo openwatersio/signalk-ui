@@ -586,7 +586,20 @@ describe('devices', () => {
 
   it('give a value another number of decimal places where a part asks', () => {
     const volts = slotData({ path: 'electrical.batteries.house.voltage' }, context)
-    expect(volts.read(0)).toEqual({ text: '13', unit: 'V' })
+    expect(volts.read(0)).toMatchObject({ text: '13', unit: 'V' })
     expect(volts.read(2).text).toBe('12.80')
+  })
+
+  it('mark which reading a number is of and how it is written, and nothing of its value', () => {
+    const path = 'electrical.batteries.house.voltage'
+    const volts = slotData({ path }, context)
+    const again = slotData({ path }, contextOf(item(path, 9.1, { units: 'V' })))
+    expect(again.format).toBe(volts.format)
+    for (const other of [
+      volts.read(0),
+      slotData({ path, source: 'shunt' }, context),
+      slotData({ path: 'electrical.batteries.starter.voltage' }, context)
+    ])
+      expect(other.format).not.toBe(volts.format)
   })
 })

@@ -11,8 +11,16 @@
 @import '@fontsource/barlow/500.css';
 @import '@fontsource/barlow/600.css';
 @import './tokens.css';
+@import './toasts.css';
 
 @custom-variant dark (&:is(.dark *));
+
+/* The room a widget's number is sized for. A number, so its size can ease from one to the next. */
+@property --figure-room {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 2.08;
+}
 
 @theme inline {
   /* Two movements at different speeds, so the pair never quite repeats. */
@@ -227,6 +235,10 @@ body {
   -webkit-font-smoothing: antialiased;
   /* A sentence doesn't end with one word on a line of its own, whatever kind of element it is in. */
   text-wrap: pretty;
+}
+:is(h1, h2, h3, h4, h5, h6) {
+  /* Only the style, so a heading that stays on one line still does. */
+  text-wrap-style: balance;
 }
 
 /* Text written elsewhere, as Markdown. */

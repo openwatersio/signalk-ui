@@ -4,22 +4,26 @@ import { toast } from 'sonner'
 import { connection, useConnectionOpens } from '@/server/connection'
 import { queries, useIsAdmin } from '@/server/queries'
 import { nameOf, useDismissals } from './dismissals'
-import { failing, isOver, notYetFailing, recovered, resume, watch, type Watch } from './failing'
-import { problemsOf, type Plugin, type Problem } from './model'
+import {
+  failing,
+  failuresOf,
+  isOver,
+  notYetFailing,
+  recovered,
+  resume,
+  watch,
+  type Failure,
+  type Watch
+} from './failing'
+import type { Plugin } from './model'
 import { usePlugins } from './usePlugins'
 
-export interface FailingPlugin {
-  plugin: Plugin
-  problem: Problem
-  /** It was already failing at the first look, so it isn't news. */
-  isOld?: boolean
-}
 interface Failing {
   /** One for each problem, so nothing is dismissed that wasn't listed. Undefined until it is known what was dismissed. */
-  plugins?: FailingPlugin[]
+  plugins?: Failure[]
   /** Those that report an error, which hasn't lasted long enough to be one of `plugins`. Undefined before the first look. */
   waiting?: Plugin[]
-  dismiss: (failing: FailingPlugin) => void
+  dismiss: (failing: Failure) => void
 }
 
 const NOBODY: Failing = { plugins: [], waiting: [], dismiss: () => {} }
@@ -49,16 +53,7 @@ function Watching({ children }: { children: ReactNode }) {
     [installed]
   )
 
-  const reported = failing(watched ?? new Map())
-  const found = all.flatMap((plugin): FailingPlugin[] => {
-    const problems: FailingPlugin[] = problemsOf(plugin)
-      .filter((problem) => problem !== 'error')
-      .map((problem) => ({ plugin, problem }))
-    const id = plugin.installed?.plugin?.id
-    const error = id !== undefined && on.has(id) && reported.find((r) => r.id === id)
-    if (error) problems.push({ plugin, problem: 'error', isOld: error.isOld })
-    return problems
-  })
+  const found = useMemo(() => failuresOf(all, failing(watched ?? new Map())), [all, watched])
   const dismissals = useDismissals(found.length > 0)
 
   // The latest of each, so the clock below keeps its beat however often this draws.
@@ -100,7 +95,7 @@ function Watching({ children }: { children: ReactNode }) {
     return () => clearInterval(timer)
   }, [all, isPending, error, hasStore])
 
-  const isDismissed = ({ plugin, problem }: FailingPlugin) => dismissals.names.includes(nameOf(problem, plugin.id))
+  const isDismissed = ({ plugin, problem }: Failure) => dismissals.names.includes(nameOf(problem, plugin.id))
   const early = new Set(watched && notYetFailing(watched))
   const value: Failing = {
     plugins: dismissals.isKnown ? found.filter((failure) => !isDismissed(failure)) : undefined,

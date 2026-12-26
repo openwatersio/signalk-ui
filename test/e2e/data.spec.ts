@@ -1,10 +1,15 @@
 import { expect, test, type WebSocketRoute } from '../fixtures'
 import { pause } from '../pause'
 import { report } from '../report'
+import { report as given } from './boat'
 
 test('browses the boat’s data side by side, live', async ({ page }) => {
   let drops = 0
-  page.on('websocket', (socket) => socket.on('close', () => drops++))
+  const sent: unknown[] = []
+  page.on('websocket', (socket) => {
+    socket.on('close', () => drops++)
+    socket.on('framesent', ({ payload }) => sent.push(JSON.parse(String(payload))))
+  })
   await page.goto('#/plugins')
   await page.getByRole('link', { name: 'Data' }).first().click()
   // A tablet has room for the first group's values from the start.
@@ -46,6 +51,8 @@ test('browses the boat’s data side by side, live', async ({ page }) => {
   await page.getByRole('link', { name: 'Settings' }).first().click()
   await page.waitForTimeout(1500)
   expect(drops).toBe(0)
+  const all = sent.filter((message) => JSON.stringify(message).includes('"path":"*"'))
+  expect(all.at(-1)).toHaveProperty('unsubscribe')
 })
 
 test('Back steps up the path, however you got there', async ({ page }) => {
@@ -360,6 +367,50 @@ test('pauses the values everywhere in Data, but not what needs someone', async (
   await expect(page.getByRole('button', { name: 'Resume' })).toHaveCount(0)
 })
 
+test('the mark on a level opens its notification, even when nothing reports what it’s about', async ({ page }) => {
+  const raise = (message: string) => ({ state: 'warn', method: ['visual'], message })
+  const raised = {
+    'notifications.electrical.markTest.vecan': raise('No CAN traffic'),
+    'notifications.performance.markTest': raise('Too slow')
+  }
+  await page.goto('#/data')
+  await report(page, { ...raised, 'electrical.markTest.voltage': 12 })
+  const mark = page.getByRole('link', { name: 'Warning: No CAN traffic' })
+  const value = page.getByRole('region', { name: 'Value', exact: true })
+  try {
+    // From the top, from further down, and from a search that doesn't find it.
+    for (const start of ['#/data', '#/data/electrical', '#/data?q=voltage']) {
+      await page.goto(start)
+      await mark.last().click()
+      await expect(page).toHaveURL(/#\/data\/electrical\/markTest\/vecan$/)
+      await expect(value.getByText('No CAN traffic')).toBeVisible()
+    }
+    // The rest of the row still opens the level.
+    await page.goto('#/data')
+    await page.getByRole('link', { name: 'Electrical', exact: true }).click()
+    await expect(page).toHaveURL(/#\/data\/electrical$/)
+    await page.goto('#/data')
+    await page.getByRole('link', { name: 'Warning: Too slow' }).click()
+    await expect(value.getByText('Too slow')).toBeVisible()
+    // Another vessel's page for the same path says nothing about your boat.
+    await report(page, { 'performance.markTest': 3 }, 'vessels.urn:mrn:imo:mmsi:230099321')
+    await page.goto('#/data/vessels/urn:mrn:imo:mmsi:230099321/performance/markTest')
+    await expect(value.getByText('Raw data')).toBeVisible()
+    await expect(value.getByText('Too slow')).toHaveCount(0)
+    // One that ends doesn't take the focus off the level.
+    await page.goto('#/data')
+    await expect(mark).toBeVisible()
+    const level = page.getByRole('link', { name: 'Electrical', exact: true })
+    await level.focus()
+    await report(page, { 'notifications.electrical.markTest.vecan': null })
+    await expect(mark).toHaveCount(0)
+    await expect(level).toBeFocused()
+  } finally {
+    await report(page, Object.fromEntries(Object.keys(raised).map((path) => [path, null])))
+  }
+  await expect(mark).toHaveCount(0)
+})
+
 test('stays paused through a lost connection', async ({ page }) => {
   let isReachable = true
   let stream: WebSocketRoute | undefined
@@ -396,4 +447,30 @@ test('stays paused through a lost connection', async ({ page }) => {
   await expect(row).toContainText('11')
   await page.getByRole('button', { name: 'Resume' }).click()
   await expect(row).toContainText('22')
+})
+
+test('opens a device that has its connection’s name apart from a source with no device', async ({ page }) => {
+  const reading = (value: number, $source: string) => ({ value, $source, timestamp: new Date().toISOString() })
+  // For this page only, so the server keeps no source of this name.
+  await given(page, {
+    navigation: { speedThroughWater: reading(2.1, 'II.II') },
+    environment: { depth: { belowKeel: reading(4.2, 'II.SD') } },
+    electrical: { batteries: { house: { voltage: reading(12.8, 'II') } } }
+  })
+  await page.goto('#/data/navigation/speedThroughWater')
+  const main = page.getByRole('main')
+  // The value's own source leads to that device.
+  await main.locator('a[href$="/connections/II/devices/II?device"]').click()
+  await expect(page).toHaveURL(/#\/settings\/connections\/II\/devices\/II\?device$/)
+  await expect(main).toContainText('SourceII.II')
+  // Only what that device sends.
+  const data = main.getByRole('link', { name: /^Data/ })
+  await expect(data).toHaveAttribute('href', /source=II\.II$/)
+  await expect(data).toHaveText(/^Data\s*1$/)
+
+  // The address without the mark is the source with no device, as it was before, with all the connection's data.
+  await page.goto('#/settings/connections/II/devices/II')
+  await expect(main).toContainText('SourceIILast heard')
+  await expect(data).toHaveAttribute('href', /source=II$/)
+  await expect(data).toHaveText(/^Data\s*3$/)
 })

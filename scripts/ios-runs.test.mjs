@@ -276,6 +276,22 @@ group('stopOlder', () => {
     expect(await stop({ before: 'server', commit: 'back', runs: [own, ...older] })).toEqual([])
   })
 
+  it('stops nothing once its own run has found no Mac', async () => {
+    const older = {
+      id: 3,
+      name: 'server',
+      jobs: [
+        [pins, core, job('Android', 'in_progress'), finding],
+        [...done, finding]
+      ]
+    }
+    const waiting = [pins, core, job('Android', 'in_progress')]
+    for (const conclusion of ['success', 'failure']) {
+      const own = { id: 4, name: 'back', jobs: [inLine[0], [...waiting, job('Find a Mac', 'completed', conclusion)]] }
+      expect(await stop({ before: 'server', commit: 'back', runs: [{ ...own, endsAfter: 5 }, older] })).toEqual([])
+    }
+  })
+
   it('stops nothing for a push that does not test the app', async () => {
     const runs = ['plugin', 'back'].map((name, id) => ({ id: id + 1, name, jobs: inLine }))
     expect(await stop({ before: 'back', commit: 'plugin', runs })).toEqual([])

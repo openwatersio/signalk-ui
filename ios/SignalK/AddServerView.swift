@@ -318,7 +318,55 @@ struct CenteredPage<Content: View>: View {
 struct PageTitle: View {
     let words: String
     init(_ words: String) { self.words = words }
-    var body: some View { Text(words).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader) }
+    var body: some View { BalancedText(words).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader) }
+}
+
+/// Words whose lines are about the same length, as a heading's are. SwiftUI has no setting for it.
+struct BalancedText: View {
+    let words: String
+    init(_ words: String) { self.words = words }
+
+    var body: some View {
+        Balanced {
+            Text(words)
+            // As wide as the longest word, which no line may be narrower than, or it would be split.
+            VStack { ForEach(Array(words.split(separator: " ").enumerated()), id: \.offset) { Text($1).fixedSize() } }
+                .hidden()
+                .accessibilityHidden(true)
+        }
+    }
+
+    private struct Balanced: Layout {
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            let size = subviews[0].sizeThatFits(proposal)
+            guard size.height > subviews[0].sizeThatFits(.unspecified).height else { return size }
+            var (narrow, wide) = (min(subviews[1].sizeThatFits(.unspecified).width, size.width), size.width)
+            while wide - narrow > 1 {
+                let middle = (narrow + wide) / 2
+                let isAsHigh = subviews[0].sizeThatFits(ProposedViewSize(width: middle, height: nil)).height <= size.height
+                if isAsHigh { wide = middle } else { narrow = middle }
+            }
+            return CGSize(width: wide.rounded(.up), height: size.height)
+        }
+
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+            subviews[1].place(at: bounds.origin, proposal: .unspecified)
+        }
+    }
+}
+
+/// What a page says when it has nothing else to show, with its symbol.
+struct MessageLabel: View {
+    let words: String
+    let systemImage: String
+
+    init(_ words: String, systemImage: String) {
+        self.words = words
+        self.systemImage = systemImage
+    }
+
+    var body: some View { Label { BalancedText(words) } icon: { Image(systemName: systemImage) } }
 }
 
 /// A label that makes its button as wide as the page.

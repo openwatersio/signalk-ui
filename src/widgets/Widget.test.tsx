@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { act, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Item } from '@/data/model'
+import { HOLD } from './fit'
 import { describe as say, Widget } from './Widget'
 
 const CHARGE = 'electrical.batteries.house.capacity.stateOfCharge'
@@ -74,11 +75,74 @@ describe('a charger', () => {
   it('shows voltage and current in numbers of one size, whatever their lengths', () => {
     for (const size of ['1x1', '2x1'] as const) {
       const { unmount } = charger(size, VOLTAGE, CURRENT)
-      const sizeOf = (text: string) => screen.getByText(text).style.fontSize
+      // The size reads the room, so both are what sets it.
+      const sizeOf = (text: string) => {
+        const { fontSize } = screen.getByText(text).style
+        return fontSize && `${fontSize} ${screen.getByText(text).style.getPropertyValue('--figure-room')}`
+      }
       expect(sizeOf('14.4')).not.toBe('')
       expect(sizeOf('14.4')).toBe(sizeOf('-112.4'))
       unmount()
     }
+  })
+
+  describe('held', () => {
+    beforeEach(() => vi.useFakeTimers())
+    afterEach(() => vi.useRealTimers())
+    const roomOf = (text: string) => screen.getByText(text).style.getPropertyValue('--figure-room')
+
+    it('keeps the room of a longer number when an alarm puts a shorter one in its place', () => {
+      for (const size of ['1x1', '2x1'] as const) {
+        const cool = { ...HOT, value: 300 }
+        const { rerender, unmount } = charger(size, VOLTAGE, CURRENT, cool)
+        const long = roomOf('14.4')
+        expect(long).not.toBe('')
+        const show = (...items: object[]) =>
+          rerender(
+            <Widget
+              item={{ type: 'widget', id: 'c', widget: 'charger', root: at, size }}
+              context={contextOf(...items)}
+            />
+          )
+        show(VOLTAGE, CURRENT, HOT)
+        expect([roomOf('14.4'), roomOf('370')]).toEqual([long, long])
+        show(VOLTAGE, CURRENT, cool)
+        expect(roomOf('14.4')).toBe(long)
+        unmount()
+      }
+    })
+
+    it('sizes a number by itself afresh in a tile of another size', () => {
+      const number = (size: '1x1' | '2x1', value: number) => (
+        <Widget
+          item={{ type: 'widget', id: 'n', widget: 'number', size, paths: { value: { path: CURRENT.path } } }}
+          context={contextOf({ ...CURRENT, value })}
+        />
+      )
+      const { rerender } = render(number('1x1', -112.4))
+      const long = roomOf('-112.4')
+      rerender(number('1x1', -8.2))
+      expect(roomOf('-8.2')).toBe(long)
+      rerender(number('2x1', -8.2))
+      expect(Number(roomOf('-8.2'))).toBeLessThan(Number(long))
+    })
+
+    it('lets numbers sized together grow after one hold and not two', () => {
+      const short = { ...CURRENT, value: -12.4 }
+      const { rerender } = charger('2x1', VOLTAGE, CURRENT)
+      const long = roomOf('14.4')
+      rerender(
+        <Widget
+          item={{ type: 'widget', id: 'c', widget: 'charger', root: at, size: '2x1' }}
+          context={contextOf(VOLTAGE, short)}
+        />
+      )
+      act(() => void vi.advanceTimersByTime(HOLD - 1))
+      expect(roomOf('-12.4')).toBe(long)
+      act(() => void vi.advanceTimersByTime(1))
+      expect(Number(roomOf('-12.4'))).toBeLessThan(Number(long))
+      expect(roomOf('14.4')).toBe(roomOf('-12.4'))
+    })
   })
 
   it('shows a temperature in an alarm zone', () => {
@@ -93,6 +157,57 @@ describe('a charger', () => {
     const item = { type: 'widget', id: 'c', widget: 'charger', root: at, size: '2x1' } as const
     expect(say(item, contextOf(VOLTAGE, CURRENT)).opens?.path).toBe(VOLTAGE.path)
     expect(say(item, contextOf(VOLTAGE, high, HOT)).opens?.path).toBe(CURRENT.path)
+  })
+})
+
+describe('the mark of an alarm zone', () => {
+  const marksFor = (state: string) => {
+    const { container, unmount } = draw({
+      path: CHARGE,
+      value: 0.1,
+      meta: { units: 'ratio', zones: [{ upper: 0.2, state }] }
+    })
+    const marks = [...container.querySelectorAll('[data-mark]')].map((mark) => mark.innerHTML)
+    unmount()
+    return marks
+  }
+
+  it('is one shape for each level, so none is told by its color alone', () => {
+    const shapes = ['alert', 'warn', 'alarm', 'emergency'].map(marksFor)
+    for (const marks of shapes) expect(marks).toHaveLength(1)
+    expect(new Set(shapes.flat()).size).toBe(4)
+  })
+
+  it('is one for the whole widget, for the most serious of its values', () => {
+    const { container } = draw(
+      { path: CHARGE, value: 0.1, meta: { units: 'ratio', zones: [{ upper: 0.2, state: 'warn' }] } },
+      {
+        path: 'electrical.batteries.house.voltage',
+        value: 10,
+        meta: { units: 'V', zones: [{ upper: 11, state: 'alarm' }] }
+      }
+    )
+    const marks = [...container.querySelectorAll('[data-mark]')]
+    expect(marks.map((mark) => mark.getAttribute('data-mark'))).toEqual(['alarm'])
+  })
+
+  it('is said in words, with what the zone says', () => {
+    const item = {
+      type: 'widget',
+      id: 'n',
+      widget: 'number',
+      paths: { value: { path: 'depth' } }
+    } as const
+    const depth = (state: string, message?: string) =>
+      say(item, contextOf({ path: 'depth', value: 2, meta: { units: 'm', zones: [{ upper: 3, state, message }] } }))
+        .text
+    expect(depth('warn')).toBe('2 m, Warning')
+    expect(depth('emergency', 'Shallow')).toBe('2 m, Emergency, Shallow')
+    expect(depth('normal', 'Deep enough')).toBe('2 m')
+  })
+
+  it('is not on a value that is fine', () => {
+    for (const state of ['normal', 'nominal']) expect(marksFor(state)).toEqual([])
   })
 })
 
@@ -123,7 +238,7 @@ describe('a solar charger that reports more than fits', () => {
   })
 
   it('says which voltage is which', () => {
-    expect(say(solar, context).text).toBe('186 W, 13 A, Battery 14 V, Panel 60 V, alarm')
+    expect(say(solar, context).text).toBe('186 W, 13 A, Battery 14 V, Panel 60 V, Alarm')
   })
 })
 

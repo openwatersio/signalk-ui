@@ -1,5 +1,5 @@
 #!/bin/bash
-# Waits for one of our Macs to take a job, and says which label to send it to. Without a label, GitHub's Macs do it.
+# Waits for one of our Macs to take a job, and says which label to send it to. It gives no label when none does.
 #   LABEL     what a Mac puts on the commit when it is ready
 #   COMMIT    the commit it puts that on
 #   LINE      how many seconds to wait in line at most. The job that runs this has to be allowed longer
@@ -25,7 +25,7 @@ while :; do
     last=$line heard=$SECONDS quiet=${SILENCE:-600} pause=${PAUSE:-60}
   fi
   if [ $((SECONDS - heard)) -ge "$quiet" ] || [ "$SECONDS" -ge "$until" ]; then
-    echo "None of our Macs is free, so GitHub's will do it."
+    echo "None of our Macs is free."
     exit
   fi
   sleep "$pause"

@@ -44,7 +44,6 @@ final class Servers {
         self.unread = unread
         sessions = saved.map(session)
         openID = defaults.string(forKey: Self.openKey).flatMap(UUID.init)
-        WebAppFiles.hasAlarm = { [weak self] in self?.alarmsNow.isEmpty == false }
         if open == nil { openID = own.first?.id }
         // From now on this isn't a new install, so a demo that is removed stays out of the list until someone asks for it.
         if kept == nil { save() }
@@ -203,9 +202,11 @@ extension Session {
     /// The most urgent notification nobody has acknowledged.
     var urgent: BoatNotification? { notifications.first { !$0.isAcknowledged } }
 
-    /// How much needs someone here: what the boat raises, and who asks for access. Not being able to tell counts as one.
+    /// How much needs someone here: what the boat raises, who asks for access, and what Signal K itself needs. Not being able
+    /// to tell who asks counts as one.
     var waitingCount: Int {
         let asking = if case .failed = requests { 1 } else { requests.value?.count ?? 0 }
-        return notifications.count { !$0.isAcknowledged } + asking
+        let waits = housekeeping.waitingForRestart == nil ? 0 : 1
+        return notifications.count { !$0.isAcknowledged } + asking + waits + housekeeping.notices.count
     }
 }

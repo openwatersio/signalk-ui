@@ -307,6 +307,48 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(row.waitForNonExistence(timeout: 5 * patience), "The request is still there")
     }
 
+    /// What Signal K itself needs, and dismissing a problem with it from its page and with a swipe.
+    @MainActor func testWhatSignalKNeeds() async throws {
+        let dismissals = "/signalk/v1/applicationData/global/signalk-ui-failing-addons/1.0.0"
+        let names = ["app-test-sun", "app-test-weather"]
+        @MainActor func forget() async throws {
+            let patch = names.flatMap { name in [["op": "add", "path": "/cantRun \(name)", "value": [String: String]()], ["op": "remove", "path": "/cantRun \(name)"]] as [[String: Any]] }
+            _ = try await self.admin("POST", dismissals, patch)
+        }
+        try await forget()
+        addTeardownBlock { @MainActor in try await forget() }
+        let way = try await Way(to: servers[1])
+        way.pages["/skServer/plugins"] = (
+            "application/json",
+            "[" + zip(names, ["Sun", "Weather Forecast"]).map { #"{"id":"\#($0)","packageName":"\#($0)","name":"\#($1)","version":"1.0.0","type":"wasm","state":"disabled","data":{}}"# }.joined(separator: ",") + "]"
+        )
+        way.pages["/skServer/appstore/available/"] = (
+            "application/json", #"{"available":[],"installed":[],"updates":[],"installing":[{"name":"wind","displayName":"Wind"}]}"#
+        )
+        launch()
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        go(to: "Notifications")
+        see(labeled("Restart Signal K to finish")).tap()
+        see(app.alerts["Restart Signal K?"]).buttons["Cancel"].tap()
+        let weather = see(labeled("Weather Forecast can’t run"))
+        picture("1 Notices", after: 1)
+        weather.tap()
+        see(app.buttons["Plugins"])
+        picture("2 Its page", after: 1)
+        // "run" would stand alone if the first line took all the room there is.
+        let title = see(app.staticTexts["Weather Forecast can’t run"].firstMatch)
+        XCTAssertLessThan(title.frame.width, 320)
+        see(app.buttons["Dismiss"]).tap()
+        let sun = see(labeled("Sun can’t run"))
+        XCTAssertTrue(weather.waitForNonExistence(timeout: 15 * patience))
+        sun.swipeLeft()
+        see(app.buttons["Dismiss"]).tap()
+        XCTAssertTrue(sun.waitForNonExistence(timeout: 15 * patience))
+        see(labeled("Restart Signal K to finish"))
+    }
+
     @MainActor func testChoosingUnits() async throws {
         let (own, boat) = ("/signalk/v1/applicationData/user/unitpreferences/1.0.0", "/signalk/v1/unitpreferences/config")
         let answers = (try await admin("GET", own) as? [String: Any], try await admin("GET", boat) as? [String: Any])
@@ -350,8 +392,8 @@ final class AppTests: XCTestCase {
     }
 
     /// Asks a server as its admin, and the second one unless told otherwise.
-    @MainActor @discardableResult private func admin(_ method: String, _ path: String, _ body: [String: Any]? = nil, on boat: Int = 1) async throws -> Any {
-        func ask(_ method: String, _ path: String, _ body: [String: Any]?, token: String? = nil) async throws -> Any {
+    @MainActor @discardableResult private func admin(_ method: String, _ path: String, _ body: Any? = nil, on boat: Int = 1) async throws -> Any {
+        func ask(_ method: String, _ path: String, _ body: Any?, token: String? = nil) async throws -> Any {
             var request = URLRequest(url: URL(string: servers[boat] + path)!)
             request.httpMethod = method
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -613,7 +655,7 @@ final class AppTests: XCTestCase {
                 <body style="margin: 80px; font-size: 24px">
                 <button onclick="got.textContent = 'Got ' + JSON.stringify(prompt('Name this route', 'Home'))">Name</button><br><br>
                 <button onclick="window.open('./help/index.html?of=chart#top', 'help')">Help</button><br><br>
-                <a href="/track.csv" target="_blank">Track</a> <a href="/gone.csv" download>Gone</a><br><br>
+                <a href="/track.csv" target="_blank">Track</a><br><br>
                 <a href="/documentation/" target="_blank" rel="noreferrer">Manual</a><br><br>
                 <form action="/sent" method="post" target="_blank"><button>Send</button> <button formaction="/lost">Lose</button></form>
                 <button onclick="insist()">Insist</button>
@@ -628,7 +670,6 @@ final class AppTests: XCTestCase {
                 <meta name="viewport" content="width=device-width">
                 <body style="margin: 80px; font-size: 24px">
                 <p id="at"></p><button onclick="opener.got.textContent = 'Told'; window.close()">Done</button>
-                <button onclick="location.href = '/track.csv'; setTimeout(() => window.close(), 4000)">Take</button>
                 <script>at.textContent = 'Help at ' + location.hash + ' for ' + sessionStorage.route</script>
                 """),
             "/documentation/": ("text/html", "<meta name=viewport content='width=device-width'><p>How it works"),
@@ -704,35 +745,6 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(isSeen && !isAskedAgain, "The question covers the alarm: \(isSeen) \(isAskedAgain)")
         see(question.buttons["OK"]).tap()
         see(page.staticTexts["Let go"])
-
-        // Nor by a file, which waits until the alarm is over.
-        let sheet = app.otherElements["ActivityListView"]
-        try await raise("mob", "emergency", "")
-        see(line)
-        try await touch(page.links["Track"])
-        try await touch(page.links["Gone"])
-        let failure = app.alerts.staticTexts["Couldn’t save the file"]
-        let isEarly = sheet.waitForExistence(timeout: 4) || failure.exists
-        try await raise("mob", "normal", "")
-        let isLate = sheet.waitForExistence(timeout: 10 * patience)
-        try await raise("mob", "emergency", "")
-        let isGone = sheet.waitForNonExistence(timeout: 10 * patience) && line.waitForExistence(timeout: 10 * patience) && line.isHittable
-        try await raise("mob", "normal", "")
-        XCTAssertTrue(!isEarly && isLate && isGone, "A file covers the alarm: \(isEarly) \(isLate) \(isGone)")
-        see(sheet)
-        XCTAssertFalse(failure.exists, "Two at once")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
-        see(failure)
-        app.alerts.buttons["OK"].tap()
-
-        // A file outlasts the tab it came from.
-        try await touch(page.buttons["Help"])
-        try await touch(app.buttons["Take"])
-        see(sheet)
-        try await Task.sleep(for: .seconds(6))
-        XCTAssertTrue(sheet.exists, "The file went with its tab")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
-        see(page.staticTexts["Told"])
     }
 
     @MainActor func testWebAppFillsTheScreen() async throws {
@@ -1178,7 +1190,11 @@ private final class Way: @unchecked Sendable {
             // The first line can come in pieces.
             if data.count < 8192, data.firstIndex(of: 10) == nil { return ask(connection, after: data) }
             let words = String(decoding: data, as: UTF8.self).split(separator: " ", maxSplits: 2)
-            guard words.count > 1, let (type, text) = pages["\(words[0]) \(words[1])"] ?? pages[String(words[1])] else { return join(connection, after: data) }
+            guard words.count > 1, let (type, text) = pages["\(words[0]) \(words[1])"] ?? pages[String(words[1])] else {
+                // With one request on each connection, none gets past.
+                let head = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "Connection: keep-alive", with: "Connection: close")
+                return join(connection, after: Data(head.utf8))
+            }
             if type.isEmpty { return connection.cancel() }
             let answer = "HTTP/1.1 200 OK\r\nContent-Type: \(type)\r\nContent-Length: \(text.utf8.count)\r\nConnection: close\r\n\r\n\(text)"
             connection.send(content: Data(answer.utf8), contentContext: .finalMessage, isComplete: true, completion: .idempotent)

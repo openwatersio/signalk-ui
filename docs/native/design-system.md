@@ -136,6 +136,7 @@ The apps use the system font and its named styles, so they follow the reader's t
 | Logs and raw data | Monospaced | `.monospaced()` | `FontFamily.Monospace` |
 
 - **Live numbers use digits of equal width,** so they don't jitter: `monospacedDigit()` on iOS, the `tnum` font feature on Android.
+- **A heading's lines are about the same length:** `text-wrap-style: balance` on the web, `BalancedText` on iOS, where SwiftUI has no setting for it, and the theme's `LineBreak.Heading` on Android. Titles in the system's own bars break as the system does.
 - **An angle to one side has a chevron on that side,** in the number's color and smaller than it, inside the line of text so that it wraps with it. A number that stands alone keeps the room on both sides, so it stays put when the side changes. VoiceOver and TalkBack say "10° port", and so does a value copied on iOS.
 - **At large text sizes a row stacks,** with its value under its title. Its buttons and icons stay at the end. Nothing important is cut short with "…". On Android the main menu's labels grow only as far as they fit whole.
 
@@ -181,13 +182,13 @@ This section describes the menu the apps have today. The one they are built towa
 
 **A phone on its side has little height.** On Android the menu moves to the side there, as a rail, and titles are small. While someone types, the title bar goes too, so the field stays in view above the keyboard.
 
-The items today match the web's: Home, Data, Plugins, Notifications and Account. Notifications shows a badge and is for everyone, since it holds the boat's alarms. Plugins is for admins, and joins when it's built, [last](PLAN.md#stages).
+The items today are Home, Data, Plugins, Notifications and Account. The web has [Settings for everyone](../specs/navigation.md#settings) in place of Account, and the apps follow. Notifications shows a badge and is for everyone, since it holds the boat's alarms. Plugins is for admins, and joins when it's built, [last](PLAN.md#stages).
 
-**Account is a screen in the apps today.** On the web it opens a menu, but a tab has to lead somewhere. It lists the server that is open and who is signed in, a way to [switch](#servers), Units, Appearance, Settings, Help, Sign out and, last, the privacy policy. That row leaves the app, so it opens in the browser. On a tablet, Settings has its own place in the menu, as on the web.
+**Account is a screen in the apps today.** It lists the server that is open and who is signed in, a way to [switch](#servers), Units, Appearance, Settings, Help, Sign out and, last, the privacy policy. That row leaves the app, so it opens in the browser. On a tablet, Settings has its own place in the menu, as on the web.
 
-**What the web has in Preferences are rows of Account.** Units sits with the boat, because the boat keeps the choice and every device follows it. Appearance and alerts are this device's own. The Units row says which units someone sees, and leads to a page with each choice and a few of its units under it. For someone who can't choose, the row still says which units they see and leads nowhere. That is how both systems show something that is only there to read, so there is no line that explains it.
+**What the web has on the first page of Settings are rows of Account.** Units sits with the boat, because the boat keeps the choice and every device follows it. Appearance and alerts are this device's own. The Units row says which units someone sees, and leads to a page with each choice and a few of its units under it. For someone who can't choose, the row still says which units they see and leads nowhere. That is how both systems show something that is only there to read, so there is no line that explains it.
 
-**Settings in Account opens the web UI's Settings, for now.** Only admins see the row, and only while the boat is connected. The page opens inside the app, already signed in, since someone who was approved as a device has no password to give a browser. Where the web UI is missing or disabled, it opens the stock admin UI. The apps' own Settings pages take over the same row when they exist.
+**Settings in Account opens the first page of the web UI's Settings, for now.** The boat's settings are one touch further, in its first row. Only admins see the row, and only while the boat is connected. The page opens inside the app, already signed in, since someone who was approved as a device has no password to give a browser. Where the web UI is missing or disabled, it opens the stock admin UI. The apps' own Settings pages take over the same row when they exist.
 
 **A page from the boat is told whether the app is light or dark.** The app can be set apart from the device, and a page that asks gets the app's answer. Night counts as dark.
 
@@ -236,7 +237,7 @@ iOS has no menu on a large title, and one drawn by hand is missing from VoiceOve
 
 **What leads elsewhere opens there,** in the browser, or in the app for an email address or a phone number. A page can't start a message or a call without a touch. Coming back finds the page as it was, on Android in the same way as after choosing a file.
 
-**A page's questions are the system's dialogs,** with the page's words and OK and Cancel. On iOS nothing covers an alarm, so a new one closes the question, and a page can ask nothing until the alarm is answered or its line is closed. Either counts as Cancel. A file that arrives meanwhile, or that couldn’t be saved, waits for its turn, and an open share sheet comes back after the alarm. A file still arrives when its page or tab has closed, and is offered over the boat’s next web app on the screen. Signing out forgets it, and so does signing in as someone else.
+**A page's questions are the system's dialogs,** with the page's words and OK and Cancel. On iOS no question covers an alarm, so a new one closes the question, and a page can ask nothing until the alarm is answered or its line is closed. Either counts as Cancel. The share sheet for a file still can cover one.
 
 **A page that wasn't made for a phone is shown whole,** as a browser shows it, and two fingers zoom in.
 
@@ -289,6 +290,7 @@ The five levels are the web's. Each platform already has its own idea of urgency
 - **An alarm has two answers, both for everyone.** Acknowledge says that someone has seen it. Silence stops its sound on every device, and it stays in view as "Alarm · silenced" until someone acknowledges it or it ends. Both go to Signal K, and the phone keeps no timer or state of its own. Silence has a bell with a slash.
 - **Silence is there only while it does something.** Signal K refuses to silence an emergency, and an alert only chimes once, so each has only Acknowledge. So does one that is already silenced.
 - **The answers are in three places:** the alarm's page, a swipe on its row in Notifications, and Android's full-screen alarm. A swipe only shows the buttons and never sends an answer by itself. If an answer doesn't reach the boat, the reason shows beside the buttons, which stay. The full-screen alarm shows over a locked phone, so whoever holds it can answer without unlocking it.
+- **A problem with a plugin that can be dismissed has a page too,** laid out as an alarm's: what is wrong, a link to the web UI's page for it, and Dismiss at the bottom. A swipe on its row does the same.
 - **Volume down quiets one phone.** Android does it for any alert that is sounding, locked or not, and leaves the volume as it was. The app doesn't hear of it, so the alert can sound again when it gets louder, when its words change, or when its turn comes after another. On the full-screen alarm the app does get the key, and there it's the same as Stop the sound here: the phone stays quiet until the boat raises the level. On an iPhone an alert's sound plays once and is over in a moment, so there's nothing to stop, and iOS doesn't tell an app about the key.
 - **Someone who isn't signed in is only told.** They have nothing to answer, so an alarm is one notification at the level Shown. It doesn't repeat, get louder or fill the screen, and it sounds again only when the boat raises the level. That goes for an emergency too. Touching it opens the value it's about. A phone that lost its sign-in without anyone signing out keeps its alarms, since someone counts on them.
 - **Notifications group by boat,** and one that is answered or over disappears from every device. On Android the group has a silent heading with the boat's name. Without one Android adds its own, with a sound.

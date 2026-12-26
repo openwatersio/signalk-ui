@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { cn } from 'cn'
-import { BellOff, Check, Info, OctagonAlert, Siren, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { BellOff, Check } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/Card'
@@ -9,22 +9,24 @@ import { ago } from '@/data/model'
 import { ServerError } from '@/server/http'
 import { useAnswer, useCanWrite } from '@/server/queries'
 import { useSaysOnPage } from './inView'
+import { LEVEL_ICONS } from './levels'
 import { useAlarming, useSound } from './sounder'
 import { titleOf, type BoatNotification, type UrgentLevel } from './model'
 
-/** Each level has its own shape as well as a color, so they can be told apart at night and without color. */
-const LOOK: Record<UrgentLevel, { icon: LucideIcon; color: string }> = {
-  alert: { icon: Info, color: 'text-primary' },
-  warn: { icon: TriangleAlert, color: 'text-warning' },
-  alarm: { icon: OctagonAlert, color: 'text-destructive' },
-  emergency: { icon: Siren, color: 'text-destructive' }
+const COLORS: Record<UrgentLevel, string> = {
+  alert: 'text-primary',
+  warn: 'text-warning',
+  alarm: 'text-destructive',
+  emergency: 'text-destructive'
 }
 
-export const levelColor = (level: UrgentLevel) => LOOK[level].color
+export const levelColor = (level: UrgentLevel) => COLORS[level]
 
 export function LevelIcon({ level, className }: { level: UrgentLevel; className?: string }) {
-  const { icon: Icon, color } = LOOK[level]
-  return <Icon role="img" aria-label={LEVEL_NAMES[level]} className={cn('size-6 flex-none', color, className)} />
+  const Icon = LEVEL_ICONS[level]
+  return (
+    <Icon role="img" aria-label={LEVEL_NAMES[level]} className={cn('size-6 flex-none', COLORS[level], className)} />
+  )
 }
 
 /** Its level and where it stands: "Warning · 2 min ago", "Alarm · silenced", "Warning · acknowledged 5 min ago". */

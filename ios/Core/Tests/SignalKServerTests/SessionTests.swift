@@ -1,10 +1,10 @@
 #if canImport(Darwin)
 import Foundation
 import Network
-import SignalKCore
 import Synchronization
 import Testing
 
+@testable import SignalKCore
 @testable import SignalKServer
 
 private final class Pocket: Secrets {
@@ -372,6 +372,140 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         session.stop()
     }
 
+    /// Signal K has no such plugin, so what was dismissed about it is over, and goes for everyone.
+    @Test func dismissesAProblemForEveryoneUntilItIsOver() async throws {
+        let session = try await session()
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        await session.keepHousekeeping()
+        #expect(session.housekeeping == Housekeeping(), "Only an admin hears of it")
+        try await session.signIn(name: "admin", password: "admin")
+        await until("connects") { session.state == .open }
+        let keeping = Task { await session.keepHousekeeping() }
+        await until("hears what Signal K needs") { !session.housekeeping.isPending }
+        #expect(session.housekeepingError == nil)
+        let name = "error test/\(UUID().uuidString.prefix(6))~1"
+        let admin = try await admin()
+        func kept() async throws -> Bool {
+            try await admin.json("/signalk/v1/applicationData/global/signalk-ui-failing-addons/1.0.0")[name] != nil
+        }
+        try await session.dismiss(Housekeeping.Notice(id: name, kind: .failing, title: "", line: nil, page: ""))
+        #expect(session.housekeeping.dismissed?.contains(name) == true)
+        #expect(try await kept())
+        await until("forgets it") { session.housekeeping.dismissed?.contains(name) == false }
+        try await Task.sleep(for: .seconds(1))
+        #expect(try await !kept())
+        keeping.cancel()
+        session.signOut()
+        #expect(session.housekeeping == Housekeeping())
+        session.stop()
+        await session.restartServer()
+        #expect(session.serverRestart == .failed("It didn’t answer."))
+    }
+
+    private static let store = "/skServer/appstore/available/"
+    private static let dismissals = "/signalk/v1/applicationData/global/signalk-ui-failing-addons/1.0.0"
+    private static func installing(_ entries: String) -> String { #"{"available":[],"installed":[],"updates":[],"installing":[\#(entries)]}"# }
+
+    /// An admin of a boat where Wasm can't run and Wind waits for a restart.
+    private func busySession(_ way: Way) async throws -> Session {
+        way.answer("/skServer/plugins", with: #"[{"id":"wasm","packageName":"wasm","name":"Wasm","version":"1.0.0","type":"wasm","state":"disabled","data":{}}]"#)
+        way.answer("/skServer/webapps", with: "[]")
+        way.answer(Self.store, with: Self.installing(#"{"name":"wind","displayName":"Wind"}"#))
+        way.answer(Self.dismissals, with: "{}")
+        // Never lets the real one restart.
+        way.answer("/skServer/restart", with: "{}")
+        let session = Session(SavedServer(name: "Boat", arrival: try await reach([way.address])), secrets: Pocket())
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        try await session.signIn(name: "admin", password: "admin")
+        await until("connects") { session.state == .open }
+        return session
+    }
+
+    /// While nobody looked, someone installed Moon and dismissed its problem.
+    @Test func oldAnswersEndNoDismissalAndSendNoRestart() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        let session = try await busySession(way)
+        let first = Task { await session.keepHousekeeping() }
+        await until("hears what Signal K needs") { !session.housekeeping.isPending }
+        #expect(session.housekeeping.notices.map(\.title) == ["Wasm can’t run"])
+        #expect(session.housekeeping.waitingForRestart == "Wind")
+        first.cancel()
+        await first.value
+
+        way.answer(Self.dismissals, with: #"{"cantRun moon":{},"change moon":{}}"#)
+        way.answer("/skServer/plugins", with: #"[{"id":"moon","packageName":"moon","name":"Moon","version":"1.0.0","type":"wasm","state":"disabled","data":{}}]"#, after: 40)
+        way.answer(Self.store, with: Self.installing(#"{"name":"wind"},{"name":"moon","isInstalling":true}"#), after: 2)
+        let again = Task { await session.keepHousekeeping() }
+        await until("reads what was dismissed") { session.housekeeping.dismissed == ["cantRun moon", "change moon"] }
+        #expect(session.housekeeping.waitingForRestart == "Wind", "It still shows what it knew")
+        await session.restartServer()
+        #expect(session.serverRestart == nil)
+        #expect(!way.asked.contains("PUT /skServer/restart"))
+        try await Task.sleep(for: .seconds(6))
+        #expect(!way.asked.contains("POST " + Self.dismissals))
+        again.cancel()
+        session.stop()
+    }
+
+    @Test func aRestartIsNotSentWhenTheStoreCannotSayWhatIsUnderWay() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        let session = try await busySession(way)
+        let first = Task { await session.keepHousekeeping() }
+        await until("hears what Signal K needs") { !session.housekeeping.isPending }
+        first.cancel()
+        await first.value
+
+        way.answer(Self.store, with: #"{"message":"Busy"}"#, status: 503)
+        let again = Task { await session.keepHousekeeping() }
+        await until("asks the store again") { session.housekeepingError == "Busy" }
+        #expect(session.housekeeping.waitingForRestart == "Wind")
+        await session.restartServer()
+        #expect(session.serverRestart == .failed("Busy"))
+        #expect(!way.asked.contains("PUT /skServer/restart"))
+
+        way.answer(Self.store, with: Self.installing(#"{"name":"wind","displayName":"Wind"}"#))
+        await session.restartServer()
+        #expect(way.asked.contains("PUT /skServer/restart"))
+        again.cancel()
+        session.stop()
+    }
+
+    @Test func asksAgainAfterAPageFromSomethingOnTheWay() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        let session = try await busySession(way)
+        way.answer(Self.dismissals, with: #"{"cantRun wasm":{}}"#)
+        way.answer("/skServer/plugins", with: "<html>Bad gateway</html>")
+        way.answer(Self.store, with: "<html>Bad gateway</html>")
+        let keeping = Task { await session.keepHousekeeping() }
+        await until("says that it couldn't read them") { session.housekeepingError != nil }
+        try await Task.sleep(for: .seconds(6))
+        #expect(!way.asked.contains("POST " + Self.dismissals))
+        way.answer("/skServer/plugins", with: "[]")
+        way.answer(Self.store, with: Self.installing(#"{"name":"wind","displayName":"Wind"}"#))
+        await until("reads them", within: 15) { session.housekeepingError == nil && session.housekeeping.waitingForRestart == "Wind" }
+        keeping.cancel()
+        session.stop()
+    }
+
+    @Test func aFailedDismissalSaysWhyUntilItsProblemIsGone() async throws {
+        let way = try await Way(to: Live.addresses[0])
+        let session = try await busySession(way)
+        let keeping = Task { await session.keepHousekeeping() }
+        await until("hears what Signal K needs") { !session.housekeeping.isPending }
+        let notice = try #require(session.housekeeping.notices.first)
+        way.answer(Self.dismissals, with: #"{"message":"Disk full"}"#, status: 500)
+        await #expect(throws: ServerError.self) { try await session.dismiss(notice) }
+        #expect(session.housekeeping.notices == [notice])
+        #expect(session.undismissed == [notice.id: "Disk full"])
+        way.answer(Self.dismissals, with: #"{"cantRun wasm":{}}"#)
+        try await session.dismiss(notice)
+        #expect(session.housekeeping.notices.isEmpty && session.undismissed.isEmpty)
+        keeping.cancel()
+        session.stop()
+    }
+
     @Test(.timeLimit(.minutes(1))) func hearsTheBoatAnswer() async throws {
         let link = try await admin()
         let socket = try link.stream()
@@ -407,6 +541,10 @@ private final class Way: @unchecked Sendable {
     private let server: NWEndpoint
     private let queue = DispatchQueue(label: "way")
     private var lets = true
+    private var pages: [String: (body: String, status: Int, delay: Double)] = [:]
+    private var heard: [String] = []
+    /// What was asked since something was first answered in the server's place, as "GET /path".
+    var asked: [String] { queue.sync { heard } }
     var address: String { "http://localhost:\(listener.port!.rawValue)" }
     var isOpen: Bool {
         get { queue.sync { lets } }
@@ -419,10 +557,23 @@ private final class Way: @unchecked Sendable {
         let listener = try NWListener(using: .tcp)
         self.listener = listener
         listener.newConnectionHandler = { [unowned self] near in
-            let far = NWConnection(to: self.server, using: .tcp)
-            for connection in [near, far] { connection.start(queue: queue) }
-            pass(from: near, to: far)
-            pass(from: far, to: near)
+            near.start(queue: queue)
+            if pages.isEmpty { return join(near) }
+            near.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, _, _ in
+                guard let self, let data else { return near.cancel() }
+                let head = String(decoding: data, as: UTF8.self)
+                let words = head.split(separator: " ", maxSplits: 2)
+                guard words.count > 1 else { return near.cancel() }
+                heard.append("\(words[0]) \(words[1])")
+                guard let page = pages[String(words[1])] else {
+                    // With one request on each connection, none gets past.
+                    return join(near, after: Data(head.replacing("Connection: keep-alive", with: "Connection: close").utf8))
+                }
+                let answer = "HTTP/1.1 \(page.status) Answer\r\nContent-Type: application/json\r\nContent-Length: \(page.body.utf8.count)\r\nConnection: close\r\n\r\n\(page.body)"
+                queue.asyncAfter(deadline: .now() + page.delay) {
+                    near.send(content: Data(answer.utf8), contentContext: .finalMessage, isComplete: true, completion: .idempotent)
+                }
+            }
         }
         let states = AsyncStream<NWListener.State> { states in listener.stateUpdateHandler = { states.yield($0) } }
         listener.start(queue: queue)
@@ -436,6 +587,19 @@ private final class Way: @unchecked Sendable {
     }
 
     deinit { listener.cancel() }
+
+    /// Answers in the server's place, for a boat in a state that the test servers aren't in.
+    func answer(_ path: String, with body: String, status: Int = 200, after delay: Double = 0) {
+        queue.sync { pages[path] = (body, status, delay) }
+    }
+
+    private func join(_ near: NWConnection, after first: Data? = nil) {
+        let far = NWConnection(to: server, using: .tcp)
+        far.start(queue: queue)
+        if let first { far.send(content: first, completion: .idempotent) }
+        pass(from: near, to: far)
+        pass(from: far, to: near)
+    }
 
     private func pass(from: NWConnection, to: NWConnection) {
         from.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, isDone, error in

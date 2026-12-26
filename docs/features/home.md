@@ -10,13 +10,17 @@ Apps and widgets share one grid, headed by the boat's name and what it is doing.
 
 <img src="../screenshots/home.png" alt="Home in dark colors, with widgets for an engine, a battery, solar, tanks, speed, wind, depth and course, beside two apps" width="800">
 
+<img src="../screenshots/app.png" alt="Freeboard-SK open under a bar with Back, its name, the bell and the More menu" width="800">
+
+The bar over an open app has Back, the bell, and a menu with Reload and Open in new tab.
+
 To change it, hold an app or a widget, or choose Edit Home from the More menu. Things can be dragged, or moved and removed from a menu when the screen is wet. Each person has their own Home, kept on the server so it follows them between devices. For someone who can only read, it stays in the browser. An admin can also save theirs for everyone, as the one people start from.
 
 ## Choosing a widget
 
 While editing, Add lists the kinds of widget. App is the first of them. Choose an app, and whether it shows as its icon or as a pane, running on the dashboard. Typing an app's name in the search finds it directly. Each dashboard can have one icon of an app, so the same one can be on several.
 
-Each kind of widget is shown with sample values, so you can see what you're adding. Some show a single value, and others show the main readings of one device, such as a battery or an engine. A larger size has room for more of them, and a reading in an alarm zone takes the place of one that isn't. A widget takes its name, unit, range and alarm colors from the value itself, so a change made in [Data](data.md) shows here too. Where Signal K has no range for a common value, such as how far a rudder turns, the widget starts from a usual one.
+Each kind of widget is shown with sample values, so you can see what you're adding. Some show a single value, and others show the main readings of one device, such as a battery or an engine. A larger size has room for more of them, and a reading in an alarm zone takes the place of one that isn't. A widget takes its name, unit, range and alarm colors from the value itself, so a change made in [Data](data.md) shows here too. When a value is in an alarm zone, its widget has the mark that alarm has in [Notifications](notifications.md), in the top right corner. Where Signal K has no range for a common value, such as how far a rudder turns, the widget starts from a usual one.
 
 An angle to one side of the boat, such as the wind or the rudder, points to port or starboard with a chevron in place of a minus sign. A gauge draws an angle at its real size, with a dot where it points: the wind goes all the way around, and a rudder has a short arc at the stern. The range, where zero is, and whether an angle shows port and starboard can each be changed for one widget, under Advanced in its settings.
 
@@ -42,7 +46,7 @@ Each reading starts as the first of a few values the boat reports for it. Depth 
 
 <img src="../screenshots/home-underway.png" alt="The Underway dashboard on a tablet, with a chart over two thirds of it and speed, depth, wind and course beside it" width="800">
 
-On a tablet held upright the readings are under the chart. On a phone the chart fills the dashboard, and a panel at the bottom shows the four readings in small. Pull the panel up, or touch it, to see the widgets.
+On a tablet held upright the readings are under the chart. On a phone the chart fills the dashboard, and a panel at the bottom shows the four readings in small. A reading in an alarm zone has the same mark there, before its name. Pull the panel up, or touch it, to see the widgets.
 
 <img src="../screenshots/home-underway-phone.png" alt="The Underway dashboard on a phone, with the chart above a closed panel that shows speed, depth, wind and course" width="300">
 

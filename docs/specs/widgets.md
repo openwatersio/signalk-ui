@@ -475,7 +475,7 @@ What comes after is chosen from these by what people ask for, in no order yet: t
 - **Import from KIP and Skip,** one way, making the nearest widget here for each of theirs. The [research](../research/06-widgets.md) has how each of them saves a dashboard.
 - **[Plotter Extension](https://github.com/SignalK/freeboard-sk/blob/master/docs/api/plotter-extensions-api.md) widgets.** They are web pages in a frame, so they can't be on a phone's home screen.
 - **A group that repeats a widget** for every device that matches a path, such as each battery under `electrical.batteries.*`. What it does when a device goes quiet has to be settled first, so that a dashboard doesn't rearrange itself when an instrument is switched off.
-- **A choice of typeface for widgets,** in Preferences.
+- **A choice of typeface for widgets,** in Settings.
 - **More say over layout** for authors. See [Layout belongs to the host](#layout-belongs-to-the-host).
 
 ## Open decisions

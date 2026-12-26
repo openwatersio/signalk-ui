@@ -1,0 +1,1989 @@
+{
+  "about": "What Signal K itself needs an admin for. `failing` says which plugins have failed for long enough to tell someone. Each case starts with one look at what the server says in `start`, then looks every five seconds through each span, which lasts its `seconds` while the server `says` that. A span with `off` has the plugins turned off meanwhile, and one that `isLost` passes without a look, with the connection back at its end. `undecided` ones reported an error too recently to say, and `recovered` ones have worked for long enough that failing again is news. `over` says whether what someone dismissed is over, given the server’s answers, the plugins that have `recovered`, and whether the store could say. `notices` has the rows on Notifications from first to last, given the server’s answers, the plugins that are `failing`, and what is `dismissed`. `restart` has what a restart would finish, as it is said; null asks for nothing.",
+  "failing": [
+    {
+      "name": "counts after more than a minute",
+      "start": [
+        {
+          "id": "tides",
+          "statusType": "plugin",
+          "type": "status",
+          "message": "Started"
+        }
+      ],
+      "spans": [
+        {
+          "seconds": 60,
+          "says": [
+            {
+              "id": "tides",
+              "statusType": "plugin",
+              "type": "error",
+              "message": "No answer"
+            }
+          ]
+        }
+      ],
+      "failing": [],
+      "undecided": ["tides"],
+      "recovered": []
+    },
+    {
+      "name": "counts from a minute on",
+      "start": [
+        {
+          "id": "tides",
+          "statusType": "plugin",
+          "type": "status",
+          "message": "Started"
+        }
+      ],
+      "spans": [
+        {
+          "seconds": 65,
+          "says": [
+            {
+              "id": "tides",
+              "statusType": "plugin",
+              "type": "error",
+              "message": "No answer"
+            }
+          ]
+        }
+      ],
+      "failing": ["tides"],
+      "undecided": [],
+      "recovered": []
+    },
+    {
+      "name": "counts on while the message changes",
+      "start": [
+        {
+          "id": "tides",
+          "statusType": "plugin",
+          "type": "status",
+          "message": "Started"
+        }
+      ],
+      "spans": [
+        {
+          "seconds": 30,
+          "says": [
+            {
+              "id": "tides",
+              "statusType": "plugin",
+              "type": "error",
+              "message": "No answer"
+            }
+          ]
+        },
+        {
+          "seconds": 35,
+          "says": [
+            {
+              "id": "tides",
+              "statusType": "plugin",
+              "type": "error",
+              "message": "Try 2"
+            }
+          ]
+        }
+      ],
+      "failing": ["tides"],
+      "undecided": [],
+      "recovered": []
+    },
+    {
+      "name": "counts through a moment of trying again",
+      "start": [
+        {
+          "id": "tides",
+          "statusType": "plugin",
+          "type": "status",
+          "message": "Started"
+        }
+      ],
+      "spans": [
+        {
+          "seconds": 30,
+          "says": [
+            {
+              "id": "tides",
+              "statusType": "plugin",
+              "type": "error",
+              "message": "No answer"
+            }
+          ]
+        },
+        {
+          "seconds": 10,
+          "says": [
+            {
+              "id": "tides",
+              "statusType": "plugin",
+              "type": "status",
+              "message": "Started"
+            }
+          ]
+        },
+        {
+          "seconds": 30,
+          "says": [
+            {
+              "id": "tides",
+              "statusType": "plugin",
+              "type": "error",
+              "message": "No answer"
+            }
+          ]
+        }
+      ],
+      "failing": ["tides"],
+      "undecided": [],
+      "recovered": []
+    },
+    {
+      "name": "goes on failing until it has worked for a minute",
+      "start": [
+        {
+          "id": "tides",
+          "statusType": "plugin",
+          "type": "status",
+          "message": "Started"
+        }
+      ],
+      "spans": [
+        {
+          "seconds": 120,
+          "says": [
+            {
+              "id": "tides",
+              "statusType": "plugin",
+              "type": "error",
+              "message": "No answer"
+            }
+          ]
+        },
+        {
+          "seconds": 30,
+          "says": [
+            {
+              "id": "tides",
+              "statusType": "plugin",
+              "type": "status",
+              "message": "Started"
+            }
+          ]
+        }
+      ],
+      "failing": ["tides"],
+      "undecided": [],
+      "recovered": []
+    },
+    {
+      "name": "ends once it has worked for a minute",
+      "start": [
+        {
+          "id": "tides",
+          "statusType": "plugin",
+          "type": "status",
+          "message": "Started"
+        }
+      ],
+      "spans": [
+        {
+          "seconds": 120,
+          "says": [
+            {
+              "id": "tides",
+              "statusType": "plugin",
+              "type": "error",
+              "message": "No answer"
+            }
+          ]
+        },
+        {
+          "seconds": 65,
+          "says": [
+            {
+              "id": "tides",
+              "statusType": "plugin",
+              "type": "status",
+              "message": "Started"
+            }
+          ]
+        }
+      ],
+      "failing": [],
+      "undecided": [],
+      "recovered": []
+    },
+    {
+      "name": "doesn’t count while it works",
+      "start": [
+        {
+          "id": "tides",
+          "statusType": "plugin",
+          "type": "status",
+          "message": "Started"
+        }
+      ],
+      "spans": [
+        {
+          "seconds": 10,
+          "says": [
+            {
+              "id": "tides",
+              "statusType": "plugin",
+              "type": "error",
+              "message": "No answer"
+            }
+          ]
+        },
+        {
+          "seconds": 55,
+          "says": [
+            {
+              "id": "tides",
+              "statusType": "plugin",
+              "type": "status",
+              "message": "Started"
+            }
+          ]
+        }
+      ],
+      "failing": [],
+      "undecided": ["tides"],
+      "recovered": []
+    },
+    {
+      "name": "starts over after it has worked",
+      "start": [
+        {
+          "id": "tides",
+          "statusType": "plugin",
+          "type": "status",
+          "message": "Started"
+        }
+      ],
+      "spans": [
+        {
+          "seconds": 120,
+          "says": [
+            {
+              "id": "tides",
+              "statusType": "plugin",
+              "type": "error",
+              "message": "No answer"
+            }
+          ]
+        },
+        {
+          "seconds": 120,
+          "says": [
+            {
+              "id": "tides",
+              "statusType": "plugin",
+              "type": "status",
+              "message": "Started"
+            }
+          ]
+        },
+        {
+          "seconds": 30,
+          "says": [
+            {
+              "id": "tides",
+              "statusType": "plugin",
+              "type": "error",
+              "message": "No answer"
+            }
+          ]
+        }
+      ],
+      "failing": [],
+      "undecided": ["tides"],
+      "recovered": []
+    },
+    {
+      "name": "leaves out one that is off",
+      "start": [
+        {
+          "id": "tides",
+          "statusType": "plugin",
+          "type": "status",
+          "message": "Started"
+        }
+      ],
+      "spans": [
+        {
+          "seconds": 120,
+          "says": [
+            {
+              "id": "tides",
+              "statusType": "plugin",
+              "type": "error",
+              "message": "No answer"
+            }
+          ]
+        },
+        {
+          "seconds": 5,
+          "says": [
+            {
+              "id": "tides",
+              "statusType": "plugin",
+              "type": "error",
+              "message": "No answer"
+            }
+          ],
+          "off": ["tides"]
+        }
+      ],
+      "failing": [],
+      "undecided": [],
+      "recovered": []
+    },
+    {
+      "name": "leaves out what isn’t a plugin",
+      "start": [
+        {
+          "id": "tides",
+          "statusType": "plugin",
+          "type": "status",
+          "message": "Started"
+        }
+      ],
+      "spans": [
+        {
+          "seconds": 120,
+          "says": [
+            {
+              "id": "tides",
+              "statusType": "provider",
+              "type": "error",
+              "message": "No answer"
+            }
+          ]
+        }
+      ],
+      "failing": [],
+      "undecided": [],
+      "recovered": []
+    },
+    {
+      "name": "counts one that was failing at the first look",
+      "start": [
+        {
+          "id": "tides",
+          "statusType": "plugin",
+          "type": "error",
+          "message": "No answer"
+        }
+      ],
+      "spans": [
+        {
+          "seconds": 60,
+          "says": [
+            {
+              "id": "tides",
+              "statusType": "plugin",
+              "type": "error",
+              "message": "No answer"
+            }
+          ]
+        }
+      ],
+      "failing": ["tides"],
+      "undecided": [],
+      "recovered": []
+    },
+    {
+      "name": "starts the minute again after the connection was lost",
+      "start": [
+        {
+          "id": "tides",
+          "statusType": "plugin",
+          "type": "status",
+          "message": "Started"
+        }
+      ],
+      "spans": [
+        {
+          "seconds": 55,
+          "says": [
+            {
+              "id": "tides",
+              "statusType": "plugin",
+              "type": "error",
+              "message": "No answer"
+            }
+          ]
+        },
+        {
+          "seconds": 600,
+          "isLost": true
+        },
+        {
+          "seconds": 5,
+          "says": [
+            {
+              "id": "tides",
+              "statusType": "plugin",
+              "type": "error",
+              "message": "No answer"
+            }
+          ]
+        }
+      ],
+      "failing": [],
+      "undecided": ["tides"],
+      "recovered": []
+    },
+    {
+      "name": "keeps what was failing before the connection was lost",
+      "start": [
+        {
+          "id": "tides",
+          "statusType": "plugin",
+          "type": "status",
+          "message": "Started"
+        }
+      ],
+      "spans": [
+        {
+          "seconds": 120,
+          "says": [
+            {
+              "id": "tides",
+              "statusType": "plugin",
+              "type": "error",
+              "message": "No answer"
+            }
+          ]
+        },
+        {
+          "seconds": 60,
+          "isLost": true
+        }
+      ],
+      "failing": ["tides"],
+      "undecided": [],
+      "recovered": []
+    },
+    {
+      "name": "recovers after more than ten minutes of working",
+      "start": [
+        {
+          "id": "tides",
+          "statusType": "plugin",
+          "type": "status",
+          "message": "Started"
+        }
+      ],
+      "spans": [
+        {
+          "seconds": 120,
+          "says": [
+            {
+              "id": "tides",
+              "statusType": "plugin",
+              "type": "error",
+              "message": "No answer"
+            }
+          ]
+        },
+        {
+          "seconds": 605,
+          "says": [
+            {
+              "id": "tides",
+              "statusType": "plugin",
+              "type": "status",
+              "message": "Started"
+            }
+          ]
+        }
+      ],
+      "failing": [],
+      "undecided": [],
+      "recovered": ["tides"]
+    },
+    {
+      "name": "hasn’t recovered at ten minutes",
+      "start": [
+        {
+          "id": "tides",
+          "statusType": "plugin",
+          "type": "status",
+          "message": "Started"
+        }
+      ],
+      "spans": [
+        {
+          "seconds": 120,
+          "says": [
+            {
+              "id": "tides",
+              "statusType": "plugin",
+              "type": "error",
+              "message": "No answer"
+            }
+          ]
+        },
+        {
+          "seconds": 600,
+          "says": [
+            {
+              "id": "tides",
+              "statusType": "plugin",
+              "type": "status",
+              "message": "Started"
+            }
+          ]
+        }
+      ],
+      "failing": [],
+      "undecided": [],
+      "recovered": []
+    },
+    {
+      "name": "doesn’t recover with a failure in between",
+      "start": [
+        {
+          "id": "tides",
+          "statusType": "plugin",
+          "type": "status",
+          "message": "Started"
+        }
+      ],
+      "spans": [
+        {
+          "seconds": 120,
+          "says": [
+            {
+              "id": "tides",
+              "statusType": "plugin",
+              "type": "error",
+              "message": "No answer"
+            }
+          ]
+        },
+        {
+          "seconds": 540,
+          "says": [
+            {
+              "id": "tides",
+              "statusType": "plugin",
+              "type": "status",
+              "message": "Started"
+            }
+          ]
+        },
+        {
+          "seconds": 5,
+          "says": [
+            {
+              "id": "tides",
+              "statusType": "plugin",
+              "type": "error",
+              "message": "No answer"
+            }
+          ]
+        },
+        {
+          "seconds": 540,
+          "says": [
+            {
+              "id": "tides",
+              "statusType": "plugin",
+              "type": "status",
+              "message": "Started"
+            }
+          ]
+        }
+      ],
+      "failing": [],
+      "undecided": [],
+      "recovered": []
+    }
+  ],
+  "over": [
+    {
+      "name": "keeps an error that lasts",
+      "dismissed": "error tides",
+      "plugins": [
+        {
+          "id": "tides-plugin",
+          "packageName": "tides",
+          "name": "tides-plugin",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          }
+        }
+      ],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [],
+        "storeAvailable": true
+      },
+      "statuses": [
+        {
+          "id": "tides-plugin",
+          "statusType": "plugin",
+          "type": "error",
+          "message": "No answer"
+        }
+      ],
+      "recovered": [],
+      "hasStore": true,
+      "expected": false
+    },
+    {
+      "name": "keeps an error between two tries",
+      "dismissed": "error tides",
+      "plugins": [
+        {
+          "id": "tides-plugin",
+          "packageName": "tides",
+          "name": "tides-plugin",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          }
+        }
+      ],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [],
+        "storeAvailable": true
+      },
+      "statuses": [
+        {
+          "id": "tides-plugin",
+          "statusType": "plugin",
+          "type": "status",
+          "message": "No answer"
+        }
+      ],
+      "recovered": [],
+      "hasStore": true,
+      "expected": false
+    },
+    {
+      "name": "ends an error once the plugin has recovered",
+      "dismissed": "error tides",
+      "plugins": [
+        {
+          "id": "tides-plugin",
+          "packageName": "tides",
+          "name": "tides-plugin",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          }
+        }
+      ],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [],
+        "storeAvailable": true
+      },
+      "statuses": [],
+      "recovered": ["tides-plugin"],
+      "hasStore": true,
+      "expected": true
+    },
+    {
+      "name": "ends an error of one that is gone",
+      "dismissed": "error tides",
+      "plugins": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [],
+        "storeAvailable": true
+      },
+      "statuses": [],
+      "recovered": [],
+      "hasStore": true,
+      "expected": true
+    },
+    {
+      "name": "keeps a failed install until the store can say",
+      "dismissed": "change tides",
+      "plugins": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [],
+        "storeAvailable": true
+      },
+      "statuses": [],
+      "recovered": [],
+      "hasStore": false,
+      "expected": false
+    },
+    {
+      "name": "ends a failed install the store no longer has",
+      "dismissed": "change tides",
+      "plugins": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [],
+        "storeAvailable": true
+      },
+      "statuses": [],
+      "recovered": [],
+      "hasStore": true,
+      "expected": true
+    },
+    {
+      "name": "keeps a failed install",
+      "dismissed": "change tides",
+      "plugins": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [
+          {
+            "name": "tides",
+            "version": "1.0.0",
+            "installFailed": true
+          }
+        ],
+        "storeAvailable": true
+      },
+      "statuses": [],
+      "recovered": [],
+      "hasStore": true,
+      "expected": false
+    },
+    {
+      "name": "ends a failed install when another starts",
+      "dismissed": "change tides",
+      "plugins": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [
+          {
+            "name": "tides",
+            "version": "1.0.0",
+            "isInstalling": true
+          }
+        ],
+        "storeAvailable": true
+      },
+      "statuses": [],
+      "recovered": [],
+      "hasStore": true,
+      "expected": true
+    },
+    {
+      "name": "keeps one that can’t run",
+      "dismissed": "cantRun tides",
+      "plugins": [
+        {
+          "id": "tides",
+          "packageName": "tides",
+          "name": "tides",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          },
+          "type": "wasm",
+          "state": "disabled"
+        }
+      ],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [],
+        "storeAvailable": true
+      },
+      "statuses": [],
+      "recovered": [],
+      "hasStore": false,
+      "expected": false
+    },
+    {
+      "name": "ends one that can run again",
+      "dismissed": "cantRun tides",
+      "plugins": [
+        {
+          "id": "tides",
+          "packageName": "tides",
+          "name": "tides",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          },
+          "type": "wasm"
+        }
+      ],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [],
+        "storeAvailable": true
+      },
+      "statuses": [],
+      "recovered": [],
+      "hasStore": false,
+      "expected": true
+    },
+    {
+      "name": "reads a name with a slash and a scope",
+      "dismissed": "change @signalk/tides",
+      "plugins": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [
+          {
+            "name": "@signalk/tides",
+            "version": "1.0.0",
+            "installFailed": true
+          }
+        ],
+        "storeAvailable": true
+      },
+      "statuses": [],
+      "recovered": [],
+      "hasStore": true,
+      "expected": false
+    }
+  ],
+  "notices": [
+    {
+      "name": "says nothing when all is well",
+      "plugins": [
+        {
+          "id": "tides",
+          "packageName": "tides",
+          "name": "tides",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          }
+        }
+      ],
+      "webapps": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [],
+        "storeAvailable": true
+      },
+      "statuses": [
+        {
+          "id": "tides",
+          "statusType": "plugin",
+          "type": "status",
+          "message": "No answer"
+        }
+      ],
+      "failing": [],
+      "dismissed": [],
+      "expected": [],
+      "history": {
+        "ids": ["kip"],
+        "defaultId": "kip",
+        "configuredAvailable": false
+      }
+    },
+    {
+      "name": "says what a plugin says, once it has failed long enough",
+      "plugins": [
+        {
+          "id": "tides",
+          "packageName": "tides",
+          "name": "Tides",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          }
+        },
+        {
+          "id": "wind",
+          "packageName": "wind",
+          "name": "Wind",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          }
+        }
+      ],
+      "webapps": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [],
+        "storeAvailable": true
+      },
+      "statuses": [
+        {
+          "id": "tides",
+          "statusType": "plugin",
+          "type": "error",
+          "message": "No answer"
+        },
+        {
+          "id": "wind",
+          "statusType": "plugin",
+          "type": "error",
+          "message": "No answer"
+        }
+      ],
+      "failing": ["tides"],
+      "dismissed": [],
+      "expected": [
+        {
+          "id": "error tides",
+          "kind": "failing",
+          "title": "Tides has a problem",
+          "line": "No answer",
+          "to": "/plugins/tides"
+        }
+      ]
+    },
+    {
+      "name": "says the last error between two tries",
+      "plugins": [
+        {
+          "id": "tides",
+          "packageName": "tides",
+          "name": "Tides",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          }
+        }
+      ],
+      "webapps": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [],
+        "storeAvailable": true
+      },
+      "statuses": [
+        {
+          "id": "tides",
+          "statusType": "plugin",
+          "type": "status",
+          "message": "Connecting",
+          "lastError": "Timed out"
+        }
+      ],
+      "failing": ["tides"],
+      "dismissed": [],
+      "expected": [
+        {
+          "id": "error tides",
+          "kind": "failing",
+          "title": "Tides has a problem",
+          "line": "Timed out",
+          "to": "/plugins/tides"
+        }
+      ]
+    },
+    {
+      "name": "tells a plugin from its package",
+      "plugins": [
+        {
+          "id": "tides",
+          "packageName": "@someone/signalk-tides",
+          "name": "Tides plugin",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          }
+        }
+      ],
+      "webapps": [],
+      "store": {
+        "available": [
+          {
+            "name": "@someone/signalk-tides",
+            "version": "1.0.0",
+            "displayName": "Signal K High Water"
+          }
+        ],
+        "installed": [],
+        "updates": [],
+        "installing": [],
+        "storeAvailable": true
+      },
+      "statuses": [
+        {
+          "id": "tides",
+          "statusType": "plugin",
+          "type": "error",
+          "message": "No answer"
+        }
+      ],
+      "failing": ["tides"],
+      "dismissed": [],
+      "expected": [
+        {
+          "id": "error @someone/signalk-tides",
+          "kind": "failing",
+          "title": "High Water has a problem",
+          "line": "No answer",
+          "to": "/plugins/%40someone%2Fsignalk-tides"
+        }
+      ]
+    },
+    {
+      "name": "leaves out an error of one that is off",
+      "plugins": [
+        {
+          "id": "tides",
+          "packageName": "tides",
+          "name": "tides",
+          "version": "1.0.0",
+          "data": {
+            "enabled": false
+          }
+        }
+      ],
+      "webapps": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [],
+        "storeAvailable": true
+      },
+      "statuses": [
+        {
+          "id": "tides",
+          "statusType": "plugin",
+          "type": "error",
+          "message": "No answer"
+        }
+      ],
+      "failing": ["tides"],
+      "dismissed": [],
+      "expected": []
+    },
+    {
+      "name": "says which can’t run",
+      "plugins": [
+        {
+          "id": "tides",
+          "packageName": "tides",
+          "name": "Tides",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          },
+          "type": "wasm",
+          "state": "disabled"
+        }
+      ],
+      "webapps": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [],
+        "storeAvailable": true
+      },
+      "statuses": [],
+      "failing": [],
+      "dismissed": [],
+      "expected": [
+        {
+          "id": "cantRun tides",
+          "kind": "failing",
+          "title": "Tides can’t run",
+          "line": "WebAssembly is disabled",
+          "to": "/plugins/tides"
+        }
+      ]
+    },
+    {
+      "name": "says which change failed",
+      "plugins": [
+        {
+          "id": "c",
+          "packageName": "c",
+          "name": "C",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          }
+        },
+        {
+          "id": "b",
+          "packageName": "b",
+          "name": "B",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          }
+        }
+      ],
+      "webapps": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [
+          {
+            "name": "a",
+            "version": "1.0.0",
+            "installFailed": true
+          },
+          {
+            "name": "b",
+            "version": "1.0.0",
+            "installFailed": true
+          },
+          {
+            "name": "c",
+            "version": "1.0.0",
+            "installFailed": true,
+            "isRemove": true
+          }
+        ],
+        "storeAvailable": true
+      },
+      "statuses": [],
+      "failing": [],
+      "dismissed": [],
+      "expected": [
+        {
+          "id": "change a",
+          "kind": "installs",
+          "title": "Couldn’t install A",
+          "line": "Its page says what went wrong",
+          "to": "/plugins/a"
+        },
+        {
+          "id": "change b",
+          "kind": "installs",
+          "title": "Couldn’t update B",
+          "line": "Its page says what went wrong",
+          "to": "/plugins/b"
+        },
+        {
+          "id": "change c",
+          "kind": "installs",
+          "title": "Couldn’t uninstall C",
+          "line": "Its page says what went wrong",
+          "to": "/plugins/c"
+        }
+      ]
+    },
+    {
+      "name": "says when Signal K itself couldn’t update",
+      "plugins": [],
+      "webapps": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [
+          {
+            "name": "signalk-server",
+            "version": "1.0.0",
+            "installFailed": true
+          }
+        ],
+        "storeAvailable": true,
+        "serverUpdate": "2.40.0"
+      },
+      "statuses": [],
+      "failing": [],
+      "dismissed": [],
+      "expected": [
+        {
+          "id": "change signalk-server",
+          "kind": "installs",
+          "title": "Couldn’t update Signal K",
+          "line": "The server log says why",
+          "to": "/settings?setting=version"
+        },
+        {
+          "id": "server",
+          "kind": "updates",
+          "title": "Signal K has an update",
+          "line": "Version 2.40.0",
+          "to": "/settings?setting=version"
+        }
+      ]
+    },
+    {
+      "name": "counts one update",
+      "plugins": [
+        {
+          "id": "tides",
+          "packageName": "tides",
+          "name": "Tides",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          }
+        }
+      ],
+      "webapps": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [
+          {
+            "name": "tides",
+            "version": "1.1.0"
+          }
+        ],
+        "installing": [],
+        "storeAvailable": true
+      },
+      "statuses": [],
+      "failing": [],
+      "dismissed": [],
+      "expected": [
+        {
+          "id": "updates",
+          "kind": "updates",
+          "title": "1 plugin has an update",
+          "line": "Tides",
+          "to": "/plugins/updates"
+        }
+      ]
+    },
+    {
+      "name": "counts updates in the order of their names",
+      "plugins": [
+        {
+          "id": "wind",
+          "packageName": "wind",
+          "name": "Wind",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          }
+        },
+        {
+          "id": "tides",
+          "packageName": "tides",
+          "name": "Tides",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          }
+        },
+        {
+          "id": "anchor",
+          "packageName": "anchor",
+          "name": "anchor",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          }
+        }
+      ],
+      "webapps": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [
+          {
+            "name": "wind",
+            "version": "1.1.0"
+          },
+          {
+            "name": "tides",
+            "version": "1.1.0"
+          },
+          {
+            "name": "anchor",
+            "version": "1.1.0"
+          }
+        ],
+        "installing": [],
+        "storeAvailable": true
+      },
+      "statuses": [],
+      "failing": [],
+      "dismissed": [],
+      "expected": [
+        {
+          "id": "updates",
+          "kind": "updates",
+          "title": "3 plugins have updates",
+          "line": "anchor, Tides, and Wind",
+          "to": "/plugins/updates"
+        }
+      ]
+    },
+    {
+      "name": "counts an update again after it failed, and not while it is on its way",
+      "plugins": [
+        {
+          "id": "a",
+          "packageName": "a",
+          "name": "A",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          }
+        },
+        {
+          "id": "b",
+          "packageName": "b",
+          "name": "B",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          }
+        },
+        {
+          "id": "c",
+          "packageName": "c",
+          "name": "C",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          }
+        },
+        {
+          "id": "d",
+          "packageName": "d",
+          "name": "D",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          }
+        }
+      ],
+      "webapps": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [
+          {
+            "name": "a",
+            "version": "1.1.0"
+          },
+          {
+            "name": "b",
+            "version": "1.1.0"
+          },
+          {
+            "name": "c",
+            "version": "1.1.0"
+          },
+          {
+            "name": "d",
+            "version": "1.1.0",
+            "updateDisabled": true
+          }
+        ],
+        "installing": [
+          {
+            "name": "a",
+            "version": "1.0.0",
+            "installFailed": true
+          },
+          {
+            "name": "b",
+            "version": "1.0.0",
+            "isInstalling": true
+          },
+          {
+            "name": "c",
+            "version": "1.0.0"
+          }
+        ],
+        "storeAvailable": true
+      },
+      "statuses": [],
+      "failing": [],
+      "dismissed": [],
+      "expected": [
+        {
+          "id": "change a",
+          "kind": "installs",
+          "title": "Couldn’t update A",
+          "line": "Its page says what went wrong",
+          "to": "/plugins/a"
+        },
+        {
+          "id": "updates",
+          "kind": "updates",
+          "title": "1 plugin has an update",
+          "line": "A",
+          "to": "/plugins/updates"
+        }
+      ]
+    },
+    {
+      "name": "says which plugin isn’t keeping history, and which one answers",
+      "plugins": [
+        {
+          "id": "tides",
+          "packageName": "tides",
+          "name": "Tides",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          }
+        },
+        {
+          "id": "kip",
+          "packageName": "@mxtommy/kip",
+          "name": "Kip",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          }
+        }
+      ],
+      "webapps": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [],
+        "storeAvailable": true
+      },
+      "statuses": [],
+      "failing": [],
+      "dismissed": [],
+      "expected": [
+        {
+          "id": "history",
+          "kind": "history",
+          "title": "Tides isn’t keeping history",
+          "line": "KIP is answering for now",
+          "to": "/settings/history"
+        }
+      ],
+      "history": {
+        "ids": ["kip"],
+        "configuredAvailable": false,
+        "defaultId": "kip",
+        "configuredId": "tides"
+      }
+    },
+    {
+      "name": "says when nothing else keeps history",
+      "plugins": [
+        {
+          "id": "tides",
+          "packageName": "tides",
+          "name": "Tides",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          }
+        }
+      ],
+      "webapps": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [],
+        "storeAvailable": true
+      },
+      "statuses": [],
+      "failing": [],
+      "dismissed": [],
+      "expected": [
+        {
+          "id": "history",
+          "kind": "history",
+          "title": "Tides isn’t keeping history",
+          "line": "Nothing else can answer",
+          "to": "/settings/history"
+        }
+      ],
+      "history": {
+        "ids": [],
+        "configuredAvailable": false,
+        "configuredId": "tides"
+      }
+    },
+    {
+      "name": "says nothing of history from one that is gone, or that works",
+      "plugins": [
+        {
+          "id": "tides",
+          "packageName": "tides",
+          "name": "tides",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          }
+        }
+      ],
+      "webapps": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [],
+        "storeAvailable": true
+      },
+      "statuses": [],
+      "failing": [],
+      "dismissed": [],
+      "expected": [],
+      "history": {
+        "ids": [],
+        "configuredAvailable": false,
+        "configuredId": "gone"
+      }
+    },
+    {
+      "name": "leaves out only what was dismissed",
+      "plugins": [
+        {
+          "id": "tides",
+          "packageName": "tides",
+          "name": "Tides",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          }
+        },
+        {
+          "id": "wind",
+          "packageName": "wind",
+          "name": "Wind",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          },
+          "type": "wasm",
+          "state": "disabled"
+        }
+      ],
+      "webapps": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [
+          {
+            "name": "wind",
+            "version": "1.0.0",
+            "installFailed": true
+          }
+        ],
+        "storeAvailable": true
+      },
+      "statuses": [
+        {
+          "id": "tides",
+          "statusType": "plugin",
+          "type": "error",
+          "message": "No answer"
+        }
+      ],
+      "failing": ["tides"],
+      "dismissed": ["error tides", "change wind", "change tides"],
+      "expected": [
+        {
+          "id": "cantRun wind",
+          "kind": "failing",
+          "title": "Wind can’t run",
+          "line": "WebAssembly is disabled",
+          "to": "/plugins/wind"
+        }
+      ]
+    },
+    {
+      "name": "puts what fails first, then updates, then history",
+      "plugins": [
+        {
+          "id": "tides",
+          "packageName": "tides",
+          "name": "Tides",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          }
+        },
+        {
+          "id": "wind",
+          "packageName": "wind",
+          "name": "Wind",
+          "version": "1.0.0",
+          "data": {
+            "enabled": true
+          }
+        }
+      ],
+      "webapps": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [
+          {
+            "name": "tides",
+            "version": "1.1.0"
+          }
+        ],
+        "installing": [],
+        "storeAvailable": true,
+        "serverUpdate": "2.40.0"
+      },
+      "statuses": [
+        {
+          "id": "wind",
+          "statusType": "plugin",
+          "type": "error",
+          "message": "No answer"
+        }
+      ],
+      "failing": ["wind"],
+      "dismissed": [],
+      "expected": [
+        {
+          "id": "error wind",
+          "kind": "failing",
+          "title": "Wind has a problem",
+          "line": "No answer",
+          "to": "/plugins/wind"
+        },
+        {
+          "id": "server",
+          "kind": "updates",
+          "title": "Signal K has an update",
+          "line": "Version 2.40.0",
+          "to": "/settings?setting=version"
+        },
+        {
+          "id": "updates",
+          "kind": "updates",
+          "title": "1 plugin has an update",
+          "line": "Tides",
+          "to": "/plugins/updates"
+        },
+        {
+          "id": "history",
+          "kind": "history",
+          "title": "Tides isn’t keeping history",
+          "line": "Nothing else can answer",
+          "to": "/settings/history"
+        }
+      ],
+      "history": {
+        "ids": [],
+        "configuredAvailable": false,
+        "configuredId": "tides"
+      }
+    },
+    {
+      "name": "never names the stock admin UI",
+      "plugins": [],
+      "webapps": [
+        {
+          "name": "@signalk/server-admin-ui",
+          "version": "1.0.0"
+        }
+      ],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [
+          {
+            "name": "@signalk/server-admin-ui",
+            "version": "1.1.0"
+          }
+        ],
+        "installing": [],
+        "storeAvailable": true
+      },
+      "statuses": [],
+      "failing": [],
+      "dismissed": [],
+      "expected": []
+    }
+  ],
+  "restart": [
+    {
+      "name": "asks for nothing when nothing changed",
+      "plugins": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [],
+        "storeAvailable": true
+      },
+      "expected": null
+    },
+    {
+      "name": "names one",
+      "plugins": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [
+          {
+            "name": "a",
+            "version": "1.0.0",
+            "displayName": "A"
+          }
+        ],
+        "storeAvailable": true
+      },
+      "expected": "A"
+    },
+    {
+      "name": "names two",
+      "plugins": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [
+          {
+            "name": "b",
+            "version": "1.0.0",
+            "displayName": "B"
+          },
+          {
+            "name": "a",
+            "version": "1.0.0",
+            "displayName": "A"
+          }
+        ],
+        "storeAvailable": true
+      },
+      "expected": "A and B"
+    },
+    {
+      "name": "names Signal K itself",
+      "plugins": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [
+          {
+            "name": "a",
+            "version": "1.0.0",
+            "displayName": "A"
+          },
+          {
+            "name": "signalk-server",
+            "version": "1.0.0"
+          }
+        ],
+        "storeAvailable": true
+      },
+      "expected": "A and Signal K"
+    },
+    {
+      "name": "names up to four",
+      "plugins": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [
+          {
+            "name": "a",
+            "version": "1.0.0",
+            "displayName": "A"
+          },
+          {
+            "name": "b",
+            "version": "1.0.0",
+            "displayName": "B"
+          },
+          {
+            "name": "c",
+            "version": "1.0.0",
+            "displayName": "C"
+          },
+          {
+            "name": "d",
+            "version": "1.0.0",
+            "displayName": "D"
+          }
+        ],
+        "storeAvailable": true
+      },
+      "expected": "A, B, C, and D"
+    },
+    {
+      "name": "ends a longer list in how many more there are",
+      "plugins": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [
+          {
+            "name": "a",
+            "version": "1.0.0",
+            "displayName": "A"
+          },
+          {
+            "name": "b",
+            "version": "1.0.0",
+            "displayName": "B"
+          },
+          {
+            "name": "c",
+            "version": "1.0.0",
+            "displayName": "C"
+          },
+          {
+            "name": "d",
+            "version": "1.0.0",
+            "displayName": "D"
+          },
+          {
+            "name": "e",
+            "version": "1.0.0",
+            "displayName": "E"
+          }
+        ],
+        "storeAvailable": true
+      },
+      "expected": "A, B, C, and 2 more"
+    },
+    {
+      "name": "names one that was uninstalled",
+      "plugins": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [
+          {
+            "name": "a",
+            "version": "1.0.0",
+            "displayName": "A",
+            "isRemove": true
+          }
+        ],
+        "storeAvailable": true
+      },
+      "expected": "A"
+    },
+    {
+      "name": "leaves out one that failed",
+      "plugins": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [
+          {
+            "name": "a",
+            "version": "1.0.0",
+            "displayName": "A"
+          },
+          {
+            "name": "b",
+            "version": "1.0.0",
+            "installFailed": true
+          }
+        ],
+        "storeAvailable": true
+      },
+      "expected": "A"
+    },
+    {
+      "name": "waits while one is on its way",
+      "plugins": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [
+          {
+            "name": "a",
+            "version": "1.0.0",
+            "displayName": "A"
+          },
+          {
+            "name": "b",
+            "version": "1.0.0",
+            "isInstalling": true
+          }
+        ],
+        "storeAvailable": true
+      },
+      "expected": null
+    },
+    {
+      "name": "waits while one is being uninstalled",
+      "plugins": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [
+          {
+            "name": "a",
+            "version": "1.0.0",
+            "displayName": "A"
+          },
+          {
+            "name": "b",
+            "version": "1.0.0",
+            "isRemoving": true
+          }
+        ],
+        "storeAvailable": true
+      },
+      "expected": null
+    },
+    {
+      "name": "waits while one waits its turn",
+      "plugins": [],
+      "store": {
+        "available": [],
+        "installed": [],
+        "updates": [],
+        "installing": [
+          {
+            "name": "a",
+            "version": "1.0.0",
+            "displayName": "A"
+          },
+          {
+            "name": "b",
+            "version": "1.0.0",
+            "isWaiting": true
+          }
+        ],
+        "storeAvailable": true
+      },
+      "expected": null
+    }
+  ]
+}

@@ -3,7 +3,9 @@ import { cn } from 'cn'
 import { ChevronLeft } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { MoreMenu } from '@/app/MoreMenu'
+import { Notifications } from '@/app/Notifications'
 import { useTitle } from '@/app/title'
+import { usePublishedHeight } from '@/components/usePublishedHeight'
 import { Button } from '@/components/ui/button'
 
 interface PageProps {
@@ -64,6 +66,9 @@ export function Page({
   useTitle(name ?? title)
   const bar = useRef<HTMLDivElement>(null)
   const large = useRef<HTMLDivElement>(null)
+  // Toasts go below both, and stay there while the page scrolls. See toasts.css.
+  usePublishedHeight(bar, '--page-bar')
+  usePublishedHeight(large, '--page-title', !compact)
   const isScrolledAway = useIsUnder(bar, large, title, compact)
   const fill = isFilled || compact
   return (
@@ -98,6 +103,7 @@ export function Page({
         {center && <div className="flex min-w-0 justify-center">{center}</div>}
         <div className="flex flex-none items-center justify-end gap-2">
           {actions}
+          {!isBusy && <Notifications />}
           {!isBusy && <MoreMenu>{menu}</MoreMenu>}
         </div>
       </div>
@@ -141,17 +147,25 @@ function useIsUnder(
   return isUnder
 }
 
-function BackButton({ to, up }: { to: string; up?: boolean }) {
+export function BackButton({ to, up }: { to: string; up?: boolean }) {
   const navigate = useNavigate()
   // The router numbers the pages of a visit from 0 in the browser's history. The first page keeps its number when a search
   // or signing in replaces its address, unlike its key.
+  // What an app did in its frame is in the same history. `navigation` steps over it, where a browser has it.
+  const goBack = () => {
+    const { navigation } = window as { navigation?: { back: () => Record<'committed' | 'finished', Promise<unknown>> } }
+    if (!navigation) return navigate(-1)
+    const { committed, finished } = navigation.back()
+    // Another move that takes its place isn't an error, and neither is staying to save what was changed.
+    for (const step of [committed, finished]) step.catch(() => {})
+  }
   const isFirstPage = () => !(history.state as { idx?: number } | null)?.idx
   return (
     <Button
       variant="raised"
       size="icon"
       aria-label="Back"
-      onClick={() => void (up ? navigate(to) : isFirstPage() ? navigate(to, { replace: true }) : navigate(-1))}
+      onClick={() => void (up ? navigate(to) : isFirstPage() ? navigate(to, { replace: true }) : goBack())}
     >
       <ChevronLeft className="size-6" />
     </Button>
