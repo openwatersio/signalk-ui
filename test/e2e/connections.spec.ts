@@ -1,7 +1,8 @@
 import { once } from 'node:events'
 import { createSocket } from 'node:dgram'
+import { networkInterfaces } from 'node:os'
 import { connect, createServer, type AddressInfo, type Server, type Socket } from 'node:net'
-import { NMEA0183_PORT } from '../ports'
+import { NMEA0183_PORT, SERVER_PORT } from '../ports'
 import { expect, test, type Page } from '../server'
 
 /*
@@ -386,4 +387,71 @@ test('has only the form when nothing is found', async ({ page }) => {
   await page.clock.fastForward(11_000)
   await expect(heading).toHaveCount(0)
   await expect(page.getByLabel(/^Name/)).toBeVisible()
+})
+
+test.describe('access to another Signal K server', () => {
+  type Waiting = { accessIdentifier: string }
+  const waiting = async (page: Page) =>
+    ((await (await page.request.get('/skServer/security/access/requests')).json()) as Waiting[]).find((r) =>
+      r.accessIdentifier.startsWith('here-')
+    )
+  const answer = async (page: Page, how: 'approved' | 'denied') => {
+    await expect.poll(() => waiting(page)).toBeTruthy()
+    const { accessIdentifier: id } = (await waiting(page))!
+    const data = { permissions: 'readwrite', expiration: 'NEVER' }
+    expect((await page.request.put(`/skServer/security/access/requests/${id}/${how}`, { data })).ok()).toBe(true)
+    return id
+  }
+
+  // The server stands in for the other one, and asks itself. It refuses to ask this computer by the name localhost.
+  const host = Object.values(networkInterfaces())
+    .flat()
+    .find((each) => each && !each.internal && each.family === 'IPv4')?.address
+  test.skip(!host, 'This computer has no address on a network')
+
+  // It's off, so that it doesn't also feed itself.
+  test.beforeEach(async ({ page }) => {
+    const options = { type: 'ws', host, port: SERVER_PORT, selfHandling: 'noSelf' }
+    const data = { id: 'here', type: 'SignalK', enabled: false, logging: false, options }
+    expect((await page.request.post('/skServer/providers', { data })).ok()).toBe(true)
+    await page.goto('#/settings/connections/here')
+  })
+
+  const token = (page: Page) => page.getByLabel('Authentication token')
+  const saved = async (page: Page) => (await connections(page)).find(({ id }) => id === 'here')!.options.token
+
+  test('is asked for, and saved once it is approved', async ({ page }) => {
+    await page.getByRole('button', { name: 'Request access' }).click()
+    await expect(page.getByText('Waiting for approval')).toBeVisible()
+    await expect(token(page)).toHaveCount(0)
+    // The answer is found by whoever comes back to the page.
+    await page.reload()
+    await expect(page.getByText('Waiting for approval')).toBeVisible()
+    const device = await answer(page, 'approved')
+    try {
+      await expect(token(page)).toHaveValue(/./)
+      await expect(page.getByText('Read and write')).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Request access' })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0)
+      expect(await saved(page)).toBe(await token(page).inputValue())
+      await token(page).fill('')
+      await page.getByRole('button', { name: 'Save' }).click()
+      await expect(page.getByRole('button', { name: 'Request access' })).toBeVisible()
+      await expect.poll(() => saved(page)).toBe('')
+    } finally {
+      await page.request.delete(`/skServer/security/devices/${device}`)
+    }
+  })
+
+  test('says when it is denied, and can be asked for again or canceled', async ({ page }) => {
+    await page.getByRole('button', { name: 'Request access' }).click()
+    await answer(page, 'denied')
+    await expect(page.getByText('Your request was denied')).toBeVisible()
+    await page.getByRole('button', { name: 'Request access' }).click()
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await expect(page.getByRole('button', { name: 'Request access' })).toBeVisible()
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'Request access' })).toBeVisible()
+    await answer(page, 'denied')
+  })
 })

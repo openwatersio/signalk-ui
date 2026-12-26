@@ -41,6 +41,7 @@ import type {
   UnitPreference,
   Webapp
 } from './types'
+import { answerOf, type AccessReply, type Remote, type RemoteRequest } from '@/settings/remoteAccess'
 
 /** Where one of your own boat's values keeps its metadata. */
 export const metaUrl = (path: string) =>
@@ -413,6 +414,58 @@ export function useRequestAccount() {
       })
       if (!requestId) throw new Error('Couldn’t send the request.')
       return requestId
+    }
+  })
+}
+
+/* Another Signal K server. This one passes each request on, and answers with an error in place of a status. */
+
+/** How a request for access stands, asked every few seconds, since only the other server knows. */
+export const remoteAnswer = (remote: Remote, asked: RemoteRequest) =>
+  queryOptions({
+    queryKey: ['remoteAnswer', asked.id],
+    queryFn: async () =>
+      answerOf(
+        await request<AccessReply>('/skServer/checkAccessRequest', {
+          method: 'POST',
+          body: { ...remote, requestId: asked.id }
+        }),
+        asked
+      ),
+    // An answer holds a token, which isn't to be kept around.
+    gcTime: 0,
+    retry: false,
+    refetchInterval: ({ state }) => (!state.data || state.data.is === 'pending' ? 5000 : false)
+  })
+
+interface RemoteLogin {
+  success: boolean
+  /** Whether the server was there, though it refused the token. */
+  connected?: boolean
+  userLevel?: string
+}
+
+/** What a token lets someone do on another server. */
+export const remoteLogin = (remote?: Remote, token?: string) =>
+  queryOptions({
+    queryKey: ['remoteLogin', remote, token],
+    queryFn: () =>
+      request<RemoteLogin>('/skServer/testSignalKConnection', { method: 'POST', body: { ...remote, token } }),
+    gcTime: 0,
+    retry: false
+  })
+
+/** Asks an admin of another server to let this one in. */
+export function useRequestRemoteAccess() {
+  return useMutation({
+    mutationFn: async ({ remote, name }: { remote: Remote; name: string }): Promise<RemoteRequest> => {
+      const { state, requestId, error } = await request<AccessReply>('/skServer/requestAccess', {
+        method: 'POST',
+        // It refuses a second request from the same ID, even once the first is forgotten here.
+        body: { ...remote, clientId: `${name}-${Date.now()}`, description: `Signal K Server connection: ${name}` }
+      })
+      if (state !== 'PENDING' || !requestId) throw new Error(error)
+      return { id: requestId, at: Date.now() }
     }
   })
 }

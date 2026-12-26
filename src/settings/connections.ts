@@ -1,5 +1,6 @@
 import type { RJSFSchema } from '@rjsf/utils'
 import type { Connection } from '@/server/types'
+import { isWebSocket } from './remoteAccess'
 import { explain } from './schema'
 
 type Field =
@@ -417,6 +418,9 @@ export function toServer(form: ConnectionForm, original?: Connection): Connectio
   if ('password' in shown && sameKind && original.options?.password && !shown.password) shown.password = ''
   // Set by hand means the boat it names, which the form doesn't show.
   if (shown.selfHandling === 'manualSelf' && form.remoteSelf !== undefined) shown.remoteSelf = form.remoteSelf
+  // Without it here, the server would keep the one it has.
+  if (type === 'SignalK' && isWebSocket(kind) && (form.token || original?.options?.token))
+    shown.token = form.token ?? ''
   return {
     id,
     enabled,
