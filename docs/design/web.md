@@ -14,7 +14,7 @@ What a screen has to get right in the web UI, on top of the [design guidelines](
 
 ## The browser's tab
 
-- **Every page names the tab, with its own heading first.** The browser's history, tabs and bookmarks then tell pages apart: "Connections · Signal K", or "Freeboard-SK · Signal K" for an open app. The name is the heading as the page shows it, such as a plugin's, a value's or a dashboard's, and nothing is worded for the tab alone. The frame every page is drawn in sets it from the heading, and [a test](../../test/titles.ts) opens every address to check.
+- **Every page names the tab, with its own name first.** The browser's history, tabs and bookmarks then tell pages apart: "Connections · Signal K", or "Freeboard-SK · Signal K" for an open app. The name is the page's heading, and nothing is worded for the tab alone. Where the heading stands for several things at once, the tab has the name of the one that was opened: a dashboard as its tab in Home names it, and a value as its column in Data does. A page with nothing to name yet, such as one that is loading or wasn't found, leaves the tab as "Signal K". The frame every page is drawn in sets the name from the heading, and [a test](../../test/titles.ts) opens each address to check.
 
 ## Rows and forms
 

@@ -1,9 +1,10 @@
 /**
- * Every address the UI has, with one to open and the name its tab then has. The name is left out where it depends on
+ * Every address the UI has, with one to open and the name its tab then has, or the
+ * whole title where that already names Signal K. The name is left out where it depends on
  * what a test before this one left on the server, such as the boat's name. src/app/titles.test.ts checks that no address is missing, and
  * test/e2e/titles.spec.ts opens each one.
  */
-export const TITLES: Record<string, { address: string; name?: string; signedOut?: boolean }> = {
+export const TITLES: Record<string, { address: string; name?: string; title?: string; signedOut?: boolean }> = {
   '': { address: '#/' },
   'apps/:id': { address: '#/apps/%40signalk%2Ffreeboard-sk', name: 'Freeboard-SK' },
   preferences: { address: '#/preferences', name: 'Preferences' },
@@ -44,5 +45,5 @@ export const TITLES: Record<string, { address: string; name?: string; signedOut?
   'settings/history': { address: '#/settings/history', name: 'History' },
   'settings/units': { address: '#/settings/units', name: 'Units' },
   'settings/units/:id': { address: '#/settings/units/nautical-metric', name: 'Nautical (Metric)' },
-  'sign-in': { address: '#/sign-in', name: 'Sign in to Signal K', signedOut: true }
+  'sign-in': { address: '#/sign-in', title: 'Sign in to Signal K', signedOut: true }
 }

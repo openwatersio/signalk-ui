@@ -282,7 +282,7 @@ export function HomePage() {
         compact={isFramed}
         // The first page is the boat's own. The others are known by their names, which their tabs already show.
         title={current === 0 ? (boat ?? 'Home') : isWide ? undefined : name}
-        name={current === 0 ? (boat ?? 'Home') : name}
+        name={current === 0 && !isFramed ? (boat ?? 'Home') : name}
         center={
           isWide ? (
             <PageTabs

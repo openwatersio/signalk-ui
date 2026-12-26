@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 interface PageProps {
   /** The page's heading, which also names it in the browser's tab and history. */
   title?: string
-  /** The page's name for the tab and history, on a page whose bar shows no title. */
+  /** The page's name for the tab and history, where that isn't the title: Home's tabs name a dashboard, and Data's columns the value that was opened. */
   name?: string
   /** Shown in place of the large title. It needs an `h1`. */
   heading?: ReactNode
