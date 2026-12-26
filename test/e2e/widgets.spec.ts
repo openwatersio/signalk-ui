@@ -542,6 +542,36 @@ test('draws an engine’s other readings in one size, on one line with their wor
   }
 })
 
+test('leaves a dial’s range out where it is too small to read, and keeps a long number inside the ring', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 412, height: 900 })
+  const revolutions = plain(12345.6, 'rpm')
+  await report(page, {
+    propulsion: {
+      port: {
+        revolutions: { ...revolutions, meta: { ...revolutions.meta, displayScale: { lower: 0, upper: 36000 } } },
+        coolantTemperature: plain(82, '°C')
+      }
+    }
+  })
+  await seed(
+    'user',
+    ['2x2', '2x1'].map((size) => ({ type: 'widget', widget: 'engine', root: 'propulsion.port', id: size, size }))
+  )
+  await page.goto('/')
+  const [large, wide] = [0, 1].map((n) => page.locator('[data-widget="engine"]').nth(n))
+  await expect(large!.getByText('36000')).toBeVisible()
+  await expect(wide!.getByText('12346')).toBeVisible()
+  await expect(wide!.getByText('36000')).toBeHidden()
+  for (const tile of [large!, wide!]) {
+    const dial = (await tile.locator('svg').boundingBox())!
+    const number = (await tile.getByText('12346').boundingBox())!
+    // The ring's inner edge is 36.5 of the 100 across, on each side.
+    expect(number.width).toBeLessThan(Math.min(dial.width, dial.height) * 0.73)
+  }
+})
+
 for (const width of [320, 390, 412, 430])
   test(`keeps every number readable and inside its tile on a phone ${width} wide`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
