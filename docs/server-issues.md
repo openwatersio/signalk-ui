@@ -253,10 +253,10 @@ These would help other clients the most:
 
 ## A device's description can be anything
 
-- **Where:** `src/tokensecurity.ts`, `validateAccessRequest` and `setAccessRequestStatus`. The first checks only the `clientId`, and the second copies the `description` into the list of devices as it came.
+- **Where:** `src/tokensecurity.ts`, `validateAccessRequest` and `setAccessRequestStatus`. The first checks that there is a `description` but not what it is, and the second copies the `description` into the list of devices as it came.
 - **What happens:** a device can ask with a number or an object for a description. Once it is approved, every client that expects text gets something else, for as long as the device is listed.
 - **Evidence:** reproduced on 2.38.2 with a `description` of 7. `GET /skServer/security/devices` gives back the number.
-- **In this UI:** a description that isn't text is left out, and the device goes by its ID.
+- **In this UI:** a description that isn't text is left out, and the device goes by its ID, in Devices and in Notifications.
 - **What would need to change:** refuse a request whose `description` isn't text.
 - **Status:** not reported upstream.
 
