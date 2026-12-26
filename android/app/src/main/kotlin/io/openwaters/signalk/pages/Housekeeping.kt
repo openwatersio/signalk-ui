@@ -1,21 +1,35 @@
 package io.openwaters.signalk.pages
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.openwaters.signalk.CenteredPage
+import io.openwaters.signalk.Loading
+import io.openwaters.signalk.MainButton
+import io.openwaters.signalk.Page
 import io.openwaters.signalk.R
 import io.openwaters.signalk.Row
 import io.openwaters.signalk.Screen
@@ -33,7 +47,7 @@ fun LazyListScope.housekeeping(session: Session, state: HousekeepingState, isOpe
     // The restart comes first, since one finishes any number of changes.
     val rows = listOfNotNull(names?.let { null to it }) + state.notices.map { it to null }
     group(rows, title, key = { (notice) -> notice?.let { "notice ${it.id}" } ?: "restart" }) { (notice, waiting), index ->
-        if (notice != null) NoticeRow(session, notice, state.undismissed[notice.id], index, rows.size) { onOpen(Screen.Web(notice.page)) }
+        if (notice != null) NoticeRow(session, notice, state.undismissed[notice.id], index, rows.size) { onOpen(if (notice.canDismiss) Screen.Notice(notice.id) else Screen.Web(notice.page)) }
         else RestartRow(session, waiting!!, state.restart, isOpen, index, rows.size)
     }
 }
@@ -58,6 +72,48 @@ private fun NoticeRow(session: Session, notice: Notice, problem: String?, index:
             }
         })
     }
+}
+
+/** What the web's menu calls the place a page of it is in. */
+fun webPlace(page: String) = if (page.startsWith("/plugins")) "Plugins" else "Settings"
+
+/** A notice that can be dismissed, as an alarm has a page with its answers. It closes once the problem is gone, here or anywhere. */
+@Composable
+fun NoticePage(session: Session, id: String, onBack: () -> Unit, onWeb: (String) -> Unit) {
+    val state by session.housekeeping.collectAsStateWithLifecycle()
+    val current = state.notices.find { it.id == id }
+    // What it said stays while the page closes.
+    var last by remember { mutableStateOf(current) }
+    if (current != null) last = current
+    var isBusy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    // Its row is gone while the server is asked, and comes back when that fails.
+    val isOver = current == null && !isBusy && !state.housekeeping.isPending
+    LaunchedEffect(isOver) { if (isOver) onBack() }
+    val notice = last ?: return Page({}, onBack) { inside -> Loading(Modifier.padding(inside)) }
+    CenteredPage(
+        notice.title, notice.line, onBack,
+        picture = { Icon(painterResource(notice.icon), null, Modifier.padding(bottom = 16.dp).size(72.dp), tint = MaterialTheme.colorScheme.primary) },
+        below = {
+            Column(Modifier.padding(horizontal = 24.dp).widthIn(max = 400.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                state.undismissed[id]?.takeIf { !isBusy }?.let {
+                    Text("Couldn’t dismiss it. $it", Modifier.padding(bottom = 4.dp), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+                }
+                MainButton("Dismiss", {
+                    isBusy = true
+                    scope.launch {
+                        try {
+                            session.dismiss(notice)
+                        } catch (_: IOException) {
+                            // The page says why.
+                        } finally {
+                            isBusy = false
+                        }
+                    }
+                }, isBusy)
+            }
+        },
+    ) { TextButton({ onWeb(notice.page) }) { Text(webPlace(notice.page)) } }
 }
 
 private val Notice.icon get() = when (kind) {

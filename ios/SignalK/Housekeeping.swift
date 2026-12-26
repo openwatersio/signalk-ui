@@ -17,11 +17,16 @@ private struct NoticeRow: View {
     let notice: Housekeeping.Notice
 
     var body: some View {
-        // Until it is known which page has it, there is nothing to open.
-        if let page = session.hasWebUI.map({ notice.webPage(hasWebUI: $0) }) {
-            NavigationLink(value: page) { label }.swipeActions(allowsFullSwipe: false) { dismiss }
+        if notice.canDismiss {
+            NavigationLink(value: NotificationStep.notice(notice)) { label }
+                .swipeActions(allowsFullSwipe: false) {
+                    Button("Dismiss", systemImage: "xmark") { Task { try? await session.dismiss(notice) } }.tint(.gray)
+                }
+        } else if let hasWebUI = session.hasWebUI {
+            NavigationLink(value: notice.webPage(hasWebUI: hasWebUI)) { label }
         } else {
-            label.swipeActions(allowsFullSwipe: false) { dismiss }
+            // Until it is known which page has it, there is nothing to open.
+            label
         }
     }
 
@@ -30,19 +35,63 @@ private struct NoticeRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(notice.title)
                 if let line = notice.line { Text(line).font(.subheadline).foregroundStyle(.secondary) }
-                if let problem = session.undismissed[notice.id] { Text("Couldn’t dismiss it. \(problem)").font(.subheadline).foregroundStyle(.wrong) }
+                if let problem = session.undismissed[notice.id] {
+                    Text("Couldn’t dismiss it. \(problem)").font(.subheadline).foregroundStyle(.wrong)
+                }
             }
         } icon: { Image(systemName: notice.systemImage).foregroundStyle(.tint) }
     }
+}
 
-    @ViewBuilder private var dismiss: some View {
-        if notice.canDismiss {
-            Button("Dismiss", systemImage: "xmark") {
-                Task { try? await session.dismiss(notice) }
+/// A notice that can be dismissed, as an alarm has a page with its answers. It closes once the problem is gone, here or anywhere.
+struct NoticePage: View {
+    @Environment(Session.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    let notice: Housekeeping.Notice
+    @State private var isBusy = false
+
+    var body: some View {
+        // What it says can change while someone reads it.
+        let now = current ?? notice
+        CenteredPage {
+            Image(systemName: now.systemImage).font(.system(size: 64)).foregroundStyle(.tint).accessibilityHidden(true)
+            VStack(spacing: 8) {
+                PageTitle(now.title)
+                if let line = now.line { Text(line).foregroundStyle(.secondary) }
             }
-            .tint(.gray)
+            if let hasWebUI = session.hasWebUI {
+                let page = now.webPage(hasWebUI: hasWebUI)
+                NavigationLink(value: page) {
+                    HStack(spacing: 6) {
+                        Text(page.name)
+                        Image(systemName: "chevron.right").imageScale(.small)
+                    }
+                }
+            }
         }
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 12) {
+                if !isBusy, let problem = session.undismissed[notice.id] {
+                    Text("Couldn’t dismiss it. \(problem)").foregroundStyle(.wrong).multilineTextAlignment(.center)
+                }
+                Button {
+                    isBusy = true
+                    Task {
+                        try? await session.dismiss(notice)
+                        isBusy = false
+                    }
+                } label: { WideLabel("Dismiss", isBusy: isBusy) }.mainButton()
+            }
+            .controlSize(.large)
+            .disabled(isBusy)
+            .frame(maxWidth: 400)
+            .padding(24)
+        }
+        // Its row is gone while the server is asked, and comes back when that fails.
+        .onChange(of: !isBusy && current == nil, initial: true) { _, isOver in if isOver { dismiss() } }
     }
+
+    private var current: Housekeeping.Notice? { session.housekeeping.notices.first { $0.id == notice.id } }
 }
 
 extension Housekeeping.Notice {

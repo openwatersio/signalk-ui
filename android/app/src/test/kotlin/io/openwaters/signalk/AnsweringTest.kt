@@ -270,6 +270,22 @@ class AnsweringTest {
         assertTrue(answers.single().startsWith("/signalk/v1/applicationData/global/signalk-ui-failing-addons/1.0.0"))
     }
 
+    @Test fun aNoticesPageDismissesWithoutASwipe() {
+        needMuch()
+        dismissing = 500
+        arrive()
+        see("$longName can’t run")
+        compose.onNodeWithText("$longName can’t run").performClick()
+        see("WebAssembly is disabled")
+        compose.onNode(hasText("Plugins") and hasClickAction()).assertExists()
+        compose.onNode(hasText("Dismiss") and hasClickAction()).performClick()
+        see("Couldn’t dismiss it. Disk full")
+        dismissing = 200
+        compose.onNode(hasText("Dismiss") and hasClickAction()).performClick()
+        see("Man overboard")
+        assertEquals(false, isThere("can’t run"))
+    }
+
     @Test fun aRestartAsksFirst() {
         needMuch()
         arrive()

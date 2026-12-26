@@ -7,6 +7,8 @@ enum NotificationStep: Hashable {
     /// One of the boat's own, by its id.
     case alarm(String)
     case request(AccessRequest)
+    /// One of Signal K's own that can be dismissed.
+    case notice(Housekeeping.Notice)
 }
 
 /// Sends an answer for everyone, and says why when it couldn't. A yes needs no word: the boat tells every device.

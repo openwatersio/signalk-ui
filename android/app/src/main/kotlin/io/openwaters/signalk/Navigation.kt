@@ -23,6 +23,8 @@ sealed class Screen(val address: String) {
     data class Alarm(val key: String) : Screen("alarm $key")
     /** Someone or something asking for access. */
     data class Request(val id: String) : Screen("request $id")
+    /** One of Signal K's own notices, by its ID. */
+    data class Notice(val id: String) : Screen("notice $id")
     data object Account : Screen("account")
     data object Servers : Screen("servers")
     data object AddServer : Screen("add")
@@ -49,6 +51,7 @@ sealed class Screen(val address: String) {
             "data" -> Data(address.substringAfter(' ', ""))
             "alarm" -> Alarm(address.substringAfter(' '))
             "request" -> Request(address.substringAfter(' '))
+            "notice" -> Notice(address.substringAfter(' '))
             "web" -> Web(address.substringAfter(' '))
             "join" -> Join(Joining.valueOf(address.substringAfter(' ')))
             else -> listOf(Home, Notifications, Account, Servers, AddServer, SignIn, Alerts, Units, Settings).first { it.address == address }

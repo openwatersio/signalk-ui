@@ -3,7 +3,7 @@ import Foundation
 /// What Signal K itself needs an admin for, worked out from what the server says.
 public struct Housekeeping: Sendable, Equatable {
     /// One thing to deal with, and the web page where that happens.
-    public struct Notice: Sendable, Equatable, Identifiable {
+    public struct Notice: Sendable, Hashable, Identifiable {
         public enum Kind: String, Sendable { case installs, failing, updates, history }
 
         public let id: String

@@ -54,6 +54,7 @@ struct NotificationsView: View {
                 switch step {
                 case .alarm(let id): AlarmPage(id: id)
                 case .request(let request): RequestPage(request: request)
+                case .notice(let notice): NoticePage(notice: notice)
                 }
             }
         }

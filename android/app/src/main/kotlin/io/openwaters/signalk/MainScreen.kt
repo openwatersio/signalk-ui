@@ -47,7 +47,9 @@ import io.openwaters.signalk.pages.AppPage
 import io.openwaters.signalk.pages.DataPage
 import io.openwaters.signalk.pages.HomePage
 import io.openwaters.signalk.pages.NotificationsPage
+import io.openwaters.signalk.pages.NoticePage
 import io.openwaters.signalk.pages.RequestPage
+import io.openwaters.signalk.pages.webPlace
 import io.openwaters.signalk.pages.ServersPage
 import io.openwaters.signalk.pages.JoinPage
 import io.openwaters.signalk.pages.Joining
@@ -161,7 +163,7 @@ private fun Destination(
         Screen.Settings -> AppPage(session, back) { it.settings }
         // Named as the web's menu names the place it is in.
         is Screen.Web -> AppPage(session, back) { home ->
-            home.hasWebUI?.let { BoatApp.page(screen.page, if (screen.page.startsWith("/plugins")) "Plugins" else "Settings", it) }
+            home.hasWebUI?.let { BoatApp.page(screen.page, webPlace(screen.page), it) }
         }
         is Screen.Data -> WhileClosed(session, title = { Text("Data") }) {
             DataPage(session, screen.path, onBack = back.takeIf { screen.path.isNotEmpty() }, openData)
@@ -171,6 +173,7 @@ private fun Destination(
         }
         is Screen.Alarm -> WhileClosed(session, title = { Text("Notifications") }) { AlarmPage(session, screen.key, back, openData) }
         is Screen.Request -> WhileClosed(session, title = { Text("Notifications") }) { RequestPage(session, screen.id, back) }
+        is Screen.Notice -> WhileClosed(session, title = { Text("Notifications") }) { NoticePage(session, screen.id, back) { navigator.open(Screen.Web(it)) } }
         Screen.Account -> AccountPage(servers, session, alerts, onServer, navigator::open, appearance, onAppearance)
         Screen.Servers -> ServersPage(servers, back, onAdd = { navigator.open(Screen.AddServer) }) {
             onServer(it)
