@@ -364,6 +364,52 @@ export function useSignIn() {
   })
 }
 
+type Answer = 'pending' | 'approved' | 'denied' | 'expired'
+
+/** How a request for an account stands, asked every few seconds, since the server tells nobody who isn't signed in. */
+export const accountRequest = (id: string) =>
+  queryOptions({
+    queryKey: ['accountRequest', id],
+    queryFn: async (): Promise<Answer> => {
+      try {
+        const { state, accessRequest } = await request<{ state: string; accessRequest?: { permission?: string } }>(
+          `/signalk/v1/requests/${encodeURIComponent(id)}`
+        )
+        if (state !== 'COMPLETED') return 'pending'
+        if (accessRequest?.permission === 'APPROVED') return 'approved'
+        return accessRequest?.permission === 'DENIED' ? 'denied' : 'expired'
+      } catch (error) {
+        // It forgets a request after an hour or more, and when it restarts. See docs/server-issues.md for why the text counts.
+        if (error instanceof ServerError && (error.status === 404 || error.message.endsWith('not found')))
+          return 'expired'
+        throw error
+      }
+    },
+    retry: false,
+    refetchInterval: ({ state }) => (!state.data || state.data === 'pending' ? 3000 : false)
+  })
+
+/** Asks the admins for an account. Whoever answers picks its permission. */
+export function useRequestAccount() {
+  const client = useQueryClient()
+  return useMutation({
+    /** `before` is an earlier request for the same username. */
+    mutationFn: async ({ before, ...body }: { userId: string; password: string; before?: string }) => {
+      // A second one would wait forever, since the server answers the first.
+      if (before) {
+        const answer = await client.fetchQuery({ ...accountRequest(before), staleTime: 0 })
+        if (answer === 'pending') throw new Error('You already asked for that username with another password.')
+      }
+      const { requestId } = await request<{ requestId?: string }>('/signalk/v1/access/requests', {
+        method: 'POST',
+        body
+      })
+      if (!requestId) throw new Error('Couldn’t send the request.')
+      return requestId
+    }
+  })
+}
+
 export function useSignOut() {
   const client = useQueryClient()
   return useMutation({
@@ -472,23 +518,67 @@ export const useUpdateDevice = () =>
 export const useDeleteDevice = () =>
   useSecurityChange(queries.devices.queryKey, (clientId: string) => request(device(clientId), { method: 'DELETE' }))
 
+/** What tells one request from another. The whole of it can carry a password, and what a change is given is kept for a while. */
+type Asked = Pick<AccessRequest, 'requestId' | 'accessIdentifier'>
+
+/** Those waiting under a name now, read from the server because it says nothing when one ends by itself. */
+async function waitingAs(name: string) {
+  const all = await request<unknown>('/skServer/security/access/requests')
+  if (!Array.isArray(all)) throw new Error('Signal K answered with something else.')
+  return (all as AccessRequest[]).filter((r) => r.accessIdentifier === name)
+}
+
+/**
+ * Refuses to approve a request that the server might take for another. It goes by the name alone and answers the first
+ * one with it, so a stranger's device asking under someone's name would get what they were given.
+ */
+async function checkStillAlone({ requestId, accessIdentifier }: Asked) {
+  const [first, ...others] = await waitingAs(accessIdentifier)
+  if (others.length) throw new Error('Another request uses the same name. Deny both, and they can ask again.')
+  if (first?.requestId !== requestId) throw new Error('It has ended, or was answered somewhere else.')
+}
+
 export function useAnswerRequest() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: ({
-      id,
+    mutationFn: async ({
+      asked: { requestId, accessIdentifier },
       approve,
       ...body
     }: {
-      id: string
+      asked: Asked
       approve: boolean
       permissions: Permission
       expiration: string
-    }) =>
-      request(`/skServer/security/access/requests/${encodeURIComponent(id)}/${approve ? 'approved' : 'denied'}`, {
-        method: 'PUT',
-        body
-      }),
+    }) => {
+      const answer = (status: string) =>
+        request(`/skServer/security/access/requests/${encodeURIComponent(accessIdentifier)}/${status}`, {
+          method: 'PUT',
+          body
+        })
+      if (approve) {
+        await checkStillAlone({ requestId, accessIdentifier })
+        return answer('approved')
+      }
+      // A denial goes to the first with the name too. All of them are denied, or the one meant could be the one left.
+      // When the list can't be read, that is as many as the page shows. One that arrives meanwhile is answered last, so
+      // it stays.
+      const isSame = (r: AccessRequest) => r.accessIdentifier === accessIdentifier
+      const same = await waitingAs(accessIdentifier).then(
+        (waiting) => waiting.length,
+        () => client.getQueryData(queries.accessRequests.queryKey)?.filter(isSame).length ?? 1
+      )
+      await answer('denied')
+      try {
+        for (let left = same - 1; left > 0; left--) await answer('denied')
+      } catch (problem) {
+        // Someone else can answer one in the meantime. Signal K answers with a 500 when none is left.
+        if (!(problem instanceof ServerError && problem.status === 500)) throw problem
+      }
+    },
+    // One that was refused may be gone from the server's list, and nothing else says so. Not waited for, so the reason
+    // shows at once.
+    onError: () => void client.invalidateQueries({ queryKey: queries.accessRequests.queryKey }),
     onSuccess: () =>
       Promise.all([
         client.invalidateQueries({ queryKey: queries.accessRequests.queryKey }),
@@ -595,11 +685,13 @@ export const useRememberDebug = () =>
     mutationFn: (value: boolean) => request('/skServer/rememberDebug', { method: 'POST', body: { value } })
   })
 
-/** Acknowledges a notification for every device. The change comes back through the connection. */
-export const useAcknowledge = () =>
+/** Silences or acknowledges a notification for every device. The change comes back through the connection. */
+export const useAnswer = (answer: 'silence' | 'acknowledge', onError: (error: Error) => void) =>
   useMutation({
+    // Not given with each answer, since someone can leave the page before the server refuses it.
+    onError,
     mutationFn: (id: string) =>
-      request(`/signalk/v2/api/notifications/${encodeURIComponent(id)}/acknowledge`, { method: 'POST' })
+      request(`/signalk/v2/api/notifications/${encodeURIComponent(id)}/${answer}`, { method: 'POST' })
   })
 
 export const useClearLog = () => useMutation({ mutationFn: () => request('/skServer/log', { method: 'DELETE' }) })

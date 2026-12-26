@@ -39,6 +39,7 @@ struct MainView: View {
                 .environment(\.joining, joining)
                 // Coming back to the first boat later would open it again, and ask again.
                 .onChange(of: session.id) { self.joining = nil }
+                .onChange(of: servers.timesTouched) { self.joining = nil }
         } else {
             AddServerView(isFirst: true)
         }
@@ -49,7 +50,7 @@ struct MainView: View {
             Tab("Home", systemImage: "house", value: Place.home) { HomeView().id(session.id) }
             Tab("Data", systemImage: "cylinder.split.1x2", value: Place.data) { DataView().id(session.id) }
             Tab("Notifications", systemImage: "bell", value: Place.notifications) { NotificationsView().id(session.id) }
-                .badge(session.notifications.count { !$0.isAcknowledged })
+                .badge(session.waitingCount)
             Tab("Account", systemImage: "person.crop.circle", value: Place.account) { AccountView() }
         }
         .tabViewStyle(.sidebarAdaptable)
@@ -101,7 +102,7 @@ struct AlarmLine: View {
     var body: some View {
         let text = "\(alarm.session.server.name): \(alarm.session.title(of: alarm.notification))"
         HStack(spacing: 0) {
-            Button { servers.open(alarm.session, at: .notifications) } label: {
+            Button { servers.open(alarm.session, showing: alarm.notification.id) } label: {
                 StatusLine(text: text, more: more, systemImage: alarm.notification.level.systemImage, color: .red)
             }
             .accessibilityLabel(more > 0 ? "\(text), and \(more) more" : text)

@@ -118,7 +118,7 @@ The bold ones are too low for small text, on the web too. Night trades some cont
 
 ## Type
 
-The apps use the system font and its named styles, so they follow the reader's text size. Geist stays on the web.
+The apps use the system font and its named styles, so they follow the reader's text size. Geist stays on the web. Home's widgets are the exception: they use Barlow in all three, because it is narrow and a number can be larger in the same tile.
 
 | Use | Web | iOS | Android |
 | --- | --- | --- | --- |
@@ -130,6 +130,8 @@ The apps use the system font and its named styles, so they follow the reader's t
 | Second line | 14 px, muted | `subheadline`, secondary | `bodyMedium`, `onSurfaceVariant` |
 | Value at the end of a row | 14 px, muted | `body`, secondary | `bodyMedium`, `onSurfaceVariant` |
 | Small label | 11 to 13 px | `footnote`, `caption` | `labelMedium` |
+| A widget's name and unit | 12 px Barlow medium, muted | 13 pt Barlow medium, which follows `caption` | 13 sp Barlow medium |
+| A widget's number | Barlow semibold, as large as the tile allows | The same | The same |
 | One value as the page's subject | 36 px semibold | `largeTitle`, semibold | `displaySmall` |
 | Logs and raw data | Monospaced | `.monospaced()` | `FontFamily.Monospace` |
 
@@ -243,7 +245,7 @@ The last row is a real difference. The web lays plugins out in a grid of cards o
 | --- | --- | --- | --- |
 | A single switch or choice | Saves at once | The same | The same |
 | A form | On the page, with a bar at the bottom while something is unsaved | A sheet with Cancel and Save at the top | A full screen with Close and Save in the bar |
-| Something to answer, with choices, such as an access request | One group in the list, with the choices and then the buttons, and no lines inside it | A `Section` for each: a `Picker` in the `.menu` style for each choice, then two `.bordered` buttons in the last row. `.listRowSeparator(.hidden)` inside | A `Card` for each: an exposed dropdown menu for each choice, then an `OutlinedButton` and a `FilledTonalButton` |
+| Something to answer, with choices, such as an access request | One group in the list, with the choices and then the buttons, and no lines inside it | A row that opens its own page: a `Picker` for each choice, then the yes in `.borderedProminent` and the no in `.bordered` under it | A row that opens its own page: an exposed dropdown menu for each choice, then a `Button` for the yes and a `FilledTonalButton` for the no |
 | A single name, such as renaming a boat | A dialog | A sheet at half height | A dialog |
 | Leaving with changes | Asks | Swiping the sheet away asks | Going back asks |
 | Reading, then doing something small | A popover | A sheet on a phone, a popover on a tablet | A bottom sheet, or a menu |
@@ -263,7 +265,12 @@ The five levels are the web's. Each platform already has its own idea of urgency
 | **Reaching out** | Critical, repeated | The same, repeated, over the lock screen where allowed |
 
 - **Title, then what's wrong, then the boat.** "Anchor dragging", "42 m from the anchor, limit 30 m", "Aurora". The boat's name shows only with more than one server.
-- **Actions are Acknowledge and Silence,** as in the app, and an emergency has only Acknowledge. If the answer can't reach the boat, the notification says so and stays.
+- **Touching an alert opens that alarm's page.** The page has what's wrong, the value as it is now, how long it has lasted, and its answers in words: a full-width Acknowledge, with Silence under it. A heading for several, or an alert about a lost connection, opens Notifications.
+- **An alarm has two answers, both for everyone.** Acknowledge says that someone has seen it. Silence stops its sound on every device, and it stays in view as "Alarm · silenced" until someone acknowledges it or it ends. Both go to Signal K, and the phone keeps no timer or state of its own. Silence has a bell with a slash.
+- **Silence is there only while it does something.** Signal K refuses to silence an emergency, and an alert only chimes once, so each has only Acknowledge. So does one that is already silenced.
+- **The answers are in three places:** the alarm's page, a swipe on its row in Notifications, and Android's full-screen alarm. A swipe only shows the buttons and never sends an answer by itself. If an answer doesn't reach the boat, the reason shows beside the buttons, which stay. The full-screen alarm shows over a locked phone, so whoever holds it can answer without unlocking it.
+- **Volume down quiets one phone.** Android does it for any alert that is sounding, locked or not, and leaves the volume as it was. The app doesn't hear of it, so the alert can sound again when it gets louder, when its words change, or when its turn comes after another. On the full-screen alarm the app does get the key, and there it's the same as Stop the sound here: the phone stays quiet until the boat raises the level. On an iPhone an alert's sound plays once and is over in a moment, so there's nothing to stop, and iOS doesn't tell an app about the key.
+- **Someone who isn't signed in is only told.** They have nothing to answer, so an alarm is one notification at the level Shown. It doesn't repeat, get louder or fill the screen, and it sounds again only when the boat raises the level. That goes for an emergency too. Touching it opens the value it's about. A phone that lost its sign-in without anyone signing out keeps its alarms, since someone counts on them.
 - **Notifications group by boat,** and one that is answered or over disappears from every device. On Android the group has a silent heading with the boat's name. Without one Android adds its own, with a sound.
 - **On Android, the most urgent keeps the sound.** Android plays one of an app's sounds at a time, so the next would end it. A less urgent alert that comes in the first 30 seconds of an alarm goes up silently, and can sound if it is still up when the alarm ends. An emergency sounds until someone answers it or stops it on the phone. Others break into it for about a second, at most every 10 seconds, since opening the shade ends its sound without telling the app. Android also takes only so many alerts from one app, so the least urgent make way. On an iPhone the system decides what plays when several come together.
 - **The sounds are the web's patterns,** rendered to files, since both platforms play an alert's sound from a file.
@@ -306,7 +313,8 @@ A Live Activity and a Live Update show the same three things: the state in a wor
 | `AddonIcon` | An image clipped to a rounded square | The same |
 | `LogLines` | A monospaced list that follows the end | `LazyColumn`, the same |
 | `Readme` | A web view with scripts off | The same |
-| Home's grid | `LazyVGrid`. Hold to edit, and it wiggles | `LazyVerticalGrid`. Hold to edit, and the tile lifts |
+| Home's grid | A `Layout` of our own, in four columns on every phone, where the web has three on a narrow one. Hold to edit, and it wiggles | The same. Hold to edit, and the tile lifts |
+| A widget in an alarm zone | The number in the zone's color, with its [level's icon](#icons) beside the name | The same |
 | The launcher | `.searchable` on Home | A full-screen `SearchBar` |
 
 Everything a drag does also has a menu item and an accessibility action, as on the web.

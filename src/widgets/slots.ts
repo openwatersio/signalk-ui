@@ -2,9 +2,19 @@ import { LEVELS, type Level } from '@/data/meta'
 import { itemName, type Item, type Meta, type Zone } from '@/data/model'
 import { pathName } from '@/lib/names'
 import { shortName } from '@/data/abbreviations'
-import { angleParts, hasSides, isAngle, placeIn, turnOf, withinTurn, type Side, type Zero } from '@/data/angles'
+import {
+  angleParts,
+  DEGREES,
+  hasSides,
+  isAngle,
+  placeIn,
+  turnOf,
+  withinTurn,
+  type Side,
+  type Zero
+} from '@/data/angles'
 import { withDefaultFormat, withDefaults } from '@/data/metadata'
-import { convert, numberParts, withUnit, type DisplayUnits } from '@/data/units'
+import { convert, numberParts, unitOf, withUnit, type DisplayUnits } from '@/data/units'
 import { newId, type Size, type SlotChoice, type WidgetItem } from '@/home/model'
 import type { UnitDefinition } from '@/server/types'
 import { MAX_DECIMALS, type DeviceDef, type Kind, type SlotDef, type WidgetType } from './types'
@@ -193,7 +203,11 @@ export function slotData(
   const zones = choice?.ignoreZones ? [] : (item?.meta?.zones ?? [])
   const read = (places = decimals) => {
     if (value !== undefined) return parts(value, places)
-    return { text: '—', unit: SIGNS.has(display?.symbol ?? '') ? undefined : display?.symbol }
+    // An angle with sides is in degrees when nothing else is asked for.
+    const unit = unitOf(display, isSided ? DEGREES.symbol : stored)
+    if (SIGNS.has(unit ?? '')) return { text: '—', unit: undefined }
+    // Where a number would have it: an angle with sides has its unit within its text.
+    return isSided ? { text: withUnit('—', unit), unit: undefined } : { text: '—', unit }
   }
   return {
     isSet: !!choice?.path,

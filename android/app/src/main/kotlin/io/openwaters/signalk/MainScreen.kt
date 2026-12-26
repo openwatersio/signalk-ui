@@ -40,11 +40,13 @@ import coil3.ImageLoader
 import io.openwaters.signalk.alerts.Alerts
 import io.openwaters.signalk.pages.AccountPage
 import io.openwaters.signalk.pages.AddServerPage
+import io.openwaters.signalk.pages.AlarmPage
 import io.openwaters.signalk.pages.AlertsPage
 import io.openwaters.signalk.pages.AppPage
 import io.openwaters.signalk.pages.DataPage
 import io.openwaters.signalk.pages.HomePage
 import io.openwaters.signalk.pages.NotificationsPage
+import io.openwaters.signalk.pages.RequestPage
 import io.openwaters.signalk.pages.ServersPage
 import io.openwaters.signalk.pages.JoinPage
 import io.openwaters.signalk.pages.Joining
@@ -62,7 +64,8 @@ fun MainScreen(servers: Servers, alerts: Alerts, navigator: Navigator, appearanc
     // Before anything is drawn, or the last boat's page would show this one's data for a moment.
     remember(open.id) { open.id.also(navigator::show) }
     val state by open.state.collectAsStateWithLifecycle()
-    val waiting = state.notifications.ordered.count { !it.isAcknowledged }
+    // Not being able to tell who asks for access counts as one.
+    val waiting = state.notifications.ordered.count { !it.isAcknowledged } + (state.requests?.size ?: if (state.requestsError == null) 0 else 1)
     val context = LocalContext.current
     val pictures = remember(open) { picturesOf(open, context) }
     LaunchedEffect(open) { open.closings.collect { navigator.closeApps() } }
@@ -95,9 +98,9 @@ fun MainScreen(servers: Servers, alerts: Alerts, navigator: Navigator, appearanc
         // The menu at the side has already made room for a camera there.
         val beside = WindowInsets.safeDrawing.only(WindowInsetsSides.Start)
         Column(if (isAtSide) Modifier.consumeWindowInsets(beside) else Modifier) {
-            val isCovered = Notices(servers, open, isFullScreen = navigator.current.isFullScreen) {
-                servers.open(it)
-                navigator.showNotifications()
+            val isCovered = Notices(servers, open, isFullScreen = navigator.current.isFullScreen) { session, notification ->
+                servers.open(session)
+                navigator.showNotifications(session.id, notification.key)
             }
             val top = WindowInsets.safeDrawing.only(WindowInsetsSides.Top)
             Box(if (isCovered) Modifier.consumeWindowInsets(top) else Modifier) {
@@ -147,7 +150,7 @@ private fun Destination(
     val back = navigator::back
     val openData = { path: String -> navigator.open(Screen.Data(path)) }
     when (screen) {
-        Screen.Home -> HomePage(servers, session, pictures, onServer, onServers = { navigator.go(Place.ACCOUNT); navigator.open(Screen.Servers) }) {
+        Screen.Home -> HomePage(servers, session, pictures, onServer, onServers = { navigator.go(Place.ACCOUNT); navigator.open(Screen.Servers) }, onValue = openData) {
             navigator.open(Screen.App(it.id))
         }
         is Screen.App -> AppPage(session, back) { home -> home.installed.find { it.id == screen.id } }
@@ -155,7 +158,11 @@ private fun Destination(
         is Screen.Data -> WhileClosed(session, title = { Text("Data") }) {
             DataPage(session, screen.path, onBack = back.takeIf { screen.path.isNotEmpty() }, openData)
         }
-        Screen.Notifications -> WhileClosed(session, title = { Text("Notifications") }) { NotificationsPage(session, onRequest = { navigator.open(Screen.Join(Joining.CLOSED)) }, openData) }
+        Screen.Notifications -> WhileClosed(session, title = { Text("Notifications") }) {
+            NotificationsPage(session, onOwnRequest = { navigator.open(Screen.Join(Joining.CLOSED)) }, navigator::open)
+        }
+        is Screen.Alarm -> WhileClosed(session, title = { Text("Notifications") }) { AlarmPage(session, screen.key, back, openData) }
+        is Screen.Request -> WhileClosed(session, title = { Text("Notifications") }) { RequestPage(session, screen.id, back) }
         Screen.Account -> AccountPage(servers, session, alerts, onServer, navigator::open, appearance, onAppearance)
         Screen.Servers -> ServersPage(servers, back, onAdd = { navigator.open(Screen.AddServer) }) {
             onServer(it)

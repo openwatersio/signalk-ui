@@ -3,6 +3,7 @@ package io.openwaters.signalk
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.net.Uri
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -23,14 +24,15 @@ import io.openwaters.signalk.server.Servers
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class MainActivity : ComponentActivity() {
-    /** The boat whose notification someone touched. */
-    private val asked = MutableStateFlow<String?>(null)
+    /** What someone touched outside the app: a boat's alerts, or one of them. */
+    private data class Asked(val server: String, val key: String?)
+    private val asked = MutableStateFlow<Asked?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val app = application as SignalKApp
         // Coming back to the app isn't touching the notification again.
-        if (savedInstanceState == null) asked.value = intent.getStringExtra(SERVER)
+        if (savedInstanceState == null) asked.value = askedBy(intent)
         // Android goes back to the first style it was given when the phone is turned right around, so that one follows the look.
         var isDark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { isDark }
@@ -43,11 +45,11 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(bars, bars)
             }
             val navigator = rememberNavigator()
-            val server by asked.collectAsStateWithLifecycle()
-            LaunchedEffect(server) {
-                val session = app.servers.all.value.find { it.id == server } ?: return@LaunchedEffect
+            val touched by asked.collectAsStateWithLifecycle()
+            LaunchedEffect(touched) {
+                val session = app.servers.all.value.find { it.id == touched?.server } ?: return@LaunchedEffect
                 app.servers.open(session)
-                navigator.showNotifications()
+                navigator.showNotifications(session.id, touched?.key)
                 asked.value = null
             }
             SignalKTheme(look) {
@@ -61,15 +63,20 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        asked.value = intent.getStringExtra(SERVER)
+        asked.value = askedBy(intent)
     }
+
+    private fun askedBy(intent: Intent) = intent.getStringExtra(SERVER)?.let { Asked(it, intent.getStringExtra(KEY)) }
 
     companion object {
         private const val SERVER = "server"
+        private const val KEY = "key"
 
-        /** Opens one boat's Notifications. */
-        fun notificationsOf(context: Context, serverId: String): Intent = Intent(context, MainActivity::class.java)
-            .putExtra(SERVER, serverId).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        /** Opens one boat's Notifications, or the page of the one with a key. */
+        fun notificationsOf(context: Context, serverId: String, key: String? = null): Intent = Intent(context, MainActivity::class.java)
+            // Android tells intents apart by their data and not by their extras.
+            .setData(Uri.fromParts("notifications", serverId, key)).putExtra(SERVER, serverId).putExtra(KEY, key)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
     }
 }
 

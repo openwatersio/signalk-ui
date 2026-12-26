@@ -12,6 +12,14 @@ public enum Loading<Value: Sendable>: Sendable {
     public var value: Value? { if case .loaded(let value) = self { value } else { nil } }
 }
 
+/// What someone can say to a notification, for everyone on the boat.
+public enum Answer: String, Sendable, CaseIterable {
+    /// Someone has seen it.
+    case acknowledge
+    /// Its sound stops on every device, and it goes on asking for someone.
+    case silence
+}
+
 /// Everything about one server: the connection, who is signed in, and what the boat says. Screens read it and never
 /// handle a message.
 @MainActor @Observable
@@ -35,6 +43,9 @@ public final class Session: Identifiable {
     public private(set) var access: Access?
     /// The server no longer takes the sign-in this device had.
     public private(set) var isSignedOut = false
+    /// Someone who isn't signed in where they could be, so they have nothing to answer. Whoever lost a sign-in without signing
+    /// out still counts on this device, and hears alarms as before.
+    public var isVisitor: Bool { access?.canSignIn == true && !server.hasSignedIn }
     /// How the last request for access ended, when it didn't end well.
     public private(set) var refusal: Refusal?
     /// What decides the colors when the boat chooses them. Missing until the boat has been asked.
@@ -54,12 +65,16 @@ public final class Session: Identifiable {
     public private(set) var learning: Set<String> = []
     /// The boat's data. Kept current while something reads it.
     public private(set) var data: Loading<BoatData> = .waiting
-    /// The apps on Home, in the order someone arranged them.
-    public private(set) var apps: Loading<[WebApp]> = .waiting
-    /// Every app the server has, whether or not Home shows it.
-    public private(set) var installed: [WebApp] = []
+    /// Nothing has followed the data since it was read, so what it says can be from long ago.
+    public private(set) var isDataOld = false
+    /// The server's units, with a formula for each. Read along with the data.
+    public private(set) var unitDefinitions: JSON?
+    /// The apps on the server, and how someone arranged them on Home.
+    public private(set) var home: Loading<Home> = .waiting
     /// Where an admin changes the boat's settings, once it is known which page has them.
     public private(set) var settings: WebApp?
+    /// Everyone and everything asking for access. Only an admin of a boat with security on hears of any.
+    public private(set) var requests: Loading<[AccessRequest]> = .waiting
     /// Where the boat is now, for what else has to reach it, such as a web app.
     public private(set) var link: Connection?
     /// Whether the boat has been checked since the device last could have changed networks.
@@ -84,6 +99,9 @@ public final class Session: Identifiable {
     @ObservationIgnored private var redraw: Task<Void, Never>?
     @ObservationIgnored private var loading: Task<Void, Never>?
     @ObservationIgnored private var readingPartUnits: Task<Void, Never>?
+    @ObservationIgnored private var readingRequests: Task<Void, Never>?
+    /// Counts the times the requests were asked for, since only the last answer is current.
+    @ObservationIgnored private var requestReads = 0
 
     private static let allNotified = "all-notified"
     /// How long an alert waits to learn how to say what it is about.
@@ -94,6 +112,9 @@ public final class Session: Identifiable {
     /// Live data redraws at most this often, however fast it arrives.
     private static let redrawEvery = Duration.milliseconds(500)
     private static let selfContext = "vessels.self"
+    private static let requestsPath = "/skServer/security/access/requests"
+    /// The server drops a request after an hour, and doesn't say so.
+    private static let rereadRequests = Duration.seconds(5 * 60)
 
     /// - Parameter onSignOut: What else has to forget the sign-in. Whether it forgets all that was kept too: when someone
     ///   chose to, or when another server may be there now, but not when the server only refused it.
@@ -126,6 +147,7 @@ public final class Session: Identifiable {
     /// Connects, and keeps connecting until stopped.
     public func start() {
         guard running == nil else { return }
+        if !server.hasSignedIn, server.addresses.contains(where: { token(at: $0) != nil }) { server.hasSignedIn = true }
         if state != .open { state = .connecting }
         lostAt = lostAt ?? .now
         running = Task { [weak self] in
@@ -234,8 +256,10 @@ public final class Session: Identifiable {
         // Another boat may be at the address by the time it is used again.
         link = nil
         isFollowing = false
+        isDataOld = true
         loading?.cancel()
         loading = nil
+        readingRequests?.cancel()
         feed.stopLoading()
     }
 
@@ -243,9 +267,10 @@ public final class Session: Identifiable {
     private func forgetBoat() {
         feed = Feed()
         data = .waiting
-        apps = .waiting
-        installed = []
+        unitDefinitions = nil
+        home = .waiting
         settings = nil
+        requests = .waiting
         conditions = nil
         raised = BoatNotifications()
         climbs = Climbs()
@@ -295,14 +320,21 @@ public final class Session: Identifiable {
             await readName(link)
         }
         let checking = Task { try await keepAlive(socket) }
+        let requesting = Task {
+            while !Task.isCancelled {
+                await loadRequests()
+                try await Task.sleep(for: Self.rereadRequests)
+            }
+        }
         defer {
             asking.cancel()
+            requesting.cancel()
             checking.cancel()
             catchingUp.cancel()
             // Nothing more is coming that an alert should wait for.
             if !Task.isCancelled, self.socket === socket { isCatchingUp = false }
         }
-        Task { await loadApps() }
+        Task { await loadHome() }
         while self.socket === socket, !Task.isCancelled {
             guard let message = try await socket.next() else { continue }
             if message["updates"] != nil { receive(Delta(message)) }
@@ -345,6 +377,7 @@ public final class Session: Identifiable {
             learn()
             if !isCatchingUp { showNotifications() }
         }
+        if delta.updates.contains(where: { $0.values.contains { AccessRequest.isAbout($0.path) } }) { loadRequestsSoon() }
         feed.keepMeta(delta)
         for update in delta.updates {
             for (path, fields) in update.meta { if let known = about[path] { about[path] = Meta(fields, from: update.source, after: known) } }
@@ -380,7 +413,7 @@ public final class Session: Identifiable {
 
     private func readMeta(_ path: String) async {
         guard let link else { return }
-        let address = path.split(separator: ".").map(String.init).map { $0.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? $0 }.joined(separator: "/")
+        let address = path.split(separator: ".").map { String($0).asPathPart }.joined(separator: "/")
         var fields: JSON.Object
         var changes: Int
         repeat {
@@ -401,14 +434,18 @@ public final class Session: Identifiable {
         readingPartUnits?.cancel()
         readingPartUnits = Task {
             let base = "/signalk/v1/unitpreferences"
+            // A widget can have a unit of its own, whatever anyone prefers.
+            let definitions = try? await link.json("\(base)/definitions")
+            guard self.link === link, !Task.isCancelled else { return }
+            if definitions != nil, definitions != unitDefinitions { unitDefinitions = definitions }
             var preset: JSON?
             if let name = try? await link.json("/signalk/v1/applicationData/user/unitpreferences/1.0.0")["activePreset"]?.string {
-                preset = try? await link.json("\(base)/presets/\(name.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? name)")
+                preset = try? await link.json("\(base)/presets/\(name.asPathPart)")
             }
             if preset == nil { preset = try? await link.json("\(base)/active") }
             guard let preset else { return }
             let units = BoatData.partUnits(
-                preset: preset, categories: try? await link.json("\(base)/categories"), definitions: try? await link.json("\(base)/definitions"),
+                preset: preset, categories: try? await link.json("\(base)/categories"), definitions: definitions,
                 primary: try? await link.json("\(base)/primary-categories"))
             guard self.link === link, !Task.isCancelled else { return }
             feed.prefer(units)
@@ -435,6 +472,114 @@ public final class Session: Identifiable {
     public func close(_ notification: BoatNotification) {
         raised.close(notification)
         if raised.closedIDs.contains(notification.id) { closedIDs.insert(notification.id) }
+    }
+
+    // MARK: - Answering
+
+    /// What someone here can say to it. The server refuses an answer from anyone who may only look.
+    public func answers(to notification: BoatNotification) -> [Answer] {
+        guard access?.canWrite == true, notification.serverID != nil else { return [] }
+        return [notification.canAcknowledge ? .acknowledge : nil, notification.canSilence ? .silence : nil].compactMap(\.self)
+    }
+
+    /// Answers it for everyone. The change comes back from the boat, as it does to every other device.
+    public func answer(_ notification: BoatNotification, with answer: Answer) async throws {
+        guard let id = notification.serverID else { return }
+        _ = try await reachable().data("/signalk/v2/api/notifications/\(id.asPathPart)/\(answer.rawValue)", method: "POST")
+    }
+
+    /// Whether this device hears of requests for access at all.
+    public var answersRequests: Bool { access.map { $0.isAdmin && !$0.isOpen } ?? false }
+
+    public func loadRequests() async {
+        guard let link, answersRequests else { return requests = .waiting }
+        requestReads += 1
+        let read = requestReads
+        let answer: Loading<[AccessRequest]>
+        do {
+            guard let all = AccessRequest.all(try await link.json(Self.requestsPath)) else {
+                throw ServerError(status: nil, message: "The server answered with something else.")
+            }
+            answer = .loaded(all)
+        } catch {
+            // Those already here can still be answered.
+            guard !(error is CancellationError), requests.value == nil else { return }
+            answer = .failed((error as? ServerError)?.message ?? "Can’t reach the server.")
+        }
+        if self.link === link, read == requestReads { requests = answer }
+    }
+
+    /// The server announces an answer a moment before it takes the request off its list.
+    private func loadRequestsSoon() {
+        readingRequests?.cancel()
+        readingRequests = Task {
+            do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            await loadRequests()
+        }
+    }
+
+    public func answer(_ request: AccessRequest, approves: Bool, permission: Permission, expiration: Expiration) async throws {
+        let link = try reachable()
+        // How many wait under its name. Without the server's list, those last heard of.
+        var named = requests.value?.count { $0.identifier == request.identifier } ?? 1
+        if approves {
+            // The server gives the answer to the first with the name, which can be a stranger's, so a yes goes by its newest list.
+            requestReads += 1
+            let read = requestReads
+            let list = try await link.json(Self.requestsPath)
+            guard let all = AccessRequest.all(list) else {
+                throw ServerError(status: nil, message: "The server answered with something else.")
+            }
+            // Someone who signed out in the meantime gives no answer.
+            guard self.link === link else { throw CancellationError() }
+            if read == requestReads { requests = .loaded(all) }
+            named = AccessRequest.count(named: request.identifier, in: list)
+            if named > 1 { throw ServerError(status: nil, message: "Another request uses the same name. Deny both, and they can ask again.") }
+            guard all.contains(where: { $0.id == request.id }) else { throw Self.hasEnded }
+        } else if let list = try? await link.json(Self.requestsPath), list.array != nil {
+            named = AccessRequest.count(named: request.identifier, in: list)
+            if named == 0 {
+                if self.link === link { await loadRequests() }
+                throw Self.hasEnded
+            }
+        }
+        guard self.link === link else { throw CancellationError() }
+        let body = JSON.object(["permissions": .string(permission.rawValue), "expiration": .string(expiration.rawValue)])
+        let path = "\(Self.requestsPath)/\(request.identifier.asPathPart)/\(approves ? "approved" : "denied")"
+        _ = try await link.json(path, method: "PUT", body: body)
+        // A no goes to the first with the name too. All of them are denied, or the one meant could be the one left.
+        // This can go once Signal K takes the request's own ID.
+        var denied = approves ? 0 : 1
+        if !approves {
+            do {
+                for _ in 1..<max(named, 1) {
+                    guard self.link === link else { return }
+                    _ = try await link.json(path, method: "PUT", body: body)
+                    denied += 1
+                }
+                denied = .max
+            } catch let error as ServerError where error.status == 500 {
+                // The server says this when none is left, and also when it couldn't save. Its list says which.
+            }
+        }
+        guard self.link === link else { return }
+        // Reading the list can fail, and one that is answered can't be answered again.
+        if let left = requests.value?.filter({
+            if approves { return $0.id != request.id }
+            guard $0.identifier == request.identifier, denied > 0 else { return true }
+            denied -= 1
+            return false
+        }) {
+            requests = .loaded(left)
+        }
+        await loadRequests()
+    }
+
+    private static let hasEnded = ServerError(status: nil, message: "It has ended, or was answered somewhere else.")
+
+    private func reachable() throws -> Connection {
+        guard let link else { throw ServerError(status: nil, message: "Can’t reach the server.") }
+        return link
     }
 
     // MARK: - What the boat says
@@ -470,11 +615,11 @@ public final class Session: Identifiable {
     }
 
     /// The apps, and how this person or the boat arranged them.
-    public func loadApps() async {
+    public func loadHome() async {
         guard let link, let access, access.canRead else { return }
         // It needs none of what Home does, and may be how someone fixes that.
         async let hasSettings: Void = findSettings(link, access)
-        await arrangeApps(link, access)
+        await arrangeHome(link, access)
         await hasSettings
     }
 
@@ -491,22 +636,20 @@ public final class Session: Identifiable {
         if !Task.isCancelled, self.link === link { settings = .settings(hasWebUI: hasWebUI) }
     }
 
-    private func arrangeApps(_ link: Connection, _ access: Access) async {
+    private func arrangeHome(_ link: Connection, _ access: Access) async {
         do {
             async let webapps = link.json("/skServer/webapps")
             // The server keeps an arrangement only with security on, and one for each person who may change things.
             async let own = access.isSignedIn && access.canWrite ? link.json(Self.saved("user")) : .null
             async let boat = access.isOpen ? .null : link.json(Self.saved("global"))
-            let found = WebApp.all(try await webapps)
-            let shown = WebApp.shown(found, own: try await own["home"], boat: (try? await boat)?["home"])
+            let found = Home(installed: WebApp.all(try await webapps), own: try await own["home"], boat: (try? await boat)?["home"])
             // Someone may have signed out meanwhile, and what the last person could see isn't for the next one.
             if Task.isCancelled || self.link !== link { return }
-            installed = found
-            apps = .loaded(shown)
+            home = .loaded(found)
         } catch is CancellationError {
         } catch {
             // What is there still opens, and says more than an error would.
-            if self.link === link, apps.value == nil { apps = .failed((error as? ServerError)?.message ?? "Can’t reach the server.") }
+            if self.link === link, home.value == nil { home = .failed((error as? ServerError)?.message ?? "Can’t reach the server.") }
         }
     }
 
@@ -543,6 +686,7 @@ public final class Session: Identifiable {
                 if Task.isCancelled { return }
                 feed.load(tree: tree)
                 data = .loaded(feed.data)
+                isDataOld = false
             } catch is CancellationError {
             } catch {
                 feed.stopLoading()
@@ -554,6 +698,7 @@ public final class Session: Identifiable {
     private func unfollow() {
         guard isFollowing else { return }
         isFollowing = false
+        isDataOld = true
         loading?.cancel()
         // The only unsubscribe the server accepts for data ends every subscription, so the rest start again.
         send(.object(["context": "*", "unsubscribe": .array([.object(["path": "*"])])]))
@@ -600,6 +745,7 @@ public final class Session: Identifiable {
         era += 1
         secrets.setToken(token, for: id, at: address)
         server.asked = nil
+        server.hasSignedIn = true
         refusal = nil
         isSignedOut = false
         forgetBoat()
@@ -610,6 +756,7 @@ public final class Session: Identifiable {
     public func signOut() {
         era += 1
         secrets.forget(id)
+        server.hasSignedIn = false
         forgetBoat()
         onSignOut(true)
         access = nil
@@ -723,5 +870,10 @@ public final class Session: Identifiable {
         restart()
         return true
     }
+}
+
+private extension String {
+    /// Itself as one part of an address, whatever it holds.
+    var asPathPart: String { addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? self }
 }
 #endif

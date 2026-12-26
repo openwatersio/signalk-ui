@@ -2,31 +2,33 @@ import SignalKCore
 import SignalKServer
 import SwiftUI
 
-/// The boat's apps, with its name as the title.
+/// What someone arranged for the boat, its numbers among its apps, with the boat's name as the title.
 struct HomeView: View {
     @Environment(Session.self) private var session
-    @ScaledMetric(relativeTo: .caption) private var width = 84
-    @State private var path: [WebApp] = []
+    @Environment(\.dynamicTypeSize) private var textSize
+    @ScaledMetric(relativeTo: .caption) private var rowHeight = 96
+    @State private var path = NavigationPath()
+    @State private var width: CGFloat = 0
     @State private var search = ""
     @State private var isSearching = false
 
     var body: some View {
         NavigationStack(path: $path) {
-            BoatContent(hasContent: !isWaiting) {
-                switch session.apps {
-                case .loaded where isSearching: found
-                case .waiting: ProgressView()
-                case .failed(let why):
+            BoatContent(hasContent: items != nil || hasFailed) {
+                if case .failed(let why) = session.home {
                     ContentUnavailableView {
-                        Label("Couldn’t load the apps", systemImage: "exclamationmark.triangle")
+                        Label("Couldn’t load Home", systemImage: "exclamationmark.triangle")
                     } description: { Text(why) } actions: {
-                        Button("Try again") { Task { await session.loadApps() } }
+                        Button("Try again") { Task { await session.loadHome() } }
                     }
-                case .loaded(let apps) where apps.isEmpty:
+                } else if isSearching {
+                    found
+                } else if let items, !items.isEmpty {
+                    grid(items)
+                } else {
                     ContentUnavailableView(
                         "Nothing on Home", systemImage: "square.grid.2x2",
                         description: Text("Every app is still a search away."))
-                case .loaded(let apps): grid(apps)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -35,21 +37,32 @@ struct HomeView: View {
             // Home can leave apps out, and this is how to reach those.
             .searchable(text: $search, isPresented: $isSearching, prompt: "Find an app")
             .navigationDestination(for: WebApp.self) { WebAppView(app: $0) }
+            .navigationDestination(for: DataStep.self, destination: DataPage.init)
+            .task(id: readsData) { if readsData { await session.readData() } }
         }
         // An open app would go on talking to whoever is at the address now.
         .onChange(of: session.state) {
             switch session.state {
-            case .needsSignIn, .otherBoat, .certificate: path = []
+            case .needsSignIn, .otherBoat, .certificate: path = NavigationPath()
             default: break
             }
         }
     }
 
-    private var isWaiting: Bool { if case .waiting = session.apps { true } else { false } }
+    private var readsData: Bool { session.home.value?.readsData == true }
+    private var hasFailed: Bool { if case .failed = session.home { true } else { false } }
+
+    /// What to show, once it is known. A Home that nobody has arranged starts with some of what the boat reports, and showing the
+    /// apps before that is known would make them jump.
+    private var items: [Home.Item]? {
+        guard let home = session.home.value else { return nil }
+        if case .waiting = session.data, !home.isArranged { return nil }
+        return home.items(session.data.value)
+    }
 
     @ViewBuilder private var found: some View {
         let words = search.trimmingCharacters(in: .whitespaces)
-        let matches = session.installed.filter { words.isEmpty || $0.name.localizedStandardContains(words) }
+        let matches = (session.home.value?.installed ?? []).filter { words.isEmpty || $0.name.localizedStandardContains(words) }
         if matches.isEmpty {
             ContentUnavailableView.search(text: words)
         } else {
@@ -64,24 +77,49 @@ struct HomeView: View {
         }
     }
 
-    private func grid(_ apps: [WebApp]) -> some View {
+    /// Four on every phone, where the web has three on a narrow one. The largest text needs wider ones, and a tablet has room for more.
+    private var columns: Int {
+        if textSize.isAccessibilitySize { return 2 }
+        return max(4, width < 640 ? 4 : Int((width + Self.spacing) / (112 + Self.spacing)))
+    }
+
+    private static let spacing: CGFloat = 12
+
+    private func grid(_ items: [Home.Item]) -> some View {
         ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: width, maximum: width * 1.5), alignment: .top)], spacing: 24) {
-                ForEach(apps) { app in
-                    NavigationLink(value: app) {
-                        VStack(spacing: 8) {
-                            AppIcon(app: app)
-                            Text(app.name).font(.caption).multilineTextAlignment(.center).lineLimit(2)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
+            HomeLayout(columns: columns, rowHeight: rowHeight, spacing: Self.spacing) {
+                ForEach(items) { item in
+                    tile(item).buttonStyle(.plain).layoutValue(key: HomeLayout.Size.self, value: item.size)
                 }
             }
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
             .padding()
         }
-        .refreshable { await session.loadApps() }
+        .refreshable {
+            if case .failed = session.data { session.reloadData() }
+            await session.loadHome()
+        }
+    }
+
+    @ViewBuilder private func tile(_ item: Home.Item) -> some View {
+        switch item {
+        case .app(let app):
+            NavigationLink(value: app) {
+                VStack(spacing: 4) {
+                    AppIcon(app: app)
+                    Text(app.name).font(.caption).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.9)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .contentShape(.rect)
+            }
+        case .widget(let widget):
+            let reading = (session.data.value ?? BoatData()).read(widget, definitions: session.unitDefinitions)
+            if let path = reading.opens {
+                NavigationLink(value: DataStep.value(path)) { WidgetView(reading: reading, size: widget.size) }
+            } else {
+                WidgetView(reading: reading, size: widget.size)
+            }
+        }
     }
 }
 
@@ -109,6 +147,7 @@ private struct BoatTitle: ViewModifier {
                 }
             }
             .sheet(isPresented: $isEditing) { NavigationStack { ServersView(isSheet: true) }.themed() }
+            .onChange(of: servers.timesTouched) { isEditing = false }
     }
 
     private let icon = "arrow.left.arrow.right"

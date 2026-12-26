@@ -10,6 +10,6 @@ class HomeTest {
             """{"pages":[{"items":[{"type":"frame","id":"x1","app":"b"},{"type":"app","id":"a"},{"type":"app","id":"b"},{"type":"frame","id":"x2"}]}]}""",
         )
         val apps = listOf("a", "b").map { BoatApp(it, it, null, "/") }
-        assertEquals(listOf("b", "a"), BoatApp.shown(apps, home, null).map { it.id })
+        assertEquals(listOf("b", "a"), Home.of(apps, home, null).items(null).map { it.id })
     }
 }

@@ -194,7 +194,7 @@ These would help other clients the most:
 - **Where:** the metadata of any standard path, such as `/signalk/v1/api/vessels/self/navigation/speedOverGround/meta`.
 - **What happens:** the specification gives metadata a `shortName`, and the server fills none in. The usual abbreviation appears only inside the description, as "Commonly abbreviated SOG." The schema package ships `dist/i18n/en.json` with a `shortName` for about 200 paths, which the server doesn't serve, and which mixes abbreviations (`SOG`, `DBT`) with full words (`Angle Apparent`) and gives the true wind speed's `TWS` to `environment.wind.speedOverGround`.
 - **Evidence:** read from a dev server on signalk-server 2.38.2, where `navigation.speedOverGround`, `environment.wind.angleApparent` and `environment.depth.belowTransducer` each have a description, units and display units, and no names.
-- **In this UI:** [src/data/abbreviations.ts](../src/data/abbreviations.ts) lists the abbreviations sailors know on sight, and reads one from the description for a path it doesn't list. A `shortName` set on the value wins over both.
+- **In this UI:** [src/data/abbreviations.json](../src/data/abbreviations.json) lists the abbreviations sailors know on sight, and the UI reads one from the description for a path it doesn't list. A `shortName` set on the value wins over both.
 - **Status:** not reported upstream.
 
 ## Standard paths have no gauge range
@@ -251,6 +251,15 @@ These would help other clients the most:
 - **In this UI:** it relies on this. An admin can give more or less than was asked for. A fix that made the named permission win would ignore that choice without saying so, so any change upstream should keep the approver's choice. A browser test approves a device with more than it asked for.
 - **Status:** not reported upstream.
 
+## A device's description can be anything
+
+- **Where:** `src/tokensecurity.ts`, `validateAccessRequest` and `setAccessRequestStatus`. The first checks that there is a `description` but not what it is, and the second copies the `description` into the list of devices as it came.
+- **What happens:** a device can ask with a number or an object for a description. Once it is approved, every client that expects text gets something else, for as long as the device is listed.
+- **Evidence:** reproduced on 2.38.2 with a `description` of 7. `GET /skServer/security/devices` gives back the number.
+- **In this UI:** a description that isn't text is left out, and the device goes by its ID, in Devices and in Notifications.
+- **What would need to change:** refuse a request whose `description` isn't text.
+- **Status:** not reported upstream.
+
 ## Application data doesn't exist with security off
 
 - **Where:** `src/interfaces/applicationData.js`. It stops before adding its routes when security is off, and answers every save with 405.
@@ -272,8 +281,53 @@ These would help other clients the most:
 - **Where:** `src/requestResponse.ts` and `src/tokensecurity.ts`. A request has an address to read how it stands, and none to withdraw it.
 - **What happens:** someone who stops waiting, or chooses to sign in with a password instead, leaves the request in the admin's list until the server forgets it, an hour or more later. Asking again adds a second one for the same phone. Approving the first lets nobody in, since the phone no longer asks about it.
 - **Evidence:** reproduced on 2.38.2 with the native apps. After going back from a request, it was still listed at `/skServer/security/access/requests`.
-- **In this UI:** the native apps stop asking about it and forget it. Each request ends in a short code, so an admin can match it to the one on the phone's screen.
+- **In this UI:** the native apps stop asking about it and forget it. Each request ends in a short code, so an admin can match it to the one on the phone's screen. On the web, someone who cancels a request for an account and asks for the same username goes back to waiting for the first, as long as they haven't reloaded or left the sign-in page.
 - **What would need to change:** `DELETE` on the request's address, from whoever knows it, would withdraw it and send `ACCESS_REQUEST`.
+- **Status:** not reported upstream.
+
+## An answer to an access request goes to the first one with the name
+
+- **Where:** `src/tokensecurity.ts`, `setAccessRequestStatus`. It finds the request by `accessIdentifier`, which is a device's `clientId` or a person's user name, and not by `requestId`.
+- **What happens:** someone's request for an account can wait beside a device's with the same name, since only a device's request is checked against those waiting. An admin who approves the person's gives that permission to whichever came first. A device can ask as `anna` just before Anna does and get what she was given.
+- **Evidence:** reproduced on 2.38.2 by the browser tests, with a tablet and a person asking under one name.
+- **In this UI:** the web reads the list again before it approves, and won't approve either of two with the same name. Deny denies as many as the list has with the name. The phone apps do the same. A request that arrives between the reading and the approval can still get it.
+- **What would need to change:** take the `requestId` in the address, and refuse a second request with a name that is waiting.
+- **Status:** not reported upstream.
+
+## An access request can be from a person and a device at once
+
+- **Where:** `src/tokensecurity.ts`, `validateAccessRequest` and `setAccessRequestStatus`. The first accepts anything with a `userId` and a password. The second makes a device's token whenever there is a `clientId`.
+- **What happens:** a request with both looks like a person's to a page that goes by `userId`. Approving it gives a device access, and the admin was never asked when that should end.
+- **Evidence:** reproduced on 2.38.2 by a browser test.
+- **In this UI:** the web and the phone apps show it as a device's, with its expiration.
+- **What would need to change:** refuse a request with both.
+- **Status:** not reported upstream.
+
+## Two requests for one username make two accounts
+
+- **Where:** `src/tokensecurity.ts`, `requestAccess` and `setAccessRequestStatus`. A device's second request is refused while its first is waiting. A person's isn't, and approving one doesn't check whether the username has been taken since.
+- **What happens:** two people can ask for the same username, each with their own password. An admin sees two requests that look the same, and an answer goes by username, so it lands on the older one whichever was pressed. Approving both keeps two accounts under one name. Deleting that user removes one of them, and the other can still sign in.
+- **Evidence:** reproduced on 2.38.2. Two requests for `sam` were both answered 202 and both approved, `/skServer/security/users` listed `sam` twice, and one was left after `DELETE /skServer/security/users/sam`.
+- **In this UI:** the sign-in page doesn't ask again for the username it last asked for while that is still waiting. Two people still can, and so can someone who reloads the page, leaves it, or asks for another username in between. The list then shows both requests, and an admin can only deny them. Two approved in the standard admin UI both show in Users.
+- **What would need to change:** refuse a request for a username that is already waiting, as for a device, check again on approval, and answer by the request's own ID.
+- **Status:** not reported upstream.
+
+## Admins receive the password of whoever requests an account
+
+- **Where:** `src/requestResponse.ts`, `createRequest`, which keeps the request as it was sent, and `src/tokensecurity.ts`, `getAccessRequestsResponse`, which returns it whole.
+- **What happens:** the password someone picks is in `clientRequest.accessRequest.password`, as typed, in `/skServer/security/access/requests` and in every `ACCESS_REQUEST` event. Any admin's browser holds it until the request is answered or expires. The hash the account will use is there too.
+- **Evidence:** read in 2.38.2.
+- **In this UI:** it is never shown.
+- **What would need to change:** keep only the hash, and leave both out of what admins are sent.
+- **Status:** not reported upstream.
+
+## A forgotten request answers as a server error
+
+- **Where:** `src/serverroutes.ts`, `GET /signalk/v1/requests/:id`.
+- **What happens:** an ID the server doesn't know, such as one that expired or was asked for before a restart, answers 500 with "Unable to check request: not found". Only the text tells it from a real failure.
+- **Evidence:** reproduced on 2.38.2.
+- **In this UI:** the sign-in page takes that text, or a 404, to mean that the request expired. The text can go once the server answers 404.
+- **What would need to change:** answer 404.
 - **Status:** not reported upstream.
 
 ## An access request expires without telling anyone
@@ -291,6 +345,15 @@ These would help other clients the most:
 - **Evidence:** read in 2.38.2. The cached ones are sent before the next message from the client is handled, but once more than 512 KB of anything is waiting to go out (`BACKPRESSURE_ENTER` changes how much), `BackpressureManager` holds them back while an answer to a request goes ahead.
 - **In this UI:** the page and the phone apps ask about a request that doesn't exist right after subscribing, and what comes before the 404 was already there. On a boat with very many notifications and a slow link, one that comes after it looks new.
 - **Status:** not reported upstream.
+
+## A notification can have a state Signal K doesn't have
+
+- **Where:** the server passes on whatever state it is given. Two of its own neighbors send `warning`, where Signal K's name is `warn`: [signalk-venus-plugin](https://github.com/sbender9/signalk-venus-plugin) up to 2.4.1, in `convertAlarmToNotification`, and `@signalk/n2k-signalk` 4.7.0 for Simrad alarms, in `simrad/130850`.
+- **What happens:** an app that goes by the names Signal K has shows nothing. Every warning from a Victron system is missing from it, such as two devices with the same name on a VE.Can network. The server also ranks an unknown state as low as `normal`, so one that was acknowledged, ended and came back can arrive already acknowledged.
+- **Evidence:** seen on a boat with 2.37.0, at `notifications.electrical.vecan.vecan0.sameUniqueNameUsed`. The ranking is `syncFromNotificationUpdate` in `src/api/notifications/alarm.ts`, read in 2.38.2.
+- **In this UI:** a state it doesn't know counts as a warning. Only `normal`, `nominal` and a missing state show nothing.
+- **What would need to change:** n2k-signalk would send `warn`, and the server would refuse, log or rank a state that isn't one of its own.
+- **Status:** fixed in signalk-venus-plugin by [#205](https://github.com/sbender9/signalk-venus-plugin/pull/205), in the 2.5.0 beta. The rest isn't reported upstream.
 
 ## A plugin's error has no start time
 
@@ -434,3 +497,41 @@ These would help other clients the most:
 - **In this UI:** nothing. The admin UI's connections do the same.
 - **What would need to change:** `end` would stop the device, and each connection would have an event of its own.
 - **Status:** not reported upstream.
+
+## An emergency can't be silenced
+
+- **Where:** `src/api/notifications/alarm.ts`, `silence()`. Also `notificationManager.ts`, which sets `canSilence` to false for an emergency raised through the API.
+- **What happens:** `POST /signalk/v2/api/notifications/:id/silence` answers 400, "Cannot silence Emergency Alarm!". The only way to stop the sound is to acknowledge it, which also says that someone has seen to it. A crew dealing with a man overboard can't quiet the siren to talk and keep the emergency waiting. An emergency that arrives in a delta, such as from an instrument or a limit, still says `canSilence: true`, so a client has to know the rule.
+- **Evidence:** tried on 2.38.2, with an emergency that arrived in a delta. What the API sets is from reading the code.
+- **In this UI:** an emergency has only Acknowledge, whatever `canSilence` says.
+- **What would need to change:** let one be silenced for a short time. The proposed Alerts API ([#3439](https://github.com/SignalK/signalk-server/pull/3439)) uses 30 seconds. Until then, `canSilence` should be false for every emergency.
+
+## A silenced alarm stays silent
+
+- **Where:** `src/api/notifications/alarm.ts`, `silence()` and `syncFromNotificationUpdate()`.
+- **What happens:** silence is for every client, with no end and no call to undo it. A second one answers 400, "Alarm already silenced or acknowledged!". So nobody can quiet an alarm for a while, and one that is silenced and forgotten never sounds again while it lasts. What the alarm does next decides whether it stays silenced:
+  - The same alarm sent again stays silenced.
+  - One that rises, such as from alarm to emergency, sounds again.
+  - One that falls to a warning stays silenced, and sounds again if it then rises to an alarm.
+  - One that ends and comes back sounds again, so a value that hovers at its limit sounds each time it crosses.
+  - One raised through the API sounds again whenever its level is changed, up or down.
+- **An answer names only the alarm.** The ID stays the same when it rises, or ends and comes back, so an answer that is slow to arrive can silence the worse one.
+- **Evidence:** what each alarm does was tried on 2.38.2, with notifications that arrived in deltas but for the last. The slow answer is from reading the code.
+- **In this UI:** Silence is offered as Signal K has it, and a silenced alarm stays over the page until someone acknowledges it.
+- **What would need to change:** a time on the silence, after which the sound comes back, or a call that ends it. The proposed Alerts API ([#3439](https://github.com/SignalK/signalk-server/pull/3439)) uses 2 minutes.
+
+## An answered warning can take the sound off the alarm after it
+
+- **Where:** `src/api/notifications/alarm.ts`, `alignAlarmMethod()`.
+- **What happens:** the server answers by taking `sound` out of the notification's own `method`, or everything when it is acknowledged. A plugin that raises the next level with the method it finds there then raises it without sound. The Anchor Alarm plugin does, in `getAnchorAlarmDelta`: with its warning turned on, silencing or acknowledging the warning means the alarm for a dragging anchor makes no sound. signalk-venus-plugin does too, in `convertAlarmToNotification`, so a Victron warning that someone answered and that then gets worse makes no sound. The server clears `silenced`, but nothing puts the sound back.
+- **Evidence:** a warning silenced on 2.38.2, then an alarm sent with the warning's method: it arrives with `method: ["visual"]` and `silenced: false`. What the Anchor Alarm plugin does is from reading its code. What the Victron plugin does was read in 2.4.1 and its main branch, and running the server's own `Alarm` with the values it sends gives the same silent alarm.
+- **In this UI:** that alarm shows and makes no sound, because it looks the same as one an admin turned the sound off for.
+- **What would need to change:** leave `method` as it was sent and say what was answered in `status` alone, or keep the original method beside it. The plugins could also stop copying.
+
+## A screen that isn't signed in can't silence an alarm
+
+- **Where:** `src/api/notifications/index.ts`, which lets only those who may write to the boat silence or acknowledge.
+- **What happens:** on a boat that visitors can view without signing in, a visitor's `POST /signalk/v2/api/notifications/:id/silence` answers 401. A display at the helm that isn't signed in can sound an alarm and can't stop it. By the code, an account that can only view is refused too.
+- **Evidence:** the 401 for a visitor was tried on 2.38.2. The rest is from reading the code.
+- **In this UI:** someone who can't write has no answers. They can turn sound off for their own device.
+- **Status:** asked for in [#2528](https://github.com/SignalK/signalk-server/issues/2528).

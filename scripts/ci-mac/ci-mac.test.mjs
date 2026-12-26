@@ -7,13 +7,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   checkNetwork,
   DEFAULTS,
+  describeGroup,
   GitHub,
+  groupMemory,
+  hasFailed,
   isOurs,
   isAsking,
   isPromised,
   labelFor,
   Line,
   noRoom,
+  readTop,
   softnetArguments,
   totalMB,
   WORK
@@ -71,6 +75,14 @@ describe('what a run needs', () => {
     expect(isAsking([{ name: 'Test iOS / Find a Mac', status: 'queued' }], 'upload')).toBe(false)
   })
 
+  it('tells a second try from the first', () => {
+    const asks = [{ name: 'Test iOS / Find a Mac again', status: 'in_progress' }]
+    const waits = [{ name: 'Test iOS / iOS app again on our Mac / Test', status: 'queued' }]
+    const works = Object.keys(WORK)
+    expect(works.filter((work) => isAsking(asks, work))).toEqual(['again'])
+    expect(works.filter((work) => isPromised(waits, work))).toEqual(['again'])
+  })
+
   it('still needs the Mac it was promised', () => {
     expect(isPromised([{ name: 'Test iOS / iOS app on our Mac / Test', status: 'queued' }])).toBe(true)
     expect(isPromised([{ name: 'iOS app on our Mac / Test', status: 'in_progress' }])).toBe(false)
@@ -78,17 +90,70 @@ describe('what a run needs', () => {
   })
 })
 
-describe('totalMB', () => {
+it('knows a step that failed from one that was cut short', () => {
+  const job = (name, ...steps) => [{ name, steps: steps.map((conclusion) => ({ conclusion })) }]
+  expect(hasFailed(job('Test iOS / iOS app on our Mac / Test', 'success', 'cancelled', null))).toBe(false)
+  expect(hasFailed(job('Test iOS / iOS app on our Mac / Test', 'success', 'failure', null))).toBe(true)
+  expect(hasFailed(job('Android', 'failure'))).toBe(false)
+  expect(hasFailed([{ name: 'iOS app on our Mac' }])).toBe(false)
+})
+
+describe('readTop', () => {
   const top = 'Processes: 700 total\n2026/12/23 14:03:21\n\nPID    MEM\n'
 
   it('adds up every process', () => {
-    expect(totalMB(top + '0      512M\n14*    1G+\n15     2048K-\n16     0B\n')).toBe(1538)
+    const processes = readTop(top + '0      512M\n14*    1G+\n15     2048K-\n16     0B\n')
+    expect(processes[1]).toEqual({ pid: 14, mb: 1024 })
+    expect(totalMB(processes)).toBe(1538)
   })
 
   it('refuses a list it can read only in part', () => {
-    expect(() => totalMB('Processes: 700 total')).toThrow()
-    expect(() => totalMB(top)).toThrow()
-    expect(() => totalMB(top + '14     1G\n15     N/A\n')).toThrow()
+    expect(() => readTop('Processes: 700 total')).toThrow()
+    expect(() => readTop(top)).toThrow()
+    expect(() => readTop(top + '14     1G\n15     N/A\n')).toThrow()
+  })
+})
+
+describe('what uses the memory', () => {
+  const ps = `  20    20 /bin/zsh
+  21    20 /usr/bin/java
+  30    30 /Applications/Some App.app/Contents/MacOS/Some App`
+  const processes = [
+    { pid: 20, mb: 10 },
+    { pid: 21, mb: 2000 },
+    { pid: 30, mb: 700.4 },
+    { pid: 40, mb: 900 }
+  ]
+
+  it('adds up what one command started, named after the largest', () => {
+    const groups = groupMemory(processes, ps)
+    expect(groups.map(({ name, mb }) => [name, mb])).toEqual([
+      ['java', 2010],
+      ['process 40', 900],
+      ['Some App', 700.4]
+    ])
+    expect(groups[0]).toMatchObject({ group: 20, pid: 21, count: 2 })
+  })
+
+  it('keeps apart a process it knows nothing about and the group with its number', () => {
+    const groups = groupMemory([...processes, { pid: 0, mb: 5 }], '21 20 /usr/bin/java')
+    expect(groups.map(({ name, mb }) => [name, mb])).toEqual([
+      ['java', 2000],
+      ['process 40', 900],
+      ['process 30', 700.4],
+      ['process 20', 10],
+      ['kernel_task', 5]
+    ])
+  })
+
+  it('shows what grew, and where it runs', () => {
+    const [java, , app] = groupMemory(processes, ps)
+    const before = groupMemory([{ pid: 20, mb: 10 }], ps)
+    expect(describeGroup(java, before, '/code/boat')).toBe(
+      'java 2010 MB (10 MB at the start, 2 processes, in /code/boat)'
+    )
+    expect(describeGroup(app, before, '/')).toBe('Some App 700 MB (0 MB at the start)')
+    expect(describeGroup(app, undefined, '/')).toBe('Some App 700 MB (unknown at the start)')
   })
 })
 
@@ -175,14 +240,14 @@ describe('checkNetwork', () => {
 })
 
 describe('waiting', () => {
-  const waiting = async (job, tried, more = []) => {
+  const waiting = async (job, tried, more = [], stopped = []) => {
     const older = { ...push, id: 40 }
     const strangers = { ...push, id: 30, event: 'pull_request' }
     vi.stubGlobal('fetch', async (url) => {
       if (url.includes('/jobs?')) return Response.json({ jobs: [job, ...(url.includes('/51/') ? more : [])] })
       return Response.json({ workflow_runs: url.endsWith('=queued') ? [older] : [push, strangers] })
     })
-    return (await new GitHub(DEFAULTS, 'token').waiting(new Map(tried))).map((one) => one.label)
+    return (await new GitHub(DEFAULTS, 'token').waiting(new Map(tried), new Map(stopped))).map((one) => one.label)
   }
   const asking = { name: 'Find a Mac', status: 'in_progress' }
   const promised = { name: 'iOS app on our Mac / Test', status: 'queued' }
@@ -191,6 +256,28 @@ describe('waiting', () => {
     expect(await waiting(asking)).toEqual(['ci-mac-40-2', 'ci-mac-51-2'])
     expect(await waiting(asking, [['ci-mac-40-2', 1]])).toEqual(['ci-mac-51-2'])
     expect(await waiting({ ...asking, status: 'completed' })).toEqual([])
+  })
+
+  it('keeps a run in line when it had to stop before saying that it was ready', async () => {
+    const stopped = [['ci-mac-40-2', false]]
+    expect(await waiting(asking, [['ci-mac-40-2', 1]], [], stopped)).toEqual(['ci-mac-40-2', 'ci-mac-51-2'])
+    expect(await waiting(asking, [['ci-mac-40-2', 2]], [], stopped)).toEqual(['ci-mac-51-2'])
+  })
+
+  it('gives a second try to a job it stopped itself', async () => {
+    const again = { name: 'Find a Mac again', status: 'in_progress' }
+    const first = (conclusion) => ({ name: 'iOS app on our Mac / Test', status: 'completed', steps: [{ conclusion }] })
+    const tried = [['ci-mac-51-2', 1]]
+    const stopped = [['ci-mac-51-2', true]]
+    expect(await waiting(again, tried, [first('cancelled')], stopped)).toEqual(['ci-mac-51-2-again'])
+    // Stopped before the job began, so what ran it was another Mac.
+    expect(await waiting(again, tried, [first('cancelled')], [['ci-mac-51-2', false]])).toEqual([])
+    // It ran out of time, or a test had failed by then.
+    expect(await waiting(again, tried, [first('cancelled')])).toEqual([])
+    expect(await waiting(again, tried, [first('failure')], stopped)).toEqual([])
+    // One that was promised a Mac waits a day for it, whatever this program remembers.
+    const promisedAgain = { name: 'iOS app again on our Mac / Test', status: 'queued' }
+    expect(await waiting(again, tried, [promisedAgain])).toEqual(['ci-mac-51-2-again'])
   })
 
   it('takes an upload before older tests', async () => {
@@ -224,6 +311,7 @@ describe('find.sh', () => {
       const gh = `#!/bin/bash
 cd '${folder}'; n=$(cat n 2>/dev/null || echo 0); echo $((n + 1)) > n
 [ -f "$n" ] || n=${answers.length - 1}
+grep -qx refused "$n" && exit 1
 cat "$n"`
       writeFileSync(join(folder, 'gh'), gh)
       chmodSync(join(folder, 'gh'), 0o755)
@@ -260,12 +348,30 @@ cat "$n"`
     expect(find([...again, ['ci-mac-5-1 9']], { PAUSE: '0.5', SILENCE: '3' })).toContain('label=')
   }, 20_000)
 
+  it('keeps its place while GitHub refuses to answer', () => {
+    const refused = Array.from({ length: 8 }, () => ['refused'])
+    const quick = { PAUSE: '0.5', SILENCE: '2' }
+    expect(find([line(1), ...refused, ['ci-mac-5-1 9']], quick)).toContain('label=')
+    // Without a Mac that was heard from, there is nothing to wait for.
+    expect(find([['refused']], { ANSWER: '1' })).not.toContain('label=')
+  }, 20_000)
+
   it('goes to GitHub when no Mac answers, one goes quiet, or it takes too long', () => {
     expect(find([['ci-mac-5-1-upload 8', 'ci-mac-51-1 7']], { ANSWER: '1' })).not.toContain('label=')
     expect(find([line(1)], { SILENCE: '1' })).not.toContain('label=')
     const endless = Array.from({ length: 200 }, (_, id) => line(id))
     expect(find(endless, { LINE: '2' })).not.toContain('label=')
   }, 20_000)
+
+  // One that is cut off gives no label and no reason, and the iOS tests then don't run anywhere.
+  it('has more time in each workflow than it waits in line', () => {
+    const minutes = readFileSync('scripts/ci-mac/find.sh', 'utf8').match(/LINE:-(\d+)/)[1] / 60
+    const jobs = ['native', 'nightly']
+      .flatMap((name) => readFileSync(`.github/workflows/${name}.yml`, 'utf8').split(/^ {2}(?=[\w-]+:$)/m))
+      .filter((job) => job.includes('run: scripts/ci-mac/find.sh'))
+    expect(jobs).toHaveLength(3)
+    for (const job of jobs) expect(Number(job.match(/timeout-minutes: (\d+)/)[1])).toBeGreaterThan(minutes)
+  })
 })
 
 describe('register', () => {
@@ -317,12 +423,13 @@ it('lets each job that calls the iOS workflow read the repository', () => {
 })
 
 it('agrees with the workflows on names', () => {
-  const files = { test: 'native.yml', upload: 'nightly.yml' }
+  const files = { test: 'native.yml', again: 'native.yml', upload: 'nightly.yml' }
   for (const [work, { asks, runs }] of Object.entries(WORK)) {
     const workflow = readFileSync(`.github/workflows/${files[work]}`, 'utf8')
     expect(workflow).toContain(`name: ${asks}\n`)
     expect(workflow).toContain(`name: ${runs}\n`)
-    const label = workflow.match(/LABEL: (.+)/)[1]
+    const asking = workflow.slice(workflow.indexOf(`name: ${asks}\n`))
+    const label = asking.match(/LABEL: (.+)/)[1]
     expect(label.replace('${{ github.run_id }}', push.id).replace('${{ github.run_attempt }}', push.run_attempt)).toBe(
       labelFor(push, work)
     )

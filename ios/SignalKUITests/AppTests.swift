@@ -267,16 +267,17 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(row.waitForNonExistence(timeout: 5 * patience), "The request is still there")
     }
 
-    /// Asks the second server, as its admin.
-    @MainActor private func admin(_ method: String, _ path: String, _ body: [String: Any]? = nil) async throws -> Any {
+    /// Asks a server as its admin, and the second one unless told otherwise.
+    @MainActor @discardableResult private func admin(_ method: String, _ path: String, _ body: [String: Any]? = nil, on boat: Int = 1) async throws -> Any {
         func ask(_ method: String, _ path: String, _ body: [String: Any]?, token: String? = nil) async throws -> Any {
-            var request = URLRequest(url: URL(string: servers[1] + path)!)
+            var request = URLRequest(url: URL(string: servers[boat] + path)!)
             request.httpMethod = method
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
             request.httpBody = try body.map { try JSONSerialization.data(withJSONObject: $0) }
             let (data, answer) = try await URLSession.shared.data(for: request)
-            XCTAssertEqual((answer as? HTTPURLResponse)?.statusCode, 200, "\(method) \(path)")
+            let status = (answer as? HTTPURLResponse)?.statusCode ?? 0
+            if status != 200 { throw NSError(domain: "\(method) \(path)", code: status) }
             // Some answers are only words.
             return (try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)) ?? String(decoding: data, as: UTF8.self)
         }
@@ -332,6 +333,65 @@ final class AppTests: XCTestCase {
         addTeardownBlock { @MainActor in
             _ = try await self.admin("DELETE", "/skServer/security/devices/\(id)")
         }
+    }
+
+    /// Home has the boat's numbers among its apps, as someone arranged them on the web.
+    @MainActor func testNumbersOnHome() async throws {
+        let kept = "/signalk/v1/applicationData/user/signalk-ui/1.0.0", home = "\(kept)/home"
+        // What is there goes back afterwards, so it has to be readable first.
+        let answer = try await admin("GET", kept)
+        let saved = try XCTUnwrap(answer as? [String: Any])
+        let before = saved["home"] as? [String: Any] ?? [:]
+        addTeardownBlock { @MainActor in
+            _ = try await self.admin("POST", home, before)
+            // The low tank raised a notification.
+            try await self.report(["tanks.freshWater.0.currentLevel": 0.9], on: 1)
+        }
+        _ = try await admin("POST", home, [:])
+        let low: [String: Any] = ["upper": 0.2, "state": "warn", "message": "Water is low"]
+        try await report(
+            [
+                "tanks.freshWater.0.currentLevel": 0.12, "tanks.fuel.0.currentLevel": 0.62,
+                "electrical.batteries.house.capacity.stateOfCharge": 0.82, "electrical.batteries.house.voltage": 12.8,
+                "propulsion.port.revolutions": 30, "propulsion.port.coolantTemperature": 355.15, "steering.rudderAngle": -0.07,
+                "environment.outside.pressure": 101_320
+            ],
+            meta: ["tanks.freshWater.0.currentLevel": ["units": "ratio", "zones": [low]]], on: 1)
+        launch()
+        connect(to: servers[1])
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+
+        let speed = see(app.buttons["Speed over ground"])
+        XCTAssertTrue((speed.value as? String)?.hasSuffix("kn") == true, "\(speed.value ?? "")")
+        see(app.staticTexts["Freeboard-SK"])
+        picture("1 Nothing arranged", after: 1)
+        speed.tap()
+        see(app.navigationBars["Speed over ground"])
+        goBack()
+
+        func widget(_ kind: String, _ size: String, _ choice: [String: Any]) -> [String: Any] {
+            ["type": "widget", "id": UUID().uuidString, "widget": kind, "size": size].merging(choice) { $1 }
+        }
+        func number(_ path: String) -> [String: Any] { widget("number", "1x1", ["paths": ["value": ["path": path]]]) }
+        let items: [[String: Any]] = [
+            widget("engine", "2x2", ["root": "propulsion.port"]), widget("battery", "2x1", ["root": "electrical.batteries.house"]),
+            widget("tank", "1x2", ["root": "tanks.fuel.0"]), widget("tank", "1x2", ["root": "tanks.freshWater.0"]),
+            widget("number", "2x1", ["paths": ["value": ["path": "environment.outside.pressure"]]]),
+            number("navigation.speedOverGround"), number("steering.rudderAngle"), number("navigation.courseOverGroundTrue"),
+            number("environment.nothing"), ["type": "app", "id": "@signalk/freeboard-sk"], widget("rose", "1x1", [:])
+        ]
+        _ = try await admin("POST", home, ["pages": [["items": items]]])
+        app.terminate()
+        launch(isFresh: false)
+        // It opens where some earlier test left it.
+        go(to: "Home")
+        let water = see(app.buttons["Fresh water tank"])
+        XCTAssertEqual(water.value as? String, "12%, Warning, Water is low")
+        XCTAssertFalse(app.staticTexts["KIP"].exists)
+        picture("2 Arranged", after: 1)
+        water.tap()
+        see(app.staticTexts["Raw data"])
     }
 
     /// A new install has the demo to look at. Removing it takes it out of the list, and the way back to it stays.
@@ -582,14 +642,21 @@ final class AppTests: XCTestCase {
         try await raise("navigation.anchor", "normal", "")
         try await raise("navigation.anchor", "alarm", "Anchor dragging")
         see(app.buttons["Aurora: Anchor dragging"]).tap()
+        see(app.buttons["Acknowledge"])
+        see(app.staticTexts["Anchor dragging"].firstMatch)
         // Closing changed nothing on the boat.
-        see(app.navigationBars["Notifications"])
+        goBack()
         see(app.staticTexts["Man overboard"].firstMatch)
         for path in ["mob", "navigation.anchor"] { try await raise(path, "normal", "") }
     }
 
     /// Has the boat raise something, or end it, as an add-on would.
     @MainActor private func raise(_ path: String, _ state: String, _ message: String, on boat: Int = 0) async throws {
+        try await report(["notifications.\(path)": ["state": state, "method": ["visual", "sound"], "message": message]], on: boat)
+    }
+
+    /// Has the boat report values, and what it knows about them.
+    @MainActor private func report(_ values: [String: Any], meta: [String: Any] = [:], on boat: Int = 0) async throws {
         var login = URLRequest(url: URL(string: servers[boat] + "/signalk/v1/auth/login")!)
         login.httpMethod = "POST"
         login.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -600,8 +667,8 @@ final class AppTests: XCTestCase {
         let socket = URLSession.shared.webSocketTask(with: stream)
         socket.resume()
         _ = try await socket.receive()
-        let value: [String: Any] = ["state": state, "method": ["visual", "sound"], "message": message]
-        let delta: [String: Any] = ["updates": [["values": [["path": "notifications.\(path)", "value": value]]]]]
+        func pairs(_ fields: [String: Any]) -> [[String: Any]] { fields.map { ["path": $0.key, "value": $0.value] } }
+        let delta: [String: Any] = ["updates": [["meta": pairs(meta)], ["values": pairs(values)]]]
         try await socket.send(.string(String(decoding: JSONSerialization.data(withJSONObject: delta), as: UTF8.self)))
         try await Task.sleep(for: .seconds(1))
         socket.cancel()
@@ -627,10 +694,8 @@ final class AppTests: XCTestCase {
         try await Task.sleep(for: .seconds(8))
         picture("1 Alarm over a web app")
         line.tap()
-        see(app.navigationBars["Notifications"])
-        see(app.staticTexts["Man overboard"].firstMatch).tap()
-        see(app.navigationBars["Man overboard"])
-        XCTAssertFalse(app.staticTexts["Nothing is reporting this"].exists)
+        see(app.buttons["Acknowledge"])
+        see(app.staticTexts["Man overboard"].firstMatch)
         picture("2 About no value")
 
         // Someone has seen it, so opening the app again doesn't announce it.
@@ -657,6 +722,87 @@ final class AppTests: XCTestCase {
         try await raise("navigation.anchor", "normal", "")
         XCTAssertTrue(isHeard)
         XCTAssertTrue(isLowered, "Still up as an alarm")
+    }
+
+    /// Answers from an alarm's page, from the list, and to a device that asks for access.
+    @MainActor func testAnswering() async throws {
+        for path in ["mob", "navigation.anchor", "environment.depth.belowTransducer"] { try await raise(path, "normal", "") }
+        launch()
+        connect(to: servers[0])
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        see(app.staticTexts["Freeboard-SK"])
+        go(to: "Account")
+        turnOnAlerts()
+        go(to: "Home")
+        try await raise("environment.depth.belowTransducer", "alarm", "Shallow water")
+        let banner = springboard.otherElements.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Shallow water'")).firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout: 10 * patience))
+        banner.tap()
+        see(app.buttons["Acknowledge"])
+        picture("1 Alarm", after: 3)
+        app.buttons["Silence"].tap()
+        see(app.staticTexts["Alarm · silenced"])
+        XCTAssertTrue(app.buttons["Silence"].waitForNonExistence(timeout: 5 * patience), "Silences twice")
+        picture("1 Silenced", after: 1)
+        app.buttons["Acknowledge"].tap()
+        see(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'acknowledged'")).firstMatch)
+        XCTAssertTrue(app.buttons["Acknowledge"].waitForNonExistence(timeout: 5 * patience), "Asks again")
+        picture("2 Acknowledged", after: 1)
+        see(app.buttons["Depth below transducer"]).tap()
+        see(app.navigationBars["Below transducer"])
+        goBack()
+
+        try await raise("navigation.anchor", "alarm", "Anchor dragging")
+        goBack()
+        let anchor = see(app.cells.containing(.staticText, identifier: "Anchor dragging").firstMatch)
+        anchor.swipeLeft()
+        picture("3 Swiped", after: 1)
+        see(app.buttons["Silence"])
+        see(app.buttons["Acknowledge"]).tap()
+        see(anchor.staticTexts.matching(NSPredicate(format: "label CONTAINS 'acknowledged'")).firstMatch)
+
+        let tablet = "Galley tablet \(UUID().uuidString.prefix(4))"
+        let id = UUID().uuidString.lowercased()
+        var asking = URLRequest(url: URL(string: servers[0] + "/signalk/v1/access/requests")!)
+        asking.httpMethod = "POST"
+        asking.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        asking.httpBody = try JSONSerialization.data(withJSONObject: ["clientId": id, "description": tablet, "permissions": "readwrite"])
+        _ = try await URLSession.shared.data(for: asking)
+        picture("4 Someone asks", after: 3)
+        see(app.staticTexts["\(tablet) wants access"]).tap()
+        see(app.buttons["Approve"])
+        see(app.staticTexts["Can see the boat’s data and change it, such as steering"])
+        picture("5 Request", after: 1)
+        app.buttons["Approve"].tap()
+        addTeardownBlock { @MainActor in try await self.admin("DELETE", "/skServer/security/devices/\(id)", on: 0) }
+        see(app.navigationBars["Notifications"])
+        XCTAssertTrue(app.staticTexts["\(tablet) wants access"].waitForNonExistence(timeout: 5 * patience), "Still asks")
+
+        see(app.staticTexts["Anchor dragging"].firstMatch).tap()
+        see(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'acknowledged'")).firstMatch)
+        try await raise("navigation.anchor", "normal", "")
+        see(app.staticTexts["This has ended"])
+        try await raise("environment.depth.belowTransducer", "normal", "")
+    }
+
+    /// Someone who isn't signed in has nothing to answer.
+    @MainActor func testAlarmWithoutSigningIn() async throws {
+        try await letAnyoneRead(true)
+        try await raise("mob", "emergency", "", on: 1)
+        launch()
+        connect(to: servers[1])
+        see(app.buttons["Continue without signing in"]).tap()
+        see(app.staticTexts["Freeboard-SK"])
+        go(to: "Notifications")
+        let row = see(app.cells.containing(.staticText, identifier: "Man overboard").firstMatch)
+        row.swipeLeft()
+        XCTAssertFalse(app.buttons["Acknowledge"].waitForExistence(timeout: 2))
+        row.tap()
+        see(app.navigationBars["Man overboard"])
+        XCTAssertFalse(app.buttons["Acknowledge"].exists)
+        XCTAssertFalse(app.staticTexts["Nothing is reporting this"].exists)
+        try await raise("mob", "normal", "", on: 1)
     }
 }
 

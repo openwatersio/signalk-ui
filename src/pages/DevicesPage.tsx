@@ -12,7 +12,7 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { queries, useDeleteDevice, useUpdateDevice } from '@/server/queries'
 import type { Permission } from '@/server/types'
 import { SAVED } from '@/settings/saved'
-import { accessUntil, deviceName, deviceSchema, permissionTitle } from '@/settings/security'
+import { accessUntil, descriptionOf, deviceName, deviceSchema, permissionTitle } from '@/settings/security'
 import { SecurityOn } from './UsersPage'
 
 const SettingsForm = lazy(() => import('@/settings/SettingsForm'))
@@ -82,7 +82,7 @@ export function DevicePage() {
                 <Suspense fallback={<Loading />}>
                   <SettingsForm
                     schema={deviceSchema}
-                    configuration={{ description: device.description, permissions: device.permissions }}
+                    configuration={{ description: descriptionOf(device), permissions: device.permissions }}
                     isSaving={update.isPending}
                     isFirstTime={false}
                     onSave={(form) =>

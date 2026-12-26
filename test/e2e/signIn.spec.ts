@@ -24,6 +24,127 @@ test('opens an address from an earlier release after signing in', async ({ page 
   await expect(page.getByLabel('Search installed plugins')).toHaveValue('udp')
 })
 
+test.describe('someone without an account', () => {
+  const SECURITY = '/skServer/security'
+  let admin: BrowserContext
+  let config: object
+  test.beforeEach(async ({ browser }) => {
+    admin = await browser.newContext({ storageState: SIGNED_IN })
+    config = (await (await admin.request.get(`${SECURITY}/config`)).json()) as object
+    await allow(true)
+  })
+  test.afterEach(async () => {
+    await admin.request.put(`${SECURITY}/config`, { data: config })
+    for (const _ of await requests()) await answer('denied')
+    await admin.request.delete(`${SECURITY}/users/sam`)
+    await admin.close()
+  })
+  const allow = async (allowNewUserRegistration: boolean) => {
+    const saved = await admin.request.put(`${SECURITY}/config`, { data: { ...config, allowNewUserRegistration } })
+    expect(saved.ok()).toBe(true)
+  }
+  const requests = async () =>
+    ((await (await admin.request.get(`${SECURITY}/access/requests`)).json()) as { accessIdentifier: string }[]).filter(
+      (r) => r.accessIdentifier === 'sam'
+    )
+  const answer = async (how: 'approved' | 'denied') => {
+    const answered = await admin.request.put(`${SECURITY}/access/requests/sam/${how}`, {
+      data: { permissions: 'readonly' }
+    })
+    expect(answered.ok()).toBe(true)
+  }
+  const waiting = (page: Page) => page.getByRole('heading', { name: 'Waiting for approval' })
+  async function ask(page: Page, username = 'sam') {
+    await page.goto('./')
+    await page.getByRole('button', { name: 'Request an account' }).click()
+    await page.getByLabel('Username').fill(username)
+    await page.getByLabel('Password').fill('a-password')
+    await page.getByRole('button', { name: 'Request account' }).click()
+  }
+
+  test('asks for one, and is signed in once an admin approves', async ({ page }) => {
+    // As a phone's keyboard leaves it.
+    await ask(page, 'sam ')
+    await expect(waiting(page)).toBeVisible()
+    // Someone who goes back and asks for the same doesn't leave the admin with two.
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await expect(page.getByLabel('Username')).toHaveValue('sam')
+    await page.getByLabel('Password').fill('another-password')
+    await page.getByRole('button', { name: 'Request account' }).click()
+    await expect(page.getByRole('alert')).toHaveText('You already asked for that username with another password.')
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await page.getByRole('button', { name: 'Request an account' }).click()
+    await page.getByRole('button', { name: 'Request account' }).click()
+    await expect(waiting(page)).toBeVisible()
+    expect(await requests()).toHaveLength(1)
+
+    const theirs = await admin.newPage()
+    await theirs.goto('./#/notifications')
+    const card = theirs.getByRole('group', { name: 'sam wants an account' })
+    await card.getByRole('button', { name: 'Approve' }).click()
+    await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
+    const login = await (await page.request.get('/skServer/loginStatus')).json()
+    expect(login).toMatchObject({ status: 'loggedIn', username: 'sam', userLevel: 'readonly' })
+  })
+
+  test('is told when an admin denies it, and can ask again', async ({ page }) => {
+    await ask(page)
+    await expect(waiting(page)).toBeVisible()
+    await answer('denied')
+    await expect(page.getByRole('heading', { name: 'Your request was denied' })).toBeVisible()
+    // Nothing is waiting any more, so the same username with another password is a new request.
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await page.getByRole('button', { name: 'Request an account' }).click()
+    await page.getByLabel('Password').fill('another-password')
+    await page.getByRole('button', { name: 'Request account' }).click()
+    await expect(waiting(page)).toBeVisible()
+    await answer('denied')
+    await page.getByRole('button', { name: 'Ask again' }).click()
+    await expect(page.getByLabel('Username')).toHaveValue('')
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(page.getByRole('heading', { name: 'Sign in to Signal K' })).toBeVisible()
+  })
+
+  test('is told when the server has forgotten the request, and not when it is out of reach', async ({ page }) => {
+    await ask(page)
+    await expect(waiting(page)).toBeVisible()
+    const asked = () => page.waitForRequest('**/signalk/v1/requests/*')
+    await page.route('**/signalk/v1/requests/*', (route) => route.abort())
+    await asked()
+    await asked()
+    await expect(waiting(page)).toBeVisible()
+    await page.unroute('**/signalk/v1/requests/*')
+    await page.route('**/signalk/v1/requests/*', (route) =>
+      route.continue({
+        url: route
+          .request()
+          .url()
+          .replace(/[^/]+$/, 'forgotten')
+      })
+    )
+    await expect(page.getByRole('heading', { name: 'Your request expired' })).toBeVisible()
+    await answer('denied')
+  })
+
+  test('is told why a request is refused', async ({ page }) => {
+    await ask(page, 'admin')
+    await expect(page.getByRole('alert')).toHaveText('Someone already has that username.')
+    await page.getByLabel('Username').fill('a/b')
+    await page.getByRole('button', { name: 'Request account' }).click()
+    await expect(page.getByRole('alert')).toHaveText('Choose another username, without / or \\.')
+    await page.getByLabel('Username').fill('New')
+    await page.getByRole('button', { name: 'Request account' }).click()
+    await expect(page.getByRole('alert')).toHaveText('Choose another username.')
+    await allow(false)
+    await page.getByLabel('Username').fill('sam')
+    await page.getByRole('button', { name: 'Request account' }).click()
+    await expect(page.getByRole('alert')).toHaveText('This boat isn’t taking requests for accounts.')
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Sign in to Signal K' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Request an account' })).toHaveCount(0)
+  })
+})
+
 test.describe('when a session ends with unsaved changes', () => {
   test.use({ storageState: SIGNED_IN })
   // The page's own copy, so that ending it leaves the other tests signed in.

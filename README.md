@@ -39,6 +39,7 @@ The colors [follow the boat](docs/features/colors.md): light by day, dark at nig
 - **[Data](docs/features/data.md):** the stock Data Browser is a table of Signal K paths. Here you browse data the way you browse settings on a phone, with names in plain words and values in the units you chose.
 - **[Plugins](docs/features/plugins.md):** you install a plugin, set it up, turn it on and read its log on one page. In the stock admin UI those jobs are spread over several.
 - **[Settings](docs/features/settings.md):** settings are grouped by what you want to change, not by how the server is built. Search takes you to the exact one.
+- **[Signing in](docs/features/signing-in.md):** someone without an account can request one from the sign-in page, and an admin approves it in Notifications.
 
 | Data                                                                                                                                           | A plugin                                                                                     |
 | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |

@@ -91,7 +91,7 @@ jobs:
       && github.event.pull_request.user.type == 'User'
       && github.event.sender.type == 'User')
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 190
     permissions:
       contents: read
       statuses: read
@@ -121,10 +121,49 @@ jobs:
       runner: ${{ needs.find-mac.outputs.label }}
       ours: true
 
+  # Our Mac stops a job when it runs low on memory, which leaves no result, and the alarm tests usually fail on GitHub's
+  # Macs. So this waits for ours once more. A Mac answers only for a job that it stopped itself, before any step failed.
+  find-mac-again:
+    name: Find a Mac again
+    needs: ios-app-ours
+    if: ${{ !cancelled() && needs.ios-app-ours.result != 'skipped' && !needs.ios-app-ours.outputs.result }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 190
+    permissions:
+      contents: read
+      statuses: read
+    outputs:
+      label: ${{ steps.find.outputs.label }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: find
+        run: scripts/ci-mac/find.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LABEL: ci-mac-${{ github.run_id }}-${{ github.run_attempt }}-again
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+
+  ios-app-ours-again:
+    name: iOS app again on our Mac
+    needs: find-mac-again
+    # Without !cancelled(), a job that failed anywhere before this one would skip it.
+    if: >-
+      ${{ !cancelled()
+      && needs.find-mac-again.outputs.label == format('ci-mac-{0}-{1}-again', github.run_id, github.run_attempt) }}
+    uses: openwatersio/signalk-ui/.github/workflows/ios-app.yml@main
+    with:
+      runner: ${{ needs.find-mac-again.outputs.label }}
+      ours: true
+
   ios-app:
     name: iOS app
-    needs: [changes, find-mac, ios-app-ours]
-    if: ${{ !cancelled() && needs.changes.outputs.ios == 'true' && !needs.ios-app-ours.outputs.result }}
+    needs: [changes, ios-app-ours, ios-app-ours-again]
+    if: >-
+      ${{ !cancelled() && needs.changes.outputs.ios == 'true'
+      && !needs.ios-app-ours.outputs.result && !needs.ios-app-ours-again.outputs.result }}
     uses: ./.github/workflows/ios-app.yml
     with:
       runner: xcode-27
@@ -159,7 +198,7 @@ jobs:
   native:
     name: Native apps
     if: always()
-    needs: [changes, ios-core, ios-app-ours, ios-app, android]
+    needs: [changes, ios-core, ios-app-ours, ios-app-ours-again, ios-app, android]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -167,8 +206,8 @@ jobs:
           PINS: ${{ needs.changes.result }}
           CORE: ${{ needs.ios-core.result }}
           WANTED: ${{ needs.changes.outputs.ios }}
-          IOS: ${{ needs.ios-app-ours.outputs.result || needs.ios-app.outputs.result }}
-          OURS: ${{ needs.ios-app-ours.outputs.result }}
+          IOS: ${{ needs.ios-app-ours.outputs.result || needs.ios-app-ours-again.outputs.result || needs.ios-app.outputs.result }}
+          OURS: ${{ needs.ios-app-ours.outputs.result || needs.ios-app-ours-again.outputs.result }}
           ANDROID: ${{ needs.android.result }}
         run: |
           echo "Pins: $PINS, iOS core: $CORE, iOS app: ${IOS:-not tested}, Android: $ANDROID"

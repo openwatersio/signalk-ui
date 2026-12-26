@@ -31,13 +31,13 @@ internal object Angles {
     }
 
     /**
-     * An angle as its size and its side, in whole degrees unless somebody chose another number of decimals.
+     * An angle as its size and its side, in whole degrees unless [decimals] or someone's preferences say another number of them.
      */
-    fun part(value: Double, display: DisplayUnits?): ValuePart {
+    fun part(value: Double, display: DisplayUnits?, decimals: Int? = null): ValuePart {
         val chosen = display?.takeIf { it.formula != null && Units.convert(value, it.formula) != null } ?: DEGREES
         val isUsual = chosen.symbol in setOf("°", "deg") && !chosen.isFormatChosen
         val units = if (isUsual) chosen.copy(displayFormat = "0") else chosen
-        fun read(angle: Double) = Units.format(angle, units, "rad")
+        fun read(angle: Double) = Units.format(angle, units, "rad", decimals)
         // Some devices report 350° for 10° to port.
         val angle = if (abs(value) > PI) atan2(sin(value), cos(value)) else value
         val text = read(abs(angle))
