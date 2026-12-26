@@ -17,7 +17,7 @@ If our Mac runs low on memory during a test job, the program stops the job, and 
 
 If memory runs low before the job has begun, the run stays in line, and our Mac takes it once more when there is room.
 
-The alarm tests fail on GitHub's Macs with "Alerts are not on", because the push service in the simulator there keeps reconnecting. So a test run there can fail with nothing wrong in the app, which is why GitHub's Macs don't take over for ours. They can once those tests pass there.
+The alarm tests fail on GitHub's Macs with "Alerts are not on". Why isn't known yet; the push service in the simulator there keeps reconnecting, which may be the reason. So a test run there can fail with nothing wrong in the app, which is why GitHub's Macs don't take over for ours. They can once those tests pass there.
 
 A test that fails on ours fails the run. To try it again, run all jobs again, not only the failed ones.
 
