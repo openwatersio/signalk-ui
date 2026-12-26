@@ -85,6 +85,22 @@ test('asks for a restart when the server says that a moved antenna needs one', a
   await expect(restartBar(page)).toContainText('GPS antennas')
 })
 
+test('stays short at every width, however much waits', async ({ page }) => {
+  await page.addInitScript(() => {
+    for (let i = 10; i < 29; i++)
+      localStorage.setItem(`signalk-ui.waiting.AIS data (NMEA0183) forwarder ${i}`, String(Date.now() + i))
+  })
+  await page.goto('#/settings')
+  const names = restartBar(page).getByText(/and 16 more$/)
+  for (const width of [1440, 820, 390]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect(names).toBeVisible()
+    const lines = await names.evaluate((p) => p.clientHeight / parseFloat(getComputedStyle(p).lineHeight))
+    expect(Math.round(lines)).toBeLessThanOrEqual(2)
+  }
+  await expect(restartBar(page).getByRole('button', { name: 'Restart' })).toBeEnabled()
+})
+
 test('names everything that waits on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
   await page.addInitScript(() => {

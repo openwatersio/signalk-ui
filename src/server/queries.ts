@@ -725,9 +725,13 @@ export function useRestore() {
   })
 }
 
+/** Every request that has npm install, update or uninstall something, which a restart would cut off. */
+export const USES_NPM = ['usesNpm']
+
 export function useUpdateServer() {
   const client = useQueryClient()
   return useMutation({
+    mutationKey: [...USES_NPM, 'server'],
     mutationFn: (version: string) =>
       request(`/skServer/appstore/install/signalk-server/${encodeURIComponent(version)}`, { method: 'POST' }),
     onSuccess: () => refreshStore(client)
@@ -741,7 +745,7 @@ const refreshStore = (client: QueryClient) =>
 export function useInstall() {
   const client = useQueryClient()
   return useMutation({
-    mutationKey: ['install'],
+    mutationKey: [...USES_NPM, 'install'],
     mutationFn: (body: { name: string; version: string }) =>
       request('/skServer/appstore/install-with-deps', { method: 'POST', body }),
     onSuccess: () => refreshStore(client)
@@ -751,6 +755,7 @@ export function useInstall() {
 export function useUninstall() {
   const client = useQueryClient()
   return useMutation({
+    mutationKey: [...USES_NPM, 'uninstall'],
     mutationFn: ({ name, deleteData }: { name: string; deleteData: boolean }) =>
       request(`/skServer/appstore/remove/${packagePath(name)}`, { method: 'POST', body: { deleteData } }),
     onSuccess: () => refreshStore(client)
