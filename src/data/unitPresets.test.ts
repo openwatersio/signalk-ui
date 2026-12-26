@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { createMemoryRouter } from 'react-router'
+import { namesIn } from '@/lib/address'
 import { valueParts } from './model'
 import {
   byFamiliarity,
@@ -7,6 +9,7 @@ import {
   isNameTaken,
   preferredUnits,
   presetId,
+  presetPath,
   readPresetFile,
   uniqueName,
   unitChoices
@@ -261,5 +264,16 @@ describe('a part of a value', () => {
     expect(preferredUnits('m', preset, baseUnits, definitions, { m: 'depth' })).toMatchObject({ symbol: 'ft' })
     expect(preferredUnits('m/s', { speed: { targetUnit: 'm/s' } }, baseUnits)).toMatchObject({ symbol: 'm/s' })
     expect(preferredUnits('m/s', { speed: { targetUnit: 'gone' } }, baseUnits, definitions)).toBeUndefined()
+  })
+})
+
+describe('presetPath', () => {
+  it.each(['nautical-metric', 'my boat', 'my boat/50%', 'a%2Fb', 'é?#&'])('leads back to the preset %s', async (id) => {
+    const router = createMemoryRouter([{ path: 'other' }, { path: 'settings/units/:id' }], {
+      initialEntries: ['/other']
+    })
+    await router.navigate(presetPath(id))
+    const { location, matches } = router.state
+    expect(namesIn(location.pathname, matches.at(-1)!.params)).toEqual({ id })
   })
 })

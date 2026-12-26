@@ -10,6 +10,7 @@ import { SelectRow } from '@/components/SelectRow'
 import { Button } from '@/components/ui/button'
 import {
   importTarget,
+  presetPath,
   readPresetFile,
   unitQueries,
   useSavePreset,
@@ -55,7 +56,7 @@ export function UnitsSettingsPage() {
           {presets.map((preset) => (
             <Row
               key={preset.name}
-              to={`/settings/units/${preset.name}`}
+              to={presetPath(preset.name)}
               title={preset.displayName ?? preset.name}
               line={<Sample preset={preset.name} />}
             />

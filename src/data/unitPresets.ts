@@ -222,6 +222,9 @@ export function useSetBoatUnits() {
 }
 
 /** IDs longer than this make awkward file names, and nothing needs one. */
+/** Where a preset's page is. A file someone put on the server by hand can have anything in its name. */
+export const presetPath = (id: string) => `/settings/units/${encodeURIComponent(id)}`
+
 const MAX_ID_LENGTH = 64
 
 /** What the server allows in a preset ID. */

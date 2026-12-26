@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Download, Trash2 } from 'lucide-react'
-import { useNavigate, useParams } from 'react-router'
+import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { Card, Row } from '@/components/Card'
 import { Confirm } from '@/components/Confirm'
@@ -24,6 +24,7 @@ import {
   exportPreset,
   isNameTaken,
   presetId,
+  presetPath,
   unitChoices,
   unitQueries,
   useDeletePreset,
@@ -33,6 +34,7 @@ import {
   type Preset
 } from '@/data/unitPresets'
 import { UnitsWarning, useSayPresetUnfinished } from '@/data/UnitsWarning'
+import { useNames } from '@/lib/address'
 import { queries } from '@/server/queries'
 import { ServerError } from '@/server/http'
 import type { UnitDefinition, UnitPreference } from '@/server/types'
@@ -45,7 +47,7 @@ const failed = (what: string) => (error: Error) => toast.error(`Couldn’t ${wha
  * changed, exported and deleted, and a built-in one copied.
  */
 export function PresetPage() {
-  const id = useParams().id!
+  const id = useNames().id!
   const home = '/settings/units'
   const presetQuery = useQuery({ ...unitQueries.preset(id), retry: false })
   const listQuery = useQuery(unitQueries.presets)
@@ -319,7 +321,7 @@ function CopyEditor({
         onSuccess: (warning) => {
           sayUnfinished(`Saved ${newName}`, warning)
           // The new preset takes the built-in one's place, so Back goes to the list.
-          void navigate(`/settings/units/${id}`, { replace: true, state: SAVED })
+          void navigate(presetPath(id), { replace: true, state: SAVED })
         },
         onError: failed('save it')
       }

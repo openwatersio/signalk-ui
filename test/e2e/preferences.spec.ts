@@ -224,3 +224,23 @@ test('keeps saying on the page that others may still see the old units', async (
   await page.getByRole('option', { name: /^Second/ }).click()
   await expect(page.getByRole('main').getByText(/default units|old units/)).toHaveCount(0)
 })
+
+test('opens a preset whose file someone named by hand', async ({ page }) => {
+  // The server lists every file in its folder of presets, whatever it is called.
+  const name = 'my boat/50%'
+  const builtIn = await (await page.request.get('/signalk/v1/unitpreferences/presets/nautical-metric')).json()
+  await page.route('**/signalk/v1/unitpreferences/presets', async (route) => {
+    const list = await (await route.fetch()).json()
+    await route.fulfill({ json: { ...list, custom: [...(list.custom ?? []), { name, displayName: 'My boat' }] } })
+  })
+  await page.route(`**/signalk/v1/unitpreferences/presets/${encodeURIComponent(name)}`, (route) =>
+    route.fulfill({ json: { ...builtIn, name: 'My boat' } })
+  )
+  await page.goto('#/settings/units')
+  await page.getByRole('link', { name: /^My boat/ }).click()
+  await expect(page).toHaveURL(/#\/settings\/units\/my%20boat%2F50%25$/)
+  await expect(page.getByRole('heading', { name: 'My boat' })).toBeVisible()
+  // The address alone leads there too.
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'My boat' })).toBeVisible()
+})
