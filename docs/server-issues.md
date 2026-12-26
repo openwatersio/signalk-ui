@@ -251,6 +251,15 @@ These would help other clients the most:
 - **In this UI:** it relies on this. An admin can give more or less than was asked for. A fix that made the named permission win would ignore that choice without saying so, so any change upstream should keep the approver's choice. A browser test approves a device with more than it asked for.
 - **Status:** not reported upstream.
 
+## A device's description can be anything
+
+- **Where:** `src/tokensecurity.ts`, `validateAccessRequest` and `setAccessRequestStatus`. The first checks only the `clientId`, and the second copies the `description` into the list of devices as it came.
+- **What happens:** a device can ask with a number or an object for a description. Once it is approved, every client that expects text gets something else, for as long as the device is listed.
+- **Evidence:** reproduced on 2.38.2 with a `description` of 7. `GET /skServer/security/devices` gives back the number.
+- **In this UI:** a description that isn't text is left out, and the device goes by its ID.
+- **What would need to change:** refuse a request whose `description` isn't text.
+- **Status:** not reported upstream.
+
 ## Application data doesn't exist with security off
 
 - **Where:** `src/interfaces/applicationData.js`. It stops before adding its routes when security is off, and answers every save with 405.

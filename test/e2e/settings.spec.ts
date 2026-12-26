@@ -178,6 +178,25 @@ test.describe('access requests', () => {
     await visitor.dispose()
   })
 
+  test('lists a device whose description isn’t words', async ({ page, playwright }) => {
+    const device = await playwright.request.newContext({ baseURL: SERVER_URL })
+    const clientId = `${ASKING}${Date.now()}`
+    const asked = await device.post('/signalk/v1/access/requests', { data: { clientId, description: 7 } })
+    expect(asked.status()).toBe(202)
+    await page.goto('#/notifications')
+    const card = page.getByRole('group', { name: `${clientId} wants access` })
+    await card.getByRole('button', { name: 'Approve' }).click()
+    await expect(card).toHaveCount(0)
+
+    await page.goto('#/settings/devices')
+    await page.getByRole('link', { name: new RegExp(`^${clientId}`) }).click()
+    await expect(page.getByRole('heading', { level: 1, name: clientId })).toBeVisible()
+    await page.getByRole('textbox', { name: 'Name' }).fill('Helm display')
+    await page.getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Helm display' })).toBeVisible()
+    await device.dispose()
+  })
+
   test('says when access requests can’t be loaded', async ({ page }) => {
     await page.route('**/skServer/security/access/requests', (route) => route.fulfill({ status: 500, body: 'Broken' }))
     await page.goto('#/notifications')

@@ -90,7 +90,11 @@ export const deviceSchema: RJSFSchema = {
   }
 }
 
-export const deviceName = (d: Pick<Device, 'description' | 'clientId'>) => d.description?.trim() || d.clientId
+/** What a device calls itself. It can say anything when it asks for access, and the server keeps that unchecked. */
+export const descriptionOf = ({ description }: Pick<Device, 'description'>) =>
+  typeof description === 'string' ? description : undefined
+
+export const deviceName = (d: Pick<Device, 'description' | 'clientId'>) => descriptionOf(d)?.trim() || d.clientId
 
 export function accessUntil(tokenExpiry?: number, now = Date.now()) {
   if (!tokenExpiry) return 'Never expires'
