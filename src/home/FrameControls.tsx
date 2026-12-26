@@ -59,7 +59,7 @@ export function FrameControls({ name, isToEdge, onRemove, onSettings, onIcon, ot
           <DropdownMenuItem onClick={onSettings}>
             <Settings2 /> Settings
           </DropdownMenuItem>
-          <AppSizes isLarge onIcon={onIcon} />
+          <AppSizes isPane onIcon={onIcon} />
           {others.map((other) => (
             <DropdownMenuItem key={other.index} onClick={() => onCarry(other.index)}>
               <CornerUpRight /> Move to {other.name}

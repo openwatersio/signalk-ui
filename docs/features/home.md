@@ -14,7 +14,7 @@ To change it, hold an app or a widget, or choose Edit Home from the More menu. T
 
 ## Choosing a widget
 
-While editing, Add lists the kinds of widget. App is the first of them. Choose an app, and whether it shows as its icon or large, running on the page. Typing an app's name in the search finds it directly. Each page can have one icon of an app, so the same one can be on several pages.
+While editing, Add lists the kinds of widget. App is the first of them. Choose an app, and whether it shows as its icon or as a pane, running on the page. Typing an app's name in the search finds it directly. Each page can have one icon of an app, so the same one can be on several pages.
 
 Each kind of widget is shown with sample values, so you can see what you're adding. Some show a single value, and others show the main readings of one device, such as a battery or an engine. A larger size has room for more of them, and a reading in an alarm zone takes the place of one that isn't. A widget takes its name, unit, range and alarm colors from the value itself, so a change made in [Data](data.md) shows here too. Where Signal K has no range for a common value, such as how far a rudder turns, the widget starts from a usual one.
 
@@ -34,7 +34,7 @@ Home can have several pages, to swipe between or choose by name. Home starts wit
 
 The Underway page starts with speed, depth, wind and course beside a chart. The chart is the one you opened last of Freeboard-SK, Binnacle and Caveman, or the first of them you have. Without any of them, the page has no chart. It works as it does on its own, and it keeps running while you look at another page of Home.
 
-Any app can be shown on any page this way. Choose Edit Home from the More menu, then Add, then App, and choose the app and Large. For an app whose icon is on the page already, touch the icon and choose Large. Touch a large app while editing to turn it into its icon, remove it, or open its settings, where another app can take its place. A page has one large app.
+Any app can be shown on any page this way. Choose Edit Home from the More menu, then Add, then App, and choose the app and Pane. For an app whose icon is on the page already, touch the icon and choose Pane. Touch a pane while editing to turn it into its icon, remove it, or open its settings, where another app can take its place. A page has one pane.
 
 Each reading starts as the first of a few values the boat reports for it. Depth is below the transducer, or else below the keel or the surface. Until you first change Home, the page follows the boat: when a sensor goes quiet, the next one that still reports takes its place, and the chart changes when you open another chart app. After that each widget shows the value it was saved with, which you can change in its settings.
 

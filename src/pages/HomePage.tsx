@@ -124,6 +124,7 @@ export function HomePage() {
   // The address holds the page that is showing, so it can be bookmarked. Without one it is the first.
   const [params, setParams] = useSearchParams()
   const current = Math.max(0, pageIds(pages).indexOf(params.get('page') ?? ''))
+  const pageId = pageIds(pages)[current]
   // Which page was turned to last, and which way, so it comes in from that side. The one before it can show a moment longer.
   const [turned, setTurned] = useState<{ to: string; way: 1 | -1 }>()
   /** Shows a page of `among`, which is the pages as they are about to be when a change moves them around. */
@@ -131,7 +132,8 @@ export function HomePage() {
     const to = Math.max(0, Math.min(index, among.length - 1))
     if (among === pages && to === current) return
     const id = pageIds(among)[to]!
-    setTurned({ to: id, way: to < current ? -1 : 1 })
+    // One that only moved among the others is showing already.
+    setTurned(id === pageId ? undefined : { to: id, way: to < current ? -1 : 1 })
     // Turning pages isn't going somewhere new, so Back still leaves Home. Whatever else the address holds stays.
     setParams(
       (now) => {
@@ -146,7 +148,6 @@ export function HomePage() {
   const [isAddingPage, setIsAddingPage] = useState(false)
   const [removing, setRemoving] = useState(false)
   const box = useRef<HTMLDivElement>(null)
-  const pageId = pageIds(pages)[current]
   // A page starts at its top, wherever the last one was scrolled to.
   useLayoutEffect(() => void box.current?.closest('main')?.scrollTo({ top: 0 }), [pageId])
   useSwipe(box, (by) => show(current + by), !!draft, pages.length < 2)
@@ -374,7 +375,8 @@ export function HomePage() {
                 </ButtonLink>
               ) : (
                 // Its room is kept on the other pages, so the tabs stay where they are.
-                isWide && pages.some((_, index) => frameOn(pages, index)) && <span aria-hidden className="size-11" />
+                (isWide || isFramed) &&
+                pages.some((_, index) => frameOn(pages, index)) && <span aria-hidden className="size-11" />
               )}
               <Button variant="raised" size="icon" aria-label="Find an app" onClick={() => setIsFinding(true)}>
                 <Search />
@@ -465,8 +467,8 @@ export function HomePage() {
                             onRemove={() => setDraft(remove(draft, its.id, at))}
                             onSettings={() => setAppSetting({ was: its })}
                             onIcon={
-                              canShow(draft, at, { app: its.app, isLarge: false }, its)
-                                ? () => setDraft(putApp(draft, at, { app: its.app, isLarge: false }, its))
+                              canShow(draft, at, { app: its.app, isPane: false }, its)
+                                ? () => setDraft(putApp(draft, at, { app: its.app, isPane: false }, its))
                                 : undefined
                             }
                             others={draft.flatMap((page, index) =>
@@ -780,9 +782,9 @@ function Grid({
               onSettings={onSettings}
               onAppSettings={onAppSettings}
               onResize={(item, size) => onChange(replace(pages, { ...item, size }))}
-              onLarge={
+              onPane={
                 one.item.type === 'app' && !frameOn(pages, on)
-                  ? () => onChange(putApp(pages, on, { app: one.item.id, isLarge: true }, one.item as AppItem))
+                  ? () => onChange(putApp(pages, on, { app: one.item.id, isPane: true }, one.item as AppItem))
                   : undefined
               }
               // A page has one icon of each app.
@@ -851,7 +853,7 @@ interface GridTileProps {
   onAppSettings: (item: AppItem) => void
   onResize: (item: WidgetItem, size: Size) => void
   /** Shows an app on the page, running. Missing when the page shows one already. */
-  onLarge?: () => void
+  onPane?: () => void
   /** The other pages, for carrying this to one of them. */
   others: { index: number; name: string }[]
   onCarry: (to: number) => void
@@ -868,7 +870,7 @@ function GridTile({
   onSettings,
   onAppSettings,
   onResize,
-  onLarge,
+  onPane,
   others,
   onCarry
 }: GridTileProps) {
@@ -986,7 +988,7 @@ function GridTile({
               <DropdownMenuItem onClick={() => onAppSettings(item)}>
                 <Settings2 /> Settings
               </DropdownMenuItem>
-              <AppSizes onLarge={onLarge} />
+              <AppSizes onPane={onPane} />
             </>
           )}
           <DropdownMenuItem disabled={!onEarlier} onClick={onEarlier}>

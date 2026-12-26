@@ -100,7 +100,7 @@ const drag = async (page: Page, from: Point, to: Point) => {
 }
 const gallery = (page: Page) => page.getByRole('dialog', { name: 'Add a widget' })
 const settings = (page: Page) => page.getByRole('dialog', { name: 'Widget settings' })
-const size = (page: Page, name: 'Icon' | 'Large') =>
+const size = (page: Page, name: 'Icon' | 'Pane') =>
   settings(page).getByRole('group', { name: 'Size' }).getByRole('button', { name })
 const chooseApp = async (page: Page, name: string) => {
   await settings(page).getByRole('button', { name: /^App/ }).click()
@@ -177,15 +177,15 @@ test.describe('on a tablet', () => {
     const add = settings(page).getByRole('button', { name: 'Add', exact: true })
     await expect(add).toBeDisabled()
     await chooseApp(page, 'KIP')
-    await size(page, 'Large').click()
+    await size(page, 'Pane').click()
     await add.click()
     await expect(page.frameLocator('iframe[title="KIP"]').getByText('Instruments')).toBeVisible()
     // One runs on a page at a time, and any other is there as its icon.
     await page.getByRole('button', { name: 'Add', exact: true }).click()
     await gallery(page).getByRole('textbox', { name: 'Search widgets' }).fill('freeboard')
     await gallery(page).getByRole('button', { name: 'Freeboard-SK' }).click()
-    await expect(size(page, 'Large')).toBeDisabled()
-    await expect(settings(page).getByText('This page has room for one large app')).toBeVisible()
+    await expect(size(page, 'Pane')).toBeDisabled()
+    await expect(settings(page).getByText('This page has room for one pane')).toBeVisible()
     await add.click()
     await expect(page.getByRole('button', { name: 'Arrange Freeboard-SK' })).toBeVisible()
     await save(page)
@@ -198,7 +198,7 @@ test.describe('on a tablet', () => {
     await page.goto('./')
     await editHome(page)
     await page.getByRole('button', { name: 'Arrange Freeboard-SK' }).click()
-    await page.getByRole('menuitem', { name: 'Large' }).click()
+    await page.getByRole('menuitem', { name: 'Pane' }).click()
     await hasLoaded(page)
     await expect(widgets(page)).toHaveCount(1)
     const cover = page.getByRole('button', { name: 'Arrange Freeboard-SK' })
@@ -218,7 +218,7 @@ test.describe('on a tablet', () => {
     await editHome(page)
     await page.getByRole('button', { name: 'Arrange Freeboard-SK' }).click()
     await page.getByRole('menuitem', { name: 'Settings' }).click()
-    await expect(size(page, 'Large')).toHaveAttribute('aria-pressed', 'true')
+    await expect(size(page, 'Pane')).toHaveAttribute('aria-pressed', 'true')
     await chooseApp(page, 'KIP')
     await settings(page).getByRole('button', { name: 'Save' }).click()
     await expect(page.frameLocator('iframe[title="KIP"]').getByText('Instruments')).toBeVisible()
@@ -235,7 +235,7 @@ test.describe('on a tablet', () => {
     await gallery(page).getByRole('textbox', { name: 'Search widgets' }).fill('kip')
     await gallery(page).getByRole('button', { name: 'KIP' }).click()
     await expect(size(page, 'Icon')).toBeDisabled()
-    await expect(size(page, 'Large')).toHaveAttribute('aria-pressed', 'true')
+    await expect(size(page, 'Pane')).toHaveAttribute('aria-pressed', 'true')
     await settings(page).getByRole('button', { name: 'Widgets' }).click()
     await gallery(page).getByRole('button', { name: 'Close' }).click()
     // Off this page, and still on the other.
@@ -464,6 +464,7 @@ test.describe('on a tablet', () => {
         const main = document.querySelector('main')!
         const tabs = new Set<number>()
         const left = new Set<number>()
+        const came = new Set<number>()
         let outside = 0
         const start = performance.now()
         while (performance.now() - start < 800) {
@@ -472,19 +473,33 @@ test.describe('on a tablet', () => {
           const frame = leaving && document.querySelector(`iframe[title="${leaving}"]`)
           if (frame && getComputedStyle(frame).visibility === 'visible')
             left.add(Math.round(frame.getBoundingClientRect().x))
+          const shown = [...document.querySelectorAll('iframe')].find(
+            (each) => getComputedStyle(each).visibility === 'visible'
+          )
+          if (shown && shown !== frame) came.add(Math.round(shown.getBoundingClientRect().x))
           outside = Math.max(outside, main.scrollWidth - main.clientWidth)
         }
-        return { tabs: tabs.size, left: left.size, outside }
+        return { tabs: tabs.size, left: left.size, outside, slid: came.size > 1 }
       }, leaving)
       await tab(name).click()
       return seen
     }
-    const still = { tabs: 1, left: 1, outside: 0 }
+    const still = { tabs: 1, left: 1, outside: 0, slid: true }
     expect(await turnTo('KIP', 'Freeboard-SK')).toEqual(still)
     expect(await turnTo('Underway', 'KIP')).toEqual(still)
     expect(await turnTo('KIP', 'Freeboard-SK')).toEqual(still)
-    expect(await turnTo('Home', 'KIP')).toEqual(still)
+    expect(await turnTo('Home', 'KIP')).toEqual({ ...still, slid: false })
     expect(await turnTo('Underway')).toEqual({ ...still, left: 0 })
+    // A page that is moved among the others is the one that was showing already.
+    await editHome(page)
+    await page.evaluate(() =>
+      addEventListener('animationstart', ({ animationName }) => {
+        if (animationName.startsWith('page-')) document.documentElement.dataset.slid = 'yes'
+      })
+    )
+    await page.getByRole('button', { name: 'Move page later' }).click()
+    await page.waitForTimeout(400)
+    await expect(page.locator('html')).not.toHaveAttribute('data-slid')
   })
 
   test('leaves the chart be when it leads to another site', async ({ page, baseURL }) => {

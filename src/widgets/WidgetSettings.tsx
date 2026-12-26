@@ -113,7 +113,7 @@ export function Sizes({ children }: { children: ReactNode }) {
     <div
       role="group"
       aria-label="Size"
-      className="flex flex-wrap items-center justify-center gap-2 rounded-xl bg-muted/50 p-3"
+      className="flex flex-wrap items-end justify-center gap-2 rounded-xl bg-muted/50 p-3"
     >
       {children}
     </div>

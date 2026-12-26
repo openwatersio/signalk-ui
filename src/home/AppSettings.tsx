@@ -12,10 +12,10 @@ import { canShow, findApps, frameOn, type AppChoice } from './layout'
 import type { App, AppItem, FrameItem, LayoutPage } from './model'
 
 /** An app on Home is its icon, or the app itself running in its place. */
-export const APP_SIZES = { icon: 'Icon', large: 'Large' }
+export const APP_SIZES = { icon: 'Icon', pane: 'Pane' }
 
 /** An app at one of its sizes, as a picture: its icon, or a page with the app as its largest pane. The app isn't run for it. */
-export function AppPreview({ app, isLarge, scale = 1 }: { app?: App; isLarge?: boolean; scale?: number }) {
+export function AppPreview({ app, isPane, scale = 1 }: { app?: App; isPane?: boolean; scale?: number }) {
   const icon = app ? (
     <AddonIcon addon={app} size={64} />
   ) : (
@@ -34,7 +34,7 @@ export function AppPreview({ app, isLarge, scale = 1 }: { app?: App; isLarge?: b
       </span>
     </>
   )
-  if (!isLarge)
+  if (!isPane)
     return (
       <span
         aria-hidden
@@ -110,8 +110,8 @@ function Form({ setting, apps, pages, on, onSave, onClose, onBack }: AppSettings
         }}
       />
     )
-  const fits = (isLarge: boolean) => canShow(pages, on, { app: id, isLarge }, was)
-  const isLarge = asked !== undefined && fits(asked) ? asked : !fits(false)
+  const fits = (isPane: boolean) => canShow(pages, on, { app: id, isPane }, was)
+  const isPane = asked !== undefined && fits(asked) ? asked : !fits(false)
   const other = frameOn(pages, on)
   const app = apps.find((each) => each.id === id)
   return (
@@ -119,21 +119,21 @@ function Form({ setting, apps, pages, on, onSave, onClose, onBack }: AppSettings
       className="flex min-h-0 flex-1 flex-col"
       onSubmit={(event) => {
         event.preventDefault()
-        if (id) onSave({ app: id, isLarge }, was)
+        if (id) onSave({ app: id, isPane }, was)
       }}
     >
-      <SettingsBar title="App" isNew={!was} canSave={!!id && fits(isLarge)} onClose={onClose} onBack={onBack} />
+      <SettingsBar title="App" isNew={!was} canSave={!!id && fits(isPane)} onClose={onClose} onBack={onBack} />
       <div className="flex-none border-t px-4 pt-4 pb-3">
         <Sizes>
-          {[false, true].map((large) => (
+          {[false, true].map((pane) => (
             <SizeButton
-              key={String(large)}
-              name={large ? APP_SIZES.large : APP_SIZES.icon}
-              isChosen={isLarge === large && fits(large)}
-              isDisabled={!fits(large)}
-              onChoose={() => setAsked(large)}
+              key={String(pane)}
+              name={pane ? APP_SIZES.pane : APP_SIZES.icon}
+              isChosen={isPane === pane && fits(pane)}
+              isDisabled={!fits(pane)}
+              onChoose={() => setAsked(pane)}
             >
-              <AppPreview app={app} isLarge={large} scale={0.7} />
+              <AppPreview app={app} isPane={pane} scale={0.7} />
             </SizeButton>
           ))}
         </Sizes>
@@ -142,7 +142,7 @@ function Form({ setting, apps, pages, on, onSave, onClose, onBack }: AppSettings
         )}
         {!fits(true) && other && (
           <p className="mt-2 px-1 text-sm text-muted-foreground">
-            This page has room for one large app, and has {nameFor(other.app)}.
+            This page has room for one pane, and has {nameFor(other.app)}.
           </p>
         )}
       </div>

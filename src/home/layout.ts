@@ -99,7 +99,7 @@ export const frameOn = (pages: LayoutPage[], on = 0): FrameItem | undefined =>
 /** An app on Home: running in its place, or its icon. */
 export interface AppChoice {
   app: string
-  isLarge: boolean
+  isPane: boolean
 }
 
 /**
@@ -109,18 +109,18 @@ export interface AppChoice {
 export function canShow(
   pages: LayoutPage[],
   on: number,
-  { app, isLarge }: { app?: string; isLarge: boolean },
+  { app, isPane }: { app?: string; isPane: boolean },
   was?: LayoutItem
 ): boolean {
-  const there = isLarge ? frameOn(pages, on) : pages[on]?.items.find(({ type, id }) => type === 'app' && id === app)
+  const there = isPane ? frameOn(pages, on) : pages[on]?.items.find(({ type, id }) => type === 'app' && id === app)
   return !there || there.id === was?.id
 }
 
 /** Puts an app on a page, or changes the one that is there as `was`. One that runs leads the page. */
 export function putApp(pages: LayoutPage[], on: number, choice: AppChoice, was?: AppItem | FrameItem): LayoutPage[] {
-  const { app, isLarge } = choice
+  const { app, isPane } = choice
   if (!canShow(pages, on, choice, was)) return pages
-  const next: LayoutItem = !isLarge
+  const next: LayoutItem = !isPane
     ? { type: 'app', id: app }
     : was?.type === 'frame'
       ? { ...was, app }
@@ -129,7 +129,7 @@ export function putApp(pages: LayoutPage[], on: number, choice: AppChoice, was?:
     if (was && was.type === next.type)
       return { ...page, items: page.items.map((item) => (item.id === was.id ? next : item)) }
     const rest = page.items.filter((item) => item.id !== was?.id)
-    if (isLarge) return { ...page, items: [next, ...rest] }
+    if (isPane) return { ...page, items: [next, ...rest] }
     return { ...page, items: was ? page.items.map((item) => (item.id === was.id ? next : item)) : [...rest, next] }
   })
 }

@@ -24,8 +24,8 @@ import {
 import { buildApps, type AppItem, type LayoutPage } from './model'
 
 const page = (...ids: string[]): LayoutPage => ({ items: ids.map((id) => ({ type: 'app', id })) })
-const icon = (app: string) => ({ app, isLarge: false })
-const large = (app: string) => ({ app, isLarge: true })
+const icon = (app: string) => ({ app, isPane: false })
+const pane = (app: string) => ({ app, isPane: true })
 const ids = (pages: LayoutPage[]) => pages.map((each) => each.items.map((item) => item.id))
 const apps = buildApps([{ name: 'a' }, { name: 'b' }, { name: 'c' }])
 
@@ -226,16 +226,16 @@ describe('an app on Home', () => {
   })
 
   it('runs at the front of a page that has none running, beside its icon', () => {
-    const shown = putApp(pages, 0, large('a'))
+    const shown = putApp(pages, 0, pane('a'))
     expect(frameOn(shown)).toEqual({ type: 'frame', id: expect.any(String), app: 'a' })
     expect(ids(shown)).toEqual([[frameOn(shown)!.id, 'a', 'b'], ['c']])
-    expect(canShow(shown, 0, large('c'))).toBe(false)
-    expect(putApp(shown, 0, large('c'))).toBe(shown)
-    expect(canShow(shown, 1, large('a'))).toBe(true)
+    expect(canShow(shown, 0, pane('c'))).toBe(false)
+    expect(putApp(shown, 0, pane('c'))).toBe(shown)
+    expect(canShow(shown, 1, pane('a'))).toBe(true)
   })
 
   it('goes from its icon to running and back', () => {
-    const shown = putApp(pages, 0, large('a'), iconOf('a'))
+    const shown = putApp(pages, 0, pane('a'), iconOf('a'))
     const frame = frameOn(shown)!
     expect(ids(shown)).toEqual([[frame.id, 'b'], ['c']])
     expect(putApp(shown, 0, icon('a'), frame)).toEqual(pages)
@@ -245,9 +245,9 @@ describe('an app on Home', () => {
     expect(ids(putApp(pages, 0, icon('c'), iconOf('a')))).toEqual([['c', 'b'], ['c']])
     // One that is on the page already has no place for a second icon.
     expect(putApp(pages, 0, icon('b'), iconOf('a'))).toBe(pages)
-    const shown = putApp(pages, 0, large('a'))
+    const shown = putApp(pages, 0, pane('a'))
     const later = { ...frameOn(shown)!, size: '6x4' }
-    const changed = putApp([{ items: [later] }], 0, large('c'), later)
+    const changed = putApp([{ items: [later] }], 0, pane('c'), later)
     expect(changed).toEqual([{ items: [{ ...later, app: 'c' }] }])
   })
 })

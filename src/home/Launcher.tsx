@@ -95,7 +95,7 @@ export function Launcher({ open, onOpenChange, apps, pages, on = 0, lastUsed, on
                       title={isThere ? 'Remove from this page' : 'Add to this page'}
                       onClick={() =>
                         onChange(
-                          isThere ? remove(pages, app.id, on) : putApp(pages, on, { app: app.id, isLarge: false })
+                          isThere ? remove(pages, app.id, on) : putApp(pages, on, { app: app.id, isPane: false })
                         )
                       }
                     >
