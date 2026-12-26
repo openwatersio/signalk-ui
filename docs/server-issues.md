@@ -194,7 +194,7 @@ These would help other clients the most:
 - **Where:** the metadata of any standard path, such as `/signalk/v1/api/vessels/self/navigation/speedOverGround/meta`.
 - **What happens:** the specification gives metadata a `shortName`, and the server fills none in. The usual abbreviation appears only inside the description, as "Commonly abbreviated SOG." The schema package ships `dist/i18n/en.json` with a `shortName` for about 200 paths, which the server doesn't serve, and which mixes abbreviations (`SOG`, `DBT`) with full words (`Angle Apparent`) and gives the true wind speed's `TWS` to `environment.wind.speedOverGround`.
 - **Evidence:** read from a dev server on signalk-server 2.38.2, where `navigation.speedOverGround`, `environment.wind.angleApparent` and `environment.depth.belowTransducer` each have a description, units and display units, and no names.
-- **In this UI:** [src/data/abbreviations.ts](../src/data/abbreviations.ts) lists the abbreviations sailors know on sight, and reads one from the description for a path it doesn't list. A `shortName` set on the value wins over both.
+- **In this UI:** [src/data/abbreviations.json](../src/data/abbreviations.json) lists the abbreviations sailors know on sight, and the UI reads one from the description for a path it doesn't list. A `shortName` set on the value wins over both.
 - **Status:** not reported upstream.
 
 ## Standard paths have no gauge range
@@ -269,6 +269,15 @@ These would help other clients the most:
 - **What would need to change:** refuse a request with both.
 - **Status:** not reported upstream.
 
+## A device's description can be anything
+
+- **Where:** `src/tokensecurity.ts`, `validateAccessRequest` and `setAccessRequestStatus`. The first checks that there is a `description` but not what it is, and the second copies the `description` into the list of devices as it came.
+- **What happens:** a device can ask with a number or an object for a description. Once it is approved, every client that expects text gets something else, for as long as the device is listed.
+- **Evidence:** reproduced on 2.38.2 with a `description` of 7. `GET /skServer/security/devices` gives back the number.
+- **In this UI:** a description that isn't text is left out, and the device goes by its ID, in Devices and in Notifications.
+- **What would need to change:** refuse a request whose `description` isn't text.
+- **Status:** not reported upstream.
+
 ## Application data doesn't exist with security off
 
 - **Where:** `src/interfaces/applicationData.js`. It stops before adding its routes when security is off, and answers every save with 405.
@@ -290,8 +299,35 @@ These would help other clients the most:
 - **Where:** `src/requestResponse.ts` and `src/tokensecurity.ts`. A request has an address to read how it stands, and none to withdraw it.
 - **What happens:** someone who stops waiting, or chooses to sign in with a password instead, leaves the request in the admin's list until the server forgets it, an hour or more later. Asking again adds a second one for the same phone. Approving the first lets nobody in, since the phone no longer asks about it.
 - **Evidence:** reproduced on 2.38.2 with the native apps. After going back from a request, it was still listed at `/skServer/security/access/requests`.
-- **In this UI:** the native apps stop asking about it and forget it. Each request ends in a short code, so an admin can match it to the one on the phone's screen.
+- **In this UI:** the native apps stop asking about it and forget it. Each request ends in a short code, so an admin can match it to the one on the phone's screen. On the web, someone who cancels a request for an account and asks for the same username goes back to waiting for the first, as long as they haven't reloaded or left the sign-in page.
 - **What would need to change:** `DELETE` on the request's address, from whoever knows it, would withdraw it and send `ACCESS_REQUEST`.
+- **Status:** not reported upstream.
+
+## Two requests for one username make two accounts
+
+- **Where:** `src/tokensecurity.ts`, `requestAccess` and `setAccessRequestStatus`. A device's second request is refused while its first is waiting. A person's isn't, and approving one doesn't check whether the username has been taken since.
+- **What happens:** two people can ask for the same username, each with their own password. An admin sees two requests that look the same, and an answer goes by username, so it lands on the older one whichever was pressed. Approving both keeps two accounts under one name. Deleting that user removes one of them, and the other can still sign in.
+- **Evidence:** reproduced on 2.38.2. Two requests for `sam` were both answered 202 and both approved, `/skServer/security/users` listed `sam` twice, and one was left after `DELETE /skServer/security/users/sam`.
+- **In this UI:** the sign-in page doesn't ask again for the username it last asked for while that is still waiting. Two people still can, and so can someone who reloads the page, leaves it, or asks for another username in between. The list then shows both requests, and Users shows both accounts.
+- **What would need to change:** refuse a request for a username that is already waiting, as for a device, check again on approval, and answer by the request's own ID.
+- **Status:** not reported upstream.
+
+## Admins receive the password of whoever requests an account
+
+- **Where:** `src/requestResponse.ts`, `createRequest`, which keeps the request as it was sent, and `src/tokensecurity.ts`, `getAccessRequestsResponse`, which returns it whole.
+- **What happens:** the password someone picks is in `clientRequest.accessRequest.password`, as typed, in `/skServer/security/access/requests` and in every `ACCESS_REQUEST` event. Any admin's browser holds it until the request is answered or expires. The hash the account will use is there too.
+- **Evidence:** read in 2.38.2.
+- **In this UI:** it is never shown.
+- **What would need to change:** keep only the hash, and leave both out of what admins are sent.
+- **Status:** not reported upstream.
+
+## A forgotten request answers as a server error
+
+- **Where:** `src/serverroutes.ts`, `GET /signalk/v1/requests/:id`.
+- **What happens:** an ID the server doesn't know, such as one that expired or was asked for before a restart, answers 500 with "Unable to check request: not found". Only the text tells it from a real failure.
+- **Evidence:** reproduced on 2.38.2.
+- **In this UI:** the sign-in page takes that text, or a 404, to mean that the request expired. The text can go once the server answers 404.
+- **What would need to change:** answer 404.
 - **Status:** not reported upstream.
 
 ## An access request expires without telling anyone

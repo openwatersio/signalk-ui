@@ -67,10 +67,10 @@ public final class Session: Identifiable {
     public private(set) var data: Loading<BoatData> = .waiting
     /// Nothing has followed the data since it was read, so what it says can be from long ago.
     public private(set) var isDataOld = false
-    /// The apps on Home, in the order someone arranged them.
-    public private(set) var apps: Loading<[WebApp]> = .waiting
-    /// Every app the server has, whether or not Home shows it.
-    public private(set) var installed: [WebApp] = []
+    /// The server's units, with a formula for each. Read along with the data.
+    public private(set) var unitDefinitions: JSON?
+    /// The apps on the server, and how someone arranged them on Home.
+    public private(set) var home: Loading<Home> = .waiting
     /// Where an admin changes the boat's settings, once it is known which page has them.
     public private(set) var settings: WebApp?
     /// Everyone and everything asking for access. Only an admin of a boat with security on hears of any.
@@ -267,8 +267,8 @@ public final class Session: Identifiable {
     private func forgetBoat() {
         feed = Feed()
         data = .waiting
-        apps = .waiting
-        installed = []
+        unitDefinitions = nil
+        home = .waiting
         settings = nil
         requests = .waiting
         conditions = nil
@@ -334,7 +334,7 @@ public final class Session: Identifiable {
             // Nothing more is coming that an alert should wait for.
             if !Task.isCancelled, self.socket === socket { isCatchingUp = false }
         }
-        Task { await loadApps() }
+        Task { await loadHome() }
         while self.socket === socket, !Task.isCancelled {
             guard let message = try await socket.next() else { continue }
             if message["updates"] != nil { receive(Delta(message)) }
@@ -434,6 +434,10 @@ public final class Session: Identifiable {
         readingPartUnits?.cancel()
         readingPartUnits = Task {
             let base = "/signalk/v1/unitpreferences"
+            // A widget can have a unit of its own, whatever anyone prefers.
+            let definitions = try? await link.json("\(base)/definitions")
+            guard self.link === link, !Task.isCancelled else { return }
+            if definitions != nil, definitions != unitDefinitions { unitDefinitions = definitions }
             var preset: JSON?
             if let name = try? await link.json("/signalk/v1/applicationData/user/unitpreferences/1.0.0")["activePreset"]?.string {
                 preset = try? await link.json("\(base)/presets/\(name.asPathPart)")
@@ -441,7 +445,7 @@ public final class Session: Identifiable {
             if preset == nil { preset = try? await link.json("\(base)/active") }
             guard let preset else { return }
             let units = BoatData.partUnits(
-                preset: preset, categories: try? await link.json("\(base)/categories"), definitions: try? await link.json("\(base)/definitions"),
+                preset: preset, categories: try? await link.json("\(base)/categories"), definitions: definitions,
                 primary: try? await link.json("\(base)/primary-categories"))
             guard self.link === link, !Task.isCancelled else { return }
             feed.prefer(units)
@@ -611,11 +615,11 @@ public final class Session: Identifiable {
     }
 
     /// The apps, and how this person or the boat arranged them.
-    public func loadApps() async {
+    public func loadHome() async {
         guard let link, let access, access.canRead else { return }
         // It needs none of what Home does, and may be how someone fixes that.
         async let hasSettings: Void = findSettings(link, access)
-        await arrangeApps(link, access)
+        await arrangeHome(link, access)
         await hasSettings
     }
 
@@ -632,22 +636,20 @@ public final class Session: Identifiable {
         if !Task.isCancelled, self.link === link { settings = .settings(hasWebUI: hasWebUI) }
     }
 
-    private func arrangeApps(_ link: Connection, _ access: Access) async {
+    private func arrangeHome(_ link: Connection, _ access: Access) async {
         do {
             async let webapps = link.json("/skServer/webapps")
             // The server keeps an arrangement only with security on, and one for each person who may change things.
             async let own = access.isSignedIn && access.canWrite ? link.json(Self.saved("user")) : .null
             async let boat = access.isOpen ? .null : link.json(Self.saved("global"))
-            let found = WebApp.all(try await webapps)
-            let shown = WebApp.shown(found, own: try await own["home"], boat: (try? await boat)?["home"])
+            let found = Home(installed: WebApp.all(try await webapps), own: try await own["home"], boat: (try? await boat)?["home"])
             // Someone may have signed out meanwhile, and what the last person could see isn't for the next one.
             if Task.isCancelled || self.link !== link { return }
-            installed = found
-            apps = .loaded(shown)
+            home = .loaded(found)
         } catch is CancellationError {
         } catch {
             // What is there still opens, and says more than an error would.
-            if self.link === link, apps.value == nil { apps = .failed((error as? ServerError)?.message ?? "Can’t reach the server.") }
+            if self.link === link, home.value == nil { home = .failed((error as? ServerError)?.message ?? "Can’t reach the server.") }
         }
     }
 

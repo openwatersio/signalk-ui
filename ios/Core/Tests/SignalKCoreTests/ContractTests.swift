@@ -11,13 +11,13 @@ import Testing
         "data": ["flatten", "applyDelta", "names", "values", "matches", "ago", "levels", "trails", "sides"],
         "ladder": ["levels", "clock"],
         "notifications": ["read", "apply", "order", "names", "limits"],
-        "home": ["apps", "shown"],
+        "home": ["apps", "shown", "starters", "grid", "widgets"],
         "servers": ["addresses", "access"]
     ]
 
     @Test func everyListIsChecked() throws {
         let files = try FileManager.default.contentsOfDirectory(atPath: Case.folder.path)
-            .filter { $0.hasSuffix(".json") && $0 != "tokens.json" }.map { String($0.dropLast(5)) }
+            .filter { $0.hasSuffix(".json") && !["tokens.json", "abbreviations.json"].contains($0) }.map { String($0.dropLast(5)) }
         #expect(Set(files) == Set(checked.keys))
         for file in files {
             let lists = Case.contract(file).object!.keys.filter { $0 != "about" }
@@ -266,7 +266,32 @@ import Testing
 
     @Test(arguments: Case.all("home", "shown")) func shown(_ c: Case) {
         let apps = WebApp.all(.array(c.paths("installed").map { object(["name": .string($0)]) }))
-        #expect(WebApp.shown(apps, own: c["own"], boat: c["boat"]).map(\.id) == c.paths("expected"))
+        let shown = Home(installed: apps, own: c["own"], boat: c["boat"]).items(nil)
+        #expect(shown.compactMap { if case .app(let app) = $0 { app.id } else { nil } } == c.paths("expected"))
+    }
+
+    @Test(arguments: Case.all("home", "starters")) func starters(_ c: Case) {
+        #expect(Home.starters(Set(c.paths("paths"))) == c.paths("expected"))
+    }
+
+    @Test(arguments: Case.all("home", "grid")) func grid(_ c: Case) {
+        let places = HomeGrid.places(c.paths("sizes").map { CellSize($0)! }, columns: Int(c.number("columns")))
+        #expect(places.map { [Double($0.column), Double($0.row)] } == c.expected.array!.map { $0.array!.map { $0.number! } })
+    }
+
+    @Test(arguments: Case.all("home", "widgets")) func widgets(_ c: Case) {
+        let widget = Widget(id: "w", c["item"]!)
+        let reading = BoatData(tree: c["tree"]!).read(widget, definitions: c["definitions"])
+        let hasNumber = reading.note == nil
+        let actual = object([
+            "size": .string("\(widget.size.columns)x\(widget.size.rows)"), "title": .string(reading.title), "short": JSON(reading.short),
+            "called": JSON(reading.called?.rawValue), "note": JSON(reading.note), "word": JSON(reading.word),
+            "text": hasNumber ? .string(reading.number.text) : nil, "unit": JSON(reading.unit),
+            "side": reading.number.isSided ? JSON(reading.number.side?.rawValue) ?? .null : nil, "state": JSON(reading.level?.rawValue),
+            "message": JSON(reading.message), "isStale": reading.isStale ? true : nil, "opens": JSON(reading.opens)
+        ])
+        #expect(Dictionary(uniqueKeysWithValues: actual.object!.entries.map { ($0.key, $0.value.text) })
+            == Dictionary(uniqueKeysWithValues: c.expected.object!.entries.map { ($0.key, $0.value.text) }))
     }
 }
 

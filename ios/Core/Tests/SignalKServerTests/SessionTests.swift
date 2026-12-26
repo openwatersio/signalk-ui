@@ -44,7 +44,7 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         await until("connects") { session.state == .open }
         #expect(session.access?.isAdmin == true)
         await until("learns the boat's name") { session.server.name == "Aurora" }
-        await until("lists the apps") { session.apps.value?.contains { $0.id == "@signalk/freeboard-sk" } == true }
+        await until("lists the apps") { session.home.value?.installed.contains { $0.id == "@signalk/freeboard-sk" } == true }
         await until("asks about day and night") { session.conditions != nil }
 
         let reading = Task { await session.readData() }
@@ -122,7 +122,9 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         let signingIn = Task { try await session.signIn(name: "admin", password: "admin") }
         // Long enough to be on its way, and shorter than the server takes over a password.
         try await Task.sleep(for: .milliseconds(20))
+        // The app removes a boat in these two steps. If the server was quick, the sign-in is already kept.
         session.discard()
+        secrets.forget(session.id)
         try await signingIn.value
         #expect(secrets.token(for: session.id, at: Live.addresses[0]) == nil)
     }

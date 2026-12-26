@@ -88,6 +88,13 @@ describe('layOut', () => {
       expect(layOut(typeOf('number')!.fields!, size, all)?.children).toEqual([{ is: 'value', value: 'value', grow: 1 }])
   })
 
+  it('gives a number with a word as much of the smallest tile as the main one', () => {
+    const { fields } = typeOf('solar-charger')!
+    const growOf = (absent: Set<string>) => (layOut(fields!, '1x1', absent)!.children as Part[]).map(({ grow }) => grow)
+    expect(growOf(without('current'))).toEqual([3, 3])
+    expect(growOf(all)).toEqual([3, 2])
+  })
+
   it('draws a level’s bar where there is room beside the numbers', () => {
     expect(hasBar(layOut(FIELDS, '2x1', all))).toBe(true)
     expect(hasBar(layOut(FIELDS, '2x2', all))).toBe(true)

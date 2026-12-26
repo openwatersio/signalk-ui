@@ -18,7 +18,7 @@ function sharedAt(commit) {
   const listed = git('ls-tree', '-r', '--name-only', commit, 'test/contract').split('\n')
   const cases = listed.filter((file) => file.endsWith('.json'))
   if (!cases.length) throw new Error(`${commit} has no contract cases.`)
-  const files = ['design/tokens.json', 'src/addons/starter-set.md', ...cases]
+  const files = ['design/tokens.json', 'src/addons/starter-set.md', 'src/data/abbreviations.json', ...cases]
   // An app keeps them all in one folder, so one would overwrite the other.
   if (new Set(files.map((file) => path.basename(file))).size < files.length)
     throw new Error(`${commit} has two shared files with the same name.`)
