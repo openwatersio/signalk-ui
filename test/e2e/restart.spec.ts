@@ -62,6 +62,23 @@ test('says so when the request to restart never reaches Signal K', async ({ page
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
 })
 
+test('is as far from the bottom of its box as from the top while it restarts', async ({ page }) => {
+  await page.route('**/skServer/restart', (route) => route.fulfill({ json: 'Restarting' }))
+  await page.goto('#/plugins')
+  await page.getByRole('button', { name: 'Account' }).click()
+  await page.getByRole('menuitem', { name: 'Restart Signal K' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Restart' }).click()
+  const title = page.getByRole('heading', { name: 'Restarting Signal K…' })
+  await expect(title).toBeVisible()
+  const box = page.getByRole('alertdialog').filter({ has: title })
+  await expect(async () => {
+    const [inner, outer] = [(await title.boundingBox())!, (await box.boundingBox())!]
+    const above = inner.y - outer.y
+    const below = outer.y + outer.height - inner.y - inner.height
+    expect(Math.abs(above - below)).toBeLessThan(1)
+  }).toPass({ timeout: 5000 })
+})
+
 test('offers no restart that Signal K would refuse, with security off', async ({ page }) => {
   await page.route('**/skServer/loginStatus', (route) =>
     route.fulfill({ json: { status: 'notLoggedIn', authenticationRequired: false } })
