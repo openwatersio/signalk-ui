@@ -255,9 +255,12 @@ test('names a widget from the list or by typing, and saves only what was chosen'
   // Typing puts the list away, and the words take the place of the choice.
   await name.pressSequentially('Keel')
   await expect(list).toHaveCount(0)
-  await saveAs({ label: 'Keel' })
+  // A space alone is no name, and a hyphen can begin one.
+  await name.fill('')
+  await name.pressSequentially(' -2 deck')
+  await saveAs({ label: '-2 deck' })
 
-  await expect(name).toHaveValue('Keel')
+  await expect(name).toHaveValue('-2 deck')
   // With nothing written, it names itself again.
   await name.fill('')
   await expect(name).toHaveAttribute('placeholder', 'Automatic')

@@ -225,11 +225,10 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
   const slots = Object.entries(type.slots).filter(
     ([name, each]) => !device || (each.scaled && context.byPath.has(choiceFor(draft, type, name)?.path ?? ''))
   )
-  /** A name chosen from the list or written by hand. Only one of the two is kept. */
-  const setName = (key: 'name' | 'label', next: string) => {
+  /** A name chosen from the list or written by hand. Only one of the two is kept, and an automatic name leaves nothing. */
+  const setName = (key: 'name' | 'label', next?: string) => {
     const { name: _, label: __, ...options } = draft.options ?? {}
-    // Only what someone chose is saved, so an automatic name leaves nothing.
-    setDraft({ ...draft, options: next === '' || next === SAME ? options : { ...options, [key]: next } })
+    setDraft({ ...draft, options: next ? { ...options, [key]: next } : options })
   }
   /** A change to how one slot is shown. A device's slot is then kept by its path, as one chosen by hand is. */
   const changeSlot = (name: string, change: Partial<SlotChoice>) => {
@@ -337,8 +336,9 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
                         ] as [string, string][]))
                   ]}
                   text={optionsOf(draft).label ?? ''}
-                  onChoose={(next) => setName('name', next)}
-                  onWrite={(words) => setName('label', words)}
+                  onChoose={(next) => setName('name', next === SAME ? undefined : next)}
+                  // Spaces alone would leave the widget with no name to see.
+                  onWrite={(words) => setName('label', words.trim() && words)}
                 />
               )}
             </Line>

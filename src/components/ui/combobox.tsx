@@ -21,7 +21,7 @@ function ComboboxInput({ className, ...props }: ComboboxPrimitive.Input.Props) {
       <ComboboxPrimitive.Trigger
         aria-hidden
         data-slot="combobox-trigger"
-        className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-muted-foreground outline-none"
+        className="absolute inset-y-0 right-0.5 flex w-9 items-center justify-center text-muted-foreground outline-none"
       >
         <ChevronDownIcon className="size-4" />
       </ComboboxPrimitive.Trigger>
