@@ -630,6 +630,9 @@ test('opens the connection whose name has %2F in it, and not the one with a slas
     await expect(page.getByRole('heading', { name: 'mast/head' })).toBeVisible()
     await expect(page.getByLabel(/^Address/)).toHaveValue('slash')
   } finally {
-    for (const id of ids) await page.request.delete(`/skServer/providers/${encodeURIComponent(id)}`)
+    for (const { id } of await connections(page)) {
+      if (ids.includes(id))
+        expect((await page.request.delete(`/skServer/providers/${encodeURIComponent(id)}`)).ok()).toBe(true)
+    }
   }
 })

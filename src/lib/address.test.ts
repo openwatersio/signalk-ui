@@ -39,8 +39,12 @@ it('reads a name that is also a word of the address', () => {
   expect(read('/settings/connections/devices/devices/connections')).toEqual({ id: 'devices', device: 'connections' })
 })
 
-it('leaves an address that can’t be decoded as the router has it', () =>
-  expect(namesIn('/settings/connections/50%', { id: '50%' })).toEqual({ id: '50%' }))
+// The router decodes none of an address when one part of it can't be decoded.
+it('reads each name by itself where part of the address can’t be decoded', () => {
+  expect(read('/settings/connections/50%')).toEqual({ id: '50%' })
+  expect(read('/settings/connections/mast%252Fhead/devices/50%')).toEqual({ id: 'mast%2Fhead', device: '50%' })
+  expect(read('/settings/connections/50%/devices/mast%252Fhead')).toEqual({ id: '50%', device: 'mast%2Fhead' })
+})
 
 it('leaves the rest of an address alone', () =>
   expect(namesIn('/data/a%252Fb/c', { '*': 'a%2Fb/c' })).toEqual({ '*': 'a%2Fb/c' }))
