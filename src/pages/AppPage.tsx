@@ -31,7 +31,8 @@ export function AppPage() {
   return (
     <div className="flex h-full flex-col">
       <div ref={bar} className="flex flex-none items-center gap-2 border-b bg-card px-3 py-1.5">
-        <BackButton to="/" />
+        {/* Going back in a browser without `navigation` would undo what was done in the app before it leaves it. */}
+        <BackButton to="/" up={!('navigation' in window)} />
         {app ? (
           <h1 className="min-w-0 flex-1 truncate px-1 text-lg font-semibold">{app.name}</h1>
         ) : (

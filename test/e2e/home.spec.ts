@@ -23,7 +23,7 @@ test('opens an app beside the menu, and Home leads back', async ({ page }) => {
   const app = page.locator('iframe[title="Freeboard-SK"]')
   await expect(app).toHaveAttribute('src', '/@signalk/freeboard-sk/')
   await expect(page.frameLocator('iframe[title="Freeboard-SK"]').locator('body')).not.toBeEmpty()
-  // The menu gives the app its room, and nothing of ours sits above the app.
+  // The menu gives the app its room, and only a slim bar of ours sits above the app.
   expect((await menu.boundingBox())!.width).toBeLessThan(wide)
   expect((await app.boundingBox())!.y).toBeLessThan(60)
   await expect(menu.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
@@ -200,11 +200,12 @@ test.describe('for people who aren’t admins', () => {
     await expect(main.getByRole('searchbox')).toHaveCount(0)
     await main.getByRole('link', { name: /Signed in as crew$/ }).click()
     await expect(main.getByRole('button', { name: 'Sign out' })).toBeVisible()
-    await expect(main.getByRole('link')).toHaveText([''])
+    await expect(main.locator('a:not([href="#/notifications"])')).toHaveCount(0)
     await expect(main.getByText('Restart Signal K')).toHaveCount(0)
 
     await crew.goto('#/settings/users')
     await expect(crew.getByText('This part is for admins')).toBeVisible()
+    await expect(main.locator('a[href="#/notifications"]')).toBeVisible()
     const refused: string[] = []
     crew.on('response', (response) => response.status() === 401 && refused.push(response.url()))
     await crew.goto('#/data/environment/wind/speedApparent')
@@ -287,6 +288,17 @@ test.describe('the bar over an app', () => {
     await link.goto(KIP)
     await link.getByRole('button', { name: 'Back' }).click()
     await expect(link).toHaveURL(/#\/$/)
+  })
+
+  test('leads Home, not back through the app, where the browser can’t step over it', async ({ page }) => {
+    await page.addInitScript(() => delete (Window.prototype as { navigation?: unknown }).navigation)
+    await page.addInitScript(() => delete (window as { navigation?: unknown }).navigation)
+    await page.goto('./#/')
+    await page.getByRole('link', { name: 'KIP' }).click()
+    await inside(page).getByRole('link', { name: 'Charts' }).click()
+    expect(await page.evaluate(() => 'navigation' in window)).toBe(false)
+    await page.getByRole('button', { name: 'Back' }).click()
+    await expect(page).toHaveURL(/#\/$/)
   })
 
   test('stays when the app isn’t there', async ({ page }) => {

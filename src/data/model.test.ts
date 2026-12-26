@@ -3,6 +3,7 @@ import contract from '../../test/contract/data.json'
 import {
   ago,
   applyDelta,
+  asMeta,
   flatten,
   formatValue,
   heardAt,
@@ -79,7 +80,8 @@ describe('applyDelta', () => {
 
 describe('names and values', () => {
   it.each(contract.names)('names "$path"', ({ path, displayName, ...expected }) => {
-    const item = { path, meta: { displayName } }
+    // As a screen gets it: a name that isn't text is no name.
+    const item = { path, meta: asMeta({ displayName }) }
     expect({ itemName: itemName(item), leafName: leafName(item), levelName: levelName(path) }).toEqual(expected)
   })
 

@@ -630,3 +630,21 @@ for (const [device, size] of Object.entries({
     }
   })
 }
+
+test('an alarm keeps clear of an open menu, and stays on the screen under a very long title', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 })
+  await says({ [FAST]: DRAGGING })
+  const toast = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
+  await page.goto('./#/apps/%40mxtommy%2Fkip')
+  await expect(toast).toBeVisible()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await expect(async () => {
+    const [menu, over] = [(await page.getByRole('menu').boundingBox())!, (await toast.boundingBox())!]
+    expect(menu.y + menu.height).toBeLessThanOrEqual(over.y)
+  }).toPass({ timeout: 5000 })
+  await page.getByRole('menuitem', { name: 'Reload' }).click()
+
+  await page.goto(`./#/settings/users/${'W'.repeat(500)}`)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^W+$/)
+  await expect(toast).toBeInViewport({ ratio: 1 })
+})

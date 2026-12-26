@@ -66,7 +66,7 @@ export function Page({
   useTitle(name ?? title)
   const bar = useRef<HTMLDivElement>(null)
   const large = useRef<HTMLDivElement>(null)
-  // Toasts go below both, and stay there while the page scrolls. See toastTop.ts.
+  // Toasts go below both, and stay there while the page scrolls. See toasts.css.
   usePublishedHeight(bar, '--page-bar')
   usePublishedHeight(large, '--page-title', !compact)
   const isScrolledAway = useIsUnder(bar, large, title, compact)
@@ -151,13 +151,13 @@ export function BackButton({ to, up }: { to: string; up?: boolean }) {
   const navigate = useNavigate()
   // The router numbers the pages of a visit from 0 in the browser's history. The first page keeps its number when a search
   // or signing in replaces its address, unlike its key.
-  // What an app did in its frame is in the same history, and Back leaves the app rather than undoing it. Browsers without
-  // `navigation` go through the app's own pages first.
+  // What an app did in its frame is in the same history. `navigation` steps over it, where a browser has it.
   const goBack = () => {
-    const { navigation } = window as { navigation?: { back: () => { finished: Promise<unknown> } } }
+    const { navigation } = window as { navigation?: { back: () => Record<'committed' | 'finished', Promise<unknown>> } }
     if (!navigation) return navigate(-1)
-    // Another move that takes its place isn't an error.
-    navigation.back().finished.catch(() => {})
+    const { committed, finished } = navigation.back()
+    // Another move that takes its place isn't an error, and neither is staying to save what was changed.
+    for (const step of [committed, finished]) step.catch(() => {})
   }
   const isFirstPage = () => !(history.state as { idx?: number } | null)?.idx
   return (
