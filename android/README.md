@@ -18,12 +18,12 @@ Try it against a Signal K server on your network, or on this computer at `10.0.2
 
 To try alerts, turn on Account › Alerts on this phone, touch Send a test, and lock the phone. `adb shell dumpsys deviceidle force-idle` puts it to sleep the way a night on the table does, and `adb shell dumpsys deviceidle unforce` wakes it.
 
-The checks to run before a pull request:
+CI runs these checks on a pull request that can affect the app:
 
 ```bash
 ./gradlew :core:test :server:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:bundleRelease
 ```
 
-To run one test class, name it: `./gradlew :core:test --tests '*ContractTest'`.
+While you work, run only what covers your change. To run one test class, name it: `./gradlew :core:test --tests '*ContractTest'`.
 
 `app/src/main/assets/third-party-notices.txt` credits the software the app includes. Add to it with a new dependency.
