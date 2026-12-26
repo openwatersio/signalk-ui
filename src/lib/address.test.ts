@@ -44,6 +44,7 @@ it('reads each name by itself where part of the address can’t be decoded', () 
   expect(read('/settings/connections/50%')).toEqual({ id: '50%' })
   expect(read('/settings/connections/mast%252Fhead/devices/50%')).toEqual({ id: 'mast%2Fhead', device: '50%' })
   expect(read('/settings/connections/50%/devices/mast%252Fhead')).toEqual({ id: '50%', device: 'mast%2Fhead' })
+  expect(read('/settings/connections/50%/devices/a%2Fb%20c')).toEqual({ id: '50%', device: 'a/b c' })
 })
 
 it('leaves the rest of an address alone', () =>
