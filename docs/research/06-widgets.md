@@ -63,8 +63,8 @@ A stored widget, from the demo configuration:
 - **Metadata.** `displayName` and `displayScale` are copied from Signal K metadata when a path is picked, then frozen. Zones are read live. The alarm color comes from notifications for the path, not from comparing the value to zones.
 - **Color** is a token (`contrast`, `blue`, `green`, `pink`, `orange`, `purple`, `yellow`, `grey`), not a hex value.
 - **Dashboards** are an ordered array, addressed by index. There are no per-device layouts; the documentation suggests a Signal K user per device.
-- **Version 5** renames the node wrapper (`selector` to `component`, `input` to `props`), writes to a new file version 13 and leaves the old file alone, and removes the per-widget timeout. `{type, uuid, config}` is unchanged.
-- **Extension.** No runtime mechanism. A closed pull request, [#1072](https://github.com/SK-Addons/Kip/pull/1072), generated a machine-readable catalog; its `bindingKind` of `paths-record`, `paths-array`, `datachart` or `none` is a useful classification. Configuration is being reworked in [#1267](https://github.com/SK-Addons/Kip/issues/1267) and [#1268](https://github.com/SK-Addons/Kip/issues/1268).
+- **Version 5** renames the node wrapper (`selector` to `component`, `input` to `props`), writes to a new file version 13 and leaves the old file alone, and removes the per-widget timeout. `{type, uuid, config}` is unchanged. On its `modern-ui` branch each widget declares its paths and options as data, in `PATHS` and `OPTIONS`, and the options dialog is built from them. [12-widget-platforms.md](12-widget-platforms.md#signal-k-apps) has an example.
+- **Extension.** No runtime mechanism. A closed pull request, [#1072](https://github.com/SK-Addons/Kip/pull/1072), generated a machine-readable catalog; its `bindingKind` of `paths-record`, `paths-array`, `datachart` or `none` is a useful classification. Widget options are being reworked in [#1269](https://github.com/SK-Addons/Kip/issues/1269), which has each widget declare its options for a dialog built from them, and [#1357](https://github.com/SK-Addons/Kip/issues/1357), which redesigns that dialog. How KIP stores and manages whole configurations is a separate rework, in [#1267](https://github.com/SK-Addons/Kip/issues/1267) and [#1268](https://github.com/SK-Addons/Kip/issues/1268).
 - **License.** MIT, with an added sentence that the repository may not be used to train AI models without permission.
 
 ### Skip
@@ -97,7 +97,7 @@ The original Freeboard dashboard, [Freeboard/freeboard](https://github.com/Freeb
 
 | Platform | A widget is | Custom widget without JavaScript | Settings form | Size | Renders natively |
 | --- | --- | --- | --- | --- | --- |
-| Home Assistant, built-in cards | `type` and options | Features inside a card; templates in a few cards | From a schema | 12 columns, with default, min and max | Yes, as an experiment on iOS |
+| Home Assistant, built-in cards | `type` and options | Features inside a card; templates in a few cards | An editor each card writes, or a schema | 12 columns, with default, min and max | Yes, as an experiment on iOS |
 | Home Assistant, custom cards | A JavaScript custom element | No | A schema or JavaScript | The same | No |
 | openHAB Main UI | A component tree with expressions | Yes | From declared parameters | Breakpoints | Only if the vocabulary were closed |
 | Grafana | A JSON panel | The Canvas panel | A builder in the plugin | 24 columns, or an automatic grid | The schema could; plugins could not |
@@ -118,9 +118,9 @@ color: yellow
 
 - **Binding.** A card names an entity. Name, icon, unit and color default from the entity and can be overridden. The [gauge card](https://www.home-assistant.io/dashboards/gauge/) adds `min`, `max` and `segments: [{from, color}]`.
 - **Size.** The sections view has 12 columns per section and rows of 56 px. A card's `getGridOptions()` gives default, minimum and maximum rows and columns, and the person's choice is stored on the card as `grid_options`. Home Assistant [concluded](https://www.home-assistant.io/blog/2024/03/04/dashboard-chapter-1/) that masonry, several screen sizes and drag-and-drop can't coexist: sections reflow, and the columns inside a section stay fixed so people keep their muscle memory.
-- **Settings.** [`getConfigForm()`](https://developers.home-assistant.io/docs/frontend/custom-ui/custom-card/) returns a schema of typed selectors such as entity, icon and attribute. `getStubConfig()` supplies the defaults for the picker.
+- **Settings.** [`getConfigForm()`](https://developers.home-assistant.io/docs/frontend/custom-ui/custom-card/) returns a schema of typed selectors such as entity, icon and attribute. Most built-in cards write an editor element with `getConfigElement()` instead. `getStubConfig()` supplies the defaults for the picker.
 - **Features** are small controls placed inside a host card, which hands them its entity. They are composition without code.
-- **Custom cards** are JavaScript modules that define a custom element and list themselves in `window.customCards`, distributed through HACS from GitHub. They run with the page's privileges and lean on internal elements that Home Assistant does not promise to keep; forum threads report breakage after upgrades.
+- **Custom cards** are JavaScript modules that define a custom element and list themselves in `window.customCards`, distributed through the Marketplace, which is built into Home Assistant from 2026.11 and uses the catalog HACS did. They run with the page's privileges and lean on internal elements that Home Assistant does not promise to keep; forum threads report breakage after upgrades.
 - **Native.** A ["Native UI" switch](https://github.com/home-assistant/iOS/pull/6475) in the iOS app draws dashboards in SwiftUI with no web view. It parses the same configuration, keeps an unknown card as a placeholder with its raw config, and does not support custom cards. Strategies, which are JavaScript that generates a dashboard, had to be written again in Swift.
 - **Home-screen widgets** on iOS and Android are a separate surface, configured separately, refreshing every 15 to 30 minutes at best.
 
@@ -316,10 +316,10 @@ All inference.
 
 - None of KIP, Skip or Freeboard-SK was run, and no real person's saved configuration was read.
 - Whether KIP 5's format changes again before release.
-- Whether the Plotter Extensions author and the server maintainers would welcome a host that isn't a chartplotter.
+- Whether the server maintainers would welcome a Plotter Extensions host that isn't a chartplotter. The API's author does, and says so in [issue 91](https://github.com/openwatersio/signalk-ui/issues/91).
 - The cost of iframes or of twenty live SVG tiles on an old tablet. Nothing was measured.
 - Binnacle's Plotter Extensions host, and the 28 extension packages one by one.
-- How Home Assistant's Android app renders dashboards, and how mature its iOS native renderer is beyond its own "experiment" label.
+- How complete each card is in Home Assistant's iOS native renderer, which is for TestFlight only and doesn't draw custom cards. Its Android app shows dashboards in a web view, and no native renderer for it was found ([widget platforms](12-widget-platforms.md#native-clients)).
 - The text of ISA-101 and of NMEA OneNet, neither of which is public.
 - Per-element SVG bindings in Ignition Perspective.
 - Swift implementations of CEL and MessageFormat 2 beyond a search.
