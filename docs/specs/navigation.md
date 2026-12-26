@@ -112,7 +112,7 @@ It is titled with the boat's name, and holds:
 
 1. **Who is signed in,** with Sign out. Someone who isn't signed in has Sign in there on the web. In the phone apps they have Request access and Sign in with a password, or See the request while one is waiting.
 2. **Units,** in the phone apps, since the boat keeps the choice.
-3. **The boat's settings,** for admins, in the groups [Settings](../features/settings.md) has today. Restart Signal K is with them, under Server.
+3. **The boat's settings,** for admins, in the groups [Settings](../features/settings.md) has. Restart Signal K is with them, under Server.
 
 Someone who isn't an admin sees the same Settings, and a boat's page without the boat's settings.
 
@@ -127,9 +127,9 @@ No address stops working.
 | Address | Opens |
 | --- | --- |
 | `/settings` | The first page of Settings, for everyone |
-| `/settings/server` | The boat's page, for everyone. It takes the search and the setting that `/settings` takes today, as `?q=` and `?setting=` |
+| `/settings/server` | The boat's page, for everyone. It takes a search as `?q=` and a setting as `?setting=` |
 | `/settings?setting=version` | The version on the boat's page, since that address was in a release and the version moves there |
-| Any other page under `/settings/` | The same page as today, for admins. Its Back leads to the boat's page |
+| Any other page under `/settings/` | The page of that setting, for admins. Its Back leads to the boat's page |
 | `/preferences` | The first page of Settings, which holds what was there |
 | `/?page=` and a dashboard's id | That dashboard. Home is `/`. The address says `page` because released versions do |
 | `/notifications`, `/data`, `/plugins`, `/apps/` and an app's id | The same as today |
