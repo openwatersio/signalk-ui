@@ -47,10 +47,18 @@ public struct BoatNotification: Sendable, Equatable, Identifiable {
 
     static func key(_ path: String, _ source: String?) -> String { "\(path) \(source ?? "")" }
 
-    /// Reads one from the value at its path. Nothing comes back for normal, nominal, a cleared one, or anything else.
+    /// How urgent a state is, or nothing when it's fine. Signal K passes on whatever a plugin sends, so one it doesn't have a
+    /// name for counts as a warning: something is wrong, and nobody knows how badly.
+    private static func level(of state: String) -> UrgentLevel? {
+        let name = state.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if ["", "normal", "nominal"].contains(name) { return nil }
+        return UrgentLevel(rawValue: name) ?? .warn
+    }
+
+    /// Reads one from the value at its path. Nothing comes back for normal, nominal, a cleared one, or one without a state.
     public init?(path: String, value: JSON, timestamp: String? = nil, source: String? = nil) {
         guard path.hasPrefix(Self.prefix), !Self.housekeeping.contains(where: path.hasPrefix),
-            let level = value["state"]?.string.flatMap(UrgentLevel.init)
+            let level = value["state"]?.string.flatMap(Self.level(of:))
         else { return nil }
         let status = value["status"]
         self.path = path
