@@ -561,10 +561,12 @@ export function useAnswerRequest() {
         return answer('approved')
       }
       // A denial goes to the first with the name too. All of them are denied, or the one meant could be the one left.
-      // Denying still works when the list can't be read.
+      // When the list can't be read, that is as many as the page shows. One that arrives meanwhile is answered last, so
+      // it stays.
+      const isSame = (r: AccessRequest) => r.accessIdentifier === accessIdentifier
       const same = await waitingAs(accessIdentifier).then(
         (waiting) => waiting.length,
-        () => 1
+        () => client.getQueryData(queries.accessRequests.queryKey)?.filter(isSame).length ?? 1
       )
       await answer('denied')
       try {

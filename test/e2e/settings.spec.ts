@@ -238,6 +238,22 @@ test.describe('access requests', () => {
     await stranger.dispose()
   })
 
+  test('denies every one on the page with the name when the list can’t be read', async ({ page, playwright }) => {
+    const stranger = await playwright.request.newContext({ baseURL: SERVER_URL })
+    const name = `${ASKING}${Date.now()}`
+    for (const password of ['one-password', 'another-password'])
+      await stranger.post('/signalk/v1/access/requests', { data: { userId: name, password } })
+    await page.goto('#/notifications')
+    const cards = page.getByRole('group', { name: `${name} wants an account` })
+    await expect(cards).toHaveCount(2)
+    await page.route('**/skServer/security/access/requests', (route) => route.abort())
+    await cards.first().getByRole('button', { name: 'Deny' }).click()
+    await expect(cards).toHaveCount(0)
+    const left = await (await page.request.get('/skServer/security/access/requests')).json()
+    expect(left.filter((r: { accessIdentifier: string }) => r.accessIdentifier === name)).toEqual([])
+    await stranger.dispose()
+  })
+
   test('approves nothing when the request on the page is gone', async ({ page, playwright }) => {
     const device = await playwright.request.newContext({ baseURL: SERVER_URL })
     const clientId = `${ASKING}${Date.now()}`
