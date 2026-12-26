@@ -231,9 +231,10 @@ test.describe('on a tablet', () => {
     const stops: (string | null)[] = []
     for (let press = 0; press < 4; press++) {
       await page.keyboard.press('Tab')
-      const at = await page
-        .locator(':focus')
-        .evaluate((one) => one.getAttribute('aria-label') ?? one.getAttribute('title'))
+      const at = await page.evaluate(() => {
+        const one = document.activeElement
+        return one?.getAttribute('aria-label') ?? one?.getAttribute('title') ?? null
+      })
       stops.push(at)
     }
     // The app itself is a stop between them.
