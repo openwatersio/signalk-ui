@@ -434,19 +434,34 @@ test('an update that needs a restart says so on every page, below no toast', asy
     socket.connectToServer()
     send = (message) => socket.send(JSON.stringify(message))
   })
+  let said = {}
+  // The page also asks again while something installs.
+  await page.route('**/skServer/appstore/available/', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...(await response.json()), ...said } })
+  })
   const store = page.waitForResponse('**/skServer/appstore/available/')
   await open(page, './#/data')
   const { installed, updates } = (await (await store).json()) as { installed: object[]; updates: object[] }
   const kip = { name: '@mxtommy/kip', version: '99.0.0', isWebapp: true }
-  const says = (...installing: object[]) =>
-    send({ type: 'APP_STORE_CHANGED', data: { installed, updates, installing } })
+  const others = ['a', 'b', 'c', 'd'].map((id) => ({ ...kip, name: `signalk-${id}`, displayName: `Plugin ${id}` }))
+  const says = (...installing: object[]) => {
+    const old = others.map((each) => ({ ...each, installedVersion: '1.0.0' }))
+    said = { installed: [...installed, ...old], updates, installing }
+    send({ type: 'APP_STORE_CHANGED', data: said })
+  }
   const bar = page.getByRole('status').filter({ hasText: /^Restart Signal K to finish/ })
-  says(kip, { ...kip, name: '@signalk/freeboard-sk', isInstalling: true })
-  // A restart would cut off the one still going on.
-  await expect(bar).toContainText('Still working on Freeboard-SK')
-  await expect(bar.getByRole('button', { name: 'Restart' })).toBeDisabled()
-  says(kip)
-  await expect(bar).toContainText('KIP')
+  await page.goto('./#/plugins/updates')
+  const row = (name: string) => page.getByRole('main').getByRole('link').filter({ hasText: name })
+  // A restart would cut off the ones still going on or waiting, so nothing asks for one yet.
+  for (const state of [{ isInstalling: true }, { isWaiting: true }]) {
+    says(kip, ...others.map((each) => ({ ...each, ...state })))
+    await expect(row('Plugin d')).toContainText(state.isWaiting ? 'Waiting' : 'Updating')
+    await expect(row('KIP')).toContainText('Needs restart')
+    await expect(bar).toHaveCount(0)
+  }
+  says(kip, ...others)
+  await expect(bar).toContainText('KIP, Plugin a, Plugin b, and 2 more')
   await expect(toasts(page).filter({ hasText: 'Restart' })).toHaveCount(0)
   for (const address of ['./#/notifications', './#/plugins/updates', './#/plugins/%40mxtommy%2Fkip', './#/']) {
     await page.goto(address)

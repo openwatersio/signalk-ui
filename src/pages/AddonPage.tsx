@@ -17,6 +17,7 @@ import { addressOf } from '@/addons/AddonList'
 import type { Change, Addon } from '@/addons/model'
 import { useAddon } from '@/addons/useAddons'
 import { alongWith, useInstallOf } from '@/addons/useInstallOf'
+import { appPath } from '@/home/model'
 import { queries, useUninstall } from '@/server/queries'
 import { PluginSettings } from '@/settings/PluginSettings'
 import { useTurnOn } from '@/settings/useTurnOn'
@@ -102,7 +103,7 @@ function MainAction({ addon: e }: { addon: Addon }) {
   return (
     <div className="flex flex-none flex-col gap-3 @lg:flex-row">
       {e.installed?.open && (
-        <ButtonLink variant={e.installed.update ? 'raised' : 'default'} className={size} href={e.installed.open}>
+        <ButtonLink variant={e.installed.update ? 'raised' : 'default'} className={size} to={appPath(e.id)}>
           Open
         </ButtonLink>
       )}

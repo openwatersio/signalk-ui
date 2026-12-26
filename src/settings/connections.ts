@@ -420,16 +420,19 @@ export function toServer(form: ConnectionForm, original?: Connection): Connectio
   // Without it here, the server would keep the one it has.
   if (type === 'SignalK' && isWebSocket(kind) && (form.token || original?.options?.token))
     shown.token = form.token ?? ''
-  const hidden = hiddenOptions(type, kind, original)
-  // With no address it would send to every device on the network.
-  if (kind === 'ydwg02-udp-canboatjs' && !shown.host) delete hidden.createDevice
+  const hidden: Record<string, unknown> = sameKind ? { ...original.options } : hiddenOptions(type, kind, original)
+  // With no address it would send to every device on the network, so it only listens until it has one.
+  if (kind === 'ydwg02-udp-canboatjs') {
+    if (!shown.host && !sameKind) delete hidden.createDevice
+    else if (shown.host && !original?.options?.host) hidden.createDevice ??= true
+  }
   return {
     id,
     enabled,
     logging,
     type,
     options: {
-      ...(sameKind ? original.options : hidden),
+      ...hidden,
       ...(kind !== undefined && { type: kind }),
       ...shown
     },
