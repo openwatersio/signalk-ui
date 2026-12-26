@@ -235,13 +235,13 @@ iOS has no menu on a large title, and one drawn by hand is missing from VoiceOve
 
 **A new tab opens over the page on iOS,** and Back returns to the page as it was, so a chart's help doesn't cost someone the chart. The two pages can talk to each other as in a browser. A tab that turns out to hold only a file closes at once, and the file comes to the page under it. Android opens it in the same place, and Back loads the page again.
 
-**What leads elsewhere opens there,** in the browser, or in the app for an email address or a phone number. A page can't start a message or a call without a touch. Coming back finds the page as it was, on Android in the same way as after choosing a file.
+**What leads elsewhere opens there,** in the browser, or in the app for an email address or a phone number. On Android a page can't start a message or a call without a touch, and iOS doesn't tell a touch from a link the page follows itself. Coming back finds the page as it was, on Android in the same way as after choosing a file.
 
-**A page's questions are the system's dialogs,** with the page's words and OK and Cancel. On iOS no question covers an alarm, so a new one closes the question, and a page can ask nothing until the alarm is answered or its line is closed. Either counts as Cancel. The share sheet for a file still can cover one.
+**A page's questions are the system's dialogs,** with the page's words and OK and Cancel. On iOS no question covers an alarm, so a new one closes the question, and a page can ask nothing until the alarm is answered or its line is closed, or while a tab covers it. Either counts as Cancel. The share sheet for a file still can cover one.
 
 **A page that wasn't made for a phone is shown whole,** as a browser shows it, and two fingers zoom in.
 
-**A web app can have the device's location on iOS,** once someone allows it. Android's web view gives it only to a page on https, and the app has no permission for it.
+**A web app can have the device's location only on https,** which few boats use. On iOS someone then has to allow it, and on Android the app has no permission for it.
 
 **A web app can't print,** on either.
 

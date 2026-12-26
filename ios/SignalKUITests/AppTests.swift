@@ -712,13 +712,16 @@ final class AppTests: XCTestCase {
         see(page.staticTexts["Told"])
         try await touch(page.buttons["Send"])
         see(app.staticTexts["It was sent"])
-        goBack()
+        // Reloading would send it again, so that leads back to the form.
+        app.navigationBars.buttons["Reload"].tap()
         see(page.staticTexts["Told"])
 
         // A form that got no answer isn't sent again without what was in it.
         try await touch(page.buttons["Lose"])
         see(app.buttons["Try again"]).tap()
         see(page.staticTexts["Told"])
+
+        XCTAssertEqual(way.count("POST /sent"), 1)
 
         // The web's Help is a link like this one.
         try await touch(page.links["Manual"])
@@ -1131,6 +1134,9 @@ private final class Way: @unchecked Sendable {
     /// What it answers by itself, by address or method and address: the type, with any more headers, and the text. Without a
     /// type it hangs up.
     var pages: [String: (String, String)] = [:]
+    /// What it answered by itself, as method and address.
+    private var answered: [String] = []
+    func count(_ request: String) -> Int { queue.sync { answered.filter { $0 == request }.count } }
     var address: String { "http://localhost:\(listener.port!.rawValue)" }
 
     var isOpen: Bool {
@@ -1195,6 +1201,7 @@ private final class Way: @unchecked Sendable {
                 let head = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "Connection: keep-alive", with: "Connection: close")
                 return join(connection, after: Data(head.utf8))
             }
+            answered.append("\(words[0]) \(words[1])")
             if type.isEmpty { return connection.cancel() }
             let answer = "HTTP/1.1 200 OK\r\nContent-Type: \(type)\r\nContent-Length: \(text.utf8.count)\r\nConnection: close\r\n\r\n\(text)"
             connection.send(content: Data(answer.utf8), contentContext: .finalMessage, isComplete: true, completion: .idempotent)

@@ -186,8 +186,8 @@ final class WebAppPage: NSObject {
         token = session.token
         defer { isDue = false }
         if view != nil, !hasMoved {
-            // A form isn't sent again by itself, and one that failed says so until someone has read it.
-            if isDue || failure != nil, hasArrived || !isForForm { reload() }
+            // Loading what a form led to would send the form again.
+            if isDue || failure != nil, !isForForm { reload() }
             return
         }
         if view == nil {
@@ -297,7 +297,7 @@ final class WebAppPage: NSObject {
     /// Goes back to waiting for the boat. The page is asked for once it is there.
     func wait() {
         // The form is still there on the page that sent it.
-        if isForForm, !hasArrived { return leave() }
+        if isForForm { return leave() }
         isDue = true
         startWaiting()
     }
@@ -309,7 +309,7 @@ final class WebAppPage: NSObject {
     }
 
     func reload() {
-        if isForForm, !hasArrived { return leave() }
+        if isForForm { return leave() }
         startWaiting()
         if hasArrived { view?.reload() } else if let start { view?.load(URLRequest(url: start)) }
     }
@@ -398,6 +398,8 @@ extension WebAppPage: WKNavigationDelegate, WKUIDelegate {
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        // The next page in the tab is no longer the form's.
+        if hasArrived { isForForm = false }
         hasArrived = true
         isLoading = false
     }
@@ -444,7 +446,8 @@ extension WebAppPage: WKNavigationDelegate, WKUIDelegate {
 
     private func ask(_ message: String, choices: [(String, Bool)], with prepare: (UIAlertController) -> Void = { _ in }) async -> Bool {
         // It would cover the alarm, and a page can ask again as often as it likes.
-        guard !hasAlarm, let presenter else { return false }
+        // One that a tab covers would seem to come from the tab.
+        guard !hasAlarm, tab == nil, let presenter else { return false }
         return await withCheckedContinuation { answered in
             let (id, alert) = (UUID(), UIAlertController(title: nil, message: message, preferredStyle: .alert))
             for (title, isYes) in choices {
@@ -508,7 +511,10 @@ extension WebAppPage: WKDownloadDelegate {
     func download(_ download: WKDownload, didFailWithError error: any Error, resumeData: Data?) {
         guard let folder = downloads.removeValue(forKey: download) else { return }
         remove(folder)
-        Task { _ = await ask("Couldn’t save the file", choices: [("OK", true)]) }
+        Task {
+            while view != nil, hasAlarm || tab != nil { try? await Task.sleep(for: .seconds(1)) }
+            _ = await ask("Couldn’t save the file", choices: [("OK", true)])
+        }
     }
 
     private func remove(_ folder: URL) { try? FileManager.default.removeItem(at: folder) }
