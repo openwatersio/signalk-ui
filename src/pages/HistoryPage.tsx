@@ -25,15 +25,15 @@ export function HistoryPage() {
           action={<ButtonLink to="/plugins/add?q=history">Find a plugin</ButtonLink>}
         >
           {missing?.isInstalled
-            ? 'Turn it on to get history back. No other installed plugin keeps history.'
-            : 'Install a plugin that keeps history, and turn it on.'}
+            ? 'Enable it to get history back. No other installed plugin keeps history.'
+            : 'Install a plugin that keeps history, and enable it.'}
         </Message>
       ) : (
         <>
           {missing && (
             <Card className="mb-5 px-4 py-3.5">
               {missing.isInstalled
-                ? `${missing.name} isn’t running, so ${inUse?.name} is in use for now. ${missing.name} takes over when it’s turned on.`
+                ? `${missing.name} isn’t running, so ${inUse?.name} is in use for now. ${missing.name} takes over when it’s enabled.`
                 : `The chosen plugin isn’t installed, so ${inUse?.name} is in use for now. Choose one to keep.`}
             </Card>
           )}

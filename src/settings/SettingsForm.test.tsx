@@ -333,7 +333,7 @@ it('opens the item of a list that needs fixing, however deep, each time it is sa
   }
   const values = { routes: [{ hosts: [{ label: 'Bow', host: 'x' }, { label: 'Stern' }] }] }
   const { onSave, user } = show(routes, values, { isFirstTime: true })
-  const save = () => user.click(screen.getByRole('button', { name: 'Save and turn on' }))
+  const save = () => user.click(screen.getByRole('button', { name: 'Save and enable' }))
   expect(screen.queryByRole('button', { name: 'Stern' })).toBeNull()
   await save()
   expect(document.activeElement).toBe(screen.getByLabelText(/^Host/))
@@ -377,7 +377,7 @@ it('opens nothing else when an item is removed after a mistake', async () => {
   const hosts = [nested('Bow'), nested('Stern', 'x'), nested('Mast', 'y')]
   const { user } = show(nestedSchema, { hosts }, { isFirstTime: true })
   await user.click(screen.getByRole('button', { name: 'Stern' }))
-  await user.click(screen.getByRole('button', { name: 'Save and turn on' }))
+  await user.click(screen.getByRole('button', { name: 'Save and enable' }))
   await user.click(screen.getByRole('button', { name: 'Remove Bow' }))
   expect(screen.getByRole('button', { name: 'Inner', expanded: false })).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Mast', expanded: false })).toBeTruthy()
@@ -385,7 +385,7 @@ it('opens nothing else when an item is removed after a mistake', async () => {
 
 it('keeps showing where a mistake is while something else is edited', async () => {
   const { user } = show(nestedSchema, { hosts: [nested('Bow')] }, { isFirstTime: true })
-  await user.click(screen.getByRole('button', { name: 'Save and turn on' }))
+  await user.click(screen.getByRole('button', { name: 'Save and enable' }))
   await user.type(screen.getByLabelText('Note'), 'x')
   await user.click(screen.getByRole('button', { name: 'Bow' }))
   await user.click(screen.getByRole('button', { name: 'Bow' }))
@@ -409,7 +409,7 @@ it('says what is wrong with a list whose name has a quote in it', async () => {
   const list = { type: 'array', title: 'Odd', minItems: 1, items: { type: 'string' } }
   const { onSave, user } = show({ properties: { 'a"b': list } } as RJSFSchema, {}, { isFirstTime: true })
   await user.click(screen.getByRole('button', { name: /^Remove/ }))
-  await user.click(screen.getByRole('button', { name: 'Save and turn on' }))
+  await user.click(screen.getByRole('button', { name: 'Save and enable' }))
   expect(screen.getByRole('alert').textContent).toMatch(/fewer than 1/)
   expect(onSave).not.toHaveBeenCalled()
 })

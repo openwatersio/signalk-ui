@@ -243,7 +243,7 @@ function Overview({ plugin: e }: { plugin: Plugin }) {
   const hasNews = !!status?.message && status.message !== 'Started' && !!plugin?.data?.enabled
   return (
     <Card>
-      {plugin && <TurnedOn plugin={plugin} />}
+      {plugin && <Enabled plugin={plugin} />}
       {status && (hasNews || lastError) && (
         <div className="relative px-4 py-3 after:absolute after:right-0 after:bottom-0 after:left-4 after:h-px after:bg-border">
           <p className="font-medium">Status</p>
@@ -281,13 +281,13 @@ function Overview({ plugin: e }: { plugin: Plugin }) {
   )
 }
 
-function TurnedOn({ plugin }: { plugin: NonNullable<NonNullable<Plugin['installed']>['plugin']> }) {
+function Enabled({ plugin }: { plugin: NonNullable<NonNullable<Plugin['installed']>['plugin']> }) {
   const { isOn, isPending, set } = useTurnOn(plugin)
   return (
     <Row
-      title="Turned on"
-      htmlFor="turned-on"
-      end={<Switch id="turned-on" checked={isOn} disabled={isPending} onCheckedChange={set} />}
+      title="Enabled"
+      htmlFor="enabled"
+      end={<Switch id="enabled" checked={isOn} disabled={isPending} onCheckedChange={set} />}
     />
   )
 }

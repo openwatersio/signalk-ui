@@ -18,15 +18,15 @@ import { useUpdates } from '@/plugins/useUpdates'
 
 const FILTERS = {
   all: { label: 'All plugins', empty: '', matches: () => true },
-  // A plugin with nothing to turn on is always working.
+  // A plugin with nothing to enable is always working.
   on: {
-    label: 'Turned on',
-    empty: 'Nothing is turned on',
+    label: 'Enabled',
+    empty: 'Nothing is enabled',
     matches: (e: Plugin) => !!e.installed && (e.installed.state ?? 'on') === 'on'
   },
   off: {
-    label: 'Turned off',
-    empty: 'Nothing is turned off',
+    label: 'Disabled',
+    empty: 'Nothing is disabled',
     matches: (e: Plugin) => !!e.installed?.state && e.installed.state !== 'on'
   },
   problems: { label: 'With problems', empty: 'No problems', matches: hasProblem }
@@ -131,7 +131,7 @@ function statusLine(e: Plugin) {
 
 function onOff(e: Plugin) {
   if (e.change) return <ChangeMark change={e.change} />
-  return e.installed?.state === 'off' && 'Off'
+  return e.installed?.state === 'off' && 'Disabled'
 }
 
 function MenuItems() {

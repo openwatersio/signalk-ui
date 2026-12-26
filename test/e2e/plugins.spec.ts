@@ -29,12 +29,12 @@ test('finds, installs, sets up and removes a plugin', async ({ page }) => {
   await restart(page, PLUGIN.name)
 
   // Still on the same page, which is now where you set it up.
-  const turnedOn = page.getByRole('switch', { name: 'Turned on' })
-  await expect(turnedOn).not.toBeChecked()
-  await turnedOn.click()
-  await expect(turnedOn).toBeChecked()
+  const enabled = page.getByRole('switch', { name: 'Enabled' })
+  await expect(enabled).not.toBeChecked()
+  await enabled.click()
+  await expect(enabled).toBeChecked()
   await page.reload()
-  await expect(turnedOn).toBeChecked()
+  await expect(enabled).toBeChecked()
 
   await page.getByRole('button', { name: 'More' }).click()
   await page.getByRole('menuitem', { name: 'Uninstall' }).click()
@@ -68,7 +68,7 @@ test('still lists and sets up what is installed without the internet', async ({ 
   await page.route('**/skServer/appstore/**', (route) => route.abort())
   await page.goto('#/plugins')
   await page.getByRole('link', { name: /^KIP/ }).click()
-  await expect(page.getByRole('switch', { name: 'Turned on' })).toBeVisible()
+  await expect(page.getByRole('switch', { name: 'Enabled' })).toBeVisible()
   await page.goto('#/plugins/add')
   await expect(page.getByText('Couldn’t load the plugin store')).toBeVisible({ timeout: 30_000 })
 })
@@ -247,13 +247,14 @@ test('narrows the list to what is on, off or needs setting up', async ({ page })
   await expect(setup.getByRole('link', { name: /^Fresh/ })).toBeVisible()
 
   await page.getByRole('combobox', { name: 'Filter' }).click()
-  await page.getByRole('option', { name: 'Turned on', exact: true }).click()
+  await page.getByRole('option', { name: 'Enabled', exact: true }).click()
   await expect(page).toHaveURL(/show=on/)
   await expect(page.getByRole('link', { name: /^Fresh/ })).toBeHidden()
-  await expect(page.getByRole('link', { name: /Off$/ })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /Disabled$/ })).toHaveCount(0)
   await expect(page.getByRole('link', { name: /^KIP/ })).toBeVisible()
 
   await page.goto('#/plugins?show=off')
+  await expect(page.getByRole('combobox', { name: 'Filter' })).toContainText('Disabled')
   await expect(page.getByRole('link', { name: /^Fresh/ })).toBeVisible()
   await expect(page.getByRole('link', { name: /^KIP/ })).toBeHidden()
 

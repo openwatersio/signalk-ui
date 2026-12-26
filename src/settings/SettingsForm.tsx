@@ -148,7 +148,7 @@ function PageForm({
           form={FORM_ID}
           status={isSaving ? 'Saving…' : saveLabel ? saveStatus : isChanged ? 'Not saved yet' : 'Not set up yet'}
           isSaving={isSaving}
-          label={saveLabel ?? (isFirstTime ? 'Save and turn on' : 'Save')}
+          label={saveLabel ?? (isFirstTime ? 'Save and enable' : 'Save')}
           onCancel={isChanged && !saveLabel ? () => setData(basis) : undefined}
         />
       )}
