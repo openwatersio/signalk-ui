@@ -505,13 +505,60 @@ it('says so once when the form is also saved, and forgets it when the change is 
   expect(screen.queryByRole('alert')).toBeNull()
 })
 
-it('says so when a required menu is closed without a choice, and not while it is open', async () => {
-  const { user } = show({ ...schema, required: ['level'] }, { level: 'legacy' })
+it.each([
+  ['nothing', {}, 'Required'],
+  ['something that isn’t a choice', { level: 'legacy' }, 'Choose one from the list']
+])('says so when a required menu with %s is left, and not while it is open', async (_, saved, says) => {
+  const { user } = show({ ...schema, required: ['level'] }, saved)
   const menu = screen.getByRole('combobox', { name: 'Level' })
   expect(menu.getAttribute('aria-required')).toBe('true')
   await user.click(menu)
+  await screen.findByRole('option', { name: 'alarm' })
+  expect(screen.queryByRole('alert')).toBeNull()
+  await user.keyboard('{Escape}')
+  await user.tab()
+  expect(screen.getByRole('alert').textContent).toBe(says)
+  expect(menu.getAttribute('aria-invalid')).toBe('true')
+  await user.click(menu)
   await user.click(await screen.findByRole('option', { name: 'alarm' }))
   expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it('keeps the error with its own item when a list changes', async () => {
+  const { user } = show(
+    {
+      type: 'object',
+      properties: {
+        ports: {
+          type: 'array',
+          items: { type: 'object', required: ['host'], properties: { host: { type: 'string', title: 'Host' } } }
+        }
+      }
+    },
+    { ports: [{}, {}] }
+  )
+  for (const name of ['Item 1', 'Item 2']) await user.click(screen.getByRole('button', { name }))
+  await user.click(screen.getAllByLabelText('Host')[0]!)
+  await user.tab()
+  expect(screen.getAllByRole('alert')).toHaveLength(1)
+  await user.click(screen.getByRole('button', { name: 'Move Item 1 down' }))
+  expect(screen.getByRole('alert').id).toBe('root_ports_1_host-error')
+  await user.click(screen.getByRole('button', { name: 'Remove Item 2' }))
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it('says so for a setting with a dot in its name', async () => {
+  const { user } = show({ required: ['gps.host'], properties: { 'gps.host': { type: 'string', title: 'Host' } } }, {})
+  await user.click(screen.getByLabelText('Host'))
+  await user.tab()
+  expect(screen.getByRole('alert').textContent).toBe('Required')
+})
+
+it('says so for the keyboard after the mouse came up outside the window', async () => {
+  const { user } = show(schema, {})
+  await user.pointer({ keys: '[MouseLeft>]', target: screen.getByLabelText('Name') })
+  await user.tab()
+  expect((await screen.findByRole('alert')).textContent).toBe('Required')
 })
 
 it('uses the form’s own words for a setting in a group that a choice brought up', async () => {

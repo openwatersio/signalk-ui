@@ -1,4 +1,4 @@
-import { type ComponentType, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type ComponentType, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
 import Form, { getDefaultRegistry } from '@rjsf/core'
 import {
@@ -14,9 +14,9 @@ import { LeaveGuard } from '@/components/LeaveGuard'
 import { SaveBar } from '@/components/SaveBar'
 import { SearchField } from '@/components/SearchField'
 import { asObject, withDefaults } from './defaults'
+import { EmptyContext, useEmpty } from './empty'
 import { AttemptContext, FindContext, SoughtContext } from './find'
 import { templates } from './templates'
-import { useLeftEmpty } from './useLeftEmpty'
 import { widgets } from './widgets'
 import { countFields, explainRest } from './schema'
 
@@ -92,14 +92,7 @@ function PageForm({
       // It throws when a setting's name has a quote in it. The error still shows.
     }
   }, [failed])
-  const reword: ErrorTransformer = useCallback(
-    (errors, ui) => {
-      const rest = explainRest(errors, ui)
-      return transformErrors?.(rest, ui) ?? rest
-    },
-    [transformErrors]
-  )
-  const { errors, leave, forget } = useLeftEmpty({ schema, uiSchema, data, validator, transformErrors: reword })
+  const { empty, forget } = useEmpty(transformErrors)
   const isChanged = !isSame(data, basis)
   const setting = useSearchParams()[0].get('setting')
 
@@ -121,33 +114,36 @@ function PageForm({
       <SoughtContext value={setting ? `root_${setting}` : undefined}>
         <FindContext value={find}>
           <AttemptContext value={failed.attempt}>
-            <Form
-              ref={form}
-              id={FORM_ID}
-              schema={schema}
-              uiSchema={uiSchema}
-              formData={data}
-              validator={validator}
-              templates={templates}
-              widgets={widgets}
-              fields={fields}
-              noHtml5Validate
-              showErrorList={false}
-              transformErrors={reword}
-              extraErrors={errors}
-              onBlur={leave}
-              onChange={(event) => setData(event.formData as Record<string, unknown>)}
-              onError={([first]) => {
-                setFind('')
-                setFailed(({ attempt }) => ({ attempt: attempt + 1, first }))
-              }}
-              onSubmit={(event) => {
-                if (onSave(event.formData as Record<string, unknown>) !== false) setSent(event.formData)
-              }}
-            >
-              {/* An empty child stops the form adding its own button. */}
-              <></>
-            </Form>
+            <EmptyContext value={empty}>
+              <Form
+                ref={form}
+                id={FORM_ID}
+                schema={schema}
+                uiSchema={uiSchema}
+                formData={data}
+                validator={validator}
+                templates={templates}
+                widgets={widgets}
+                fields={fields}
+                noHtml5Validate
+                showErrorList={false}
+                transformErrors={(errors, ui) => {
+                  const rest = explainRest(errors, ui)
+                  return transformErrors?.(rest, ui) ?? rest
+                }}
+                onChange={(event) => setData(event.formData as Record<string, unknown>)}
+                onError={([first]) => {
+                  setFind('')
+                  setFailed(({ attempt }) => ({ attempt: attempt + 1, first }))
+                }}
+                onSubmit={(event) => {
+                  if (onSave(event.formData as Record<string, unknown>) !== false) setSent(event.formData)
+                }}
+              >
+                {/* An empty child stops the form adding its own button. */}
+                <></>
+              </Form>
+            </EmptyContext>
           </AttemptContext>
         </FindContext>
       </SoughtContext>

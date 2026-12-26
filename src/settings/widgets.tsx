@@ -1,8 +1,10 @@
+import { use } from 'react'
 import { enumOptionsValueForIndex, type RegistryWidgetsType, type WidgetProps } from '@rjsf/utils'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+import { IsEmptyContext } from './empty'
 
 const NOTHING = ''
 
@@ -12,8 +14,8 @@ const CheckboxWidget = ({ id, value, disabled, readonly, onChange }: WidgetProps
 
 /** Choices are tracked by position because their values can be any type. */
 function SelectWidget(props: WidgetProps) {
-  const { id, value, options, required, disabled, readonly, schema, rawErrors, label, multiple, onChange, onBlur } =
-    props
+  const { id, value, options, required, disabled, readonly, schema, rawErrors, label, multiple, onChange } = props
+  const isWrong = use(IsEmptyContext) || !!rawErrors?.length
   if (multiple) return <CheckboxesWidget {...props} />
   const choices = options.enumOptions ?? []
   const items: Record<string, string> = Object.fromEntries(choices.map((c, i) => [String(i), c.label]))
@@ -24,7 +26,6 @@ function SelectWidget(props: WidgetProps) {
       items={{ [NOTHING]: 'Not set', ...items }}
       value={selected < 0 ? NOTHING : String(selected)}
       disabled={disabled || readonly}
-      onOpenChange={(isOpen) => !isOpen && onBlur(id, value)}
       onValueChange={(index) =>
         onChange(index === NOTHING || index === null ? options.emptyValue : enumOptionsValueForIndex(index, choices))
       }
@@ -32,11 +33,9 @@ function SelectWidget(props: WidgetProps) {
       <SelectTrigger
         id={id}
         aria-label={label}
-        aria-invalid={!!rawErrors?.length}
-        aria-describedby={rawErrors?.length ? `${id}-error` : undefined}
+        aria-invalid={isWrong}
+        aria-describedby={isWrong ? `${id}-error` : undefined}
         aria-required={required}
-        // Opening the menu takes the focus into it, which isn't leaving it.
-        onBlur={(event) => event.currentTarget.getAttribute('aria-expanded') !== 'true' && onBlur(id, value)}
         className="w-full"
       >
         <SelectValue />
@@ -90,22 +89,25 @@ const TextareaWidget = ({
   rawErrors,
   onChange,
   onBlur
-}: WidgetProps) => (
-  <Textarea
-    id={id}
-    aria-label={label}
-    aria-invalid={!!rawErrors?.length}
-    aria-describedby={rawErrors?.length ? `${id}-error` : undefined}
-    required={required}
-    disabled={disabled}
-    readOnly={readonly}
-    placeholder={placeholder}
-    rows={Number(options.rows ?? 4)}
-    value={(value as string | undefined) ?? ''}
-    onChange={(event) => onChange(event.target.value === '' ? options.emptyValue : event.target.value)}
-    onBlur={(event) => onBlur(id, event.target.value)}
-  />
-)
+}: WidgetProps) => {
+  const isWrong = use(IsEmptyContext) || !!rawErrors?.length
+  return (
+    <Textarea
+      id={id}
+      aria-label={label}
+      aria-invalid={isWrong}
+      aria-describedby={isWrong ? `${id}-error` : undefined}
+      required={required}
+      disabled={disabled}
+      readOnly={readonly}
+      placeholder={placeholder}
+      rows={Number(options.rows ?? 4)}
+      value={(value as string | undefined) ?? ''}
+      onChange={(event) => onChange(event.target.value === '' ? options.emptyValue : event.target.value)}
+      onBlur={(event) => onBlur(id, event.target.value)}
+    />
+  )
+}
 
 export const widgets: RegistryWidgetsType = {
   CheckboxWidget,

@@ -2,6 +2,7 @@ import { createContext, use, useState, type ReactElement, type ReactNode } from 
 import {
   getInputProps,
   getUiOptions,
+  optionsList,
   type ArrayFieldItemTemplateProps,
   type ArrayFieldTemplateProps,
   type BaseInputTemplateProps,
@@ -22,8 +23,9 @@ import { Section } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Disclosure } from './Disclosure'
+import { IsEmptyContext, useLeftEmpty } from './empty'
 import { FindContext, SoughtContext } from './find'
-import { hasErrors, isGroup, itemName, mentions, summaryOf, titleOf } from './schema'
+import { hasErrors, isGroup, itemName, mentions, NOT_LISTED, summaryOf, titleOf } from './schema'
 import { useSought } from './useSought'
 
 /*
@@ -133,19 +135,30 @@ function FieldTemplate(props: FieldTemplateProps) {
   const {
     id,
     label,
+    required,
     hidden,
     children,
     description,
     rawDescription,
     errors,
+    rawErrors,
     help,
     displayLabel,
     schema,
     uiSchema,
     fieldPathId,
-    registry
+    registry,
+    formData
   } = props
   const { className: marked, ...sought } = useSought(id, use(SoughtContext) === id)
+  const isMenu = registry.schemaUtils.isSelect(schema)
+  // One saved earlier may no longer be among the choices, and the menu then shows none.
+  const isUnlisted =
+    isMenu && formData !== undefined && !optionsList(schema, uiSchema)?.some((o) => o.value === formData)
+  const { message, leave } = useLeftEmpty(
+    String(fieldPathId.path.at(-1)),
+    !!required && (formData === undefined || isUnlisted)
+  )
   if (hidden) return <div hidden>{children}</div>
   if (isGroup(schema))
     return (
@@ -191,9 +204,14 @@ function FieldTemplate(props: FieldTemplateProps) {
         {displayLabel || isSwitch ? text : null}
         <div
           className={cn('min-w-0', isSwitch ? 'flex-none' : 'w-full', !isSwitch && !isWide && '@xl:w-72 @xl:flex-none')}
+          onBlur={({ currentTarget, target, relatedTarget }) => {
+            // Opening a menu takes the focus into it, which isn't leaving it.
+            const isWithin = currentTarget.contains(relatedTarget) || target.getAttribute('aria-expanded') === 'true'
+            if (required && !isWithin) leave()
+          }}
         >
-          {children}
-          {errors}
+          <IsEmptyContext value={!!message}>{children}</IsEmptyContext>
+          {message && !rawErrors?.length ? <ErrorText id={id}>{isUnlisted ? NOT_LISTED : message}</ErrorText> : errors}
         </div>
       </div>
     </WrapIfAdditional>
@@ -375,6 +393,7 @@ function BaseInputTemplate(props: BaseInputTemplateProps) {
     onBlur,
     onFocus
   } = props
+  const isWrong = use(IsEmptyContext) || !!rawErrors?.length
   const suggestions = Array.isArray(schema.examples) ? (schema.examples as unknown[]).map(String) : []
   const input = (
     <Input
@@ -382,8 +401,8 @@ function BaseInputTemplate(props: BaseInputTemplateProps) {
       id={id}
       name={htmlName || id}
       aria-label={label}
-      aria-invalid={!!rawErrors?.length}
-      aria-describedby={rawErrors?.length ? `${id}-error` : undefined}
+      aria-invalid={isWrong}
+      aria-describedby={isWrong ? `${id}-error` : undefined}
       required={required}
       disabled={disabled}
       readOnly={readonly}
@@ -411,12 +430,14 @@ function BaseInputTemplate(props: BaseInputTemplateProps) {
   )
 }
 
+const ErrorText = ({ id, children }: { id: string; children: ReactNode }) => (
+  <p id={`${id}-error`} role="alert" className="mt-1.5 text-sm text-destructive first-letter:uppercase">
+    {children}
+  </p>
+)
+
 const FieldErrorTemplate = ({ errors, fieldPathId }: FieldErrorProps) =>
-  errors?.length ? (
-    <p id={`${fieldPathId.$id}-error`} role="alert" className="mt-1.5 text-sm text-destructive first-letter:uppercase">
-      {[...new Set(errors)].join('. ')}
-    </p>
-  ) : null
+  errors?.length ? <ErrorText id={fieldPathId.$id}>{errors.join('. ')}</ErrorText> : null
 
 const DescriptionFieldTemplate = ({ description }: DescriptionFieldProps) =>
   description ? <Description>{description}</Description> : null
