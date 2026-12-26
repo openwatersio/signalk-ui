@@ -17,6 +17,7 @@ workflows:
     '.github/workflows/native.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-java@v6.3.0'
+        - 'actions/upload-artifact@v7.0.2'
         - 'android-actions/setup-android@v4.0.4'
         - 'gradle/actions@v6.5.0'
     '.github/workflows/nightly.yml':
@@ -27,6 +28,8 @@ workflows:
         - 'actions/upload-artifact@v7.0.2'
         - 'android-actions/setup-android@v4.0.4'
         - 'gradle/actions@v6.5.0'
+    '.github/workflows/older-ios-runs.yml':
+        - 'actions/checkout@v7.0.1'
     '.github/workflows/plugin-ci.yml':
         - 'actions/checkout@v7.0.1'
     '.github/workflows/preview.yml':

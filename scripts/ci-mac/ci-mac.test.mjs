@@ -419,7 +419,11 @@ it('lets each job that calls the iOS workflow read the repository', () => {
   expect(workflow).toContain('permissions: {}\n')
   const calls = workflow.split(/\n(?= {2}\S)/).filter((job) => job.includes('uses: ./'))
   expect(calls).toHaveLength(4)
-  for (const job of calls) expect(job).toContain('permissions:\n      contents: read\n')
+  // The one that tests also looks for earlier runs.
+  for (const job of calls) {
+    const looks = job.includes('/native.yml') ? 'actions: read\n      ' : ''
+    expect(job).toContain(`permissions:\n      ${looks}contents: read\n`)
+  }
 })
 
 it('agrees with the workflows on names', () => {

@@ -283,7 +283,7 @@ test('Data: an alarm limit', async ({ page }) => {
 
 test('Plugins: one plugin', async ({ page }) => {
   await open(page, 'dark', './#/plugins/signalk-to-nmea2000')
-  await expect(page.getByRole('button', { name: 'Save and turn on' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save and enable' })).toBeVisible()
   await shoot(page, 'plugin')
 })
 

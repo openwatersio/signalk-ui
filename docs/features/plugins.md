@@ -6,7 +6,7 @@ In the stock admin UI, installing one, setting it up and reading its log happen 
 
 ## One page for each plugin
 
-An installed plugin's page has its switch, its data, its log and its settings. A webapp with no plugin of its own has nothing to turn on or set up, so its page has only About. The settings are a form made from what the plugin declares, with a search box when it's long. A plugin that needs setting up can be saved and turned on in one step. Open, on a plugin that is also an app, shows the app beside the main menu, as it does from [Home](home.md). It asks first when the form has settings that aren't saved yet. A settings screen that a plugin brings itself can't say so, and what was typed there is lost. Saving with a mistake goes to the first setting that needs fixing, and opens the list item it's in if that was closed.
+An installed plugin's page has its switch, its data, its log and its settings. A webapp with no plugin of its own has nothing to enable or set up, so its page has only About. The settings are a form made from what the plugin declares, with a search box when it's long. A plugin that needs setting up can be saved and enabled in one step. Open, on a plugin that is also an app, shows the app beside the main menu, as it does from [Home](home.md). It asks first when the form has settings that aren't saved yet. A settings screen that a plugin brings itself can't say so, and what was typed there is lost. Saving with a mistake goes to the first setting that needs fixing, and opens the list item it's in if that was closed.
 
 <img src="../screenshots/plugin.png" alt="A plugin's page in dark colors, with its switch, data, log and settings" width="800">
 

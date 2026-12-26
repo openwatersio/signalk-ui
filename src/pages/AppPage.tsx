@@ -22,7 +22,7 @@ export function AppPage() {
         if (!app)
           return (
             <Message title="This app isn’t here" action={<ButtonLink to="/">See the boat’s apps</ButtonLink>}>
-              It may have been turned off or uninstalled.
+              It may have been disabled or uninstalled.
             </Message>
           )
         return <AppFrame app={app} />
