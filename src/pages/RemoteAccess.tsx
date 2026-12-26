@@ -21,41 +21,40 @@ interface RemoteAccessProps {
 
 /** What another Signal K server lets this one do, and a way to ask it for that. */
 export function RemoteAccess({ connection, form, onToken }: RemoteAccessProps) {
-  const remote = remoteOf(form)
-  return (
-    <Access
-      // Each server has its own request.
-      key={remote && `${remote.host}:${remote.port}`}
-      {...{ connection, form, onToken, remote }}
-    />
-  )
-}
-
-function Access({ connection, form, onToken, remote }: RemoteAccessProps & { remote?: Remote }) {
-  const [asked, setAsked] = useState(() => remote && readAsked(remote))
+  // Only the saved address is asked, so a token never goes to one that is half typed.
+  const saved = remoteOf(toForm(connection))
+  const remote = isSame(saved, remoteOf(form)) ? saved : undefined
+  const [asked, setAsked] = useState(() => saved && readAsked(saved))
   const ask = useRequestRemoteAccess()
-  const keep = (next?: RemoteRequest) => {
-    saveAsked(remote!, next)
+  const keep = (to: Remote, next?: RemoteRequest) => {
+    saveAsked(to, next)
     setAsked(next)
   }
-  if (remote && asked) return <Waiting {...{ connection, remote, asked, onToken }} onOver={() => keep()} />
+  if (saved && asked)
+    return <Waiting connection={connection} remote={saved} asked={asked} onToken={onToken} onOver={() => keep(saved)} />
   const token = form.token as string | undefined
-  const request = () =>
+  const request = (to: Remote) =>
     ask.mutate(
-      { remote: remote!, name: connection.id },
+      { remote: to, name: connection.id },
       {
-        onSuccess: keep,
+        onSuccess: (next) => keep(to, next),
         onError: (problem) => toast.error('Couldn’t request access', { description: problem.message || undefined })
       }
     )
   return (
     <TokenCard remote={remote} token={token} isSaved={!!token && token === tokenOf(connection)} onToken={onToken}>
-      <Button className="w-full" disabled={ask.isPending} onClick={request}>
+      <Button className="w-full" disabled={!remote || ask.isPending} onClick={() => remote && request(remote)}>
         {ask.isPending && <Spinner className="text-current" />} Request access
       </Button>
     </TokenCard>
   )
 }
+
+const isSame = (a?: Remote, b?: Remote) =>
+  a?.host === b?.host &&
+  String(a?.port) === String(b?.port) &&
+  a?.useTLS === b?.useTLS &&
+  !!a?.selfsignedcert === !!b?.selfsignedcert
 
 interface TokenCardProps {
   remote?: Remote
@@ -84,7 +83,7 @@ function TokenCard({ remote, token, isSaved, onToken, children }: TokenCardProps
           />
         )}
       </Field>
-      {remote && (!token || isRefused) && <div className="px-4 pt-1 pb-4">{children}</div>}
+      {(!token || isRefused) && <div className="px-4 pt-1 pb-4">{children}</div>}
     </Card>
   )
 }
@@ -106,9 +105,6 @@ function Waiting({ connection, remote, asked, onToken, onOver }: WaitingProps) {
     if (answer.is !== 'approved')
       return void toast.error(answer.is === 'denied' ? 'Your request was denied' : 'Your request expired')
     onToken(answer.token)
-    // With another address in the form, it is saved along with that.
-    const saved = remoteOf(toForm(connection))
-    if (saved?.host !== remote.host || String(saved.port) !== String(remote.port)) return
     save(
       { ...connection, options: { ...connection.options, token: answer.token }, originalId: connection.id },
       { onError: (problem) => toast.error('Couldn’t save', { description: problem.message }) }

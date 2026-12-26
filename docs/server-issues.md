@@ -379,6 +379,15 @@ These would help other clients the most:
 - **In this UI:** the bar that asks for a restart goes, and Settings says that Signal K is up to date, though it hasn't restarted.
 - **Status:** not reported upstream.
 
+## A search of the network gets in the way of itself and of new connections
+
+- **Where:** `src/discovery.ts` and `src/interfaces/providers.ts`, behind `PUT /skServer/runDiscovery`.
+- **What happens:** a search listens on UDP ports 2000, 2002 and 2052 for 5 to 10 seconds, and nothing else can. A connection that is added on one of them meanwhile fails with "address already in use" and doesn't try again. A second search meanwhile hears nothing on them. Starting a search empties the server's list without telling anyone, so whoever connects next gets the last search's results. Saving with `wasDiscovered` before any search since a restart fails, because the list doesn't exist yet.
+- **Evidence:** read in 2.38.2.
+- **In this UI:** Add connection doesn't search again within ten seconds, and leaves out what already is a connection. It doesn't send `wasDiscovered`. Something from an earlier search can show up in the list after the connection to Signal K drops. A connection that is typed in for one of those ports, and added within ten seconds, needs to be turned off and on.
+- **What would need to change:** the ports would be shared or let go when a connection needs them, an empty list would be sent when a search starts, and the list would exist from the start.
+- **Status:** not reported upstream.
+
 ## A search of the network throws when it finds a gateway
 
 - **Where:** `discover` in canboatjs, `lib/discovery.ts`, which `PUT /skServer/runDiscovery` runs.

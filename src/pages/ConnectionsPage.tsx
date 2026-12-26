@@ -11,6 +11,7 @@ import { Lead } from '@/components/Lead'
 import { Page, Section } from '@/components/Page'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Switch } from '@/components/ui/switch'
+import { useConnectionOpens, useConnectionState } from '@/server/connection'
 import { queries, useDeleteConnection, useDiscover, useSaveConnection } from '@/server/queries'
 import type { Connection } from '@/server/types'
 import {
@@ -18,7 +19,7 @@ import {
   describeFound,
   explainErrors,
   foundForm,
-  foundToServer,
+  notAdded,
   toForm,
   toServer,
   typeTitle,
@@ -118,7 +119,7 @@ export function ConnectionPage() {
   const title = isNew ? 'Add connection' : id
 
   const onSave = (form: Record<string, unknown>) => {
-    const next = found ? foundToServer(form, found) : toServer(form, connection)
+    const next = toServer(form, connection)
     save.mutate(next, {
       onSuccess: () => {
         if (isNew || next.id !== id) void navigate(pathOf(next.id), { replace: true, state: SAVED })
@@ -205,17 +206,25 @@ interface Chosen {
 
 /** How long Signal K listens for most of what it can find. A slower one still joins the list. */
 const SEARCH_MS = 10_000
+/** A second search during the first misses what the first has heard, so coming back to the page doesn't start one. */
+let lastSearch = { opens: -1, at: 0 }
 
 /** What Signal K finds on the network while the page is open. Choosing one fills in the form. */
 function Discovered({ existing }: { existing: Connection[] }) {
-  const { data: found = [] } = useQuery(queries.discovered)
+  const found = notAdded(useQuery(queries.discovered).data ?? [], existing)
   const { mutate: discover, isError } = useDiscover()
   const [isOver, setIsOver] = useState(false)
+  const isOpen = useConnectionState() === 'open'
+  const opens = useConnectionOpens()
   useEffect(() => {
-    discover()
+    // What it finds before the connection is open would be missed.
+    if (isOpen && (lastSearch.opens !== opens || Date.now() - lastSearch.at > SEARCH_MS)) {
+      lastSearch = { opens, at: Date.now() }
+      discover()
+    }
     const timer = setTimeout(() => setIsOver(true), SEARCH_MS)
     return () => clearTimeout(timer)
-  }, [discover])
+  }, [discover, isOpen, opens])
   if (!found.length && (isOver || isError)) return null
   return (
     <div className="mb-6 *:first:mt-0">
