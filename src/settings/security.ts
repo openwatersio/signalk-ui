@@ -47,7 +47,7 @@ export const newUserSchema: RJSFSchema = {
   required: ['userId', 'password', 'type'],
   properties: {
     // "new" is the address of the page that adds one.
-    userId: { type: 'string', title: 'Username', pattern: '^(?!new$)[^/\\\\]+$' },
+    userId: { type: 'string', title: 'Username', pattern: '^(?![Nn][Ee][Ww]$)[^/\\\\]+$' },
     password: { type: 'string', title: 'Password', format: 'password' },
     type: permission
   }

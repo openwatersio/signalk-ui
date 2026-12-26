@@ -11,6 +11,8 @@ export interface LoginStatus {
   noUsers?: boolean
   /** Security was turned on since Signal K started, and starts when it next does. */
   securityWasEnabled?: boolean
+  /** Whether someone without an account can ask an admin for one. */
+  allowNewUserRegistration?: boolean
   oidcEnabled?: boolean
   oidcLoginUrl?: string
   oidcProviderName?: string

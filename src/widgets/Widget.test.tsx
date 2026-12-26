@@ -127,6 +127,30 @@ describe('a solar charger that reports more than fits', () => {
   })
 })
 
+describe('a widget with nothing to show', () => {
+  it.each([
+    ['engine', 'Choose an engine'],
+    ['alternator', 'Choose an alternator'],
+    ['solar-charger', 'Choose a solar charger'],
+    ['number', 'Choose a value']
+  ])('says what to choose for %s', (widget, said) => {
+    render(<Widget item={{ type: 'widget', id: 'w', widget, size: '2x1' }} context={contextOf()} />)
+    screen.getByText(said)
+  })
+
+  it('keeps the unit beside a dash, whether the boat chose one to show or not', () => {
+    const at = 'electrical.chargers.shore'
+    const item = { type: 'widget', id: 'c', widget: 'charger', root: at, size: '2x1' } as const
+    const context = contextOf(
+      { path: `${at}.voltage`, value: null, meta: { units: 'V' } },
+      { path: `${at}.current`, value: null, meta: { units: 'A', displayUnits: { formula: 'value', symbol: 'amp' } } }
+    )
+    render(<Widget item={item} context={context} />)
+    screen.getByText('V')
+    screen.getByText('amp')
+  })
+})
+
 describe('a tank', () => {
   const tank = { type: 'widget', id: 't', widget: 'tank', root: 'tanks.fuel.0', size: '2x1' } as const
   const liters = (path: string, value: number, more: object = {}) => ({

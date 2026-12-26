@@ -32,38 +32,41 @@ const listen = (page: Page) =>
   })
 const tones = (page: Page) => page.evaluate(() => (window as unknown as { tones: number }).tones)
 
-test('an alarm sounds until it is snoozed on this device, and again when asked', async ({ page }) => {
-  await listen(page)
-  await raise('alarm')
-  await page.goto('./')
-  const toast = page.getByRole('group', { name: 'Going too fast' })
-  await expect.poll(() => tones(page)).toBeGreaterThan(5)
-  await toast.getByRole('button', { name: 'Snooze' }).click()
-  // It is quiet already, and stays in view while someone picks how long.
+const isQuiet = async (page: Page) => {
   const before = await tones(page)
   await page.waitForTimeout(2500)
   expect(await tones(page)).toBe(before)
-  await expect(toast).toBeVisible()
-  await page.getByRole('menuitem', { name: 'For 1 hour' }).click()
-  await expect(toast).toHaveCount(0)
-  await page.goto('#/notifications')
-  const row = page.getByRole('listitem').filter({ hasText: 'Going too fast' })
-  await expect(row).toContainText('Snoozed for 60 min')
-  await row.getByRole('button', { name: 'Snooze' }).click()
-  await page.getByRole('menuitem', { name: 'Stop snoozing' }).click()
-  await expect.poll(() => tones(page)).toBeGreaterThan(before)
+}
+
+test('an alarm sounds until someone silences it on any screen', async ({ page, browser }) => {
+  await listen(page)
+  await raise('alarm')
+  await page.goto('./')
+  await expect.poll(() => tones(page)).toBeGreaterThan(5)
+  // A browser of its own, since tabs of the same one already take turns.
+  const context = await browser.newContext({ storageState: SIGNED_IN })
+  const other = await context.newPage()
+  await other.goto('./#/notifications')
+  await other
+    .getByRole('listitem')
+    .filter({ hasText: 'Going too fast' })
+    .getByRole('button', { name: 'Silence' })
+    .click()
+  await expect(page.getByRole('group', { name: 'Going too fast' })).toContainText('Alarm · silenced')
+  await context.close()
+  await isQuiet(page)
 })
 
-test('an emergency sounds with its sound turned off, and is snoozed for a minute', async ({ page }) => {
+test('an emergency sounds with its sound turned off, until someone acknowledges it', async ({ page }) => {
   await listen(page)
   await raise('emergency', ['visual'])
   await page.goto('./')
   const toast = page.getByRole('group', { name: 'Going too fast' })
   await expect.poll(() => tones(page)).toBeGreaterThan(3)
-  await toast.getByRole('button', { name: 'Snooze' }).click()
+  await expect(toast.getByRole('button')).toHaveCount(1)
+  await toast.getByRole('button', { name: 'Acknowledge' }).click()
   await expect(toast).toHaveCount(0)
-  await page.goto('#/notifications')
-  await expect(page.getByText('Snoozed for 1 min')).toBeVisible()
+  await isQuiet(page)
 })
 
 test('a warning chimes once when it arrives', async ({ page }) => {
@@ -175,7 +178,10 @@ test('a limit’s row says that it makes no sound', async ({ page }) => {
   await expect(row).not.toContainText('No sound')
 })
 
-test('can be snoozed from the sign-in page that covers unsaved changes', async ({ page, context }) => {
+test('an alarm sounds over the sign-in page that covers unsaved changes, until someone signed in answers', async ({
+  page,
+  context
+}) => {
   await listen(page)
   await raise('alarm')
   await page.goto('#/settings/priority')
@@ -188,16 +194,15 @@ test('can be snoozed from the sign-in page that covers unsaved changes', async (
   // Anyone may be looking, so it doesn't say what is wrong.
   const toast = page.getByRole('group', { name: 'An alarm is sounding' })
   await expect(page.getByText('Going too fast')).toHaveCount(0)
-  await expect(toast.getByRole('button')).toHaveCount(1)
-  await toast.getByRole('button', { name: 'Snooze' }).click()
-  await page.getByRole('menuitem', { name: 'For 5 minutes' }).click()
-  await expect(toast).toHaveCount(0)
+  await expect(toast).toBeVisible()
+  await expect(toast.getByRole('button')).toHaveCount(0)
   const before = await tones(page)
-  await page.waitForTimeout(2500)
-  expect(await tones(page)).toBe(before)
-  // Still quiet once they are back.
+  await expect.poll(() => tones(page)).toBeGreaterThan(before)
   await signIn.getByLabel('Password').fill('admin')
   await signIn.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByLabel('Delay (seconds)')).toHaveValue('30')
-  await expect(page.getByText('Going too fast')).toHaveCount(0)
+  const named = page.getByRole('group', { name: 'Going too fast' })
+  await named.getByRole('button', { name: 'Silence' }).click()
+  await expect(named).toContainText('Alarm · silenced')
+  await isQuiet(page)
 })

@@ -25,7 +25,7 @@ A plugin doesn't need to know about this UI. It raises a notification in Signal 
 ## Where it shows
 
 - **A toast** over the page says what needs an answer or has just arrived.
-  - An alarm, an emergency or an access request stays until someone answers it on any device or it ends. It is there when the page opens, and comes back when someone leaves Notifications. An alarm is snoozed or acknowledged on its toast, even with a dialog open. Touching an access request opens it in Notifications.
+  - An alarm, an emergency or an access request stays until someone answers it on any device or it ends. It is there when the page opens, and comes back when someone leaves Notifications. An alarm is silenced or acknowledged on its toast, even with a dialog open. Touching an access request opens it in Notifications.
   - Anything else shows only when it's new, and leaves after a few seconds.
   - Several at once share a toast. A page that already says the same shows none.
   - An app that fills the screen leaves full screen when an alarm or emergency needs an answer.
@@ -48,7 +48,7 @@ Every device with the UI open sounds for the boat's notifications, and tries har
 
 One notification sounds at a time, the most urgent, and in a browser with several tabs open one tab does. An alert or warning that was already there when the page opened doesn't chime for having been there.
 
-- **Acknowledging it on any device** stops the sound on all of them, and [snoozing](#answering) stops it on one.
+- **[Silencing or acknowledging it](#answering)** on any device stops the sound on all of them.
 - **A limit with its sound turned off** makes none, and neither does one nobody has set a sound for. Its row on the value's page says "No sound". An emergency sounds either way.
 - **Preferences** has a switch for sound, its volume, and a test. They belong to the device. Sound is on to begin with.
 - **"Touch for sound"** is on an alarm, wherever it shows, while the browser is holding sound back, which most do until someone touches the page.
@@ -56,12 +56,12 @@ One notification sounds at a time, the most urgent, and in a browser with severa
 
 ## Answering
 
-A warning, an alarm or an emergency has two answers.
+A warning or an alarm has two answers, and both are for everyone.
 
-- **Snooze**, the bell with a slash, is for the device in your hand and tells nobody else, so it works for someone who isn't signed in. The sound stops and the toast leaves at the first touch, for 5 minutes. A menu then offers 1 hour, or until it ends. An emergency is snoozed for 1 minute, with no menu. The list says how long is left and can end it early. It also ends as soon as the notification gets more urgent, and it holds back no other notification.
-- **Acknowledge**, the check, is for everyone and says someone has seen it. The sound stops on every device, and the notification stays in the list, below the ones still waiting, until the condition ends.
+- **Silence**, the bell with a slash, stops the sound on every device. The notification still waits: an alarm stays over the page as "Alarm · silenced" until someone acknowledges it or it ends. It sounds again if it gets more urgent, or ends and comes back.
+- **Acknowledge**, the check, says someone has seen it. The sound stops on every device, and the notification stays in the list, below the ones still waiting, until the condition ends.
 
-An alert has only Acknowledge.
+An emergency has only Acknowledge, because Signal K doesn't let one be silenced. So does an alert, or anything else with no sound left to stop.
 
 **Approve** and **Deny** answer an access request. They come under the permission and, for a device, when it expires, which are always in view. The permission starts as what was asked for, or Read only when nothing was, and can be anything up to Admin. Requests have no page in Settings, since once answered there is nothing left to manage: an approved person is in Users, and a device in Devices.
 
@@ -69,15 +69,17 @@ An alert has only Acknowledge.
 
 The toast of an alarm or emergency has no way to close it but these two. Any other can be closed, which answers nothing: it stays in the list, and the toast is gone from that screen until the page is opened again, it becomes more urgent, or it is raised again, as it is when Signal K restarts.
 
-Other than Snooze, answers go to Signal K and come back to every device. Someone who can only read has just Snooze.
+Answers go to Signal K and come back to every device. Someone who isn't signed in, or can only view, has none. They can turn all sound off for their own device in Preferences, emergencies included.
 
 ## What it doesn't do yet
 
 - It works while the UI is open. It can't reach a phone that is asleep or ashore, and an iPhone or iPad makes no sound while another app is in front.
-- After Signal K stops answering, an alarm that was sounding goes on until it is snoozed or this device's sound is turned off, since nothing says that it ended.
-- Signal K's own Silence, which stops the sound for every app and never comes back, isn't offered. One used elsewhere is followed.
-- Sound settings and snoozes are kept for each address. A device with the UI open at two addresses of the same boat sounds twice.
-- **Until it ends** can end early when the page is opened again, on every tab of that device. The page can't tell a new alarm from one whose value dipped back inside its limit for a moment, so it sounds. For a source that doesn't say when it raised the alarm, such as NMEA 2000, that happens an hour after the snooze.
+- After Signal K stops answering, an alarm that was sounding goes on until this device's sound is turned off, since nothing says that it ended and no answer can get through. The same goes for one that sounds while Signal K's notification handling is turned off.
+- Nobody can quiet an alarm for a while. Silence has no end and can't be undone, so one that nobody acknowledges stays quiet until it ends or gets more urgent.
+- A value that hovers at its limit sounds again each time it comes back, even just after someone silenced it.
+- With the Anchor Alarm plugin's warning turned on, silencing or acknowledging the warning takes the sound off the alarm that follows when the anchor drags. The plugin copies the sound setting that the answer took away.
+- Over changes that weren't saved, the sign-in page has no answers and no way to Preferences. An alarm sounds there until someone signs in, leaves the page or answers on another device.
+- Sound settings are kept for each address. A device with the UI open at two addresses of the same boat sounds twice.
 - An app that makes its own alarm sound, such as KIP, sounds as well.
 - The sign-in page of a boat that isn't open to everyone shows no alarms, and doesn't say so. Signal K sends notifications only to someone signed in. Over changes that weren't saved, alarms show without saying what they are, until Signal K stops sending them.
 - It keeps no history. A notification leaves the list when it ends.
