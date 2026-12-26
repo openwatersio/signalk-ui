@@ -251,11 +251,11 @@ jobs:
           TRIED_AGAIN: ${{ needs.find-mac-again.outputs.label == format('ci-mac-{0}-{1}-again', github.run_id, github.run_attempt) }}
           RETRY: ${{ inputs.app && 'start a new run of the nightly' || 'run all jobs again, not only the failed ones' }}
         run: |
-          if [[ $TRIED_AGAIN == true ]]; then why='Our Mac lost the tests twice, most likely because it ran out of memory.'
+          if [[ $TRIED_AGAIN == true ]]; then why='Our Mac lost the tests twice. Running out of memory is the usual reason.'
           elif [[ $TRIED == true ]]; then why='Our Mac lost the tests and did not take them again.'
           elif [[ -n $LABEL ]]; then why='Only some of the jobs were run again, and our Mac takes only a whole run.'
           else why='None of our Macs took the tests.'; fi
-          echo "::error title=iOS app not tested::$why Unless one of its steps failed, this says nothing about the app. To test it, $RETRY."
+          echo "::error title=iOS app not tested::$why Unless one of its steps failed or ran out of time, this says nothing about the app. To test it, $RETRY."
           echo "The iOS app wasn't tested. $why To test it, $RETRY." >> "$GITHUB_STEP_SUMMARY"
 
       - env:

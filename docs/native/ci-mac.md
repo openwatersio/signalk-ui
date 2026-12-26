@@ -13,7 +13,7 @@ GitHub often has no Mac free, and the alarm tests fail on the ones it has, so iO
 
 If no Mac answers, a test run fails and says that the app wasn't tested. An upload goes to GitHub's.
 
-If our Mac runs low on memory during a test job, the program stops the job, and it can take GitHub ten minutes to notice. **Find a Mac again** then waits up to three hours for the same Mac, and the job starts over there. The Mac doesn't answer if a step had already failed, if the job ran out of time, or if the program has restarted since. Without an answer, or if the second try is stopped too, the run fails and says why. Unless one of its steps failed, that says nothing about the app, so run all jobs again, or start a new run of the nightly. An upload isn't tried again on ours, and goes to GitHub's.
+If our Mac runs low on memory during a test job, the program stops the job, and it can take GitHub ten minutes to notice. **Find a Mac again** then waits up to three hours for the same Mac, and the job starts over there. The Mac doesn't answer if a step had already failed, if the job ran out of time, or if the program has restarted since. Without an answer, or if the second try is stopped too, the run fails and says why. Unless one of its steps failed or ran out of time, that says nothing about the app, so run all jobs again, or start a new run of the nightly. An upload isn't tried again on ours, and goes to GitHub's.
 
 If memory runs low before the job has begun, the run stays in line, and our Mac takes it once more when there is room.
 
