@@ -3,10 +3,14 @@ import { cn } from 'cn'
 import { ChevronLeft } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { MoreMenu } from '@/app/MoreMenu'
+import { useTitle } from '@/app/title'
 import { Button } from '@/components/ui/button'
 
 interface PageProps {
+  /** The page's heading, which also names it in the browser's tab and history. */
   title?: string
+  /** The page's name for the tab and history, on a page whose bar shows no title. */
+  name?: string
   /** Shown in place of the large title. It needs an `h1`. */
   heading?: ReactNode
   /** Something small beside the large title, such as a count that leads somewhere. */
@@ -43,6 +47,7 @@ interface PageProps {
  */
 export function Page({
   title,
+  name,
   heading,
   aside,
   back,
@@ -56,6 +61,7 @@ export function Page({
   wide,
   children
 }: PageProps) {
+  useTitle(name ?? title)
   const bar = useRef<HTMLDivElement>(null)
   const large = useRef<HTMLDivElement>(null)
   const isScrolledAway = useIsUnder(bar, large, title, compact)

@@ -12,6 +12,10 @@ What a screen has to get right in the web UI, on top of the [design guidelines](
 - **The menu holds only what belongs to that page.** A page with nothing to put in it has no menu. Actions for the whole server or app go in Settings, on the boat's page, and aren't worth a menu on a page just to repeat them. When something needs doing, Notifications offers it.
 - **An open app has a slim bar in its place,** with Back, the app's name, the bell and a "…" menu. "Open in new tab" is in that menu.
 
+## The browser's tab
+
+- **Every page names the tab, with its own heading first.** The browser's history, tabs and bookmarks then tell pages apart: "Connections · Signal K", or "Freeboard-SK · Signal K" for an open app. The name is the heading as the page shows it, such as a plugin's, a value's or a dashboard's, and nothing is worded for the tab alone. The frame every page is drawn in sets it from the heading, and [a test](../../test/titles.ts) opens every address to check.
+
 ## Rows and forms
 
 - **A row that opens something shows a chevron,** and no word saying the same.
