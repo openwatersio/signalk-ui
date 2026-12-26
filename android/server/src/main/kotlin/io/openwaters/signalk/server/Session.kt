@@ -1126,14 +1126,20 @@ class Session(
             fun isGone() = this@Session.stream !== stream
             say(Restart.Asking)
             val problem = try {
-                // Just connected, the phone can still show what was waiting before someone else began an install.
-                if (!isStoreCurrent && _housekeeping.value.waitingForRestart != null) {
+                // Someone else can have begun an install since the store was last read, and news of it is lost with the connection.
+                val isWaiting = _housekeeping.value.waitingForRestart != null
+                isStoreCurrent = false
+                storeProblem = null
+                // Something can change while it answers.
+                for (attempt in 1..3) {
                     readStore(reachable())
                     if (_housekeeping.value.restart != Restart.Asking) return@async
-                    if (_housekeeping.value.waitingForRestart == null) return@async say(null)
-                    // Without an answer, that install could be under way.
-                    if (!isStoreCurrent) return@async say(Restart.Failed(storeProblem ?: "It didn’t answer."))
+                    if (isStoreCurrent || storeProblem != null) break
                 }
+                // Without an answer, that install could be under way.
+                if (!isStoreCurrent) return@async say(Restart.Failed(storeProblem ?: "It didn’t answer."))
+                val now = _housekeeping.value
+                if (now.housekeeping.isChanging || (isWaiting && now.waitingForRestart == null)) return@async say(null)
                 withTimeoutOrNull(RESTART_LIMIT_MS.milliseconds) { reachable().ask("/skServer/restart", method = "PUT") } ?: throw IOException()
                 null
             } catch (error: IOException) {

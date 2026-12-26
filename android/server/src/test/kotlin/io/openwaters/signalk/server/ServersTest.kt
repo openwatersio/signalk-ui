@@ -210,6 +210,22 @@ class ServersTest {
         again.cancel()
     }
 
+    @Test fun aRestartIsNotSentBeforeAnyoneSaidThatAnInstallBegan() = runBlocking<Unit> {
+        val boat = busyBoat()
+        val session = add(boat.url).signedIn()
+        val looking = launch { session.housekeeping.collect {} }
+        session.untilHouse { it.waitingForRestart != null }
+        looking.cancel()
+        until { boat.eventSocket == null }
+        boat.instead["/skServer/appstore/available/"] = {
+            boat.json("""{"available":[],"installed":[],"updates":[],"installing":[{"name":"wind"},{"name":"moon","isInstalling":true}]}""")
+        }
+        assertEquals("Wind", session.housekeeping.value.waitingForRestart)
+        session.restartServer()
+        assertEquals(emptyList<String>(), boat.answers.toList())
+        assertNull(session.housekeeping.value.restart)
+    }
+
     @Test fun aRestartIsNotSentWhenTheStoreCannotSayWhatIsUnderWay() = runBlocking<Unit> {
         val boat = busyBoat()
         val good = boat.instead["/skServer/appstore/available/"]!!
