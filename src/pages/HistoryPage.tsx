@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { ButtonLink } from '@/components/ButtonLink'
 import { Card, Row } from '@/components/Card'
@@ -7,6 +8,10 @@ import { Page } from '@/components/Page'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useCanChooseHistory, useHistoryProviders } from '@/plugins/useHistoryProviders'
 import { useChooseHistoryProvider } from '@/server/queries'
+
+/** One that is enabled can be running and still not keep history. */
+const isAway = ({ name, isDisabled }: { name: string; isDisabled: boolean }) =>
+  isDisabled ? `${name} isn’t running` : `${name} isn’t keeping history`
 
 export function HistoryPage() {
   const { isKnown, providers, inUse, missing } = useHistoryProviders()
@@ -21,11 +26,17 @@ export function HistoryPage() {
         <Loading />
       ) : !providers.length ? (
         <Message
-          title={missing?.isInstalled ? `${missing.name} isn’t running` : 'Nothing is keeping history'}
-          action={<ButtonLink to="/plugins/add?q=history">Find a plugin</ButtonLink>}
+          title={!missing?.isInstalled ? 'Nothing is keeping history' : isAway(missing)}
+          action={
+            missing?.log && !missing.isDisabled ? (
+              <ButtonLink to={missing.log}>{missing.name} log</ButtonLink>
+            ) : (
+              <ButtonLink to="/plugins/add?q=history">Find a plugin</ButtonLink>
+            )
+          }
         >
           {missing?.isInstalled
-            ? 'Enable it to get history back. No other installed plugin keeps history.'
+            ? `${missing.isDisabled ? 'Enable it to get history back. ' : ''}No other installed plugin keeps history.`
             : 'Install a plugin that keeps history, and enable it.'}
         </Message>
       ) : (
@@ -33,8 +44,17 @@ export function HistoryPage() {
           {missing && (
             <Card className="mb-5 px-4 py-3.5">
               {missing.isInstalled
-                ? `${missing.name} isn’t running, so ${inUse?.name} is in use for now. ${missing.name} takes over when it’s enabled.`
+                ? `${isAway(missing)}, so ${inUse?.name} is in use for now.`
                 : `The chosen plugin isn’t installed, so ${inUse?.name} is in use for now. Choose one to keep.`}
+              {missing.isDisabled && ` ${missing.name} takes over when it’s enabled.`}
+              {missing.log && !missing.isDisabled && (
+                <>
+                  {' '}
+                  <Link className="font-medium text-primary" to={missing.log}>
+                    {missing.name} log
+                  </Link>
+                </>
+              )}
             </Card>
           )}
           <Card>

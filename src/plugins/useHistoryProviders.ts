@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { queries } from '@/server/queries'
+import { addressOf } from './PluginList'
 import { usePlugins } from './usePlugins'
 import { compareVersions } from './versions'
 
@@ -19,7 +20,15 @@ export function useHistoryProviders() {
   const named = (id: string) => {
     const plugin = installed.find((e) => e.installed?.plugin?.id === id)
     // Without the list of what is installed, a warning about one that is beats silence about it.
-    return { id, name: plugin?.name ?? id, isInstalled: !!plugin || isPending || !!error }
+    const state = plugin?.installed?.state
+    return {
+      id,
+      name: plugin?.name ?? id,
+      isInstalled: !!plugin || isPending || !!error,
+      /** Known to be, rather than failing or still starting. */
+      isDisabled: state === 'off' || state === 'setup',
+      log: plugin && addressOf(plugin, 'log')
+    }
   }
   const isMissing = !!data?.configuredId && !data.configuredAvailable
   return {
