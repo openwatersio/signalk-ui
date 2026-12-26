@@ -1,94 +1,62 @@
-import { useMemo } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { useNavigate, useSearchParams } from 'react-router'
-import { ButtonLink } from '@/components/ButtonLink'
+import type { ReactNode } from 'react'
+import { Sailboat } from 'lucide-react'
+import { useSearchParams } from 'react-router'
+import { cn } from 'cn'
+import { AppearanceSettings } from '@/app/AppearanceSettings'
 import { Card, Row } from '@/components/Card'
-import { Loading, Message } from '@/components/Message'
-import { Page, Section } from '@/components/Page'
-import { Button } from '@/components/ui/button'
-import { SearchField } from '@/components/SearchField'
-import { useCanChooseHistory } from '@/plugins/useHistoryProviders'
-import { queries, useLogin } from '@/server/queries'
-import { isSearch } from '@/settings/find'
-import { createSettingsSearch, settingsGroups } from '@/settings/pages'
-import { ServerVersion } from '@/settings/ServerVersion'
+import { Page } from '@/components/Page'
+import { UnitSettings } from '@/data/UnitSettings'
+import { BackgroundSettings } from '@/home/BackgroundSettings'
+import { SoundSettings } from '@/notifications/SoundSettings'
+import { useIsAdmin } from '@/server/queries'
+import { SettingsSearch } from '@/settings/SettingsSearch'
+import { BOAT_ADDRESS, OWN } from '@/settings/pages'
+import { useSought } from '@/settings/useSought'
+import { useServerName, useWho } from '@/settings/who'
 
+/** The first page of Settings, for everyone: the boat, then what belongs to this person and this device. */
 export function SettingsPage() {
-  const canChooseHistory = useCanChooseHistory()
-  const isSecure = !!useLogin().data?.authenticationRequired
-  const security = useQuery({ ...queries.security, enabled: isSecure })
-  const server = useQuery(queries.serverSettings)
-  const groups = useMemo(
-    () => settingsGroups({ isSecure, canChooseHistory, security: security.data, server: server.data }),
-    [isSecure, canChooseHistory, security.data, server.data]
-  )
-  const search = useMemo(() => createSettingsSearch(groups), [groups])
-  // Kept in the address so that Back from a result returns to the same list.
-  const [params, setParams] = useSearchParams()
-  const query = params.get('q') ?? ''
-  const navigate = useNavigate()
-  const isSearching = isSearch(query)
-  const found = isSearching ? search(query) : []
-  // Without these, a setting that exists can't be found yet.
-  const missing = [server, ...(isSecure ? [security] : [])].filter((q) => q.data === undefined)
-  const failed = missing.filter((q) => q.error)
-  return (
-    <Page title="Settings">
-      <SearchField
-        label="Search settings"
-        value={query}
-        onChange={(q) => setParams(q ? { q } : {}, { replace: true })}
-        onEnter={found[0] && (() => void navigate(found[0]!.to))}
-      />
-      {isSearching && failed.length > 0 && (
-        <Card className="mt-6">
-          <Row
-            title="Couldn’t search every setting"
-            line={failed[0]!.error?.message}
-            end={
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={failed.some((q) => q.isFetching)}
-                onClick={() => failed.forEach((q) => void q.refetch())}
-              >
-                Try again
-              </Button>
-            }
-          />
-        </Card>
-      )}
-      {!isSearching ? (
-        groups.map(({ title, hasVersion, pages }) => (
-          <Section key={title ?? ''} title={title}>
-            <Card>
-              {hasVersion && <ServerVersion />}
-              {pages.map(({ to, title, line }) => (
-                <Row key={to} to={to} title={title} line={line} />
-              ))}
-            </Card>
-          </Section>
-        ))
-      ) : found.length ? (
-        <Card className="mt-6">
-          {found.map(({ to, title, line }) => (
-            <Row key={to} to={to} title={title} line={line} />
-          ))}
-        </Card>
-      ) : failed.length ? null : missing.length ? (
-        <Loading />
-      ) : (
-        <Message
-          title={`No settings match “${query.trim()}”`}
-          action={
-            <ButtonLink variant="secondary" to={`/plugins?q=${encodeURIComponent(query)}`}>
-              Search plugins
-            </ButtonLink>
+  const isAdmin = useIsAdmin()
+  const name = useServerName()
+  const who = useWho()
+  const settings = (
+    <>
+      <Card className="mt-6">
+        <Row
+          to={BOAT_ADDRESS}
+          title={name}
+          // It wraps where it is too long for a phone.
+          line={<span className="whitespace-normal">{who}</span>}
+          media={
+            <span className="grid size-10 flex-none place-items-center text-muted-foreground">
+              <Sailboat className="size-6" />
+            </span>
           }
-        >
-          Looking for a plugin? Its settings are on its own page.
-        </Message>
-      )}
-    </Page>
+        />
+      </Card>
+      <Sought id={OWN.colors}>
+        <AppearanceSettings />
+      </Sought>
+      <Sought id={OWN.units}>
+        <UnitSettings />
+      </Sought>
+      <Sought id={OWN.sound}>
+        <SoundSettings />
+      </Sought>
+      <Sought id={OWN.background}>
+        <BackgroundSettings />
+      </Sought>
+    </>
+  )
+  return <Page title="Settings">{isAdmin ? <SettingsSearch>{() => settings}</SettingsSearch> : settings}</Page>
+}
+
+/** A part of the page that a search result can lead to. */
+function Sought({ id, children }: { id: string; children: ReactNode }) {
+  const { className, ...sought } = useSought(id, useSearchParams()[0].get('setting') === id, 'start')
+  return (
+    <div {...sought} className={cn('rounded-xl', className)}>
+      {children}
+    </div>
   )
 }

@@ -115,9 +115,9 @@ test('one of two tabs sounds, and the other when it closes', async ({ page, cont
   await expect.poll(() => tones(quiet)).toBeGreaterThan(before + 2)
 })
 
-test('Preferences turns sound off, sets its volume and tests it', async ({ page }) => {
+test('Settings turns sound off, sets its volume and tests it', async ({ page }) => {
   await listen(page)
-  await page.goto('#/preferences')
+  await page.goto('#/settings')
   const volume = page.getByRole('slider', { name: 'Volume' })
   await expect(volume).toHaveValue('75')
   await volume.fill('80')

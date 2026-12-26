@@ -20,7 +20,7 @@
 ## Specs
 
 - [Home](specs/home.md): apps, the header, the background, dashboards, nine kinds of widget, apps shown in place on a dashboard, and the dashboards a boat starts with are built. Placing things freely is not
-- [The main menu](specs/navigation.md): dashboards in the menu, the bell, the bar over an open app, and Settings for everyone. Not built
+- [The main menu](specs/navigation.md): dashboards in the menu, the bell, the bar over an open app, and Settings for everyone. Only Settings is built, on the web
 - [Widgets](specs/widgets.md): the format for widgets, for us, plugins and people. A draft
 - [Notifications](specs/notifications.md): the page is [built](features/notifications.md). This is the design, with what comes next, such as taking over the screen
 

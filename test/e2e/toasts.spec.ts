@@ -1,6 +1,7 @@
 import { expect, SIGNED_IN, test, type BrowserContext, type Locator, type Page } from '../fixtures'
 import { report } from '../report'
 import { SERVER_URL } from '../ports'
+import { askToRestart } from '../account'
 
 const FAST = 'notifications.navigation.anchor'
 const LOW = 'notifications.tanks.fuel.0.currentLevel'
@@ -238,8 +239,7 @@ test('several at once share a toast that leads to all of them', async ({ page })
 
 test('an alarm can be seen and answered over an open dialog, which stays open', async ({ page }) => {
   await open(page, './#/settings')
-  await page.getByRole('button', { name: 'Account' }).click()
-  await page.getByRole('menuitem', { name: 'Restart Signal K' }).click()
+  await askToRestart(page)
   const dialog = page.getByRole('alertdialog')
   await expect(dialog).toBeVisible()
   await says({ [FAST]: DRAGGING })

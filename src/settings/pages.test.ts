@@ -3,7 +3,7 @@ import type { ServerSettings } from '@/server/types'
 import { createSettingsSearch, settingsGroups } from './pages'
 
 const server = { options: {}, courseApi: {}, interfaces: { rest: true, 'my-part': true } } as unknown as ServerSettings
-const situation = { isSecure: true, canChooseHistory: true, security: {}, server }
+const situation = { isSecure: true, canChooseHistory: true, hasPhotos: true, security: {}, server }
 const find = (query: string, more: Partial<typeof situation> = {}) =>
   createSettingsSearch(settingsGroups({ ...situation, ...more }))(query).map((f) => f.to)
 
@@ -34,10 +34,13 @@ it.each([
   ['access requests', '/settings/devices'],
   ['restore', '/settings/backups'],
   ['conections', '/settings/connections'],
-  ['units', '/preferences?from=settings'],
-  ['upgrade', '/settings?setting=version'],
-  ['background', '/preferences?from=settings'],
-  ['dark mode', '/preferences?from=settings']
+  ['units', '/settings?setting=units'],
+  ['upgrade', '/settings/server?setting=version'],
+  ['restart', '/settings/server?setting=restart'],
+  ['background', '/settings?setting=background'],
+  ['dark mode', '/settings?setting=colors'],
+  ['volume', '/settings?setting=sound'],
+  ['preferences', '/settings?setting=units']
 ])('finds %s', (query, to) => expect(find(query)).toContain(to))
 
 it('finds a page by its name without everything on it', () => {
@@ -60,6 +63,9 @@ it('finds a setting that another one hides only while it shows', () => {
   expect(find('newest files', { server: hidden })).toContain('/settings/data-logs?setting=keepMostRecentLogsOnly')
 })
 
+it('finds Restart only where Signal K can restart itself', () =>
+  expect(find('restart signal', { isSecure: false })).not.toContain('/settings/server?setting=restart'))
+
 it('gives every setting an address of its own', () => {
   const all = find('')
   expect(new Set(all).size).toBe(all.length)
@@ -67,4 +73,9 @@ it('gives every setting an address of its own', () => {
 
 it.each(['security off', 'security disabled'])('finds Security by “%s” while it is disabled', (query) => {
   expect(find(query, { isSecure: false })).toEqual(['/settings/security'])
+})
+
+it('finds the Home background only when there are photos', () => {
+  expect(find('background')).toContain('/settings?setting=background')
+  expect(find('background', { hasPhotos: false })).not.toContain('/settings?setting=background')
 })

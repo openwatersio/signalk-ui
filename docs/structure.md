@@ -1,6 +1,6 @@
 # Where things live
 
-This is how the UI is organized. Developer tools, the search for the whole app and a list of every alert are not built yet. Neither is the main menu as it is here: today it also has Notifications and Account, Settings is for admins, and dashboards are tabs or dots inside Home. The [roadmap](ROADMAP.md) has what remains.
+This is how the UI is organized. Developer tools, the search for the whole app and a list of every alert are not built yet. Neither is the main menu as it is here: today it also has Notifications, and dashboards are tabs or dots inside Home. The [roadmap](ROADMAP.md) has what remains.
 
 ## Goal
 
@@ -30,8 +30,8 @@ This document covers the second: what the sections are, what they're called, and
     - **Security**: enabling and disabling security, public viewing, who can request access, and single sign-on under "Advanced"
     - **Server**: a section on the boat's page itself, with the version and its update, then network, the server log, data logs, backups and server features
     - **Developer tools**: Fiddler, Path Reference, OpenApi, AsyncApi
-  - **Preferences**, for everyone: appearance, units, sound and the Home background
-  - **Help**, for everyone, and the standard admin UI, for admins
+  - **On the first page itself**, for everyone: appearance, units, sound and the Home background
+  - **In the More menu of every page**: Help, for everyone, and the standard admin UI, for admins
 
 **On every page**
 
@@ -69,7 +69,7 @@ One search for the whole app: data paths, Settings pages, installed plugins and 
 - **Wide screens:** a search field in the bar at the top of every page.
 - **Phone:** the main menu as a floating bar of tabs at the bottom, with a round search button beside it, as in iOS apps.
 
-Settings has a search of its own at the top of its first page. It finds the pages and the single settings on them, and a result leads straight to its setting. The pages below it don't repeat the search. Plugins' settings aren't in it, and a long plugin form has a search box of its own.
+Settings has a search of its own at the top of its first page and of the boat's page. It finds the pages and the single settings on them, and a result leads straight to its setting. The pages below them don't repeat the search. Plugins' settings aren't in it, and a long plugin form has a search box of its own.
 
 The search for the whole app comes after the rest of the stock UI is covered. It might arrive with Home, as part of an app launcher. That's undecided.
 
@@ -102,7 +102,7 @@ A device's request is answered in Notifications too.
 
 ## Where each page goes
 
-Every page in the stock UI.
+Every page in the stock UI. What is under **Settings** here is on the boat's page, the first row of Settings.
 
 | Today | In the new UI |
 | --- | --- |
@@ -114,7 +114,7 @@ Every page in the stock UI.
 | Data > NMEA Discovery | **Settings > Connections**, with the devices behind each NMEA 2000 connection |
 | Data > Priorities | On the piece of data itself, and also under **Settings > Data > Priority** |
 | Data > Preferences: sensor offsets | **Settings > Boat**. Also visible in Data on each piece of data they affect, with a context menu link for admins to the settings page |
-| Data > Preferences: units | **User preferences** for each person's own choice, a dropdown whose options show each preset's sample units. **Settings > Data > Units** for the default and for changing, importing, exporting and deleting presets, where changing a built-in preset saves a new one |
+| Data > Preferences: units | **Settings** for each person's own choice, a dropdown whose options show each preset's sample units. **Settings > Data > Units** for the default and for changing, importing, exporting and deleting presets, where changing a built-in preset saves a new one |
 | Data > Fiddler | **Settings > Developer tools**. Maybe also in a context menu on the Data page |
 | Data > BLE Manager | **Settings > Connections**, alongside the other connections |
 | Apps & Plugins > Store, Configuration | **Plugins**, one landing page in the main menu, only visible to admins |
@@ -152,8 +152,8 @@ A check on the outline. Each should have one obvious answer.
 | Find out why there's no wind | Data |
 | Choose which GPS to use | Data, on position. Also Settings > Data > Priority |
 | Set a low battery alarm | Data, on the battery. Also Settings > Data > Alerts |
-| See depth in feet | Settings > Preferences |
-| Turn on dark or night colors | Settings > Preferences |
+| See depth in feet | Settings |
+| Turn on dark or night colors | Settings |
 | Let a new tablet connect | Notifications |
 | See what needs updating | Notifications |
 | See why an alarm is sounding | Notifications |
