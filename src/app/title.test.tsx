@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { render } from '@testing-library/react'
-import { titleOf, useTitle } from './title'
+import { nameUnder, titleOf, useTitle } from './title'
 
 it('puts the page before the name of the UI', () => expect(titleOf('Connections')).toBe('Connections · Signal K'))
 it('is the name of the UI alone while a page has no name', () => expect(titleOf(undefined)).toBe('Signal K'))
@@ -10,6 +10,10 @@ it('keeps the name of the UI after a name that only starts like it', () => {
   expect(titleOf('Signal K Logbook')).toBe('Signal K Logbook · Signal K')
 })
 it('takes a name that isn’t text for no name', () => expect(titleOf(23 as unknown as string)).toBe('Signal K'))
+it('names whose page it is after a heading that many things have', () => {
+  expect(titleOf(nameUnder('Versions', 'UDP NMEA0183 Sender'))).toBe('Versions · UDP NMEA0183 Sender · Signal K')
+  expect(titleOf(nameUnder('Versions', undefined))).toBe('Versions · Signal K')
+})
 
 function Named({ name }: { name?: string }) {
   useTitle(name)

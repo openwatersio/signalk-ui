@@ -8,6 +8,7 @@ import type { StoreDetail } from '@/server/types'
 import { SavedNotice } from './About'
 import { addressOf } from './PluginList'
 import type { Plugin } from './model'
+import { nameUnder } from '@/app/title'
 import { usePlugin } from './usePlugins'
 
 /** A page under a plugin's About, made from what the catalog says about it. */
@@ -23,7 +24,11 @@ export function DetailPage({
   const detail = useQuery(queries.detail(id))
   return (
     // Before it's installed, a plugin's own page is its About.
-    <Page title={title} back={addressOf({ id }, plugin?.installed ? 'about' : undefined)}>
+    <Page
+      title={title}
+      name={nameUnder(title, plugin?.name)}
+      back={addressOf({ id }, plugin?.installed ? 'about' : undefined)}
+    >
       {plugin ? (
         <Loaded query={detail} what="the details">
           {(data) => (
