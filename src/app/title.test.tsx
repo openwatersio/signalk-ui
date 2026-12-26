@@ -13,6 +13,8 @@ it('takes a name that isn’t text for no name', () => expect(titleOf(23 as unkn
 it('names whose page it is after a heading that many things have', () => {
   expect(titleOf(nameUnder('Versions', 'UDP NMEA0183 Sender'))).toBe('Versions · UDP NMEA0183 Sender · Signal K')
   expect(titleOf(nameUnder('Versions', undefined))).toBe('Versions · Signal K')
+  // A name that ends in the UI's own isn't followed by it again, here as anywhere.
+  expect(titleOf(nameUnder('Checks', 'NMEA 2000 to Signal K'))).toBe('Checks · NMEA 2000 to Signal K')
 })
 
 function Named({ name }: { name?: string }) {
