@@ -311,6 +311,7 @@ describe('find.sh', () => {
       const gh = `#!/bin/bash
 cd '${folder}'; n=$(cat n 2>/dev/null || echo 0); echo $((n + 1)) > n
 [ -f "$n" ] || n=${answers.length - 1}
+grep -qx refused "$n" && exit 1
 cat "$n"`
       writeFileSync(join(folder, 'gh'), gh)
       chmodSync(join(folder, 'gh'), 0o755)
@@ -345,6 +346,14 @@ cat "$n"`
     // A new word every second for five seconds, where three without one would be too long.
     const again = [1, 2, 3, 4, 5].flatMap((id) => [line(id), line(id)])
     expect(find([...again, ['ci-mac-5-1 9']], { PAUSE: '0.5', SILENCE: '3' })).toContain('label=')
+  }, 20_000)
+
+  it('keeps its place while GitHub refuses to answer', () => {
+    const refused = Array.from({ length: 8 }, () => ['refused'])
+    const quick = { PAUSE: '0.5', SILENCE: '2' }
+    expect(find([line(1), ...refused, ['ci-mac-5-1 9']], quick)).toContain('label=')
+    // Without a Mac that was heard from, there is nothing to wait for.
+    expect(find([['refused']], { ANSWER: '1' })).not.toContain('label=')
   }, 20_000)
 
   it('goes to GitHub when no Mac answers, one goes quiet, or it takes too long', () => {

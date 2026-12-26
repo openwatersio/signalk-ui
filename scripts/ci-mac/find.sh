@@ -8,8 +8,12 @@ set -euo pipefail
 quiet=${ANSWER:-180} pause=${PAUSE:-10} last='' heard=$SECONDS
 until=$((SECONDS + ${LINE:-10800}))
 while :; do
-  # The newest comes first. GitHub sometimes fails to answer, which says nothing about our Macs.
-  found=$(gh api "repos/$GITHUB_REPOSITORY/commits/$COMMIT/statuses?per_page=100" --jq '.[] | "\(.context) \(.id)"') || found=
+  # The newest comes first.
+  found=$(gh api "repos/$GITHUB_REPOSITORY/commits/$COMMIT/statuses?per_page=100" --jq '.[] | "\(.context) \(.id)"') || {
+    # GitHub sometimes fails to answer, or refuses for up to an hour. That doesn't mean the Mac went quiet.
+    found=
+    [ -z "$last" ] || heard=$SECONDS
+  }
   if grep -qE "^$LABEL " <<< "$found"; then
     echo "label=$LABEL" | tee -a "$GITHUB_OUTPUT"
     exit
