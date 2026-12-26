@@ -51,17 +51,17 @@ The stock UI's other Data pages land elsewhere: NMEA Discovery and the BLE Manag
 
 ### The main menu, in order
 
-The design is in [navigation.md](specs/navigation.md), and each of its [open questions](specs/navigation.md#open-questions) is settled with pictures before the step it is about is built. The web comes first, then both phone apps.
+The design is in [navigation.md](specs/navigation.md), and its [open question](specs/navigation.md#open-questions) is settled with pictures before the step it is about is built. The web comes first, then both phone apps.
 
 | Step | Delivers | Waits for |
 | --- | --- | --- |
 | **1. Web: Settings for everyone** | Settings with the boat's row, Preferences, Help and the standard admin UI, the boat's page at `/settings/server`, and no Account | |
 | **2. Web: the bell and the bar over an open app** | The bell beside each page's buttons, and Back, the bell and "Open in new tab" over an open app. They go together, since an open app has no buttons of ours to put a bell beside | |
-| **3. Web: dashboards in the menu** | Each dashboard as a place, More on a phone, and adding, naming, ordering and removing dashboards in the menu. Home's tabs, dots and swiping go, and the app's labels say "dashboard" | Steps 1 and 2, which make room in a phone's bar |
+| **3. Web: dashboards in the menu** | Each dashboard as a place, More on a phone, and adding, naming, ordering and removing them in [one list](specs/navigation.md#editing-the-dashboards). Home's tabs, dots and swiping go, and the app's labels say "dashboard" | Steps 1 and 2, which make room in a phone's bar |
 | **4. Web: folding the side menu** | A button at its head, and a screen that remembers | |
 | **5. iOS and Android: Settings in place of Account** | The boat's row and page, Boats, and Appearance and Alerts under "This iPhone" or "This phone" | Step 1 |
 | **6. iOS and Android: the bell and the bar over an open app** | The same as the web's, with the tabs under an open app on a phone | Step 2 |
-| **7. iOS and Android: dashboards in the menu** | Each dashboard as a place, in the system's bar on iOS, and in a bar with a More of ours or a rail on Android | Step 3, and [dashboards in the apps](native/PLAN.md#stages) |
+| **7. iOS and Android: dashboards in the menu** | Each dashboard as a place, in the system's bar on iOS, and in a bar with a More of ours or a rail on Android, with the same list to edit them | Step 3, and [dashboards in the apps](native/PLAN.md#stages) |
 
 ### Parity
 

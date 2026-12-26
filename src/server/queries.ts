@@ -1,7 +1,7 @@
 import { toast } from 'sonner'
 import { listVersions, type Packument } from '@/plugins/versions'
 import { SELF } from '@/data/vessels'
-import type { Meta } from '@/data/model'
+import { asMeta, type Meta } from '@/data/model'
 import type { SourcesTree } from '@/data/sources'
 import {
   QueryClient,
@@ -223,11 +223,14 @@ export const queries = {
     queryOptions({
       queryKey: ['valueMeta', path],
       queryFn: () =>
-        request<Meta | null>(`${metaUrl(path)}?displayUnitsOverride=true`).catch((error: unknown) => {
-          // A notification can be about something with no value, such as an anchor alarm.
-          if (error instanceof ServerError && error.status === 404) return null
-          throw error
-        })
+        request<Meta | null>(`${metaUrl(path)}?displayUnitsOverride=true`).then(
+          (stored) => asMeta(stored) ?? null,
+          (error: unknown) => {
+            // A notification can be about something with no value, such as an anchor alarm.
+            if (error instanceof ServerError && error.status === 404) return null
+            throw error
+          }
+        )
     }),
   /** For each unit Signal K stores in, the units it can be shown in, with how to convert both ways. */
   unitDefinitions: queryOptions({

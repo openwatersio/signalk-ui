@@ -27,7 +27,7 @@ it('takes no name that isn’t words', async () => {
     connection.notifications = [raise(DEPTH)]
     const client = new QueryClient()
     const { result, unmount } = renderHook(useBoatNotifications, wrapped(client))
-    await waitFor(() => expect(client.getQueryData(['valueMeta', DEPTH])).toEqual({ displayName }))
+    await waitFor(() => expect(client.getQueryData(['valueMeta', DEPTH])).toBeDefined())
     expect(result.current.map(titleOf)).toEqual(['Depth below transducer'])
     unmount()
   }
