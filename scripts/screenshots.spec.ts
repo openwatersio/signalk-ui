@@ -237,10 +237,10 @@ const UNDERWAY_PAGE = {
   ]
 }
 /** The chart draws its map from the internet, some time after it has loaded. */
-const underway = async (page: Page, look: Look) => {
-  await save({ pages: [PAGES[0], UNDERWAY_PAGE], background: { kind: 'none' } })
+const underway = async (page: Page, look: Look, items: object[] = UNDERWAY_PAGE.items) => {
+  await save({ pages: [PAGES[0], { ...UNDERWAY_PAGE, items }], background: { kind: 'none' } })
   await open(page, look, './#/?page=underway')
-  await expect(page.frameLocator('iframe').locator('fb-map-toolbar').first()).toBeAttached()
+  await expect(page.frameLocator('iframe[title="Freeboard-SK"]').locator('fb-map-toolbar').first()).toBeAttached()
   await page.waitForTimeout(5000)
 }
 
@@ -248,6 +248,17 @@ test('Home: a chart beside widgets', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 700 })
   await underway(page, 'dark')
   await shoot(page, 'home-underway')
+})
+
+test('Home: several apps beside widgets', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 820 })
+  const [chart, ...readings] = UNDERWAY_PAGE.items
+  const more = ['@mxtommy/kip', '@signalk/instrumentpanel'].map((app) => ({ type: 'frame', id: `pane:${app}`, app }))
+  await underway(page, 'dark', [chart!, ...more, ...readings])
+  // It opens with what is new in it.
+  await page.frameLocator('iframe[title="Instrument Panel"]').getByRole('button', { name: 'Close' }).first().click()
+  await page.waitForTimeout(1000)
+  await shoot(page, 'home-panes')
 })
 
 test.describe('on a phone', () => {

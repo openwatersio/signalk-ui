@@ -8,6 +8,7 @@ import {
   type LayoutPage,
   type WidgetItem
 } from './model'
+import { nameOf } from '@/plugins/model'
 
 /** What one person, or the whole boat, has saved about Home. Every part is optional, and unknown parts are kept. */
 export interface Saved {
@@ -80,21 +81,33 @@ export const pagesFor = (apps: App[], own: Saved = {}, boat: Saved = {}, starter
   own.pages ?? boat.pages ?? defaultPages(apps, starters)
 
 /** Something Home shows: an app that is installed, or a widget. */
-export type Shown = { item: LayoutItem; app: App } | { item: WidgetItem; app?: undefined }
+export type Shown = { item: AppItem | FrameItem; app: App } | { item: WidgetItem; app?: undefined }
 
-/** What one page shows, the first unless told. An app that was uninstalled keeps its place for when it comes back. */
-export const shownOn = (pages: LayoutPage[], apps: App[], on = 0): Shown[] => {
+/**
+ * What one page shows beside its app frames, the first page unless told. An app that was uninstalled keeps its place for
+ * when it comes back. Where there is only room for the first frame, the others are here too, each as its app's icon,
+ * and one whose app is gone as well, since it still takes one of the page's frames and can be removed.
+ */
+export const shownOn = (pages: LayoutPage[], apps: App[], on = 0, hasOneFrame = false): Shown[] => {
+  const first = framesOn(pages, on)[0]
   const appOf = new Map(apps.map((app) => [app.id, app]))
   return (pages[on]?.items ?? []).flatMap((item): Shown[] => {
     if (item.type === 'widget') return [{ item }]
+    if (item.type === 'frame' && typeof item.app === 'string')
+      return hasOneFrame && item !== first
+        ? [{ item, app: appOf.get(item.app) ?? { id: item.app, name: nameOf(item.app), open: '' } }]
+        : []
     const app = item.type === 'app' && appOf.get(item.id)
     return app ? [{ item, app }] : []
   })
 }
 
-/** The app frame that leads a page. A page shows one. */
-export const frameOn = (pages: LayoutPage[], on = 0): FrameItem | undefined =>
-  pages[on]?.items.find((item): item is FrameItem => item.type === 'frame' && typeof item.app === 'string')
+/** The app frames on a page, in the order they are arranged in. The first is the one a phone shows. */
+export const framesOn = (pages: LayoutPage[], on = 0): FrameItem[] =>
+  (pages[on]?.items ?? []).filter((item): item is FrameItem => item.type === 'frame' && typeof item.app === 'string')
+
+/** As many as are each still large enough to use. Each is a whole web page, which an old tablet has to keep up with. */
+export const MOST_FRAMES = 4
 
 /** An app on Home: running in its place, or its icon. */
 export interface AppChoice {
@@ -104,7 +117,7 @@ export interface AppChoice {
 
 /**
  * Whether a page has room for an app at a size, in place of `was` when it is on the page already. A page has one icon of
- * each app, and one app running.
+ * each app, and a few apps running.
  */
 export function canShow(
   pages: LayoutPage[],
@@ -112,11 +125,12 @@ export function canShow(
   { app, isPane }: { app?: string; isPane: boolean },
   was?: LayoutItem
 ): boolean {
-  const there = isPane ? frameOn(pages, on) : pages[on]?.items.find(({ type, id }) => type === 'app' && id === app)
+  if (isPane) return framesOn(pages, on).filter(({ id }) => id !== was?.id).length < MOST_FRAMES
+  const there = pages[on]?.items.find(({ type, id }) => type === 'app' && id === app)
   return !there || there.id === was?.id
 }
 
-/** Puts an app on a page, or changes the one that is there as `was`. One that runs leads the page. */
+/** Puts an app on a page, or changes the one that is there as `was`. The first that runs is put before everything else. */
 export function putApp(pages: LayoutPage[], on: number, choice: AppChoice, was?: AppItem | FrameItem): LayoutPage[] {
   const { app, isPane } = choice
   if (!canShow(pages, on, choice, was)) return pages
@@ -129,7 +143,7 @@ export function putApp(pages: LayoutPage[], on: number, choice: AppChoice, was?:
     if (was && was.type === next.type)
       return { ...page, items: page.items.map((item) => (item.id === was.id ? next : item)) }
     const rest = page.items.filter((item) => item.id !== was?.id)
-    if (isPane) return { ...page, items: [next, ...rest] }
+    if (isPane) return { ...page, items: framesOn(pages, on).length ? [...rest, next] : [next, ...rest] }
     return { ...page, items: was ? page.items.map((item) => (item.id === was.id ? next : item)) : [...rest, next] }
   })
 }
@@ -142,7 +156,10 @@ export const isOn = (pages: LayoutPage[], id: string, on?: number) =>
 const onPage = (pages: LayoutPage[], on: number, how: (page: LayoutPage) => LayoutPage): LayoutPage[] =>
   (pages.length ? pages : [{ items: [] }]).map((page, index) => (index === on ? how(page) : page))
 
-/** Puts the item at `from` where the one at `to` is, on one page. */
+/**
+ * Puts the item at `from` where the one at `to` is, on one page. The first app frame stays the first: a phone doesn't
+ * show it among the others, so nobody there could mean to go before it.
+ */
 export function move(pages: LayoutPage[], from: number, to: number, on = 0): LayoutPage[] {
   const count = pages[on]?.items.length ?? 0
   if (from < 0 || from >= count) return pages
@@ -150,8 +167,29 @@ export function move(pages: LayoutPage[], from: number, to: number, on = 0): Lay
     const items = [...page.items]
     const [moved] = items.splice(from, 1)
     items.splice(Math.max(0, Math.min(to, items.length)), 0, moved!)
+    const [first] = framesOn(pages, on)
+    if (first && moved!.type === 'frame' && moved !== first && items.indexOf(moved!) < items.indexOf(first)) {
+      items.splice(items.indexOf(first), 1)
+      items.splice(items.indexOf(moved!), 0, first)
+    }
     return { ...page, items }
   })
+}
+
+/** Puts an app frame where the one before or after it is, and that one in its place. Nothing else on the page moves. */
+export function swapFrame(pages: LayoutPage[], on: number, id: string, by: 1 | -1): LayoutPage[] {
+  const frames = framesOn(pages, on)
+  const one = frames.findIndex((frame) => frame.id === id)
+  const other = frames[one + by]
+  if (one < 0 || !other) return pages
+  const swapped = new Map([
+    [id, other],
+    [other.id, frames[one]!]
+  ])
+  return onPage(pages, on, (page) => ({
+    ...page,
+    items: page.items.map((item) => (item.type === 'frame' && swapped.get(item.id)) || item)
+  }))
 }
 
 /** Takes something off a page. */
@@ -162,12 +200,20 @@ export const remove = (pages: LayoutPage[], id: string, on: number): LayoutPage[
 export const addItem = (pages: LayoutPage[], item: LayoutItem, on = 0): LayoutPage[] =>
   onPage(pages, on, (page) => ({ ...page, items: [...page.items, item] }))
 
-/** Takes something off one page and puts it at the end of another. An icon that is there already stays the only one. */
+/**
+ * Takes something off one page and puts it at the end of another, or before everything else when it is that page's first
+ * app frame. An icon that is there already stays the only one, and a frame stays where it is when the other page has no
+ * room for it.
+ */
 export function moveTo(pages: LayoutPage[], id: string, to: number, from: number): LayoutPage[] {
   const item = pages[from]?.items.find((each) => each.id === id)
   if (!item || !pages[to] || to === from) return pages
+  if (item.type === 'frame' && (!canShow(pages, to, { isPane: true }) || isOn(pages, id, to))) return pages
   const rest = remove(pages, id, from)
-  return isOn(rest, id, to) ? rest : addItem(rest, item, to)
+  if (isOn(rest, id, to)) return rest
+  if (item.type === 'frame' && !framesOn(rest, to).length)
+    return onPage(rest, to, (page) => ({ ...page, items: [item, ...page.items] }))
+  return addItem(rest, item, to)
 }
 
 const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined)

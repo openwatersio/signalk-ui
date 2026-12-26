@@ -182,7 +182,7 @@ Underway, on a tablet
 +---------------------------------+---------------+
 ```
 
-Having several, and adding, naming and ordering them, are built inside Home, and move to the main menu. Items on a dashboard are in one list, packed together from the top. Any app can be shown in place on any dashboard, one to a dashboard. It leads the dashboard whatever else is there, with everything else beside it, under it or in the panel, as in [On other screens](#on-other-screens), and it can't be moved or resized. The button that opens the app full screen is in the page bar, because on a phone Freeboard-SK's own buttons, man overboard among them, reach the corners of the frame. The rest of this section is not built.
+Having several, and adding, naming and ordering them, are built inside Home, and move to the main menu. Items on a dashboard are in one list, packed together from the top. Any app can be shown in place on any dashboard, up to four on each. On a wide screen they share two thirds of it, or all of it when nothing else is there: two side by side, a third across the bottom, and four in two rows. They can trade places, and can't be resized. Everything else is beside them, under them or in the panel, as in [On other screens](#on-other-screens). The button that opens an app full screen is in the page bar, because on a phone Freeboard-SK's own buttons, man overboard among them, reach the corners of the frame. The rest of this section is not built.
 
 ### The grid
 
@@ -194,7 +194,7 @@ Having several, and adding, naming and ordering them, are built inside Home, and
 
 ### App frames
 
-[Dashboards](#dashboards) says how much of this is built: a dashboard has one frame for now, and the button that opens the app is in the page bar.
+[Dashboards](#dashboards) says how much of this is built: frames are arranged by themselves for now, and the button that opens the app is in the page bar.
 
 An app can be shown in place on a dashboard, running, beside widgets: a chart, a radar, a camera. People add it as a [widget](#milestone-3-widgets) that shows an app, and choose Pane. Its menu and its settings turn it into its icon and back.
 
@@ -210,13 +210,13 @@ An app can be shown in place on a dashboard, running, beside widgets: a chart, a
 
 The same dashboard can be opened on a laptop, a phone and a helm display. It is arranged once, and Home fits it to the screen that shows it.
 
-| Screen | A dashboard led by an app frame | Any other dashboard |
+| Screen | A dashboard with an app frame | Any other dashboard |
 | --- | --- | --- |
 | **Landscape:** tablet, laptop, helm | As arranged | As arranged |
 | **Portrait tablet** | The frame across the top, everything else in a grid under it | Eight columns, in reading order, scrolling |
-| **Phone** | The frame fills the screen. Everything else is in a panel at the bottom | Four columns, in reading order, scrolling |
+| **Phone** | The frame fills the screen. Everything else is in a panel at the bottom | Four columns, or three where the screen is under 408 points wide, in reading order, scrolling |
 
-- **A frame leads a dashboard** when it covers half of it or more.
+- **Several frames** are arranged on an upright tablet as they are on one held sideways. A phone has room for the first alone, held either way, and so has any screen under 480 points tall. The others are icons among the widgets, and a touch opens one full screen. Moving one of those never makes it the first. One that was already running when the screen was turned keeps running.
 - **The panel** shows the main value of the first few widgets while it is closed, so speed and depth stay in sight over the chart. Pulling it up shows every widget. It never covers the whole chart unless pulled all the way.
 - **Reading order** is by row, then from left to right. Widgets keep their sizes, and one wider than the screen is made as wide as the screen.
 - **A phone's order can differ.** Moving something on a phone changes the order on every phone that shows the layout, and leaves the arrangement on larger screens alone.
@@ -353,10 +353,9 @@ In the order they'd likely be built:
 
 | Decision | Proposal |
 | --- | --- |
-| Whether 12 by 8 is the right grid | Yes on an 11 inch tablet, where a cell is about 80 px and holds an app's icon or one number. Not tried on a small tablet or a helm display |
+| Whether 12 by 8 is the right grid | On an 11 inch tablet with the menu beside it, a cell is about 65 by 85 px. That is too narrow for an app's icon or a number, so the smallest useful thing is two by two. Not tried on a small tablet or a helm display |
 | Where the header goes on a dashboard that fills the screen | On Home only. A dashboard with a frame needs the height |
 | How many frames keep running | Those of the last two dashboards shown. Not measured on an old tablet |
-| How a phone shows a dashboard with several frames and none that leads it | Not settled. In reading order, each would be a web page to scroll past |
 | How much space is between things on a dashboard | Not settled. The gaps suit widgets and look wide between apps. Either every dashboard is tighter, or a dashboard has a setting for it |
 | Whether a plugin can ship a preset | Not yet. A preset is code, and plugins ship data |
 | A layout for the whole boat when security is off | Leave it in the browser until someone asks. Keeping it on the server means this UI's plugin stores it |

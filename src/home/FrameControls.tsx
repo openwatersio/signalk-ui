@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { CircleMinus, CornerUpRight, Minus, Settings2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CircleMinus, CornerUpRight, Minus, Settings2 } from 'lucide-react'
 import { cn } from 'cn'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { AppSizes } from './AppSizes'
@@ -13,13 +13,26 @@ interface FrameControlsProps {
   onSettings: () => void
   /** Missing when the app's icon is already on this page. */
   onIcon?: () => void
+  /** Missing for the first and the last. A page's only pane has neither. */
+  onEarlier?: () => void
+  onLater?: () => void
   /** The other pages it could go to. */
   others: { index: number; name: string }[]
   onCarry: (to: number) => void
 }
 
 /** What lies over an app frame while Home is edited: a touch offers what can be done with it, as on any tile. */
-export function FrameControls({ name, isToEdge, onRemove, onSettings, onIcon, others, onCarry }: FrameControlsProps) {
+export function FrameControls({
+  name,
+  isToEdge,
+  onRemove,
+  onSettings,
+  onIcon,
+  onEarlier,
+  onLater,
+  others,
+  onCarry
+}: FrameControlsProps) {
   const [isOpen, setIsOpen] = useState(false)
   const cover = useRef<HTMLButtonElement>(null)
   // The frame is too large for a menu to open beside, so it opens at the corner.
@@ -60,6 +73,16 @@ export function FrameControls({ name, isToEdge, onRemove, onSettings, onIcon, ot
             <Settings2 /> Settings
           </DropdownMenuItem>
           <AppSizes isPane onIcon={onIcon} />
+          {(onEarlier || onLater) && (
+            <>
+              <DropdownMenuItem disabled={!onEarlier} onClick={onEarlier}>
+                <ArrowLeft /> Move earlier
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={!onLater} onClick={onLater}>
+                <ArrowRight /> Move later
+              </DropdownMenuItem>
+            </>
+          )}
           {others.map((other) => (
             <DropdownMenuItem key={other.index} onClick={() => onCarry(other.index)}>
               <CornerUpRight /> Move to {other.name}
