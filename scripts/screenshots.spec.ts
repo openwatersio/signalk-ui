@@ -258,6 +258,18 @@ test.describe('on a phone', () => {
   })
 })
 
+test('Home: an open app', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 700 })
+  await underway(page, 'light')
+  await page.goto('./#/apps/%40signalk%2Ffreeboard-sk')
+  await expect(page.getByRole('heading', { level: 1, name: 'Freeboard-SK' })).toBeVisible()
+  // The chart draws after the app has loaded.
+  await page.waitForTimeout(4000)
+  await page.getByRole('button', { name: 'More' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Reload' })).toBeVisible()
+  await shoot(page, 'app')
+})
+
 test('Home: choosing a widget', async ({ page }) => {
   await open(page, 'light', './')
   await page.getByRole('button', { name: 'More' }).click()

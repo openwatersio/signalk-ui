@@ -1,9 +1,11 @@
 import { createPortal } from 'react-dom'
+import { cn } from 'cn'
 import { CircleAlert, CircleCheck, TriangleAlert, X } from 'lucide-react'
 import { toast, useSonner } from 'sonner'
 import { Leaving } from '@/components/Leaving'
 import { Spinner } from '@/components/Message'
 import { Button } from '@/components/ui/button'
+import { MESSAGE_TOP } from '@/notifications/toastTop'
 
 const LEAVES_MS = 4000
 /** What went wrong matters most, and what is still going on least, since it is still there when the rest has left. */
@@ -34,7 +36,7 @@ export function PassingMessages() {
       aria-label="Messages"
       aria-live="polite"
       // Below the bars over every page and what has just arrived in Notifications, and over dialogs.
-      className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+1rem+var(--bars,0px)+var(--arrivals,0px))] z-[55] mx-auto w-[calc(100%-2rem)] max-w-md md:top-[calc(env(safe-area-inset-top)+1.5rem+var(--bars,0px)+var(--arrivals,0px))]"
+      className={cn('pointer-events-none fixed inset-x-0 z-[55] mx-auto w-[calc(100%-2rem)] max-w-md', MESSAGE_TOP)}
     >
       {first &&
         (first.type === 'loading' ? (

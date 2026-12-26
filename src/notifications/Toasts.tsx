@@ -20,6 +20,7 @@ import { useOnPage } from './inView'
 import { inOrder, subjectOf, titleOf, URGENT_LEVELS, type BoatNotification } from './model'
 import { Answers, LevelIcon, Standing, useIsUnheard } from './parts'
 import { useAlarming } from './sounder'
+import { COVERED_TOP, TOAST_TOP } from './toastTop'
 import { BOAT_ADDRESS } from '@/settings/pages'
 
 /** One thing a toast can show. Those in the same list are in the order they are shown. */
@@ -177,13 +178,14 @@ function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[
 /** Over everything, dialogs included, and only as wide as the toasts, so the page beside them can still be touched. */
 function Stack({ children }: { children: ReactNode }) {
   const box = useRef<HTMLElement>(null)
+  const top = use(CoveredContext) ? COVERED_TOP : TOAST_TOP
   // Passing messages, such as "Couldn’t save", go below these. See PassingMessages.tsx.
   usePublishedHeight(box, '--arrivals')
   return (
     <section
       ref={box}
       aria-label="New notifications"
-      className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+1rem+var(--bars,0px))] z-[60] mx-auto w-[calc(100%-2rem)] max-w-md md:top-[calc(env(safe-area-inset-top)+1.5rem+var(--bars,0px))]"
+      className={cn('pointer-events-none fixed inset-x-0 z-[60] mx-auto w-[calc(100%-2rem)] max-w-md', top)}
     >
       {children}
     </section>

@@ -170,7 +170,7 @@ Softer sound doesn't fix a notification that shouldn't have fired.
 
 ## On screen
 
-- **The bell is for everyone.** It takes the color of the most urgent unanswered notification, with a count beside it where there's room.
+- **The bell is for everyone.** It takes the color of the most urgent unanswered notification and counts what waits.
 - **The banner belongs to the shell.** It sits over any open app and any open dialog, at the top edge, and doesn't take focus or block touches beside it. Its first version is a [toast](#toasts).
 - **The value shows it too.** In Data, and later in widgets, a value with a notification takes its color and an icon.
 - **Taking over the screen is for emergencies and alarms nobody answered.** It has the message, the time and two or three large actions.
@@ -223,7 +223,7 @@ An error is listed once it has lasted a minute, so starting up and a dropped con
 
 ### The list
 
-Notifications is a page of its own. A bell beside each page's buttons opens it, as [the main menu's spec](navigation.md#the-bell) says. Today it is in the main menu: a bell on the web, and a tab in the phone apps. It has an address, so a banner or a phone's notification can lead straight to it, and Back returns to where you were. It has three sections.
+Notifications is a page of its own. A bell beside each page's buttons opens it, as [the main menu's spec](navigation.md#the-bell) says. In the phone apps it is still a tab. It has an address, so a banner or a phone's notification can lead straight to it, and Back returns to where you were. It has three sections.
 
 | Section | Holds | Who sees it |
 | --- | --- | --- |

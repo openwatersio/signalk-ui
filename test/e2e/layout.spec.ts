@@ -56,9 +56,7 @@ for (const [name, address] of Object.entries(PAGES)) {
     page.on('pageerror', (error) => problems.push(error.message))
     await page.goto(address)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-    await expect(
-      page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: NOTIFICATIONS })
-    ).toBeVisible()
+    await expect(page.getByRole('main').getByRole('link', { name: NOTIFICATIONS })).toBeVisible()
     await expect(
       page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings', exact: true })
     ).toBeVisible()
@@ -98,9 +96,7 @@ test('the bar stays, and takes over the title once it scrolls away', async ({ pa
   await expect(small).toHaveCSS('opacity', '1')
   await expect(page.getByRole('heading', { level: 1 })).not.toBeInViewport()
   await expect(page.getByRole('button', { name: 'Back' })).toBeInViewport({ ratio: 1 })
-  await expect(
-    page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: NOTIFICATIONS })
-  ).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('main').getByRole('link', { name: NOTIFICATIONS })).toBeInViewport({ ratio: 1 })
   await page.locator('main').evaluate((main) => main.scrollTo(0, 0))
   await expect(small).toHaveCSS('opacity', '0')
 })
