@@ -640,3 +640,17 @@ test('opens the connection whose name has %2F in it, and not the one with a slas
     }
   }
 })
+
+test('says a read failed when a web page answers in place of Signal K', async ({ page }) => {
+  // What a proxy in front of Signal K does once its own session has ended.
+  await page.route('**/skServer/providers', (route) =>
+    route.fulfill({ status: 200, contentType: 'text/html', body: '<!DOCTYPE html><html><body>Sign in</body></html>' })
+  )
+  await page.goto('#/settings/connections')
+  const main = page.getByRole('main')
+  await expect(main.getByText('Couldn’t load the connections')).toBeVisible({ timeout: 20_000 })
+  await expect(main.getByText('Signal K answered with something else.')).toBeVisible()
+  await page.unroute('**/skServer/providers')
+  await main.getByRole('button', { name: 'Try again' }).click()
+  await expect(main.getByText('Couldn’t load the connections')).toHaveCount(0)
+})

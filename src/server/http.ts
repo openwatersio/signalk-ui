@@ -7,6 +7,12 @@ export class ServerError extends Error {
   }
 }
 
+/** What a read says when the answer is something other than what was asked for. */
+export const NOT_AN_ANSWER = 'Signal K answered with something else.'
+
+/** A whole web page. Signal K answers some requests in plain text, and none with a page. */
+const IS_PAGE = /^\s*<(!doctype|html)[\s>]/i
+
 interface Options {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
   body?: unknown
@@ -33,6 +39,8 @@ export async function request<T>(path: string, { method = 'GET', body, signal }:
     // Some endpoints answer in plain text.
   }
   if (!response.ok) throw new ServerError(response.status, plainly(messageFrom(data) || response.statusText))
+  // Something between here and Signal K answered in its place, such as a proxy with its sign-in page.
+  if (typeof data === 'string' && IS_PAGE.test(data)) throw new ServerError(response.status, NOT_AN_ANSWER)
   return data as T
 }
 

@@ -1,0 +1,38 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { NOT_AN_ANSWER, request, ServerError } from './http'
+
+afterEach(() => vi.unstubAllGlobals())
+const answers = (body: string, init?: ResponseInit) => vi.stubGlobal('fetch', async () => new Response(body, init))
+
+describe('request', () => {
+  it('gives what Signal K answered, as data or as plain text', async () => {
+    answers('[{"id":"a"}]')
+    expect(await request('/skServer/plugins')).toEqual([{ id: 'a' }])
+    answers('Restarting...')
+    expect(await request('/skServer/restart', { method: 'PUT' })).toBe('Restarting...')
+    // Text that only has a tag in it is still text.
+    answers('<b>saved</b>')
+    expect(await request('/skServer/security/config')).toBe('<b>saved</b>')
+  })
+
+  it.each([
+    '<!DOCTYPE html><html><body>Sign in</body></html>',
+    '\n  <!doctype html>\n<title>Sign in</title>',
+    '<html lang="en"><head></head></html>',
+    '<HTML><BODY>Login</BODY></HTML>'
+  ])('fails a read that a web page answered in place of Signal K', async (page) => {
+    answers(page, { status: 200, headers: { 'Content-Type': 'text/html' } })
+    const failed = await request('/skServer/plugins').catch((error: unknown) => error)
+    expect(failed).toBeInstanceOf(ServerError)
+    expect((failed as ServerError).message).toBe(NOT_AN_ANSWER)
+    expect((failed as ServerError).status).toBe(200)
+  })
+
+  it('says what Signal K said when it refuses', async () => {
+    answers('<!DOCTYPE html><html><body><pre>Cannot GET /x</pre></body></html>', {
+      status: 404,
+      statusText: 'Not Found'
+    })
+    await expect(request('/x')).rejects.toMatchObject({ status: 404, message: 'Not Found' })
+  })
+})
