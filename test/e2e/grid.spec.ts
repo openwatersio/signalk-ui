@@ -11,7 +11,7 @@ test.use({ viewport: { width: 430, height: 1200 }, contextOptions: { reducedMoti
 test('packs a page of Home as the native apps do', async ({ page, playwright, baseURL }) => {
   const admin = await playwright.request.newContext({ baseURL, storageState: SIGNED_IN })
   try {
-    for (const { name, sizes, expected } of contract.grid) {
+    for (const { name, columns, sizes, expected } of contract.grid) {
       const items = sizes.map((size, index) => ({
         type: 'widget',
         id: `w${index}`,
@@ -23,6 +23,10 @@ test('packs a page of Home as the native apps do', async ({ page, playwright, ba
       await page.goto('./')
       const tiles = page.locator('main ul > li').filter({ has: page.locator('[data-widget]') })
       await expect(tiles).toHaveCount(items.length)
+      const counted = await tiles
+        .first()
+        .evaluate((tile) => getComputedStyle(tile.parentElement!).gridTemplateColumns.split(' ').length)
+      expect(counted, `the columns this page has, for: ${name}`).toBe(columns)
       const cells = await tiles.evaluateAll((all) => {
         const grid = all[0]!.parentElement!
         const { columnGap, rowGap, gridTemplateColumns, gridAutoRows } = getComputedStyle(grid)

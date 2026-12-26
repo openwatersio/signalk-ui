@@ -12,7 +12,7 @@ What the web UI and the native apps have to agree on, as inputs and expected res
 | `home.json`          | [src/home](../../src/home)                                       | `Home`                 |
 | `servers.json`       | None. The web UI belongs to one server                           | `Address`, `Access`    |
 
-Change a rule by changing its case here first. The web's tests run these files as they are, except `servers.json`, which only the apps have a use for. Each app runs the copy in its `contract/` folder, which holds the cases from the web commit the app matches, so a new case here doesn't break an app that hasn't caught up.
+Change a rule by changing its case here first. The web's tests run these files as they are, except `servers.json`, which only the apps have a use for. Each app runs the copy in its `contract/` folder, which holds the cases from the web commit the app matches, so a new case here doesn't break an app that hasn't caught up. The short names in [src/data/abbreviations.json](../../src/data/abbreviations.json) go with them.
 
 `home.json` also says where a page’s things go and what a widget says. The web’s side of those is in [src/test/home.test.ts](../../src/test/home.test.ts), and in [test/e2e/grid.spec.ts](../e2e/grid.spec.ts) for the places, which only a browser works out.
 

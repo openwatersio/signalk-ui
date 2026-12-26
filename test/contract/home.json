@@ -1,5 +1,5 @@
 {
-  "about": "Home: the apps an answer from /skServer/webapps gives, and the ones on its pages, from first to last, once someone has arranged them. An expected app lists its id, name, icon and address; no icon means the app has none. `starters` has the values a Home nobody has arranged starts with, from the paths the boat reports. `grid` has the size of each thing on a page, columns by rows, and the column and row its top left cell takes, counted from 0. `widgets` has one widget and what the boat reports, and what it says: its name, a shorter one where there is one, and its main number, or the one in the worst alarm zone. `note` is what it says in place of a number, `word` says which value it is where its unit doesn’t, `called` is which of the two names someone asked for, and `opens` is the value a touch opens.",
+  "about": "Home: the apps an answer from /skServer/webapps gives, and the ones on its pages, from first to last, once someone has arranged them. An expected app lists its id, name, icon and address; no icon means the app has none. `starters` has the values a Home nobody has arranged starts with, from the paths the boat reports. `grid` has the size of each thing on a page, columns by rows, and the column and row its top left cell takes, counted from 0. `widgets` has one widget and what the boat reports, and what it says: its name, a shorter one where there is one, and its main number, or the one in the worst alarm zone. `note` is what it says in place of a number, `word` says which value it is where its unit doesn’t, `called` is which of the two names someone asked for, and `opens` is the value that number is of. With room for only that number, a touch opens it.",
   "apps": [
     {
       "name": "uses the name we wrote, then the app’s own, then one made from the package name",
@@ -1676,6 +1676,56 @@
       }
     },
     {
+      "name": "says when it stopped hearing the one it shows, though others are still heard",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "battery",
+        "root": "electrical.batteries.house"
+      },
+      "tree": {
+        "electrical": {
+          "batteries": {
+            "house": {
+              "capacity": {
+                "stateOfCharge": {
+                  "value": null,
+                  "meta": {
+                    "units": "ratio",
+                    "displayUnits": {
+                      "targetUnit": "percent",
+                      "formula": "value * 100",
+                      "symbol": "%",
+                      "displayFormat": "0"
+                    }
+                  },
+                  "$source": "a",
+                  "state": {
+                    "timedOut": true
+                  }
+                }
+              },
+              "voltage": {
+                "value": 12.8,
+                "meta": {
+                  "units": "V"
+                },
+                "$source": "a"
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "2x1",
+        "title": "House battery",
+        "short": "House",
+        "text": "—",
+        "isStale": true,
+        "opens": "electrical.batteries.house.capacity.stateOfCharge"
+      }
+    },
+    {
       "name": "is in the state of the zone its value is in",
       "item": {
         "type": "widget",
@@ -2271,6 +2321,56 @@
         "state": "warn",
         "message": "Low water",
         "opens": "tanks.freshWater.1.currentLevel"
+      }
+    },
+    {
+      "name": "numbers one whose number is long",
+      "item": {
+        "type": "widget",
+        "id": "w",
+        "widget": "tank",
+        "root": "tanks.fuel.3000000000"
+      },
+      "tree": {
+        "tanks": {
+          "fuel": {
+            "0": {
+              "currentLevel": {
+                "value": 0.5,
+                "meta": {
+                  "units": "ratio",
+                  "displayUnits": {
+                    "targetUnit": "percent",
+                    "formula": "value * 100",
+                    "symbol": "%",
+                    "displayFormat": "0"
+                  }
+                }
+              }
+            },
+            "3000000000": {
+              "currentLevel": {
+                "value": 0.25,
+                "meta": {
+                  "units": "ratio",
+                  "displayUnits": {
+                    "targetUnit": "percent",
+                    "formula": "value * 100",
+                    "symbol": "%",
+                    "displayFormat": "0"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "size": "1x2",
+        "title": "Fuel tank 3000000001",
+        "short": "Fuel 3000000001",
+        "text": "25%",
+        "opens": "tanks.fuel.3000000000.currentLevel"
       }
     },
     {

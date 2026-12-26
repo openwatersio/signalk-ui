@@ -28,7 +28,7 @@ function say(item: WidgetItem, context: Context) {
     return { size, title: title!.textContent, note: note!.textContent }
   }
   const worst = shown.reduce((a, b) => (severityOf(b[1].state) > severityOf(a[1].state) ? b : a))
-  const [slot, { text, unit, side, state, message }] = worst
+  const [slot, { text, unit, side, state, message, isStale }] = worst
   const word = type.fields?.find(({ id }) => id === slot)?.label ?? (slot === 'capacity' ? 'Capacity' : undefined)
   return {
     size,
@@ -44,7 +44,7 @@ function say(item: WidgetItem, context: Context) {
     // Every state that is no trouble reads the same.
     state: severityOf(state) ? state : undefined,
     message: severityOf(state) ? message : undefined,
-    isStale: reading.isStale || undefined,
+    isStale: isStale || undefined,
     opens: choiceFor(item, type, slot)?.path
   }
 }

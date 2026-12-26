@@ -175,7 +175,7 @@ ${names.map(([path, short]) => `    ${quoted(path)} to ${quoted(short)},`).join(
 `
 
 // Each app reads the copy from the web commit it matches, so a new color here doesn't change it until it catches up.
-// The defaults for metadata and the short names come straight from the web's files, so that a value reads the same everywhere.
+// The defaults for metadata come straight from the web's files, so that a value reads the same everywhere.
 const outputs = [
   { from: 'design/tokens.json', to: 'src/styles/tokens.css', read: tokensIn, write: css },
   { from: 'ios/contract/tokens.json', to: 'ios/Core/Sources/SignalKCore/Tokens.swift', read: tokensIn, write: swift },
@@ -210,13 +210,13 @@ const outputs = [
     write: kotlinDefaults
   },
   {
-    from: 'src/data/abbreviations.json',
+    from: 'ios/contract/abbreviations.json',
     to: 'ios/Core/Sources/SignalKCore/ShortNames.swift',
     read: shortNamesIn,
     write: swiftShort
   },
   {
-    from: 'src/data/abbreviations.json',
+    from: 'android/contract/abbreviations.json',
     to: 'android/core/src/main/kotlin/io/openwaters/signalk/core/ShortNames.kt',
     read: shortNamesIn,
     write: kotlinShort
