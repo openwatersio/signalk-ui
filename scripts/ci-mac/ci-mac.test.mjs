@@ -353,6 +353,16 @@ cat "$n"`
     const endless = Array.from({ length: 200 }, (_, id) => line(id))
     expect(find(endless, { LINE: '2' })).not.toContain('label=')
   }, 20_000)
+
+  // One that is cut off gives no label and no reason, and the iOS tests then don't run anywhere.
+  it('has more time in each workflow than it waits in line', () => {
+    const minutes = readFileSync('scripts/ci-mac/find.sh', 'utf8').match(/LINE:-(\d+)/)[1] / 60
+    const jobs = ['native', 'nightly']
+      .flatMap((name) => readFileSync(`.github/workflows/${name}.yml`, 'utf8').split(/^ {2}(?=[\w-]+:$)/m))
+      .filter((job) => job.includes('run: scripts/ci-mac/find.sh'))
+    expect(jobs).toHaveLength(3)
+    for (const job of jobs) expect(Number(job.match(/timeout-minutes: (\d+)/)[1])).toBeGreaterThan(minutes)
+  })
 })
 
 describe('register', () => {

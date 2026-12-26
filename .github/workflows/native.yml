@@ -91,7 +91,7 @@ jobs:
       && github.event.pull_request.user.type == 'User'
       && github.event.sender.type == 'User')
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 190
     permissions:
       contents: read
       statuses: read
@@ -128,7 +128,7 @@ jobs:
     needs: ios-app-ours
     if: ${{ !cancelled() && needs.ios-app-ours.result != 'skipped' && !needs.ios-app-ours.outputs.result }}
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 190
     permissions:
       contents: read
       statuses: read
