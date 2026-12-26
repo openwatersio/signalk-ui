@@ -199,7 +199,7 @@ private fun WebApp(
                     signIn(session, origin)
                     prepare(this)
                     files.attach(this)
-                    webViewClient = BoatClient(session, origin, onDrawn = { isDrawn = true }, onLeft = files::left, onMoved = { canGoBack = it }, onStop)
+                    webViewClient = BoatClient(session, origin, onDrawn = { isDrawn = true }, onLeft = files::left, onElsewhere = { files.showElsewhere(it) }, onMoved = { canGoBack = it }, onStop)
                     webChromeClient = object : WebChromeClient() {
                         override fun onProgressChanged(view: WebView, newProgress: Int) {
                             progress = newProgress
@@ -244,6 +244,12 @@ private fun prepare(web: WebView) = with(web.settings) {
     allowFileAccess = false
     allowContentAccess = false
     mediaPlaybackRequiresUserGesture = false
+    // Two fingers zoom, as in a browser. The buttons for it date from before that.
+    builtInZoomControls = true
+    displayZoomControls = false
+    // A page that wasn't made for a phone is laid out wide and shown whole.
+    useWideViewPort = true
+    loadWithOverviewMode = true
 }
 
 /** Each boat's web apps keep their cookies and storage to themselves, even when two boats share an address. */
@@ -409,11 +415,19 @@ self.saved = indexedDB.databases?.().then(all => Promise.all(all.map(({ name }) 
 /** The name the server's own sign-in uses. */
 private const val COOKIE = "JAUTHENTICATION"
 
+/** Whether what a link leads to opens in another app. Only something someone touched may start a message or a call. */
+internal fun mayLeave(scheme: String?, isTouched: Boolean) = when (scheme) {
+    "http", "https" -> true
+    "mailto", "tel" -> isTouched
+    else -> false
+}
+
 private class BoatClient(
     private val session: Session,
     private val origin: String,
     private val onDrawn: () -> Unit,
     private val onLeft: () -> Unit,
+    private val onElsewhere: (Intent) -> Unit,
     private val onMoved: (canGoBack: Boolean) -> Unit,
     private val onStop: () -> Unit,
 ) : WebViewClient() {
@@ -421,11 +435,7 @@ private class BoatClient(
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
         val url = request.url
         if (url.toString().startsWith("$origin/") || !request.isForMainFrame) return false
-        if (url.scheme == "http" || url.scheme == "https") try {
-            view.context.startActivity(Intent(Intent.ACTION_VIEW, url.toString().toUri()))
-        } catch (_: RuntimeException) {
-            // There is no browser, or the page made an address longer than Android can pass on, which it reports as this.
-        }
+        if (mayLeave(url.scheme, request.hasGesture())) onElsewhere(Intent(Intent.ACTION_VIEW, url.toString().toUri()))
         return true
     }
 

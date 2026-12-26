@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
@@ -28,6 +29,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
@@ -84,15 +87,29 @@ fun rememberWebAppFiles(origin: String, say: (String) -> Unit): WebAppFiles {
     }
     files.showChooser = { show { chooser.launch(it) } }
     files.showSaver = { show { saver.launch(it) } }
+    files.showElsewhere = {
+        try {
+            context.startActivity(it)
+            files.leftAt = SystemClock.uptimeMillis()
+        } catch (_: RuntimeException) {
+            // There is no app for it, or the page made an address longer than Android can pass on, which it reports as this.
+        }
+    }
+    // Another app says nothing when someone comes back from it.
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { files.wentAway() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { files.cameBack() }
     LaunchedEffect(files) { files.save(say) }
     DisposableEffect(files) { onDispose(files::forgetTaken) }
     return files
 }
 
+/** Android puts this app behind the other one well within this. */
+private const val LEAVING_MS = 3_000L
+
 class WebAppFiles internal constructor(private val origin: String, private val context: Context) {
     /**
-     * Whether one of the system's screens is in front. Android counts this app as closed then, and soon takes its network
-     * away. A page that loaded again for that would lose the file someone is choosing for it.
+     * Whether one of the system's screens, or an app a link led to, is in front. Android counts this app as closed then, and soon takes its network
+     * away. A page that loaded again for that would lose the file someone is choosing for it, and whatever else they were at.
      */
     val isOut get() = out > 0
 
@@ -104,12 +121,31 @@ class WebAppFiles internal constructor(private val origin: String, private val c
         out = (out - 1).coerceAtLeast(0)
     }
 
+    internal fun wentAway() {
+        val isDue = leftAt?.let { SystemClock.uptimeMillis() - it < LEAVING_MS } == true
+        leftAt = null
+        if (!isDue) return
+        isVisiting = true
+        out++
+    }
+
+    internal fun cameBack() {
+        if (isVisiting) back()
+        isVisiting = false
+        leftAt = null
+    }
+
     /** Whether a file is being written. */
     var isSaving by mutableStateOf(false)
         private set
     /** They say whether the device has such a screen. */
     internal var showChooser: (Intent) -> Boolean = { false }
     internal var showSaver: (Intent) -> Boolean = { false }
+    /** Opens what a link leads to in the app for it. Without one, nothing happens. */
+    internal var showElsewhere: (Intent) -> Unit = {}
+    /** When a link last led to one. It can open beside this app, which then stays in front, and leaving later is another matter. */
+    internal var leftAt: Long? = null
+    private var isVisiting = false
     private var asking: ValueCallback<Array<Uri>>? = null
     private var placing: CompletableDeferred<Uri?>? = null
     private val downloads = Channel<Download>(Channel.UNLIMITED)
