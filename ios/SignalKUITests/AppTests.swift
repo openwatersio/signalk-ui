@@ -33,8 +33,23 @@ final class AppTests: XCTestCase {
         add(picture)
     }
 
+    /// Looks before it waits, because XCTest's own waits sleep for a second before their first look.
+    @MainActor private func appears(_ element: XCUIElement, within seconds: Double) -> Bool {
+        element.exists || element.waitForExistence(timeout: seconds * patience)
+    }
+
+    /// Waits for whichever comes first.
+    @MainActor private func wait(within seconds: Double, until isDone: () -> Bool) -> Bool {
+        let end = Date(timeIntervalSinceNow: seconds * patience)
+        while !isDone() {
+            guard Date() < end else { return false }
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.25))
+        }
+        return true
+    }
+
     @MainActor @discardableResult private func see(_ element: XCUIElement, _ line: UInt = #line) -> XCUIElement {
-        XCTAssertTrue(element.waitForExistence(timeout: 15 * patience), "Never saw \(element)", line: line)
+        XCTAssertTrue(appears(element, within: 15), "Never saw \(element)", line: line)
         return element
     }
 
@@ -42,7 +57,7 @@ final class AppTests: XCTestCase {
     @MainActor private func openAddress() {
         let find = app.buttons["Find my boat"]
         let enter = app.buttons["Enter an address"]
-        XCTAssertTrue(find.waitForExistence(timeout: 5 * patience) || enter.waitForExistence(timeout: 10 * patience), "Nowhere to add a boat")
+        XCTAssertTrue(wait(within: 15) { find.exists || enter.exists }, "Nowhere to add a boat")
         if find.exists { find.tap() }
         see(enter).tap()
         see(app.textFields["Address"])
@@ -65,10 +80,22 @@ final class AppTests: XCTestCase {
         if password == "admin" { declineToSave() }
     }
 
+    /// The boat behind a sheet has this button too, and the sheet's own can't be touched until it has arrived.
+    @MainActor private func signInOnTop() {
+        let buttons = app.buttons.matching(identifier: "Sign in with a password")
+        var button: XCUIElement?
+        _ = wait(within: 15) {
+            button = buttons.allElementsBoundByIndex.first(where: \.isHittable)
+            return button != nil
+        }
+        XCTAssertNotNil(button, "No way to sign in")
+        button?.tap()
+    }
+
     /// The system offers to keep the password, over whatever comes next. It ignores a touch while it is still arriving.
     @MainActor private func declineToSave() {
         let button = app.buttons["Not Now"]
-        guard button.waitForExistence(timeout: 6 * patience) else { return }
+        guard appears(button, within: 6) else { return }
         for _ in 0..<5 where button.exists {
             button.tap()
             _ = button.waitForNonExistence(timeout: 2)
@@ -87,8 +114,17 @@ final class AppTests: XCTestCase {
     @MainActor private func turnOnAlerts() {
         see(app.buttons["Alerts"]).tap()
         see(app.switches.firstMatch).switches.firstMatch.tap()
-        if springboard.buttons["Allow"].waitForExistence(timeout: 5 * patience) { springboard.buttons["Allow"].tap() }
-        XCTAssertTrue(see(app.buttons["Send a test"]).wait(for: \.isEnabled, toEqual: true, timeout: 15 * patience), "Alerts are not on")
+        let allow = springboard.buttons["Allow"]
+        let test = see(app.buttons["Send a test"])
+        // The system asks only once for each install, and ignores a touch while its question is still arriving.
+        let isOn = wait(within: 20) {
+            if allow.exists {
+                allow.tap()
+                _ = allow.waitForNonExistence(timeout: 2)
+            }
+            return test.isEnabled
+        }
+        XCTAssertTrue(isOn, "Alerts are not on")
     }
 
     @MainActor func testFirstBoatFromAddressToLiveValue() async throws {
@@ -120,7 +156,7 @@ final class AppTests: XCTestCase {
         see(app.searchFields.firstMatch)
         app.searchFields.firstMatch.typeText("panel")
         see(app.staticTexts["Instrument Panel"])
-        XCTAssertFalse(app.staticTexts["KIP"].exists)
+        XCTAssertTrue(wait(within: 15) { !app.staticTexts["KIP"].exists }, "The search left it in")
         picture("3b Search")
         let close = app.buttons.matching(NSPredicate(format: "label IN {'Close', 'Cancel', 'close'}")).firstMatch
         // Where there is none, an empty search lists every app.
@@ -241,8 +277,9 @@ final class AppTests: XCTestCase {
         app.terminate()
         launch(isFresh: false)
         go(to: "Account")
-        XCTAssertFalse(app.staticTexts["Connect to Wren"].exists, "Asked again")
+        // Only there once the boat has said who may look, and it would ask soon after.
         see(app.buttons["Sign in with a password"])
+        XCTAssertFalse(app.staticTexts["Connect to Wren"].waitForExistence(timeout: 1 * patience), "Asked again")
         picture("2 Account", after: 1)
         app.buttons["Request access"].tap()
         see(app.buttons["Continue while you wait"]).tap()
@@ -456,7 +493,7 @@ final class AppTests: XCTestCase {
         see(app.staticTexts["Freeboard-SK"])
         way.isOpen = false
         app.staticTexts["Freeboard-SK"].tap()
-        XCTAssertTrue(app.staticTexts["Couldn’t open Freeboard-SK"].waitForExistence(timeout: 40 * patience), "Still waiting")
+        XCTAssertTrue(appears(app.staticTexts["Couldn’t open Freeboard-SK"], within: 40), "Still waiting")
         picture("1 No answer")
         app.navigationBars.buttons["Reload"].tap()
         XCTAssertTrue(app.staticTexts["Couldn’t open Freeboard-SK"].waitForNonExistence(timeout: 5), "Reload did nothing")
@@ -466,9 +503,11 @@ final class AppTests: XCTestCase {
         // The page is there this time, and has to come back on its own.
         way.isOpen = false
         app.navigationBars.buttons["Reload"].tap()
-        XCTAssertTrue(app.staticTexts["Couldn’t open Freeboard-SK"].waitForExistence(timeout: 60 * patience), "Still waiting")
+        XCTAssertTrue(appears(app.staticTexts["Couldn’t open Freeboard-SK"], within: 60), "Still waiting")
         way.isOpen = true
         see(app.webViews.firstMatch.buttons.firstMatch)
+        // The old page shows until the new one loads or fails.
+        XCTAssertFalse(app.staticTexts["Couldn’t open Freeboard-SK"].waitForExistence(timeout: 2 * patience), "It didn’t come back")
         picture("2 Answered")
     }
 
@@ -554,8 +593,7 @@ final class AppTests: XCTestCase {
         see(app.buttons["Request access"])
         see(app.buttons["Close"])
         picture("1a Second boat", after: 1)
-        // The boat behind the sheet has this button too.
-        app.buttons.matching(identifier: "Sign in with a password").allElementsBoundByIndex.first(where: \.isHittable)?.tap()
+        signInOnTop()
         see(app.textFields["User name"])
         picture("1b Second sign-in", after: 1)
         signIn()
@@ -603,7 +641,7 @@ final class AppTests: XCTestCase {
         picture("1 Alerts")
         XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
         let alert = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Test alarm'")).firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 25 * patience))
+        XCTAssertTrue(appears(alert, within: 25))
         picture("2 Lock screen")
     }
 
@@ -622,9 +660,8 @@ final class AppTests: XCTestCase {
         see(app.buttons["Cancel"]).tap()
         see(app.buttons["Add a boat"]).tap()
         connect(to: servers[1])
-        // The boat behind the sheet has this button too.
         see(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Connect to '")).firstMatch)
-        app.buttons.matching(identifier: "Sign in with a password").allElementsBoundByIndex.first(where: \.isHittable)?.tap()
+        signInOnTop()
         signIn()
         see(app.navigationBars["Wren"])
         go(to: "Home")
@@ -711,12 +748,12 @@ final class AppTests: XCTestCase {
         try await Task.sleep(for: .seconds(8))
         try await raise("navigation.anchor", "alarm", "Anchor dragging")
         let alert = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Anchor dragging'")).firstMatch
-        let isHeard = alert.waitForExistence(timeout: 15 * patience)
+        let isHeard = appears(alert, within: 15)
         picture("3 From the boat while locked")
         // It calms down, and what is up says so.
         try await raise("navigation.anchor", "warn", "Anchor dragging")
         let calmer = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Anchor dragging' AND label CONTAINS 'Warning'")).firstMatch
-        let isLowered = calmer.waitForExistence(timeout: 10 * patience)
+        let isLowered = appears(calmer, within: 10)
         picture("4 Calmer")
         try await raise("mob", "normal", "")
         try await raise("navigation.anchor", "normal", "")
@@ -737,7 +774,7 @@ final class AppTests: XCTestCase {
         go(to: "Home")
         try await raise("environment.depth.belowTransducer", "alarm", "Shallow water")
         let banner = springboard.otherElements.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Shallow water'")).firstMatch
-        XCTAssertTrue(banner.waitForExistence(timeout: 10 * patience))
+        XCTAssertTrue(appears(banner, within: 10))
         banner.tap()
         see(app.buttons["Acknowledge"])
         picture("1 Alarm", after: 3)
