@@ -171,6 +171,12 @@ Each feature has a page in [docs/features](docs/features) that says what it does
 - [scripts/screenshots.spec.ts](scripts/screenshots.spec.ts) takes every picture, and names each after the page it's on. `npm run screenshots -- -g "Settings:"` takes one page's.
 - No picture is taken by hand. To add one, add a test to the script. To stop using one, delete its test and its file.
 
+## Review checks
+
+What to look for in this project, besides what any review covers:
+
+- **A check before something that can't be taken back.** Where an app asks Signal K again before it restarts it or changes something for everyone, follow what happens when that question fails, comes late or is overtaken. Unless the answer is current, nothing may be sent.
+
 ## Releases
 
 This is how the web UI is released. The native apps have [their own nightly builds](docs/native/releasing.md).

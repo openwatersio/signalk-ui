@@ -167,6 +167,36 @@ class ContractTest(@Suppress("unused") private val name: String, private val che
                     assertEquals(c["expected"].fields.mapValues { it.value.string ?: it.value.text }.toSortedMap(), actual.toSortedMap())
                 },
             ),
+            "housekeeping" to mapOf(
+                "failing" to { c ->
+                    fun statuses(json: JsonElement?) = json.array.mapNotNull(Housekeeping.Status::from)
+                    var now = 0L
+                    var watch = FailureWatch.after(null, statuses(c["start"]), { true }, now)
+                    for (span in c["spans"].array) {
+                        val end = now + span["seconds"].number!!.toLong() * 1000
+                        if (span["isLost"].bool == true) {
+                            now = end
+                            watch = watch.resume(now)
+                        }
+                        while (now < end) {
+                            now += 5000
+                            watch = FailureWatch.after(watch, statuses(span["says"]), { it !in strings(span["off"]) }, now)
+                        }
+                    }
+                    assertEquals(strings(c["failing"]), watch.failing)
+                    assertEquals(strings(c["undecided"]), watch.undecided)
+                    assertEquals(strings(c["recovered"]), watch.recovered(now))
+                },
+                "over" to { c ->
+                    assertEquals(c["expected"].bool, housekeeping(c).isOver(c["dismissed"].string!!, strings(c["recovered"]), c["hasStore"].bool!!))
+                },
+                "notices" to { c ->
+                    assertEquals(c["expected"], JsonArray(housekeeping(c).notices(strings(c["failing"])).map {
+                        obj("id" to it.id, "kind" to it.kind.name.lowercase(), "title" to it.title, "line" to it.line, "to" to it.page)
+                    }))
+                },
+                "restart" to { c -> assertEquals(c["expected"].string, housekeeping(c).waitingForRestart) },
+            ),
             "servers" to mapOf(
                 "addresses" to { c ->
                     val expected = when (c["expected"].string) {
@@ -199,6 +229,14 @@ class ContractTest(@Suppress("unused") private val name: String, private val che
                     }
                 }
             }
+        }
+
+        private fun strings(list: JsonElement?) = list.array.map { it.string!! }.toSet()
+
+        private fun housekeeping(c: JsonElement): Housekeeping {
+            fun event(type: String, field: String) = c[field]?.let { obj("type" to type, "data" to it) } ?: JsonObject(emptyMap())
+            return Housekeeping().withPlugins(c["plugins"]!!).withWebapps(c["webapps"] ?: JsonArray(emptyList())).withStore(c["store"])
+                .hear(event("PROVIDERSTATUS", "statuses")).hear(event("HISTORYPROVIDERS", "history")).withDismissed(strings(c["dismissed"]))
         }
 
         private fun conditions(json: JsonElement?) = Conditions(json["displayMode"], json["mode"], json["state"])

@@ -13,7 +13,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `data` | Data | Behind. One level at a time, with no search and no other vessels |
 | `data/*` | A level, value or other vessel | Behind. Shows levels and values, without a value's limits, and can't change anything. Sources go by their raw names |
 | `preferences` | Preferences | Behind. Account has the choice of units, with the boat's default, and the colors. A choice that isn't saved says why under it. No sounds to choose, and no photo |
-| `notifications` | Notifications | Behind. Silences and acknowledges alarms and answers requests for access, and can't filter |
+| `notifications` | Notifications | Behind. Silences and acknowledges alarms and answers requests for access. Shows what Signal K itself needs, and opens the web UI's page for it. A plugin's problem can be dismissed on a page of its own. Can't filter |
 | `sign-in` | Signing in | Different on purpose. One page offers Request access, a password, or only looking where the boat allows it. Single sign-on ends in a browser the app can't read, so the app says it can't use it |
 
 ## Settings
@@ -28,7 +28,6 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `settings/users/:id` | One user | Behind |
 | `settings/devices` | Devices | Behind |
 | `settings/devices/:id` | One device | Behind |
-| `settings/access-requests` | Requests for access | Behind |
 | `settings/security` | Security | Behind |
 | `settings/network` | Network | Behind |
 | `settings/features` | Features | Behind |
@@ -78,7 +77,7 @@ Built last, after the web's own redesign.
 | Finding boats on the network | Different on purpose. A browser can't look for them |
 | Trying harder when nobody answers | Behind. It gets louder while the app is open. At its loudest it sounds once, and is meant to repeat |
 | Alarms while the app is closed | Behind. They arrive for about half a minute after the app leaves the screen. More needs Local Push, which Apple has to allow |
-| Signal K's own notices for admins: a plugin that fails, updates, and a restart that is waiting | Behind. None are shown |
+| Signal K's own notices for admins: a plugin that fails, updates, and a restart that is waiting | Different on purpose. They are rows in Notifications and count on its badge. The restart is the first of them, where the web has a bar on every page. It waits only for what Signal K says has changed, so a setting changed in a browser asks for it only there. None pops up or reaches a locked phone |
 | A mark in Data on a value with a notification, and on the levels that lead to it | Behind. Only the value's own page shows it |
 | Pausing Data to read a value | Behind |
 | Nothing bright at Night | Behind. The system draws the clock and battery in white, and an app can only hide them |

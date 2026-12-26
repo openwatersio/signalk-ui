@@ -202,9 +202,11 @@ extension Session {
     /// The most urgent notification nobody has acknowledged.
     var urgent: BoatNotification? { notifications.first { !$0.isAcknowledged } }
 
-    /// How much needs someone here: what the boat raises, and who asks for access. Not being able to tell counts as one.
+    /// How much needs someone here: what the boat raises, who asks for access, and what Signal K itself needs. Not being able
+    /// to tell who asks counts as one.
     var waitingCount: Int {
         let asking = if case .failed = requests { 1 } else { requests.value?.count ?? 0 }
-        return notifications.count { !$0.isAcknowledged } + asking
+        let waits = housekeeping.waitingForRestart == nil ? 0 : 1
+        return notifications.count { !$0.isAcknowledged } + asking + waits + housekeeping.notices.count
     }
 }

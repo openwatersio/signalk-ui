@@ -17,7 +17,7 @@ struct HomeView: View {
             BoatContent(hasContent: items != nil || hasFailed) {
                 if case .failed(let why) = session.home {
                     ContentUnavailableView {
-                        Label("Couldn’t load Home", systemImage: "exclamationmark.triangle")
+                        MessageLabel("Couldn’t load Home", systemImage: "exclamationmark.triangle")
                     } description: { Text(why) } actions: {
                         Button("Try again") { Task { await session.loadHome() } }
                     }

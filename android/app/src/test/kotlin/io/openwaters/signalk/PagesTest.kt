@@ -131,6 +131,15 @@ class PagesTest {
         assertTrue("“$words” needs $needs and has $has", needs <= has)
     }
 
+    @Test fun noLineOfAHeadingHoldsOneWord() {
+        val title = "Weather Forecast has a problem"
+        show { CenteredPage(title) {} }
+        val layouts = mutableListOf<TextLayoutResult>()
+        text(title).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(layouts)
+        val lines = layouts.single().run { (0 until lineCount).map { title.substring(getLineStart(it), getLineEnd(it)).trim() } }
+        assertEquals(listOf("Weather Forecast", "has a problem"), lines)
+    }
+
     @Test fun theColorChosenIsMarkedAtOnce() {
         showApp()
         text("Account").performClick()

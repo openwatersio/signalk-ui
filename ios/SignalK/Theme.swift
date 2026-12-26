@@ -109,11 +109,17 @@ extension View {
         grayscale(isNight ? 1 : 0)
     }
 
-    /// Asks before something that can't be undone. At night a sheet of ours asks, because the system's has white text.
+    /// Asks before something that can't be undone, or that others notice. At night a sheet of ours asks, because the system's has white text.
     func confirm(
-        _ title: String, isPresented: Binding<Bool>, message: String, action: String, perform: @escaping () -> Void
+        _ title: String, isPresented: Binding<Bool>, message: String, action: String, role: ButtonRole? = .destructive,
+        perform: @escaping () -> Void
     ) -> some View {
-        modifier(Confirm(title: title, isPresented: isPresented, message: message, action: action, perform: perform))
+        modifier(Confirm(title: title, isPresented: isPresented, message: message, action: action, role: role, perform: perform))
+    }
+
+    /// Says something that has to be read, in the same way.
+    func notice(_ title: String, isPresented: Binding<Bool>, message: String) -> some View {
+        modifier(Confirm(title: title, isPresented: isPresented, message: message))
     }
 }
 
@@ -121,26 +127,30 @@ private struct Confirm: ViewModifier {
     let title: String
     @Binding var isPresented: Bool
     let message: String
-    let action: String
-    let perform: () -> Void
+    var action: String?
+    var role: ButtonRole?
+    var perform: () -> Void = {}
+    private var close: String { action == nil ? "Close" : "Cancel" }
     @Environment(\.isNight) private var isNight
 
     func body(content: Content) -> some View {
         content
             .alert(title, isPresented: Binding { isPresented && !isNight } set: { isPresented = $0 }) {
-                Button(action, role: .destructive, action: perform)
-                Button("Cancel", role: .cancel) {}
+                if let action { Button(action, role: role, action: perform) }
+                Button(close, role: .cancel) {}
             } message: { Text(message) }
             .sheet(isPresented: Binding { isPresented && isNight } set: { isPresented = $0 }) {
                 VStack(spacing: 16) {
                     Text(title).font(.headline)
                     Text(message).font(.subheadline).foregroundStyle(.secondary)
-                    Button(action, role: .destructive) {
-                        isPresented = false
-                        perform()
+                    if let action {
+                        Button(action, role: role) {
+                            isPresented = false
+                            perform()
+                        }
+                        .mainButton()
                     }
-                    .mainButton()
-                    Button("Cancel", role: .cancel) { isPresented = false }
+                    Button(close, role: .cancel) { isPresented = false }
                 }
                 .multilineTextAlignment(.center)
                 .padding()
