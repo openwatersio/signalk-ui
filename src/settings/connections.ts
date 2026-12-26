@@ -456,7 +456,10 @@ export function describeFound(found: Connection[]) {
 const foundName = ({ id, type, options }: Connection) =>
   (type === 'SignalK' && String(options?.host ?? '').replace(/\.$/, '')) || id
 
-/** The form for one that was found. A name can't have dots or spaces, or be one that another connection has. */
+/**
+ * The form for one that was found, turned on or off as Signal K offers it: another server is off, since it can be someone
+ * else's boat. A name can't have dots or spaces, or be one that another connection has.
+ */
 export function foundForm(found: Connection, existing: Connection[]): ConnectionForm {
   const name = foundName(found)
     .replace(/\.local$/i, '')
@@ -465,7 +468,7 @@ export function foundForm(found: Connection, existing: Connection[]): Connection
   const isTaken = (id: string) => id.toLowerCase() === 'new' || existing.some((c) => c.id === id)
   let id = name
   for (let n = 2; isTaken(id); n++) id = `${name}-${n}`
-  return { ...toForm(found), id, enabled: true, logging: false }
+  return { ...toForm(found), id, enabled: found.enabled ?? true, logging: false }
 }
 
 /** Leaves out what is already a connection. The server misses one whose port was saved as a number, or as text. */
