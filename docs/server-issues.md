@@ -235,6 +235,15 @@ These would help other clients the most:
 - **What would need to change:** a default `displayFormat` for these paths in Signal K's own metadata.
 - **Status:** not reported upstream.
 
+## Volts, amps and watts have two decimals
+
+- **Where:** the `voltage`, `current` and `power` categories of every preset in `unitpreferences/presets`, which have a `displayFormat` of `0.00`.
+- **What happens:** a battery reads 13.16 V and a charger -12.10 A, and a solar panel 12.00 W. The second decimal changes many times a second and is beyond what most of the boat's own instruments measure.
+- **Evidence:** read in the presets of signalk-server 2.38.2, and seen on a boat running 2.37.0.
+- **In this UI:** volts and amps have one decimal and watts none, for any value in those units whose decimals only follow a preset. Decimals stored for a value win, and so do any others set in the unit preferences. A custom preset that sets one of them to two decimals can't be told from Signal K's own, so the default wins over it. Servers before 2.32 can't say what is stored for a value, so the UI follows the decimals they send.
+- **What would need to change:** `0.0` for volts and amps and `0` for watts in the presets.
+- **Status:** not reported upstream.
+
 ## A refused npm search looks like an empty or short catalog
 
 - **Where:** `src/modules.ts`, `searchByKeyword` and `findModulesWithKeyword`.

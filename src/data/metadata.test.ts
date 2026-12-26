@@ -69,3 +69,39 @@ describe('decimals', () => {
     expect(read(HEADING, { ...radians, override: { targetUnit: 'rad' } })).toBe('3.8 rad')
   })
 })
+
+describe('decimals of volts, amps and watts', () => {
+  const stock = (unit: string, more: object = {}) => ({
+    units: unit,
+    displayUnits: { targetUnit: unit, formula: 'value', symbol: unit, displayFormat: '0.00', override: {}, ...more }
+  })
+  const VOLTAGE = 'electrical.batteries.house.voltage'
+
+  it('are one, one and none where they only follow the server’s own preset', () => {
+    expect(formatValue(13.16, stock('V'), VOLTAGE)).toBe('13.2 V')
+    expect(formatValue(-12.1, stock('A'), 'electrical.batteries.house.current')).toBe('-12.1 A')
+    expect(formatValue(12, stock('W'), 'electrical.solar.port.panelPower')).toBe('12 W')
+  })
+  it('are for any value in those units, whatever its path', () => {
+    expect(formatValue(13.16, stock('V'), 'a.plugin.made.this')).toBe('13.2 V')
+  })
+  it('are what is stored for the value', () => {
+    expect(formatValue(13.16, stock('V', { override: { displayFormat: '0.00' } }), VOLTAGE)).toBe('13.16 V')
+  })
+  it('are what someone set in the unit preferences', () => {
+    expect(formatValue(13.16, stock('V', { displayFormat: '0.000' }), VOLTAGE)).toBe('13.160 V')
+    expect(formatValue(13.16, stock('V', { displayFormat: '0' }), VOLTAGE)).toBe('13 V')
+  })
+  it('are what a server says that can’t tell where they come from', () => {
+    expect(formatValue(13.16, stock('V', { override: undefined }), VOLTAGE)).toBe('13.16 V')
+  })
+  it('are for those units only', () => {
+    const kilowatts = { targetUnit: 'kW', formula: 'value / 1000', symbol: 'kW' }
+    expect(formatValue(1234, stock('W', kilowatts), 'electrical.solar.port.panelPower')).toBe('1.23 kW')
+    expect(formatValue(3.5, stock('Pa'), 'environment.outside.pressure')).toBe('3.50 Pa')
+  })
+  it('leave metadata alone where they change nothing', () => {
+    const meta = stock('V', { displayFormat: '0.000' })
+    expect(withDefaults(VOLTAGE, meta)).toBe(meta)
+  })
+})

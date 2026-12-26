@@ -22,17 +22,33 @@ export function defaultMeta(path: string): Meta | undefined {
 const said = (fields?: object | null) =>
   Object.fromEntries(Object.entries(fields ?? {}).filter(([, value]) => value != null))
 
+/**
+ * Decimals for a unit, whatever value it is for. Every preset that comes with Signal K shows volts, amps and watts with
+ * two, which is more than their instruments read to. See docs/server-issues.md.
+ */
+const BY_UNIT: Record<string, { stock: RegExp; displayFormat: string }> = {
+  V: { stock: /^0?\.00$/, displayFormat: '0.0' },
+  A: { stock: /^0?\.00$/, displayFormat: '0.0' },
+  W: { stock: /^0?\.00$/, displayFormat: '0' }
+}
+
 /** A default number of decimals is for one unit, and only for a value whose decimals nobody chose. */
 export function withDefaultFormat(path: string, display: DisplayUnits | undefined): DisplayUnits | undefined {
+  if (!display) return display
   const base = defaultMeta(path)?.displayUnits
-  if (!display || !base || display.targetUnit !== base.targetUnit || isFormatChosen(display)) return display
-  return { ...display, displayFormat: base.displayFormat }
+  if (base && display.targetUnit === base.targetUnit)
+    return isFormatChosen(display) ? display : { ...display, displayFormat: base.displayFormat }
+  const unit = display.targetUnit === undefined ? undefined : BY_UNIT[display.targetUnit]
+  return !unit || isFormatChosen(display, unit.stock) ? display : { ...display, displayFormat: unit.displayFormat }
 }
 
 /** A value's metadata with the gaps filled from the defaults. Whatever Signal K says wins. */
 export function withDefaults<T extends Partial<Meta>>(path: string, meta: T | undefined): T | undefined {
   const base = defaultMeta(path)
-  if (!base) return meta
+  if (!base) {
+    const displayUnits = withDefaultFormat(path, meta?.displayUnits)
+    return displayUnits === meta?.displayUnits ? meta : ({ ...meta, displayUnits } as T)
+  }
   return {
     ...base,
     ...said(meta),
