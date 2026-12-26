@@ -134,7 +134,7 @@ Where Signal K's metadata has a gap, fill it in [src/data/metadata.json](src/dat
 - It holds defaults only. Whatever is stored for the value wins, field by field, and nothing in the file is saved to Signal K.
 - Read a value's metadata through `withDefaults`, so every screen has the same defaults.
 - A `displayFormat` applies to its `targetUnit` only. It replaces the one decimal Signal K's own presets give every angle, and the server marks what is stored for the value in `displayUnits.override`.
-- A default for a unit, whatever the value, is in [metadata.ts](src/data/metadata.ts): volts, amps and watts have fewer decimals than Signal K's own presets give them. It gives way in the same order, and has a case in [test/contract/data.json](test/contract/data.json) so the native apps follow.
+- A default for a unit, whatever the value, is in [metadata.ts](src/data/metadata.ts): volts, amps and watts have fewer decimals than Signal K's own presets give them. It gives way in the same order, except to a preset of the owner's set to two decimals, which can't be told from Signal K's ([server issues](docs/server-issues.md#volts-amps-and-watts-have-two-decimals)). It has a case in [test/contract/data.json](test/contract/data.json) so the native apps follow.
 - A default is something true of most boats that makes a widget work before anyone sets it up.
 - Take a range from the instruments sold for that value or from a manufacturer's figures, and add the source to [docs/research/11-gauge-ranges.md](docs/research/11-gauge-ranges.md). Don't estimate one.
 - Run `npm run tokens` after changing it. The native apps learn from it which angles have a side.
