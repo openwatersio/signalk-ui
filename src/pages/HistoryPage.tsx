@@ -10,8 +10,7 @@ import { useCanChooseHistory, useHistoryProviders } from '@/plugins/useHistoryPr
 import { useChooseHistoryProvider } from '@/server/queries'
 
 /** One that is enabled can be running and still not keep history. */
-const isAway = ({ name, isDisabled }: { name: string; isDisabled: boolean }) =>
-  isDisabled ? `${name} isn’t running` : `${name} isn’t keeping history`
+const away = ({ isDisabled }: { isDisabled: boolean }) => (isDisabled ? 'isn’t running' : 'isn’t keeping history')
 
 export function HistoryPage() {
   const { isKnown, providers, inUse, missing, isStarting } = useHistoryProviders()
@@ -26,7 +25,7 @@ export function HistoryPage() {
         <Loading />
       ) : !providers.length ? (
         <Message
-          title={!missing?.isInstalled ? 'Nothing is keeping history' : isAway(missing)}
+          title={!missing?.isInstalled ? 'Nothing is keeping history' : `${missing.name} ${away(missing)}`}
           action={
             missing?.page ? (
               <ButtonLink to={missing.page}>{missing.name}</ButtonLink>
@@ -43,17 +42,20 @@ export function HistoryPage() {
         <>
           {missing && (
             <Card className="mb-5 px-4 py-3.5">
-              {missing.isInstalled
-                ? `${isAway(missing)}, so ${inUse?.name} is in use for now.`
-                : `The chosen plugin isn’t installed, so ${inUse?.name} is in use for now. Choose one to keep.`}
-              {missing.isDisabled && ` ${missing.name} takes over when it’s enabled.`}
-              {missing.page && (
+              {missing.isInstalled ? (
                 <>
-                  {' '}
-                  <Link className="font-medium text-primary" to={missing.page}>
-                    {missing.name}
-                  </Link>
+                  {missing.page ? (
+                    <Link className="font-medium text-primary" to={missing.page}>
+                      {missing.name}
+                    </Link>
+                  ) : (
+                    missing.name
+                  )}{' '}
+                  {away(missing)}, so {inUse?.name} is in use for now.
+                  {missing.isDisabled && ` ${missing.name} takes over when it’s enabled.`}
                 </>
+              ) : (
+                `The chosen plugin isn’t installed, so ${inUse?.name} is in use for now. Choose one to keep.`
               )}
             </Card>
           )}

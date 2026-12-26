@@ -60,7 +60,7 @@ it('leads to the page of one that is enabled and keeps nothing', () => {
 
 it('does the same while another stands in for it', () => {
   open(['parquet'], influx(true))
-  expect(screen.getByText(/^InfluxDB isn’t keeping history, so parquet is in use for now\./)).toBeTruthy()
+  expect(screen.getByText(/isn’t keeping history, so parquet is in use for now\./)).toBeTruthy()
   expect(screen.queryByText(/enable/i)).toBeNull()
   expect(page()).toBe(PAGE)
 })
