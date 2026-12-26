@@ -1,6 +1,7 @@
 // Loaded into each test server before it starts, to keep npm's answers to searches and version lookups and share them between servers.
+// It also has npm list what the servers start with, and Signal K itself, at the version they have. Otherwise each release of one of those is an update waiting on every server, in tests that expect none.
 // npm refuses frequent searches, and Signal K then serves an empty or partial catalog: docs/server-issues.md#a-refused-npm-search-looks-like-an-empty-or-short-catalog.
-// Remove this when Signal K reports a failed search and can take its catalog from a file.
+// Remove the sharing when Signal K reports a failed search and can take its catalog from a file.
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -11,6 +12,28 @@ const TRIES = 5
 
 const dir = process.env.NPM_SEARCHES
 const fetchFromNpm = globalThis.fetch
+/** The folders of packages every test server starts with. A package a test installs is in neither, so npm's own answer counts for it. */
+const startsWith = (process.env.NPM_STARTS_WITH ?? '').split(path.delimiter).filter(Boolean)
+
+/** @param {string} name */
+function versionAtStart(name) {
+  for (const folder of startsWith) {
+    const file = path.join(folder, name, 'package.json')
+    if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8')).version
+  }
+}
+
+/** @param {string} url @param {string} body */
+function withoutUpdates(url, body) {
+  const said = JSON.parse(body)
+  const name = url.match(/\/-\/package\/(.+)\/dist-tags$/)?.[1]
+  if (name) {
+    const version = versionAtStart(decodeURIComponent(name))
+    return JSON.stringify(version ? { ...said, latest: version } : said)
+  }
+  for (const { package: found } of said.objects ?? []) found.version = versionAtStart(found.name) ?? found.version
+  return JSON.stringify(said)
+}
 
 /** @param {string} url @param {RequestInit} [init] */
 async function ask(url, init) {
@@ -27,8 +50,9 @@ if (dir) {
     const url = input instanceof Request ? input.url : String(input)
     if (!SHARED.test(url)) return fetchFromNpm(input, init)
     const file = path.join(dir, `${createHash('sha256').update(url).digest('hex')}.json`)
-    const answer = (body) => new Response(body, { headers: { 'Content-Type': 'application/json' } })
-    if (fs.existsSync(file)) return answer(fs.readFileSync(file))
+    const answer = (body) =>
+      new Response(withoutUpdates(url, body), { headers: { 'Content-Type': 'application/json' } })
+    if (fs.existsSync(file)) return answer(fs.readFileSync(file, 'utf8'))
     const res = await ask(url, init)
     if (!res.ok) {
       if (url.includes('/v1/search?')) fs.appendFileSync(process.env.NPM_REFUSED, `${res.status} ${url}\n`)
