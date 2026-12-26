@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Check, ChevronLeft, ChevronRight, ListFilter } from 'lucide-react'
+import { useSearchParams } from 'react-router'
 import { useNames } from '@/lib/address'
 import { toast } from 'sonner'
 import { Card, Row } from '@/components/Card'
@@ -19,7 +20,8 @@ import {
   deviceName,
   deviceOf,
   fromSource,
-  isFrom
+  isFrom,
+  sourceAt
 } from '@/data/sources'
 import { useBoatData, useNow } from '@/data/useBoatData'
 import { addressOf } from '@/plugins/PluginList'
@@ -29,10 +31,12 @@ import { BOAT_ADDRESS } from '@/settings/pages'
 
 /**
  * Where a device's page is, under its connection in Settings. A plugin's own data has no device, so the connection's
- * ID stands in for it.
+ * ID stands in for it. A device can have that name too, so its address says that it is the device.
  */
 export const devicePath = (ref: string) =>
-  `/settings/connections/${encodeURIComponent(connectionOf(ref))}/devices/${encodeURIComponent(deviceOf(ref) || ref)}`
+  `/settings/connections/${encodeURIComponent(connectionOf(ref))}/devices/${encodeURIComponent(deviceOf(ref) || ref)}${
+    deviceOf(ref) === connectionOf(ref) ? '?device' : ''
+  }`
 
 /** What to call a connection, and whether it's a plugin's own data, with the plugin's package. */
 export function useConnectionName() {
@@ -323,7 +327,7 @@ export function SourcePage() {
   const params = useNames()
   const connection = params.id!
   const device = params.device!
-  const source = device === connection ? connection : `${connection}.${device}`
+  const source = sourceAt(connection, device, useSearchParams()[0].has('device'))
   const { items, isPending } = useBoatData()
   const reported = useMemo(() => fromSource(items, source), [items, source])
   const aliases = useAliases()

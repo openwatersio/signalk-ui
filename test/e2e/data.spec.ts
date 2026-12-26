@@ -1,6 +1,7 @@
 import { expect, test, type WebSocketRoute } from '../fixtures'
 import { pause } from '../pause'
 import { report } from '../report'
+import { report as given } from './boat'
 
 test('browses the boat’s data side by side, live', async ({ page }) => {
   let drops = 0
@@ -446,4 +447,30 @@ test('stays paused through a lost connection', async ({ page }) => {
   await expect(row).toContainText('11')
   await page.getByRole('button', { name: 'Resume' }).click()
   await expect(row).toContainText('22')
+})
+
+test('opens a device that has its connection’s name apart from a source with no device', async ({ page }) => {
+  const reading = (value: number, $source: string) => ({ value, $source, timestamp: new Date().toISOString() })
+  // For this page only, so the server keeps no source of this name.
+  await given(page, {
+    navigation: { speedThroughWater: reading(2.1, 'II.II') },
+    environment: { depth: { belowKeel: reading(4.2, 'II.SD') } },
+    electrical: { batteries: { house: { voltage: reading(12.8, 'II') } } }
+  })
+  await page.goto('#/data/navigation/speedThroughWater')
+  const main = page.getByRole('main')
+  // The value's own source leads to that device.
+  await main.locator('a[href$="/connections/II/devices/II?device"]').click()
+  await expect(page).toHaveURL(/#\/settings\/connections\/II\/devices\/II\?device$/)
+  await expect(main).toContainText('SourceII.II')
+  // Only what that device sends.
+  const data = main.getByRole('link', { name: /^Data/ })
+  await expect(data).toHaveAttribute('href', /source=II\.II$/)
+  await expect(data).toHaveText(/^Data\s*1$/)
+
+  // The address without the mark is the source with no device, as it was before, with all the connection's data.
+  await page.goto('#/settings/connections/II/devices/II')
+  await expect(main).toContainText('SourceIILast heard')
+  await expect(data).toHaveAttribute('href', /source=II$/)
+  await expect(data).toHaveText(/^Data\s*3$/)
 })
