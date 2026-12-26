@@ -670,6 +670,7 @@ final class AppTests: XCTestCase {
                 <meta name="viewport" content="width=device-width">
                 <body style="margin: 80px; font-size: 24px">
                 <p id="at"></p><button onclick="opener.got.textContent = 'Told'; window.close()">Done</button>
+                <form action="/sent" method="post"><button>Post</button></form>
                 <script>at.textContent = 'Help at ' + location.hash + ' for ' + sessionStorage.route</script>
                 """),
             "/documentation/": ("text/html", "<meta name=viewport content='width=device-width'><p>How it works"),
@@ -722,6 +723,12 @@ final class AppTests: XCTestCase {
         see(page.staticTexts["Told"])
 
         XCTAssertEqual(way.count("POST /sent"), 1)
+        try await touch(page.buttons["Help"])
+        try await touch(app.buttons["Post"])
+        see(app.staticTexts["It was sent"])
+        app.navigationBars.buttons["Reload"].tap()
+        see(page.staticTexts["Told"])
+        XCTAssertEqual(way.count("POST /sent"), 2)
 
         // The web's Help is a link like this one.
         try await touch(page.links["Manual"])
