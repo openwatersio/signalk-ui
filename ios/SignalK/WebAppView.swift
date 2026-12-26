@@ -56,6 +56,9 @@ struct WebAppView: View {
             if hasNews { page.leaveFullScreen() }
         }
         .onChange(of: isNight, initial: true) { page.canFill = !isNight }
+        // Someone touched a notification, which opens another page under it.
+        .onChange(of: servers.timesTouched) { page.leaveFullScreen() }
+        .onChange(of: servers.destination) { page.leaveFullScreen() }
         .task(id: page.attempt) {
             try? await Task.sleep(for: .seconds(20))
             // A boat that is there may only be slow, and WebKit has its own limit for that.
@@ -102,15 +105,16 @@ final class WebAppPage: NSObject {
     /// The files on their way, and where each is kept until someone has chosen what to do with it.
     private var downloads: [WKDownload: URL] = [:]
     var isDownloading: Bool { !downloads.isEmpty }
-    /// Whether the page may fill the screen, which is offered or left out as in a browser.
+    /// Whether the page may fill the screen, which is offered or left out as in a browser. A page that loads while it may not
+    /// has no way to ask until it loads again.
     @ObservationIgnored var canFill = true {
         didSet {
             view?.configuration.preferences.isElementFullscreenEnabled = canFill
             if !canFill { leaveFullScreen() }
         }
     }
-    /// Whether an alarm shows, which nothing may cover. WebKit settles what it offers a page as it loads, so filling the
-    /// screen can't be taken back for as long as an alarm lasts. It ends as soon as it has begun.
+    /// Whether an alarm shows, which nothing may cover. Filling the screen then ends as soon as it has begun. Were it left
+    /// out instead, a page that loads during an alarm would go without it afterwards.
     @ObservationIgnored var hasAlarm = false
     @ObservationIgnored private var filling: NSKeyValueObservation?
     @ObservationIgnored var openElsewhere: (URL) -> Void = { _ in }
@@ -228,7 +232,10 @@ final class WebAppPage: NSObject {
         }
         downloads = [:]
         view?.stopLoading()
-        view?.removeFromSuperview()
+        // The first time it fills the screen, WebKit only puts it back where it was. A page left there would go on as whoever
+        // was signed in.
+        leaveFullScreen()
+        for _ in 0..<2 { view?.removeFromSuperview() }
         view = nil
         wait()
     }

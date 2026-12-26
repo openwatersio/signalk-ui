@@ -9,6 +9,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -61,7 +62,7 @@ fun FilledScreen(view: View, filter: ColorMatrix?, onLeave: () -> Unit) {
         onDispose { bars?.show(WindowInsetsCompat.Type.systemBars()) }
     }
     BackHandler(onBack = onLeave)
-    AndroidView({ view }, Modifier.fillMaxSize().background(Color.Black), onRelease = { (it.parent as? ViewGroup)?.removeView(it) }) { it.redden(filter) }
+    AndroidView({ view }, Modifier.fillMaxSize().background(Color.Black).imePadding(), onRelease = { (it.parent as? ViewGroup)?.removeView(it) }) { it.redden(filter) }
 }
 
 /** At night a page's own colors go through our filter. */

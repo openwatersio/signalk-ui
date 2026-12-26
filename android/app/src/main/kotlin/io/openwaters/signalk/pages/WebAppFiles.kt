@@ -65,7 +65,7 @@ fun rememberWebAppFiles(origin: String, say: (String) -> Unit): WebAppFiles {
     val saver = rememberLauncherForActivityResult(StartActivityForResult()) {
         files.back()
         val place = if (it.resultCode == Activity.RESULT_OK) it.data?.files()?.firstOrNull() else null
-        // The page is gone when the device was turned meanwhile, and the system may have made a file for it.
+        // The page is gone when Android has started the app again meanwhile, and the system may have made a file for it.
         if (!files.placed(place) && place != null) {
             context.discardEmpty(place)
             say(NOT_SAVED)
@@ -99,7 +99,7 @@ class WebAppFiles internal constructor(private val origin: String, private val c
     /** How many are, since a download can come while someone is choosing a file. */
     internal var out by mutableIntStateOf(0)
 
-    /** An answer can be to a question from before the device was turned, which this one never asked. */
+    /** An answer can be to a question from before Android started the app again, which this one never asked. */
     internal fun back() {
         out = (out - 1).coerceAtLeast(0)
     }
@@ -124,8 +124,8 @@ class WebAppFiles internal constructor(private val origin: String, private val c
         val accept = params.acceptTypes.orEmpty().toList()
         val chooser = chooserFor(accept, params.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
         val cameras = camerasFor(accept).mapNotNull(::camera)
-        // A page can want the camera itself. A device without one still has files.
-        if (params.isCaptureEnabled && cameras.isNotEmpty() && showChooser(cameras.first())) return
+        // A page can want the camera itself. A device without one still has files, and for either a picture or a video there is a choice to make.
+        if (params.isCaptureEnabled && cameras.size == 1 && showChooser(cameras.single())) return
         val all = if (cameras.isEmpty()) chooser else Intent.createChooser(chooser, null).putExtra(Intent.EXTRA_INITIAL_INTENTS, cameras.toTypedArray())
         if (!showChooser(all)) answered(false, null)
     }

@@ -108,6 +108,10 @@ class WebAppFilesTest {
         files.forgetTaken()
         assertFalse(isThere(first))
 
+        // One that wants the camera for either still leaves the choice.
+        assertEquals(Intent.ACTION_CHOOSER, ask("image/*,video/*", wantsCamera = true).action)
+        files.answered(false, null)
+
         // A device without a camera still has files, and so does one with no room for a picture.
         files.showChooser = { shown.add(it); it.action != MediaStore.ACTION_IMAGE_CAPTURE }
         assertEquals(Intent.ACTION_CHOOSER, ask("image/*", wantsCamera = true).action)
