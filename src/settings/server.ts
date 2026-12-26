@@ -80,7 +80,7 @@ export const dataLogs: ServerForm = {
   schema: ({ logCountToKeep }) => ({
     type: 'object',
     properties: {
-      enablePluginLogging: on('Allow plugins to keep data logs', 'Each plugin’s log page enables its own.'),
+      enablePluginLogging: on('Allow plugins to keep data logs', 'Each plugin’s data log is enabled on its log page.'),
       loggingDirectory: {
         type: 'string',
         title: 'Folder',
