@@ -122,7 +122,7 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         let signingIn = Task { try await session.signIn(name: "admin", password: "admin") }
         // Long enough to be on its way, and shorter than the server takes over a password.
         try await Task.sleep(for: .milliseconds(20))
-        // As the app removes a boat. If the server was quick, the sign-in is already kept.
+        // The app removes a boat in these two steps. If the server was quick, the sign-in is already kept.
         session.discard()
         secrets.forget(session.id)
         try await signingIn.value
