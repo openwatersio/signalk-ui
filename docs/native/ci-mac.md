@@ -25,6 +25,17 @@ There is one gap. If our Mac goes away between answering and getting the job, wh
 
 One virtual Mac runs at a time. If the Mac runs low on memory while it's running, the program stops it before anything else has to stop. Its log then says which programs used the most, how much each used when the virtual Mac started, and the folder each runs in.
 
+## What runs on main
+
+A push to `main` tests the iOS app if it changes something those tests read, which [affects-native.sh](../../scripts/affects-native.sh) decides. There are two exceptions, and [ios-runs.mjs](../../scripts/ios-runs.mjs) finds both:
+
+- **The same files have passed.** A run whose iOS tests pass leaves a record named after those files and our plugin's, which the test servers load. It is an artifact that lasts a week. A push with exactly the same files doesn't test them again. That is most often a pull request that was up to date when it was merged. The run says so, and links to the one that passed. Records from forks don't count. A run started again leaves none, and neither does a pull request into a branch other than `main`.
+- **A newer push tests the app.** The [Older iOS runs workflow](../../.github/workflows/older-ios-runs.yml) stops the runs of older commits that are still in line for a Mac, once the newer run is in line too and their other jobs have passed. They show as cancelled. One that has been given to a Mac, ours or GitHub's, goes on, and so does one in which something failed.
+
+A run on `main` lists the merges that changed those files since the last pass on record. If the iOS tests don't pass, the error names them, because any of them can be the cause.
+
+A run started by hand, one started again with all its jobs, and the nightly always test the app. The tests also use the newest Signal K server and the Mac's own Xcode, which the record says nothing about. A problem there shows up the next time the app is tested.
+
 ## Keeping strangers' code out
 
 This repository is public, and a pull request from a fork can change the workflow and name any runner. These keep it away:
