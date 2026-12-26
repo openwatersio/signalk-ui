@@ -1,7 +1,8 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
-import { useNavigate, useParams } from 'react-router'
+import { useNavigate } from 'react-router'
+import { useNames } from '@/lib/address'
 import { toast } from 'sonner'
 import { ButtonLink } from '@/components/ButtonLink'
 import { Card, Row } from '@/components/Card'
@@ -113,7 +114,7 @@ export function NewUserPage() {
 }
 
 export function UserPage() {
-  const id = useParams().id!
+  const id = useNames().id!
   const users = useQuery(queries.users)
   const me = useLogin().data?.username
   const update = useUpdateUser()

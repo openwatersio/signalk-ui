@@ -1,7 +1,8 @@
 import { lazy, Suspense, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
-import { useNavigate, useParams } from 'react-router'
+import { useNavigate } from 'react-router'
+import { useNames } from '@/lib/address'
 import { toast } from 'sonner'
 import { Card, Row } from '@/components/Card'
 import { Confirm } from '@/components/Confirm'
@@ -52,7 +53,7 @@ export function DevicesPage() {
 }
 
 export function DevicePage() {
-  const id = useParams().id!
+  const id = useNames().id!
   const devices = useQuery(queries.devices)
   const update = useUpdateDevice()
   const remove = useDeleteDevice()

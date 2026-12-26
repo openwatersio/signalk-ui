@@ -1,12 +1,12 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
-import { useLocation, useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { ButtonLink } from '@/components/ButtonLink'
 import { Card, Row } from '@/components/Card'
 import { Confirm } from '@/components/Confirm'
-import { Loaded, Loading, Message, Spinner } from '@/components/Message'
+import { Loaded, Loading, LoadFailed, Message, Spinner } from '@/components/Message'
 import { Lead } from '@/components/Lead'
 import { Page, Section } from '@/components/Page'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
@@ -25,6 +25,7 @@ import {
   typeTitle,
   type ConnectionForm
 } from '@/settings/connections'
+import { useNames } from '@/lib/address'
 import { ConnectionDevices } from '@/pages/SourcePage'
 import { RemoteAccess } from '@/pages/RemoteAccess'
 import { isWebSocket, moveAsked, remoteOf } from '@/settings/remoteAccess'
@@ -104,7 +105,7 @@ function ConnectionRow({ connection: c }: { connection: Connection }) {
 }
 
 export function ConnectionPage() {
-  const id = useParams().id
+  const id = useNames().id
   const isNew = id === undefined
   const connections = useQuery(queries.connections)
   const ports = useQuery(queries.serialPorts).data ?? []
@@ -181,6 +182,9 @@ export function ConnectionPage() {
               Its settings are more than this page can show. Change it in the settings file, or in the standard admin
               UI.
             </Message>
+          ) : connections.error ? (
+            // The list is from before. One that was just saved isn't in it, and is not missing.
+            <LoadFailed what="the connections" error={connections.error} onRetry={() => void connections.refetch()} />
           ) : (
             <Message title="There’s no such connection">It may have been removed.</Message>
           )
