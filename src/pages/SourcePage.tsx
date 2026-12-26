@@ -19,7 +19,8 @@ import {
   deviceName,
   deviceOf,
   fromSource,
-  isFrom
+  isFrom,
+  sourceAt
 } from '@/data/sources'
 import { useBoatData, useNow } from '@/data/useBoatData'
 import { addressOf } from '@/plugins/PluginList'
@@ -323,8 +324,11 @@ export function SourcePage() {
   const params = useNames()
   const connection = params.id!
   const device = params.device!
-  const source = device === connection ? connection : `${connection}.${device}`
   const { items, isPending } = useBoatData()
+  const source = useMemo(
+    () => sourceAt(connection, device, connectionsOf(items).get(connection) ?? []),
+    [items, connection, device]
+  )
   const reported = useMemo(() => fromSource(items, source), [items, source])
   const aliases = useAliases()
   const info = deviceInfo(useQuery(queries.sources).data, source)

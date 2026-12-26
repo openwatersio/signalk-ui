@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Item } from './model'
-import { connectionOf, connectionsOf, deviceLine, deviceName, deviceOf, fromSource } from './sources'
+import { connectionOf, connectionsOf, deviceLine, deviceName, deviceOf, fromSource, sourceAt } from './sources'
 
 const item = (path: string, values: Item['values'], $source = Object.keys(values)[0]): Item => ({
   path,
@@ -58,6 +58,14 @@ describe('sources', () => {
       ['a.c', 4, 'venus.tank.2']
     ])
     expect(Object.keys(found[1]!.values)).toEqual(['venus.tank.1', 'venus.tank.2'])
+  })
+
+  it('takes a device named as its connection is for the device, and not for the whole connection', () => {
+    expect(sourceAt('II', 'II', ['II.GP', 'II.II'])).toBe('II.II')
+    expect(sourceAt('II', 'GP', ['II.GP', 'II.II'])).toBe('II.GP')
+    // A source with no device goes by its connection's name.
+    expect(sourceAt('defaults', 'defaults', ['defaults'])).toBe('defaults')
+    expect(sourceAt('defaults', 'defaults', [])).toBe('defaults')
   })
 
   it('names a device by its given name, model, talker or ID', () => {

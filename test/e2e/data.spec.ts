@@ -1,6 +1,7 @@
 import { expect, test, type WebSocketRoute } from '../fixtures'
 import { pause } from '../pause'
 import { report } from '../report'
+import { report as given } from './boat'
 
 test('browses the boat’s data side by side, live', async ({ page }) => {
   let drops = 0
@@ -446,4 +447,20 @@ test('stays paused through a lost connection', async ({ page }) => {
   await expect(row).toContainText('11')
   await page.getByRole('button', { name: 'Resume' }).click()
   await expect(row).toContainText('22')
+})
+
+test('opens a device that has its connection’s name, and not the whole connection', async ({ page }) => {
+  const reading = (value: number, $source: string) => ({ value, $source, timestamp: new Date().toISOString() })
+  // For this page only, so the server keeps no source of this name.
+  await given(page, {
+    navigation: { speedThroughWater: reading(2.1, 'II.II') },
+    environment: { depth: { belowKeel: reading(4.2, 'II.SD') } }
+  })
+  await page.goto('#/settings/connections/II/devices/II')
+  const main = page.getByRole('main')
+  await expect(main).toContainText('SourceII.II')
+  // Only what that device sends, where the whole connection has the depth sounder's too.
+  const data = main.getByRole('link', { name: /^Data/ })
+  await expect(data).toHaveAttribute('href', /source=II\.II$/)
+  await expect(data).toContainText('1')
 })
