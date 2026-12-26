@@ -15,13 +15,13 @@ Settings is where admins set up the boat, the people and devices that use it, it
 
 A connection can be any kind that the standard admin UI has. NMEA 2000 comes through a gateway, a CAN bus or [canboat](https://github.com/canboat/canboat), NMEA 0183 and Signal K over a network or a serial port, and SeaTalk 1 through GPIO. A recorded file can be played back too. What canboat reads is a choice only when it is installed on Signal K's computer.
 
-Add connection searches the network when it opens, and lists what it finds under Discovered connections. Choosing one fills in the form, which can be changed before it's added. Signal K can find other Signal K servers, B&G, Simrad and Lowrance displays, the Digital Yacht WLN10, Yacht Devices gateways that send over UDP, and the Maretron IPG100. The list leaves when nothing is found.
+Add connection searches the network when it opens, and lists what it finds under Discovered connections. Choosing one fills in the form, which can be changed before it's added. Another Signal K server starts turned off, since on a shared network it can be someone else's boat. Signal K can find other Signal K servers, B&G, Simrad and Lowrance displays, the Digital Yacht WLN10, Yacht Devices gateways that send over UDP, and the Maretron IPG100. The list leaves when nothing is found.
 
 <img src="../screenshots/discovered-connections.png" alt="Add connection, with a chart plotter and another Signal K server listed over the form" width="800">
 
 ### Another Signal K server
 
-The page of a connection to another Signal K server over WebSocket shows its authentication token and what it is allowed to do there. Request access asks for a token. The page then says Waiting for approval until an admin of the other server answers, which can take a while: the request stays in this browser for whoever comes back to the page. Once it's approved, the token is saved and the connection starts again with it. Clearing the token stops using it.
+The page of a connection to another Signal K server over WebSocket shows its authentication token and what it is allowed to do there. Request access asks for a token. The page then says Waiting for approval until an admin of the other server answers, which can take a while: the request stays in this browser for whoever comes back to the page. Once it's approved, the token is saved, and a connection that is turned on starts again with it. Clearing the token stops using it.
 
 <img src="../screenshots/remote-access.png" alt="A connection to another Signal K server, with its permission and token above its settings" width="800">
 

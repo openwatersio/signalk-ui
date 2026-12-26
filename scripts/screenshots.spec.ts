@@ -230,15 +230,22 @@ test('Settings: connections on the network', async ({ page }) => {
   // Only what the picture is about, not what is on the network it is taken on.
   await page.route('**/skServer/runDiscovery', (route) => route.fulfill({ json: 'Discovery started' }))
   await open(page, 'light', './#/settings/connections/new')
-  const found = { enabled: true, editable: true }
+  const found = { editable: true }
   // The page may not be connected yet.
   await expect(() => {
     send({
       type: 'DISCOVERY_CHANGED',
       data: [
-        { ...found, id: 'Zeus (12345)', type: 'NMEA0183', options: { type: 'tcp', host: '10.0.0.5', port: 10110 } },
         {
           ...found,
+          enabled: true,
+          id: 'Zeus (12345)',
+          type: 'NMEA0183',
+          options: { type: 'tcp', host: '10.0.0.5', port: 10110 }
+        },
+        {
+          ...found,
+          enabled: false,
           id: 'ws-openplotter.local:3000 (10.0.0.9)',
           type: 'SignalK',
           options: { type: 'ws', host: 'openplotter.local', port: 3000 }
