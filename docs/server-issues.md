@@ -256,7 +256,7 @@ These would help other clients the most:
 - **Where:** `src/tokensecurity.ts`, `setAccessRequestStatus`. It finds the request by `accessIdentifier`, which is a device's `clientId` or a person's user name, and not by `requestId`.
 - **What happens:** someone's request for an account can wait beside a device's with the same name, since only a device's request is checked against those waiting. An admin who approves the person's gives that permission to whichever came first. A device can ask as `anna` just before Anna does and get what she was given.
 - **Evidence:** reproduced on 2.38.2 by a test of the iPhone app. With a tablet and a person asking under one name, denying the person's denied the tablet's.
-- **In this UI:** the phone apps won't approve either of two with the same name, and say to deny both. The web approves whichever the server finds.
+- **In this UI:** the phone apps won't approve either of two with the same name, and say to deny both. Deny on either denies as many as the server's list has with the name, or as many as the phone knows of when the list can't be read. The web approves whichever the server finds.
 - **What would need to change:** take the `requestId` in the address, and refuse a second request with a name that is waiting.
 - **Status:** not reported upstream.
 

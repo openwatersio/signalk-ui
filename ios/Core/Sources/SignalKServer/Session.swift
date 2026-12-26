@@ -516,7 +516,8 @@ public final class Session: Identifiable {
 
     public func answer(_ request: AccessRequest, approves: Bool, permission: Permission, expiration: Expiration) async throws {
         let link = try reachable()
-        var isShared = requests.value?.count { $0.identifier == request.identifier } ?? 0 > 1
+        // How many wait under its name. Without the server's list, those last heard of.
+        var named = requests.value?.count { $0.identifier == request.identifier } ?? 1
         if approves {
             // The server gives the answer to the first with the name, which can be a stranger's, so a yes goes by its newest list.
             requestReads += 1
@@ -528,20 +529,49 @@ public final class Session: Identifiable {
             // Someone who signed out in the meantime gives no answer.
             guard self.link === link else { throw CancellationError() }
             if read == requestReads { requests = .loaded(all) }
-            isShared = AccessRequest.count(named: request.identifier, in: list) > 1
-            if isShared { throw ServerError(status: nil, message: "Another request uses the same name. Deny both, and they can ask again.") }
-            guard all.contains(where: { $0.id == request.id }) else {
-                throw ServerError(status: nil, message: "It has ended, or was answered somewhere else.")
+            named = AccessRequest.count(named: request.identifier, in: list)
+            if named > 1 { throw ServerError(status: nil, message: "Another request uses the same name. Deny both, and they can ask again.") }
+            guard all.contains(where: { $0.id == request.id }) else { throw Self.hasEnded }
+        } else if let list = try? await link.json(Self.requestsPath), list.array != nil {
+            named = AccessRequest.count(named: request.identifier, in: list)
+            if named == 0 {
+                if self.link === link { await loadRequests() }
+                throw Self.hasEnded
             }
         }
+        guard self.link === link else { throw CancellationError() }
         let body = JSON.object(["permissions": .string(permission.rawValue), "expiration": .string(expiration.rawValue)])
         let path = "\(Self.requestsPath)/\(request.identifier.asPathPart)/\(approves ? "approved" : "denied")"
         _ = try await link.json(path, method: "PUT", body: body)
-        // Reading the list can fail, and one that is answered can't be answered again. Of two with the same name, only the list
-        // tells which is left.
-        if !isShared, let left = requests.value?.filter({ $0.id != request.id }) { requests = .loaded(left) }
+        // A no goes to the first with the name too. All of them are denied, or the one meant could be the one left.
+        // This can go once Signal K takes the request's own ID.
+        var denied = approves ? 0 : 1
+        if !approves {
+            do {
+                for _ in 1..<max(named, 1) {
+                    guard self.link === link else { return }
+                    _ = try await link.json(path, method: "PUT", body: body)
+                    denied += 1
+                }
+                denied = .max
+            } catch let error as ServerError where error.status == 500 {
+                // The server says this when none is left, and also when it couldn't save. Its list says which.
+            }
+        }
+        guard self.link === link else { return }
+        // Reading the list can fail, and one that is answered can't be answered again.
+        if let left = requests.value?.filter({
+            if approves { return $0.id != request.id }
+            guard $0.identifier == request.identifier, denied > 0 else { return true }
+            denied -= 1
+            return false
+        }) {
+            requests = .loaded(left)
+        }
         await loadRequests()
     }
+
+    private static let hasEnded = ServerError(status: nil, message: "It has ended, or was answered somewhere else.")
 
     private func reachable() throws -> Connection {
         guard let link else { throw ServerError(status: nil, message: "Can’t reach the server.") }

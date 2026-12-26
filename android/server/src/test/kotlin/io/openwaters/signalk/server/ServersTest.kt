@@ -866,10 +866,76 @@ class ServersTest {
         val requests = session.until { it.requests != null }.requests!!
         assertTrue(runCatching { session.answer(requests[1], approves = true, Permission.ADMIN, Expiration.NEVER) }.isFailure)
         assertEquals(emptyList<String>(), boat.answers.toList())
-        // Without the list, nobody can tell which of the two that answered.
+    }
+
+    /** The server denies whichever asked first, so denying one could leave the other to be approved. */
+    @Test fun deniesAllWithTheSameName() = runBlocking<Unit> {
+        val boat = boat()
+        val one = """{"requestId":"1","accessIdentifier":"anna"}"""
+        boat.requests = "[$one]"
+        val session = add(boat.url).signedIn()
+        val seen = session.until { it.requests?.size == 1 }.requests!!.single()
+        val denied = """PUT /skServer/security/access/requests/anna/denied {"permissions":"readonly","expiration":"NEVER"}"""
+        suspend fun deny() = session.answer(seen, approves = false, Permission.READ_ONLY, Expiration.NEVER)
+        // Counted from the server, which has one this phone hasn't heard of and one too broken to show.
+        val all = """[$one,{"requestId":"2","accessIdentifier":"anna"},{"accessIdentifier":"anna"},{"requestId":"3","accessIdentifier":"ben"}]"""
+        boat.requests = all
+        deny()
+        assertEquals(List(3) { denied }, boat.answers.toList())
+        // Without the list, it is as many as this phone knows of.
+        boat.answers.clear()
+        boat.requests = all
+        session.reloadRequests()
+        session.until { it.requests?.size == 3 }
         boat.instead["/skServer/security/access/requests"] = { boat.json("<html>Marina Wi-Fi</html>") }
-        session.answer(requests[1], approves = false, Permission.ADMIN, Expiration.NEVER)
-        assertEquals(listOf("1", "2"), session.state.value.requests?.map { it.id })
+        deny()
+        assertEquals(List(2) { denied }, boat.answers.toList())
+        assertEquals(listOf("3"), session.state.value.requests?.map { it.id })
+    }
+
+    /** The server answers with a 500 when none is left, and also when it couldn't save. */
+    @Test fun aDenialThatFailsHidesNoneStillWaiting() = runBlocking<Unit> {
+        val boat = boat()
+        boat.requests = """[{"requestId":"1","accessIdentifier":"anna"},{"requestId":"2","accessIdentifier":"anna"},{"requestId":"3","accessIdentifier":"anna"}]"""
+        val session = add(boat.url).signedIn()
+        // The server takes them in order, whichever is on the screen.
+        val seen = session.until { it.requests?.size == 3 }.requests!!.last()
+        var asked = 0
+        boat.instead["/skServer/security/access/requests"] = { boat.json("<html>Marina Wi-Fi</html>") }
+        boat.instead["/skServer/security/access/requests/anna/denied"] = {
+            if (++asked == 1) boat.json("{}") else boat.json("""{"message":"Unable to save configuration change"}""", 500)
+        }
+        session.answer(seen, approves = false, Permission.READ_ONLY, Expiration.NEVER)
+        assertEquals(2, asked)
+        assertEquals(listOf("2", "3"), session.state.value.requests?.map { it.id })
+    }
+
+    @Test fun deniesNoneWhenItHasEnded() = runBlocking<Unit> {
+        val boat = boat()
+        boat.requests = """[{"requestId":"1","accessIdentifier":"anna"}]"""
+        val session = add(boat.url).signedIn()
+        val seen = session.until { it.requests?.size == 1 }.requests!!.single()
+        boat.requests = "[]"
+        val error = runCatching { session.answer(seen, approves = false, Permission.READ_ONLY, Expiration.NEVER) }.exceptionOrNull()
+        assertEquals(404, (error as ServerError).status)
+        assertEquals(emptyList<String>(), boat.answers.toList())
+        assertEquals(emptyList<AccessRequest>(), session.state.value.requests)
+    }
+
+    @Test fun signingOutStopsTheOtherDenials() = runBlocking<Unit> {
+        val boat = boat()
+        boat.requests = """[{"requestId":"1","accessIdentifier":"anna"},{"requestId":"2","accessIdentifier":"anna"}]"""
+        val session = add(boat.url).signedIn()
+        val seen = session.until { it.requests?.size == 2 }.requests!!.first()
+        var asked = 0
+        boat.instead["/skServer/security/access/requests/anna/denied"] = {
+            asked++
+            runBlocking { session.signOut() }
+            boat.json("{}")
+        }
+        session.answer(seen, approves = false, Permission.READ_ONLY, Expiration.NEVER)
+        assertEquals(1, asked)
+        assertNull(session.state.value.requests)
     }
 
     /** Another can take the name after this phone last read the list. */

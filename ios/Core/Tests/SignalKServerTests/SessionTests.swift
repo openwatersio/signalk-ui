@@ -275,7 +275,7 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         device.stop()
     }
 
-    /// The server gives the answer to whichever asked first.
+    /// The server gives the answer to whichever asked first, so a no goes to both.
     @Test func approvesNoneOfTwoWithTheSameName() async throws {
         let session = try await session()
         session.start()
@@ -285,21 +285,26 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         let name = "same-\(UUID().uuidString.prefix(6))"
         func waiting() -> [AccessRequest] { session.requests.value?.filter { $0.identifier == name } ?? [] }
         let anyone = Connection(address: session.address)
+        let admin = try await admin()
         for body: JSON in [
             .object(["clientId": .string(name), "description": "Tablet", "permissions": "readwrite"]),
             .object(["userId": .string(name), "password": "secret"])
         ] { _ = try await anyone.json("/signalk/v1/access/requests", method: "POST", body: body) }
         await until("hears of both") { waiting().count == 2 }
         #expect(waiting().map(\.isPerson) == [false, true])
-        let (tablet, person) = (try #require(waiting().first), try #require(waiting().last))
+        let person = try #require(waiting().last)
         await #expect(throws: ServerError.self) { try await session.answer(person, approves: true, permission: .admin, expiration: .never) }
         #expect(waiting().count == 2)
         try await session.answer(person, approves: false, permission: .readonly, expiration: .never)
-        #expect(waiting().map(\.isPerson) == [true], "The server denied the other one")
-        // The one with the name now isn't the one that was on the screen.
-        await #expect(throws: ServerError.self) { try await session.answer(tablet, approves: true, permission: .admin, expiration: .never) }
-        #expect(waiting().map(\.isPerson) == [true])
-        try await session.answer(person, approves: false, permission: .readonly, expiration: .never)
+        #expect(waiting().isEmpty)
+        let left = try await admin.json("/skServer/security/access/requests")
+        #expect(AccessRequest.count(named: name, in: left) == 0, "One is still there to approve")
+        // The one that was on the screen is gone, whoever has the name next.
+        _ = try await anyone.json("/signalk/v1/access/requests", method: "POST", body: .object(["clientId": .string(name), "description": "Another"]))
+        await until("hears of the next") { waiting().count == 1 }
+        await #expect(throws: ServerError.self) { try await session.answer(person, approves: true, permission: .admin, expiration: .never) }
+        #expect(waiting().count == 1)
+        try await session.answer(try #require(waiting().first), approves: false, permission: .readonly, expiration: .never)
         #expect(waiting().isEmpty)
         session.stop()
     }

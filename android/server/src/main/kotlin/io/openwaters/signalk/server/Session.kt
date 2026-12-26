@@ -488,29 +488,66 @@ class Session(
     suspend fun answer(request: AccessRequest, approves: Boolean, permission: Permission, expiration: Expiration) {
         scope.async(line) {
             val http = reachable()
-            // The server gives the answer to the first with the name, which can be a stranger's, so a yes goes by its newest list.
-            var isShared = state.value.requests.orEmpty().count { it.identifier == request.identifier } > 1
+            val before = era
+            // How many wait under its name. Without the server's list, those last heard of.
+            var named = state.value.requests.orEmpty().count { it.identifier == request.identifier }
             if (approves) {
-                val before = era
+                // The server gives the answer to the first with the name, which can be a stranger's, so a yes goes by its newest list.
                 val read = ++requestReads
                 val list = http.ask(REQUESTS)
                 val all = AccessRequest.all(list) ?: throw ServerError(200, "Signal K answered with something else.")
                 // Someone who signed out in the meantime gives no answer.
-                if (era != before || state.value.url != http.url) throw IOException("The connection has changed.")
+                checkStill(before, http)
                 if (read == requestReads) _state.update { it.copy(requests = all, requestsError = null) }
-                isShared = AccessRequest.countNamed(request.identifier, list) > 1
-                if (isShared) throw ServerError(409, "Another request uses the same name. Deny both, and they can ask again.")
-                if (all.none { it.id == request.id }) throw ServerError(404, "It has ended, or was answered somewhere else.")
+                named = AccessRequest.countNamed(request.identifier, list)
+                if (named > 1) throw ServerError(409, "Another request uses the same name. Deny both, and they can ask again.")
+                if (all.none { it.id == request.id }) throw hasEnded()
+            } else {
+                val list = try { http.ask(REQUESTS) } catch (_: IOException) { null }
+                checkStill(before, http)
+                if (list is JsonArray) {
+                    named = AccessRequest.countNamed(request.identifier, list)
+                    if (named == 0) {
+                        readRequestsNow(http)
+                        throw hasEnded()
+                    }
+                }
             }
-            http.ask(
+            suspend fun send() = http.ask(
                 "$REQUESTS/${part(request.identifier)}/${if (approves) "approved" else "denied"}",
                 JsonObject(mapOf("permissions" to JsonPrimitive(permission.id), "expiration" to JsonPrimitive(expiration.id))), "PUT",
             )
-            // Reading the list can fail, and one that is answered can't be answered again. Of two with the same name, only the
-            // list tells which is left.
-            if (!isShared) _state.update { state -> state.copy(requests = state.requests?.filter { it.id != request.id }) }
+            send()
+            // A no goes to the first with the name too. All of them are denied, or the one meant could be the one left.
+            // This can go once Signal K takes the request's own ID.
+            var denied = 1
+            if (!approves) try {
+                repeat(named - 1) {
+                    if (!isStill(before, http)) return@async
+                    send()
+                    denied++
+                }
+                denied = Int.MAX_VALUE
+            } catch (error: ServerError) {
+                // The server says this when none is left, and also when it couldn't save. Its list says which.
+                if (error.status != 500) throw error
+            }
+            if (!isStill(before, http)) return@async
+            // Reading the list can fail, and one that is answered can't be answered again.
+            _state.update { state ->
+                var left = denied
+                state.copy(requests = state.requests?.filter { if (approves) it.id != request.id else it.identifier != request.identifier || left-- <= 0 })
+            }
             readRequestsNow(http)
         }.await()
+    }
+
+    private fun hasEnded() = ServerError(404, "It has ended, or was answered somewhere else.")
+
+    private fun isStill(before: Int, http: Http) = era == before && state.value.url == http.url
+
+    private fun checkStill(before: Int, http: Http) {
+        if (!isStill(before, http)) throw IOException("The connection has changed.")
     }
 
     /** Asks again who wants access, such as after it couldn't be read. */
