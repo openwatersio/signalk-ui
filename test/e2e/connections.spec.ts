@@ -340,10 +340,12 @@ test('fills in the form from what Signal K hears on the network', async ({ page 
     await expect(page.getByLabel(/^Network port/)).toHaveValue('2000')
     await expect(page.getByLabel(/^Name/)).toHaveValue('WLN10')
     await page.getByLabel(/^Name/).fill('here')
+    // Removing one that is on makes the server report an error, which the next test would see. See docs/server-issues.md.
+    await page.getByRole('switch', { name: 'Turned on' }).click()
     await page.getByRole('button', { name: 'Add connection' }).click()
     await expect(page).toHaveURL(/\/connections\/here$/)
     const [saved] = (await connections(page)).filter(({ id }) => id === 'here')
-    expect(saved).toMatchObject({ enabled: true, type: 'NMEA0183', options: { type: 'udp', port: 2000 } })
+    expect(saved).toMatchObject({ enabled: false, type: 'NMEA0183', options: { type: 'udp', port: 2000 } })
     // It is still being heard, and isn't offered again.
     await page.goto('#/settings/connections/new')
     await expect(page.getByRole('heading', { name: 'Discovered connections' })).toBeVisible()

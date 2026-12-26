@@ -397,6 +397,15 @@ These would help other clients the most:
 - **What would need to change:** the timer would close the socket only if nothing was found, as the search for the Maretron IPG100 beside it does.
 - **Status:** not reported upstream.
 
+## Removing a UDP connection throws
+
+- **Where:** `src/udp.ts` and `src/simple.ts` in `@signalk/streams`, and `identifyPluginFromStack` in `src/index.ts`.
+- **What happens:** ending a UDP connection closes its socket and ends the rest of its pipeline. The end of the pipeline ends the connection again, which closes the socket a second time, and Node throws `ERR_SOCKET_DGRAM_NOT_RUNNING`. The server catches it and goes on. It then looks for the name of a plugin anywhere in the error's file paths, so a server installed in a folder whose path holds a plugin's name reports the error as that plugin's.
+- **Evidence:** seen on 2.38.2 when removing an NMEA 0183 connection over UDP that was on. The server's folder had `signalk-ui` in its path, and `signalk-ui` got the status "Uncaught error: Not running".
+- **In this UI:** the connection is removed, and the error is only in the server log unless a path matches.
+- **What would need to change:** the connection would close its socket only once, and plugins would be matched by the folder they are installed in.
+- **Status:** not reported upstream.
+
 ## Nothing says that saved settings wait for a restart
 
 - **Where:** `src/serverroutes.ts`, `PUT /skServer/settings` and `PUT /skServer/security/config`. The first saves the server's features, network, log and timeout settings, and answers "Settings changed". The second saves its security settings, and answers "security config saved".
