@@ -12,8 +12,8 @@ const TRIES = 5
 
 const dir = process.env.NPM_SEARCHES
 const fetchFromNpm = globalThis.fetch
-/** The folders of packages every test server starts with. A package a test installs is in neither, so npm's own answer counts for it. */
-const startsWith = (process.env.NPM_STARTS_WITH ?? '').split(path.delimiter).filter(Boolean)
+/** The folders of packages every test server starts with. A package a test installs is in none of them, so npm's own answer counts for it. */
+const startsWith = JSON.parse(process.env.NPM_STARTS_WITH ?? '[]')
 
 /** @param {string} name */
 function versionAtStart(name) {
@@ -31,7 +31,11 @@ function withoutUpdates(url, body) {
     const version = versionAtStart(decodeURIComponent(name))
     return JSON.stringify(version ? { ...said, latest: version } : said)
   }
-  for (const { package: found } of said.objects ?? []) found.version = versionAtStart(found.name) ?? found.version
+  for (const entry of said.objects ?? []) {
+    // Signal K skips what has no name or version, so those stay as they are.
+    if (entry?.package?.name && entry.package.version)
+      entry.package.version = versionAtStart(entry.package.name) ?? entry.package.version
+  }
   return JSON.stringify(said)
 }
 

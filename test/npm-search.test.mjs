@@ -17,6 +17,7 @@ beforeEach(async () => {
   }
   has('config', 'signalk-ui', '0.1.0')
   has('server', '@mxtommy/kip', '4.0.0')
+  has('global', 'signalk-server', '2.0.0')
   npm = vi.fn(async (url) =>
     Response.json(
       url === SEARCH
@@ -31,7 +32,7 @@ beforeEach(async () => {
   )
   vi.stubGlobal('fetch', npm)
   vi.stubEnv('NPM_SEARCHES', path.join(folder, 'searches'))
-  vi.stubEnv('NPM_STARTS_WITH', ['config', 'server'].map((at) => path.join(folder, at)).join(path.delimiter))
+  vi.stubEnv('NPM_STARTS_WITH', JSON.stringify(['config', 'server', 'global'].map((at) => path.join(folder, at))))
   vi.resetModules()
   await import('./npm-search.mjs')
 })
@@ -54,7 +55,14 @@ it('lists what the servers start with at the version they have, and anything els
   expect(npm).toHaveBeenCalledTimes(1)
 })
 
-it('has the same version as the latest one', async () => {
+it('says that version is the latest, for Signal K too', async () => {
+  expect((await ask(tagsOf('signalk-server'))).latest).toBe('2.0.0')
   expect(await ask(tagsOf('@mxtommy/kip'))).toEqual({ latest: '4.0.0', beta: '10.0.0-beta.1' })
   expect(await ask(tagsOf('@signalk/calibration'))).toEqual({ latest: '9.0.0', beta: '10.0.0-beta.1' })
+})
+
+it('leaves alone what Signal K would skip', async () => {
+  const objects = [null, {}, { package: { name: null } }, { package: { name: 'signalk-ui', version: null } }]
+  npm.mockResolvedValueOnce(Response.json({ total: 4, objects }))
+  expect((await ask(SEARCH)).objects).toEqual(objects)
 })
