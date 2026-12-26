@@ -77,7 +77,7 @@ test('a limit without a message is told in the units its value is shown in', asy
   )
 })
 
-test('someone who can only look sees it, and can only snooze it', async ({ browser }) => {
+test('someone who can only look sees it, and can’t answer it', async ({ browser }) => {
   const made = await admin.post('/skServer/security/users/watch', {
     data: { type: 'readonly', password: 'watch-password' }
   })
@@ -91,7 +91,6 @@ test('someone who can only look sees it, and can only snooze it', async ({ brows
   await page.getByRole('link', { name: /^Notifications, 1 waiting/ }).click()
   const list = page.getByRole('main')
   await expect(list.getByText('Going too fast')).toBeVisible()
-  // It can still be snoozed, which is for this device alone.
-  await expect(list.getByRole('list').getByRole('button')).toHaveAccessibleName('Snooze')
+  await expect(list.getByRole('list').getByRole('button')).toHaveCount(0)
   await context.close()
 })
