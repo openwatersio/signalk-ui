@@ -2,7 +2,7 @@ import { useMemo, useSyncExternalStore } from 'react'
 import { useQueries, type QueryClient, type QueryKey } from '@tanstack/react-query'
 import { CONDITION_PATHS, readConditions, type Conditions } from '@/app/look'
 import { cameBackWithoutLive, cameLive, needsRestartFor, wentAway, willRestart } from '@/app/waiting'
-import { applyDelta, flatten, updateMeta, type Delta, type Item, type Meta } from '@/data/model'
+import { applyDelta, asMeta, flatten, updateMeta, type Delta, type Item, type Meta } from '@/data/model'
 import { forgetSilent, LISTED_PATHS, SELF, updateVessels, type Vessel } from '@/data/vessels'
 import { timeOf } from '@/notifications/ladder'
 import {
@@ -208,7 +208,8 @@ class Feed {
   }
 
   /** Replaces one value's metadata, such as after saving its settings. */
-  setMeta(path: string, meta: Meta) {
+  setMeta(path: string, stored: Meta) {
+    const meta = asMeta(stored) ?? {}
     this.meta.set(path, meta)
     const item = this.items.get(path)
     if (!item) return

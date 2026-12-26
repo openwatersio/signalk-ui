@@ -226,6 +226,15 @@ These would help other clients the most:
 - **What would need to change:** `null` for a field that was removed.
 - **Status:** not reported upstream.
 
+## A name or unit can be stored as something other than text
+
+- **Where:** `src/put.ts`, for `PUT /signalk/v1/api/vessels/self/<path>/meta/<field>`, and meta deltas from plugins.
+- **What happens:** the server stores the value it is given for a field of a value's metadata without checking its type, serves it back and sends it to every client. A `displayName` can be a number.
+- **Evidence:** reproduced on 2.38.2 for `displayName`: after a `PUT` of `{"value": 23}` to `…/environment/depth/belowTransducer/meta/displayName`, `GET …/meta` returns `"displayName": 23`, which [a browser test](../test/e2e/data.spec.ts) does. Read in the source of 2.38.2 for the other fields, which `put.ts` copies the same way.
+- **In this UI:** a `displayName`, `shortName`, `longName`, `description` or `units` that isn't text is left out where metadata is read, for a value and for each part of one. The value then goes by the name made from its path.
+- **What would need to change:** the server refusing a value of the wrong type for the fields the specification gives a type.
+- **Status:** not reported upstream.
+
 ## Standard angles have no decimals of their own
 
 - **Where:** the `angle` category of every preset in `unitpreferences/presets`, which has a `displayFormat` of `0.0`. Metadata has no default `displayFormat` for one path.
