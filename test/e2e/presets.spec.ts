@@ -228,30 +228,40 @@ test('can’t be changed with what the boat had on the last visit, until it has 
   await expect(change).toBeEnabled()
 })
 
-test('can’t be changed with what the boat had on the last visit while it is out of reach', async ({ page }) => {
-  let isAway = false
-  let hangUp = () => {}
-  await page.routeWebSocket('**/signalk/v1/stream**', (socket) => {
-    if (isAway) return void socket.close()
-    socket.connectToServer()
-    hangUp = () => void socket.close()
+for (const isAnswering of [false, true])
+  test(`${isAnswering ? 'can' : 'can’t'} be changed on a later visit without live updates when the boat ${isAnswering ? 'still answers' : 'is out of reach'}`, async ({
+    page
+  }) => {
+    let isAway = false
+    let hangUp = () => {}
+    await page.routeWebSocket('**/signalk/v1/stream**', (socket) => {
+      if (isAway) return void socket.close()
+      socket.connectToServer()
+      hangUp = () => void socket.close()
+    })
+    await page.route('**/signalk/v1/api/vessels/self?*', (route) =>
+      isAway && !isAnswering ? route.abort() : route.fallback()
+    )
+    await page.goto('./')
+    const change = page.getByRole('menuitem', { name: 'Edit Home' })
+    await page.getByRole('button', { name: 'More' }).click()
+    await expect(change).toBeEnabled()
+    await page.keyboard.press('Escape')
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Plugins' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Plugins' })).toBeVisible()
+    isAway = true
+    hangUp()
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' }).click()
+    await page.getByRole('button', { name: 'More' }).click()
+    if (isAnswering) return expect(change).toBeEnabled()
+    // Longer than it takes to try the connection again, and to give up on reading.
+    for (let checks = 0; checks < 10; checks++) {
+      await expect(change).toBeDisabled()
+      await page.waitForTimeout(500)
+    }
+    isAway = false
+    await expect(change).toBeEnabled({ timeout: 30_000 })
   })
-  await page.goto('./')
-  const change = page.getByRole('menuitem', { name: 'Edit Home' })
-  await page.getByRole('button', { name: 'More' }).click()
-  await expect(change).toBeEnabled()
-  await page.keyboard.press('Escape')
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Plugins' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Plugins' })).toBeVisible()
-  isAway = true
-  hangUp()
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' }).click()
-  await page.getByRole('button', { name: 'More' }).click()
-  await page.waitForTimeout(500)
-  await expect(change).toBeDisabled()
-  isAway = false
-  await expect(change).toBeEnabled({ timeout: 30_000 })
-})
 
 test('adds a widget about one device, chosen from the ones the boat has', async ({ page }) => {
   await seed([{ items: [FREEBOARD] }])

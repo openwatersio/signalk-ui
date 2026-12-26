@@ -92,7 +92,9 @@ export function HomePage() {
   const apps = useApps()
   const background = useShownBackground()
   const boat = useBoatName()
-  const { items, isRead, isFresh, error: unread } = useBoatData()
+  const { items, isRead, isFresh, error: unread, refetch } = useBoatData()
+  // What the last visit left can be old, and it is only read again by itself while live updates are coming.
+  useEffect(() => void refetch({ cancelRefetch: false }), [refetch])
   // As one string, so the layout is worked out again only when what the boat reports of these changes.
   const starters = starterPaths(new Map(items.map((item) => [item.path, item]))).join(' ')
   const layout = useLayout(apps.data, starters)
