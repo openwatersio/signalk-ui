@@ -104,7 +104,7 @@ export function readTop(top) {
 export const totalMB = (processes) => Math.round(processes.reduce((total, { mb }) => total + mb, 0))
 
 // A simulator is about 200 small processes, each in a group of its own.
-const SIMULATOR = /CoreSimulator|SimulatorRuntime|^launchd_sim$/
+const SIMULATOR = /\/CoreSimulator(\.framework)?\/|\.SimulatorRuntime|\/Simulator\.app\/|^\(?launchd_sim\)?$/
 
 /**
  * Adds up memory by process group, which is usually one command and everything it started. All simulators count as
@@ -181,7 +181,7 @@ async function folderOf(pid) {
 /** Writes down what uses the most memory. */
 async function logMemory(processes, before) {
   const most = (await byGroup(processes)).slice(0, 8)
-  const folders = await Promise.all(most.map(({ pid }) => folderOf(pid)))
+  const folders = await Promise.all(most.map(({ group, pid }) => group !== 'simulators' && folderOf(pid)))
   log(`Using the most: ${most.map((each, index) => describeGroup(each, before, folders[index])).join('; ')}.`)
 }
 
