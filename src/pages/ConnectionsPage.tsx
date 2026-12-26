@@ -86,7 +86,7 @@ function ConnectionRow({ connection: c }: { connection: Connection }) {
       action={
         c.editable !== false && (
           <Switch
-            aria-label={`${c.id} on`}
+            aria-label={`${c.id} enabled`}
             checked={c.enabled !== false}
             disabled={save.isPending}
             onCheckedChange={(enabled) =>

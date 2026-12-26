@@ -287,7 +287,16 @@ function Enabled({ plugin }: { plugin: NonNullable<NonNullable<Addon['installed'
     <Row
       title="Enabled"
       htmlFor="enabled"
-      end={<Switch id="enabled" checked={isOn} disabled={isPending} onCheckedChange={set} />}
+      end={
+        <Switch
+          id="enabled"
+          // A plugin's own settings can have an "Enabled" too.
+          aria-label={`${plugin.name} enabled`}
+          checked={isOn}
+          disabled={isPending}
+          onCheckedChange={set}
+        />
+      }
     />
   )
 }

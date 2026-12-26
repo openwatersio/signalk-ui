@@ -29,7 +29,7 @@ test('finds, installs, sets up and removes a plugin', async ({ page }) => {
   await restart(page, ADDON.name)
 
   // Still on the same page, which is now where you set it up.
-  const enabled = page.getByRole('switch', { name: 'Enabled' })
+  const enabled = page.getByRole('switch', { name: `${ADDON.name} enabled` })
   await expect(enabled).not.toBeChecked()
   await enabled.click()
   await expect(enabled).toBeChecked()

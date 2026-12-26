@@ -677,7 +677,7 @@ test('adds a connection, changes it, turns it off and removes it', async ({ page
   expect(await read()).toMatchObject({ options: { port: 10199 } })
 
   await page.getByRole('button', { name: 'Back' }).click()
-  await page.getByRole('switch', { name: 'plotter on' }).click()
+  await page.getByRole('switch', { name: 'plotter enabled' }).click()
   await expect.poll(async () => (await read())?.enabled).toBe(false)
   await expect(page.getByRole('link', { name: /^plotter\s*Disabled/ })).toBeVisible()
 

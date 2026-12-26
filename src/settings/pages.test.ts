@@ -64,3 +64,7 @@ it('gives every setting an address of its own', () => {
   const all = find('')
   expect(new Set(all).size).toBe(all.length)
 })
+
+it.each(['security off', 'security disabled'])('finds Security by “%s” while it is disabled', (query) => {
+  expect(find(query, { isSecure: false })).toEqual(['/settings/security'])
+})

@@ -125,7 +125,7 @@ A web change doesn't need the native tests, and a native change doesn't need the
 
 ### Signal K paths
 
-Never ignore metadata stored in Signal K. The unit, decimals, range, name and limits stored for a value are someone's choice, so every place that shows the value follows them. A default, a rule in the design guidelines or a tidier look never wins over them. Only a setting made on one widget does, for that widget. An [emergency](docs/specs/notifications.md#where-each-priority-starts) is the one exception: it sounds even where its sound is turned off.
+Never ignore metadata stored in Signal K. The unit, decimals, range, name and limits stored for a value are someone's choice, so every place that shows the value follows them. A default, a rule in the design guidelines or a tidier look never wins over them. Only a setting made on one widget does, for that widget. An [emergency](docs/specs/notifications.md#where-each-priority-starts) is the one exception: it sounds even where its sound is disabled.
 
 Never hard-code a Signal K path, or a name, unit, range or behavior for one. What a value is and how to show it come from its metadata, so a value from a plugin works as well as a standard one, and people can correct it in one place for every app.
 

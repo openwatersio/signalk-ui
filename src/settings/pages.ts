@@ -140,7 +140,7 @@ export function settingsGroups({ isSecure, canChooseHistory, security, server }:
               to: '/settings/security',
               title: 'Security',
               line: 'Disabled, so anyone can change anything',
-              keywords: 'users accounts password devices access sign in login'
+              keywords: 'off users accounts password devices access sign in login'
             }
           ]
     },
