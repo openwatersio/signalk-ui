@@ -4,7 +4,7 @@
 
 Home is the landing page for everyday users. Eventually it's the interface to a boat and its data: from it you open apps and see how the boat's systems are doing.
 
-It works like the home screen on a phone or tablet, with apps and widgets on pages you swipe between. The [Victron Cerbo GX](../research/05-marine-displays.md) shows the kind of screens it should be able to display.
+It works like the home screen on a phone or tablet, with apps and widgets on several pages. Each page is a place in the [main menu](navigation.md). The [Victron Cerbo GX](../research/05-marine-displays.md) shows the kind of screens it should be able to display.
 
 The grid of apps is where Home starts. Widgets are where it's going, so that what plugins know shows on Home itself. The reasons are in the [philosophy](../philosophy.md).
 
@@ -31,7 +31,7 @@ Where Home sits among the other sections is in [structure.md](../structure.md), 
 
 ### Everyone can get in
 
-Home is at `/`, and an address that doesn't exist leads there. Plugins and Settings are for admins, and aren't in the menu for anyone else. On a boat that allows public viewing, Home shows without signing in.
+Home is at `/`, and an address that doesn't exist leads there. Plugins and the boat's settings are for admins. On a boat that allows public viewing, Home shows without signing in.
 
 ### The apps
 
@@ -43,7 +43,7 @@ The list comes from the server's app list alone, so it loads for people who aren
 
 ### Opening an app
 
-An app opens inside this UI, beside the main menu. The way back is the menu itself: it collapses to its icons when an app opens, and touching Home again returns to the app list. The app gets the rest of the screen, with no bar of ours above it.
+An app opens inside this UI, under a slim bar of ours with Back, the app's name, the bell and a menu that holds "Open in new tab". The main menu stays: folded to its icons beside the app, or as the tabs under it on a phone. [The menu's spec](navigation.md#an-open-app) has the details. The bar is not built. Until it is, the main menu is the way back, and touching Home again returns to the app list.
 
 Apps made to live inside the stock admin UI open the same way, showing their page there.
 
@@ -54,8 +54,6 @@ An app's own full-screen button hides everything of ours, so an app leaves full 
 Open questions:
 
 - What to do with apps made for the stock admin UI. Its own menu and header show inside the frame, beside ours.
-- What the menu does on a phone, where it's already a bar of icons along the bottom and takes height from the app.
-- Where "Open in new tab" goes, with no page bar to hold a menu.
 - Whether an app keeps running after you go back, so returning to it is instant. Every open app is a whole page, which adds up on a slow device.
 - Whether the app's own address shows in the address bar, so a page inside an app can be bookmarked.
 
@@ -135,7 +133,7 @@ Foul weather on its way wins over a fair sky now. The photos that fit best take 
 
 ### Choosing
 
-"Home background" on the Preferences page, which the account menu leads to, offers Automatic, None, or one photo from the list, which can be narrowed to a kind of scene. A choice takes effect at once. An admin can make theirs the background for everyone, and a person's own choice wins over the boat's. The choice is kept with the layout, in the same places and for the same people as in [Saving](#saving).
+"Home background" on the Preferences page offers Automatic, None, or one photo from the list, which can be narrowed to a kind of scene. A choice takes effect at once. An admin can make theirs the background for everyone, and a person's own choice wins over the boat's. The choice is kept with the layout, in the same places and for the same people as in [Saving](#saving).
 
 ### Where photos come from
 
@@ -170,7 +168,7 @@ KIP and Skip are a good guide to what people want from widgets: gauges, wind, ba
 
 ## Pages
 
-Home has several pages, side by side, as a phone's home screen does. A page is a grid that holds widgets, app icons and app frames, each where someone put it.
+Home has several pages, each a place in the [main menu](navigation.md). A page is a grid that holds widgets, app icons and app frames, each where someone put it.
 
 ```
 Underway, on a tablet
@@ -185,7 +183,7 @@ Underway, on a tablet
 +---------------------------------+---------------+
 ```
 
-Moving between pages, adding, naming and ordering them are built. Items on a page are in one list, packed together from the top, and only app icons and widgets can be on it. The rest of this section is not built.
+Several pages, and adding, naming and ordering them, are built inside Home, and move to the main menu. Items on a page are in one list, packed together from the top, and only app icons and widgets can be on it. The rest of this section is not built.
 
 ### The grid
 
@@ -266,23 +264,25 @@ The first is what everyone gets, and the second is there when it isn't enough.
 
 ### Moving between pages
 
-- Where there is room, each page has a tab in the bar at the top, with its icon and name, and the one showing marked. The first page has a house for its icon until it is given another. A touch on a tab goes to its page, and a row of tabs too long for the bar scrolls sideways. Where there isn't room, as on a phone, a row of dots at the bottom shows how many pages there are and which is showing, and a touch on a dot goes to its page. Home with one page has neither.
-- A swipe sideways moves to the next page. The left and right arrow keys do the same, and so does scrolling sideways with a trackpad or wheel. One push across a trackpad turns one page, however long it coasts. Something on the page that scrolls sideways itself keeps the scroll.
-- Each page has a name and an icon. Where the pages are tabs, a page's tab holds its name and icon and the page has no heading of its own. Where they are dots, the name and icon head the page. The first page is headed by [the boat's name](#the-header) either way, and is called Home until it is given a name.
-- The address holds the page, as `?page=` and the page's id, so a page can be bookmarked or set as what a helm display opens on. The first page has no id in its address. An address for a page that is gone shows the first.
-- Turning a page replaces the address, so Back leaves Home in one step however many pages were turned.
-- An app frame keeps every touch that starts on it, so dragging a chart pans the chart. A page is turned from its tab or dot, or by a swipe that starts on a widget or an empty space.
-- The background photo stays put behind every page.
-- A swipe is a finger moving mostly sideways across Home and lifting. One that starts at the very edge of the screen is left to the browser, which uses it to go back. The page comes in from the side it was turned to from, and doesn't follow the finger on the way.
+- **Each page is a place in the [main menu](navigation.md),** first in the list, with the page's own icon and name. That is its one way in on every screen: Home has no tabs, dots or swiping of its own.
+- **The first page is called Home** and headed by [the boat's name](#the-header). It has a house for its icon until it is given another.
+- **The address holds the page,** as `?page=` and the page's id, so a page can be bookmarked or set as what a helm display opens on. The first page has no id in its address. An address for a page that is gone shows the first.
+- **An app frame keeps every touch that starts on it,** so dragging a chart pans the chart. Another page is reached by its name in the menu.
+- **The background photo stays put** behind every page.
+
+What is built differs: the pages are tabs in the bar at the top of Home, or dots at the bottom where there isn't room, and a swipe, a sideways scroll or an arrow key turns to the next. All of that goes once the pages are in the menu. A page's address is built, and turning a page replaces it, so Back leaves Home in one step. Whether that stays is an [open question](navigation.md#open-questions).
 
 ### Arranging pages
 
-- While editing, a plus after the tabs or beside the dots adds a page. The new page goes after the last and is shown at once.
-- While editing, a tab is dragged along the row to move its page, or the arrows at either end of the row move the page that is showing, and touching the tab of the page that is showing makes it a field: its name is typed where it stands, and touching its icon opens the icons to choose from. Where the pages are dots, the page's heading is that field, arrows at either end of the dots move the page that is showing earlier or later, and the first page, headed by the boat, has no name to change. In both, a button in the bar removes it. Removing a page that has things added to it asks first, and one that doesn't goes at once. The last page can't be removed.
-- An app or widget is carried to another page from its menu while editing: "Move to" and the page's name. It goes at the end of that page. Swiping is off while editing, when a moving finger is carrying something, and the tabs or dots still turn the page.
-- An app added from the launcher goes on the page that is showing. An app's icon is on Home once, whichever page that is. Its [frame](#app-frames) can be on several.
-- Pages are saved with the layout, in the same places and for the same people as in [Saving](#saving). An admin's "Save for everyone" gives the whole boat the same pages to start from.
-- Dragging an app or widget to the edge of the screen to carry it to the next page is not built.
+- **Adding, naming, ordering and removing a page are in the main menu while editing.** How each works in a menu with little room, such as a phone's, is an [open question](navigation.md#open-questions).
+- **A new page** goes after the last and is shown at once.
+- **Removing a page** that has things added to it asks first, and one that doesn't goes at once. The last page can't be removed.
+- **An app or widget is carried to another page** from its menu while editing: "Move to" and the page's name. It goes at the end of that page. The menu still turns the page while editing.
+- **An app added from the launcher** goes on the page that is showing. An app's icon is on Home once, whichever page that is. Its [frame](#app-frames) can be on several.
+- **Pages are saved with the layout,** in the same places and for the same people as in [Saving](#saving). An admin's "Save for everyone" gives the whole boat the same pages to start from.
+- **Dragging to the next page,** by taking an app or widget to the edge of the screen, is not built.
+
+What is built differs in where the first of these happens. A plus after the tabs or beside the dots adds a page. A tab is dragged, or arrows at the ends of the row are touched, to move one. The name and icon are changed on the page's tab, or in its heading where the pages are dots. A button in the bar removes it.
 
 ### What is saved
 

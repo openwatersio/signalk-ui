@@ -24,21 +24,22 @@ A rule marked **ours** is our own choice where Google gives none.
 
 ## Moving around
 
-- Three to five places in the main menu, each with one or two words. [Material](https://m3.material.io/components/navigation-bar/guidelines)
+- Three to five places in the main menu, each with one or two words. [Material](https://m3.material.io/components/navigation-bar/guidelines) **Ours:** they are Home's pages, then Data and Settings, as [the main menu](../specs/navigation.md) says. With more than five, the fifth on a phone is More, which opens a sheet with the rest.
 - The menu is a bar at the bottom of a phone and a rail at the side of a tablet, never both. [Material](https://m3.material.io/components/navigation-rail/guidelines)
 - The open place has a filled icon, and the others are outlined. [Material](https://m3.material.io/components/navigation-bar/guidelines)
 - Touching the open place again scrolls to the top. [Material](https://m3.material.io/components/navigation-bar/guidelines) **Ours:** it also goes back to that place's first page.
 - Home is the start. Back from another place returns there, and Back on Home leaves the app. [Android](https://developer.android.com/guide/navigation/principles#fixed_start_destination)
 - Inside the app, the arrow in the bar and the Back gesture lead to the same page. Only Back can leave the app, so Home has no arrow. [Android](https://developer.android.com/guide/navigation/principles) **Ours:** in an open web app, Back goes through its own pages first, and the arrow closes it.
 - Each place keeps its own history. [Android](https://developer.android.com/guide/navigation/backstack/multi-back-stacks)
-- Swiping never moves between places in the menu. [Material](https://m3.material.io/components/navigation-bar/guidelines)
+- Swiping never moves between places in the menu, and a page of Home is one. [Material](https://m3.material.io/components/navigation-bar/guidelines)
+- **Ours:** The menu stays under an open web app on a phone.
 - An arrow goes back to the page before. An X closes something that opened over the page. [Material](https://m3.material.io/components/dialogs/guidelines)
 
 ## Bars
 
 - A large title is for a page that deserves the emphasis, since it takes a lot of height. [Android](https://developer.android.com/design/ui/mobile/guides/foundations/translate-designs#navbars-to-top-app-bars) **Ours:** the main pages have one, and pages inside them have the small bar.
 - A title is never cut short. In a large bar it can take two lines. [Material](https://m3.material.io/components/app-bars/guidelines)
-- One action in the bar, or two. [Material](https://m3.material.io/components/app-bars/guidelines)
+- One action in the bar, or two. [Material](https://m3.material.io/components/app-bars/guidelines) **Ours:** the bell is beside them on every page. An open web app has a slim bar with the arrow, its name, the bell and a "…" menu.
 - The bar has the page's color at rest, and another once something is under it. [Material](https://m3.material.io/components/app-bars/guidelines)
 - The app draws behind the status bar and the system's navigation, and keeps text and controls clear of both and of the camera. [Android](https://developer.android.com/design/ui/mobile/guides/layout-and-content/edge-to-edge)
 

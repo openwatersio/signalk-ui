@@ -171,6 +171,8 @@ With Reduce Transparency on, iOS makes the glass solid. The apps check that Home
 
 ### The main menu
 
+This is the menu the apps have. The one they are built toward, with Home's pages in it, a bell for Notifications and Settings in place of Account, is in [the main menu's spec](../specs/navigation.md).
+
 | | Phone | Tablet |
 | --- | --- | --- |
 | **Web** | A bar at the bottom | A strip of icons, or a full list when wide |

@@ -20,6 +20,7 @@
 ## Specs
 
 - [Home](specs/home.md): apps, the header, the background, pages and nine kinds of widget are built. Placing things freely, app frames and pages that come pre-installed are not
+- [The main menu](specs/navigation.md): Home's pages in the menu, the bell, the bar over an open app, and Settings for everyone. Not built
 - [Widgets](specs/widgets.md): the format for widgets, for us, plugins and people. A draft
 - [Notifications](specs/notifications.md): the page is [built](features/notifications.md). This is the design, with what comes next, such as taking over the screen
 

@@ -27,7 +27,7 @@ Stages 2 and 3 are outlines. What testers say about each stage shapes the next.
 
 - **Built:** Plugins, most of Settings, Data for one vessel at a time, the Notifications page, and Home with its apps, widgets and pages. Every "must" in the [parity table](#parity) is built, at least in part. What remains is parts of connections, source priority and security, custom units, one path across every vessel, and plugins' own settings screens made for React 16, which open in the stock UI.
 - **Prototype:** the [iOS](../ios/parity.md) and [Android](../android/parity.md) apps, which do much less than the web UI.
-- **Not there:** notifications while the web UI is closed, widgets made by people or plugins, which wait for the [widget format](specs/widgets.md), NMEA 2000 instances, Bluetooth, single sign-on settings, a page of how busy the server is and developer tools.
+- **Not there:** Home's pages in the [main menu](#the-main-menu-in-order), notifications while the web UI is closed, widgets made by people or plugins, which wait for the [widget format](specs/widgets.md), NMEA 2000 instances, Bluetooth, single sign-on settings, a page of how busy the server is and developer tools.
 
 ### By area
 
@@ -38,6 +38,7 @@ Stages 2 and 3 are outlines. What testers say about each stage shapes the next.
 | **Data** | Browsing by path in columns, search and a source filter that narrow the tree, live values in the preferred units, sources for each value, timed-out values, a value's settings (names, units, gauge range, updates, timeout), alarm limits with how each one alerts, each person's choice of units with a default for the boat, and presets that admins change, import, export and delete under Settings, the data of other vessels and everything else on AIS, and pausing the values | Custom units, seeing one path across every vessel |
 | **Notifications** | Notifications in the main menu for everyone, with what the boat's data raises, most urgent first, and answers shared by every device: silence and acknowledge. Admins also get plugin updates, a Signal K update, access requests to approve or deny, a failing plugin, and a history plugin that isn't running. Values with a notification are marked in Data, and a toast says what has just arrived. Alarms sound, and build while nobody answers | Taking over the screen when nobody answers, and telling admins about setup that is waiting, such as an antenna without a position, sources nobody has put in order, or NMEA 2000 instance conflicts. See [what is built](features/notifications.md) and [the design](specs/notifications.md) |
 | **Home** | The installed apps and widgets for the boat's data, which people can arrange on several pages, and a launcher that finds any of them. Widgets for one value are a number, a level and a gauge, and those for a device are a battery, a tank, an engine, a solar charger, a charger and an alternator. Ready-made pages for Electrical, Tanks, Engines and Sailing fill themselves from what the boat reports. A background, plain or a photo | Pages arranged freely on a grid, apps shown beside widgets, pages that come pre-installed, a layout for each screen, switches and graphs, a wind instrument, and widgets made by people and plugins |
+| **The main menu** | Home, Data and Plugins, then Settings, Notifications and Account, down the side or along the bottom | Home's pages as places in it, a bell on every page, a bar over an open app, and Settings for everyone in place of Account. See [the order](#the-main-menu-in-order) and [the design](specs/navigation.md) |
 | **Search** | Search within Data, within Settings down to single settings, and within Plugins | Search across the whole app. See [structure.md](structure.md#search) |
 | **Restart** | A bar over every page with a Restart button for admins, shared by every change that needs one and kept through a reload | Settings that wait are kept in each browser, so another device doesn't see them |
 
@@ -47,6 +48,20 @@ Stages 2 and 3 are outlines. What testers say about each stage shapes the next.
 2. **Across vessels:** one path from every vessel at once, such as everyone's speed, which the stock Data Browser shows as "ALL". Browsing one vessel at a time is built.
 
 The stock UI's other Data pages land elsewhere: NMEA Discovery and the BLE Manager in Settings > Connections, Metadata as a list of every alert in Settings > Data, and the Fiddler in Settings > Developer tools.
+
+### The main menu, in order
+
+The design is in [navigation.md](specs/navigation.md), and its [open questions](specs/navigation.md#open-questions) need answers before the step they are about. The web comes first, then both phone apps.
+
+| Step | Delivers | Waits for |
+| --- | --- | --- |
+| **1. Web: Settings for everyone** | Settings with the boat's row, Preferences, Help and the standard admin UI, the boat's page at `/settings/server`, and no Account | |
+| **2. Web: the bell and the bar over an open app** | The bell beside each page's buttons, and Back, the bell and "Open in new tab" over an open app. They go together, since an open app has no buttons of ours to put a bell beside | |
+| **3. Web: pages in the menu** | Each page as a place, More on a phone, and adding, naming, ordering and removing pages in the menu. Home's tabs, dots and swiping go | Steps 1 and 2, which make room in a phone's bar |
+| **4. Web: folding the side menu** | A button at its head, and a screen that remembers | |
+| **5. iOS and Android: Settings in place of Account** | The boat's row and page, Boats, and Appearance and Alerts under "This iPhone" or "This phone" | Step 1 |
+| **6. iOS and Android: the bell and the bar over an open app** | The same as the web's, with the tabs under an open app on a phone | Step 2 |
+| **7. iOS and Android: pages in the menu** | Each page as a place, in the system's bar on iOS, and in a bar with a More of ours or a rail on Android | Step 3, and [Home's pages in the apps](native/PLAN.md#stages) |
 
 ### Parity
 
