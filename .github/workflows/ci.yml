@@ -61,7 +61,7 @@ jobs:
           echo "web=$(scripts/affects-web.sh <<< "$files")" | tee -a "$GITHUB_OUTPUT"
 
   # Runs the built UI against a Signal K server installed for the run,
-  # including a real install, restart and uninstall of an add-on.
+  # including a real install, restart and uninstall of a plugin.
   e2e:
     name: Browser tests
     needs: changes

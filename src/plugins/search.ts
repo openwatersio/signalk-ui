@@ -1,11 +1,11 @@
 import { createSearch as createTextSearch } from '@/lib/search'
-import type { Addon } from './model'
+import type { Plugin } from './model'
 import { CATEGORIES } from './starterSet'
 
 /** `within` is the category every one of them is in, whose name would otherwise match them all. */
-export const createSearch = (addons: Addon[], rank = new Map<string, number>(), within?: number) =>
+export const createSearch = (plugins: Plugin[], rank = new Map<string, number>(), within?: number) =>
   createTextSearch(
-    addons,
+    plugins,
     (e) => ({
       name: e.name,
       line: e.line,

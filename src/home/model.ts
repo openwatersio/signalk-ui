@@ -1,5 +1,5 @@
-import { iconOf, nameOf, openAddress, THIS_UI } from '@/addons/model'
-import { STARTER_ENTRIES } from '@/addons/starterSet'
+import { iconOf, nameOf, openAddress, THIS_UI } from '@/plugins/model'
+import { STARTER_ENTRIES } from '@/plugins/starterSet'
 import type { Zero } from '@/data/angles'
 import type { Item } from '@/data/model'
 import type { Webapp } from '@/server/types'

@@ -7,8 +7,8 @@ import { AddPage, AllPage, CategoryPage } from '@/pages/AddPage'
 import { AboutPage } from '@/pages/AboutPage'
 import { AppPage } from '@/pages/AppPage'
 import { HomePage } from '@/pages/HomePage'
-import { AddonPage } from '@/pages/AddonPage'
-import { AddonsPage } from '@/pages/AddonsPage'
+import { PluginPage } from '@/pages/PluginPage'
+import { PluginsPage } from '@/pages/PluginsPage'
 import { HistoryPage } from '@/pages/HistoryPage'
 import { LogPage } from '@/pages/LogPage'
 import { VersionsPage } from '@/pages/VersionsPage'
@@ -34,7 +34,7 @@ import { ConnectionPage, ConnectionsPage } from '@/pages/ConnectionsPage'
 import { DataPage } from '@/pages/DataPage'
 import { NewUserPage, UserPage, UsersPage } from '@/pages/UsersPage'
 import { UpdatesPage } from '@/pages/UpdatesPage'
-import { FailingAddons } from '@/addons/FailingAddons'
+import { FailingPlugins } from '@/plugins/FailingPlugins'
 import { Toasts } from '@/notifications/Toasts'
 import { sounder } from '@/notifications/sounder'
 import { CoveredContext } from '@/notifications/covered'
@@ -78,12 +78,12 @@ const router = createHashRouter([
             element: <AdminsOnly />,
             errorElement: <ErrorPage />,
             children: [
-              { index: true, element: <AddonsPage /> },
+              { index: true, element: <PluginsPage /> },
               { path: 'add', element: <AddPage /> },
               { path: 'add/all', element: <AllPage /> },
               { path: 'add/category/:index', element: <CategoryPage /> },
               { path: 'updates', element: <UpdatesPage /> },
-              { path: ':id', element: <AddonPage /> },
+              { path: ':id', element: <PluginPage /> },
               { path: ':id/about', element: <AboutPage /> },
               { path: ':id/versions', element: <VersionsPage /> },
               { path: ':id/changes', element: <ChangesPage /> },
@@ -205,11 +205,11 @@ function Everywhere() {
   const location = useLocation()
   const moved = movedTo(location)
   return (
-    <FailingAddons>
+    <FailingPlugins>
       {moved ? <Navigate to={moved} state={location.state} replace /> : <Outlet />}
       <Toasts />
       <Sound />
-    </FailingAddons>
+    </FailingPlugins>
   )
 }
 

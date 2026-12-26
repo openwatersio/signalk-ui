@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { AppWindow, ChevronLeft } from 'lucide-react'
-import { AddonIcon } from '@/addons/AddonIcon'
-import { nameOf } from '@/addons/model'
+import { PluginIcon } from '@/plugins/PluginIcon'
+import { nameOf } from '@/plugins/model'
 import { Card, Row } from '@/components/Card'
 import { Message } from '@/components/Message'
 import { SearchField } from '@/components/SearchField'
@@ -17,7 +17,7 @@ export const APP_SIZES = { icon: 'Icon', pane: 'Pane' }
 /** An app at one of its sizes, as a picture: its icon, or a page with the app as its largest pane. The app isn't run for it. */
 export function AppPreview({ app, isPane, scale = 1 }: { app?: App; isPane?: boolean; scale?: number }) {
   const icon = app ? (
-    <AddonIcon addon={app} size={64} />
+    <PluginIcon plugin={app} size={64} />
   ) : (
     <span
       style={{ width: 64, height: 64, borderRadius: 14 }}
@@ -190,7 +190,7 @@ function AppPicker({ apps, chosen, onBack, onChoose }: AppPickerProps) {
                 onClick={() => onChoose(app.id)}
                 className="block w-full text-left outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset aria-current:bg-muted"
               >
-                <Row media={<AddonIcon addon={app} />} title={app.name} />
+                <Row media={<PluginIcon plugin={app} />} title={app.name} />
               </button>
             </li>
           ))

@@ -13,7 +13,7 @@ import {
   Sailboat,
   type LucideIcon
 } from 'lucide-react'
-import type { Addon } from './model'
+import type { Plugin } from './model'
 
 /** Same order as the headings in starter-set.md. */
 export const CATEGORY_ICONS: LucideIcon[] = [
@@ -29,24 +29,24 @@ export const CATEGORY_ICONS: LucideIcon[] = [
   Cable
 ]
 
-/** The add-on's own icon, or its category's when it has none or it won't load. */
-export function AddonIcon({ addon, size = 44 }: { addon: Pick<Addon, 'icon' | 'category'>; size?: number }) {
+/** The plugin's own icon, or its category's when it has none or it won't load. */
+export function PluginIcon({ plugin, size = 44 }: { plugin: Pick<Plugin, 'icon' | 'category'>; size?: number }) {
   const [failed, setFailed] = useState<string>()
   const [needsTile, setNeedsTile] = useState(false)
   const box = { width: size, height: size, borderRadius: size * 0.22 }
-  if (addon.icon && failed !== addon.icon)
+  if (plugin.icon && failed !== plugin.icon)
     return (
       <img
-        src={addon.icon}
+        src={plugin.icon}
         alt=""
         loading="lazy"
         style={box}
         className={`block flex-none object-cover ${needsTile ? 'bg-white' : ''}`}
         onLoad={(event) => setNeedsTile(isSeeThrough(event))}
-        onError={() => setFailed(addon.icon)}
+        onError={() => setFailed(plugin.icon)}
       />
     )
-  const Icon = (addon.category !== undefined && CATEGORY_ICONS[addon.category]) || Puzzle
+  const Icon = (plugin.category !== undefined && CATEGORY_ICONS[plugin.category]) || Puzzle
   return (
     <span style={box} className="flex flex-none items-center justify-center bg-muted text-muted-foreground">
       <Icon style={{ width: size / 2, height: size / 2 }} strokeWidth={1.75} />

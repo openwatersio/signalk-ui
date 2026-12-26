@@ -30,6 +30,7 @@ sealed class Screen(val address: String) {
     /** The ways into a boat. */
     data class Join(val how: Joining) : Screen("join ${how.name}")
     data object Alerts : Screen("alerts")
+    data object Units : Screen("units")
     /** The web's Settings, on the boat. */
     data object Settings : Screen("settings")
 
@@ -46,7 +47,7 @@ sealed class Screen(val address: String) {
             "alarm" -> Alarm(address.substringAfter(' '))
             "request" -> Request(address.substringAfter(' '))
             "join" -> Join(Joining.valueOf(address.substringAfter(' ')))
-            else -> listOf(Home, Notifications, Account, Servers, AddServer, SignIn, Alerts, Settings).first { it.address == address }
+            else -> listOf(Home, Notifications, Account, Servers, AddServer, SignIn, Alerts, Units, Settings).first { it.address == address }
         }
     }
 }

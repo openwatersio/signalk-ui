@@ -69,7 +69,7 @@ export function Widget({ item, context }: { item: WidgetItem; context: Context }
     >
       {!type || (!part && !hasNothing) ? (
         <Note title={options.label ?? 'Widget'}>
-          {/* Naming the kind tells someone which add-on is missing. */}“{String(item.widget)}” isn’t available here.
+          {/* Naming the kind tells someone which plugin is missing. */}“{String(item.widget)}” isn’t available here.
         </Note>
       ) : !reading.isSet ? (
         <Note title={type.name}>{`Choose ${withArticle(type.device?.title ?? 'Value')}`}</Note>

@@ -1,12 +1,12 @@
 import { toast } from 'sonner'
 import { useInstall } from '@/server/queries'
-import type { Addon } from './model'
-import { useAddons } from './useAddons'
+import type { Plugin } from './model'
+import { usePlugins } from './usePlugins'
 
-/** Says so when the server refuses. What goes wrong later, while npm works, shows on the add-on's page. */
-export function useInstallOf(e: Addon) {
+/** Says so when the server refuses. What goes wrong later, while npm works, shows on the plugin's page. */
+export function useInstallOf(e: Plugin) {
   const { mutateAsync, isPending } = useInstall()
-  const { all } = useAddons()
+  const { all } = usePlugins()
   const start = (version: string) =>
     void mutateAsync({ name: e.id, version }).catch((error: Error) =>
       toast.error(`Couldn’t ${e.installed ? 'update' : 'install'} ${e.name}`, { description: error.message })

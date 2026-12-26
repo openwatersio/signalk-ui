@@ -74,8 +74,8 @@ import { GRID, SPANS } from '@/home/grid'
 import { asOrdinary, pagesToSave, startPages } from '@/home/presets'
 import { useApps } from '@/home/useApps'
 import { useLayout } from '@/home/useLayout'
-import { AddonIcon } from '@/addons/AddonIcon'
-import { nameOf } from '@/addons/model'
+import { PluginIcon } from '@/plugins/PluginIcon'
+import { nameOf } from '@/plugins/model'
 import { useBoatData } from '@/data/useBoatData'
 import { queries, useIsAdmin } from '@/server/queries'
 import { AddWidget } from '@/widgets/AddWidget'
@@ -679,7 +679,7 @@ function Tile({ app }: { app: App }) {
   return (
     <>
       <span className="rounded-[14px] shadow-sm transition group-hover:scale-105 group-active:scale-95 motion-reduce:transition-none">
-        <AddonIcon addon={app} size={64} />
+        <PluginIcon plugin={app} size={64} />
       </span>
       <span className="line-clamp-2 w-full px-1 text-center text-[13px] leading-tight font-medium break-words">
         {app.name}

@@ -1,4 +1,4 @@
-import type { Plugin, Store, StoreEntry } from '@/server/types'
+import type { ServerPlugin, Store, StoreEntry } from '@/server/types'
 
 export const entry = (name: string, more: Partial<StoreEntry> = {}): StoreEntry => ({ name, version: '1.0.0', ...more })
 export const store = (more: Partial<Store> = {}): Store => ({
@@ -8,7 +8,7 @@ export const store = (more: Partial<Store> = {}): Store => ({
   installing: [],
   ...more
 })
-export const plugin = (packageName: string, more: Partial<Plugin> = {}): Plugin => ({
+export const plugin = (packageName: string, more: Partial<ServerPlugin> = {}): ServerPlugin => ({
   id: packageName,
   packageName,
   name: packageName,

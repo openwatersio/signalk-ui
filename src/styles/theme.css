@@ -136,7 +136,7 @@
   filter: grayscale(1) brightness(0.42) sepia(1) hue-rotate(-42deg) saturate(5);
   opacity: 0.75;
 }
-/* Add-ons' own settings screens are drawn for a white page, so dark ones are the light one inverted. */
+/* Plugins' own settings screens are drawn for a white page, so dark ones are the light one inverted. */
 [data-theme='dark'] iframe {
   filter: invert(1) hue-rotate(180deg);
   mix-blend-mode: screen;

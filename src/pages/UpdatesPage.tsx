@@ -1,10 +1,10 @@
 import { Loading, Message, Spinner } from '@/components/Message'
 import { Page, Section } from '@/components/Page'
 import { Button } from '@/components/ui/button'
-import { CheckForUpdates } from '@/addons/CheckForUpdates'
-import { ChangeMark, AddonList, versionsOf } from '@/addons/AddonList'
-import { hasUpdate, type Addon } from '@/addons/model'
-import { useUpdates } from '@/addons/useUpdates'
+import { CheckForUpdates } from '@/plugins/CheckForUpdates'
+import { ChangeMark, PluginList, versionsOf } from '@/plugins/PluginList'
+import { hasUpdate, type Plugin } from '@/plugins/model'
+import { useUpdates } from '@/plugins/useUpdates'
 
 export function UpdatesPage() {
   const { available, all, isStarting, update, updateAll, catalog } = useUpdates()
@@ -24,12 +24,12 @@ export function UpdatesPage() {
     >
       {all.length > 0 ? (
         <Section title={available.length ? `${available.length} available` : 'Updated'}>
-          <AddonList
-            addons={all}
+          <PluginList
+            plugins={all}
             line={versionsOf}
             end={(e) => e.change && <ChangeMark change={e.change} />}
             action={(e) =>
-              hasUpdate(e) && <UpdateButton addon={e} isStarting={isStarting(e)} onClick={() => update(e)} />
+              hasUpdate(e) && <UpdateButton plugin={e} isStarting={isStarting(e)} onClick={() => update(e)} />
             }
           />
         </Section>
@@ -46,10 +46,10 @@ export function UpdatesPage() {
   )
 }
 
-function UpdateButton({ addon, isStarting, onClick }: { addon: Addon; isStarting: boolean; onClick: () => void }) {
+function UpdateButton({ plugin, isStarting, onClick }: { plugin: Plugin; isStarting: boolean; onClick: () => void }) {
   return (
-    <Button variant="secondary" aria-label={`Update ${addon.name}`} disabled={isStarting} onClick={onClick}>
-      {isStarting && <Spinner className="text-current" />} {addon.change ? 'Try again' : 'Update'}
+    <Button variant="secondary" aria-label={`Update ${plugin.name}`} disabled={isStarting} onClick={onClick}>
+      {isStarting && <Spinner className="text-current" />} {plugin.change ? 'Try again' : 'Update'}
     </Button>
   )
 }

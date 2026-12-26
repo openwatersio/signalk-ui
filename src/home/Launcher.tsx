@@ -7,7 +7,7 @@ import { Message } from '@/components/Message'
 import { SearchField } from '@/components/SearchField'
 import { Sheet, SheetClose } from '@/components/Sheet'
 import { Button } from '@/components/ui/button'
-import { AddonIcon } from '@/addons/AddonIcon'
+import { PluginIcon } from '@/plugins/PluginIcon'
 import { byLastUsed, findApps, isOn, putApp, remove } from './layout'
 import { appPath, type App, type LayoutPage } from './model'
 
@@ -83,7 +83,7 @@ export function Launcher({ open, onOpenChange, apps, pages, on = 0, lastUsed, on
               <Row
                 key={app.id}
                 to={appPath(app.id)}
-                media={<AddonIcon addon={app} />}
+                media={<PluginIcon plugin={app} />}
                 title={app.name}
                 action={
                   onChange && (

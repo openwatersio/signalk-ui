@@ -69,6 +69,10 @@ public final class Session: Identifiable {
     public private(set) var isDataOld = false
     /// The server's units, with a formula for each. Read along with the data.
     public private(set) var unitDefinitions: JSON?
+    /// The units someone sees and what they may choose, once the server has said.
+    public private(set) var units: UnitChoice?
+    /// What each preset's units look like, by its ID. Read once something shows them.
+    public private(set) var unitSamples: [String: String] = [:]
     /// The apps on the server, and how someone arranged them on Home.
     public private(set) var home: Loading<Home> = .waiting
     /// Where an admin changes the boat's settings, once it is known which page has them.
@@ -102,6 +106,10 @@ public final class Session: Identifiable {
     @ObservationIgnored private var readingRequests: Task<Void, Never>?
     /// Counts the times the requests were asked for, since only the last answer is current.
     @ObservationIgnored private var requestReads = 0
+    /// The same for the choice of units, which saving one changes too.
+    @ObservationIgnored private var unitReads = 0
+    @ObservationIgnored private var sampleReads = 0
+    @ObservationIgnored private var readingUnits: Task<Void, Never>?
 
     private static let allNotified = "all-notified"
     /// How long an alert waits to learn how to say what it is about.
@@ -113,6 +121,8 @@ public final class Session: Identifiable {
     private static let redrawEvery = Duration.milliseconds(500)
     private static let selfContext = "vessels.self"
     private static let requestsPath = "/skServer/security/access/requests"
+    private static let unitsPath = "/signalk/v1/unitpreferences"
+    private static let ownUnitsPath = "/signalk/v1/applicationData/user/unitpreferences/1.0.0"
     /// The server drops a request after an hour, and doesn't say so.
     private static let rereadRequests = Duration.seconds(5 * 60)
 
@@ -260,6 +270,8 @@ public final class Session: Identifiable {
         loading?.cancel()
         loading = nil
         readingRequests?.cancel()
+        readingUnits?.cancel()
+        readingUnits = nil
         feed.stopLoading()
     }
 
@@ -268,6 +280,10 @@ public final class Session: Identifiable {
         feed = Feed()
         data = .waiting
         unitDefinitions = nil
+        unitReads += 1
+        sampleReads += 1
+        units = nil
+        unitSamples = [:]
         home = .waiting
         settings = nil
         requests = .waiting
@@ -335,6 +351,7 @@ public final class Session: Identifiable {
             if !Task.isCancelled, self.socket === socket { isCatchingUp = false }
         }
         Task { await loadHome() }
+        Task { await loadUnits() }
         while self.socket === socket, !Task.isCancelled {
             guard let message = try await socket.next() else { continue }
             if message["updates"] != nil { receive(Delta(message)) }
@@ -383,7 +400,10 @@ public final class Session: Identifiable {
             for (path, fields) in update.meta { if let known = about[path] { about[path] = Meta(fields, from: update.source, after: known) } }
         }
         // Changing the unit preferences sends every value's units at once.
-        if delta.updates.contains(where: { $0.meta.count > 1 }) { readPartUnits() }
+        if delta.updates.contains(where: { $0.meta.count > 1 }) {
+            readPartUnits()
+            loadUnitsSoon()
+        }
         if isFollowing, feed.apply(delta, now: Date.now.timeIntervalSince1970 * 1000) { redrawSoon() }
     }
 
@@ -433,13 +453,13 @@ public final class Session: Identifiable {
         guard let link else { return }
         readingPartUnits?.cancel()
         readingPartUnits = Task {
-            let base = "/signalk/v1/unitpreferences"
+            let base = Self.unitsPath
             // A widget can have a unit of its own, whatever anyone prefers.
             let definitions = try? await link.json("\(base)/definitions")
             guard self.link === link, !Task.isCancelled else { return }
             if definitions != nil, definitions != unitDefinitions { unitDefinitions = definitions }
             var preset: JSON?
-            if let name = try? await link.json("/signalk/v1/applicationData/user/unitpreferences/1.0.0")["activePreset"]?.string {
+            if let name = try? await link.json(Self.ownUnitsPath)["activePreset"]?.string {
                 preset = try? await link.json("\(base)/presets/\(name.asPathPart)")
             }
             if preset == nil { preset = try? await link.json("\(base)/active") }
@@ -451,6 +471,94 @@ public final class Session: Identifiable {
             feed.prefer(units)
             redrawSoon()
         }
+    }
+
+    // MARK: - Choosing units
+
+    /// Asks which units someone sees and may choose. Without every answer the last one stays, since a guess could name the wrong units.
+    public func loadUnits() async {
+        guard let link, let access else { return }
+        unitReads += 1
+        let read = unitReads
+        async let presets = link.json("\(Self.unitsPath)/presets")
+        async let active = link.json("\(Self.unitsPath)/active")
+        async let config = access.isAdmin ? link.json("\(Self.unitsPath)/config") : nil
+        async let own = access.isSignedIn ? link.json(Self.ownUnitsPath) : nil
+        guard let choice = try? await UnitChoice(presets: presets, active: active, config: config, own: own, access: access),
+            self.link === link, read == unitReads, choice != units
+        else { return }
+        units = choice
+    }
+
+    /// The server can tell of many values in a row, such as after connecting.
+    private func loadUnitsSoon() {
+        guard readingUnits == nil else { return }
+        readingUnits = Task {
+            do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            // From here on, more to hear about may have come after what this reads.
+            readingUnits = nil
+            await loadUnits()
+        }
+    }
+
+    /// Reads what each preset's units look like.
+    public func loadUnitSamples() async {
+        guard let link, let presets = units?.presets else { return }
+        sampleReads += 1
+        let read = sampleReads
+        guard let definitions = try? await link.json("\(Self.unitsPath)/definitions"), definitions.object != nil else { return }
+        let samples = await withTaskGroup { group in
+            for preset in presets {
+                group.addTask { (preset.id, try? await link.json("\(Self.unitsPath)/presets/\(preset.id.asPathPart)")) }
+            }
+            var samples: [String: String] = [:]
+            for await case (let id, let preset?) in group { samples[id] = UnitPreset.sample(of: preset, definitions: definitions) }
+            return samples
+        }
+        // One that couldn't be read keeps what it had.
+        let kept = unitSamples.filter { sample in presets.contains { $0.id == sample.key } }
+        if self.link === link, read == sampleReads { unitSamples = kept.merging(samples) { $1 } }
+    }
+
+    /// Chooses the units someone sees, or with none, goes back to the boat's.
+    public func chooseUnits(_ preset: String?) async throws {
+        let link = try reachable()
+        func isChosen() async throws -> Bool { try await link.json(Self.ownUnitsPath)["activePreset"]?.string != nil }
+        func save(_ change: JSON.Object) async throws {
+            // A patch leaves whatever else is kept there as it is.
+            _ = try await link.json(Self.ownUnitsPath, method: "POST", body: .array([.object(change)]))
+        }
+        if let preset {
+            try await save(["op": "add", "path": "/activePreset", "value": .string(preset)])
+        } else if try await isChosen() {
+            do { try await save(["op": "remove", "path": "/activePreset"]) } catch {
+                // Another device may have just removed it, which the server refuses to do twice.
+                if try await isChosen() { throw error }
+            }
+        }
+        await unitsChanged(on: link) { $0.choosing(own: preset) }
+    }
+
+    /// Sets the units of everyone who hasn't chosen their own.
+    public func setBoatUnits(_ preset: String) async throws {
+        let link = try reachable()
+        // Saving replaces the whole file, which can hold more than the preset.
+        guard var config = try await link.json("\(Self.unitsPath)/config").object else {
+            throw ServerError(status: nil, message: "The server answered with something else.")
+        }
+        guard self.link === link else { throw CancellationError() }
+        config["activePreset"] = .string(preset)
+        _ = try await link.json("\(Self.unitsPath)/config", method: "PUT", body: .object(config))
+        await unitsChanged(on: link) { $0.choosing(boat: preset) }
+    }
+
+    /// The values' own units come over the connection. The choice shows at once, even if reading it again fails.
+    private func unitsChanged(on link: Connection, _ change: (UnitChoice) -> UnitChoice) async {
+        guard self.link === link else { return }
+        // What is still being read can be from before the change.
+        unitReads += 1
+        units = units.map(change)
+        await loadUnits()
     }
 
     public func title(of notification: BoatNotification) -> String { notification.title(about: about[notification.subject]) }
