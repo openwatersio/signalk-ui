@@ -389,6 +389,15 @@ These would help other clients the most:
 - **In this UI:** the bar that asks for a restart goes, and Settings says that Signal K is up to date, though it hasn't restarted. While the update installs, the bar can ask for a restart that other changes wait for, and that would cut the update off.
 - **Status:** not reported upstream.
 
+## A restart cuts off an install
+
+- **Where:** `src/serverroutes.ts`, `PUT /skServer/restart`, and the queue in `src/interfaces/appstore.js`.
+- **What happens:** the server restarts two seconds after it is asked, without looking at what it is installing. An install can also begin in those two seconds. Either is cut off.
+- **Evidence:** read in 2.38.2, not yet reproduced.
+- **In this UI:** the phone apps read the store just before they ask, and don't ask while something is being installed. One that begins after that answer is still cut off.
+- **What would need to change:** refuse a restart while something is being installed, or wait for it, and begin no install once a restart was accepted.
+- **Status:** not reported upstream.
+
 ## A search of the network gets in the way of itself and of new connections
 
 - **Where:** `src/discovery.ts` and `src/interfaces/providers.ts`, behind `PUT /skServer/runDiscovery`.
