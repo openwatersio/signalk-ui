@@ -2,12 +2,15 @@ package io.openwaters.signalk
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.LineBreak
 import io.openwaters.signalk.core.Look
 
 private fun color(rgb: Int) = Color(0xFF000000 or rgb.toLong())
@@ -101,7 +104,16 @@ internal fun pictureFilter(look: Look): ColorMatrix? {
     return ColorMatrix((row(white.red) + row(white.green) + row(white.blue) + listOf(0f, 0f, 0f, 1f, 0f)).toFloatArray())
 }
 
+/** The lines of a heading are about the same length, so none holds one word. */
+private val typography = Typography().run {
+    fun TextStyle.balanced() = copy(lineBreak = LineBreak.Heading)
+    copy(
+        headlineLarge = headlineLarge.balanced(), headlineMedium = headlineMedium.balanced(), headlineSmall = headlineSmall.balanced(),
+        titleLarge = titleLarge.balanced(), titleMedium = titleMedium.balanced(), titleSmall = titleSmall.balanced(),
+    )
+}
+
 @Composable
 fun SignalKTheme(look: Look, content: @Composable () -> Unit) = CompositionLocalProvider(LocalLook provides look) {
-    MaterialTheme(colorScheme = colorScheme(look), content = content)
+    MaterialTheme(colorScheme = colorScheme(look), typography = typography, content = content)
 }

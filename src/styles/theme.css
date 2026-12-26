@@ -228,6 +228,10 @@ body {
   /* A sentence doesn't end with one word on a line of its own, whatever kind of element it is in. */
   text-wrap: pretty;
 }
+:is(h1, h2, h3, h4, h5, h6) {
+  /* Only the style, so a heading that stays on one line still does. */
+  text-wrap-style: balance;
+}
 
 /* Text written elsewhere, as Markdown. */
 .readme {

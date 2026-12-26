@@ -155,7 +155,7 @@ struct BoatContent<Content: View>: View {
         switch session.state {
         case .needsSignIn:
             ContentUnavailableView {
-                Label(session.isSignedOut ? "Your access ended" : "Connect to \(session.server.name)", systemImage: "person.badge.key")
+                MessageLabel(session.isSignedOut ? "Your access ended" : "Connect to \(session.server.name)", systemImage: "person.badge.key")
             } description: {
                 if session.server.asked != nil {
                     Text("Waiting for approval")
@@ -177,9 +177,9 @@ struct BoatContent<Content: View>: View {
                 }
             }
         case .otherBoat:
-            ContentUnavailableView(
-                "This isn’t \(session.server.name)", systemImage: "sailboat",
-                description: Text("Another boat answered at this address, so your sign-in wasn’t sent."))
+            ContentUnavailableView {
+                MessageLabel("This isn’t \(session.server.name)", systemImage: "sailboat")
+            } description: { Text("Another boat answered at this address, so your sign-in wasn’t sent.") }
         case .certificate(let certificate, let address, let isChanged):
             CertificateView(certificate: certificate, isChanged: isChanged) { session.trust(certificate, at: address) }
         default:
@@ -188,9 +188,9 @@ struct BoatContent<Content: View>: View {
             } else {
                 TimelineView(.periodic(from: .now, by: 1)) { timeline in
                     if session.isLost(at: timeline.date) {
-                        ContentUnavailableView(
-                            "Can’t reach \(session.server.name)", systemImage: "wifi.exclamationmark",
-                            description: Text("Check that this device is on the boat’s network."))
+                        ContentUnavailableView {
+                            MessageLabel("Can’t reach \(session.server.name)", systemImage: "wifi.exclamationmark")
+                        } description: { Text("Check that this device is on the boat’s network.") }
                     } else {
                         ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
@@ -207,7 +207,7 @@ struct CertificateView: View {
 
     var body: some View {
         ContentUnavailableView {
-            Label(isChanged ? "The certificate changed" : "Is this your boat?", systemImage: "lock.trianglebadge.exclamationmark")
+            MessageLabel(isChanged ? "The certificate changed" : "Is this your boat?", systemImage: "lock.trianglebadge.exclamationmark")
         } description: {
             Text(
                 isChanged

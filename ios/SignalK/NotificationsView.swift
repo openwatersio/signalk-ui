@@ -15,18 +15,18 @@ struct NotificationsView: View {
                 if session.notifications.isEmpty, request == nil, !hasAccess, !hasHousekeeping {
                     if let why = session.housekeepingError {
                         ContentUnavailableView {
-                            Label("Couldn’t check the plugins", systemImage: "exclamationmark.triangle")
+                            MessageLabel("Couldn’t check the plugins", systemImage: "exclamationmark.triangle")
                         } description: { Text(why) } actions: {
                             Button("Try again") { Task { await session.reloadHousekeeping() } }.mainButton()
                         }
                     } else if let checking = session.housekeeping.checking {
-                        ContentUnavailableView(
-                            "Checking \(checking)", systemImage: "puzzlepiece.extension",
-                            description: Text("An error shows up here if it lasts a minute."))
+                        ContentUnavailableView {
+                            MessageLabel("Checking \(checking)", systemImage: "puzzlepiece.extension")
+                        } description: { Text("An error shows up here if it lasts a minute.") }
                     } else {
-                        ContentUnavailableView(
-                            "Nothing needs your attention", systemImage: "bell",
-                            description: Text("Notifications show up here when something does."))
+                        ContentUnavailableView {
+                            MessageLabel("Nothing needs your attention", systemImage: "bell")
+                        } description: { Text("Notifications show up here when something does.") }
                     }
                 } else {
                     TimelineView(.periodic(from: .now, by: 1)) { timeline in

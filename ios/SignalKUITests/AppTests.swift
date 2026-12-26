@@ -310,7 +310,7 @@ final class AppTests: XCTestCase {
     /// What Signal K itself needs, and dismissing a problem with it from its page and with a swipe.
     @MainActor func testWhatSignalKNeeds() async throws {
         let dismissals = "/signalk/v1/applicationData/global/signalk-ui-failing-addons/1.0.0"
-        let names = ["app-test-sun", "app-test-moon"]
+        let names = ["app-test-sun", "app-test-weather"]
         @MainActor func forget() async throws {
             let patch = names.flatMap { name in [["op": "add", "path": "/cantRun \(name)", "value": [String: String]()], ["op": "remove", "path": "/cantRun \(name)"]] as [[String: Any]] }
             _ = try await self.admin("POST", dismissals, patch)
@@ -320,7 +320,7 @@ final class AppTests: XCTestCase {
         let way = try await Way(to: servers[1])
         way.pages["/skServer/plugins"] = (
             "application/json",
-            "[" + zip(names, ["Sun", "Moon"]).map { #"{"id":"\#($0)","packageName":"\#($0)","name":"\#($1)","version":"1.0.0","type":"wasm","state":"disabled","data":{}}"# }.joined(separator: ",") + "]"
+            "[" + zip(names, ["Sun", "Weather Forecast"]).map { #"{"id":"\#($0)","packageName":"\#($0)","name":"\#($1)","version":"1.0.0","type":"wasm","state":"disabled","data":{}}"# }.joined(separator: ",") + "]"
         )
         way.pages["/skServer/appstore/available/"] = (
             "application/json", #"{"available":[],"installed":[],"updates":[],"installing":[{"name":"wind","displayName":"Wind"}]}"#
@@ -332,14 +332,17 @@ final class AppTests: XCTestCase {
         go(to: "Notifications")
         see(labeled("Restart Signal K to finish")).tap()
         see(app.alerts["Restart Signal K?"]).buttons["Cancel"].tap()
-        let moon = see(labeled("Moon can’t run"))
+        let weather = see(labeled("Weather Forecast can’t run"))
         picture("1 Notices", after: 1)
-        moon.tap()
+        weather.tap()
         see(app.buttons["Plugins"])
         picture("2 Its page", after: 1)
+        // "run" would stand alone if the first line took all the room there is.
+        let title = see(app.staticTexts["Weather Forecast can’t run"].firstMatch)
+        XCTAssertLessThan(title.frame.width, 320)
         see(app.buttons["Dismiss"]).tap()
         let sun = see(labeled("Sun can’t run"))
-        XCTAssertTrue(moon.waitForNonExistence(timeout: 15 * patience))
+        XCTAssertTrue(weather.waitForNonExistence(timeout: 15 * patience))
         sun.swipeLeft()
         see(app.buttons["Dismiss"]).tap()
         XCTAssertTrue(sun.waitForNonExistence(timeout: 15 * patience))
