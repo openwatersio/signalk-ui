@@ -19,6 +19,12 @@ Add connection searches the network when it opens, and lists what it finds under
 
 <img src="../screenshots/discovered-connections.png" alt="Add connection, with a chart plotter and another Signal K server listed over the form" width="800">
 
+### Another Signal K server
+
+The page of a connection to another Signal K server over WebSocket shows its authentication token and what it is allowed to do there. Request access asks for a token. The page then says Waiting for approval until an admin of the other server answers, which can take a while: the request stays in this browser for whoever comes back to the page. Once it's approved, the token is saved and the connection starts again with it. Clearing the token stops using it.
+
+<img src="../screenshots/remote-access.png" alt="A connection to another Signal K server, with its permission and token above its settings" width="800">
+
 ## Finding a setting
 
 Search looks through every setting, including ones several pages down, and a result goes straight to it. Each result says which page it's on.

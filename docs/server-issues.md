@@ -398,6 +398,15 @@ These would help other clients the most:
 - **What would need to change:** the timer would close the socket only if nothing was found, as the search for the Maretron IPG100 beside it does.
 - **Status:** not reported upstream.
 
+## A request to another server fails without saying why
+
+- **Where:** `src/serverroutes.ts`, `pickAccessRequestReply`, behind `POST /skServer/requestAccess` and `POST /skServer/checkAccessRequest`.
+- **What happens:** the reply has only the state, the request's ID, the permission and the token. The other server's status code and message are left out, so "doesn't accept requests from devices" and "already asked" both come back as `COMPLETED` with nothing else. A request that the other server has dropped, after an hour or a restart, comes back as "Could not connect to Signal K server", the same as when it can't be reached. The permission says only `APPROVED`, not what was granted.
+- **Evidence:** read in 2.38.2.
+- **In this UI:** a request that is turned away at once says "Couldn't request access" without a reason. One that the other server has dropped keeps saying "Waiting for approval" until it is 75 minutes old. What was granted is read with a second request, `POST /skServer/testSignalKConnection`.
+- **What would need to change:** the reply would pass on the other server's status code and message, with a state of its own for a request it doesn't know.
+- **Status:** not reported upstream.
+
 ## Removing a UDP connection throws
 
 - **Where:** `src/udp.ts` and `src/simple.ts` in `@signalk/streams`, and `identifyPluginFromStack` in `src/index.ts`.

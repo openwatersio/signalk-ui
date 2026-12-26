@@ -26,6 +26,8 @@ import {
   type ConnectionForm
 } from '@/settings/connections'
 import { ConnectionDevices } from '@/pages/SourcePage'
+import { RemoteAccess } from '@/pages/RemoteAccess'
+import { isWebSocket, moveAsked, remoteOf } from '@/settings/remoteAccess'
 import { SAVED } from '@/settings/saved'
 
 const SettingsForm = lazy(() => import('@/settings/SettingsForm'))
@@ -120,6 +122,7 @@ export function ConnectionPage() {
     const next = toServer(form, connection)
     save.mutate(next, {
       onSuccess: () => {
+        if (connection && next.id !== id) moveAsked(connection.id, next.id, remoteOf(toForm(connection)))
         if (isNew || next.id !== id) void navigate(pathOf(next.id), { replace: true, state: SAVED })
       },
       onError: (problem) => toast.error('Couldn’t save', { description: problem.message })
@@ -157,6 +160,14 @@ export function ConnectionPage() {
                 isFirstTime={false}
                 saveLabel={isNew ? 'Add connection' : undefined}
                 transformErrors={explainErrors}
+                above={
+                  connection &&
+                  ((form, change) =>
+                    form.type === 'SignalK' &&
+                    isWebSocket(form.kind) && (
+                      <RemoteAccess connection={connection} form={form} onToken={(token) => change({ token })} />
+                    ))
+                }
                 onSave={onSave}
               />
             </Suspense>

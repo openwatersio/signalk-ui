@@ -250,6 +250,24 @@ test('Settings: connections on the network', async ({ page }) => {
   await shoot(page, 'discovered-connections')
 })
 
+test('Settings: another Signal K server', async ({ page }) => {
+  const options = {
+    type: 'ws',
+    host: 'openplotter.local',
+    port: 3000,
+    selfHandling: 'useRemoteSelf',
+    token: 'secret-token'
+  }
+  const connection = { id: 'openplotter', type: 'SignalK', enabled: true, logging: false, editable: true, options }
+  await page.route('**/skServer/providers', (route) => route.fulfill({ json: [connection] }))
+  await page.route('**/skServer/testSignalKConnection', (route) =>
+    route.fulfill({ json: { success: true, authenticated: true, userLevel: 'readwrite' } })
+  )
+  await open(page, 'light', './#/settings/connections/openplotter')
+  await expect(page.getByText('Read and write')).toBeVisible()
+  await shoot(page, 'remote-access')
+})
+
 test.describe('Signing in', () => {
   test.use({ storageState: { cookies: [], origins: [] } })
 
