@@ -374,9 +374,9 @@ These would help other clients the most:
 ## A finished server update is forgotten without the internet
 
 - **Where:** `src/interfaces/appstore.js`, `sendAppStoreChangedEvent` and the store list.
-- **What happens:** when npm can't say which server version is the latest, the server takes it to be `0.0.0`. It lists its own update as installing only when the latest version is newer than the one running, so an update that is installed and waits for a restart drops out of the list.
+- **What happens:** when npm can't say which server version is the latest, the server takes it to be `0.0.0`. It lists its own update as installing only when the latest version is newer than the one running, so its update drops out of the list, both while it installs and once it waits for a restart.
 - **Evidence:** read in 2.38.0, not yet reproduced.
-- **In this UI:** the bar that asks for a restart goes, and Settings says that Signal K is up to date, though it hasn't restarted.
+- **In this UI:** the bar that asks for a restart goes, and Settings says that Signal K is up to date, though it hasn't restarted. While the update installs, the bar can ask for a restart that other changes wait for, and that would cut the update off.
 - **Status:** not reported upstream.
 
 ## Nothing says that saved settings wait for a restart
