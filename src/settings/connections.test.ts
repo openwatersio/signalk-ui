@@ -203,7 +203,7 @@ describe('what Signal K found on the network', () => {
     ])
   })
 
-  it('starts turned on, with a name that can be used', () => {
+  it('starts as Signal K offers it, with a name that can be used', () => {
     const named = (id: string, existing: string[] = []) =>
       foundForm(
         { ...zeus, id },
@@ -213,9 +213,12 @@ describe('what Signal K found on the network', () => {
     expect(named('Maretron-IPG-10.0.0.5')).toBe('Maretron-IPG-10-0-0-5')
     expect(named('New.local')).toBe('New-2')
     expect(named('WLN10', ['WLN10', 'WLN10-2'])).toBe('WLN10-3')
-    expect(foundForm(signalK('ws', 3000), [])).toMatchObject({
+    expect(foundForm({ ...zeus, enabled: true }, []).enabled).toBe(true)
+    expect(foundForm({ ...zeus, enabled: undefined }, []).enabled).toBe(true)
+    expect(foundForm({ ...signalK('ws', 3000), enabled: undefined }, []).enabled).toBe(false)
+    expect(foundForm({ ...signalK('ws', 3000), enabled: false }, [])).toMatchObject({
       id: 'openplotter',
-      enabled: true,
+      enabled: false,
       kind: 'ws',
       port: 3000
     })
