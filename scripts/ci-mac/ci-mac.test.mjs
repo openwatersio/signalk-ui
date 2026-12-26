@@ -146,6 +146,26 @@ describe('what uses the memory', () => {
     ])
   })
 
+  it('counts simulators as one, although each of their processes has a group of its own', () => {
+    const paths = [
+      'launchd_sim',
+      '(launchd_sim)',
+      '/var/run/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24/RuntimeRoot/usr/libexec/locationd',
+      '/Users/me/Library/Developer/CoreSimulator/Devices/9B63/data/Containers/Bundle/Application/1/Signal K.app/Signal K',
+      '/usr/libexec/locationd',
+      '/Users/me/SimulatorRuntimeTools/collector'
+    ]
+    const groups = groupMemory(
+      paths.map((_, index) => ({ pid: index + 1, mb: 100 })),
+      paths.map((path, index) => `${index + 1} ${index + 1} ${path}`).join('\n')
+    )
+    expect(groups.map(({ name, mb, count }) => [name, mb, count])).toEqual([
+      ['simulators', 400, 4],
+      ['locationd', 100, 1],
+      ['collector', 100, 1]
+    ])
+  })
+
   it('shows what grew, and where it runs', () => {
     const [java, , app] = groupMemory(processes, ps)
     const before = groupMemory([{ pid: 20, mb: 10 }], ps)
