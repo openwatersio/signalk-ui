@@ -468,7 +468,7 @@ export function foundForm(found: Connection, existing: Connection[]): Connection
   const isTaken = (id: string) => id.toLowerCase() === 'new' || existing.some((c) => c.id === id)
   let id = name
   for (let n = 2; isTaken(id); n++) id = `${name}-${n}`
-  return { ...toForm(found), id, enabled: found.enabled ?? true, logging: false }
+  return { ...toForm(found), id, enabled: found.enabled ?? found.type !== 'SignalK', logging: false }
 }
 
 /** Leaves out what is already a connection. The server misses one whose port was saved as a number, or as text. */

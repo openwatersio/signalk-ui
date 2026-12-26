@@ -214,6 +214,8 @@ describe('what Signal K found on the network', () => {
     expect(named('New.local')).toBe('New-2')
     expect(named('WLN10', ['WLN10', 'WLN10-2'])).toBe('WLN10-3')
     expect(foundForm({ ...zeus, enabled: true }, []).enabled).toBe(true)
+    expect(foundForm({ ...zeus, enabled: undefined }, []).enabled).toBe(true)
+    expect(foundForm({ ...signalK('ws', 3000), enabled: undefined }, []).enabled).toBe(false)
     expect(foundForm({ ...signalK('ws', 3000), enabled: false }, [])).toMatchObject({
       id: 'openplotter',
       enabled: false,

@@ -21,7 +21,7 @@ Add connection searches the network when it opens, and lists what it finds under
 
 ### Another Signal K server
 
-The page of a connection to another Signal K server over WebSocket shows its authentication token and what it is allowed to do there. Request access asks for a token. The page then says Waiting for approval until an admin of the other server answers, which can take a while: the request stays in this browser for whoever comes back to the page. Once it's approved, the token is saved and the connection starts again with it. Clearing the token stops using it.
+The page of a connection to another Signal K server over WebSocket shows its authentication token and what it is allowed to do there. Request access asks for a token. The page then says Waiting for approval until an admin of the other server answers, which can take a while: the request stays in this browser for whoever comes back to the page. Once it's approved, the token is saved, and a connection that is turned on starts again with it. Clearing the token stops using it.
 
 <img src="../screenshots/remote-access.png" alt="A connection to another Signal K server, with its permission and token above its settings" width="800">
 
