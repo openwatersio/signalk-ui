@@ -277,9 +277,9 @@ final class AppTests: XCTestCase {
         app.terminate()
         launch(isFresh: false)
         go(to: "Account")
-        // Only there once the boat has said who may look, which is when it would ask.
+        // Only there once the boat has said who may look, and it would ask soon after.
         see(app.buttons["Sign in with a password"])
-        XCTAssertFalse(app.staticTexts["Connect to Wren"].exists, "Asked again")
+        XCTAssertFalse(app.staticTexts["Connect to Wren"].waitForExistence(timeout: 1), "Asked again")
         picture("2 Account", after: 1)
         app.buttons["Request access"].tap()
         see(app.buttons["Continue while you wait"]).tap()
