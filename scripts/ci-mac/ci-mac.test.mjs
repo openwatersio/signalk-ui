@@ -311,6 +311,7 @@ describe('find.sh', () => {
       const gh = `#!/bin/bash
 cd '${folder}'; n=$(cat n 2>/dev/null || echo 0); echo $((n + 1)) > n
 [ -f "$n" ] || n=${answers.length - 1}
+grep -qx refused "$n" && exit 1
 cat "$n"`
       writeFileSync(join(folder, 'gh'), gh)
       chmodSync(join(folder, 'gh'), 0o755)
@@ -347,12 +348,30 @@ cat "$n"`
     expect(find([...again, ['ci-mac-5-1 9']], { PAUSE: '0.5', SILENCE: '3' })).toContain('label=')
   }, 20_000)
 
+  it('keeps its place while GitHub refuses to answer', () => {
+    const refused = Array.from({ length: 8 }, () => ['refused'])
+    const quick = { PAUSE: '0.5', SILENCE: '2' }
+    expect(find([line(1), ...refused, ['ci-mac-5-1 9']], quick)).toContain('label=')
+    // Without a Mac that was heard from, there is nothing to wait for.
+    expect(find([['refused']], { ANSWER: '1' })).not.toContain('label=')
+  }, 20_000)
+
   it('goes to GitHub when no Mac answers, one goes quiet, or it takes too long', () => {
     expect(find([['ci-mac-5-1-upload 8', 'ci-mac-51-1 7']], { ANSWER: '1' })).not.toContain('label=')
     expect(find([line(1)], { SILENCE: '1' })).not.toContain('label=')
     const endless = Array.from({ length: 200 }, (_, id) => line(id))
     expect(find(endless, { LINE: '2' })).not.toContain('label=')
   }, 20_000)
+
+  // One that is cut off gives no label and no reason, and the iOS tests then don't run anywhere.
+  it('has more time in each workflow than it waits in line', () => {
+    const minutes = readFileSync('scripts/ci-mac/find.sh', 'utf8').match(/LINE:-(\d+)/)[1] / 60
+    const jobs = ['native', 'nightly']
+      .flatMap((name) => readFileSync(`.github/workflows/${name}.yml`, 'utf8').split(/^ {2}(?=[\w-]+:$)/m))
+      .filter((job) => job.includes('run: scripts/ci-mac/find.sh'))
+    expect(jobs).toHaveLength(3)
+    for (const job of jobs) expect(Number(job.match(/timeout-minutes: (\d+)/)[1])).toBeGreaterThan(minutes)
+  })
 })
 
 describe('register', () => {
