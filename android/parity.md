@@ -13,7 +13,7 @@ The rules behind the pages (units, colors, the data tree and notifications) are 
 | `data` | Data | Behind. One level at a time, with no search and no other vessels |
 | `data/*` | A level, value or other vessel | Behind. Shows levels and values, without a value's limits, and can't change anything. Sources go by their raw names |
 | `preferences` | Preferences | Behind. Account has the choice of units, with the boat's default, and the colors. A choice that isn't saved says why under it. No sounds to choose, and no photo |
-| `notifications` | Notifications | Behind. Silences and acknowledges alarms and answers requests for access, and can't filter |
+| `notifications` | Notifications | Behind. Silences and acknowledges alarms and answers requests for access. Shows what Signal K itself needs, and opens the web UI's page for it. Can't filter |
 | `sign-in` | Signing in | Different on purpose. One page offers Request access, a password, or only looking where the boat allows it. Single sign-on needs a browser the server can send back from, so the app says it can't use it |
 
 ## Settings
@@ -80,7 +80,7 @@ Built last, after the web's own redesign.
 | A demo boat to look at, saved on a new install and offered wherever a boat is added | Different on purpose. A browser is already at a boat |
 | Finding boats on the network | Different on purpose. A browser can't look for them |
 | Alarms while the app is closed | Different on purpose. A web page can't stay connected with the screen locked. The app can, when someone turns it on. The most urgent keeps the sound. One that nobody answers gets louder. One stopped on the phone stays stopped there until its priority rises |
-| Signal K's own notices for admins: a plugin that fails, updates, and a restart that is waiting | Behind. None are shown |
+| Signal K's own notices for admins: a plugin that fails, updates, and a restart that is waiting | Different on purpose. They are rows in Notifications and count on its badge. The restart is the first of them, where the web has a bar on every page. It waits only for what Signal K says has changed, so a setting changed in a browser asks for it only there. None pops up or reaches a locked phone |
 | A mark in Data on a value with a notification, and on the levels that lead to it | Behind. Only the page it's about shows it |
 | Pausing Data to read a value | Behind |
 | Nothing bright at Night | Behind. The system draws the clock and battery in white, and an app can only hide them |

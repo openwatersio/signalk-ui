@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -44,7 +44,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -170,19 +169,27 @@ fun SilenceButton(onClick: () -> Unit, isBusy: Boolean) =
 
 private enum class Side { CLOSED, OPEN }
 
+/** Something a swipe on a row offers. */
+class SwipeAction(val label: String, val icon: Int, val isMain: Boolean, val onClick: () -> Unit)
+
 /**
  * A row that a swipe answers too. The swipe only shows the buttons, since an answer is for everyone.
  *
  * @param answers what can be said to it. A row without any stays where it is.
  */
 @Composable
-fun Answerable(answers: List<Answer>, onAnswer: (Answer) -> Unit, row: @Composable () -> Unit) {
+fun Answerable(answers: List<Answer>, onAnswer: (Answer) -> Unit, row: @Composable () -> Unit) =
+    Swipeable(answers.map { SwipeAction(it.label, it.icon, isMain = it == Answer.ACKNOWLEDGE) { onAnswer(it) } }, row)
+
+/** A row with something to do about it behind a swipe, which only shows the buttons. The row stays whole beside them. */
+@Composable
+fun Swipeable(actions: List<SwipeAction>, row: @Composable () -> Unit) {
     val state = remember { AnchoredDraggableState(Side.CLOSED) }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
-    val width = (if (answers.size > 1) NARROW_BUTTON else BUTTON_WIDTH) * density.fontScale.coerceIn(1f, 1.5f)
+    val width = (if (actions.size > 1) NARROW_BUTTON else BUTTON_WIDTH) * density.fontScale.coerceIn(1f, 1.5f)
     // Two buttons become one when someone silences it.
-    val room = (width + BUTTON_GAP) * answers.size.coerceAtLeast(1)
+    val room = (width + BUTTON_GAP) * actions.size.coerceAtLeast(1)
     SideEffect {
         state.updateAnchors(DraggableAnchors {
             Side.CLOSED at 0f
@@ -190,23 +197,23 @@ fun Answerable(answers: List<Answer>, onAnswer: (Answer) -> Unit, row: @Composab
         })
     }
     // Answered somewhere else, it has nothing to show any more.
-    LaunchedEffect(answers.isEmpty()) { if (answers.isEmpty()) state.animateTo(Side.CLOSED) }
-    fun answer(answer: Answer) {
+    LaunchedEffect(actions.isEmpty()) { if (actions.isEmpty()) state.animateTo(Side.CLOSED) }
+    fun choose(action: SwipeAction) {
         scope.launch { state.animateTo(Side.CLOSED) }
-        onAnswer(answer)
+        action.onClick()
     }
     val isMirrored = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(
-        if (answers.isEmpty()) Modifier else Modifier.anchoredDraggable(state, isMirrored, Orientation.Horizontal)
-            .semantics(mergeDescendants = true) { customActions = answers.map { CustomAccessibilityAction(it.label) { answer(it); true } } },
+        if (actions.isEmpty()) Modifier else Modifier.anchoredDraggable(state, isMirrored, Orientation.Horizontal)
+            .semantics(mergeDescendants = true) { customActions = actions.map { CustomAccessibilityAction(it.label) { choose(it); true } } },
     ) {
         val moved = state.offset.takeIf { !it.isNaN() } ?: 0f
         if (moved < 0f) Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) {
             Row(horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP)) {
                 // The main one is at the edge, as on an alarm's page it is the filled one.
-                for (one in answers.reversed()) Button(
-                    { answer(one) }, Modifier.width(width).fillMaxHeight(), shape = MaterialTheme.shapes.large, contentPadding = PaddingValues(4.dp),
-                    colors = if (one == Answer.ACKNOWLEDGE) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
+                for (one in actions.reversed()) Button(
+                    { choose(one) }, Modifier.width(width).fillMaxHeight(), shape = MaterialTheme.shapes.large, contentPadding = PaddingValues(4.dp),
+                    colors = if (one.isMain) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
                 ) {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(painterResource(one.icon), null)
@@ -215,7 +222,12 @@ fun Answerable(answers: List<Answer>, onAnswer: (Answer) -> Unit, row: @Composab
                 }
             }
         }
-        Box(Modifier.offset { IntOffset(moved.roundToInt(), 0) }) { row() }
+        // Narrower instead of moved, so its words wrap and can all be read.
+        Box(Modifier.layout { measurable, constraints ->
+            val width = (constraints.maxWidth + moved.roundToInt()).coerceAtLeast(0)
+            val placed = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+            layout(constraints.maxWidth, placed.height) { placed.placeRelative(0, 0) }
+        }) { row() }
     }
 }
 

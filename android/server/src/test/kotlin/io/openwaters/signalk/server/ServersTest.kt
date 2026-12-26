@@ -62,6 +62,101 @@ class ServersTest {
         until { it.connection == Connection.OPEN }
     }
 
+    /** A boat where Tides fails and Wind waits for a restart. */
+    private fun busyBoat(isLocked: Boolean = true) = boat(isLocked = isLocked).apply {
+        instead["/skServer/plugins"] = { json("""[{"id":"tides","packageName":"tides","name":"Tides","version":"1.0.0","data":{"enabled":true}},{"id":"wasm","packageName":"wasm","name":"Wasm","version":"1.0.0","type":"wasm","state":"disabled","data":{}}]""") }
+        instead["/skServer/appstore/available/"] = { json("""{"available":[],"installed":[],"updates":[],"installing":[{"name":"wind","displayName":"Wind"}],"storeAvailable":true}""") }
+        events += """{"type":"PROVIDERSTATUS","data":[{"id":"tides","statusType":"plugin","type":"error","message":"No answer"}]}"""
+    }
+
+    private suspend fun Session.untilHouse(condition: (HousekeepingState) -> Boolean) = withTimeout(20.seconds) { housekeeping.first(condition) }
+
+    @Test fun hearsWhatSignalKNeedsOnlyWhileSomeoneCanSeeIt() = runBlocking<Unit> {
+        val boat = busyBoat()
+        val session = add(boat.url).signedIn()
+        delay(300.milliseconds)
+        assertNull(boat.eventSocket)
+        val looking = launch { session.housekeeping.collect {} }
+        val state = session.untilHouse { !it.housekeeping.isPending }
+        assertEquals(listOf("Wasm can’t run"), state.notices.map { it.title })
+        assertEquals("Wind", state.waitingForRestart)
+        assertEquals("Tides", state.housekeeping.checking)
+        looking.cancel()
+        until { boat.eventSocket == null }
+        // What it said stays for the badge.
+        assertEquals(2, session.housekeeping.value.count)
+        session.signOut()
+        until { session.housekeeping.value.count == 0 }
+    }
+
+    @Test fun someoneWhoIsNoAdminHearsNothingOfIt() = runBlocking<Unit> {
+        val boat = busyBoat().apply { level = "readwrite" }
+        val session = add(boat.url).signedIn()
+        val looking = launch { session.housekeeping.collect {} }
+        delay(500.milliseconds)
+        assertNull(boat.eventSocket)
+        assertFalse("/skServer/plugins" in boat.asked)
+        looking.cancel()
+    }
+
+    @Test fun dismissesForEveryone() = runBlocking<Unit> {
+        val boat = busyBoat()
+        var kept = "{}"
+        val path = "/signalk/v1/applicationData/global/signalk-ui-failing-addons/1.0.0"
+        boat.instead[path] = { boat.json(kept) }
+        val session = add(boat.url).signedIn()
+        val looking = launch { session.housekeeping.collect {} }
+        val notice = session.untilHouse { !it.housekeeping.isPending }.notices.single()
+        boat.instead[path] = { boat.json("""{"message":"Disk full"}""", 500) }
+        assertEquals("Disk full", runCatching { session.dismiss(notice) }.exceptionOrNull()?.message)
+        assertEquals(listOf(notice), session.housekeeping.value.notices)
+        kept = """{"cantRun wasm":{"at":"2026-06-01T10:00:00Z"}}"""
+        boat.instead[path] = { boat.json(kept) }
+        session.dismiss(notice)
+        assertEquals(emptyList<String>(), session.housekeeping.value.notices.map { it.title })
+        looking.cancel()
+    }
+
+    @Test fun dismissesOnThisPhoneWithSecurityOff() = runBlocking<Unit> {
+        val boat = busyBoat(isLocked = false)
+        val session = add(boat.url)
+        val looking = launch { session.housekeeping.collect {} }
+        val notice = session.untilHouse { !it.housekeeping.isPending }.notices.single()
+        session.dismiss(notice)
+        assertEquals(emptyList<String>(), session.housekeeping.value.notices.map { it.title })
+        assertEquals(setOf("cantRun wasm"), store.kept.single().dismissed)
+        assertEquals(setOf("cantRun wasm"), SavedServer.from(store.kept.single().json, emptyMap())!!.dismissed)
+        assertFalse(boat.asked.any { "failing" in it })
+        looking.cancel()
+    }
+
+    @Test fun restartsAndForgetsWhatWaitedOnceItIsBack() = runBlocking<Unit> {
+        val boat = busyBoat()
+        val session = add(boat.url).signedIn()
+        val looking = launch { session.housekeeping.collect {} }
+        session.untilHouse { it.waitingForRestart != null }
+        session.restartServer()
+        assertEquals(Restart.Waiting, session.housekeeping.value.restart)
+        assertEquals("PUT /skServer/restart", boat.answers.single())
+        boat.instead["/skServer/appstore/available/"] = { boat.json("""{"available":[],"installed":[],"updates":[],"installing":[]}""") }
+        boat.socket!!.close(1001, null)
+        val back = session.untilHouse { it.restart == null }
+        assertNull(back.waitingForRestart)
+        looking.cancel()
+    }
+
+    @Test fun saysWhyItCouldNotRestart() = runBlocking<Unit> {
+        val boat = busyBoat()
+        val session = add(boat.url).signedIn()
+        boat.instead["/skServer/restart"] = { boat.json("\"Restart not allowed\"", 401) }
+        session.restartServer()
+        assertEquals(Restart.Refused, session.housekeeping.value.restart)
+        session.forgetRestart()
+        boat.instead["/skServer/restart"] = { boat.json("""{"message":"Busy"}""", 503) }
+        session.restartServer()
+        assertEquals(Restart.Failed("Busy"), session.housekeeping.value.restart)
+    }
+
     @Test fun signsInAndReadsTheBoat() = runBlocking<Unit> {
         val boat = boat()
         val session = add(boat.url)

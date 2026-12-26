@@ -11,12 +11,15 @@ import io.openwaters.signalk.core.Conditions
 import io.openwaters.signalk.core.Delta
 import io.openwaters.signalk.core.Expiration
 import io.openwaters.signalk.core.Home
+import io.openwaters.signalk.core.Housekeeping
 import io.openwaters.signalk.core.Meta
+import io.openwaters.signalk.core.Notice
 import io.openwaters.signalk.core.Permission
 import io.openwaters.signalk.core.UnitChoice
 import io.openwaters.signalk.core.UnitPreset
 import io.openwaters.signalk.core.array
 import io.openwaters.signalk.core.bool
+import io.openwaters.signalk.core.fields
 import io.openwaters.signalk.core.get
 import io.openwaters.signalk.core.string
 import io.openwaters.signalk.core.timeOf
@@ -56,6 +59,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.OkHttpClient
 import java.io.IOException
 import java.net.URLEncoder
+import java.time.Instant
 import java.util.UUID
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -169,11 +173,37 @@ data class UnitsState(
     val samples: Map<String, String> = emptyMap(),
 )
 
+/** What Signal K itself needs an admin for. */
+data class HousekeepingState(
+    val housekeeping: Housekeeping = Housekeeping(),
+    /** Why it couldn't say what is installed. */
+    val error: String? = null,
+    val restart: Restart? = null,
+) {
+    val notices get() = housekeeping.notices
+    /** What the row about a restart names. It stays while one is on its way. */
+    val waitingForRestart get() = housekeeping.waitingForRestart
+    val count get() = notices.size + if (waitingForRestart == null) 0 else 1
+}
+
+/** How a restart that someone asked for is going. */
+sealed interface Restart {
+    data object Asking : Restart
+    data object Waiting : Restart
+    /** It isn't back, long after it should be. */
+    data object Slow : Restart
+    /** Signal K only restarts itself with security on. */
+    data object Refused : Restart
+    data class Failed(val why: String) : Restart
+}
+
 /** The apps on the boat's server, and what is on Home. */
 data class HomeState(
     val home: Home? = null,
     /** Where an admin changes the boat's settings, once it is known which page has them. */
     val settings: BoatApp? = null,
+    /** Whether the web UI is on. Missing until it is known. */
+    val hasWebUI: Boolean? = null,
     val isLoading: Boolean = true,
     val error: String? = null,
 ) {
@@ -208,6 +238,9 @@ class Session(
     val units: StateFlow<UnitsState> = _units.asStateFlow()
     private val _home = MutableStateFlow(HomeState())
     val home: StateFlow<HomeState> = _home.asStateFlow()
+    private val _housekeeping = MutableStateFlow(HousekeepingState())
+    /** Follows what Signal K itself needs while anyone collects it, for an admin. What it last said stays after that. */
+    val housekeeping: StateFlow<HousekeepingState> = _housekeeping.asStateFlow()
 
     /** Everything below is only touched here, one step at a time. */
     private val line = dispatcher.limitedParallelism(1)
@@ -352,6 +385,7 @@ class Session(
             followsData = false
             heard = heard.startOver()
             hasHeardAll = false
+            hasRestarted()
             try {
                 _state.update { it.copy(connection = Connection.OPEN, climbs = climbed(it, cameBack = true), isCatchingUp = true, heardAgain = emptySet()) }
                 subscribe(stream, NOTIFICATIONS)
@@ -366,6 +400,7 @@ class Session(
                 launch { loadHome(http, login) }
                 launch { readName(http) }
                 launch { readUnits(http) }
+                if (Access.of(login).isAdmin) launch { followHousekeeping(http) } else _housekeeping.value = HousekeepingState()
                 launch {
                     while (true) {
                         readRequestsNow(http)
@@ -834,7 +869,7 @@ class Session(
                 }
                 val own = async { if (isSecure && Access.of(login).canWrite) arrangement(http, "user") else null }
                 val home = Home.of(BoatApp.from(webapps.await()), own.await(), boat.await())
-                _home.update { HomeState(home, it.settings, isLoading = false) }
+                _home.update { it.copy(home = home, isLoading = false, error = null) }
             }
         } catch (error: IOException) {
             _home.update { it.copy(isLoading = false, error = wordsFor(error)) }
@@ -851,7 +886,7 @@ class Session(
         } catch (_: IOException) {
             return
         }
-        _home.update { it.copy(settings = BoatApp.settings(hasWebUI)) }
+        _home.update { it.copy(settings = BoatApp.settings(hasWebUI), hasWebUI = hasWebUI) }
     }
 
     private suspend fun arrangement(http: Http, whose: String) = http.ask("/signalk/v1/applicationData/$whose/signalk-ui/1.0.0")["home"]
@@ -868,6 +903,204 @@ class Session(
                 _home.update { it.copy(isLoading = false, error = wordsFor(error)) }
             }
         }?.join()
+    }
+
+    // What Signal K itself needs
+
+    /**
+     * Plugins say how they are only on a stream of its own kind, which also has the server's statistics several times a minute.
+     * So it is open only while someone can see what it says, and never wakes a phone that waits for alarms.
+     */
+    private suspend fun followHousekeeping(http: Http) =
+        _housekeeping.subscriptionCount.map { it > 0 }.distinctUntilChanged().collectLatest { isRead ->
+            while (isRead) {
+                try {
+                    hearHousekeeping(http)
+                } catch (_: IOException) {
+                    // It is tried again soon, and the boat's own connection says whether Signal K is there.
+                }
+                delay(RETRY_MS.milliseconds)
+            }
+        }
+
+    private suspend fun hearHousekeeping(http: Http) = coroutineScope {
+        val opened = withTimeoutOrNull(ATTEMPT_LIMIT_MS) { http.stream("subscribe=none&sendCachedValues=false&serverevents=all") } ?: return@coroutineScope
+        opened.use { stream ->
+            keepHouse { it.resume(now()) }
+            var reading = launch { readHousekeeping(http) }
+            launch { readDismissed(http) }
+            launch {
+                var looks = 0
+                while (true) {
+                    delay(LOOK_MS.milliseconds)
+                    looks++
+                    keepHouse { it }
+                    val state = _housekeeping.value.housekeeping
+                    // An event that was missed would leave a change on its way forever.
+                    if (state.isChanging && !reading.isActive) reading = launch { readStore(http) }
+                    // The server doesn't tell anyone that another admin dismissed one.
+                    if (state.hasFailures && looks % LOOKS_PER_REREAD == 0) launch { readDismissed(http) }
+                    forgetWhatIsOver(http)
+                }
+            }
+            for (message in stream.messages) {
+                if (message["type"].string == "PLUGINS_CHANGED") launch { readPlugins(http) }
+                else keepHouse { it.hear(message) }
+            }
+            coroutineContext[Job]?.children?.forEach { it.cancel() }
+        }
+    }
+
+    /** Every change is also a look at which plugins fail, and at least one comes every [LOOK_MS]. */
+    private fun keepHouse(change: (Housekeeping) -> Housekeeping) = _housekeeping.update { it.copy(housekeeping = change(it.housekeeping).look(now())) }
+
+    /** It only goes forward, whatever someone does to the phone's clock. */
+    private fun now() = System.nanoTime() / 1_000_000
+
+    /** Reads what is installed and what is in the store. */
+    private suspend fun readHousekeeping(http: Http) {
+        val problems = coroutineScope {
+            listOf(
+                async { readPlugins(http) },
+                async { tryTo(http, { ask("/skServer/webapps") }) { answer -> keepHouse { it.withWebapps(answer) } } },
+                async { readStore(http) },
+            ).awaitAll()
+        }
+        _housekeeping.update { it.copy(error = problems.firstNotNullOfOrNull { problem -> problem }) }
+    }
+
+    private suspend fun readPlugins(http: Http) = tryTo(http, { ask("/skServer/plugins") }) { answer -> keepHouse { it.withPlugins(answer) } }
+
+    private suspend fun readStore(http: Http): String? {
+        val before = era
+        return try {
+            val store = http.ask("/skServer/appstore/available/")
+            if (isStill(before, http)) keepHouse { it.withStore(store) }
+            null
+        } catch (error: IOException) {
+            if (isStill(before, http)) keepHouse { it.withStore(null) }
+            // One with its store turned off has nothing to say.
+            wordsFor(error).takeIf { (error as? ServerError)?.status != 404 }
+        }
+    }
+
+    private suspend fun tryTo(http: Http, read: suspend Http.() -> JsonElement, use: (JsonElement) -> Unit): String? {
+        val before = era
+        return try {
+            val answer = http.read()
+            if (isStill(before, http)) use(answer)
+            null
+        } catch (error: IOException) {
+            wordsFor(error)
+        }
+    }
+
+    /** Asks again what is installed, such as after it couldn't be read. */
+    suspend fun reloadHousekeeping() = withContext(line) {
+        val url = state.value.url ?: return@withContext
+        listening?.launch { readHousekeeping(http(url)) }?.join()
+    }
+
+    /** Counts the times the dismissals were asked for or changed, since only the last answer is current. */
+    private var dismissalReads = 0
+
+    /** On the server they count for every admin on every device. With security off it keeps nothing for apps, so this phone does. */
+    private suspend fun readDismissed(http: Http) {
+        if (state.value.access?.isOpen == true) return keepHouse { it.withDismissed(saved.value.dismissed) }
+        val read = ++dismissalReads
+        val before = era
+        val names = try {
+            http.ask(DISMISSED).fields.keys
+        } catch (_: IOException) {
+            // One that was dismissed is better shown again than one that wasn't left out.
+            _housekeeping.value.housekeeping.dismissed.orEmpty()
+        }
+        if (read == dismissalReads && isStill(before, http)) keepHouse { it.withDismissed(names) }
+    }
+
+    /** Takes a problem out of sight, for every admin on every device. */
+    suspend fun dismiss(notice: Notice) {
+        // It goes on when whoever dismissed it has left the page.
+        scope.async(line) { saveDismissed(reachable(), setOf(notice.id), isDismissed = true) }.await()
+    }
+
+    private suspend fun saveDismissed(http: Http, names: Set<String>, isDismissed: Boolean) {
+        val before = era
+        fun show(isDismissed: Boolean) = keepHouse { names.fold(it) { house, name -> house.dismissing(name, isDismissed) } }
+        dismissalReads++
+        show(isDismissed)
+        if (state.value.access?.isOpen == true) return save { it.copy(dismissed = if (isDismissed) it.dismissed + names else it.dismissed - names) }
+        val patch = names.flatMap { name ->
+            val path = "/" + name.replace("~", "~0").replace("/", "~1")
+            val add = JsonObject(mapOf("op" to JsonPrimitive("add"), "path" to JsonPrimitive(path), "value" to JsonObject(mapOf("at" to JsonPrimitive(Instant.now().toString())))))
+            // Removing one that another admin's screen has just removed fails the whole patch, so it is put there first.
+            if (isDismissed) listOf(add) else listOf(add, JsonObject(mapOf("op" to JsonPrimitive("remove"), "path" to JsonPrimitive(path))))
+        }
+        try {
+            http.ask(DISMISSED, JsonArray(patch))
+        } catch (error: IOException) {
+            if (isStill(before, http)) show(!isDismissed)
+            throw error
+        }
+        if (isStill(before, http)) readDismissed(http)
+    }
+
+    /** So that a problem that comes back is news again. */
+    private suspend fun forgetWhatIsOver(http: Http) {
+        // A plugin missing from a list that couldn't be read hasn't been uninstalled.
+        if (_housekeeping.value.error != null) return
+        val over = _housekeeping.value.housekeeping.over(now()).ifEmpty { return }
+        try {
+            saveDismissed(http, over, isDismissed = false)
+        } catch (_: IOException) {
+            // Nobody asked for this, and it is tried again at the next look.
+        }
+    }
+
+    // Restarting Signal K
+
+    private var waitingForReturn: Job? = null
+
+    /** Asks Signal K to restart, and says how that goes until it is back. */
+    suspend fun restartServer() {
+        // It goes on when whoever asked has left the page.
+        scope.async(line) {
+            if (_housekeeping.value.restart in listOf(Restart.Asking, Restart.Waiting, Restart.Slow)) return@async
+            fun say(restart: Restart?) = _housekeeping.update { it.copy(restart = restart) }
+            val stream = stream
+            // It is back already when it has connected again since.
+            fun isGone() = this@Session.stream !== stream
+            say(Restart.Asking)
+            val problem = try {
+                withTimeoutOrNull(RESTART_LIMIT_MS.milliseconds) { reachable().ask("/skServer/restart", method = "PUT") } ?: throw IOException()
+                null
+            } catch (error: IOException) {
+                when {
+                    error is ServerError && error.status == 401 -> Restart.Refused
+                    error is ServerError -> Restart.Failed(error.message!!)
+                    // Losing the connection is what a restart looks like, whether or not the answer got here first.
+                    isGone() && stream != null -> null
+                    else -> Restart.Failed("It didn’t answer.")
+                }
+            }
+            if (_housekeeping.value.restart != Restart.Asking) return@async
+            say(problem ?: Restart.Waiting)
+            if (problem != null) return@async
+            waitingForReturn = scope.launch(line) {
+                delay(SLOW_MS.milliseconds)
+                _housekeeping.update { if (it.restart == Restart.Waiting) it.copy(restart = Restart.Slow) else it }
+            }
+        }.await()
+    }
+
+    /** Someone has read how the restart is going. */
+    fun forgetRestart() = _housekeeping.update { it.copy(restart = null) }
+
+    /** Being connected again ends the wait, also when someone restarted it by hand. */
+    private fun hasRestarted() {
+        if (_housekeeping.value.restart == null) return
+        waitingForReturn?.cancel()
+        _housekeeping.update { it.copy(housekeeping = it.housekeeping.restarted(), restart = null) }
     }
 
     // Signing in
@@ -922,6 +1155,9 @@ class Session(
         sampleReads++
         _units.value = UnitsState()
         _home.value = HomeState()
+        waitingForReturn?.cancel()
+        dismissalReads++
+        _housekeeping.value = HousekeepingState()
         _state.update { it.copy(access = null, conditions = null, notifications = BoatNotifications(), climbs = Climbs(), about = emptyMap(), requests = null, requestsError = null) }
     }
 
@@ -1069,6 +1305,13 @@ class Session(
         private const val LINGER_MS = 2000L
         /** By when a new connection has sent every notification the server has. */
         private const val SETTLE_MS = 10_000L
+        /** The name is from 0.1.0 of the web UI, so it stays. */
+        private const val DISMISSED = "/signalk/v1/applicationData/global/signalk-ui-failing-addons/1.0.0"
+        /** How often to look at the clock while plugins say the same thing. */
+        private const val LOOK_MS = 5000L
+        private const val LOOKS_PER_REREAD = 12
+        private const val RESTART_LIMIT_MS = 10_000L
+        private const val SLOW_MS = 90_000L
         private const val ALL_HEARD = "all-notifications"
 
         private fun wordsFor(error: IOException) = if (error is ServerError) error.message!! else UNREACHABLE

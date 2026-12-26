@@ -42,6 +42,10 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
     val asked = CopyOnWriteArrayList<String>()
     val sent = CopyOnWriteArrayList<String>()
     @Volatile var socket: WebSocket? = null
+    /** What it says about itself to each connection that asks for that. */
+    val events = CopyOnWriteArrayList<String>()
+    /** The connection that asked for it. */
+    @Volatile var eventSocket: WebSocket? = null
     /** What it sends to each connection that asks for its notifications. */
     val raised = CopyOnWriteArrayList<String>()
     /** It says when it has sent all of them. */
@@ -78,6 +82,14 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
                     override fun onOpen(webSocket: WebSocket, response: Response) {
                         webSocket.send("""{"name":"signalk-server","self":"$self"${time?.let { ""","timestamp":"$it"""" }.orEmpty()}}""")
                         if (request.url.queryParameter("sendMeta") != null) socket = webSocket
+                        if (request.url.queryParameter("serverevents") == null) return
+                        for (event in events) webSocket.send(event)
+                        eventSocket = webSocket
+                    }
+                    override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = closed(webSocket)
+                    override fun onClosing(webSocket: WebSocket, code: Int, reason: String) = closed(webSocket)
+                    private fun closed(webSocket: WebSocket) {
+                        if (eventSocket === webSocket) eventSocket = null
                     }
                     override fun onMessage(webSocket: WebSocket, text: String) {
                         sent += text

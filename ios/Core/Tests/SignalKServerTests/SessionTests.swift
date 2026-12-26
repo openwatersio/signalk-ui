@@ -1,10 +1,10 @@
 #if canImport(Darwin)
 import Foundation
 import Network
-import SignalKCore
 import Synchronization
 import Testing
 
+@testable import SignalKCore
 @testable import SignalKServer
 
 private final class Pocket: Secrets {
@@ -370,6 +370,37 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         try await session.answer(try #require(waiting().first), approves: false, permission: .readonly, expiration: .never)
         #expect(waiting().isEmpty)
         session.stop()
+    }
+
+    /// Signal K has no such plugin, so what was dismissed about it is over, and goes for everyone.
+    @Test func dismissesAProblemForEveryoneUntilItIsOver() async throws {
+        let session = try await session()
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        await session.keepHousekeeping()
+        #expect(session.housekeeping == Housekeeping(), "Only an admin hears of it")
+        try await session.signIn(name: "admin", password: "admin")
+        await until("connects") { session.state == .open }
+        let keeping = Task { await session.keepHousekeeping() }
+        await until("hears what Signal K needs") { !session.housekeeping.isPending }
+        #expect(session.housekeepingError == nil)
+        let name = "error test/\(UUID().uuidString.prefix(6))~1"
+        let admin = try await admin()
+        func kept() async throws -> Bool {
+            try await admin.json("/signalk/v1/applicationData/global/signalk-ui-failing-addons/1.0.0")[name] != nil
+        }
+        try await session.dismiss(Housekeeping.Notice(id: name, kind: .failing, title: "", line: nil, page: ""))
+        #expect(session.housekeeping.dismissed?.contains(name) == true)
+        #expect(try await kept())
+        await until("forgets it") { session.housekeeping.dismissed?.contains(name) == false }
+        try await Task.sleep(for: .seconds(1))
+        #expect(try await !kept())
+        keeping.cancel()
+        session.signOut()
+        #expect(session.housekeeping == Housekeeping())
+        session.stop()
+        await session.restartServer()
+        #expect(session.serverRestart == .failed("It didn’t answer."))
     }
 
     @Test(.timeLimit(.minutes(1))) func hearsTheBoatAnswer() async throws {

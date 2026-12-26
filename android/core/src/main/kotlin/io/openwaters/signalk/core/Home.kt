@@ -21,6 +21,13 @@ data class BoatApp(
         /** The web UI, and the one it stands in for. */
         private val HIDDEN = setOf("signalk-ui", "@signalk/server-admin-ui")
 
+        /** One of the web UI's pages, for what the app has no page of its own for. Without the web UI, the stock one stands in. */
+        fun page(address: String, name: String, hasWebUI: Boolean): BoatApp {
+            // Version 0.1.0 of the web UI has plugins under another address, which later ones send on to theirs.
+            val known = address.replace(Regex("^/plugins(?=/|$)"), "/addons")
+            return BoatApp(address, name, icon = null, open = if (hasWebUI) "$WEB_UI#$known" else "/admin/")
+        }
+
         /** The web's Settings, which stand in until the app has its own. Without the web UI, they are in the stock one. */
         fun settings(hasWebUI: Boolean) =
             BoatApp("settings", "Settings", icon = null, open = if (hasWebUI) "$WEB_UI#/settings" else "/admin/")
@@ -46,11 +53,13 @@ data class BoatApp(
             return apps.filter { app -> words.all { it in plain(app.name) } }
         }
 
-        private fun plain(text: String) = Normalizer.normalize(text, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase()
+        internal fun plain(text: String) = Normalizer.normalize(text, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase()
 
-        private fun nameOf(id: String, displayName: String?) =
+        /** The name we wrote, then its own, then one made from the package name. */
+        internal fun nameOf(id: String, displayName: String?, fallback: String? = null) =
             appNames[id]
                 ?: displayName?.trim()?.replace(Regex("\\s+"), " ")?.replace(PREFIX, "")?.ifEmpty { null }
+                ?: fallback?.ifEmpty { null }
                 ?: id.replace(Regex("^@[^/]+/"), "").removePrefix("signalk-").replace(Regex("-(plugin|signalk)$"), "")
                     .replace(Regex("[-_]+"), " ").replaceFirstChar { it.uppercase() }
     }

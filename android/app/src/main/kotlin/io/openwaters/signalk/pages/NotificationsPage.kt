@@ -2,11 +2,13 @@ package io.openwaters.signalk.pages
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.openwaters.signalk.LevelIcon
@@ -23,6 +25,7 @@ import io.openwaters.signalk.server.Connection
 import io.openwaters.signalk.server.Session
 import io.openwaters.signalk.single
 import io.openwaters.signalk.standing
+import kotlinx.coroutines.launch
 
 /** Everything on the boat that needs someone, the most urgent first. */
 @Composable
@@ -35,14 +38,27 @@ fun NotificationsPage(session: Session, onOwnRequest: () -> Unit, onOpen: (Scree
     val request = saved.request?.let { "Waiting for approval" to "To approve “${it.description}”" }
         ?: state.refusal?.let { it.text to "You can request access again." }
     val requests = state.requests.orEmpty()
-    if (notifications.isEmpty() && request == null && requests.isEmpty() && state.requestsError == null) return Page({ Text("Notifications") }) { inside ->
-        if (state.connection == Connection.OPEN && state.answersRequests && state.requests == null) Loading(Modifier.padding(inside))
-        else if (state.connection == Connection.OPEN)
-            Message("Nothing needs your attention", "Notifications show up here when something does.", Modifier.padding(inside))
-        else Message("Waiting for Signal K", "Notifications show up here once it answers.", Modifier.padding(inside))
+    val house by session.housekeeping.collectAsStateWithLifecycle()
+    RestartDialogs(session, house.restart)
+    val hasAccess = requests.isNotEmpty() || state.requestsError != null
+    if (notifications.isEmpty() && request == null && !hasAccess && house.count == 0) return Page({ Text("Notifications") }) { inside ->
+        val isChecking = state.answersRequests && state.requests == null || state.access?.isAdmin == true && house.housekeeping.isPending
+        val checked = house.housekeeping.checking
+        val scope = rememberCoroutineScope()
+        when {
+            state.connection != Connection.OPEN -> Message("Waiting for Signal K", "Notifications show up here once it answers.", Modifier.padding(inside))
+            house.error != null -> Message("Couldn’t check the plugins", house.error, Modifier.padding(inside)) {
+                Button({ scope.launch { session.reloadHousekeeping() } }) { Text("Try again") }
+            }
+            isChecking -> Loading(Modifier.padding(inside))
+            checked != null -> Message("Checking $checked", "An error shows up here if it lasts a minute.", Modifier.padding(inside))
+            else -> Message("Nothing needs your attention", "Notifications show up here when something does.", Modifier.padding(inside))
+        }
     }
+    // One kind needs no heading.
+    val hasSeveral = listOf(notifications.isNotEmpty(), hasAccess, house.count > 0).count { it } > 1
     ListPage("Notifications") {
-        group(notifications, key = { it.key }) { notification, index ->
+        group(notifications, "Boat".takeIf { hasSeveral }, key = { it.key }) { notification, index ->
             val answering = rememberAnswering(session)
             val answers = state.answersTo(notification)
             Answerable(answers, { answering.send(notification, it) }) {
@@ -58,7 +74,7 @@ fun NotificationsPage(session: Session, onOwnRequest: () -> Unit, onOpen: (Scree
                 )
             }
         }
-        val heading = "Access requests".takeIf { notifications.isNotEmpty() }
+        val heading = "Access requests".takeIf { hasSeveral }
         state.requestsError?.let { why ->
             single(heading) {
                 Row("Couldn’t load access requests", line = { Text(why) }, end = { TextButton(session::reloadRequests) { Text("Try again") } })
@@ -67,6 +83,7 @@ fun NotificationsPage(session: Session, onOwnRequest: () -> Unit, onOpen: (Scree
         group(requests, heading, key = { it.id }) { asking, index ->
             Row(asking.title, index, requests.size, { onOpen(Screen.Request(asking.id)) }, icon = asking.icon, line = { Text(asking.line) })
         }
+        housekeeping(session, house, isOpen = state.access?.isOpen == true, title = "Signal K".takeIf { hasSeveral }, onOpen)
         // This device's own, so it comes after what the boat says and isn't counted.
         if (request != null) single { Row(request.first, onClick = onOwnRequest, icon = R.drawable.ic_account, line = { Text(request.second) }) }
     }
