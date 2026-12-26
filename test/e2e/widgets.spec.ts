@@ -923,9 +923,13 @@ test('a number that gets longer is smaller at once, stays so when it is short ag
   send(-8.2)
   expect(new Set(await staying)).toEqual(new Set([long]))
 
+  // It is over in a third of a second, which a busy computer can spend elsewhere, so the number notes that it began.
+  await number.evaluate((element) =>
+    element.addEventListener('transitionrun', (event) =>
+      element.setAttribute('data-eased', (event as TransitionEvent).propertyName)
+    )
+  )
   await page.clock.fastForward(30_000)
-  const growing = await sizesUntil('-8.2')
-  expect(growing.at(-1)).toBe(short)
-  // It passes through sizes between the two.
-  expect(growing.some((each) => each > long + 1 && each < short - 1)).toBe(true)
+  await expect(number).toHaveAttribute('data-eased', '--figure-room')
+  await expect.poll(size).toBe(short)
 })
