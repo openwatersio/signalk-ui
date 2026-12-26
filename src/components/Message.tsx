@@ -42,8 +42,13 @@ export function Loaded<T>({
 }) {
   if (data !== undefined) return children(data)
   if (!error) return <Loading />
+  return <LoadFailed what={what} error={error} onRetry={() => void refetch()} />
+}
+
+/** Says that something couldn't be read from the server, with a way to try again. */
+export function LoadFailed({ what, error, onRetry }: { what: string; error: Error; onRetry: () => void }) {
   return (
-    <Message title={`Couldn’t load ${what}`} action={<Button onClick={() => void refetch()}>Try again</Button>}>
+    <Message title={`Couldn’t load ${what}`} action={<Button onClick={onRetry}>Try again</Button>}>
       {error.message}
     </Message>
   )
