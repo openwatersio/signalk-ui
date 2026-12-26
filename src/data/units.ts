@@ -14,11 +14,11 @@ export interface DisplayUnits {
 
 /**
  * Whether someone chose this number of decimals, for the value or in the unit preferences. The server's own presets
- * show every angle with one, so that counts only when it is stored for the value, or the server can't say. `stock` is
- * what those presets have for another kind of unit.
+ * show every angle with one, so that counts only when it is stored for the value, or the server can't say.
  */
-export const isFormatChosen = ({ displayFormat, override }: DisplayUnits, stock = /^0?\.0$/) =>
-  typeof displayFormat === 'string' && (!stock.test(displayFormat) || !override || override.displayFormat !== undefined)
+export const isFormatChosen = ({ displayFormat, override }: DisplayUnits) =>
+  typeof displayFormat === 'string' &&
+  (!/^0?\.0$/.test(displayFormat) || !override || override.displayFormat !== undefined)
 
 type Node =
   | { kind: 'number'; value: number }

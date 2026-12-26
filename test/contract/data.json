@@ -1876,6 +1876,111 @@
         }
       },
       "expected": "Drift 3.0 kn"
+    },
+    {
+      "name": "volts with one decimal where they only follow Signal K's own preset",
+      "value": 13.16,
+      "meta": {
+        "units": "V",
+        "displayUnits": {
+          "targetUnit": "V",
+          "formula": "value",
+          "symbol": "V",
+          "displayFormat": "0.00",
+          "override": {}
+        }
+      },
+      "expected": "13.2 V"
+    },
+    {
+      "name": "amps with one decimal where they only follow Signal K's own preset",
+      "value": -12.1,
+      "meta": {
+        "units": "A",
+        "displayUnits": {
+          "targetUnit": "A",
+          "formula": "value",
+          "symbol": "A",
+          "displayFormat": "0.00",
+          "override": {}
+        }
+      },
+      "expected": "-12.1 A"
+    },
+    {
+      "name": "watts with no decimals where they only follow Signal K's own preset",
+      "value": 12,
+      "meta": {
+        "units": "W",
+        "displayUnits": {
+          "targetUnit": "W",
+          "formula": "value",
+          "symbol": "W",
+          "displayFormat": "0.00",
+          "override": {}
+        }
+      },
+      "expected": "12 W"
+    },
+    {
+      "name": "volts with the decimals stored for the value",
+      "value": 13.16,
+      "meta": {
+        "units": "V",
+        "displayUnits": {
+          "targetUnit": "V",
+          "formula": "value",
+          "symbol": "V",
+          "displayFormat": "0.00",
+          "override": {
+            "displayFormat": "0.00"
+          }
+        }
+      },
+      "expected": "13.16 V"
+    },
+    {
+      "name": "volts with other decimals set in the unit preferences",
+      "value": 13.16,
+      "meta": {
+        "units": "V",
+        "displayUnits": {
+          "targetUnit": "V",
+          "formula": "value",
+          "symbol": "V",
+          "displayFormat": "0.000",
+          "override": {}
+        }
+      },
+      "expected": "13.160 V"
+    },
+    {
+      "name": "volts as a server sends them that can't say what is stored for the value",
+      "value": 13.16,
+      "meta": {
+        "units": "V",
+        "displayUnits": {
+          "targetUnit": "V",
+          "formula": "value",
+          "symbol": "V",
+          "displayFormat": "0.00"
+        }
+      },
+      "expected": "13.16 V"
+    },
+    {
+      "name": "amps with no decimals set, worked out from the number",
+      "value": 0.04,
+      "meta": {
+        "units": "A",
+        "displayUnits": {
+          "targetUnit": "A",
+          "formula": "value",
+          "symbol": "A",
+          "override": {}
+        }
+      },
+      "expected": "0.04 A"
     }
   ],
   "matches": [

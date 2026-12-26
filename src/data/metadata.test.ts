@@ -100,6 +100,21 @@ describe('decimals of volts, amps and watts', () => {
     expect(formatValue(1234, stock('W', kilowatts), 'electrical.solar.port.panelPower')).toBe('1.23 kW')
     expect(formatValue(3.5, stock('Pa'), 'environment.outside.pressure')).toBe('3.50 Pa')
   })
+  it('are the server’s for the unit it also calls watt', () => {
+    const watt = { targetUnit: 'watt', formula: 'value * 1', symbol: 'watt', override: { targetUnit: 'watt' } }
+    expect(formatValue(12.34, stock('W', watt), 'electrical.solar.port.panelPower')).toBe('12 watt')
+  })
+  // Automatic in the unit preferences, or a unit picked on one widget.
+  it('are worked out from the number where none are set', () => {
+    expect(formatValue(0.04, stock('A', { displayFormat: undefined }), 'electrical.solar.port.current')).toBe('0.04 A')
+    expect(formatValue(4.3, stock('W', { displayFormat: undefined }), 'electrical.solar.port.panelPower')).toBe(
+      '4.30 W'
+    )
+  })
+  it('aren’t looked up for a unit with the name of something every object has', () => {
+    const odd = stock('W', { targetUnit: 'constructor', symbol: 'c' })
+    expect(formatValue(1.5, odd, 'electrical.solar.port.panelPower')).toBe('1.50 c')
+  })
   it('leave metadata alone where they change nothing', () => {
     const meta = stock('V', { displayFormat: '0.000' })
     expect(withDefaults(VOLTAGE, meta)).toBe(meta)

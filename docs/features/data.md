@@ -14,6 +14,8 @@ An angle to one side of the boat, such as a wind or rudder angle, has a chevron 
 
 Courses, headings and bearings are in whole degrees. For decimals, choose Decimal places in the value's settings, and the value has them on every screen. Servers before 2.32 can't say which decimals someone chose, so angles there show the one decimal the server sends. Alarm limits don't use the whole-degree default, so they aren't rounded.
 
+Volts and amps have one decimal and watts none, where Signal K's own unit presets give them two. Decimals chosen for the value win, and so do any others chosen in the unit preferences, where Automatic works them out from the number. Alarm limits keep the decimals the server gives, so a limit of 11.85 V reads as it was set.
+
 A value in parts, such as the current's drift and set, shows each part in the units you prefer for that kind of value.
 
 Search and the source filter narrow what is shown without leaving the page. Search finds a value by its name, its short or long name, its path or its description. Other vessels on AIS are at the end of the first level, nearest first, and each opens into its own data.

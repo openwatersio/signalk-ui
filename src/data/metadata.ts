@@ -23,14 +23,12 @@ const said = (fields?: object | null) =>
   Object.fromEntries(Object.entries(fields ?? {}).filter(([, value]) => value != null))
 
 /**
- * Decimals for a unit, whatever value it is for. Every preset that comes with Signal K shows volts, amps and watts with
- * two, which is more than their instruments read to. See docs/server-issues.md.
+ * Decimals for a unit, whatever value it is for. Every preset that comes with Signal K gives volts, amps and watts two,
+ * which is more than their instruments read to. `watt` is the server's other name for W. See docs/server-issues.md.
  */
-const BY_UNIT: Record<string, { stock: RegExp; displayFormat: string }> = {
-  V: { stock: /^0?\.00$/, displayFormat: '0.0' },
-  A: { stock: /^0?\.00$/, displayFormat: '0.0' },
-  W: { stock: /^0?\.00$/, displayFormat: '0' }
-}
+const BY_UNIT: Record<string, string> = { V: '0.0', A: '0.0', W: '0', watt: '0' }
+/** What those presets have for each of them. */
+const STOCK = '0.00'
 
 /** A default number of decimals is for one unit, and only for a value whose decimals nobody chose. */
 export function withDefaultFormat(path: string, display: DisplayUnits | undefined): DisplayUnits | undefined {
@@ -38,8 +36,13 @@ export function withDefaultFormat(path: string, display: DisplayUnits | undefine
   const base = defaultMeta(path)?.displayUnits
   if (base && display.targetUnit === base.targetUnit)
     return isFormatChosen(display) ? display : { ...display, displayFormat: base.displayFormat }
-  const unit = display.targetUnit === undefined ? undefined : BY_UNIT[display.targetUnit]
-  return !unit || isFormatChosen(display, unit.stock) ? display : { ...display, displayFormat: unit.displayFormat }
+  const { targetUnit, displayFormat, override } = display
+  // Only the presets' own two decimals give way: no decimals at all is someone's Automatic, and the server has to say
+  // that none are stored for the value.
+  const isStock = displayFormat === STOCK && !!override && override.displayFormat === undefined
+  return isStock && targetUnit !== undefined && Object.hasOwn(BY_UNIT, targetUnit)
+    ? { ...display, displayFormat: BY_UNIT[targetUnit] }
+    : display
 }
 
 /** A value's metadata with the gaps filled from the defaults. Whatever Signal K says wins. */
