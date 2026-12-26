@@ -138,7 +138,7 @@ A graph of something else, such as a tide to come, gets its values from [content
 
 ## Layout belongs to the host
 
-A widget has no rows, columns, alignment, colors or text sizes. The host has a few layouts, picks the one that suits the room the tile has, and fits as many fields as stay readable, in the order the widget lists them. The main field gets the most room. Where they don't all fit, a field in an alarm zone takes the place of one that isn't, the most serious first.
+A widget has no rows, columns, alignment, colors or text sizes. The host has a few layouts, picks the one that suits the room the tile has, and fits as many fields as stay readable, in the order the widget lists them. The main field gets at least as much room as any other. Where they don't all fit, a field in an alarm zone takes the place of one that isn't, the most serious first.
 
 A tile can be any rectangle of cells. These are the sizes offered first, and the ones a layout is designed at. Any other gets the nearest of these that fits in it, stretched to fill.
 

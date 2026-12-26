@@ -144,7 +144,27 @@ class ContractTest(@Suppress("unused") private val name: String, private val che
                 },
                 "shown" to { c ->
                     val installed = c["installed"].array.map { BoatApp(it.string!!, it.string!!, null, "/") }
-                    assertEquals(c["expected"].array.map { it.string }, BoatApp.shown(installed, c["own"], c["boat"]).map { it.id })
+                    assertEquals(c["expected"].array.map { it.string }, Home.of(installed, c["own"], c["boat"]).items(null).filterIsInstance<Home.Item.App>().map { it.id })
+                },
+                "starters" to { c ->
+                    assertEquals(c["expected"].array.map { it.string }, Home.starters(c["paths"].array.map { it.string!! }.toSet()))
+                },
+                "grid" to { c ->
+                    val places = placesOf(c["sizes"].array.map { CellSize.of(it.string)!! }, c["columns"].number!!.toInt())
+                    assertEquals(c["expected"].array.map { at -> at.array.map { it.number!!.toInt() } }, places.map { listOf(it.column, it.row) })
+                },
+                "widgets" to { c ->
+                    val widget = Widget("w", c["item"]!!)
+                    val reading = BoatData.from(c["tree"]!!).read(widget, c["definitions"])
+                    val actual = mapOf(
+                        "size" to "${widget.size.columns}x${widget.size.rows}", "title" to reading.title, "short" to reading.short,
+                        "called" to reading.called?.name?.lowercase(), "note" to reading.note, "word" to reading.word,
+                        "text" to reading.number.text.takeIf { reading.note == null }, "unit" to reading.unit,
+                        "side" to if (reading.number.isSided) reading.number.side?.name?.lowercase() ?: "null" else null,
+                        "state" to reading.level?.name?.lowercase(), "message" to reading.message,
+                        "isStale" to "true".takeIf { reading.isStale }, "opens" to reading.opens,
+                    ).filterValues { it != null }
+                    assertEquals(c["expected"].fields.mapValues { it.value.string ?: it.value.text }.toSortedMap(), actual.toSortedMap())
                 },
             ),
             "servers" to mapOf(
@@ -170,7 +190,7 @@ class ContractTest(@Suppress("unused") private val name: String, private val che
         @Parameterized.Parameters(name = "{0}")
         fun cases(): List<Array<Any>> {
             val files = File(System.getProperty("contract")).listFiles { file -> file.name.endsWith(".json") }!!
-            return files.filter { it.name != "tokens.json" }.sorted().flatMap { file ->
+            return files.filter { it.name !in setOf("tokens.json", "abbreviations.json") }.sorted().flatMap { file ->
                 val contract = Json.parseToJsonElement(file.readText())
                 contract.fields.filterKeys { it != "about" }.flatMap { (list, cases) ->
                     val check = checks[file.nameWithoutExtension]?.get(list) ?: error("Nothing checks $list in ${file.name}")

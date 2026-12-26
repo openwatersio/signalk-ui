@@ -364,6 +364,52 @@ export function useSignIn() {
   })
 }
 
+type Answer = 'pending' | 'approved' | 'denied' | 'expired'
+
+/** How a request for an account stands, asked every few seconds, since the server tells nobody who isn't signed in. */
+export const accountRequest = (id: string) =>
+  queryOptions({
+    queryKey: ['accountRequest', id],
+    queryFn: async (): Promise<Answer> => {
+      try {
+        const { state, accessRequest } = await request<{ state: string; accessRequest?: { permission?: string } }>(
+          `/signalk/v1/requests/${encodeURIComponent(id)}`
+        )
+        if (state !== 'COMPLETED') return 'pending'
+        if (accessRequest?.permission === 'APPROVED') return 'approved'
+        return accessRequest?.permission === 'DENIED' ? 'denied' : 'expired'
+      } catch (error) {
+        // It forgets a request after an hour or more, and when it restarts. See docs/server-issues.md for why the text counts.
+        if (error instanceof ServerError && (error.status === 404 || error.message.endsWith('not found')))
+          return 'expired'
+        throw error
+      }
+    },
+    retry: false,
+    refetchInterval: ({ state }) => (!state.data || state.data === 'pending' ? 3000 : false)
+  })
+
+/** Asks the admins for an account. Whoever answers picks its permission. */
+export function useRequestAccount() {
+  const client = useQueryClient()
+  return useMutation({
+    /** `before` is an earlier request for the same username. */
+    mutationFn: async ({ before, ...body }: { userId: string; password: string; before?: string }) => {
+      // A second one would wait forever, since the server answers the first.
+      if (before) {
+        const answer = await client.fetchQuery({ ...accountRequest(before), staleTime: 0 })
+        if (answer === 'pending') throw new Error('You already asked for that username with another password.')
+      }
+      const { requestId } = await request<{ requestId?: string }>('/signalk/v1/access/requests', {
+        method: 'POST',
+        body
+      })
+      if (!requestId) throw new Error('Couldn’t send the request.')
+      return requestId
+    }
+  })
+}
+
 export function useSignOut() {
   const client = useQueryClient()
   return useMutation({

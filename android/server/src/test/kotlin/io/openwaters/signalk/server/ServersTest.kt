@@ -70,7 +70,7 @@ class ServersTest {
         withTimeout(5.seconds) { session.saved.first { it.name == "Aurora" } }
         val home = withTimeout(5.seconds) { session.home.first { !it.isLoading } }
         assertEquals(listOf("Dock", "Kip"), home.installed.map { it.name })
-        assertEquals(listOf("kip"), home.shown.map { it.id })
+        assertEquals(listOf("kip"), home.home!!.items(null).map { it.id })
         assertEquals("good", store.kept.single().tokenFor(boat.url))
         assertFalse("good" in store.kept.single().json.toString() + store.kept.single())
     }
@@ -462,7 +462,7 @@ class ServersTest {
         val session = add(boat.url).signedIn()
         val home = withTimeout(5.seconds) { session.home.first { !it.isLoading } }
         assertNull(home.error)
-        assertEquals(listOf("dock", "kip"), home.shown.map { it.id })
+        assertEquals(listOf("dock", "kip"), home.home!!.items(null).map { it.id })
     }
 
     @Test fun opensSettingsWithoutHome() = runBlocking<Unit> {
@@ -475,7 +475,7 @@ class ServersTest {
         boat.instead.clear()
         session.reloadHome()
         assertEquals("/admin/", session.home.value.settings?.open)
-        assertEquals(listOf("kip"), session.home.value.shown.map { it.id })
+        assertEquals(listOf("kip"), session.home.value.home!!.items(null).map { it.id })
     }
 
     @Test fun onlyAnAdminHasSettings() = runBlocking<Unit> {
@@ -491,10 +491,10 @@ class ServersTest {
         val boat = boat()
         boat.own = """{"home":{"pages":[{"items":[{"type":"app","id":"dock"}]}]}}"""
         val session = add(boat.url).signedIn()
-        assertEquals(listOf("dock"), withTimeout(5.seconds) { session.home.first { !it.isLoading } }.shown.map { it.id })
+        assertEquals(listOf("dock"), withTimeout(5.seconds) { session.home.first { !it.isLoading } }.home!!.items(null).map { it.id })
         boat.level = "readonly"
         session.reloadHome()
-        assertEquals(listOf("kip"), session.home.value.shown.map { it.id })
+        assertEquals(listOf("kip"), session.home.value.home!!.items(null).map { it.id })
     }
 
     @Test fun keepsNoChangesForATreeThatNeverCame() = runBlocking<Unit> {
