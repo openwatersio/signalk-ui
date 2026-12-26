@@ -114,13 +114,13 @@ data class BoatNotification(
             val hasSound = JsonPrimitive("sound") in value["method"].array
             val isSilenced = status["silenced"].bool == true
             val isAcknowledged = status["acknowledged"].bool == true
-            // The server leaves both of its own flags on after an answer, and refuses to silence an emergency.
+            // The server leaves both of its own flags on after an answer, and refuses to silence an emergency. An alert only chimes once.
             val isOpen = id != null && !isAcknowledged
             return BoatNotification(
                 path, source, id, level, value["message"].string.orEmpty().trim(), timestamp, value["createdAt"].string,
                 hasSound, isSilenced, isAcknowledged, status["acknowledgedAt"].string,
                 canSilence = isOpen && status["canSilence"].bool == true && hasSound && !isSilenced &&
-                    level != UrgentLevel.EMERGENCY,
+                    (level == UrgentLevel.WARN || level == UrgentLevel.ALARM),
                 canAcknowledge = isOpen && status["canAcknowledge"].bool == true,
             )
         }

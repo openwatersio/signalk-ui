@@ -27,6 +27,8 @@ data class SavedServer(
     /** By the address that gave it. Any server can claim to be this boat, so what one address gave never goes to another. */
     val signIns: Map<String, SignIn> = emptyMap(),
     val request: PendingRequest? = null,
+    /** Someone has signed in here and not signed out since, whatever became of the sign-in. */
+    val hasSignedIn: Boolean = signIns.isNotEmpty(),
     /** The app came with it, so it isn't anyone's own boat. */
     val isDemo: Boolean = false,
 ) {
@@ -38,6 +40,7 @@ data class SavedServer(
                 put("self", JsonPrimitive(self))
                 put("addresses", JsonArray(addresses.map(::JsonPrimitive)))
                 put("isRenamed", JsonPrimitive(isRenamed))
+                if (hasSignedIn) put("hasSignedIn", JsonPrimitive(true))
                 if (isDemo) put("isDemo", JsonPrimitive(true))
                 put("certificates", JsonObject(certificates.mapValues { JsonPrimitive(it.value) }))
                 // Without the tokens, since this isn't encrypted.
@@ -100,6 +103,7 @@ data class SavedServer(
                 self = json["self"].string ?: return null,
                 addresses = json["addresses"].array.mapNotNull { it.string }.ifEmpty { return null },
                 isRenamed = json["isRenamed"].bool == true,
+                hasSignedIn = json["hasSignedIn"].bool == true || tokens.isNotEmpty(),
                 isDemo = json["isDemo"].bool == true,
                 certificates = json["certificates"].fields.mapNotNull { (url, hash) -> hash.string?.let { url to it } }.toMap(),
                 signIns = tokens.mapValues { (url, token) -> SignIn(token, json["users"][url].string.orEmpty()) },

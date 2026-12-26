@@ -150,7 +150,11 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         await until("asks again") { session.state == .needsSignIn }
         #expect(session.isSignedOut && secrets.token(for: session.id, at: arrival.address) == nil)
         #expect(secrets.token(for: session.id, at: Live.nowhere) == "elsewhere")
+        // The app can be closed before anyone sees that, and this device still counts on alarms.
+        let kept = try JSONDecoder().decode(SavedServer.self, from: JSONEncoder().encode(session.server))
+        #expect(kept.hasSignedIn && !session.isVisitor)
         session.signOut()
+        #expect(!session.server.hasSignedIn)
         #expect(secrets.token(for: session.id, at: Live.nowhere) == nil && chosen == [false, true])
         session.stop()
     }
@@ -229,9 +233,81 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         try await raise("alarm")
         session.start()
         await until("shows one raised while away") { session.notifications.contains { $0.path == path } && !isClosed() }
+        let raised = try #require(session.notifications.first { $0.path == path })
+        #expect(session.answers(to: raised) == [.acknowledge, .silence])
+        try await session.answer(raised, with: .silence)
+        await until("hears that it is silenced") { session.notifications.first { $0.path == path }?.isSilenced == true }
+        let silenced = try #require(session.notifications.first { $0.path == path })
+        #expect(session.answers(to: silenced) == [.acknowledge])
+        try await session.answer(silenced, with: .acknowledge)
+        await until("hears that someone has seen it") { session.notifications.first { $0.path == path }?.isAcknowledged == true }
         try await raise("normal")
         await until("hears it end") { !session.notifications.contains { $0.path == path } }
         socket.cancel()
+        session.stop()
+    }
+
+    @Test func answersARequestForAccess() async throws {
+        let (admin, device) = (try await session(), try await session())
+        admin.start()
+        device.start()
+        await until("asks for a sign-in") { admin.state == .needsSignIn && device.state == .needsSignIn }
+        try await admin.signIn(name: "admin", password: "admin")
+        await until("knows who is asking") { admin.requests.value != nil }
+        #expect(!device.answersRequests)
+        let name = "Test \(UUID().uuidString.prefix(6))"
+        func request() -> AccessRequest? { admin.requests.value?.first { $0.title == "\(name) wants access" } }
+
+        try await device.ask(as: name)
+        await until("hears of it") { request() != nil }
+        try await admin.answer(try #require(request()), approves: false, permission: .readwrite, expiration: .never)
+        #expect(request() == nil)
+        await until("hears the no") { device.refusal == .denied }
+
+        try await device.ask(as: name)
+        await until("hears of the next") { request() != nil }
+        #expect(request()?.wanted == .readwrite)
+        // Less than it asked for.
+        try await admin.answer(try #require(request()), approves: true, permission: .readonly, expiration: .day)
+        await until("gets in") { device.access?.isSignedIn == true && device.state == .open }
+        #expect(device.access?.canWrite == false)
+        admin.signOut()
+        guard case .waiting = admin.requests else { return #expect(Bool(false), "Still says who asked") }
+        admin.stop()
+        device.stop()
+    }
+
+    /// The server gives the answer to whichever asked first, so a no goes to both.
+    @Test func approvesNoneOfTwoWithTheSameName() async throws {
+        let session = try await session()
+        session.start()
+        await until("asks for a sign-in") { session.state == .needsSignIn }
+        try await session.signIn(name: "admin", password: "admin")
+        await until("knows who is asking") { session.requests.value != nil }
+        let name = "same-\(UUID().uuidString.prefix(6))"
+        func waiting() -> [AccessRequest] { session.requests.value?.filter { $0.identifier == name } ?? [] }
+        let anyone = Connection(address: session.address)
+        let admin = try await admin()
+        for body: JSON in [
+            .object(["clientId": .string(name), "description": "Tablet", "permissions": "readwrite"]),
+            .object(["userId": .string(name), "password": "secret"])
+        ] { _ = try await anyone.json("/signalk/v1/access/requests", method: "POST", body: body) }
+        await until("hears of both") { waiting().count == 2 }
+        #expect(waiting().map(\.isPerson) == [false, true])
+        let person = try #require(waiting().last)
+        await #expect(throws: ServerError.self) { try await session.answer(person, approves: true, permission: .admin, expiration: .never) }
+        #expect(waiting().count == 2)
+        try await session.answer(person, approves: false, permission: .readonly, expiration: .never)
+        #expect(waiting().isEmpty)
+        let left = try await admin.json("/skServer/security/access/requests")
+        #expect(AccessRequest.count(named: name, in: left) == 0, "One is still there to approve")
+        // The one that was on the screen is gone, whoever has the name next.
+        _ = try await anyone.json("/signalk/v1/access/requests", method: "POST", body: .object(["clientId": .string(name), "description": "Another"]))
+        await until("hears of the next") { waiting().count == 1 }
+        await #expect(throws: ServerError.self) { try await session.answer(person, approves: true, permission: .admin, expiration: .never) }
+        #expect(waiting().count == 1)
+        try await session.answer(try #require(waiting().first), approves: false, permission: .readonly, expiration: .never)
+        #expect(waiting().isEmpty)
         session.stop()
     }
 

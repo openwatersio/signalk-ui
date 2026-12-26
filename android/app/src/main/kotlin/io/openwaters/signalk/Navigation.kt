@@ -19,6 +19,10 @@ sealed class Screen(val address: String) {
     /** A level of the boat's data, or a value. An empty path is the top. */
     data class Data(val path: String) : Screen("data $path")
     data object Notifications : Screen("notifications")
+    /** One of the boat's notifications, by its key. */
+    data class Alarm(val key: String) : Screen("alarm $key")
+    /** Someone or something asking for access. */
+    data class Request(val id: String) : Screen("request $id")
     data object Account : Screen("account")
     data object Servers : Screen("servers")
     data object AddServer : Screen("add")
@@ -39,6 +43,8 @@ sealed class Screen(val address: String) {
         fun at(address: String): Screen = when (address.substringBefore(' ')) {
             "app" -> App(address.substringAfter(' '))
             "data" -> Data(address.substringAfter(' ', ""))
+            "alarm" -> Alarm(address.substringAfter(' '))
+            "request" -> Request(address.substringAfter(' '))
             "join" -> Join(Joining.valueOf(address.substringAfter(' ')))
             else -> listOf(Home, Notifications, Account, Servers, AddServer, SignIn, Alerts, Settings).first { it.address == address }
         }
@@ -91,10 +97,13 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
     /** Leaving the ways into a boat closes them, or coming back would send the request for access again. */
     private fun closeJoin() = stacks.getValue(place).removeAll { it is Screen.Join }
 
-    fun showNotifications() {
+    /** Goes to a boat's Notifications, and on to the one someone touched, by its key. */
+    fun showNotifications(boat: String, key: String? = null) {
+        show(boat)
         closeJoin()
         startOver(Place.NOTIFICATIONS)
         place = Place.NOTIFICATIONS
+        if (key != null) open(Screen.Alarm(key))
     }
 
     /** Another boat has other pages, so nothing of the last one's stays open, whatever opened it. */

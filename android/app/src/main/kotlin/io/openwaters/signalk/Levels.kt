@@ -55,6 +55,7 @@ fun ago(timestamp: String?, now: Long): String? = try {
 /** Its level and where it stands: "Warning · 2 min ago", "Alarm · silenced", "Warning · acknowledged 5 min ago". */
 fun BoatNotification.standing(now: Long) = when {
     isAcknowledged -> listOfNotNull("${level.label} · acknowledged", ago(acknowledgedAt, now)).joinToString(" ")
-    isSilenced -> "${level.label} · silenced"
+    // Signal K never lets an emergency be silenced, whatever an instrument's own status says.
+    isSilenced && level != UrgentLevel.EMERGENCY -> "${level.label} · silenced"
     else -> listOfNotNull(level.label, ago(createdAt ?: timestamp, now)).joinToString(" · ")
 }

@@ -64,9 +64,9 @@ public struct BoatNotification: Sendable, Equatable, Identifiable {
         isSilenced = status?["silenced"]?.bool ?? false
         isAcknowledged = status?["acknowledged"]?.bool ?? false
         acknowledgedAt = status?["acknowledgedAt"]?.string
-        // The server leaves both of its own flags on after an answer, and refuses to silence an emergency.
+        // The server leaves both of its own flags on after an answer, and refuses to silence an emergency. An alert only chimes once.
         let isOpen = serverID != nil && !isAcknowledged
-        canSilence = isOpen && status?["canSilence"]?.bool == true && hasSound && !isSilenced && level != .emergency
+        canSilence = isOpen && status?["canSilence"]?.bool == true && hasSound && !isSilenced && (level == .warn || level == .alarm)
         canAcknowledge = isOpen && status?["canAcknowledge"]?.bool == true
     }
 
@@ -141,7 +141,8 @@ public struct BoatNotification: Sendable, Equatable, Identifiable {
             text.flatMap(date).map { BoatData.ago(seconds: now.timeIntervalSince($0)) }
         }
         if isAcknowledged { return "\(level.name) · acknowledged" + (ago(acknowledgedAt).map { " \($0)" } ?? "") }
-        if isSilenced { return "\(level.name) · silenced" }
+        // Signal K never lets an emergency be silenced, whatever an instrument's own status says.
+        if isSilenced, level != .emergency { return "\(level.name) · silenced" }
         return [level.name, ago(createdAt ?? timestamp)].compactMap(\.self).joined(separator: " · ")
     }
 }
