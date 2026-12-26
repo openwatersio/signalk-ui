@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { type ComponentType, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
-import Form from '@rjsf/core'
+import Form, { getDefaultRegistry } from '@rjsf/core'
 import {
   deepEquals,
   type ErrorTransformer,
+  type FieldProps,
   type RJSFSchema,
   type RJSFValidationError,
   type UiSchema
@@ -23,6 +24,13 @@ const LONG_FORM = 20
 const FORM_ID = 'settings'
 /** Gives every error, which is what it takes to tell the ones on the page from the rest. */
 const validator = customizeValidator({ suppressDuplicateFiltering: 'all' })
+
+const NullField = getDefaultRegistry().fields.NullField as ComponentType<FieldProps>
+/**
+ * Plugins make headings from a setting that is always null. RJSF fills each in when the form opens, which would count as
+ * a change that nobody made. A required one has to be there to save.
+ */
+const fields = { NullField: (props: FieldProps) => (props.required ? <NullField {...props} /> : null) }
 
 interface SettingsFormProps {
   schema: RJSFSchema
@@ -109,6 +117,7 @@ function PageForm({
               validator={validator}
               templates={templates}
               widgets={widgets}
+              fields={fields}
               noHtml5Validate
               showErrorList={false}
               transformErrors={(errors, ui) => {
