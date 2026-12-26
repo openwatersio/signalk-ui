@@ -1,4 +1,4 @@
-// Writes the colors and corners in design/tokens.json as CSS, Swift and Kotlin. From src/addons/starter-set.md it writes
+// Writes the colors and corners in design/tokens.json as CSS, Swift and Kotlin. From src/plugins/starter-set.md it writes
 // the names we gave apps, from src/data/metadata.json the defaults for metadata, and from src/data/abbreviations.json the
 // short names of values, all as Swift and Kotlin. With --check it only says what is stale.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -85,7 +85,7 @@ ${Object.entries(radius)
 `
 }
 
-/** Every row that starts with a link to an add-on, as its package name and the name we gave it. */
+/** Every row that starts with a link to a plugin, as its package name and the name we gave it. */
 function namesIn(file) {
   const names = [...text(file).matchAll(/^\| \[([^\]]+)\]\([^)]*\) \| (.+?) \| .+ \|$/gm)].map((row) => [
     row[1],
@@ -98,7 +98,7 @@ function namesIn(file) {
   return names
 }
 
-const generatedNames = 'Generated from src/addons/starter-set.md by scripts/tokens.mjs. Change it there.'
+const generatedNames = 'Generated from src/plugins/starter-set.md by scripts/tokens.mjs. Change it there.'
 const quoted = (name) => JSON.stringify(name).replaceAll('$', '\\$')
 
 const swiftNames = (names) => `// ${generatedNames}

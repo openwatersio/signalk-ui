@@ -51,6 +51,7 @@ import io.openwaters.signalk.pages.ServersPage
 import io.openwaters.signalk.pages.JoinPage
 import io.openwaters.signalk.pages.Joining
 import io.openwaters.signalk.pages.SignInPage
+import io.openwaters.signalk.pages.UnitsPage
 import io.openwaters.signalk.pages.WhileClosed
 import io.openwaters.signalk.pages.picturesOf
 import io.openwaters.signalk.server.Servers
@@ -178,5 +179,6 @@ private fun Destination(
             navigator.chooseAgain(servers.open.value?.id)
         }.takeIf { screen.how == Joining.ADDED })
         Screen.Alerts -> AlertsPage(alerts, back)
+        Screen.Units -> UnitsPage(session, back)
     }
 }

@@ -8,7 +8,7 @@ import { queries } from '@/server/queries'
 import { dataLogs } from '@/settings/server'
 import { ServerSettingsForm } from '@/settings/ServerSettingsForm'
 
-/** Files that connections and add-ons record, and how they're kept. */
+/** Files that connections and plugins record, and how they're kept. */
 export function DataLogsPage() {
   const files = useQuery(queries.dataLogs)
   return (

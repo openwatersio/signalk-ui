@@ -112,7 +112,7 @@ export const explain =
 const dotted = (property = '') => (property && !property.startsWith('.') ? `.${property}` : property)
 
 /**
- * Leaves only the errors someone can see and fix, and rewords what no form has its own words for. An add-on names its
+ * Leaves only the errors someone can see and fix, and rewords what no form has its own words for. A plugin names its
  * own settings, so an empty one is only "Required": its name might not read well in a sentence.
  *
  * Where one choice brings up others, a form is checked against every choice, and all but the one made fail. Their errors

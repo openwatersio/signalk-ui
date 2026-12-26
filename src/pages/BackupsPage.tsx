@@ -33,7 +33,7 @@ const CONTENTS: Record<string, string> = {
 }
 
 export function BackupsPage() {
-  const [withAddons, setWithAddons] = useState(false)
+  const [withPlugins, setWithPlugins] = useState(false)
   return (
     <Page title="Backups" back="/settings">
       <Section title="Back up" description="Keep it somewhere other than the computer Signal K runs on.">
@@ -41,11 +41,11 @@ export function BackupsPage() {
           <Row
             title="Include plugins and apps"
             line="Larger, but saves reinstalling them"
-            htmlFor="with-addons"
-            end={<Switch id="with-addons" checked={withAddons} onCheckedChange={setWithAddons} />}
+            htmlFor="with-plugins"
+            end={<Switch id="with-plugins" checked={withPlugins} onCheckedChange={setWithPlugins} />}
           />
           <div className="flex justify-end p-4 pt-2">
-            <ButtonLink href={`/skServer/backup?includePlugins=${withAddons}`} download>
+            <ButtonLink href={`/skServer/backup?includePlugins=${withPlugins}`} download>
               <Download /> Download a backup
             </ButtonLink>
           </div>

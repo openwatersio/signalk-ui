@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '../fixtures'
 
 /** Small, has a few settings, and needs nothing else. */
-const ADDON = { id: 'signalk-anchoralarm-plugin', name: 'Anchor Alarm' }
+const PLUGIN = { id: 'signalk-anchoralarm-plugin', name: 'Anchor Alarm' }
 /** Stays installed on the worker's server, so no other test can expect it to be missing. */
 const UPDATED = { id: '@signalk/calibration', name: 'Calibration', from: '1.3.1' }
 
@@ -23,13 +23,13 @@ test('finds, installs, sets up and removes a plugin', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Install a plugin' })).toHaveText('Install')
   await page.getByRole('link', { name: 'Install a plugin' }).click()
   await page.getByLabel('Search all plugins').fill('ancor alarm')
-  await page.getByRole('link', { name: new RegExp(`^${ADDON.name}`) }).click()
+  await page.getByRole('link', { name: new RegExp(`^${PLUGIN.name}`) }).click()
 
   await page.getByRole('button', { name: 'Install' }).click()
-  await restart(page, ADDON.name)
+  await restart(page, PLUGIN.name)
 
   // Still on the same page, which is now where you set it up.
-  const enabled = page.getByRole('switch', { name: `${ADDON.name} enabled` })
+  const enabled = page.getByRole('switch', { name: `${PLUGIN.name} enabled` })
   await expect(enabled).not.toBeChecked()
   await enabled.click()
   await expect(enabled).toBeChecked()
@@ -40,7 +40,7 @@ test('finds, installs, sets up and removes a plugin', async ({ page }) => {
   await page.getByRole('menuitem', { name: 'Uninstall' }).click()
   await page.getByRole('checkbox').check()
   await page.getByRole('button', { name: 'Uninstall' }).click()
-  await restart(page, ADDON.name)
+  await restart(page, PLUGIN.name)
   await expect(page.getByRole('button', { name: 'Install' })).toBeVisible()
 })
 
@@ -415,7 +415,7 @@ test('still shows the last problem after a plugin has recovered', async ({ page 
   await expect(page.getByText('Started', { exact: true })).toBeHidden()
 })
 
-/** An add-on of its own in the catalog, with everything the catalog can say about one. */
+/** A plugin of its own in the catalog, with everything the catalog can say about one. */
 const detailed = async (page: Page, detail: object = {}) => {
   const picture = (color: string) =>
     `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500"><rect width="800" height="500" fill="${color}"/></svg>`)}`
@@ -576,7 +576,7 @@ test('waits for the catalog before saying a plugin can’t be found', async ({ p
   await detailed(page, { fromCache: true, storeAvailable: false, fetchedAt: Date.UTC(2026, 0, 2, 12) })
   let release = () => {}
   const held = new Promise<void>((resolve) => (release = resolve))
-  // Added last, so it runs first and then hands over to the route that adds the add-on.
+  // Added last, so it runs first and then hands over to the route that adds the plugin.
   await page.route('**/skServer/appstore/available/', async (route) => {
     await held
     await route.fallback()
@@ -647,7 +647,7 @@ test('says which plugins are no longer maintained, and searches inside a categor
   await page.getByLabel('Search AIS and radar').fill('anchor alarm')
   await expect(page.getByText('Nothing in AIS and radar matches “anchor alarm”')).toBeVisible()
   await page.getByRole('link', { name: 'Search all plugins' }).click()
-  await expect(row(ADDON.name).first()).toBeVisible()
+  await expect(row(PLUGIN.name).first()).toBeVisible()
 
   // The list of every one can be searched too.
   await page.goto('#/plugins/add/all')

@@ -21,7 +21,7 @@ The [philosophy](docs/philosophy.md) says what this UI is for. Before adding som
 | [src/pages](src/pages)                       | One file for each page                                                                                          |
 | [src/home](src/home)                         | The apps on Home                                                                                                |
 | [src/widgets](src/widgets)                   | The widgets on Home: their types, settings and how they are drawn                                               |
-| [src/addons](src/addons)                     | What a plugin or app is, plus search and categories                                                             |
+| [src/plugins](src/plugins)                   | What a plugin or app is, plus search and categories                                                             |
 | [src/notifications](src/notifications)       | What a notification is, and the parts that show and answer one                                                  |
 | [src/settings](src/settings)                 | The form made from a plugin's settings                                                                          |
 | [src/panel](src/panel)                       | The frame for plugins that bring their own settings screen                                                      |
@@ -32,7 +32,7 @@ The [philosophy](docs/philosophy.md) says what this UI is for. Before adding som
 | [test/contract](test/contract)               | Test cases the web and native apps share                                                                        |
 | [ios](ios), [android](android)               | The native apps. Each README says how to build it and how it follows the web                                    |
 
-Names, descriptions and categories for well-known plugins come from [src/addons/starter-set.md](src/addons/starter-set.md).
+Names, descriptions and categories for well-known plugins come from [src/plugins/starter-set.md](src/plugins/starter-set.md).
 
 ## Docs
 

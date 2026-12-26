@@ -287,7 +287,7 @@ interface Environment {
   wind?: { speedTrue?: Leaf; speedOverGround?: Leaf; speedApparent?: Leaf }
   water?: { temperature?: Leaf; waveSignificantHeight?: Leaf }
   moon?: { fraction?: Leaf }
-  /** A forecast for where the boat is now, as the OpenWeather add-on publishes it. */
+  /** A forecast for where the boat is now, as the OpenWeather plugin publishes it. */
   forecast?: { weather?: Leaf; description?: Leaf; pressure?: Leaf; wind?: { speed?: Leaf; gust?: Leaf } }
 }
 
@@ -296,7 +296,7 @@ const text = (leaf?: Leaf) => (typeof leaf?.value === 'string' ? leaf.value : ''
 
 /**
  * Everything the boat knows that sets the photo. The forecast and warnings from the server's weather API need a weather
- * add-on, and a boat without one answers with an error, read as nothing.
+ * plugin, and a boat without one answers with an error, read as nothing.
  */
 const readings = async (now = Date.now()): Promise<Readings> => {
   const [environment, state, at] = await Promise.all([

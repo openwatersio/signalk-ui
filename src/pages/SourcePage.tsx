@@ -22,23 +22,23 @@ import {
   isFrom
 } from '@/data/sources'
 import { useBoatData, useNow } from '@/data/useBoatData'
-import { addressOf } from '@/addons/AddonList'
+import { addressOf } from '@/plugins/PluginList'
 import { Field } from '@/components/Field'
 import { queries, useAdminQuery, useRenameSource } from '@/server/queries'
 
 /**
- * Where a device's page is, under its connection in Settings. An add-on's own data has no device, so the connection's
+ * Where a device's page is, under its connection in Settings. A plugin's own data has no device, so the connection's
  * ID stands in for it.
  */
 export const devicePath = (ref: string) =>
   `/settings/connections/${encodeURIComponent(connectionOf(ref))}/devices/${encodeURIComponent(deviceOf(ref) || ref)}`
 
-/** What to call a connection, and whether it's an add-on's own data, with the add-on's package. */
+/** What to call a connection, and whether it's a plugin's own data, with the plugin's package. */
 export function useConnectionName() {
   const plugins = useAdminQuery(queries.plugins).data
   return (connection: string) => {
     const plugin = plugins?.find((p) => p.id === connection)
-    return { name: plugin?.name ?? connection, isAddon: !!plugin, packageName: plugin?.packageName }
+    return { name: plugin?.name ?? connection, isPlugin: !!plugin, packageName: plugin?.packageName }
   }
 }
 
@@ -46,14 +46,14 @@ export function useAliases() {
   return useAdminQuery(queries.sourceAliases).data ?? {}
 }
 
-/** Sources the server itself labels, rather than a connection, an add-on or an app. */
+/** Sources the server itself labels, rather than a connection, a plugin or an app. */
 const SERVER_NAMES: Record<string, string> = {
   defaults: 'Defaults',
   'signalk-server': 'Signal K server',
   'self.notificationhandler': 'Notifications'
 }
 
-/** What to call any source: its device's name, or for an add-on's own data, the add-on. */
+/** What to call any source: its device's name, or for a plugin's own data, the plugin. */
 export function useSourceName() {
   const aliases = useAliases()
   const tree = useQuery(queries.sources).data
@@ -65,8 +65,8 @@ export function useSourceName() {
 }
 
 /**
- * Splits the sources into connections and every other source: add-ons, apps, and the server's own data. Each comes
- * with its devices. A label with devices that no add-on or the server owns counts as a connection too, because some
+ * Splits the sources into connections and every other source: plugins, apps, and the server's own data. Each comes
+ * with its devices. A label with devices that no plugin or the server owns counts as a connection too, because some
  * connections label their data with their bus, like can0, instead of their ID.
  */
 function useSourceGroups(items: readonly Item[]) {
@@ -93,8 +93,8 @@ type Group = { connection: string; refs: string[] }
 const opens = ({ refs }: Group) => refs.length > 1 || (!!deviceOf(refs[0]!) && !(refs[0]! in SERVER_NAMES))
 
 /**
- * Picks one source to show the data of, or everything from one connection or add-on. It opens on the connections,
- * with every other source behind one row, and each opens its own list, so a boat with dozens of devices and add-ons
+ * Picks one source to show the data of, or everything from one connection or plugin. It opens on the connections,
+ * with every other source behind one row, and each opens its own list, so a boat with dozens of devices and plugins
  * still fits.
  */
 export function SourceFilter({
@@ -138,7 +138,7 @@ export function SourceFilter({
   const kind = ({ connection, refs }: Group) =>
     refs.some((ref) => ref in SERVER_NAMES)
       ? 'Signal K'
-      : connectionName(connection).isAddon
+      : connectionName(connection).isPlugin
         ? 'Plugin'
         : 'App or other client'
   const row = (group: Group, line?: string) =>
@@ -328,7 +328,7 @@ export function SourcePage() {
   const aliases = useAliases()
   const info = deviceInfo(useQuery(queries.sources).data, source)
   const configured = useAdminQuery(queries.connections).data?.some((c) => c.id === connection)
-  const { name: connectionName, isAddon, packageName } = useConnectionName()(connection)
+  const { name: connectionName, isPlugin, packageName } = useConnectionName()(connection)
   const now = useNow(1000)
   const fallback = deviceOf(source) ? deviceName(source, {}, info) : connectionName
   const title = aliases[source] ?? fallback
@@ -358,7 +358,7 @@ export function SourcePage() {
             title="Data"
             end={reported.length ? `${reported.length}` : undefined}
           />
-          {isAddon && packageName ? (
+          {isPlugin && packageName ? (
             <Row to={addressOf({ id: packageName })} title={connectionName} line="Plugin" />
           ) : (
             configured &&

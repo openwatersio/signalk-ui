@@ -14,9 +14,9 @@ import {
 import { Button } from '@/components/ui/button'
 import { Confirm } from '@/components/Confirm'
 import { Spinner } from '@/components/Message'
-import { listNames } from '@/addons/AddonList'
-import { SERVER_PACKAGE, type Addon } from '@/addons/model'
-import { useAddons } from '@/addons/useAddons'
+import { listNames } from '@/plugins/PluginList'
+import { SERVER_PACKAGE, type Plugin } from '@/plugins/model'
+import { usePlugins } from '@/plugins/usePlugins'
 import { connection } from '@/server/connection'
 import { ServerError } from '@/server/http'
 import { USES_NPM, queries, restartServer, useLogin } from '@/server/queries'
@@ -123,7 +123,7 @@ export function RestartProvider({ children }: { children: ReactNode }) {
   )
 }
 
-const isBusy = ({ change }: Addon) => change?.step === 'working' || change?.step === 'waiting'
+const isBusy = ({ change }: Plugin) => change?.step === 'working' || change?.step === 'waiting'
 
 /** Only admins can restart Signal K, and it refuses everyone when security is off. */
 export function useCanRestart() {
@@ -131,8 +131,8 @@ export function useCanRestart() {
   return !!login?.authenticationRequired && login.userLevel === 'admin'
 }
 
-const isDone = ({ change }: Addon) => change?.step === 'done'
-const nameOf = ({ id, name }: Addon) => ({ name: id === SERVER_PACKAGE ? 'Signal K' : name })
+const isDone = ({ change }: Plugin) => change?.step === 'done'
+const nameOf = ({ id, name }: Plugin) => ({ name: id === SERVER_PACKAGE ? 'Signal K' : name })
 const MOST_NAMES = 4
 
 /**
@@ -163,7 +163,7 @@ function Names({ of: things }: { of: { name: string }[] }) {
  * finishes any number of changes. For admins, since only they can restart it, and only once they can press the button.
  */
 export function RestartBar() {
-  const { changed, catalog } = useAddons()
+  const { changed, catalog } = usePlugins()
   // The server looks each one up before it says that it's on its way.
   const isAsking = useIsMutating({ mutationKey: USES_NPM }) > 0
   const settings = useWaiting()

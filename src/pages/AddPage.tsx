@@ -7,17 +7,17 @@ import { Card, Row } from '@/components/Card'
 import { SearchField } from '@/components/SearchField'
 import { ButtonLink } from '@/components/ButtonLink'
 import { Button } from '@/components/ui/button'
-import { CATEGORY_ICONS } from '@/addons/AddonIcon'
-import { AddonList } from '@/addons/AddonList'
-import { createSearch } from '@/addons/search'
-import { CATEGORIES } from '@/addons/starterSet'
-import { useCatalog } from '@/addons/useAddons'
+import { CATEGORY_ICONS } from '@/plugins/PluginIcon'
+import { PluginList } from '@/plugins/PluginList'
+import { createSearch } from '@/plugins/search'
+import { CATEGORIES } from '@/plugins/starterSet'
+import { useCatalog } from '@/plugins/usePlugins'
 
 /** The first page of the catalog. docs/features/plugins.md says what goes on it and why. */
 export function AddPage() {
   const { all, rank, popular, recent, catalog } = useCatalog()
   const [params, setParams] = useSearchParams()
-  // Kept in the address so that Back from an add-on returns to the same results.
+  // Kept in the address so that Back from a plugin returns to the same results.
   const query = params.get('q') ?? ''
   const search = useMemo(() => createSearch(all, rank), [all, rank])
   const setQuery = (q: string) => setParams(q ? { q } : {}, { replace: true })
@@ -31,7 +31,7 @@ export function AddPage() {
           <>
             {popular.length > 0 && (
               <Section title="Popular">
-                <AddonList addons={popular} short />
+                <PluginList plugins={popular} short />
               </Section>
             )}
             <Section title="Categories">
@@ -39,7 +39,7 @@ export function AddPage() {
             </Section>
             {recent.length > 0 && (
               <Section title="Recently updated">
-                <AddonList addons={recent} short />
+                <PluginList plugins={recent} short />
               </Section>
             )}
             <Section>
@@ -60,13 +60,13 @@ function Results({
   onClear
 }: {
   query: string
-  found: Parameters<typeof AddonList>[0]['addons']
+  found: Parameters<typeof PluginList>[0]['plugins']
   onClear: () => void
 }) {
   if (found.length)
     return (
       <div className="mt-4">
-        <AddonList addons={found} />
+        <PluginList plugins={found} />
       </div>
     )
   return (
@@ -105,7 +105,7 @@ export function CategoryPage() {
   const index = Number(useParams().index)
   const { inCategory, rank, catalog } = useCatalog()
   const [params, setParams] = useSearchParams()
-  // Kept in the address so that Back from an add-on returns to the same results.
+  // Kept in the address so that Back from a plugin returns to the same results.
   const query = params.get('q') ?? ''
   const name = CATEGORIES[index] ?? 'Category'
   const search = useMemo(() => createSearch(inCategory(index), rank, index), [inCategory, index, rank])
@@ -120,7 +120,7 @@ export function CategoryPage() {
       <CatalogState catalog={catalog}>
         {found.length > 0 && (
           <div className="mt-4">
-            <AddonList addons={found} />
+            <PluginList plugins={found} />
           </div>
         )}
         {!found.length && query.trim() && (
@@ -139,7 +139,7 @@ export function CategoryPage() {
 export function AllPage() {
   const { all, rank, catalog } = useCatalog()
   const [params, setParams] = useSearchParams()
-  // Kept in the address so that Back from an add-on returns to the same results.
+  // Kept in the address so that Back from a plugin returns to the same results.
   const query = params.get('q') ?? ''
   const search = useMemo(() => createSearch(all, rank), [all, rank])
   const found = search(query)
@@ -153,7 +153,7 @@ export function AllPage() {
       <CatalogState catalog={catalog}>
         {found.length > 0 && (
           <div className="mt-4">
-            <AddonList addons={found} />
+            <PluginList plugins={found} />
           </div>
         )}
         {!found.length && query.trim() && (

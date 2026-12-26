@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest'
 import { plugin } from '@/test/samples'
 import { linesAbout } from './log'
-import { buildAddons } from './model'
+import { buildPlugins } from './model'
 
 it('finds lines labeled with the package or plugin, without catching longer names', () => {
-  const [kip] = buildAddons({ plugins: [plugin('@mxtommy/kip', { id: 'kip' })] })
+  const [kip] = buildPlugins({ plugins: [plugin('@mxtommy/kip', { id: 'kip' })] })
   const rows = [
     '\u001b[32m@mxtommy/kip\u001b[0m started',
     'kip: ready',

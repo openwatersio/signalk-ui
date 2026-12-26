@@ -6,17 +6,17 @@ import { Section } from '@/components/Page'
 import { Spinner } from '@/components/Message'
 import { queries } from '@/server/queries'
 import type { StoreDetail } from '@/server/types'
-import { AddonIcon } from './AddonIcon'
-import { addressOf, withProblem } from './AddonList'
+import { PluginIcon } from './PluginIcon'
+import { addressOf, withProblem } from './PluginList'
 import { hasChecks, isTested } from './checks'
-import { webAddress, type Addon } from './model'
+import { webAddress, type Plugin } from './model'
 import { Screenshots } from './Screenshots'
-import { useAddons } from './useAddons'
+import { usePlugins } from './usePlugins'
 
 const Readme = lazy(() => import('./Readme'))
 
 /** Screenshots, the author's description, and the facts. Details sit beside the rest when there's room. */
-export function About({ addon: e }: { addon: Addon }) {
+export function About({ plugin: e }: { plugin: Plugin }) {
   const detail = useQuery(queries.detail(e.id))
   const website = webAddress(detail.data?.githubUrl) ?? e.website
   const { changelog, changelogFormat, indicators, pluginCi } = detail.data ?? {}
@@ -99,9 +99,9 @@ export function About({ addon: e }: { addon: Addon }) {
   )
 }
 
-/** Other add-ons this one names. One the catalog doesn't know is only a name. */
+/** Other plugins this one names. One the catalog doesn't know is only a name. */
 function Others({ title, description, ids }: { title: string; description?: string; ids: string[] }) {
-  const { all } = useAddons()
+  const { all } = usePlugins()
   if (!ids.length) return null
   return (
     <Section title={title} description={description}>
@@ -112,7 +112,7 @@ function Others({ title, description, ids }: { title: string; description?: stri
             <Row
               key={id}
               to={addressOf(other)}
-              media={<AddonIcon addon={other} />}
+              media={<PluginIcon plugin={other} />}
               title={other.name}
               line={other.line}
               end={withProblem(other, other.installed && 'Installed')}

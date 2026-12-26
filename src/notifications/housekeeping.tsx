@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, CircleArrowUp, History, Puzzle, X, type LucideIcon } from 'lucide-react'
-import { useFailingAddons } from '@/addons/FailingAddons'
-import { SERVER_PACKAGE, type Addon, type Problem } from '@/addons/model'
-import { addressOf, listNames } from '@/addons/AddonList'
-import { useAddons } from '@/addons/useAddons'
-import { useCanChooseHistory, useHistoryProviders } from '@/addons/useHistoryProviders'
-import { useUpdates } from '@/addons/useUpdates'
+import { useFailingPlugins } from '@/plugins/FailingPlugins'
+import { SERVER_PACKAGE, type Plugin, type Problem } from '@/plugins/model'
+import { addressOf, listNames } from '@/plugins/PluginList'
+import { usePlugins } from '@/plugins/usePlugins'
+import { useCanChooseHistory, useHistoryProviders } from '@/plugins/useHistoryProviders'
+import { useUpdates } from '@/plugins/useUpdates'
 import { Row } from '@/components/Card'
 import { Button } from '@/components/ui/button'
 import { queries } from '@/server/queries'
@@ -42,11 +42,11 @@ interface Housekeeping {
 }
 
 const UPDATES = '/plugins/updates'
-const pageOf = (e: Addon) => (e.id === SERVER_PACKAGE ? VERSION_ADDRESS : addressOf(e))
+const pageOf = (e: Plugin) => (e.id === SERVER_PACKAGE ? VERSION_ADDRESS : addressOf(e))
 /** Updates lists what is installed, with how far its update got. */
-const isInUpdates = ({ installed, change }: Addon) => !!installed && change?.kind === 'update'
+const isInUpdates = ({ installed, change }: Plugin) => !!installed && change?.kind === 'update'
 
-function wordsFor({ id, name, change, installed }: Addon, problem: Problem) {
+function wordsFor({ id, name, change, installed }: Plugin, problem: Problem) {
   if (id === SERVER_PACKAGE) return { title: 'Couldn’t update Signal K', line: 'The server log says why' }
   if (problem === 'change') return { title: `Couldn’t ${change!.kind} ${name}`, line: 'Its page says what went wrong' }
   if (problem === 'cantRun') return { title: `${name} can’t run`, line: 'WebAssembly is disabled' }
@@ -62,14 +62,14 @@ function wordsFor({ id, name, change, installed }: Addon, problem: Problem) {
 export function useHousekeeping(): Housekeeping[] {
   const { available } = useUpdates()
   const history = useHistoryProviders()
-  const failing = useFailingAddons()
+  const failing = useFailingPlugins()
   const items: Housekeeping[] = []
-  for (const failure of failing.addons ?? []) {
-    const { addon, problem, isOld } = failure
-    const key = `${problem} ${addon.id}`
-    const { title, line } = wordsFor(addon, problem)
-    const to = pageOf(addon)
-    const alsoOn = problem === 'change' && isInUpdates(addon) ? [UPDATES] : []
+  for (const failure of failing.plugins ?? []) {
+    const { plugin, problem, isOld } = failure
+    const key = `${problem} ${plugin.id}`
+    const { title, line } = wordsFor(plugin, problem)
+    const to = pageOf(plugin)
+    const alsoOn = problem === 'change' && isInUpdates(plugin) ? [UPDATES] : []
     items.push({
       id: key,
       kind: problem === 'change' ? 'installs' : 'failing',
@@ -112,7 +112,7 @@ export function useHousekeeping(): Housekeeping[] {
     items.push({
       id: 'updates',
       kind: 'updates',
-      content: <UpdatesAvailable addons={available} />,
+      content: <UpdatesAvailable plugins={available} />,
       announcements: available.map((e) => ({
         key: `update ${e.id} ${e.installed!.update}`,
         icon: CircleArrowUp,
@@ -142,15 +142,15 @@ interface Checks {
   /** Signal K hasn't said yet what there is. */
   isPending: boolean
   failed?: { why: string; retry: () => void }
-  /** Add-ons that report an error, which is listed once it has lasted. */
-  waiting: Addon[]
+  /** Plugins that report an error, which is listed once it has lasted. */
+  waiting: Plugin[]
 }
 
 /** What is still in the way of saying that `useHousekeeping` has everything. Being without the internet isn't. */
 export function useHousekeepingChecks(): Checks {
   const client = useQueryClient()
-  const { catalog, isPending, error } = useAddons()
-  const { addons, waiting } = useFailingAddons()
+  const { catalog, isPending, error } = usePlugins()
+  const { plugins, waiting } = useFailingPlugins()
   const version = useQuery(queries.version)
   const saysHistory = useCanChooseHistory() && !!version.data
   const history = useHistoryProviders()
@@ -163,10 +163,10 @@ export function useHousekeepingChecks(): Checks {
     isPending:
       isPending ||
       catalog.isPending ||
-      !addons ||
+      !plugins ||
       !waiting ||
       version.isPending ||
-      // Servers that don't say which add-ons keep history are never heard from.
+      // Servers that don't say which plugins keep history are never heard from.
       (saysHistory && !history.isKnown),
     failed: problem ? { why: problem.message, retry } : undefined,
     waiting: waiting ?? []
@@ -176,12 +176,12 @@ export function useHousekeepingChecks(): Checks {
 /** What toasts say about all of it, by kind. A kind is undefined until Signal K has said what there is of it. */
 export function useAnnouncements(): Record<Kind, Announcement[] | undefined> {
   const items = useHousekeeping()
-  const { catalog, isPending, error } = useAddons()
+  const { catalog, isPending, error } = usePlugins()
   const store = useQuery(queries.store).data
   const history = useQuery(queries.history).data
   // What is installed comes from other places than the store does, in any order.
   const isLoaded = !isPending && !error
-  const hasFailing = !!useFailingAddons().addons && isLoaded
+  const hasFailing = !!useFailingPlugins().plugins && isLoaded
   const isKnown: Record<Kind, boolean> = {
     installs: hasFailing && !!store,
     failing: hasFailing,
@@ -199,13 +199,13 @@ export function useAnnouncements(): Record<Kind, Announcement[] | undefined> {
   }
 }
 
-function UpdatesAvailable({ addons }: { addons: Addon[] }) {
-  const count = addons.length
+function UpdatesAvailable({ plugins }: { plugins: Plugin[] }) {
+  const count = plugins.length
   return (
     <Row
       to="/plugins/updates"
       title={count === 1 ? '1 plugin has an update' : `${count} plugins have updates`}
-      line={listNames(addons)}
+      line={listNames(plugins)}
     />
   )
 }

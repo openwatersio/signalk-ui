@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { compareVersions } from '@/addons/versions'
+import { compareVersions } from '@/plugins/versions'
 import { Card } from '@/components/Card'
 import { Choice, Field } from '@/components/Field'
 import { LeaveGuard } from '@/components/LeaveGuard'

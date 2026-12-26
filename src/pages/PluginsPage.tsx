@@ -9,38 +9,38 @@ import { ButtonLink } from '@/components/ButtonLink'
 import { Button } from '@/components/ui/button'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { CheckForUpdates } from '@/addons/CheckForUpdates'
-import { ChangeMark, AddonList } from '@/addons/AddonList'
-import { hasProblem, type Addon } from '@/addons/model'
-import { createSearch } from '@/addons/search'
-import { useAddons } from '@/addons/useAddons'
-import { useUpdates } from '@/addons/useUpdates'
+import { CheckForUpdates } from '@/plugins/CheckForUpdates'
+import { ChangeMark, PluginList } from '@/plugins/PluginList'
+import { hasProblem, type Plugin } from '@/plugins/model'
+import { createSearch } from '@/plugins/search'
+import { usePlugins } from '@/plugins/usePlugins'
+import { useUpdates } from '@/plugins/useUpdates'
 
 const FILTERS = {
   all: { label: 'All plugins', empty: '', matches: () => true },
-  // An add-on with nothing to enable is always working.
+  // A plugin with nothing to enable is always working.
   on: {
     label: 'Enabled',
     empty: 'Nothing is enabled',
-    matches: (e: Addon) => !!e.installed && (e.installed.state ?? 'on') === 'on'
+    matches: (e: Plugin) => !!e.installed && (e.installed.state ?? 'on') === 'on'
   },
   off: {
     label: 'Disabled',
     empty: 'Nothing is disabled',
-    matches: (e: Addon) => !!e.installed?.state && e.installed.state !== 'on'
+    matches: (e: Plugin) => !!e.installed?.state && e.installed.state !== 'on'
   },
   problems: { label: 'With problems', empty: 'No problems', matches: hasProblem }
-} satisfies Record<string, { label: string; empty: string; matches: (e: Addon) => boolean }>
+} satisfies Record<string, { label: string; empty: string; matches: (e: Plugin) => boolean }>
 type Filter = keyof typeof FILTERS
 const isFilter = (value: string | null): value is Filter => !!value && Object.hasOwn(FILTERS, value)
 
-export function AddonsPage() {
-  const { installed, changed, isPending, error } = useAddons()
+export function PluginsPage() {
+  const { installed, changed, isPending, error } = usePlugins()
   const [params, setParams] = useSearchParams()
   const query = params.get('q') ?? ''
   const shown = params.get('show')
   const filter = isFilter(shown) ? shown : 'all'
-  // Both are kept in the address so that Back from an add-on returns to the same list.
+  // Both are kept in the address so that Back from a plugin returns to the same list.
   const narrow = (q: string, show: Filter) =>
     setParams({ ...(q && { q }), ...(show !== 'all' && { show }) }, { replace: true })
   const search = useMemo(() => {
@@ -48,12 +48,12 @@ export function AddonsPage() {
     return createSearch([...installed, ...changed.filter((e) => !ids.has(e.id))])
   }, [installed, changed])
   const found = search(query).filter(FILTERS[filter].matches)
-  const isNew = (e: Addon) => !e.installed
-  const needsSetup = (e: Addon) => e.installed?.state === 'setup'
+  const isNew = (e: Plugin) => !e.installed
+  const needsSetup = (e: Plugin) => e.installed?.state === 'setup'
   const groups = [
-    { title: 'New', addons: found.filter(isNew) },
-    { title: 'Needs setup', addons: found.filter(needsSetup), line: statusLine },
-    { title: 'Installed', addons: found.filter((e) => !isNew(e) && !needsSetup(e)), line: statusLine }
+    { title: 'New', plugins: found.filter(isNew) },
+    { title: 'Needs setup', plugins: found.filter(needsSetup), line: statusLine },
+    { title: 'Installed', plugins: found.filter((e) => !isNew(e) && !needsSetup(e)), line: statusLine }
   ]
   return (
     <Page
@@ -90,10 +90,10 @@ export function AddonsPage() {
       </div>
       {isPending && <Loading />}
       {error && !installed.length && <Message title="Couldn’t load your plugins">{error.message}</Message>}
-      {groups.map(({ title, addons, line }) =>
-        addons.length ? (
+      {groups.map(({ title, plugins, line }) =>
+        plugins.length ? (
           <Section key={title} title={title}>
-            <AddonList addons={addons} line={line} end={onOff} />
+            <PluginList plugins={plugins} line={line} end={onOff} />
           </Section>
         ) : null
       )}
@@ -121,15 +121,15 @@ export function AddonsPage() {
   )
 }
 
-/** What an add-on says about itself matters most when it's a problem. */
-function statusLine(e: Addon) {
+/** What a plugin says about itself matters most when it's a problem. */
+function statusLine(e: Plugin) {
   const status = e.installed?.status
   if (e.installed?.cantRun) return <span className="text-destructive">WebAssembly is disabled</span>
   if (status?.type === 'error') return <span className="text-destructive">{status.message}</span>
   return e.line
 }
 
-function onOff(e: Addon) {
+function onOff(e: Plugin) {
   if (e.change) return <ChangeMark change={e.change} />
   return e.installed?.state === 'off' && 'Disabled'
 }

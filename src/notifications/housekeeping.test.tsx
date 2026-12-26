@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { FailingAddons } from '@/addons/FailingAddons'
+import { FailingPlugins } from '@/plugins/FailingPlugins'
 import { connection } from '@/server/connection'
 import { queries } from '@/server/queries'
 import { useAnnouncements } from './housekeeping'
@@ -33,7 +33,7 @@ function open() {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <FailingAddons>{children}</FailingAddons>
+        <FailingPlugins>{children}</FailingPlugins>
       </MemoryRouter>
     </QueryClientProvider>
   )

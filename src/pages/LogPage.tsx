@@ -6,23 +6,23 @@ import { LogLines } from '@/components/LogLines'
 import { Loading, Message } from '@/components/Message'
 import { Page } from '@/components/Page'
 import { Switch } from '@/components/ui/switch'
-import { addressOf } from '@/addons/AddonList'
-import { linesAbout } from '@/addons/log'
-import type { Addon } from '@/addons/model'
-import { useAddon } from '@/addons/useAddons'
+import { addressOf } from '@/plugins/PluginList'
+import { linesAbout } from '@/plugins/log'
+import type { Plugin } from '@/plugins/model'
+import { usePlugin } from '@/plugins/usePlugins'
 import { useServerLog } from '@/server/connection'
 import { useQuery } from '@tanstack/react-query'
 import { queries, useSavePlugin } from '@/server/queries'
 
 export function LogPage() {
   const id = useParams().id!
-  const { addon, isPending } = useAddon(id)
-  if (!addon?.installed)
+  const { plugin, isPending } = usePlugin(id)
+  if (!plugin?.installed)
     return <Page back="/plugins">{isPending ? <Loading /> : <Message title="Not installed" />}</Page>
-  return <Log addon={addon} />
+  return <Log plugin={plugin} />
 }
 
-function Log({ addon: e }: { addon: Addon }) {
+function Log({ plugin: e }: { plugin: Plugin }) {
   const [everything, setEverything] = useState(false)
   const log = useServerLog()
   const lines = everything ? log : linesAbout(log, e)
@@ -42,9 +42,9 @@ function Log({ addon: e }: { addon: Addon }) {
 }
 
 /** What the server records for a plugin, beyond what it logs anyway. */
-function Recording({ plugin }: { plugin: NonNullable<NonNullable<Addon['installed']>['plugin']> }) {
+function Recording({ plugin }: { plugin: NonNullable<NonNullable<Plugin['installed']>['plugin']> }) {
   const save = useSavePlugin(plugin.id)
-  // The server keeps no add-on's data log while this is off, whatever the add-on's own switch says.
+  // The server keeps no plugin's data log while this is off, whatever the plugin's own switch says.
   const isAllowed = useQuery(queries.serverSettings).data?.options.enablePluginLogging !== false
   const set = (options: { enableDebug: boolean } | { enableLogging: boolean }) =>
     save.mutate(

@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Card } from '@/components/Card'
 import { queries } from '@/server/queries'
-import type { Plugin } from '@/server/types'
+import type { ServerPlugin } from '@/server/types'
 
 /**
  * A settings screen the plugin brings itself. It runs in a frame with the Bootstrap styles it expects, so they
  * can't leak into this UI. The frame is on the same site, so it separates styles and scripts but is not a security boundary.
  */
-export function CustomPanel({ plugin }: { plugin: Plugin }) {
+export function CustomPanel({ plugin }: { plugin: ServerPlugin }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const client = useQueryClient()
   const [height, setHeight] = useState(320)

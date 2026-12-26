@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import { Card } from '@/components/Card'
 import { Message } from '@/components/Message'
-import { plainText } from '@/addons/log'
+import { plainText } from '@/plugins/log'
 import type { LogLine } from '@/server/types'
 
 /** Lines from the server log, following the newest. */

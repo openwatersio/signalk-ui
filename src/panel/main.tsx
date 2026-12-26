@@ -8,7 +8,7 @@ import '@fortawesome/fontawesome-free/css/all.min.css'
 import 'simple-line-icons/dist/styles/simple-line-icons.css'
 import './panel.css'
 import { request } from '@/server/http'
-import type { Plugin } from '@/server/types'
+import type { ServerPlugin } from '@/server/types'
 import { loadPanel } from './remote'
 
 /* The page inside the frame that shows a plugin's own settings screen. See settings/CustomPanel.tsx. */
@@ -39,7 +39,7 @@ void start()
 async function start() {
   const reactRoot = ReactDOMClient.createRoot(root)
   try {
-    const [plugins, screen] = await Promise.all([request<Plugin[]>('/skServer/plugins'), loadPanel(packageName)])
+    const [plugins, screen] = await Promise.all([request<ServerPlugin[]>('/skServer/plugins'), loadPanel(packageName)])
     const plugin = plugins.find((p) => p.id === pluginId)
     if (!plugin) throw new Error(`${packageName} isn’t running.`)
     let options = plugin.data ?? {}

@@ -29,7 +29,7 @@ export interface PluginOptions {
   [key: string]: unknown
 }
 
-export interface Plugin {
+export interface ServerPlugin {
   id: string
   packageName: string
   name: string
@@ -125,7 +125,7 @@ export interface StoreDetail {
   fetchedAt?: number
 }
 
-/** One automatic check of an add-on, by the plugin registry or by the server itself. */
+/** One automatic check of a plugin, by the plugin registry or by the server itself. */
 export interface Check {
   id: string
   status: 'ok' | 'warn' | 'fail'

@@ -10,6 +10,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,12 +50,14 @@ fun AccountPage(
     val saved by session.saved.collectAsStateWithLifecycle()
     val state by session.state.collectAsStateWithLifecycle()
     val home by session.home.collectAsStateWithLifecycle()
+    val units by session.units.collectAsStateWithLifecycle()
     val isAlerting by alerts.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val browser = LocalUriHandler.current
     // The boat asked about stays the same if another opens meanwhile.
     var signingOut by remember { mutableStateOf<Session?>(null) }
     var isSwitching by remember { mutableStateOf(false) }
+    LaunchedEffect(session, state.url) { session.loadUnits() }
     val access = state.access
     // It has a sign-in that was never used at this address, and so isn't sent there.
     val isStrange = state.url != null && saved.tokenFor(state.url) == null
@@ -65,7 +68,10 @@ fun AccountPage(
         val isWaiting = canSignIn && saved.request != null
         val canAsk = canSignIn && !isWaiting && access?.canAsk == true
         val hasSettings = access?.isAdmin == true && state.url != null && home.settings != null
-        val rows = 2 + (if (hasSettings) 1 else 0) + (if (canSignIn || hasSession) 1 else 0) + if (canAsk) 1 else 0
+        val current = units.choice?.currentName
+        // Where the next row goes, after the boat's own and Servers.
+        val next = if (current == null) 2 else 3
+        val rows = next + (if (hasSettings) 1 else 0) + (if (canSignIn || hasSession) 1 else 0) + if (canAsk) 1 else 0
         single {
             Row(
                 saved.name, count = rows, onClick = { isSwitching = true }.takeIf { all.size > 1 }, icon = R.drawable.ic_design,
@@ -84,10 +90,13 @@ fun AccountPage(
             )
         }
         item { Row("Servers", 1, rows, { onOpen(Screen.Servers) }, R.drawable.ic_providers) }
-        if (hasSettings) item { Row("Settings", 2, rows, { onOpen(Screen.Settings) }, R.drawable.ic_settings) }
-        if (isWaiting) item { Row("See the request", 2, rows, { onOpen(Screen.Join(Joining.CLOSED)) }, R.drawable.ic_account) }
+        if (current != null) item {
+            Row("Units", 2, rows, { onOpen(Screen.Units) }.takeIf { units.choice?.canChange == true }, R.drawable.ic_units, line = { Text(current) })
+        }
+        if (hasSettings) item { Row("Settings", next, rows, { onOpen(Screen.Settings) }, R.drawable.ic_settings) }
+        if (isWaiting) item { Row("See the request", next, rows, { onOpen(Screen.Join(Joining.CLOSED)) }, R.drawable.ic_account) }
         else if (canSignIn) {
-            if (canAsk) item { Row("Request access", 2, rows, { onOpen(Screen.Join(Joining.ASKED)) }, R.drawable.ic_account) }
+            if (canAsk) item { Row("Request access", next, rows, { onOpen(Screen.Join(Joining.ASKED)) }, R.drawable.ic_account) }
             item { Row(WITH_PASSWORD, rows - 1, rows, { onOpen(Screen.SignIn) }, R.drawable.ic_key) }
         }
         if (hasSession) item { Row("Sign out", rows - 1, rows, { signingOut = session }, R.drawable.ic_account) }
