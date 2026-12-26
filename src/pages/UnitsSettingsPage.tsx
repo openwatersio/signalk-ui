@@ -19,6 +19,7 @@ import {
 } from '@/data/unitPresets'
 import { UnitsWarning, useSayPresetUnfinished } from '@/data/UnitsWarning'
 import { Sample } from '@/pages/PreferencesPage'
+import { BOAT_ADDRESS } from '@/settings/pages'
 
 /**
  * The boat's unit presets, for admins: which one is the default, and a list of them that opens each preset's own page
@@ -28,7 +29,7 @@ export function UnitsSettingsPage() {
   const { presets, boat, isPending } = useUnitChoice()
   const setBoat = useSetBoatUnits()
   return (
-    <Page title="Units" back="/settings" isBusy={isPending}>
+    <Page title="Units" back={BOAT_ADDRESS} isBusy={isPending}>
       <UnitsWarning />
       <Section>
         <Card>

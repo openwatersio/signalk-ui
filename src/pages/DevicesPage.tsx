@@ -14,6 +14,7 @@ import type { Permission } from '@/server/types'
 import { SAVED } from '@/settings/saved'
 import { accessUntil, descriptionOf, deviceName, deviceSchema, permissionTitle } from '@/settings/security'
 import { SecurityOn } from './UsersPage'
+import { BOAT_ADDRESS } from '@/settings/pages'
 
 const SettingsForm = lazy(() => import('@/settings/SettingsForm'))
 
@@ -21,7 +22,7 @@ const SettingsForm = lazy(() => import('@/settings/SettingsForm'))
 export function DevicesPage() {
   const devices = useQuery(queries.devices)
   return (
-    <Page title="Devices" back="/settings">
+    <Page title="Devices" back={BOAT_ADDRESS}>
       <SecurityOn>
         <Loaded query={devices} what="the devices">
           {(list) =>

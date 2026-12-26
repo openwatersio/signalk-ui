@@ -1,6 +1,6 @@
 # Where things live
 
-This is how the UI is organized. Developer tools, the search for the whole app and a list of every alert are not built yet. Neither is the main menu as it is here: today it also has Notifications and Account, Settings is for admins, and dashboards are tabs or dots inside Home. The [roadmap](ROADMAP.md) has what remains.
+This is how the UI is organized. Developer tools, the search for the whole app and a list of every alert are not built yet. Neither is the main menu as it is here: today it also has Notifications, and dashboards are tabs or dots inside Home. The [roadmap](ROADMAP.md) has what remains.
 
 ## Goal
 
@@ -69,7 +69,7 @@ One search for the whole app: data paths, Settings pages, installed plugins and 
 - **Wide screens:** a search field in the bar at the top of every page.
 - **Phone:** the main menu as a floating bar of tabs at the bottom, with a round search button beside it, as in iOS apps.
 
-Settings has a search of its own at the top of its first page. It finds the pages and the single settings on them, and a result leads straight to its setting. The pages below it don't repeat the search. Plugins' settings aren't in it, and a long plugin form has a search box of its own.
+Settings has a search of its own at the top of its first page and of the boat's page. It finds the pages and the single settings on them, and a result leads straight to its setting. The pages below them don't repeat the search. Plugins' settings aren't in it, and a long plugin form has a search box of its own.
 
 The search for the whole app comes after the rest of the stock UI is covered. It might arrive with Home, as part of an app launcher. That's undecided.
 

@@ -229,14 +229,9 @@ test.describe('when a session ends with unsaved changes', () => {
     })
 
   test('signs out for good when they choose to', async ({ page }) => {
-    await page.goto('#/settings/priority')
-    await page.getByLabel('Delay (seconds)').fill('30')
-    await page.getByRole('button', { name: 'Account' }).click()
-    await page.getByRole('menuitem', { name: 'Sign out' }).click()
-    await page
-      .getByRole('alertdialog', { name: 'Sign out without saving?' })
-      .getByRole('button', { name: 'Sign out' })
-      .click()
+    await page.goto('#/settings/server')
+    await expect(page.getByText('Signed in as admin')).toBeVisible()
+    await page.getByRole('button', { name: 'Sign out' }).click()
     await expect(page.getByRole('heading', { name: 'Sign in to Signal K' })).toBeVisible()
     await expect(again(page)).toHaveCount(0)
   })

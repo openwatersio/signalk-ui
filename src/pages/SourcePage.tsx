@@ -25,6 +25,7 @@ import { useBoatData, useNow } from '@/data/useBoatData'
 import { addressOf } from '@/plugins/PluginList'
 import { Field } from '@/components/Field'
 import { queries, useAdminQuery, useRenameSource } from '@/server/queries'
+import { BOAT_ADDRESS } from '@/settings/pages'
 
 /**
  * Where a device's page is, under its connection in Settings. A plugin's own data has no device, so the connection's
@@ -343,7 +344,7 @@ export function SourcePage() {
     ['Talker ID', info?.talker]
   ].filter(([, value]) => value !== undefined && value !== '')
   return (
-    <Page title={title} back={configured ? `/settings/connections/${encodeURIComponent(connection)}` : '/settings'}>
+    <Page title={title} back={configured ? `/settings/connections/${encodeURIComponent(connection)}` : BOAT_ADDRESS}>
       <Card>
         {details.map(([name, value]) => (
           <Row key={String(name)} title={name} end={String(value)} />

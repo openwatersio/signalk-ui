@@ -1,6 +1,6 @@
 # The main menu
 
-**Status: not built.** The menu today is Home, Data and Plugins, then Settings, Notifications and Account, with the dashboards as tabs or dots inside Home. The [build order](../ROADMAP.md#the-main-menu-in-order) is in the roadmap.
+**Status: [Settings](#settings) is built on the web, and the rest isn't.** The web's menu today is Home, Data and Plugins, then Notifications and Settings, with the dashboards as tabs or dots inside Home. The [build order](../ROADMAP.md#the-main-menu-in-order) is in the roadmap.
 
 The menu holds the places someone goes: the dashboards, then Data, Plugins and Settings. Notifications is a bell on every page, and what a person and a device need is in Settings. It is the same on the web, iPhone, iPad and Android, except that the phone apps have no Plugins until [it is built there](../native/PLAN.md#stages).
 
@@ -77,7 +77,7 @@ Settings is in the menu for everyone. Its first row is the boat, and the rest be
 
 | Row | Leads to | Where |
 | --- | --- | --- |
-| **The boat's name,** with who is signed in under it, "Not signed in", or "Security is disabled, so nobody signs in" | [The boat's page](#the-boats-page) | Everywhere |
+| **The boat's name,** or "Signal K" for a boat without one, with who is signed in under it, "Not signed in", or "Security is disabled, so nobody signs in" | [The boat's page](#the-boats-page) | Everywhere |
 | **Boats** | The list of boats, to switch, add and remove | The phone apps. Home keeps its own way to switch |
 | **Preferences** | Colors, units, sound and the Home background | The web |
 | **Appearance** and **Alerts,** under "This iPhone" or "This phone" | Each its own page | The phone apps |

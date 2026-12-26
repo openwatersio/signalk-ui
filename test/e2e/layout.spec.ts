@@ -27,6 +27,8 @@ const PAGES = {
   'source device': '#/settings/connections/nmea0183-sample-data/devices/II',
   settings: '#/settings',
   'settings search': '#/settings?q=port',
+  'the boat’s page': '#/settings/server',
+  preferences: '#/preferences',
   boat: '#/settings/boat',
   antennas: '#/settings/antennas',
   users: '#/settings/users',
@@ -58,7 +60,9 @@ for (const [name, address] of Object.entries(PAGES)) {
     await expect(
       page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: NOTIFICATIONS })
     ).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Account' })).toBeVisible()
+    await expect(
+      page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings', exact: true })
+    ).toBeVisible()
     const title = page.getByRole('heading', { level: 1 })
     for (const width of [320, page.viewportSize()!.width]) {
       await page.setViewportSize({ width, height: 820 })

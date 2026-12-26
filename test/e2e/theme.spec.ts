@@ -1,5 +1,6 @@
 import { expect, test } from '../fixtures'
 import { report } from '../report'
+import { openPreferences } from '../account'
 
 test.use({ colorScheme: 'light' })
 
@@ -40,8 +41,7 @@ test('the boat chooses the colors, until someone picks others', async ({ page })
     await report(page, { 'environment.displayMode': 'day' })
     await expect(html).toHaveAttribute('data-theme', 'light')
 
-    await page.getByRole('button', { name: 'Account' }).click()
-    await page.getByRole('menuitem', { name: 'Preferences' }).click()
+    await openPreferences(page)
     const colors = page.getByRole('combobox', { name: 'Colors' })
     const choose = async (name: RegExp) => {
       await colors.click()

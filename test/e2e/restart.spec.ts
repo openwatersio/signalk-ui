@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '../fixtures'
+import { askToRestart } from '../account'
 
 const restartBar = (page: Page) => page.getByRole('status').filter({ hasText: /^Restart Signal K/ })
 const save = (page: Page) => page.getByRole('button', { name: 'Save', exact: true }).click()
@@ -54,9 +55,7 @@ test('knows that Signal K restarted with live data off', async ({ page }) => {
 
 test('says so when the request to restart never reaches Signal K', async ({ page }) => {
   await page.route('**/skServer/restart', (route) => route.abort())
-  await page.goto('#/plugins')
-  await page.getByRole('button', { name: 'Account' }).click()
-  await page.getByRole('menuitem', { name: 'Restart Signal K' }).click()
+  await askToRestart(page)
   await page.getByRole('alertdialog').getByRole('button', { name: 'Restart' }).click()
   await expect(page.getByText('Couldn’t restart Signal K')).toBeVisible()
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
@@ -64,9 +63,7 @@ test('says so when the request to restart never reaches Signal K', async ({ page
 
 test('is as far from the bottom of its box as from the top while it restarts', async ({ page }) => {
   await page.route('**/skServer/restart', (route) => route.fulfill({ json: 'Restarting' }))
-  await page.goto('#/plugins')
-  await page.getByRole('button', { name: 'Account' }).click()
-  await page.getByRole('menuitem', { name: 'Restart Signal K' }).click()
+  await askToRestart(page)
   await page.getByRole('alertdialog').getByRole('button', { name: 'Restart' }).click()
   const title = page.getByRole('heading', { name: 'Restarting Signal K…' })
   await expect(title).toBeVisible()
@@ -83,10 +80,10 @@ test('offers no restart that Signal K would refuse, with security off', async ({
   await page.route('**/skServer/loginStatus', (route) =>
     route.fulfill({ json: { status: 'notLoggedIn', authenticationRequired: false } })
   )
-  await page.goto('#/plugins')
-  await page.getByRole('button', { name: 'Account' }).click()
-  await expect(page.getByRole('menuitem', { name: 'Preferences' })).toBeVisible()
-  await expect(page.getByRole('menuitem', { name: 'Restart Signal K' })).toHaveCount(0)
+  await page.goto('#/settings/server')
+  await expect(page.getByText('Security is disabled, so nobody signs in')).toBeVisible()
+  await expect(page.getByText(/^Signal K \d/)).toBeVisible()
+  await expect(page.getByText('Restart Signal K')).toHaveCount(0)
 })
 
 test('asks for a restart when the server says that a moved antenna needs one', async ({ page }) => {

@@ -7,6 +7,7 @@ import { Page } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { queries, useSaveAntennas } from '@/server/queries'
 import { antennaSchema, explainErrors, sourcesFor, toForm, toServer } from '@/settings/antennas'
+import { BOAT_ADDRESS } from '@/settings/pages'
 
 const SettingsForm = lazy(() => import('@/settings/SettingsForm'))
 
@@ -17,7 +18,7 @@ export function AntennasPage() {
   const save = useSaveAntennas()
   const data = settings.data
   return (
-    <Page title="GPS antennas" back="/settings">
+    <Page title="GPS antennas" back={BOAT_ADDRESS}>
       {data && reporting.data ? (
         <Suspense fallback={<Loading />}>
           <SettingsForm

@@ -7,7 +7,7 @@ const restartBar = (page: Page) => page.getByRole('status').filter({ hasText: /^
 const saveButton = (page: Page) => page.getByRole('button', { name: 'Save' })
 
 test('saves the boat, and keeps what was left empty empty', async ({ page }) => {
-  await page.goto('#/settings')
+  await page.goto('#/settings/server')
   await page.getByRole('link', { name: /^Boat/ }).click()
   await page.getByLabel('Name').fill('Wren')
   await page.getByLabel('Length overall (m)').fill('11.6')
@@ -37,7 +37,7 @@ test('saves the boat, and keeps what was left empty empty', async ({ page }) => 
 })
 
 test('places a GPS antenna', async ({ page }) => {
-  await page.goto('#/settings')
+  await page.goto('#/settings/server')
   await page.getByRole('link', { name: /^GPS antennas/ }).click()
   await page.getByRole('button', { name: /^Add/ }).click()
   await page.getByRole('combobox', { name: 'Source' }).click()
@@ -115,7 +115,7 @@ test.describe('access requests', () => {
     })
     expect(asked.status()).toBe(202)
 
-    await page.goto('#/settings')
+    await page.goto('#/settings/server')
     await page.getByRole('link', { name: /^Notifications, \d+ waiting/ }).click()
     const card = page.getByRole('group', { name: 'Helm display wants access' })
     await card.getByRole('combobox', { name: 'Permission' }).click()
@@ -123,7 +123,7 @@ test.describe('access requests', () => {
     await card.getByRole('button', { name: 'Approve' }).click()
     await expect(card).toHaveCount(0)
 
-    await page.goto('#/settings')
+    await page.goto('#/settings/server')
     await page.getByRole('link', { name: /^Devices/ }).click()
     await expect(page.getByRole('link', { name: /^Helm display\s*Read and write · Never expires/ })).toBeVisible()
     await device.dispose()
@@ -334,7 +334,7 @@ test.describe('access requests', () => {
 })
 
 test('saves network settings, which then wait for a restart', async ({ page }) => {
-  await page.goto('#/settings')
+  await page.goto('#/settings/server')
   const before = await (await page.request.get('/skServer/settings')).json()
   await page.getByRole('link', { name: /^Network/ }).click()
   await page.getByRole('switch', { name: 'Compress live data' }).click()
@@ -545,7 +545,7 @@ test('says when it couldn’t search every setting', async ({ page }) => {
   await page.getByRole('button', { name: 'Try again' }).click()
   await expect(page.getByRole('link', { name: /^Compress live data/ })).toBeVisible()
   await page.getByLabel('Search settings').fill('-')
-  await expect(page.getByRole('heading', { name: 'People and devices' })).toBeVisible()
+  await expect(page.getByRole('main').getByRole('link', { name: /^Preferences/ })).toBeVisible()
 })
 
 test('records more detail in the server log', async ({ page }) => {
@@ -609,7 +609,7 @@ test('puts sources in order', async ({ page }) => {
     sent = route.request().postDataJSON()
     return route.fulfill({ json: { result: 'ok' } })
   })
-  await page.goto('#/settings')
+  await page.goto('#/settings/server')
   await page.getByRole('link', { name: /^Source priority/ }).click()
   const group = page.getByRole('region', { name: 'Position and Speed over ground' })
   await group.getByRole('button', { name: 'Move gps2.GP up' }).click()
@@ -632,7 +632,7 @@ test('asks before leaving an unsaved source priority', async ({ page }) => {
   await expect(page.getByLabel('Delay (seconds)')).toHaveValue('30')
   await page.getByRole('button', { name: 'Back' }).click()
   await dialog.getByRole('button', { name: 'Leave' }).click()
-  await expect(page).toHaveURL(/#\/settings$/)
+  await expect(page).toHaveURL(/#\/settings\/server$/)
 })
 
 test('saves data timeouts', async ({ page }) => {
@@ -666,7 +666,7 @@ async function holdSave(page: Page, method: string) {
 }
 
 test('adds a connection, changes it, turns it off and removes it', async ({ page }) => {
-  await page.goto('#/settings')
+  await page.goto('#/settings/server')
   await page.getByRole('link', { name: /^Connections/ }).click()
   await page.getByRole('link', { name: 'Add connection' }).click()
   await page.getByLabel('Name').fill('plotter')
@@ -748,7 +748,7 @@ test('chooses which plugin answers for history, and says when the chosen one is 
     says({ ids, defaultId: 'two', configuredId, configuredAvailable: false })
     choose = () => says({ ids, defaultId: 'one', configuredId: 'one', configuredAvailable: true })
   })
-  await page.goto('#/settings')
+  await page.goto('#/settings/server')
   await page.getByRole('link', { name: /^History/ }).click()
   await expect(page.getByText(/isn’t running, so two is in use for now/)).toBeVisible()
   await page.getByRole('link', { name: /^Notifications, \d waiting/ }).click()
@@ -774,7 +774,7 @@ test('leaves History out on a Signal K too old to say what keeps it', async ({ p
   await page.route('**/signalk', (route) =>
     route.fulfill({ json: { server: { id: 'signalk-server-node', version: '2.30.0' } } })
   )
-  await page.goto('#/settings')
+  await page.goto('#/settings/server')
   await expect(page.getByRole('link', { name: /^Data timeouts/ })).toBeVisible()
   await expect(page.getByRole('link', { name: /^History/ })).toBeHidden()
   await page.goto('#/settings/history')
