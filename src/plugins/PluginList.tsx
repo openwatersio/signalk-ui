@@ -3,8 +3,8 @@ import { cn } from 'cn'
 import { TriangleAlert } from 'lucide-react'
 import { Card, Row } from '@/components/Card'
 import { Spinner } from '@/components/Message'
-import { hasProblem, needsAttention, type Change, type Addon } from './model'
-import { AddonIcon } from './AddonIcon'
+import { hasProblem, needsAttention, type Change, type Plugin } from './model'
+import { PluginIcon } from './PluginIcon'
 
 // One card of rows on a phone, then as many columns of cards as fit.
 const LAYOUT = cn(
@@ -18,27 +18,27 @@ const SHORT = cn(
 )
 const CELL = '@2xl:rounded-card @2xl:bg-card @2xl:shadow-card @2xl:not-last:after:hidden'
 
-interface AddonListProps {
-  addons: Addon[]
+interface PluginListProps {
+  plugins: Plugin[]
   short?: boolean
-  /** The line under each name. Defaults to what the add-on does. */
-  line?: (addon: Addon) => ReactNode
+  /** The line under each name. Defaults to what the plugin does. */
+  line?: (plugin: Plugin) => ReactNode
   /** Marks at the end of each row. Defaults to "Installed" and anything in progress. */
-  end?: (addon: Addon) => ReactNode
+  end?: (plugin: Plugin) => ReactNode
   /** A button beside each row. */
-  action?: (addon: Addon) => ReactNode
+  action?: (plugin: Plugin) => ReactNode
 }
 
-export function AddonList({ addons, short, line = (e) => e.line, end = installState, action }: AddonListProps) {
+export function PluginList({ plugins, short, line = (e) => e.line, end = installState, action }: PluginListProps) {
   return (
     <Card className={cn(LAYOUT, short && SHORT)}>
-      {addons.map((e) => {
+      {plugins.map((e) => {
         const mark = end(e)
         return (
           <Row
             key={e.id}
             to={addressOf(e)}
-            media={<AddonIcon addon={e} />}
+            media={<PluginIcon plugin={e} />}
             title={e.name}
             line={line(e)}
             end={withProblem(e, mark)}
@@ -51,11 +51,11 @@ export function AddonList({ addons, short, line = (e) => e.line, end = installSt
   )
 }
 
-export const addressOf = (e: Pick<Addon, 'id'>, page?: 'about' | 'log' | 'versions' | 'changes' | 'checks') =>
+export const addressOf = (e: Pick<Plugin, 'id'>, page?: 'about' | 'log' | 'versions' | 'changes' | 'checks') =>
   `/plugins/${encodeURIComponent(e.id)}${page ? `/${page}` : ''}`
 
 /** Where an update goes from and to. Until a restart, what is installed says the version it had before. */
-export function versionsOf({ installed, change }: Addon) {
+export function versionsOf({ installed, change }: Plugin) {
   if (!installed) return undefined
   // Trying again after a failure goes to the newest.
   const to = change?.step === 'failed' ? (installed.update ?? change.version) : (change?.version ?? installed.update)
@@ -64,27 +64,27 @@ export function versionsOf({ installed, change }: Addon) {
   return change?.step === 'done' ? undefined : installed.version
 }
 
-/** One mark for anything wrong with an add-on. Its page says what. Color is kept for what someone can act on. */
-const Problem = ({ addon }: { addon: Addon }) => (
+/** One mark for anything wrong with a plugin. Its page says what. Color is kept for what someone can act on. */
+const Problem = ({ plugin }: { plugin: Plugin }) => (
   <TriangleAlert
     role="img"
     aria-label="Has a problem"
-    className={cn('size-4', needsAttention(addon) && 'text-destructive')}
+    className={cn('size-4', needsAttention(plugin) && 'text-destructive')}
   />
 )
 
-/** The end of a row, led by the mark when something is wrong with the add-on. */
-export const withProblem = (e: Addon, mark: ReactNode) =>
+/** The end of a row, led by the mark when something is wrong with the plugin. */
+export const withProblem = (e: Plugin, mark: ReactNode) =>
   hasProblem(e) ? (
     <>
-      <Problem addon={e} />
+      <Problem plugin={e} />
       {mark}
     </>
   ) : (
     mark
   )
 
-function installState(e: Addon) {
+function installState(e: Plugin) {
   if (e.change) return <ChangeMark change={e.change} />
   return e.installed && 'Installed'
 }
@@ -105,4 +105,4 @@ export function ChangeMark({ change }: { change: Change }) {
   )
 }
 
-export const listNames = (addons: { name: string }[]) => new Intl.ListFormat('en').format(addons.map((e) => e.name))
+export const listNames = (plugins: { name: string }[]) => new Intl.ListFormat('en').format(plugins.map((e) => e.name))

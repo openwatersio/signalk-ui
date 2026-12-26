@@ -7,7 +7,7 @@ import remarkGfm from 'remark-gfm'
 const REMARK = [remarkGfm]
 const REHYPE = [rehypeRaw, rehypeSanitize]
 
-/** Written by the add-on's author, so it is cleaned of anything that could run or restyle the page. */
+/** Written by the plugin's author, so it is cleaned of anything that could run or restyle the page. */
 function Readme({ text, website, keepsTitles }: { text: string; website?: string; keepsTitles?: boolean }) {
   // New components on every render would take each link and picture off the page and put it back.
   const components = useMemo((): Components => {
@@ -47,5 +47,5 @@ function Readme({ text, website, keepsTitles }: { text: string; website?: string
   )
 }
 
-// The page around it draws again whenever the server reports anything about the add-on.
+// The page around it draws again whenever the server reports anything about the plugin.
 export default memo(Readme)

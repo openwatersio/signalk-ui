@@ -3,13 +3,13 @@ import { toast } from 'sonner'
 import { Loading, Message } from '@/components/Message'
 import { ButtonLink } from '@/components/ButtonLink'
 import { useSavePlugin } from '@/server/queries'
-import type { Plugin } from '@/server/types'
+import type { ServerPlugin } from '@/server/types'
 import { CustomPanel } from './CustomPanel'
 
 const SettingsForm = lazy(() => import('./SettingsForm'))
 
 /** A plugin's settings: its own screen if it has one, otherwise a form made from its schema. */
-export function PluginSettings({ plugin }: { plugin: Plugin }) {
+export function PluginSettings({ plugin }: { plugin: ServerPlugin }) {
   const save = useSavePlugin(plugin.id)
   const isCustom = plugin.keywords?.includes('signalk-plugin-configurator')
   const hasFields = Object.keys(plugin.schema?.properties ?? {}).length > 0
@@ -40,7 +40,7 @@ export function PluginSettings({ plugin }: { plugin: Plugin }) {
 }
 
 /** Some schemas can't be turned into a form. That shouldn't take the rest of the page with it. */
-class FormProblem extends Component<{ plugin: Plugin; children: ReactNode }, { failed: boolean }> {
+class FormProblem extends Component<{ plugin: ServerPlugin; children: ReactNode }, { failed: boolean }> {
   override state = { failed: false }
   static getDerivedStateFromError = () => ({ failed: true })
   override render() {

@@ -1,7 +1,7 @@
-import type { Plugin, Status, Store, StoreEntry, Webapp } from '@/server/types'
+import type { ServerPlugin, Status, Store, StoreEntry, Webapp } from '@/server/types'
 import { STARTER_ENTRIES } from './starterSet'
 
-/** What is happening to an add-on's package. Everything after `done` needs a restart to take effect. */
+/** What is happening to a plugin's package. Everything after `done` needs a restart to take effect. */
 export interface Change {
   step: 'waiting' | 'working' | 'done' | 'failed'
   kind: 'install' | 'update' | 'uninstall'
@@ -9,12 +9,8 @@ export interface Change {
   version?: string
 }
 
-/**
- * One installable package, put together from everything the server knows about it: a plugin, a webapp or both. The UI
- * calls it a plugin. `scripts/native.mjs` reads starter-set.md here at the commit each phone app is pinned to, so the
- * folder keeps its name.
- */
-export interface Addon {
+/** One installable package, put together from everything the server knows about it: a plugin, a webapp or both. */
+export interface Plugin {
   /** Package name. */
   id: string
   name: string
@@ -39,7 +35,7 @@ export interface Addon {
   deprecated?: string | true
   /** False for one the server's store doesn't list, such as one installed by hand. */
   isListed: boolean
-  /** Other add-ons it can't work without. Installing it installs them. */
+  /** Other plugins it can't work without. Installing it installs them. */
   requires: string[]
   recommends: string[]
   downloads: number
@@ -49,7 +45,7 @@ export interface Addon {
   installed?: {
     version: string
     bundled: boolean
-    plugin?: Plugin
+    plugin?: ServerPlugin
     /** Where its own page is, when it has one and is on. */
     open?: string
     /** Only plugins turn on and off. `setup` is one with settings that has never been set up or turned on. */
@@ -65,13 +61,13 @@ export interface Addon {
 }
 
 interface Sources {
-  plugins?: Plugin[]
+  plugins?: ServerPlugin[]
   webapps?: Webapp[]
   store?: Store
   statuses?: Status[]
 }
 
-/** The store lists Signal K's own update among the add-ons while it installs, and when that failed. */
+/** The store lists Signal K's own update among the plugins while it installs, and when that failed. */
 export const SERVER_PACKAGE = 'signalk-server'
 
 const HIDDEN = new Set(['@signalk/server-admin-ui'])
@@ -93,7 +89,7 @@ const CATALOG_CATEGORIES: Record<string, number> = {
   'Database & History': 9
 }
 
-export function buildAddons({ plugins = [], webapps = [], store, statuses = [] }: Sources): Addon[] {
+export function buildPlugins({ plugins = [], webapps = [], store, statuses = [] }: Sources): Plugin[] {
   const entries = new Map<string, StoreEntry>()
   for (const list of [store?.available, store?.installed, store?.installing]) {
     for (const entry of list ?? []) entries.set(entry.name, { ...entries.get(entry.name), ...entry })
@@ -108,7 +104,7 @@ export function buildAddons({ plugins = [], webapps = [], store, statuses = [] }
   const names = new Set([...pluginOf.keys(), ...webappOf.keys(), ...entries.keys()])
   return [...names]
     .filter((id) => !HIDDEN.has(id))
-    .map((id): Addon => {
+    .map((id): Plugin => {
       const entry = entries.get(id)
       const plugin = pluginOf.get(id)
       const webapp = webappOf.get(id)
@@ -127,7 +123,7 @@ export function buildAddons({ plugins = [], webapps = [], store, statuses = [] }
         category:
           starter?.category ?? entry?.categories?.map((c) => CATALOG_CATEGORIES[c]).find((c) => c !== undefined),
         inStarterSet: !!starter,
-        // The server only serves an add-on's own files once it has started with it.
+        // The server only serves a plugin's own files once it has started with it.
         icon: (installedVersion && entry?.installedIconUrl) || iconOf(webapp) || entry?.appIcon,
         version: entry?.version ?? installedVersion ?? '',
         author: (entry?.author ?? '').replace(/\s*[<(].*$/, ''),
@@ -169,13 +165,13 @@ export function buildAddons({ plugins = [], webapps = [], store, statuses = [] }
 }
 
 /** A newer version that isn't on its way yet. One that failed can be tried again. */
-export const hasUpdate = (e: Addon) => !!e.installed?.update && (!e.change || e.change.step === 'failed')
+export const hasUpdate = (e: Plugin) => !!e.installed?.update && (!e.change || e.change.step === 'failed')
 
-/** An install, update or removal that failed, an add-on that can't run here, or an error that it reports. */
+/** An install, update or removal that failed, a plugin that can't run here, or an error that it reports. */
 export type Problem = 'change' | 'cantRun' | 'error'
 
-/** What is wrong with an add-on that someone can do something about. */
-export const problemsOf = (e: Addon): Problem[] => {
+/** What is wrong with a plugin that someone can do something about. */
+export const problemsOf = (e: Plugin): Problem[] => {
   const problems: Problem[] = []
   if (e.change?.step === 'failed') problems.push('change')
   if (e.installed?.cantRun) problems.push('cantRun')
@@ -183,10 +179,10 @@ export const problemsOf = (e: Addon): Problem[] => {
   return problems
 }
 
-export const needsAttention = (e: Addon) => problemsOf(e).length > 0
+export const needsAttention = (e: Plugin) => problemsOf(e).length > 0
 
-/** Being given up on by its author counts: it is something to know before installing or keeping an add-on. */
-export const hasProblem = (e: Addon) => needsAttention(e) || !!e.deprecated
+/** Being given up on by its author counts: it is something to know before installing or keeping a plugin. */
+export const hasProblem = (e: Plugin) => needsAttention(e) || !!e.deprecated
 
 /** Addresses come from package authors, so only ones a browser opens as a web page become links. */
 export function webAddress(url?: string | null) {
@@ -202,7 +198,7 @@ export function webAddress(url?: string | null) {
 const kindOf = (isPlugin: boolean, isApp: boolean) =>
   isPlugin && isApp ? 'both' : isPlugin ? 'plugin' : isApp ? 'app' : undefined
 
-function stateOf(plugin: Plugin) {
+function stateOf(plugin: ServerPlugin) {
   if (plugin.data?.enabled) return 'on'
   const hasSettings = Object.keys(plugin.schema?.properties ?? {}).length > 0
   // What comes with the server is there whether or not anyone means to use it.

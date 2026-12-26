@@ -59,7 +59,7 @@ const OUTCOMES: Record<string, string> = {
   in_progress: 'still running'
 }
 
-/** Whether the Checks page has anything to show: checks, the author's test results, or how much the add-on is used. */
+/** Whether the Checks page has anything to show: checks, the author's test results, or how much the plugin is used. */
 export function hasChecks({ indicators, pluginCi }: Pick<StoreDetail, 'indicators' | 'pluginCi'> = {}) {
   const { stars, downloadsPerWeek, openIssues, contributors } = indicators?.rawMetrics ?? {}
   const hasNumbers = [stars, downloadsPerWeek, openIssues, contributors].some((n) => n != null)

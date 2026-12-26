@@ -5,7 +5,7 @@ import { Loading, Message } from '@/components/Message'
 import { Lead } from '@/components/Lead'
 import { Page } from '@/components/Page'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { useCanChooseHistory, useHistoryProviders } from '@/addons/useHistoryProviders'
+import { useCanChooseHistory, useHistoryProviders } from '@/plugins/useHistoryProviders'
 import { useChooseHistoryProvider } from '@/server/queries'
 
 export function HistoryPage() {

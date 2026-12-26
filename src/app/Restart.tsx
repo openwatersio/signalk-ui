@@ -13,9 +13,9 @@ import {
 import { Button } from '@/components/ui/button'
 import { Confirm } from '@/components/Confirm'
 import { Spinner } from '@/components/Message'
-import { listNames } from '@/addons/AddonList'
-import { SERVER_PACKAGE, type Addon } from '@/addons/model'
-import { useAddons } from '@/addons/useAddons'
+import { listNames } from '@/plugins/PluginList'
+import { SERVER_PACKAGE, type Plugin } from '@/plugins/model'
+import { usePlugins } from '@/plugins/usePlugins'
 import { connection } from '@/server/connection'
 import { ServerError } from '@/server/http'
 import { queries, restartServer, useLogin } from '@/server/queries'
@@ -122,7 +122,7 @@ export function RestartProvider({ children }: { children: ReactNode }) {
   )
 }
 
-const isBusy = ({ change }: Addon) => change?.step === 'working' || change?.step === 'waiting'
+const isBusy = ({ change }: Plugin) => change?.step === 'working' || change?.step === 'waiting'
 
 /** Only admins can restart Signal K, and it refuses everyone when security is off. */
 export function useCanRestart() {
@@ -130,8 +130,8 @@ export function useCanRestart() {
   return !!login?.authenticationRequired && login.userLevel === 'admin'
 }
 
-const isDone = ({ change }: Addon) => change?.step === 'done'
-const nameOf = ({ id, name }: Addon) => ({ name: id === SERVER_PACKAGE ? 'Signal K' : name })
+const isDone = ({ change }: Plugin) => change?.step === 'done'
+const nameOf = ({ id, name }: Plugin) => ({ name: id === SERVER_PACKAGE ? 'Signal K' : name })
 /** On a narrow screen a long list ends in how many more there are, which keeps the bar slim. */
 const MOST_NAMES = 4
 const listSome = (things: { name: string }[]) =>
@@ -144,7 +144,7 @@ const listSome = (things: { name: string }[]) =>
  * finishes any number of changes. For admins, since only they can restart it.
  */
 export function RestartBar() {
-  const { changed } = useAddons()
+  const { changed } = usePlugins()
   const settings = useWaiting()
   const { ask } = useRestart()
   const canRestart = useCanRestart()

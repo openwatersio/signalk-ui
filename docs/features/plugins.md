@@ -20,7 +20,7 @@ There are about 760 plugins. The rest of this page is how people find one among 
 
 ## Where the good content comes from
 
-Our own names, short lines and categories override the catalog's for the plugins people are most likely to want. They are in the [starter set](../../src/addons/starter-set.md), which the UI is built from.
+Our own names, short lines and categories override the catalog's for the plugins people are most likely to want. They are in the [starter set](../../src/plugins/starter-set.md), which the UI is built from.
 
 ## The pages
 

@@ -3,7 +3,7 @@ import type { Item } from './model'
 /**
  * A source reference, as in an item's `$source`, is the connection's ID followed by the device behind it:
  * `venus.com.victronenergy.tank.23` is device `com.victronenergy.tank.23` on connection `venus`, and `can0.115` is
- * NMEA 2000 address 115 on `can0`. An add-on's own data has no device part.
+ * NMEA 2000 address 115 on `can0`. A plugin's own data has no device part.
  */
 export const connectionOf = (ref: string) => ref.split('.')[0]!
 

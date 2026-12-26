@@ -11,21 +11,21 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Switch } from '@/components/ui/switch'
-import { About } from '@/addons/About'
-import { AddonIcon } from '@/addons/AddonIcon'
-import { addressOf } from '@/addons/AddonList'
-import type { Change, Addon } from '@/addons/model'
-import { useAddon } from '@/addons/useAddons'
-import { alongWith, useInstallOf } from '@/addons/useInstallOf'
+import { About } from '@/plugins/About'
+import { PluginIcon } from '@/plugins/PluginIcon'
+import { addressOf } from '@/plugins/PluginList'
+import type { Change, Plugin } from '@/plugins/model'
+import { usePlugin } from '@/plugins/usePlugins'
+import { alongWith, useInstallOf } from '@/plugins/useInstallOf'
 import { queries, useUninstall } from '@/server/queries'
 import { PluginSettings } from '@/settings/PluginSettings'
 import { useTurnOn } from '@/settings/useTurnOn'
 import { useQuery } from '@tanstack/react-query'
 
-/** One add-on. Before it's installed this is what it offers; afterwards it's where you set it up. */
-export function AddonPage() {
+/** One plugin. Before it's installed this is what it offers; afterwards it's where you set it up. */
+export function PluginPage() {
   const id = useParams().id!
-  const { addon: e, isPending, catalog } = useAddon(id)
+  const { plugin: e, isPending, catalog } = usePlugin(id)
   if (!e) {
     if (isPending || catalog.isPending)
       return (
@@ -43,10 +43,10 @@ export function AddonPage() {
       </Page>
     )
   }
-  return <Details key={e.id} addon={e} />
+  return <Details key={e.id} plugin={e} />
 }
 
-function Details({ addon: e }: { addon: Addon }) {
+function Details({ plugin: e }: { plugin: Plugin }) {
   const [isRemoving, setIsRemoving] = useState(false)
   const menu = useMenuItems(e, () => setIsRemoving(true))
   return (
@@ -54,11 +54,11 @@ function Details({ addon: e }: { addon: Addon }) {
       // What it offers fills a wide screen. Its settings are one column of rows, like any others.
       wide={!e.installed}
       title={e.name}
-      heading={<Heading addon={e} />}
+      heading={<Heading plugin={e} />}
       back={e.installed ? '/plugins' : '/plugins/add'}
       menu={menu}
     >
-      {e.change && <ChangeNotice addon={e} change={e.change} />}
+      {e.change && <ChangeNotice plugin={e} change={e.change} />}
       {e.installed?.cantRun && (
         <Notice>
           This plugin can’t run, because WebAssembly is turned off on this server.{' '}
@@ -68,29 +68,29 @@ function Details({ addon: e }: { addon: Addon }) {
         </Notice>
       )}
       {e.deprecated && <Notice>No longer maintained. {e.deprecated !== true && e.deprecated}</Notice>}
-      {e.installed ? <Installed addon={e} /> : <About addon={e} />}
-      {isRemoving && <Uninstall addon={e} onClose={() => setIsRemoving(false)} />}
+      {e.installed ? <Installed plugin={e} /> : <About plugin={e} />}
+      {isRemoving && <Uninstall plugin={e} onClose={() => setIsRemoving(false)} />}
     </Page>
   )
 }
 
-function Heading({ addon: e }: { addon: Addon }) {
+function Heading({ plugin: e }: { plugin: Plugin }) {
   return (
     <div className="flex flex-col gap-5 @lg:flex-row @lg:items-center">
       <div className="flex min-w-0 flex-1 items-center gap-4 px-1">
-        <AddonIcon addon={e} size={72} />
+        <PluginIcon plugin={e} size={72} />
         <div className="min-w-0">
           <h1 className="text-2xl leading-tight font-bold tracking-tight break-words">{e.name}</h1>
           <p className="mt-1 leading-snug text-muted-foreground">{e.line}</p>
         </div>
       </div>
-      <MainAction addon={e} />
+      <MainAction plugin={e} />
     </div>
   )
 }
 
 /** The one thing you most likely came to do. */
-function MainAction({ addon: e }: { addon: Addon }) {
+function MainAction({ plugin: e }: { plugin: Plugin }) {
   const install = useInstallOf(e)
   const size = 'w-full px-7 @lg:w-auto'
   const [isAsking, setIsAsking] = useState(false)
@@ -156,12 +156,12 @@ const CHANGES: Record<Change['kind'], { working: string; done: string; failed: s
   }
 }
 
-function ChangeNotice({ addon, change }: { addon: Addon; change: Change }) {
+function ChangeNotice({ plugin, change }: { plugin: Plugin; change: Change }) {
   const words = CHANGES[change.kind]
   const isOver = change.step === 'failed' || change.step === 'done'
-  const log = useQuery({ ...queries.installLog(addon.id), enabled: isOver }).data
+  const log = useQuery({ ...queries.installLog(plugin.id), enabled: isOver }).data
   if (!isOver) return null
-  const details = log?.log && <InstallLog name={addon.id} log={log.log} code={log.code} />
+  const details = log?.log && <InstallLog name={plugin.id} log={log.log} code={log.code} />
   if (change.step === 'failed')
     return (
       <Notice>
@@ -218,11 +218,11 @@ function InstallLog({ name, log, code }: { name: string; log: string; code?: num
 
 const Notice = ({ children }: { children: ReactNode }) => <Card className="mb-5 px-4 py-3.5">{children}</Card>
 
-function Installed({ addon: e }: { addon: Addon }) {
+function Installed({ plugin: e }: { plugin: Plugin }) {
   const plugin = e.installed!.plugin
   return (
     <>
-      <Overview addon={e} />
+      <Overview plugin={e} />
       <div className="mt-6">
         {plugin ? (
           <PluginSettings key={plugin.id} plugin={plugin} />
@@ -234,7 +234,7 @@ function Installed({ addon: e }: { addon: Addon }) {
   )
 }
 
-function Overview({ addon: e }: { addon: Addon }) {
+function Overview({ plugin: e }: { plugin: Plugin }) {
   const { plugin, status, version, blockedUpdate } = e.installed!
   const history = useQuery(queries.history).data
   const lastError = status?.lastError !== status?.message && status?.lastError
@@ -280,7 +280,7 @@ function Overview({ addon: e }: { addon: Addon }) {
   )
 }
 
-function TurnedOn({ plugin }: { plugin: NonNullable<NonNullable<Addon['installed']>['plugin']> }) {
+function TurnedOn({ plugin }: { plugin: NonNullable<NonNullable<Plugin['installed']>['plugin']> }) {
   const { isOn, isPending, set } = useTurnOn(plugin)
   return (
     <Row
@@ -292,7 +292,7 @@ function TurnedOn({ plugin }: { plugin: NonNullable<NonNullable<Addon['installed
 }
 
 /** Null when there are none, so that the page has no menu. */
-function useMenuItems(e: Addon, onUninstall: () => void) {
+function useMenuItems(e: Plugin, onUninstall: () => void) {
   const install = useInstallOf(e)
   const update = !e.change && e.installed?.update
   const canRemove = e.installed && !e.installed.bundled && e.change?.kind !== 'uninstall'
@@ -325,7 +325,7 @@ function useMenuItems(e: Addon, onUninstall: () => void) {
   )
 }
 
-function Uninstall({ addon: e, onClose }: { addon: Addon; onClose: () => void }) {
+function Uninstall({ plugin: e, onClose }: { plugin: Plugin; onClose: () => void }) {
   const [deleteData, setDeleteData] = useState(false)
   const size = useQuery(queries.dataSize(e.id)).data
   const uninstall = useUninstall()

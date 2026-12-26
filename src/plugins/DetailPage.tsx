@@ -6,32 +6,32 @@ import { Page } from '@/components/Page'
 import { queries } from '@/server/queries'
 import type { StoreDetail } from '@/server/types'
 import { SavedNotice } from './About'
-import { addressOf } from './AddonList'
-import type { Addon } from './model'
-import { useAddon } from './useAddons'
+import { addressOf } from './PluginList'
+import type { Plugin } from './model'
+import { usePlugin } from './usePlugins'
 
-/** A page under an add-on's About, made from what the catalog says about it. */
+/** A page under a plugin's About, made from what the catalog says about it. */
 export function DetailPage({
   title,
   children
 }: {
   title: string
-  children: (detail: StoreDetail, addon: Addon) => ReactNode
+  children: (detail: StoreDetail, plugin: Plugin) => ReactNode
 }) {
   const id = useParams().id!
-  const { addon, isPending, catalog } = useAddon(id)
+  const { plugin, isPending, catalog } = usePlugin(id)
   const detail = useQuery(queries.detail(id))
   return (
-    // Before it's installed, an add-on's own page is its About.
-    <Page title={title} back={addressOf({ id }, addon?.installed ? 'about' : undefined)}>
-      {addon ? (
+    // Before it's installed, a plugin's own page is its About.
+    <Page title={title} back={addressOf({ id }, plugin?.installed ? 'about' : undefined)}>
+      {plugin ? (
         <Loaded query={detail} what="the details">
           {(data) => (
             <>
               <div className="-mt-6 mb-5 empty:hidden">
                 <SavedNotice detail={data} />
               </div>
-              {children(data, addon)}
+              {children(data, plugin)}
             </>
           )}
         </Loaded>

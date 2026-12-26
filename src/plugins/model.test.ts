@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { entry, plugin, store } from '@/test/samples'
 import type { StoreEntry } from '@/server/types'
-import { versionsOf } from './AddonList'
+import { versionsOf } from './PluginList'
 import {
-  type Addon,
-  buildAddons,
+  type Plugin,
+  buildPlugins,
   hasProblem,
   hasUpdate,
   needsAttention,
@@ -13,16 +13,16 @@ import {
   withoutPrefix
 } from './model'
 
-const only = (sources: Parameters<typeof buildAddons>[0]) => buildAddons(sources)[0]!
+const only = (sources: Parameters<typeof buildPlugins>[0]) => buildPlugins(sources)[0]!
 
-describe('buildAddons', () => {
+describe('buildPlugins', () => {
   it('works from the installed plugins alone, without the catalog', () => {
     const e = only({ plugins: [plugin('signalk-tides')] })
     expect(e).toMatchObject({ id: 'signalk-tides', name: 'Tides', inStarterSet: true, installed: { version: '1.0.0' } })
   })
 
   it('combines a plugin, its webapp and its catalog entry into one', () => {
-    const all = buildAddons({
+    const all = buildPlugins({
       plugins: [plugin('some-app', { id: 'app' })],
       webapps: [{ name: 'some-app', keywords: ['signalk-webapp'], signalk: { displayName: 'Some App' } }],
       store: store({
@@ -51,7 +51,7 @@ describe('buildAddons', () => {
   })
 
   it('leaves out the standard admin UI', () => {
-    expect(buildAddons({ webapps: [{ name: '@signalk/server-admin-ui', version: '1.0.0' }] })).toEqual([])
+    expect(buildPlugins({ webapps: [{ name: '@signalk/server-admin-ui', version: '1.0.0' }] })).toEqual([])
   })
 
   it.each([
@@ -73,9 +73,9 @@ describe('buildAddons', () => {
     expect(line({})).toBeUndefined()
     // An older version than the newest, chosen on its page, is what it goes to.
     const chosen = { installed: { version: '1.0.0', update: '2.0.0' }, change: { version: '1.5.0' } }
-    expect(versionsOf(chosen as Addon)).toBe('1.0.0 to 1.5.0')
+    expect(versionsOf(chosen as Plugin)).toBe('1.0.0 to 1.5.0')
     const failed = { ...chosen, change: { ...chosen.change, step: 'failed' } }
-    expect(versionsOf(failed as Addon)).toBe('1.0.0 to 2.0.0')
+    expect(versionsOf(failed as Plugin)).toBe('1.0.0 to 2.0.0')
   })
 
   it('calls installing over an installed version an update', () => {

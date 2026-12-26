@@ -4,7 +4,7 @@ import type { Problem } from './model'
 import { queries, saveDismissals, useLogin } from '@/server/queries'
 
 /**
- * The problems with add-ons that someone has dismissed from Notifications, by the names `nameOf` gives them. This is
+ * The problems with plugins that someone has dismissed from Notifications, by the names `nameOf` gives them. This is
  * all the rest of the UI knows of how they are kept.
  */
 export interface Dismissals {
@@ -15,11 +15,11 @@ export interface Dismissals {
   remove: (names: readonly string[]) => Promise<void>
 }
 
-/** A package's name has no spaces, so the add-on is whatever comes after the first one. */
-export const nameOf = (problem: Problem, addonId: string) => `${problem} ${addonId}`
+/** A package's name has no spaces, so the plugin is whatever comes after the first one. */
+export const nameOf = (problem: Problem, pluginId: string) => `${problem} ${pluginId}`
 export function readName(name: string) {
   const space = name.indexOf(' ')
-  return { problem: name.slice(0, space) as Problem, addonId: name.slice(space + 1) }
+  return { problem: name.slice(0, space) as Problem, pluginId: name.slice(space + 1) }
 }
 
 /** How soon a dismissal on one admin's screen reaches another's. The server doesn't tell anyone that it changed. */
@@ -27,7 +27,7 @@ const REFRESH_MS = 60_000
 
 /**
  * On the server they count for every admin on every device. With security off the server keeps nothing for apps, so
- * each browser keeps its own. `isWaiting` says there is a failing add-on to look again for. For admins only.
+ * each browser keeps its own. `isWaiting` says there is a failing plugin to look again for. For admins only.
  */
 export function useDismissals(isWaiting: boolean): Dismissals {
   const isShared = !!useLogin().data?.authenticationRequired
@@ -38,9 +38,9 @@ export function useDismissals(isWaiting: boolean): Dismissals {
 
 function useShared(isOn: boolean, isWaiting: boolean): Dismissals {
   const client = useQueryClient()
-  const { queryKey } = queries.dismissedAddons
+  const { queryKey } = queries.dismissedPlugins
   const { data, isError } = useQuery({
-    ...queries.dismissedAddons,
+    ...queries.dismissedPlugins,
     enabled: isOn,
     refetchInterval: isWaiting && REFRESH_MS
   })

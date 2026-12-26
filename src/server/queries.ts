@@ -1,5 +1,5 @@
 import { toast } from 'sonner'
-import { listVersions, type Packument } from '@/addons/versions'
+import { listVersions, type Packument } from '@/plugins/versions'
 import { SELF } from '@/data/vessels'
 import type { Meta } from '@/data/model'
 import type { SourcesTree } from '@/data/sources'
@@ -32,7 +32,7 @@ import type {
   PathValue,
   Vessel,
   LoginStatus,
-  Plugin,
+  ServerPlugin,
   PluginOptions,
   Status,
   Store,
@@ -80,7 +80,7 @@ export const queries = {
         : login
     }
   }),
-  plugins: queryOptions({ queryKey: ['plugins'], queryFn: () => request<Plugin[]>('/skServer/plugins') }),
+  plugins: queryOptions({ queryKey: ['plugins'], queryFn: () => request<ServerPlugin[]>('/skServer/plugins') }),
   vessel: queryOptions({ queryKey: ['vessel'], queryFn: () => request<Vessel>('/skServer/vessel') }),
   antennas: queryOptions({
     queryKey: ['antennas'],
@@ -240,9 +240,9 @@ export const queries = {
       retry: false,
       queryFn: () => request<Record<string, unknown>>(appData(scope))
     }),
-  /** The problems with add-ons that admins have dismissed. See dismissals.ts for their names. */
-  dismissedAddons: queryOptions({
-    queryKey: ['dismissedAddons'],
+  /** The problems with plugins that admins have dismissed. See dismissals.ts for their names. */
+  dismissedPlugins: queryOptions({
+    queryKey: ['dismissedPlugins'],
     queryFn: () => request<Record<string, unknown>>(DISMISSED)
   }),
   webapps: queryOptions({ queryKey: ['webapps'], queryFn: () => request<Webapp[]>('/skServer/webapps') }),
@@ -343,7 +343,7 @@ export function useCanWrite() {
 }
 
 /**
- * A query the server answers for admins alone, such as add-ons, connections and the names given to sources. Anyone
+ * A query the server answers for admins alone, such as plugins, connections and the names given to sources. Anyone
  * else gets no data and makes no request, so pages they can open fall back to what the boat's data says.
  */
 export function useAdminQuery<T, K extends QueryKey>(options: UseQueryOptions<T, Error, T, K>) {

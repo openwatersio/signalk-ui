@@ -70,7 +70,7 @@ const charging = {
   slots: slotsOf(CHARGING)
 } satisfies Partial<WidgetType>
 
-/** The widget types built into this UI, in the order they are offered. Each is written in the format an add-on's would be. */
+/** The widget types built into this UI, in the order they are offered. Each is written in the format a plugin's would be. */
 export const TYPES: WidgetType[] = [
   {
     widgets: 1,

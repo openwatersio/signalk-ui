@@ -3,7 +3,7 @@ import { saidOf, shareOf, type SlotData, type State } from './slots'
 
 /**
  * A widget's body, as data: a tree of parts from a closed list, which each renderer draws its own way. See "A tree
- * of primitives" in docs/specs/widgets.md. A body read from an add-on or from storage can hold anything, so every
+ * of primitives" in docs/specs/widgets.md. A body read from a plugin or from storage can hold anything, so every
  * field is checked where it is used and a part this version doesn't know is drawn as an empty box.
  */
 export interface Part {

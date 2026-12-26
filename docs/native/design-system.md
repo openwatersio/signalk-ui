@@ -303,7 +303,7 @@ A Live Activity and a Live Update show the same three things: the state in a wor
 | A toast that says it failed | In place, beside what failed. `.alert` when it can't wait | `Snackbar` with an action |
 | `ConnectionNotice` | `tabViewBottomAccessory`, the slot above the tab bar | A bar above the content |
 | `RestartBar` | In the same place as `ConnectionNotice`, with its button | The same |
-| `AddonIcon` | An image clipped to a rounded square | The same |
+| `PluginIcon` | An image clipped to a rounded square | The same |
 | `LogLines` | A monospaced list that follows the end | `LazyColumn`, the same |
 | `Readme` | A web view with scripts off | The same |
 | Home's grid | `LazyVGrid`. Hold to edit, and it wiggles | `LazyVerticalGrid`. Hold to edit, and the tile lifts |

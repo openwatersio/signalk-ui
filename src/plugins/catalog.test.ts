@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { entry, plugin, store } from '@/test/samples'
 import { browse } from './catalog'
-import { buildAddons } from './model'
+import { buildPlugins } from './model'
 import { createSearch } from './search'
 import { CATEGORIES, parseStarterSet, STARTER_ENTRIES } from './starterSet'
-import { CATEGORY_ICONS } from './AddonIcon'
+import { CATEGORY_ICONS } from './PluginIcon'
 
 const metrics = (downloadsPerWeek: number, stars = 0) => ({ indicators: { rawMetrics: { downloadsPerWeek, stars } } })
-const ids = (addons: { id: string }[]) => addons.map((e) => e.id)
+const ids = (plugins: { id: string }[]) => plugins.map((e) => e.id)
 
 describe('popular', () => {
   it('counts recommendations as well as downloads, and skips what is installed or abandoned', () => {
-    const addons = buildAddons({
+    const plugins = buildPlugins({
       plugins: [plugin('mine')],
       store: store({
         available: [
@@ -23,13 +23,13 @@ describe('popular', () => {
         ]
       })
     })
-    expect(ids(browse(addons).popular).slice(0, 2)).toEqual(['recommended', 'downloaded'])
-    expect(ids(browse(addons).popular)).not.toContain('abandoned')
+    expect(ids(browse(plugins).popular).slice(0, 2)).toEqual(['recommended', 'downloaded'])
+    expect(ids(browse(plugins).popular)).not.toContain('abandoned')
   })
 })
 
 describe('search', () => {
-  const addons = buildAddons({
+  const plugins = buildPlugins({
     store: store({
       available: [
         entry('signalk-node-red', { displayName: 'Node-RED' }),
@@ -38,7 +38,7 @@ describe('search', () => {
       ]
     })
   })
-  const search = createSearch(addons)
+  const search = createSearch(plugins)
   it.each([
     ['nodered', 'signalk-node-red'],
     ['node red', 'signalk-node-red'],
