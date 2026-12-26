@@ -15,15 +15,23 @@ type Look = keyof typeof UNDERWAY
 
 const DIR = 'docs/screenshots'
 const HOME = '/signalk/v1/applicationData/user/signalk-ui/1.0.0/home'
-/** A photo listed in plugin/backgrounds.json. */
-const PHOTO = 15305189
+/** Photos listed in plugin/backgrounds.json. The gallery's come with the hour and the colors that suit each. */
+const RIPPLES = 4638772
+const GALLERY = {
+  turquoise: { id: 20097581, hour: 10, look: 'light' },
+  rock: { id: 6150342, hour: 14, look: 'light' },
+  sunset: { id: 13889170, hour: 17, look: 'light' },
+  dawn: { id: 4785138, hour: 6, look: 'light' },
+  aurora: { id: 28909960, hour: 22, look: 'dark' },
+  stars: { id: 10013654, hour: 23, look: 'dark' }
+} as const
 
 const TABLET = { width: 1100, height: 760 }
 const { defaultBrowserType: _, ...phone } = devices['Pixel 7']
 
-/** A time zone where it is mid-morning now, so the clock on Home suits a picture taken by day. */
-const zone = () => {
-  const ahead = ((10 - new Date().getUTCHours() + 36) % 24) - 12
+/** A time zone where it is that hour now, so the clock on Home suits the picture. Mid-morning unless it says. */
+const zone = (hour = 10) => {
+  const ahead = ((hour - new Date().getUTCHours() + 36) % 24) - 12
   // These names have the sign the other way around from how zones are usually written.
   return `Etc/GMT${ahead > 0 ? '-' : '+'}${Math.abs(ahead)}`
 }
@@ -42,8 +50,8 @@ const device = (widget: string, root: string, size: string) => ({ type: 'widget'
 const PAGES = [
   {
     items: [
-      device('engine', 'propulsion.port', '2x2'),
-      device('battery', 'electrical.batteries.house', '2x1'),
+      device('battery', 'electrical.batteries.house', '2x2'),
+      device('engine', 'propulsion.port', '2x1'),
       device('tank', 'tanks.fuel.0', '1x2'),
       device('tank', 'tanks.freshWater.0', '1x2'),
       device('solar-charger', 'electrical.solar.1', '2x1'),
@@ -179,12 +187,26 @@ test.describe('on a phone', () => {
 })
 
 test('README: Home over a photo', async ({ page }) => {
-  await save({ pages: OVER_A_PHOTO, background: { kind: 'photo', id: PHOTO } })
+  await page.setViewportSize({ width: 1100, height: 640 })
+  await save({ pages: PAGES, background: { kind: 'photo', id: RIPPLES } })
   await open(page, 'light', './')
   await expect(page.locator('html')).toHaveAttribute('data-photo', '')
-  await expect(page.getByText('82%')).toBeVisible()
+  await expect(fuel(page)).toBeVisible()
   await shoot(page, 'home-photo', 'jpeg')
 })
+
+for (const [name, { id, hour, look }] of Object.entries(GALLERY))
+  test.describe(`at ${hour}:00`, () => {
+    // Shown small and side by side, so these need fewer pixels.
+    test.use({ viewport: { width: 820, height: 580 }, deviceScaleFactor: 1, timezoneId: zone(hour) })
+    test(`README: backgrounds, ${name}`, async ({ page }) => {
+      await save({ pages: OVER_A_PHOTO, background: { kind: 'photo', id } })
+      await open(page, look, './')
+      await expect(page.locator('html')).toHaveAttribute('data-photo', '')
+      await expect(page.getByText('82%')).toBeVisible()
+      await shoot(page, `background-${name}`, 'jpeg')
+    })
+  })
 
 test('Home: apps and widgets', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 640 })
@@ -280,6 +302,60 @@ test('Settings: finding one', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 560 })
   await open(page, 'light', './#/settings?q=https')
   await shoot(page, 'settings-search')
+})
+
+test('Settings: connections on the network', async ({ page }) => {
+  let send: (message: object) => void = () => {}
+  await page.routeWebSocket('**/signalk/v1/stream**', (socket) => {
+    socket.connectToServer()
+    send = (message) => socket.send(JSON.stringify(message))
+  })
+  // Only what the picture is about, not what is on the network it is taken on.
+  await page.route('**/skServer/runDiscovery', (route) => route.fulfill({ json: 'Discovery started' }))
+  await open(page, 'light', './#/settings/connections/new')
+  const found = { editable: true }
+  // The page may not be connected yet.
+  await expect(() => {
+    send({
+      type: 'DISCOVERY_CHANGED',
+      data: [
+        {
+          ...found,
+          enabled: true,
+          id: 'Zeus (12345)',
+          type: 'NMEA0183',
+          options: { type: 'tcp', host: '10.0.0.5', port: 10110 }
+        },
+        {
+          ...found,
+          enabled: false,
+          id: 'ws-openplotter.local:3000 (10.0.0.9)',
+          type: 'SignalK',
+          options: { type: 'ws', host: 'openplotter.local', port: 3000 }
+        }
+      ]
+    })
+    return expect(page.getByRole('link', { name: 'openplotter.local' })).toBeVisible({ timeout: 500 })
+  }).toPass()
+  await shoot(page, 'discovered-connections')
+})
+
+test('Settings: another Signal K server', async ({ page }) => {
+  const options = {
+    type: 'ws',
+    host: 'openplotter.local',
+    port: 3000,
+    selfHandling: 'useRemoteSelf',
+    token: 'secret-token'
+  }
+  const connection = { id: 'openplotter', type: 'SignalK', enabled: true, logging: false, editable: true, options }
+  await page.route('**/skServer/providers', (route) => route.fulfill({ json: [connection] }))
+  await page.route('**/skServer/testSignalKConnection', (route) =>
+    route.fulfill({ json: { success: true, authenticated: true, userLevel: 'readwrite' } })
+  )
+  await open(page, 'light', './#/settings/connections/openplotter')
+  await expect(page.getByText('Read and write')).toBeVisible()
+  await shoot(page, 'remote-access')
 })
 
 test.describe('Signing in', () => {

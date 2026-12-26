@@ -41,6 +41,16 @@ import type {
   UnitPreference,
   Webapp
 } from './types'
+import { toForm } from '@/settings/connections'
+import {
+  addressOf,
+  answerOf,
+  remoteOf,
+  saveAsked,
+  type AccessReply,
+  type Remote,
+  type RemoteRequest
+} from '@/settings/remoteAccess'
 
 /** Where one of your own boat's values keeps its metadata. */
 export const metaUrl = (path: string) =>
@@ -139,6 +149,13 @@ export const queries = {
   restore: queryOptions({
     queryKey: ['restore'],
     queryFn: (): RestoreStatus | null => null,
+    staleTime: Infinity,
+    enabled: false
+  }),
+  /** What Signal K has found on the network. It only comes as events, and the last one comes again on connecting. */
+  discovered: queryOptions({
+    queryKey: ['discovered'],
+    queryFn: (): Connection[] => [],
     staleTime: Infinity,
     enabled: false
   }),
@@ -417,6 +434,66 @@ export function useRequestAccount() {
       })
       if (!requestId) throw new Error('Couldn’t send the request.')
       return requestId
+    }
+  })
+}
+
+/* Another Signal K server. This one passes each request on, and answers with an error in place of a status. */
+
+/** How a request for access stands, asked every few seconds, since only the other server knows. */
+export const remoteAnswer = (remote: Remote, asked: RemoteRequest) =>
+  queryOptions({
+    queryKey: ['remoteAnswer', asked.id],
+    queryFn: async () =>
+      answerOf(
+        await request<AccessReply>('/skServer/checkAccessRequest', {
+          method: 'POST',
+          body: { ...remote, requestId: asked.id }
+        }).catch(() => ({ state: 'ERROR' })),
+        asked
+      ),
+    // An answer holds a token, which isn't to be kept around.
+    gcTime: 0,
+    retry: false,
+    // An approved one too, until its token is saved.
+    refetchInterval: 5000
+  })
+
+interface RemoteLogin {
+  success: boolean
+  /** Whether the server was there, though it refused the token. */
+  connected?: boolean
+  userLevel?: string
+}
+
+/** What a token lets someone do on another server. */
+export const remoteLogin = (remote?: Remote, token?: string) =>
+  queryOptions({
+    queryKey: ['remoteLogin', remote, token],
+    queryFn: () =>
+      request<RemoteLogin>('/skServer/testSignalKConnection', { method: 'POST', body: { ...remote, token } }),
+    gcTime: 0,
+    retry: false
+  })
+
+/** Asks an admin of another server to let this one in. */
+export function useRequestRemoteAccess() {
+  return useMutation({
+    mutationFn: async ({ remote, name }: { remote: Remote; name: string }): Promise<RemoteRequest> => {
+      const { state, requestId, error } = await request<AccessReply>('/skServer/requestAccess', {
+        method: 'POST',
+        // It refuses a second request from the same ID, even once the first is forgotten here, and its admin UI can't answer one with other characters.
+        body: {
+          ...remote,
+          clientId: `${name.replace(/[^\w.-]/g, '-')}-${Date.now()}`,
+          description: `Signal K Server connection: ${name}`
+        }
+      })
+      if (state !== 'PENDING' || !requestId) throw new Error(error)
+      const asked = { id: requestId, at: Date.now() }
+      // Here, so that it isn't lost when someone leaves the page first.
+      saveAsked(name, remote, asked)
+      return asked
     }
   })
 }
@@ -724,6 +801,32 @@ export function useSaveConnection() {
         ? request(`/skServer/providers/${encodeURIComponent(c.originalId)}`, { method: 'PUT', body: c })
         : request('/skServer/providers', { method: 'POST', body: c }),
     onSuccess: () => client.invalidateQueries({ queryKey: queries.connections.queryKey })
+  })
+}
+
+/** Adds the token another server gave to what the connection is by now, since that can be long after it was asked for. */
+export function useSaveToken() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, remote, token }: { id: string; remote: Remote; token: string }) => {
+      const now = (await client.fetchQuery({ ...queries.connections, staleTime: 0 })).find((c) => c.id === id)
+      const there = now && remoteOf(toForm(now))
+      if (!there || addressOf(there) !== addressOf(remote)) throw new Error('The connection has changed.')
+      const body = { ...now, options: { ...now.options, token }, originalId: id }
+      await request(`/skServer/providers/${encodeURIComponent(id)}`, { method: 'PUT', body })
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: queries.connections.queryKey })
+  })
+}
+
+/** Everything found comes as an event, so this only starts it. The server drops what it found before. */
+export function useDiscover() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () => {
+      client.setQueryData(queries.discovered.queryKey, [])
+      return request('/skServer/runDiscovery', { method: 'PUT' })
+    }
   })
 }
 
