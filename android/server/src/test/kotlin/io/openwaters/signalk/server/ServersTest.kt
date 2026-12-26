@@ -482,7 +482,7 @@ class ServersTest {
         boat.instead["/ui/"] = { boat.json("<!doctype html>") }
         val session = add(boat.url).signedIn()
         assertEquals("/ui/#/settings", withTimeout(5.seconds) { session.home.first { it.settings != null } }.settings?.open)
-        // Turned off, it is still in the server's list, and answers nothing.
+        // Disabled, it is still in the server's list, and answers nothing.
         boat.instead.clear()
         session.reloadHome()
         assertEquals("/admin/", session.home.value.settings?.open)

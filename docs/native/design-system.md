@@ -185,7 +185,7 @@ The items match the web's: Home, Data, Plugins, Notifications and Account. Notif
 
 **What the web has in Preferences are rows of Account.** Units sits with the boat, because the boat keeps the choice and every device follows it. Appearance and alerts are this device's own. The Units row says which units someone sees, and leads to a page with each choice and a few of its units under it. For someone who can't choose, the row still says which units they see and leads nowhere. That is how both systems show something that is only there to read, so there is no line that explains it.
 
-**Settings in Account opens the web UI's Settings, for now.** Only admins see the row, and only while the boat is connected. The page opens inside the app, already signed in, since someone who was approved as a device has no password to give a browser. Where the web UI is missing or turned off, it opens the stock admin UI. The apps' own Settings pages take over the same row when they exist.
+**Settings in Account opens the web UI's Settings, for now.** Only admins see the row, and only while the boat is connected. The page opens inside the app, already signed in, since someone who was approved as a device has no password to give a browser. Where the web UI is missing or disabled, it opens the stock admin UI. The apps' own Settings pages take over the same row when they exist.
 
 **A page from the boat is told whether the app is light or dark.** The app can be set apart from the device, and a page that asks gets the app's answer. Night counts as dark.
 
