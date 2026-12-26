@@ -38,6 +38,7 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import coil3.ImageLoader
 import io.openwaters.signalk.alerts.Alerts
+import io.openwaters.signalk.core.BoatApp
 import io.openwaters.signalk.pages.AccountPage
 import io.openwaters.signalk.pages.AddServerPage
 import io.openwaters.signalk.pages.AlarmPage
@@ -46,7 +47,9 @@ import io.openwaters.signalk.pages.AppPage
 import io.openwaters.signalk.pages.DataPage
 import io.openwaters.signalk.pages.HomePage
 import io.openwaters.signalk.pages.NotificationsPage
+import io.openwaters.signalk.pages.NoticePage
 import io.openwaters.signalk.pages.RequestPage
+import io.openwaters.signalk.pages.webPlace
 import io.openwaters.signalk.pages.ServersPage
 import io.openwaters.signalk.pages.JoinPage
 import io.openwaters.signalk.pages.Joining
@@ -65,8 +68,10 @@ fun MainScreen(servers: Servers, alerts: Alerts, navigator: Navigator, appearanc
     // Before anything is drawn, or the last boat's page would show this one's data for a moment.
     remember(open.id) { open.id.also(navigator::show) }
     val state by open.state.collectAsStateWithLifecycle()
+    // Read here for the badge, so it is followed on every page while the app is in sight.
+    val housekeeping by open.housekeeping.collectAsStateWithLifecycle()
     // Not being able to tell who asks for access counts as one.
-    val waiting = state.notifications.ordered.count { !it.isAcknowledged } + (state.requests?.size ?: if (state.requestsError == null) 0 else 1)
+    val waiting = state.notifications.ordered.count { !it.isAcknowledged } + (state.requests?.size ?: if (state.requestsError == null) 0 else 1) + housekeeping.count
     val context = LocalContext.current
     val pictures = remember(open) { picturesOf(open, context) }
     LaunchedEffect(open) { open.closings.collect { navigator.closeApps() } }
@@ -156,6 +161,10 @@ private fun Destination(
         }
         is Screen.App -> AppPage(session, back) { home -> home.installed.find { it.id == screen.id } }
         Screen.Settings -> AppPage(session, back) { it.settings }
+        // Named as the web's menu names the place it is in.
+        is Screen.Web -> AppPage(session, back) { home ->
+            home.hasWebUI?.let { BoatApp.page(screen.page, webPlace(screen.page), it) }
+        }
         is Screen.Data -> WhileClosed(session, title = { Text("Data") }) {
             DataPage(session, screen.path, onBack = back.takeIf { screen.path.isNotEmpty() }, openData)
         }
@@ -164,6 +173,7 @@ private fun Destination(
         }
         is Screen.Alarm -> WhileClosed(session, title = { Text("Notifications") }) { AlarmPage(session, screen.key, back, openData) }
         is Screen.Request -> WhileClosed(session, title = { Text("Notifications") }) { RequestPage(session, screen.id, back) }
+        is Screen.Notice -> WhileClosed(session, title = { Text("Notifications") }) { NoticePage(session, screen.id, back) { navigator.open(Screen.Web(it)) } }
         Screen.Account -> AccountPage(servers, session, alerts, onServer, navigator::open, appearance, onAppearance)
         Screen.Servers -> ServersPage(servers, back, onAdd = { navigator.open(Screen.AddServer) }) {
             onServer(it)

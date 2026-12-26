@@ -12,17 +12,34 @@ struct NotificationsView: View {
     var body: some View {
         NavigationStack(path: $path) {
             BoatContent(hasContent: hasContent) {
-                if session.notifications.isEmpty, request == nil, waiting.isEmpty, failure == nil {
-                    ContentUnavailableView(
-                        "Nothing needs your attention", systemImage: "bell",
-                        description: Text("Notifications show up here when something does."))
+                if session.notifications.isEmpty, request == nil, !hasAccess, !hasHousekeeping {
+                    if let why = session.housekeepingError {
+                        ContentUnavailableView {
+                            Label("Couldn’t check the plugins", systemImage: "exclamationmark.triangle")
+                        } description: { Text(why) } actions: {
+                            Button("Try again") { Task { await session.reloadHousekeeping() } }.mainButton()
+                        }
+                    } else if let checking = session.housekeeping.checking {
+                        ContentUnavailableView(
+                            "Checking \(checking)", systemImage: "puzzlepiece.extension",
+                            description: Text("An error shows up here if it lasts a minute."))
+                    } else {
+                        ContentUnavailableView(
+                            "Nothing needs your attention", systemImage: "bell",
+                            description: Text("Notifications show up here when something does."))
+                    }
                 } else {
                     TimelineView(.periodic(from: .now, by: 1)) { timeline in
                         List {
                             if !session.notifications.isEmpty {
-                                Section { ForEach(session.notifications) { AlarmRow(notification: $0, now: timeline.date) } }
+                                Section {
+                                    ForEach(session.notifications) { AlarmRow(notification: $0, now: timeline.date) }
+                                } header: { if hasSeveral { Text("Boat") } }
                             }
-                            if !waiting.isEmpty || failure != nil { requests }
+                            if hasAccess { requests }
+                            if hasHousekeeping {
+                                Section { HousekeepingRows() } header: { if hasSeveral { Text("Signal K") } }
+                            }
                             if let request { Section { requestRow(request) } }
                         }
                     }
@@ -32,11 +49,21 @@ struct NotificationsView: View {
             .background(Color(.systemGroupedBackground), ignoresSafeAreaEdges: .all)
             .navigationTitle("Notifications")
             .navigationDestination(for: DataStep.self, destination: DataPage.init)
+            .navigationDestination(for: WebApp.self) { WebAppView(app: $0) }
             .navigationDestination(for: NotificationStep.self) { step in
                 switch step {
                 case .alarm(let id): AlarmPage(id: id)
                 case .request(let request): RequestPage(request: request)
+                case .notice(let notice): NoticePage(notice: notice)
                 }
+            }
+        }
+        .restartDialogs(session)
+        // An open page would go on talking to whoever is at the address now.
+        .onChange(of: session.state) {
+            switch session.state {
+            case .needsSignIn, .otherBoat, .certificate: path = NavigationPath()
+            default: break
             }
         }
         // The one someone touched, wherever they were.
@@ -49,13 +76,19 @@ struct NotificationsView: View {
 
     /// It only says that nothing needs anyone once it can tell.
     private var hasContent: Bool {
-        if !session.notifications.isEmpty || request != nil { return true }
+        if !session.notifications.isEmpty || request != nil || hasAccess || hasHousekeeping { return true }
         if case .waiting = session.requests, session.answersRequests { return false }
+        if session.access?.isAdmin == true, session.housekeeping.isPending, session.housekeepingError == nil { return false }
         return session.state == .open
     }
 
     private var waiting: [AccessRequest] { session.requests.value ?? [] }
     private var failure: String? { if case .failed(let why) = session.requests { why } else { nil } }
+
+    private var hasAccess: Bool { !waiting.isEmpty || failure != nil }
+    private var hasHousekeeping: Bool { session.housekeeping.waitingForRestart != nil || !session.housekeeping.notices.isEmpty }
+    /// One kind needs no heading.
+    private var hasSeveral: Bool { [!session.notifications.isEmpty, hasAccess, hasHousekeeping].count { $0 } > 1 }
 
     private var requests: some View {
         Section {
@@ -77,7 +110,7 @@ struct NotificationsView: View {
                     } icon: { Image(systemName: request.systemImage).foregroundStyle(.tint) }
                 }
             }
-        } header: { if !session.notifications.isEmpty { Text("Access requests") } }
+        } header: { if hasSeveral { Text("Access requests") } }
     }
 
     /// This device's own request for access, and what it needs.

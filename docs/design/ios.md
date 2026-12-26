@@ -44,6 +44,7 @@ A rule marked **ours** is our own choice where Apple gives none.
 - A chevron means the row opens a page. An info button means more about the row itself. [HIG](https://developer.apple.com/design/human-interface-guidelines/lists-and-tables#iOS-iPadOS-visionOS)
 - Settings people rarely change go on a settings page in the app. An option that affects one page goes on that page. [HIG](https://developer.apple.com/design/human-interface-guidelines/settings#General-settings)
 - Don't ask for what can be found out, and choose defaults that suit most people. [HIG](https://developer.apple.com/design/human-interface-guidelines/settings#Best-practices)
+- A swiped row slides aside as a whole, which the system does and an app can't change. So the start of a title goes out of sight, and the end stays. **Ours:** no more than two buttons, so enough of it is left to tell which row it is.
 - Swiping a row and holding it offer the same few actions, with the destructive one last. Both are shortcuts to something the page also shows. [HIG](https://developer.apple.com/design/human-interface-guidelines/context-menus#Best-practices)
 
 ## Forms

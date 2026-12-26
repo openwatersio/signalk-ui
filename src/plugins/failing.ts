@@ -1,6 +1,6 @@
 import type { Status } from '@/server/types'
 import { readName } from './dismissals'
-import { problemsOf, type Plugin } from './model'
+import { problemsOf, type Plugin, type Problem } from './model'
 
 /* Works out which plugins have been failing long enough to tell someone, from what the server says now and then. */
 
@@ -84,6 +84,25 @@ export const resume = (before: Watch, now: number): Watch =>
 
 export const failing = (watched: Watch) =>
   [...watched].filter(([, w]) => w.isFailing).map(([id, { isOld }]) => ({ id, isOld: !!isOld }))
+
+export interface Failure {
+  plugin: Plugin
+  problem: Problem
+  /** It was failing before this page opened. */
+  isOld?: boolean
+}
+
+/** Everything wrong with plugins, whoever dismissed it. An error counts once it is among the `reported`, for one that is on. */
+export const failuresOf = (plugins: readonly Plugin[], reported: ReturnType<typeof failing>): Failure[] =>
+  plugins.flatMap((plugin) => {
+    const failures: Failure[] = problemsOf(plugin)
+      .filter((problem) => problem !== 'error')
+      .map((problem) => ({ plugin, problem }))
+    const { state, plugin: running } = plugin.installed ?? {}
+    const error = state === 'on' && reported.find(({ id }) => id === running!.id)
+    if (error) failures.push({ plugin, problem: 'error', isOld: error.isOld })
+    return failures
+  })
 
 /** Those that reported an error too recently to say whether it lasts, or whether it is over. */
 export const notYetFailing = (watched: Watch) =>

@@ -307,6 +307,45 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(row.waitForNonExistence(timeout: 5 * patience), "The request is still there")
     }
 
+    /// What Signal K itself needs, and dismissing a problem with it from its page and with a swipe.
+    @MainActor func testWhatSignalKNeeds() async throws {
+        let dismissals = "/signalk/v1/applicationData/global/signalk-ui-failing-addons/1.0.0"
+        let names = ["app-test-sun", "app-test-moon"]
+        @MainActor func forget() async throws {
+            let patch = names.flatMap { name in [["op": "add", "path": "/cantRun \(name)", "value": [String: String]()], ["op": "remove", "path": "/cantRun \(name)"]] as [[String: Any]] }
+            _ = try await self.admin("POST", dismissals, patch)
+        }
+        try await forget()
+        addTeardownBlock { @MainActor in try await forget() }
+        let way = try await Way(to: servers[1])
+        way.pages["/skServer/plugins"] = (
+            "application/json",
+            "[" + zip(names, ["Sun", "Moon"]).map { #"{"id":"\#($0)","packageName":"\#($0)","name":"\#($1)","version":"1.0.0","type":"wasm","state":"disabled","data":{}}"# }.joined(separator: ",") + "]"
+        )
+        way.pages["/skServer/appstore/available/"] = (
+            "application/json", #"{"available":[],"installed":[],"updates":[],"installing":[{"name":"wind","displayName":"Wind"}]}"#
+        )
+        launch()
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        go(to: "Notifications")
+        see(labeled("Restart Signal K to finish")).tap()
+        see(app.alerts["Restart Signal K?"]).buttons["Cancel"].tap()
+        let moon = see(labeled("Moon can’t run"))
+        picture("1 Notices", after: 1)
+        moon.tap()
+        see(app.buttons["Plugins"])
+        picture("2 Its page", after: 1)
+        see(app.buttons["Dismiss"]).tap()
+        let sun = see(labeled("Sun can’t run"))
+        XCTAssertTrue(moon.waitForNonExistence(timeout: 15 * patience))
+        sun.swipeLeft()
+        see(app.buttons["Dismiss"]).tap()
+        XCTAssertTrue(sun.waitForNonExistence(timeout: 15 * patience))
+        see(labeled("Restart Signal K to finish"))
+    }
+
     @MainActor func testChoosingUnits() async throws {
         let (own, boat) = ("/signalk/v1/applicationData/user/unitpreferences/1.0.0", "/signalk/v1/unitpreferences/config")
         let answers = (try await admin("GET", own) as? [String: Any], try await admin("GET", boat) as? [String: Any])
@@ -350,8 +389,8 @@ final class AppTests: XCTestCase {
     }
 
     /// Asks a server as its admin, and the second one unless told otherwise.
-    @MainActor @discardableResult private func admin(_ method: String, _ path: String, _ body: [String: Any]? = nil, on boat: Int = 1) async throws -> Any {
-        func ask(_ method: String, _ path: String, _ body: [String: Any]?, token: String? = nil) async throws -> Any {
+    @MainActor @discardableResult private func admin(_ method: String, _ path: String, _ body: Any? = nil, on boat: Int = 1) async throws -> Any {
+        func ask(_ method: String, _ path: String, _ body: Any?, token: String? = nil) async throws -> Any {
             var request = URLRequest(url: URL(string: servers[boat] + path)!)
             request.httpMethod = method
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -1039,7 +1078,11 @@ private final class Way: @unchecked Sendable {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, _, _ in
             guard let self, let data else { return connection.cancel() }
             let words = String(decoding: data, as: UTF8.self).split(separator: " ", maxSplits: 2)
-            guard words.count > 1, let (type, text) = pages[String(words[1])] else { return join(connection, after: data) }
+            guard words.count > 1, let (type, text) = pages[String(words[1])] else {
+                // With one request on each connection, none gets past.
+                let head = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "Connection: keep-alive", with: "Connection: close")
+                return join(connection, after: Data(head.utf8))
+            }
             let answer = "HTTP/1.1 200 OK\r\nContent-Type: \(type)\r\nContent-Length: \(text.utf8.count)\r\nConnection: close\r\n\r\n\(text)"
             connection.send(content: Data(answer.utf8), contentContext: .finalMessage, isComplete: true, completion: .idempotent)
         }

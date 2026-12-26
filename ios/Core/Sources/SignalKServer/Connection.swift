@@ -88,9 +88,9 @@ public final class Connection: Sendable {
         return json == nil && !text.isEmpty && !text.hasPrefix("<") ? text : HTTPURLResponse.localizedString(forStatusCode: status)
     }
 
-    /// The live connection. The caller resumes and closes it.
-    func stream() throws -> URLSessionWebSocketTask {
-        var request = try request("/signalk/v1/stream?subscribe=none&sendMeta=all&displayUnitsOverride=true")
+    /// The live connection for the boat's data. The caller resumes and closes it.
+    func stream(_ query: String = "sendMeta=all&displayUnitsOverride=true") throws -> URLSessionWebSocketTask {
+        var request = try request("/signalk/v1/stream?subscribe=none&\(query)")
         request.url = request.url.flatMap { URL(string: "ws" + $0.absoluteString.dropFirst(4)) }
         let socket = session.webSocketTask(with: request)
         // A boat with many sources sends its first update in one message.

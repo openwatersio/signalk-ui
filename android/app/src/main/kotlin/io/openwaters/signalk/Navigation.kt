@@ -23,6 +23,8 @@ sealed class Screen(val address: String) {
     data class Alarm(val key: String) : Screen("alarm $key")
     /** Someone or something asking for access. */
     data class Request(val id: String) : Screen("request $id")
+    /** One of Signal K's own notices, by its ID. */
+    data class Notice(val id: String) : Screen("notice $id")
     data object Account : Screen("account")
     data object Servers : Screen("servers")
     data object AddServer : Screen("add")
@@ -34,8 +36,11 @@ sealed class Screen(val address: String) {
     /** The web's Settings, on the boat. */
     data object Settings : Screen("settings")
 
+    /** A page of the web UI, by its address there, for what the app has no page of its own for. */
+    data class Web(val page: String) : Screen("web $page")
+
     /** Whether it is a page from the boat. */
-    val isWeb get() = this is App || this == Settings
+    val isWeb get() = this is App || this is Web || this == Settings
 
     /** Whether the main menu makes room for it. */
     val isFullScreen get() = isWeb || this == AddServer || this == Join(Joining.ADDED)
@@ -46,6 +51,8 @@ sealed class Screen(val address: String) {
             "data" -> Data(address.substringAfter(' ', ""))
             "alarm" -> Alarm(address.substringAfter(' '))
             "request" -> Request(address.substringAfter(' '))
+            "notice" -> Notice(address.substringAfter(' '))
+            "web" -> Web(address.substringAfter(' '))
             "join" -> Join(Joining.valueOf(address.substringAfter(' ')))
             else -> listOf(Home, Notifications, Account, Servers, AddServer, SignIn, Alerts, Units, Settings).first { it.address == address }
         }

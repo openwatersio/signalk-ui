@@ -240,7 +240,7 @@ These would help other clients the most:
 - **Where:** `src/modules.ts`, `searchByKeyword` and `findModulesWithKeyword`.
 - **What happens:** when npm refuses a page of a search, the server stops there and treats the pages it has as the whole answer. `GET /skServer/appstore/available/` then succeeds with plugins missing, or none at all, and the server keeps that answer for a minute.
 - **Evidence:** on signalk-server 2.38.2, with the `signalk:modules:npm` debug log on, several servers searching at once were refused with status 429. The catalog of one of them came back empty.
-- **In this UI:** a plugin that isn't in the answer can't be found, as though it didn't exist. The browser tests start several servers, so they share npm's answers through [test/npm-search.mjs](../test/npm-search.mjs).
+- **In this UI:** a plugin that isn't in the answer can't be found, as though it didn't exist. One that is being installed and is missing from the answer looks finished, so a restart can be offered too early, and a dismissed problem with an install can come back. The browser tests start several servers, so they share npm's answers through [test/npm-search.mjs](../test/npm-search.mjs).
 - **Status:** not reported upstream.
 
 ## A device can choose its own permission, whatever the approver picks

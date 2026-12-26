@@ -10,6 +10,7 @@ enum Place: String {
 /// to do, so it's the whole screen.
 struct MainView: View {
     @Environment(Servers.self) private var servers
+    @Environment(\.scenePhase) private var scenePhase
     @SceneStorage("place") private var place = Place.home
     @State private var joining: Joining?
     /// The boat someone is getting into. An alert can open another, which nobody asked to get into.
@@ -54,6 +55,10 @@ struct MainView: View {
             Tab("Account", systemImage: "person.crop.circle", value: Place.account) { AccountView() }
         }
         .tabViewStyle(.sidebarAdaptable)
+        // The badge counts it on every page. The boat's own connection says when to begin again.
+        .task(id: "\(session.id) \(session.state == .open) \(session.link?.address ?? "") \(scenePhase == .background)") {
+            if session.state == .open, scenePhase != .background { await session.keepHousekeeping() }
+        }
         .modifier(StatusAccessory(session: session))
         .onChange(of: servers.destination, initial: true) {
             guard let destination = servers.destination else { return }

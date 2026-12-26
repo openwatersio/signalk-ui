@@ -15,6 +15,13 @@ public struct WebApp: Sendable, Equatable, Identifiable, Hashable {
     /// Where the web UI answers while it is on.
     public static let webUI = "/ui/"
 
+    /// One of the web UI's pages, for what the app has no page of its own for. Without the web UI, the stock one stands in.
+    public static func page(_ address: String, named name: String, hasWebUI: Bool) -> WebApp {
+        // Version 0.1.0 of the web UI has plugins under another address, which later ones send on to theirs.
+        let known = address.replacing(/^\/plugins(?=\/|$)/, with: "/addons")
+        return WebApp(id: address, name: name, icon: nil, open: hasWebUI ? "\(webUI)#\(known)" : "/admin/")
+    }
+
     /// The web's Settings, which stand in until the app has its own. Without the web UI, they are in the stock one.
     public static func settings(hasWebUI: Bool) -> WebApp {
         WebApp(id: "settings", name: "Settings", icon: nil, open: hasWebUI ? webUI + "#/settings" : "/admin/")
@@ -41,8 +48,7 @@ public struct WebApp: Sendable, Equatable, Identifiable, Hashable {
     private init?(_ webapp: JSON) {
         guard let id = webapp["name"]?.string else { return nil }
         self.id = id
-        let given = webapp["signalk"]?["displayName"]?.string.flatMap { $0.isEmpty ? nil : $0 }
-        name = appNames[id] ?? given.map(withoutPrefix) ?? nameFromPackage(id)
+        name = packageName(id, given: webapp["signalk"]?["displayName"]?.string)
         icon = webapp["signalk"]?["appIcon"]?.string.flatMap { path in
             if path.isEmpty { return nil }
             let inside = path.replacing(/^\.?\//, with: "")
@@ -146,6 +152,13 @@ public struct Home: Sendable, Equatable {
             return (kind, id, item)
         }
     }
+}
+
+/// What a package is called: the name we wrote, then its own, then one made from the package name.
+func packageName(_ id: String, given: String?, fallback: String? = nil) -> String {
+    if let ours = appNames[id] { return ours }
+    if let given, !given.isEmpty { return withoutPrefix(given) }
+    return fallback.flatMap { $0.isEmpty ? nil : $0 } ?? nameFromPackage(id)
 }
 
 /// "Signal K Tides" becomes "Tides". "SignalK to SeaTalk" stays, since "to SeaTalk" isn't a name.
