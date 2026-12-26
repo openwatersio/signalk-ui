@@ -40,7 +40,7 @@ import {
   addItem,
   canShow,
   changePage,
-  frameOn,
+  framesOn,
   isOn,
   move,
   movePage,
@@ -53,6 +53,7 @@ import {
   removePage,
   replace,
   shownOn,
+  swapFrame,
   type Shown
 } from '@/home/layout'
 import {
@@ -60,6 +61,7 @@ import {
   starterPaths,
   type App,
   type AppItem,
+  type FrameItem,
   type LayoutPage as Pages,
   type Size,
   type WidgetItem
@@ -69,7 +71,7 @@ import { AddPage, PageDots, PageField, PageIcon, PageTabs, useIsWide, useSwipe }
 import { chartFor } from '@/home/chart'
 import { AppFrame, InPlace } from '@/home/AppFrame'
 import { FrameControls } from '@/home/FrameControls'
-import { BESIDE, FramePage, useArrangement } from '@/home/FramePage'
+import { BESIDE, FramePage, useArrangement, type FrameShown } from '@/home/FramePage'
 import { GRID, SPANS } from '@/home/grid'
 import { asOrdinary, pagesToSave, startPages } from '@/home/presets'
 import { useApps } from '@/home/useApps'
@@ -153,7 +155,7 @@ export function HomePage() {
   useSwipe(box, (by) => show(current + by), !!draft, pages.length < 2)
   // With room for them, the pages are tabs in the bar. Without, they are dots under the page.
   const isWide = useIsWide(box)
-  const arrangement = useArrangement(box)
+  const { arrangement, hasOneFrame } = useArrangement(box)
   // The keys are listened for once, and turn from whichever page is showing when one is pressed.
   // That is set before a page is painted, so a key pressed right then doesn't count from the page before.
   const turn = useRef<(by: 1 | -1) => void>(() => {})
@@ -245,12 +247,17 @@ export function HomePage() {
   }
   const page = pages[current]
   const name = pageName(page, current)
-  // A page with an app frame is led by it. Anything else on the page is beside the frame.
-  const frame = frameOn(pages, current)
+  // A page with app frames gives them most of its room. Anything else on the page is beside them.
+  const frames = framesOn(pages, current)
+  const [frame] = frames
   const isFramed = !!frame
-  const frameApp = apps.data?.find((each) => each.id === frame?.app)
-  const frameName = frameApp?.name ?? (frame ? nameOf(frame.app) : '')
-  // Pages led by an app frame that have been shown, in that order. Each keeps its app running while Home is open.
+  const frameName = frame && (apps.data?.find((each) => each.id === frame.app)?.name ?? nameOf(frame.app))
+  // The apps in the frames there is room for. The others have an icon that opens them.
+  const running = (hasOneFrame ? frames.slice(0, 1) : frames).flatMap(
+    ({ app }) => apps.data?.find((each) => each.id === app) ?? []
+  )
+  const [frameApp] = running
+  // Pages with app frames that have been shown, in that order. Each keeps its app running while Home is open.
   const [framed, setFramed] = useState<string[]>([])
   if (isFramed && pageId && !framed.includes(pageId)) setFramed([...framed, pageId])
   const way = turned?.to === pageId ? turned?.way : undefined
@@ -363,7 +370,22 @@ export function HomePage() {
           ) : (
             <>
               {/* Here and not on the app, whose own buttons reach every corner of it on a small screen. */}
-              {frameApp ? (
+              {new Set(running).size > 1 ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={<Button variant="raised" size="icon" aria-label="Open an app" title="Open an app" />}
+                  >
+                    <Maximize2 />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" aria-label="Open an app">
+                    {[...new Set(running)].map((app) => (
+                      <DropdownMenuItem key={app.id} render={<Link to={appPath(app.id)} />}>
+                        <PluginIcon plugin={app} size={20} /> {app.name}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : frameApp ? (
                 <ButtonLink
                   to={appPath(frameApp.id)}
                   variant="raised"
@@ -376,7 +398,7 @@ export function HomePage() {
               ) : (
                 // Its room is kept on the other pages, so the tabs stay where they are.
                 (isWide || isFramed) &&
-                pages.some((_, index) => frameOn(pages, index)) && <span aria-hidden className="size-11" />
+                pages.some((_, index) => framesOn(pages, index).length) && <span aria-hidden className="size-11" />
               )}
               <Button variant="raised" size="icon" aria-label="Find an app" onClick={() => setIsFinding(true)}>
                 <Search />
@@ -406,7 +428,7 @@ export function HomePage() {
                   {layout.error.message}
                 </Message>
               )
-            const shown = shownOn(pages, found, current)
+            const shown = shownOn(pages, found, current, hasOneFrame)
             if (!found.length && !shown.length && !draft && !isFramed && pages.length < 2) return <NoApps />
             // Outside editing a change is saved as it is made.
             const change = draft
@@ -430,7 +452,7 @@ export function HomePage() {
               />
             ) : (
               <Message
-                title={frame ? `Nothing beside ${frameName}` : nothing}
+                title={frames.length > 1 ? 'Nothing beside the apps' : frame ? `Nothing beside ${frameName}` : nothing}
                 action={change && <Button onClick={() => setIsAdding(true)}>Add</Button>}
               >
                 {draft ? 'Apps and widgets go here.' : 'Apps and widgets go here. Every app is still a search away.'}
@@ -447,37 +469,43 @@ export function HomePage() {
               <>
                 {framed.map((id) => {
                   const at = ids.indexOf(id)
-                  const its = frameOn(pages, at)
-                  // One whose page or frame was removed stops.
-                  if (!its) return null
+                  const all = framesOn(pages, at)
+                  // Those whose page or frame was removed stop.
+                  if (!all.length) return null
                   const isShown = at === current
-                  const app = found.find((each) => each.id === its.app)
                   const hasMore = shown.length > 0 || !!draft
                   return (
                     <FramePage
                       key={id}
                       isShown={isShown}
-                      frame={app ? <AppFrame key={`${its.id} ${app.id}`} app={app} /> : <Gone id={its.app} />}
-                      controls={
-                        isShown &&
-                        draft && (
-                          <FrameControls
-                            name={app?.name ?? nameOf(its.app)}
-                            isToEdge={arrangement === 'panel'}
-                            onRemove={() => setDraft(remove(draft, its.id, at))}
-                            onSettings={() => setAppSetting({ was: its })}
-                            onIcon={
-                              canShow(draft, at, { app: its.app, isPane: false }, its)
-                                ? () => setDraft(putApp(draft, at, { app: its.app, isPane: false }, its))
-                                : undefined
-                            }
-                            others={draft.flatMap((page, index) =>
-                              index === current || frameOn(draft, index) ? [] : [{ index, name: pageName(page, index) }]
-                            )}
-                            onCarry={(to) => setDraft(moveTo(draft, its.id, to, at))}
-                          />
-                        )
-                      }
+                      hasOneFrame={hasOneFrame}
+                      frames={all.map((its, index): FrameShown => {
+                        const app = found.find((each) => each.id === its.app)
+                        return {
+                          id: its.id,
+                          app: its.app,
+                          frame: app ? <AppFrame app={app} /> : <Gone id={its.app} />,
+                          controls: isShown && draft && (
+                            <FrameControls
+                              name={app?.name ?? nameOf(its.app)}
+                              isToEdge={arrangement === 'panel'}
+                              onRemove={() => setDraft(remove(draft, its.id, at))}
+                              onSettings={() => setAppSetting({ was: its })}
+                              onIcon={toIcon(draft, at, its, setDraft)}
+                              onEarlier={index > 0 ? () => setDraft(swapFrame(draft, at, its.id, -1)) : undefined}
+                              onLater={
+                                index < all.length - 1 ? () => setDraft(swapFrame(draft, at, its.id, 1)) : undefined
+                              }
+                              others={draft.flatMap((page, index) =>
+                                index === current || !canShow(draft, index, { isPane: true })
+                                  ? []
+                                  : [{ index, name: pageName(page, index) }]
+                              )}
+                              onCarry={(to) => setDraft(moveTo(draft, its.id, to, at))}
+                            />
+                          )
+                        }
+                      })}
                       arrangement={arrangement}
                       enter={enter}
                       above={isShown && draft && !isWide && <div className="flex-none pb-3">{heading}</div>}
@@ -688,6 +716,12 @@ function Tile({ app }: { app: App }) {
   )
 }
 
+/** Turns an app frame into its app's icon. Nothing when the page has that icon already. */
+const toIcon = (pages: Pages[], on: number, frame: FrameItem, onChange: (pages: Pages[]) => void) => {
+  const choice = { app: frame.app, isPane: false }
+  return canShow(pages, on, choice, frame) ? () => onChange(putApp(pages, on, choice, frame)) : undefined
+}
+
 interface GridProps {
   shown: Shown[]
   pages: Pages[]
@@ -698,7 +732,7 @@ interface GridProps {
   className: string
   /** Opens a widget's settings. Missing while Home can't be changed. */
   onSettings?: (item: WidgetItem) => void
-  onAppSettings: (item: AppItem) => void
+  onAppSettings: (item: AppItem | FrameItem) => void
   isEditing: boolean
   /** Starts editing, when a held app is picked up. Missing while Home can't be changed. */
   onEdit?: () => void
@@ -783,12 +817,15 @@ function Grid({
               onAppSettings={onAppSettings}
               onResize={(item, size) => onChange(replace(pages, { ...item, size }))}
               onPane={
-                one.item.type === 'app' && !frameOn(pages, on)
+                one.item.type === 'app' && canShow(pages, on, { isPane: true })
                   ? () => onChange(putApp(pages, on, { app: one.item.id, isPane: true }, one.item as AppItem))
                   : undefined
               }
-              // A page has one icon of each app.
-              others={others.filter(({ index }) => !isOn(pages, one.item.id, index))}
+              onIcon={one.item.type === 'frame' ? toIcon(pages, on, one.item, onChange) : undefined}
+              // A page has one icon of each app, and a few apps running.
+              others={others.filter(({ index }) =>
+                one.item.type === 'frame' ? canShow(pages, index, { isPane: true }) : !isOn(pages, one.item.id, index)
+              )}
               onCarry={(to) => onChange(moveTo(pages, one.item.id, to, on))}
             />
           ))}
@@ -850,10 +887,12 @@ interface GridTileProps {
   onLater?: () => void
   onRemove: () => void
   onSettings?: (item: WidgetItem) => void
-  onAppSettings: (item: AppItem) => void
+  onAppSettings: (item: AppItem | FrameItem) => void
   onResize: (item: WidgetItem, size: Size) => void
-  /** Shows an app on the page, running. Missing when the page shows one already. */
+  /** Shows an app on the page, running. Missing when the page has no room for another. */
   onPane?: () => void
+  /** Shows an app that runs on larger screens as its icon on all of them. */
+  onIcon?: () => void
   /** The other pages, for carrying this to one of them. */
   others: { index: number; name: string }[]
   onCarry: (to: number) => void
@@ -871,6 +910,7 @@ function GridTile({
   onAppSettings,
   onResize,
   onPane,
+  onIcon,
   others,
   onCarry
 }: GridTileProps) {
@@ -983,12 +1023,12 @@ function GridTile({
                 {each === size && <Check className="ml-auto" />}
               </DropdownMenuItem>
             ))}
-          {item.type === 'app' && (
+          {item.type !== 'widget' && (
             <>
               <DropdownMenuItem onClick={() => onAppSettings(item)}>
                 <Settings2 /> Settings
               </DropdownMenuItem>
-              <AppSizes onPane={onPane} />
+              <AppSizes isPane={item.type === 'frame'} onPane={onPane} onIcon={onIcon} />
             </>
           )}
           <DropdownMenuItem disabled={!onEarlier} onClick={onEarlier}>

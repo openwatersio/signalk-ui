@@ -5,7 +5,7 @@ import {
   byLastUsed,
   canShow,
   changePage,
-  frameOn,
+  framesOn,
   isOn,
   move,
   movePage,
@@ -19,7 +19,8 @@ import {
   remove,
   removePage,
   replace,
-  shownOn
+  shownOn,
+  swapFrame
 } from './layout'
 import { buildApps, type AppItem, type LayoutPage } from './model'
 
@@ -225,18 +226,82 @@ describe('an app on Home', () => {
     expect(ids(moveTo(both, 'a', 1, 0))).toEqual([['b'], ['c', 'a']])
   })
 
+  it('runs after the others, on a page with room for a few', () => {
+    let shown = pages
+    for (const app of ['a', 'b', 'c', 'a']) shown = putApp(shown, 0, pane(app))
+    expect(framesOn(shown).map(({ app }) => app)).toEqual(['a', 'b', 'c', 'a'])
+    expect(shown[0]!.items.map(({ type }) => type)).toEqual(['frame', 'app', 'app', 'frame', 'frame', 'frame'])
+    expect(canShow(shown, 0, pane('b'))).toBe(false)
+    expect(putApp(shown, 0, pane('b'))).toBe(shown)
+    // One that is there can still become another app.
+    const last = framesOn(shown)[3]!
+    expect(framesOn(putApp(shown, 0, pane('b'), last)).map(({ app }) => app)).toEqual(['a', 'b', 'c', 'b'])
+  })
+
+  it('trades places with the one before or after it, and nothing else moves', () => {
+    let shown = pages
+    for (const app of ['a', 'b', 'c']) shown = putApp(shown, 0, pane(app))
+    const [a, b, c] = framesOn(shown).map(({ id }) => id) as [string, string, string]
+    expect(ids(swapFrame(shown, 0, c, -1))).toEqual([[a, 'a', 'b', c, b], ['c']])
+    expect(ids(swapFrame(shown, 0, a, 1))).toEqual([[b, 'a', 'b', a, c], ['c']])
+    expect(swapFrame(shown, 0, a, -1)).toBe(shown)
+    expect(swapFrame(shown, 0, 'a', 1)).toBe(shown)
+  })
+
+  it('is before everything else on a page it is carried to, unless one runs there already', () => {
+    const shown = putApp(pages, 0, pane('a'))
+    const a = framesOn(shown)[0]!.id
+    expect(ids(moveTo(shown, a, 1, 0))).toEqual([
+      ['a', 'b'],
+      [a, 'c']
+    ])
+    const both = putApp(shown, 1, pane('b'))
+    expect(ids(moveTo(both, a, 1, 0))).toEqual([
+      ['a', 'b'],
+      [framesOn(both, 1)[0]!.id, 'c', a]
+    ])
+  })
+
+  it('is shown as its icon where there is room for only the first', () => {
+    let shown = [page()]
+    for (const app of ['a', 'b', 'c']) shown = putApp(shown, 0, pane(app))
+    expect(shownOn(shown, apps)).toEqual([])
+    expect(shownOn(shown, apps, 0, true).map(({ app }) => app?.id)).toEqual(['b', 'c'])
+    // One that was uninstalled still takes a place, so it can be found and removed.
+    expect(shownOn(shown, apps.slice(0, 2), 0, true).map(({ app }) => app?.id)).toEqual(['b', 'c'])
+  })
+
+  it('never goes before the first by being moved among other things', () => {
+    const w = (id: string) => ({ type: 'widget', id, widget: 'number' }) as const
+    const f = (id: string) => ({ type: 'frame', id, app: id }) as const
+    const shown = [{ items: [w('w1'), w('w2'), f('a'), f('b')] }]
+    expect(ids(move(shown, 3, 1))).toEqual([['w1', 'a', 'b', 'w2']])
+    expect(ids(move(shown, 0, 3))).toEqual([['w2', 'a', 'b', 'w1']])
+  })
+
+  it('stays where it is when the other page has no room, or has something with its id', () => {
+    let shown = putApp(pages, 0, pane('a'))
+    for (const app of ['a', 'b', 'c', 'a']) shown = putApp(shown, 1, pane(app))
+    expect(moveTo(shown, framesOn(shown)[0]!.id, 1, 0)).toBe(shown)
+    const same: LayoutPage[] = [{ items: [{ type: 'frame', id: 'c', app: 'c' }] }, page('c')]
+    expect(moveTo(same, 'c', 1, 0)).toBe(same)
+  })
+
+  it('isn’t made of something this version doesn’t know', () => {
+    const folder = { type: 'folder', id: 'a' } as unknown as AppItem
+    expect(shownOn([{ items: [folder] }], apps)).toEqual([])
+    expect(shownOn([{ items: [folder] }], apps, 0, true)).toEqual([])
+  })
+
   it('runs at the front of a page that has none running, beside its icon', () => {
     const shown = putApp(pages, 0, pane('a'))
-    expect(frameOn(shown)).toEqual({ type: 'frame', id: expect.any(String), app: 'a' })
-    expect(ids(shown)).toEqual([[frameOn(shown)!.id, 'a', 'b'], ['c']])
-    expect(canShow(shown, 0, pane('c'))).toBe(false)
-    expect(putApp(shown, 0, pane('c'))).toBe(shown)
-    expect(canShow(shown, 1, pane('a'))).toBe(true)
+    expect(framesOn(shown)[0]).toEqual({ type: 'frame', id: expect.any(String), app: 'a' })
+    expect(ids(shown)).toEqual([[framesOn(shown)[0]!.id, 'a', 'b'], ['c']])
   })
 
   it('goes from its icon to running and back', () => {
     const shown = putApp(pages, 0, pane('a'), iconOf('a'))
-    const frame = frameOn(shown)!
+    const frame = framesOn(shown)[0]!
     expect(ids(shown)).toEqual([[frame.id, 'b'], ['c']])
     expect(putApp(shown, 0, icon('a'), frame)).toEqual(pages)
   })
@@ -246,7 +311,7 @@ describe('an app on Home', () => {
     // One that is on the page already has no place for a second icon.
     expect(putApp(pages, 0, icon('b'), iconOf('a'))).toBe(pages)
     const shown = putApp(pages, 0, pane('a'))
-    const later = { ...frameOn(shown)!, size: '6x4' }
+    const later = { ...framesOn(shown)[0]!, size: '6x4' }
     const changed = putApp([{ items: [later] }], 0, pane('c'), later)
     expect(changed).toEqual([{ items: [{ ...later, app: 'c' }] }])
   })

@@ -8,7 +8,7 @@ import { SearchField } from '@/components/SearchField'
 import { Sheet } from '@/components/Sheet'
 import { Button } from '@/components/ui/button'
 import { Chooser, SettingsBar, SizeButton, Sizes } from '@/widgets/WidgetSettings'
-import { canShow, findApps, frameOn, type AppChoice } from './layout'
+import { canShow, findApps, MOST_FRAMES, type AppChoice } from './layout'
 import type { App, AppItem, FrameItem, LayoutPage } from './model'
 
 /** An app on Home is its icon, or the app itself running in its place. */
@@ -112,7 +112,6 @@ function Form({ setting, apps, pages, on, onSave, onClose, onBack }: AppSettings
     )
   const fits = (isPane: boolean) => canShow(pages, on, { app: id, isPane }, was)
   const isPane = asked !== undefined && fits(asked) ? asked : !fits(false)
-  const other = frameOn(pages, on)
   const app = apps.find((each) => each.id === id)
   return (
     <form
@@ -140,10 +139,8 @@ function Form({ setting, apps, pages, on, onSave, onClose, onBack }: AppSettings
         {id && !fits(false) && (
           <p className="mt-2 px-1 text-sm text-muted-foreground">The icon of {nameFor(id)} is already on this page.</p>
         )}
-        {!fits(true) && other && (
-          <p className="mt-2 px-1 text-sm text-muted-foreground">
-            This page has room for one pane, and has {nameFor(other.app)}.
-          </p>
+        {!fits(true) && (
+          <p className="mt-2 px-1 text-sm text-muted-foreground">This page has room for {MOST_FRAMES} panes.</p>
         )}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">

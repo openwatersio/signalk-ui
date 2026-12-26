@@ -34,7 +34,11 @@ Home is the first dashboard, and there can be more, to swipe between or choose b
 
 Underway starts with speed, depth, wind and course beside a chart. The chart is the one you opened last of Freeboard-SK, Binnacle and Caveman, or the first of them you have. Without any of them, the dashboard has no chart. It works as it does on its own, and it keeps running while you look at another dashboard.
 
-Any app can be shown on any dashboard this way. Choose Edit Home from the More menu, then Add, then App, and choose the app and Pane. For an app whose icon is on the dashboard already, touch the icon and choose Pane. Touch a pane while editing to turn it into its icon, remove it, or open its settings, where another app can take its place. A dashboard has one pane.
+Any app can be shown on any dashboard this way. Choose Edit Home from the More menu, then Add, then App, and choose the app and Pane. For an app whose icon is on the dashboard already, touch the icon and choose Pane. Touch a pane while editing to turn it into its icon, remove it, or open its settings, where another app can take its place. A dashboard has up to four panes.
+
+Two panes are side by side, and a third goes across the bottom. Touch one while editing and choose Move earlier or Move later to trade its place with another. With widgets on the dashboard too, the panes have two thirds of it on a tablet held sideways, and a little over half when it is upright. A phone, or any screen as short as a phone on its side, has room for the first pane only, and shows the others as icons among the widgets.
+
+<img src="../screenshots/home-panes.png" alt="A dashboard on a tablet with a chart and an instrument app side by side, a third app across the bottom, and widgets to the right" width="800">
 
 Each reading starts as the first of a few values the boat reports for it. Depth is below the transducer, or else below the keel or the surface. Until you first change Home, the dashboard follows the boat: when a sensor goes quiet, the next one that still reports takes its place, and the chart changes when you open another chart app. After that each widget shows the value it was saved with, which you can change in its settings.
 
@@ -46,9 +50,9 @@ On a tablet held upright the readings are under the chart. On a phone the chart 
 
 The maps in these pictures are © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, with sea marks from [OpenSeaMap](https://www.openseamap.org), [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/).
 
-A finger on the chart moves the chart. To go to another dashboard, touch its tab or dot, or swipe across the widgets. The button beside the search opens the chart app on its own.
+A finger on the chart moves the chart. To go to another dashboard, touch its tab or dot, or swipe across the widgets. The button beside the search opens the chart app on its own, or lists the apps when there are several.
 
-The widgets beside the chart can be moved, resized and removed, and more can be added. The chart keeps its place and size.
+The widgets beside the chart can be moved, resized and removed, and more can be added. Panes can't be resized.
 
 ## Background
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { chartFor } from './chart'
-import { arrangementFor } from './FramePage'
+import { arrangementFor, hasOneFrameIn } from './FramePage'
 import { buildApps } from './model'
 import { settles } from './Panel'
 
@@ -26,14 +26,15 @@ describe('the chart on a page', () => {
 
 describe('fitting a page with a chart to the screen', () => {
   it.each([
-    ['a tablet', 940, 820, 'side'],
-    ['a tablet held upright', 724, 1180, 'stacked'],
-    ['a small tablet held upright', 648, 1133, 'stacked'],
-    ['a phone', 390, 786, 'panel'],
-    ['a phone on its side', 748, 390, 'side'],
-    ['a phone with its keyboard open', 390, 340, 'panel']
-  ])('on %s', (_, width, height, expected) => {
+    ['a tablet', 940, 820, 'side', false],
+    ['a tablet held upright', 724, 1180, 'stacked', false],
+    ['a small tablet held upright', 648, 1133, 'stacked', false],
+    ['a phone', 390, 786, 'panel', true],
+    ['a phone on its side', 748, 390, 'side', true],
+    ['a phone with its keyboard open', 390, 340, 'panel', true]
+  ])('on %s', (_, width, height, expected, hasOneFrame) => {
     expect(arrangementFor(width, height)).toBe(expected)
+    expect(hasOneFrameIn(width, height)).toBe(hasOneFrame)
   })
 })
 

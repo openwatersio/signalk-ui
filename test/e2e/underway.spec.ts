@@ -180,16 +180,86 @@ test.describe('on a tablet', () => {
     await size(page, 'Pane').click()
     await add.click()
     await expect(page.frameLocator('iframe[title="KIP"]').getByText('Instruments')).toBeVisible()
-    // One runs on a page at a time, and any other is there as its icon.
+    // Another runs beside it.
     await page.getByRole('button', { name: 'Add', exact: true }).click()
     await gallery(page).getByRole('textbox', { name: 'Search widgets' }).fill('freeboard')
     await gallery(page).getByRole('button', { name: 'Freeboard-SK' }).click()
-    await expect(size(page, 'Pane')).toBeDisabled()
-    await expect(settings(page).getByText('This page has room for one pane')).toBeVisible()
+    await size(page, 'Pane').click()
     await add.click()
+    await hasLoaded(page)
     await expect(page.getByRole('button', { name: 'Arrange Freeboard-SK' })).toBeVisible()
     await save(page)
     expect((await stored()).pages[1].items[0]).toEqual({ type: 'frame', id: expect.any(String), app: '@mxtommy/kip' })
+  })
+
+  test('two apps run side by side with a third across the bottom, and trade places without starting over', async ({
+    page
+  }) => {
+    const other = (id: string, app: string) => ({ type: 'frame', id, app })
+    // The ids are in another order than the frames are.
+    const frames = [FRAME, other('b', KIP.id), other('a', 'signalk-gone')]
+    await seed([TWO[0]!, { ...UNDERWAY, items: [...frames, ...READINGS] }])
+    await standIn(page)
+    await page.route('**/@mxtommy/kip/', (route) => route.fulfill({ contentType: 'text/html', body: 'Instruments' }))
+    await openPage(page)
+    await mark(page)
+    const kip = page.locator('iframe[title="KIP"]')
+    const gone = page.getByText('isn’t here')
+    const box = async (of: Locator) => (await of.boundingBox())!
+    const [one, two, three] = [await box(chart(page)), await box(kip), await box(gone)]
+    expect(two.x).toBeGreaterThanOrEqual(one.x + one.width)
+    expect([two.y, two.width, two.height].map(Math.round)).toEqual([one.y, one.width, one.height].map(Math.round))
+    expect(three.y).toBeGreaterThan(one.y + one.height)
+    // In the middle of the whole width.
+    expect(Math.abs(three.x + three.width / 2 - (one.x + two.x + two.width) / 2)).toBeLessThan(2)
+    expect((await box(widgets(page).first())).x).toBeGreaterThan(two.x + two.width)
+
+    // Each is opened on its own from the bar.
+    await page.getByRole('button', { name: 'Open an app' }).click()
+    await expect(page.getByRole('menuitem')).toHaveText(['Freeboard-SK', 'KIP'])
+    await page.keyboard.press('Escape')
+
+    await editHome(page)
+    await page.getByRole('button', { name: 'Arrange Freeboard-SK' }).click()
+    await expect(page.getByRole('menuitem', { name: 'Move earlier' })).toBeDisabled()
+    await page.getByRole('menuitem', { name: 'Move later' }).click()
+    await expect.poll(async () => (await box(kip)).x).toBe(one.x)
+    expect((await box(chart(page))).x).toBe(two.x)
+    expect(await isMarked(page)).toBe(true)
+    // The keyboard goes through them as they are placed.
+    await page.getByRole('button', { name: 'Arrange KIP' }).focus()
+    const stops: (string | null)[] = []
+    for (let press = 0; press < 4; press++) {
+      await page.keyboard.press('Tab')
+      const at = await page.evaluate(() => {
+        const one = document.activeElement
+        return one?.getAttribute('aria-label') ?? one?.getAttribute('title') ?? null
+      })
+      stops.push(at)
+    }
+    // The app itself is a stop between them.
+    expect(stops).toEqual(['Remove KIP', 'Freeboard-SK', 'Arrange Freeboard-SK', 'Remove Freeboard-SK'])
+    await save(page)
+    expect((await stored()).pages[1].items.map(({ id }: { id: string }) => id)).toEqual([
+      'b',
+      'chart',
+      'a',
+      ...READINGS.map(({ id }) => id)
+    ])
+
+    // A phone shows the first, and an icon for each of the others, installed or not. Those that run keep running.
+    await page.setViewportSize(PHONE)
+    await expect(handle(page)).toBeVisible()
+    await expect(kip).toBeVisible()
+    await expect(chart(page)).toBeHidden()
+    expect((await box(kip)).width).toBe(PHONE.width)
+    expect(await isMarked(page)).toBe(true)
+    await handle(page).click()
+    await expect(page.getByRole('link', { name: 'Freeboard-SK', exact: true })).toBeVisible()
+    await expect(page.locator('a[href*="signalk-gone"]')).toBeVisible()
+    await page.setViewportSize(TABLET)
+    await expect(chart(page)).toBeVisible()
+    expect(await isMarked(page)).toBe(true)
   })
 
   test('an app goes from its icon to the page and back', async ({ page }) => {
@@ -607,6 +677,24 @@ test.describe('on a phone', () => {
     await expect(handle(page)).toHaveAttribute('aria-expanded', 'true')
     expect(await chart(page).boundingBox()).toEqual(size)
     expect(await isMarked(page)).toBe(true)
+  })
+
+  test('an app beside the first is its icon, and only the first starts', async ({ page }) => {
+    await seed([TWO[0]!, { ...UNDERWAY, items: [FRAME, ...READINGS, { type: 'frame', id: 'kip', app: KIP.id }] }])
+    await standIn(page)
+    await openPage(page)
+    await expect(page.locator('iframe')).toHaveCount(1)
+    await editHome(page)
+    await handle(page).click()
+    await page.getByRole('button', { name: 'Arrange KIP' }).click()
+    const menu = page.getByRole('menu', { name: 'Arrange KIP' })
+    // It is a pane on larger screens, and says so here.
+    await expect(menu.getByRole('menuitem', { name: 'Pane' }).locator('svg')).toHaveCount(2)
+    await menu.getByRole('menuitem', { name: 'Icon' }).click()
+    await save(page)
+    expect((await stored()).pages[1].items.at(-1)).toEqual(KIP)
+    await page.getByRole('link', { name: 'KIP', exact: true }).click()
+    await expect(page).toHaveURL(/apps\/%40mxtommy%2Fkip/)
   })
 
   test('the panel is pulled up and down, and a pull turns no page', async ({ page }) => {
