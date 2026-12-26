@@ -138,6 +138,8 @@ final class WebAppPage: NSObject {
     @ObservationIgnored private var isForForm = false
     /// The same of the page on its way.
     @ObservationIgnored private var isNextForForm = false
+    /// The same of what WebKit asked about last, which can be a place on the page that shows.
+    @ObservationIgnored private var isAskedForForm = false
     /// What the page is asking, until someone has answered.
     @ObservationIgnored private var questions: [UUID: (UIAlertController, CheckedContinuation<Bool, Never>)] = [:]
     @ObservationIgnored private var link: Connection?
@@ -203,6 +205,7 @@ final class WebAppPage: NSObject {
         Self.all.add(self)
         start = url
         hasArrived = false
+            isForForm = false
         reload()
     }
 
@@ -227,6 +230,7 @@ final class WebAppPage: NSObject {
         let page = WebAppPage()
         page.isTab = true
         page.isForForm = isForForm
+        page.isAskedForForm = isForForm
         page.opener = self
         (page.link, page.token, page.server, page.start) = (link, token, server, url)
         (page.canFill, page.hasAlarm, page.openElsewhere) = (canFill, hasAlarm, openElsewhere)
@@ -361,7 +365,7 @@ extension WebAppPage: WKNavigationDelegate, WKUIDelegate {
         if action.shouldPerformDownload, let url = action.request.url, isFromHere(url) { return .download }
         guard let url = action.request.url, action.targetFrame?.isMainFrame != false else { return .allow }
         if isOurs(url) || url.scheme == "about" || url.scheme == "blob" {
-            isNextForForm = action.request.httpMethod != "GET"
+            isAskedForForm = action.request.httpMethod != "GET"
             return .allow
         }
         // Only something someone touched may leave the app. A page can't send them away on its own.
@@ -400,6 +404,11 @@ extension WebAppPage: WKNavigationDelegate, WKUIDelegate {
     ) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
         guard let link, challenge.protectionSpace.host == start?.host() else { return (.performDefaultHandling, nil) }
         return link.trust.answer(challenge)
+    }
+
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { isNextForForm = isAskedForForm }
+    func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) {
+        isNextForForm = isAskedForForm
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
