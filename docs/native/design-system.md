@@ -226,7 +226,7 @@ iOS has no menu on a large title, and one drawn by hand is missing from VoiceOve
 
 **A web app can fill the screen,** with a video or anything else, as in the platform's own browser. The system says how to leave: a swipe down or its close button on iOS, and Back on Android. Turning the device keeps the page.
 
-**Full screen never hides an alarm.** On Android the alarm's bar stays above it. On iOS the system covers the whole window, so a new alarm or touching a notification ends it, and it ends as soon as it begins until the alarm is answered or its line is closed. The system's own video player ends only for a new alarm. Our Night colors don't reach that window either, so at Night iOS doesn't offer it. A page that was opened at Night gets it by day once it is loaded again.
+**Full screen never hides an alarm.** On Android the alarm's bar stays above it. On iOS the system covers the whole window, so a new alarm or touching a notification ends it, and it ends as soon as it begins until the alarm is answered or its line is closed. The system's own video player ends with it, but can still be opened while an alarm shows. Our Night colors don't reach that window either, so at Night iOS doesn't offer it. A page that was opened at Night gets it by day once it is loaded again.
 
 **A web app can't watch or listen.** It can be given a picture or a video that someone takes for it. Asking for the camera or microphone itself is refused on both.
 
