@@ -74,6 +74,7 @@ function useShared(isOn: boolean, isWaiting: boolean): Dismissals {
 
 /* In this browser */
 
+/** Saved under this name in browsers since 0.1.0, so it stays. */
 const KEY = 'signalk-ui.dismissed-addons'
 const listeners = new Set<() => void>()
 let local = readLocal()

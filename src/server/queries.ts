@@ -310,7 +310,10 @@ const appData = (scope: AppDataScope) => `/signalk/v1/applicationData/${scope}/s
 export const saveAppData = (scope: AppDataScope, part: string, value: unknown) =>
   request(`${appData(scope)}/${part}`, { method: 'POST', body: value })
 
-/** A file of its own, with nothing but dismissals at the top, so saving one needs nothing else to be there first. */
+/**
+ * A file of its own, with nothing but dismissals at the top, so saving one needs nothing else to be there first. Servers
+ * have it under this name, so it stays.
+ */
 const DISMISSED = '/signalk/v1/applicationData/global/signalk-ui-failing-addons/1.0.0'
 
 /**
