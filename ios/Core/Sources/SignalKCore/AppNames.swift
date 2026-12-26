@@ -1,4 +1,4 @@
-// Generated from src/addons/starter-set.md by scripts/tokens.mjs. Change it there.
+// Generated from src/plugins/starter-set.md by scripts/tokens.mjs. Change it there.
 
 /// What we call the apps people are most likely to have, by package name.
 let appNames: [String: String] = [

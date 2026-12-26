@@ -3,13 +3,13 @@ import { useQuery } from '@tanstack/react-query'
 import { ServerError } from '@/server/http'
 import { queries } from '@/server/queries'
 import { browse } from './catalog'
-import { buildAddons } from './model'
+import { buildPlugins } from './model'
 
 // While npm is working the server sends events, but a missed one would leave "Installing…" up forever.
 const WATCH_MS = 5000
 
-/** Every add-on the server knows about, installed or not. Installed ones arrive first and don't need the internet. */
-export function useAddons() {
+/** Every plugin the server knows about, installed or not. Installed ones arrive first and don't need the internet. */
+export function usePlugins() {
   const plugins = useQuery(queries.plugins)
   const webapps = useQuery(queries.webapps)
   const store = useQuery({
@@ -20,7 +20,7 @@ export function useAddons() {
   const statuses = useQuery(queries.statuses)
   const all = useMemo(
     () =>
-      buildAddons({
+      buildPlugins({
         plugins: plugins.data,
         webapps: webapps.data,
         store: store.data,
@@ -47,12 +47,12 @@ export function useAddons() {
   }
 }
 
-export function useAddon(id: string) {
-  const { all, ...rest } = useAddons()
-  return { addon: all.find((e) => e.id === id), ...rest }
+export function usePlugin(id: string) {
+  const { all, ...rest } = usePlugins()
+  return { plugin: all.find((e) => e.id === id), ...rest }
 }
 
 export function useCatalog() {
-  const addons = useAddons()
-  return { ...addons, ...useMemo(() => browse(addons.all), [addons.all]) }
+  const plugins = usePlugins()
+  return { ...plugins, ...useMemo(() => browse(plugins.all), [plugins.all]) }
 }

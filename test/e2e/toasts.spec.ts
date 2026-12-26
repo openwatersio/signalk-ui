@@ -477,7 +477,7 @@ test.describe('a failing plugin', () => {
   test.beforeEach(({ page }) => page.request.post(DISMISSED, { data: {} }))
   test.afterEach(({ page }) => page.request.post(DISMISSED, { data: {} }))
 
-  /** Turns an add-on on, and has the server say what `now` does of it. */
+  /** Turns a plugin on, and has the server say what `now` does of it. */
   async function pretend(page: Page, now: { type: string; message: string }) {
     await page.clock.install()
     await page.route('**/skServer/plugins', async (route) => {

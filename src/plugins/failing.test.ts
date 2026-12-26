@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Status } from '@/server/types'
-import type { Addon } from './model'
+import type { Plugin } from './model'
 import { failing, isOver, notYetFailing, recovered, resume, watch, type Watch } from './failing'
 
 const S = 1000
@@ -92,28 +92,28 @@ describe('recovered', () => {
 })
 
 describe('isOver', () => {
-  const addon = (more: object) => [{ id: 'tides', ...more } as Addon]
+  const plugin = (more: object) => [{ id: 'tides', ...more } as Plugin]
   const installed = { plugin: { id: 'tides-plugin' } }
 
   it('ends an error when the plugin has recovered or is uninstalled, whatever it says', () => {
-    const failed = addon({ installed: { ...installed, status: { type: 'error', message: 'Try 7' } } })
+    const failed = plugin({ installed: { ...installed, status: { type: 'error', message: 'Try 7' } } })
     expect(isOver('error tides', failed, [], true)).toBe(false)
-    expect(isOver('error tides', addon({ installed }), [], true)).toBe(false)
-    expect(isOver('error tides', addon({ installed }), ['tides-plugin'], true)).toBe(true)
-    expect(isOver('error tides', addon({}), [], true)).toBe(true)
+    expect(isOver('error tides', plugin({ installed }), [], true)).toBe(false)
+    expect(isOver('error tides', plugin({ installed }), ['tides-plugin'], true)).toBe(true)
+    expect(isOver('error tides', plugin({}), [], true)).toBe(true)
     expect(isOver('error tides', [], [], true)).toBe(true)
   })
 
   it('keeps one about a plugin that the store can’t speak for yet', () => {
     expect(isOver('change tides', [], [], false)).toBe(false)
-    expect(isOver('change tides', addon({ installed }), [], false)).toBe(false)
+    expect(isOver('change tides', plugin({ installed }), [], false)).toBe(false)
     expect(isOver('change tides', [], [], true)).toBe(true)
   })
 
   it('ends a failed install when another starts, and one that can’t run when it can', () => {
-    expect(isOver('change tides', addon({ change: { step: 'failed', kind: 'install' } }), [], true)).toBe(false)
-    expect(isOver('change tides', addon({ change: { step: 'working', kind: 'install' } }), [], true)).toBe(true)
-    expect(isOver('cantRun tides', addon({ installed: { cantRun: true } }), [], true)).toBe(false)
-    expect(isOver('cantRun tides', addon({ installed: { cantRun: false } }), [], true)).toBe(true)
+    expect(isOver('change tides', plugin({ change: { step: 'failed', kind: 'install' } }), [], true)).toBe(false)
+    expect(isOver('change tides', plugin({ change: { step: 'working', kind: 'install' } }), [], true)).toBe(true)
+    expect(isOver('cantRun tides', plugin({ installed: { cantRun: true } }), [], true)).toBe(false)
+    expect(isOver('cantRun tides', plugin({ installed: { cantRun: false } }), [], true)).toBe(true)
   })
 })

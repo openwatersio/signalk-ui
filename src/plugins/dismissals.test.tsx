@@ -59,7 +59,7 @@ it('sends a patch that keeps a name with dots and slashes whole, and that can’
     return Promise.resolve(new Response('{}'))
   })
   const name = nameOf('error', '@boat/tide.js')
-  expect(readName(name)).toEqual({ problem: 'error', addonId: '@boat/tide.js' })
+  expect(readName(name)).toEqual({ problem: 'error', pluginId: '@boat/tide.js' })
   const result = open({ authenticationRequired: true, status: 'loggedIn', userLevel: 'admin' })
   await act(() => result.current.remove([name]))
   const path = '/error @boat~1tide.js'

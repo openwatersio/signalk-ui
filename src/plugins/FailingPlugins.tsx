@@ -5,40 +5,40 @@ import { connection, useConnectionOpens } from '@/server/connection'
 import { queries, useIsAdmin } from '@/server/queries'
 import { nameOf, useDismissals } from './dismissals'
 import { failing, isOver, notYetFailing, recovered, resume, watch, type Watch } from './failing'
-import { problemsOf, type Addon, type Problem } from './model'
-import { useAddons } from './useAddons'
+import { problemsOf, type Plugin, type Problem } from './model'
+import { usePlugins } from './usePlugins'
 
-export interface FailingAddon {
-  addon: Addon
+export interface FailingPlugin {
+  plugin: Plugin
   problem: Problem
   /** It was already failing at the first look, so it isn't news. */
   isOld?: boolean
 }
 interface Failing {
   /** One for each problem, so nothing is dismissed that wasn't listed. Undefined until it is known what was dismissed. */
-  addons?: FailingAddon[]
-  /** Those that report an error, which hasn't lasted long enough to be one of `addons`. Undefined before the first look. */
-  waiting?: Addon[]
-  dismiss: (failing: FailingAddon) => void
+  plugins?: FailingPlugin[]
+  /** Those that report an error, which hasn't lasted long enough to be one of `plugins`. Undefined before the first look. */
+  waiting?: Plugin[]
+  dismiss: (failing: FailingPlugin) => void
 }
 
-const NOBODY: Failing = { addons: [], waiting: [], dismiss: () => {} }
+const NOBODY: Failing = { plugins: [], waiting: [], dismiss: () => {} }
 const FailingContext = createContext<Failing>(NOBODY)
 
-/** Add-ons with a problem that nobody has dismissed. An error it reports has to last a while first. Only admins get any. */
-export const useFailingAddons = () => use(FailingContext)
+/** Plugins with a problem that nobody has dismissed. An error it reports has to last a while first. Only admins get any. */
+export const useFailingPlugins = () => use(FailingContext)
 
 /** How often to look at the clock while the server says the same thing. */
 const LOOK_MS = 5000
 
-/** Watches the add-ons from one place, so moving between pages doesn't start the clock again. */
-export function FailingAddons({ children }: { children: ReactNode }) {
+/** Watches the plugins from one place, so moving between pages doesn't start the clock again. */
+export function FailingPlugins({ children }: { children: ReactNode }) {
   const isAdmin = useIsAdmin()
   return isAdmin ? <Watching>{children}</Watching> : children
 }
 
 function Watching({ children }: { children: ReactNode }) {
-  const { all, installed, isPending, error, catalog } = useAddons()
+  const { all, installed, isPending, error, catalog } = usePlugins()
   const hasStore = !catalog.isPending && !catalog.isOffline
   const [watched, setWatched] = useState<Watch>()
   const statuses = useQuery(queries.statuses).data
@@ -50,13 +50,13 @@ function Watching({ children }: { children: ReactNode }) {
   )
 
   const reported = failing(watched ?? new Map())
-  const found = all.flatMap((addon): FailingAddon[] => {
-    const problems: FailingAddon[] = problemsOf(addon)
+  const found = all.flatMap((plugin): FailingPlugin[] => {
+    const problems: FailingPlugin[] = problemsOf(plugin)
       .filter((problem) => problem !== 'error')
-      .map((problem) => ({ addon, problem }))
-    const id = addon.installed?.plugin?.id
+      .map((problem) => ({ plugin, problem }))
+    const id = plugin.installed?.plugin?.id
     const error = id !== undefined && on.has(id) && reported.find((r) => r.id === id)
-    if (error) problems.push({ addon, problem: 'error', isOld: error.isOld })
+    if (error) problems.push({ plugin, problem: 'error', isOld: error.isOld })
     return problems
   })
   const dismissals = useDismissals(found.length > 0)
@@ -85,7 +85,7 @@ function Watching({ children }: { children: ReactNode }) {
   }, [statuses, isPending])
 
   useEffect(() => {
-    // An add-on missing from a list that couldn't be read hasn't been uninstalled.
+    // A plugin missing from a list that couldn't be read hasn't been uninstalled.
     if (isPending || error) return
     const forget = () => {
       if (connection.state !== 'open') return
@@ -100,20 +100,20 @@ function Watching({ children }: { children: ReactNode }) {
     return () => clearInterval(timer)
   }, [all, isPending, error, hasStore])
 
-  const isDismissed = ({ addon, problem }: FailingAddon) => dismissals.names.includes(nameOf(problem, addon.id))
+  const isDismissed = ({ plugin, problem }: FailingPlugin) => dismissals.names.includes(nameOf(problem, plugin.id))
   const early = new Set(watched && notYetFailing(watched))
   const value: Failing = {
-    addons: dismissals.isKnown ? found.filter((failure) => !isDismissed(failure)) : undefined,
+    plugins: dismissals.isKnown ? found.filter((failure) => !isDismissed(failure)) : undefined,
     waiting:
       watched && dismissals.isKnown
-        ? installed.filter((addon) => {
-            const id = addon.installed?.plugin?.id
-            return id !== undefined && on.has(id) && early.has(id) && !isDismissed({ addon, problem: 'error' })
+        ? installed.filter((plugin) => {
+            const id = plugin.installed?.plugin?.id
+            return id !== undefined && on.has(id) && early.has(id) && !isDismissed({ plugin, problem: 'error' })
           })
         : undefined,
-    dismiss: ({ addon, problem }) =>
+    dismiss: ({ plugin, problem }) =>
       void dismissals
-        .add([nameOf(problem, addon.id)])
+        .add([nameOf(problem, plugin.id)])
         .catch((error: Error) => toast.error('Couldn’t dismiss it', { description: error.message }))
   }
   return <FailingContext value={value}>{children}</FailingContext>

@@ -135,7 +135,7 @@ Each app has the same four parts, named after the web's folders so that a change
 | Part | Does | Web equivalent |
 | --- | --- | --- |
 | Server | The only code that talks to Signal K: requests, the live connection, sign-in | [src/server](../../src/server) |
-| Core | Rules with no screen: units, the data tree, plugins, Home's layout, the choice of colors | [src/data](../../src/data), [src/addons](../../src/addons), [src/home](../../src/home), and the logic in [src/settings](../../src/settings) and [src/app](../../src/app) |
+| Core | Rules with no screen: units, the data tree, plugins, Home's layout, the choice of colors | [src/data](../../src/data), [src/plugins](../../src/plugins), [src/home](../../src/home), and the logic in [src/settings](../../src/settings) and [src/app](../../src/app) |
 | Design | Tokens and the few shared views the platform doesn't have | [design/tokens.json](../../design/tokens.json), [src/components](../../src/components) |
 | Screens | One file for each page | [src/pages](../../src/pages) |
 
@@ -181,7 +181,7 @@ Only real devices can answer the rest: whether an alarm wakes someone, a whole n
 | --- | --- | --- |
 | Colors and other tokens | [design/tokens.json](../../design/tokens.json), which also generates [tokens.css](../../src/styles/tokens.css) | Each app generates its own colors from the same file. Nobody copies a hex code |
 | Rules | `test/contract/*.json`: inputs and expected results for units, the data tree, names, search, colors, layouts and schemas | All three run the same cases |
-| Names, short lines and categories for plugins | [starter-set.md](../../src/addons/starter-set.md) | Bundled when the app is built, once Plugins is |
+| Names, short lines and categories for plugins | [starter-set.md](../../src/plugins/starter-set.md) | Bundled when the app is built, once Plugins is |
 | How notifications get louder | [ladder.json](../../test/contract/ladder.json) | All three run the same cases |
 | Pages | The routes in [App.tsx](../../src/app/App.tsx) | Each app's parity list has a row for every one, and CI fails if one is missing |
 | Behavior and wording | The docs, and the pages themselves | Read by whoever ports the change |

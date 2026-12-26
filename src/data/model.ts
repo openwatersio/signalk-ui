@@ -128,7 +128,7 @@ export const sourceOf = (u: Pick<NonNullable<Delta['updates']>[number], '$source
 
 /**
  * Metadata brought up to date with what an update says. The server's own updates hold all of it, so what they leave out
- * has been removed. An add-on's holds only what it sets.
+ * has been removed. A plugin's holds only what it sets.
  */
 export function updateMeta(current: Meta | undefined, value: Meta, update: Parameters<typeof sourceOf>[0]): Meta {
   const source = sourceOf(update)
