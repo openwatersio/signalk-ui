@@ -10,7 +10,7 @@ import { Loaded, Loading, Message } from '@/components/Message'
 import { Lead } from '@/components/Lead'
 import { Page } from '@/components/Page'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
-import { queries, useAddUser, useDeleteUser, useLogin, useUpdateUser } from '@/server/queries'
+import { queries, useAddUser, useDeleteUser, useIsTurningOff, useLogin, useUpdateUser } from '@/server/queries'
 import type { Permission } from '@/server/types'
 import { SAVED } from '@/settings/saved'
 import { explainErrors, newUserSchema, permissionTitle, userSchema, whyKeep } from '@/settings/security'
@@ -21,9 +21,15 @@ const PASSWORD = { 'ui:widget': 'password', 'ui:options': { autocomplete: 'new-p
 const userPath = (id: string) => `/settings/users/${encodeURIComponent(id)}`
 const failed = (what: string) => (problem: Error) => toast.error(`Couldn’t ${what}`, { description: problem.message })
 
+/** Until the restart, the server has no users to show or change. */
+export const TurningOff = () => <Message title="Security turns off when Signal K restarts" />
+
 /** Users only exist with security on. Without it, these pages say so and lead to turning it on. */
 export function SecurityOn({ children }: { children: ReactNode }) {
   const { data: login } = useLogin()
+  const isTurningOff = useIsTurningOff()
+  if (isTurningOff === undefined) return <Loading />
+  if (isTurningOff) return <TurningOff />
   if (login?.authenticationRequired) return children
   return (
     <Message
@@ -42,14 +48,17 @@ export function SecurityOn({ children }: { children: ReactNode }) {
 export function UsersPage() {
   const users = useQuery(queries.users)
   const me = useLogin().data?.username
+  const isTurningOff = useIsTurningOff()
   return (
     <Page
       title="Users"
       back="/settings"
       aside={
-        <ButtonLink to="/settings/users/new" variant="secondary" size="sm">
-          <Plus /> Add user
-        </ButtonLink>
+        isTurningOff === false && (
+          <ButtonLink to="/settings/users/new" variant="secondary" size="sm">
+            <Plus /> Add user
+          </ButtonLink>
+        )
       }
     >
       <SecurityOn>
@@ -112,6 +121,7 @@ export function UserPage() {
   const [isRemoving, setIsRemoving] = useState(false)
   // The password never comes back, so the form starts again after each save to clear it.
   const [saves, setSaves] = useState(0)
+  const isTurningOff = useIsTurningOff()
   const user = users.data?.find((u) => u.userId === id)
   const keep = user && users.data && whyKeep(user, users.data, me)
   return (
@@ -119,7 +129,8 @@ export function UserPage() {
       title={id}
       back="/settings/users"
       menu={
-        user && (
+        user &&
+        isTurningOff === false && (
           <DropdownMenuItem variant="destructive" disabled={!!keep} onClick={() => setIsRemoving(true)}>
             <Trash2 /> Remove user
           </DropdownMenuItem>
