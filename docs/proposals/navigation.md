@@ -88,6 +88,12 @@ On top with seven pages. The bar is full at six, so one page, Data, Plugins and 
 | --- | --- |
 | <img src="navigation/web-desktop-three.png" alt="A laptop with three pages, then Data and Plugins, down the left" width="440"> | <img src="navigation/web-desktop-many.png" alt="A laptop with seven pages, then Data and Plugins, down the left" width="440"> |
 
+A button at the head of the menu folds it to icons, as it already is on an upright tablet and beside an open app. The screen remembers the choice.
+
+| Open | Folded, three pages | Folded, seven pages |
+| --- | --- | --- |
+| <img src="navigation/web-desktop-unfolded.png" alt="A laptop with a button beside the logo that folds the menu" width="290"> | <img src="navigation/web-desktop-folded-three.png" alt="A laptop with the menu folded to icons with small names, for three pages" width="290"> | <img src="navigation/web-desktop-folded-many.png" alt="A laptop with the menu folded to icons with small names, for seven pages" width="290"> |
+
 ### iPhone and iPad
 
 The system's own tab bar. Plugins is not in the phone apps.
@@ -118,11 +124,20 @@ Three places for it. Each is drawn with an alarm and a warning waiting.
 
 ### A: a bell beside each page's buttons
 
-It is in the same corner on every page and every size of screen. An open app gets a slim bar of ours, with Back, the bell and a menu, and a phone's tabs make way for it.
+It is in the same corner on every page and every size of screen. An open app gets a slim bar of ours, with Back, the bell and a menu.
 
 | Phone | Laptop | An open app | An open app on a phone |
 | --- | --- | --- | --- |
 | <img src="navigation/bell-a-phone-quiet.png" alt="A phone with a red bell and a count of two beside Search" width="180"> | <img src="navigation/bell-a-wide.png" alt="A laptop with a red bell and a count of two beside Search" width="330"> | <img src="navigation/bell-a-app-wide.jpg" alt="KIP on a laptop under a slim bar with Back, its name, the bell and a menu" width="330"> | <img src="navigation/bell-a-app-phone.jpg" alt="KIP on a phone under the same slim bar, with no tabs" width="180"> |
+
+On a phone the tabs can make way for the app or stay under it. Both are to be tried.
+
+| Without the tabs | With the tabs |
+| --- | --- |
+| <img src="navigation/bell-a-app-phone.jpg" alt="KIP on a phone under the slim bar, filling the rest of the screen" width="200"> | <img src="navigation/bell-a-app-phone-tabs.jpg" alt="KIP on a phone between the slim bar and the tabs" width="200"> |
+
+- **Without:** the app has about 57 px more height. Another page is Back, then its tab.
+- **With:** another page is one tap away. The bar and the tabs together take about 105 px from the app.
 
 ### B: a tab of its own
 
@@ -183,7 +198,7 @@ The person's name is at the foot of the side menu, and is a round button beside 
 - **Addresses.** None has to move. A page stays `?page=` and its id, Preferences stays `/preferences`, and Notifications stays `/notifications`. Settings opens for people who aren't admins, who today are told it is for admins.
 - **Five places on a phone.** [iOS](../design/ios.md#moving-around) and [Android](../design/android.md#moving-around) both stop at five, so "…" is the fifth from five places up. Android's "…" is ours to build. On an iPhone it is the system's.
 - **Every place always shows.** The phone apps would have Settings for everyone, where today's Settings row is for admins.
-- **An open app.** With A it has a bar of ours, which settles two of the [open questions](../specs/home.md#opening-an-app): where "Open in new tab" goes, and what the menu does on a phone.
+- **An open app.** With A it has a bar of ours, which settles one of the [open questions](../specs/home.md#opening-an-app): where "Open in new tab" goes. What the menu does on a phone is settled by trying it with and without the tabs.
 - **The Underway page** in [pull request 112](https://github.com/openwatersio/signalk-ui/pull/112) becomes a place in the menu, reached by its name where a swipe over its chart would pan the chart.
 - **Widgets on the phones' Home** in [pull request 107](https://github.com/openwatersio/signalk-ui/pull/107) ends with pages swiped inside Home, as dots on an iPhone and tabs on Android. They would be places in each system's bar.
 - **Answering alarms on the phones** in [pull request 110](https://github.com/openwatersio/signalk-ui/pull/110) works in the Notifications tab. With A that page opens from the bell.
@@ -198,6 +213,7 @@ The person's name is at the foot of the side menu, and is a round button beside 
 - **A phone's bar shows the first four in that order,** then "…".
 - **"…" lists what is left in the same order.** It is called More, as both systems call it.
 - **A page's place has the page's own icon and name.**
+- **The side menu folds with a button at its head,** to the icons it already has on an upright tablet. A screen remembers it.
 - **No address moves.**
 
 ## Questions
@@ -205,5 +221,5 @@ The person's name is at the foot of the side menu, and is a round button beside 
 1. **Do pages replace Home's tabs, dots and swiping?** Yes. A page then has one way in on every screen.
 2. **Does Data keep a tab on a phone once there are four pages?** No. The first four places show, and Data is behind "…".
 3. **Where does Notifications go?** A, the bell beside each page's buttons.
-4. **Does an open app get a slim bar of ours, and lose the tabs on a phone?** Yes, with A.
+4. **Does an open app get a slim bar of ours?** Yes, with A. Whether a phone keeps its tabs under it is tried both ways first.
 5. **Where does Account's content go?** Into Settings, which everyone gets.
