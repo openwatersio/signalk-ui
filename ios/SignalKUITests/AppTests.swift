@@ -613,7 +613,8 @@ final class AppTests: XCTestCase {
                 <body style="margin: 80px; font-size: 24px">
                 <button onclick="got.textContent = 'Got ' + JSON.stringify(prompt('Name this route', 'Home'))">Name</button><br><br>
                 <button onclick="window.open('./help/index.html?of=chart#top', 'help')">Help</button><br><br>
-                <a href="/track.csv" target="_blank">Track</a><br><br>
+                <a href="/track.csv" target="_blank">Track</a> <a href="/gone.csv" download>Gone</a><br><br>
+                <a href="/documentation/" target="_blank" rel="noreferrer">Manual</a><br><br>
                 <form action="/sent" method="post" target="_blank"><button>Send</button> <button formaction="/lost">Lose</button></form>
                 <button onclick="insist()">Insist</button>
                 <p id="got">Nothing yet</p>
@@ -627,8 +628,10 @@ final class AppTests: XCTestCase {
                 <meta name="viewport" content="width=device-width">
                 <body style="margin: 80px; font-size: 24px">
                 <p id="at"></p><button onclick="opener.got.textContent = 'Told'; window.close()">Done</button>
+                <button onclick="location.href = '/track.csv'; setTimeout(() => window.close(), 4000)">Take</button>
                 <script>at.textContent = 'Help at ' + location.hash + ' for ' + sessionStorage.route</script>
                 """),
+            "/documentation/": ("text/html", "<meta name=viewport content='width=device-width'><p>How it works"),
             "POST /lost": ("", ""),
             "POST /sent": ("text/html", "<meta name=viewport content='width=device-width'><p>It was sent"),
             "/track.csv": ("text/csv\r\nContent-Disposition: attachment; filename=track.csv", "boat")
@@ -676,6 +679,12 @@ final class AppTests: XCTestCase {
         see(app.buttons["Try again"]).tap()
         see(page.staticTexts["Told"])
 
+        // The web's Help is a link like this one.
+        try await touch(page.links["Manual"])
+        see(app.staticTexts["How it works"])
+        goBack()
+        see(page.staticTexts["Told"])
+
         // A tab that turns out to hold a file closes, and the page under it has the file.
         try await touch(page.links["Track"])
         see(app.otherElements["ActivityListView"])
@@ -701,7 +710,9 @@ final class AppTests: XCTestCase {
         try await raise("mob", "emergency", "")
         see(line)
         try await touch(page.links["Track"])
-        let isEarly = sheet.waitForExistence(timeout: 4)
+        try await touch(page.links["Gone"])
+        let failure = app.alerts.staticTexts["Couldn’t save the file"]
+        let isEarly = sheet.waitForExistence(timeout: 4) || failure.exists
         try await raise("mob", "normal", "")
         let isLate = sheet.waitForExistence(timeout: 10 * patience)
         try await raise("mob", "emergency", "")
@@ -709,6 +720,19 @@ final class AppTests: XCTestCase {
         try await raise("mob", "normal", "")
         XCTAssertTrue(!isEarly && isLate && isGone, "A file covers the alarm: \(isEarly) \(isLate) \(isGone)")
         see(sheet)
+        XCTAssertFalse(failure.exists, "Two at once")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
+        see(failure)
+        app.alerts.buttons["OK"].tap()
+
+        // A file outlasts the tab it came from.
+        try await touch(page.buttons["Help"])
+        try await touch(app.buttons["Take"])
+        see(sheet)
+        try await Task.sleep(for: .seconds(6))
+        XCTAssertTrue(sheet.exists, "The file went with its tab")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
+        see(page.staticTexts["Told"])
     }
 
     @MainActor func testWebAppFillsTheScreen() async throws {
