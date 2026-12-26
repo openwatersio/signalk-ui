@@ -13,11 +13,11 @@ export const deviceOf = (ref: string) => {
 }
 
 /**
- * The source a device's address is for, among those its connection has. A source with no device goes by its
- * connection's name, and a device can have that name too: the address is then the device's.
+ * The source a device's address is for. A source with no device goes by its connection's name, and a device can have
+ * that name too, so its address says that it is the device.
  */
-export const sourceAt = (connection: string, device: string, refs: readonly string[]) =>
-  device !== connection || refs.includes(`${connection}.${device}`) ? `${connection}.${device}` : connection
+export const sourceAt = (connection: string, device: string, isDevice: boolean) =>
+  device !== connection || isDevice ? `${connection}.${device}` : connection
 
 /** Every source that reports something, by connection, each in order. */
 export function connectionsOf(items: Iterable<Item>): Map<string, string[]> {

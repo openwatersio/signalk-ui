@@ -60,12 +60,10 @@ describe('sources', () => {
     expect(Object.keys(found[1]!.values)).toEqual(['venus.tank.1', 'venus.tank.2'])
   })
 
-  it('takes a device named as its connection is for the device, and not for the whole connection', () => {
-    expect(sourceAt('II', 'II', ['II.GP', 'II.II'])).toBe('II.II')
-    expect(sourceAt('II', 'GP', ['II.GP', 'II.II'])).toBe('II.GP')
-    // A source with no device goes by its connection's name.
-    expect(sourceAt('defaults', 'defaults', ['defaults'])).toBe('defaults')
-    expect(sourceAt('defaults', 'defaults', [])).toBe('defaults')
+  it('tells a device named as its connection is from a source with no device', () => {
+    expect(sourceAt('II', 'II', true)).toBe('II.II')
+    expect(sourceAt('II', 'II', false)).toBe('II')
+    expect(sourceAt('II', 'GP', false)).toBe('II.GP')
   })
 
   it('names a device by its given name, model, talker or ID', () => {
