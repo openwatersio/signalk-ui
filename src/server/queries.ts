@@ -567,7 +567,9 @@ export function useSaveVessel() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: (vessel: Vessel) => request('/skServer/vessel', { method: 'PUT', body: vessel }),
-    onSuccess: () => {
+    onSuccess: async () => {
+      // An answer still on its way has the name from before.
+      await client.cancelQueries({ queryKey: queries.boatName.queryKey })
       void client.invalidateQueries({ queryKey: queries.boatName.queryKey })
       return client.invalidateQueries({ queryKey: queries.vessel.queryKey })
     }

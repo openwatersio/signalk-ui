@@ -109,7 +109,7 @@ No address stops working.
 | `/settings` | The first page of Settings, for everyone |
 | `/settings/server` | The boat's page, for everyone. It takes the search and the setting that `/settings` takes today, as `?q=` and `?setting=` |
 | `/settings?setting=version` | The version on the boat's page, since that address was in a release and the version moves there |
-| `/settings/` and any page under it | The same page as today, for admins. Its Back leads to the boat's page |
+| Any other page under `/settings/` | The same page as today, for admins. Its Back leads to the boat's page |
 | `/preferences` | The first page of Settings, which holds what was there |
 | `/?page=` and a dashboard's id | That dashboard. Home is `/`. The address says `page` because released versions do |
 | `/notifications`, `/data`, `/plugins`, `/apps/` and an app's id | The same as today |

@@ -105,20 +105,27 @@ const FOUND_ONLY: SettingsPage[] = [
     'How values are shown to you',
     'preferences metric imperial nautical knots feet meters fahrenheit celsius'
   ),
-  own(OWN.sound, 'Sound', 'Chimes and alarms on this device', 'preferences volume mute test alarm'),
-  own(OWN.background, 'Home background', 'What shows behind Home', 'preferences photo picture')
+  own(OWN.sound, 'Sound', 'Chimes and alarms on this device', 'preferences volume mute test alarm')
 ]
 
 interface Situation {
   isSecure: boolean
   canChooseHistory: boolean
+  /** Whether there are photos to put behind Home. Without any, the first page has no choice of one. */
+  hasPhotos: boolean
   /** Not known until the server has answered. */
   security?: SecurityConfig
   server?: ServerSettings
 }
 
 /** What Settings lists, which depends on how the server is set up. */
-export function settingsGroups({ isSecure, canChooseHistory, security, server }: Situation): SettingsGroup[] {
+export function settingsGroups({
+  isSecure,
+  canChooseHistory,
+  hasPhotos,
+  security,
+  server
+}: Situation): SettingsGroup[] {
   return [
     {
       pages: [
@@ -130,7 +137,10 @@ export function settingsGroups({ isSecure, canChooseHistory, security, server }:
           keywords: 'gnss position offset bow centerline',
           schema: antennaSchema([])
         }
-      ]
+      ],
+      found: hasPhotos
+        ? [own(OWN.background, 'Home background', 'What shows behind Home', 'preferences photo picture')]
+        : []
     },
     {
       title: 'People and devices',

@@ -3,7 +3,7 @@ import type { ServerSettings } from '@/server/types'
 import { createSettingsSearch, settingsGroups } from './pages'
 
 const server = { options: {}, courseApi: {}, interfaces: { rest: true, 'my-part': true } } as unknown as ServerSettings
-const situation = { isSecure: true, canChooseHistory: true, security: {}, server }
+const situation = { isSecure: true, canChooseHistory: true, hasPhotos: true, security: {}, server }
 const find = (query: string, more: Partial<typeof situation> = {}) =>
   createSettingsSearch(settingsGroups({ ...situation, ...more }))(query).map((f) => f.to)
 
@@ -73,4 +73,9 @@ it('gives every setting an address of its own', () => {
 
 it.each(['security off', 'security disabled'])('finds Security by “%s” while it is disabled', (query) => {
   expect(find(query, { isSecure: false })).toEqual(['/settings/security'])
+})
+
+it('finds the Home background only when there are photos', () => {
+  expect(find('background')).toContain('/settings?setting=background')
+  expect(find('background', { hasPhotos: false })).not.toContain('/settings?setting=background')
 })

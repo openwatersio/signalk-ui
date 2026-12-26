@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router'
 import { ButtonLink } from '@/components/ButtonLink'
+import { usePhotos } from '@/home/backgrounds'
 import { Card, Row } from '@/components/Card'
 import { Loading, Message } from '@/components/Message'
 import { Button } from '@/components/ui/button'
@@ -14,12 +15,13 @@ import { createSettingsSearch, settingsGroups, type SettingsGroup } from './page
 /** Finds the boat's settings, for admins. Its children show until someone searches. */
 export function SettingsSearch({ children }: { children: (groups: SettingsGroup[]) => ReactNode }) {
   const canChooseHistory = useCanChooseHistory()
+  const hasPhotos = !!usePhotos()?.length
   const isSecure = !!useLogin().data?.authenticationRequired
   const security = useQuery({ ...queries.security, enabled: isSecure })
   const server = useQuery(queries.serverSettings)
   const groups = useMemo(
-    () => settingsGroups({ isSecure, canChooseHistory, security: security.data, server: server.data }),
-    [isSecure, canChooseHistory, security.data, server.data]
+    () => settingsGroups({ isSecure, canChooseHistory, hasPhotos, security: security.data, server: server.data }),
+    [isSecure, canChooseHistory, hasPhotos, security.data, server.data]
   )
   const search = useMemo(() => createSettingsSearch(groups), [groups])
   // Kept in the address so that Back from a result returns to the same list.
