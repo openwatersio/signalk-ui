@@ -10,6 +10,8 @@ it('skips the web tests for the native apps, their tools and the docs', () => {
     expect(affectsWeb(file), file).toBe(false)
   expect(affectsWeb('scripts/ci-mac/find.sh', '.github/workflows/ios-app.yml')).toBe(false)
   expect(affectsWeb('scripts/affects-native.sh', 'scripts/affects-native.test.mjs')).toBe(false)
+  expect(affectsWeb('scripts/ios-runs.mjs', 'scripts/ios-runs.test.mjs')).toBe(false)
+  expect(affectsWeb('.github/workflows/older-ios-runs.yml')).toBe(false)
   expect(affectsWeb('ios/a.swift', '.github/workflows/native.yml', '.github/workflows/actions.lock')).toBe(false)
 })
 

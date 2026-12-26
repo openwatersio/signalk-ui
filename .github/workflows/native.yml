@@ -28,10 +28,17 @@ jobs:
     name: Check pins
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
     outputs:
       ios: ${{ steps.changed.outputs.ios }}
       android: ${{ steps.changed.outputs.android }}
       ios-job: ${{ steps.changed.outputs.ios-job }}
+      ios-files: ${{ steps.passed.outputs.files }}
+      ios-passed: ${{ steps.passed.outputs.passed }}
+      ios-covers: ${{ steps.passed.outputs.covers }}
+      ios-names: ${{ steps.passed.outputs.names }}
     steps:
       # The whole history, because an app can match any earlier commit.
       - uses: actions/checkout@v7.0.1
@@ -63,6 +70,13 @@ jobs:
           job=$(if grep -qxF .github/workflows/ios-app.yml <<< "$files"; then echo true; else echo false; fi)
           printf '%s\n' "ios=$ios" "android=$android" "ios-job=$job" | tee -a "$GITHUB_OUTPUT"
 
+      # On a push to main, whether the same files have passed already, and otherwise which merges came since the last pass.
+      - id: passed
+        if: steps.changed.outputs.ios == 'true'
+        run: node scripts/ios-runs.mjs look
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   ios-core:
     name: iOS core
     needs: changes
@@ -84,7 +98,8 @@ jobs:
     name: Find a Mac
     needs: changes
     if: >-
-      needs.changes.outputs.ios == 'true' && vars.CI_MAC == 'on' && github.repository == 'openwatersio/signalk-ui'
+      needs.changes.outputs.ios == 'true' && !needs.changes.outputs.ios-passed
+      && vars.CI_MAC == 'on' && github.repository == 'openwatersio/signalk-ui'
       && (github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
       || github.event_name == 'pull_request' && needs.changes.outputs.ios-job != 'true'
       && github.event.pull_request.head.repo.full_name == github.repository
@@ -162,7 +177,7 @@ jobs:
     name: iOS app
     needs: [changes, ios-app-ours, ios-app-ours-again]
     if: >-
-      ${{ !cancelled() && needs.changes.outputs.ios == 'true'
+      ${{ !cancelled() && needs.changes.outputs.ios == 'true' && !needs.changes.outputs.ios-passed
       && !needs.ios-app-ours.outputs.result && !needs.ios-app-ours-again.outputs.result }}
     uses: ./.github/workflows/ios-app.yml
     with:
@@ -201,16 +216,43 @@ jobs:
     needs: [changes, ios-core, ios-app-ours, ios-app-ours-again, ios-app, android]
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      IOS: ${{ needs.ios-app-ours.outputs.result || needs.ios-app-ours-again.outputs.result || needs.ios-app.outputs.result }}
+      LEAVES_RECORD: ${{ github.run_attempt == '1' && (!github.base_ref || github.base_ref == 'main') }}
     steps:
+      # Named after the files that passed, so that main doesn't test them again. It counts for a week, because the tests
+      # also use the newest Signal K server, which isn't among the files. A run started again leaves none, and
+      # neither does a pull request into another branch, because our Mac can use another ios-app.yml than the one among
+      # their files.
+      - if: env.IOS == 'success' && needs.changes.outputs.ios-files && env.LEAVES_RECORD == 'true'
+        run: echo "$IOS" > passed.txt
+      - if: env.IOS == 'success' && needs.changes.outputs.ios-files && env.LEAVES_RECORD == 'true'
+        continue-on-error: true
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ios-passed-${{ needs.changes.outputs.ios-files }}
+          path: passed.txt
+          retention-days: 7
+          overwrite: true
+
       - env:
           PINS: ${{ needs.changes.result }}
           CORE: ${{ needs.ios-core.result }}
           WANTED: ${{ needs.changes.outputs.ios }}
-          IOS: ${{ needs.ios-app-ours.outputs.result || needs.ios-app-ours-again.outputs.result || needs.ios-app.outputs.result }}
+          PASSED: ${{ needs.changes.outputs.ios-passed }}
+          COVERS: ${{ needs.changes.outputs.ios-covers }}
+          NAMES: ${{ needs.changes.outputs.ios-names }}
           OURS: ${{ needs.ios-app-ours.outputs.result || needs.ios-app-ours-again.outputs.result }}
           ANDROID: ${{ needs.android.result }}
         run: |
           echo "Pins: $PINS, iOS core: $CORE, iOS app: ${IOS:-not tested}, Android: $ANDROID"
           if [[ $OURS == failure ]]; then echo "The iOS tests failed on our Mac. To try them again, run all jobs again, not only the failed ones."; fi
+          if [[ $WANTED == true && -n $PASSED ]]; then
+            echo "::notice title=iOS app not tested here::The same files passed in $PASSED"
+            echo "The iOS app wasn't tested here. The same files passed in $PASSED" >> "$GITHUB_STEP_SUMMARY"
+          elif [[ $WANTED == true && -n $COVERS ]]; then
+            printf '%s\n\n' "The iOS app: ${IOS:-not tested}. Merges since its last pass on record:" "$COVERS" >> "$GITHUB_STEP_SUMMARY"
+            if [[ $IOS != success || $CORE != success ]]; then echo "::error title=iOS app::It did not pass. Merges since its last pass on record: $NAMES"; fi
+          fi
           [[ $PINS == success && $CORE =~ ^(success|skipped)$ && $ANDROID =~ ^(success|skipped)$ ]]
-          [[ $WANTED != true || $IOS == success ]]
+          [[ $WANTED != true || $IOS == success || -n $PASSED ]]
