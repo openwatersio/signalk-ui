@@ -54,7 +54,7 @@ jobs:
             ios | android) echo "$APP=true" | tee -a "$GITHUB_OUTPUT"; exit ;;
             *) echo "::error::There is no app called $APP."; exit 1 ;;
           esac
-          # The commit on main that a pull request is merged into here. The one GitHub names can be older, and then what
+          # The commit that a pull request is merged into here. The one GitHub names can be older, and then what
           # others have merged since counts as this pull request's.
           if [[ $IS_PULL_REQUEST == true ]]; then BASE=$(git rev-parse HEAD^1); else BASE=$BEFORE; fi
           # The first push to a branch has no commit before it.

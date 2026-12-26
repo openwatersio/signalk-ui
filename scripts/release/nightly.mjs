@@ -91,7 +91,7 @@ const isKnown = (commit) => {
 /** Titles of what was merged into an app since a commit. A merge commit's own subject only names the branch. */
 function titlesSince(since, app) {
   if (!since) return []
-  const log = git('log', '--first-parent', '--format=%s%x1f%b%x1e', `${since}..HEAD`, '--', app)
+  const log = git('log', '--first-parent', '--format=%s%x1f%b%x1e', `${since}..HEAD`, ...contentsOf(app))
   return log
     .split('\x1e')
     .map((entry) => entry.trim().split('\x1f'))

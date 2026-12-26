@@ -80,6 +80,18 @@ final class AppTests: XCTestCase {
         if password == "admin" { declineToSave() }
     }
 
+    /// The boat behind a sheet has this button too, and the sheet's own can't be touched until it has arrived.
+    @MainActor private func signInOnTop() {
+        let buttons = app.buttons.matching(identifier: "Sign in with a password")
+        var button: XCUIElement?
+        _ = wait(within: 15) {
+            button = buttons.allElementsBoundByIndex.first(where: \.isHittable)
+            return button != nil
+        }
+        XCTAssertNotNil(button, "No way to sign in")
+        button?.tap()
+    }
+
     /// The system offers to keep the password, over whatever comes next. It ignores a touch while it is still arriving.
     @MainActor private func declineToSave() {
         let button = app.buttons["Not Now"]
@@ -104,10 +116,15 @@ final class AppTests: XCTestCase {
         see(app.switches.firstMatch).switches.firstMatch.tap()
         let allow = springboard.buttons["Allow"]
         let test = see(app.buttons["Send a test"])
-        // The system asks only once for each install.
-        _ = wait(within: 15) { allow.exists || test.isEnabled }
-        if allow.exists { allow.tap() }
-        XCTAssertTrue(wait(within: 15) { test.isEnabled }, "Alerts are not on")
+        // The system asks only once for each install, and ignores a touch while its question is still arriving.
+        let isOn = wait(within: 20) {
+            if allow.exists {
+                allow.tap()
+                _ = allow.waitForNonExistence(timeout: 2)
+            }
+            return test.isEnabled
+        }
+        XCTAssertTrue(isOn, "Alerts are not on")
     }
 
     @MainActor func testFirstBoatFromAddressToLiveValue() async throws {
@@ -139,7 +156,7 @@ final class AppTests: XCTestCase {
         see(app.searchFields.firstMatch)
         app.searchFields.firstMatch.typeText("panel")
         see(app.staticTexts["Instrument Panel"])
-        XCTAssertFalse(app.staticTexts["KIP"].exists)
+        XCTAssertTrue(wait(within: 15) { !app.staticTexts["KIP"].exists }, "The search left it in")
         picture("3b Search")
         let close = app.buttons.matching(NSPredicate(format: "label IN {'Close', 'Cancel', 'close'}")).firstMatch
         // Where there is none, an empty search lists every app.
@@ -260,8 +277,9 @@ final class AppTests: XCTestCase {
         app.terminate()
         launch(isFresh: false)
         go(to: "Account")
-        XCTAssertFalse(app.staticTexts["Connect to Wren"].exists, "Asked again")
+        // Only there once the boat has said who may look, which is when it would ask.
         see(app.buttons["Sign in with a password"])
+        XCTAssertFalse(app.staticTexts["Connect to Wren"].exists, "Asked again")
         picture("2 Account", after: 1)
         app.buttons["Request access"].tap()
         see(app.buttons["Continue while you wait"]).tap()
@@ -488,6 +506,8 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(appears(app.staticTexts["Couldn’t open Freeboard-SK"], within: 60), "Still waiting")
         way.isOpen = true
         see(app.webViews.firstMatch.buttons.firstMatch)
+        // The old page shows until the new one loads or fails.
+        XCTAssertFalse(app.staticTexts["Couldn’t open Freeboard-SK"].waitForExistence(timeout: 2), "It didn’t come back")
         picture("2 Answered")
     }
 
@@ -573,8 +593,7 @@ final class AppTests: XCTestCase {
         see(app.buttons["Request access"])
         see(app.buttons["Close"])
         picture("1a Second boat", after: 1)
-        // The boat behind the sheet has this button too.
-        app.buttons.matching(identifier: "Sign in with a password").allElementsBoundByIndex.first(where: \.isHittable)?.tap()
+        signInOnTop()
         see(app.textFields["User name"])
         picture("1b Second sign-in", after: 1)
         signIn()
@@ -641,9 +660,8 @@ final class AppTests: XCTestCase {
         see(app.buttons["Cancel"]).tap()
         see(app.buttons["Add a boat"]).tap()
         connect(to: servers[1])
-        // The boat behind the sheet has this button too.
         see(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Connect to '")).firstMatch)
-        app.buttons.matching(identifier: "Sign in with a password").allElementsBoundByIndex.first(where: \.isHittable)?.tap()
+        signInOnTop()
         signIn()
         see(app.navigationBars["Wren"])
         go(to: "Home")
