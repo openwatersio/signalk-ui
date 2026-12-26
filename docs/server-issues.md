@@ -337,15 +337,6 @@ These would help other clients the most:
 - **What would need to change:** n2k-signalk would send `warn`, and the server would refuse, log or rank a state that isn't one of its own.
 - **Status:** fixed in signalk-venus-plugin by [#205](https://github.com/sbender9/signalk-venus-plugin/pull/205), in the 2.5.0 beta. The rest isn't reported upstream.
 
-## An answered Victron warning keeps its alarm silent
-
-- **Where:** signalk-venus-plugin, `convertAlarmToNotification`. It copies the `method` of the notification that is already there, and the server empties `method` when someone acknowledges one, and takes `sound` out when someone silences one.
-- **What happens:** someone answers a warning, and then it gets worse. The alarm arrives with nothing acknowledged and no sound, so no app sounds it.
-- **Evidence:** read in the plugin's 2.4.1 and its main branch, and reproduced by running the server's own `Alarm` from 2.38.2 with the values the plugin sends.
-- **In this UI:** the alarm shows, without a sound.
-- **What would need to change:** the plugin would send its own `method` each time.
-- **Status:** not reported upstream.
-
 ## A plugin's error has no start time
 
 - **Where:** `src/index.ts`, `doSetProviderStatus`.
@@ -505,10 +496,10 @@ These would help other clients the most:
 ## An answered warning can take the sound off the alarm after it
 
 - **Where:** `src/api/notifications/alarm.ts`, `alignAlarmMethod()`.
-- **What happens:** the server answers by taking `sound` out of the notification's own `method`, or everything when it is acknowledged. A plugin that raises the next level with the method it finds there then raises it without sound. The Anchor Alarm plugin does, in `getAnchorAlarmDelta`: with its warning turned on, silencing or acknowledging the warning means the alarm for a dragging anchor makes no sound. The server clears `silenced`, but nothing puts the sound back.
-- **Evidence:** a warning silenced on 2.38.2, then an alarm sent with the warning's method: it arrives with `method: ["visual"]` and `silenced: false`. What the plugin does is from reading its code.
+- **What happens:** the server answers by taking `sound` out of the notification's own `method`, or everything when it is acknowledged. A plugin that raises the next level with the method it finds there then raises it without sound. The Anchor Alarm plugin does, in `getAnchorAlarmDelta`: with its warning turned on, silencing or acknowledging the warning means the alarm for a dragging anchor makes no sound. signalk-venus-plugin does too, in `convertAlarmToNotification`, so a Victron warning that someone answered and that then gets worse makes no sound. The server clears `silenced`, but nothing puts the sound back.
+- **Evidence:** a warning silenced on 2.38.2, then an alarm sent with the warning's method: it arrives with `method: ["visual"]` and `silenced: false`. What the Anchor Alarm plugin does is from reading its code. What the Victron plugin does was read in 2.4.1 and its main branch, and running the server's own `Alarm` with the values it sends gives the same silent alarm.
 - **In this UI:** that alarm shows and makes no sound, because it looks the same as one an admin turned the sound off for.
-- **What would need to change:** leave `method` as it was sent and say what was answered in `status` alone, or keep the original method beside it. The plugin could also stop copying.
+- **What would need to change:** leave `method` as it was sent and say what was answered in `status` alone, or keep the original method beside it. The plugins could also stop copying.
 
 ## A screen that isn't signed in can't silence an alarm
 
