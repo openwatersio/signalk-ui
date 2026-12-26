@@ -131,7 +131,7 @@ Foul weather on its way wins over a fair sky now. The photos that fit best take 
 
 ### Choosing
 
-"Home background" on the Preferences page offers Automatic, None, or one photo from the list, which can be narrowed to a kind of scene. A choice takes effect at once. An admin can make theirs the background for everyone, and a person's own choice wins over the boat's. The choice is kept with the layout, in the same places and for the same people as in [Saving](#saving).
+"Home background" on the first page of Settings offers Automatic, None, or one photo from the list, which can be narrowed to a kind of scene. A choice takes effect at once. An admin can make theirs the background for everyone, and a person's own choice wins over the boat's. The choice is kept with the layout, in the same places and for the same people as in [Saving](#saving).
 
 ### Where photos come from
 
@@ -246,7 +246,7 @@ The first is what everyone gets, and the second is there when it isn't enough.
 
 ### This screen
 
-"This screen" on the Preferences page holds what belongs to a display and not to a person. All of it is kept on the device.
+"This screen" on the first page of Settings holds what belongs to a display and not to a person. All of it is kept on the device.
 
 | Setting | Does |
 | --- | --- |

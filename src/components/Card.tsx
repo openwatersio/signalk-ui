@@ -27,8 +27,6 @@ interface RowProps {
   current?: boolean
   /** A page outside this UI, such as the standard admin UI's. */
   href?: string
-  /** Opens `href` in a tab of its own, which leaves this UI and its alarms running. */
-  newTab?: boolean
   /** A button of its own beside the link. */
   action?: ReactNode
   className?: string
@@ -37,20 +35,7 @@ interface RowProps {
 }
 
 /** One line in a card: a link when it has `to` or `href`, a label when it has `htmlFor`, otherwise just text. */
-export function Row({
-  title,
-  line,
-  media,
-  end,
-  to,
-  state,
-  current,
-  href,
-  newTab,
-  action,
-  htmlFor,
-  className
-}: RowProps) {
+export function Row({ title, line, media, end, to, state, current, href, action, htmlFor, className }: RowProps) {
   const content = (
     <>
       {media}
@@ -98,7 +83,7 @@ export function Row({
     )
   if (href)
     return (
-      <a href={href} className={style} {...(newTab && { target: '_blank', rel: 'noreferrer' })}>
+      <a href={href} className={style}>
         {content}
       </a>
     )

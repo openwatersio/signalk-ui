@@ -1,6 +1,6 @@
 import { expect, test } from '../fixtures'
 import { report } from '../report'
-import { openPreferences } from '../account'
+import { openSettings } from '../account'
 
 // Every test signs in as the same admin, so whatever this changes goes back for the rest.
 test.afterEach(async ({ page }) => {
@@ -15,7 +15,7 @@ test('chooses your own units, and makes them the default', async ({ page }) => {
   await page.goto('#/data/environment/depth')
   await expect(page.getByRole('link', { name: /^Below transducer/ })).toContainText(/\d m$/)
 
-  await openPreferences(page)
+  await openSettings(page)
   const preset = page.getByRole('combobox', { name: 'Preferred units' })
   const choose = async (name: RegExp) => {
     await preset.click()
@@ -33,7 +33,7 @@ test('chooses your own units, and makes them the default', async ({ page }) => {
   await expect(page.getByRole('link', { name: /^Below transducer/ })).toContainText(/\d foot$/)
 
   // An admin can make theirs the default, and going back to the default keeps it.
-  await page.goto('#/preferences')
+  await page.goto('#/settings')
   await page.getByRole('button', { name: 'Make default' }).click()
   await expect(page.getByRole('button', { name: 'Make default' })).toHaveCount(0)
   await choose(/^Default/)
@@ -60,7 +60,7 @@ test('names the units an account chose before it was made read-only', async ({ p
     await lookout.getByLabel('Password').fill('lookout-password')
     await lookout.getByRole('button', { name: 'Sign in' }).click()
     await expect(lookout.getByRole('navigation', { name: 'Main' })).toBeVisible()
-    await lookout.goto('#/preferences')
+    await lookout.goto('#/settings')
     const preset = lookout.getByRole('combobox', { name: 'Preferred units' })
     await preset.click()
     await lookout.getByRole('option', { name: /^Imperial \(US\)/ }).click()
@@ -83,7 +83,7 @@ test('names the units an account chose before it was made read-only', async ({ p
     // When the choice can't be read, nothing says that it's the default.
     const own = '**/applicationData/user/unitpreferences/**'
     await lookout.route(own, (route) => route.fulfill({ status: 500 }))
-    await lookout.goto('#/preferences')
+    await lookout.goto('#/settings')
     const failed = lookout.waitForResponse(own)
     await lookout.reload()
     await failed
@@ -96,8 +96,8 @@ test('names the units an account chose before it was made read-only', async ({ p
   }
 })
 
-test('leaves managing units to Settings, from the end of the choice', async ({ page }) => {
-  await page.goto('#/preferences')
+test('leads to managing units from the end of the choice', async ({ page }) => {
+  await page.goto('#/settings')
   await page.getByRole('combobox', { name: 'Preferred units' }).click()
   await page.getByRole('option', { name: 'Manage units…' }).click()
   await expect(page).toHaveURL(/#\/settings\/units$/)

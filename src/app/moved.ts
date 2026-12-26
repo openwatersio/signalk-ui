@@ -9,6 +9,8 @@ export function movedTo({ pathname, search, hash }: Pick<Location, 'pathname' | 
   // The version's row is on the boat's page.
   if (/^\/settings\/?$/i.test(pathname) && new URLSearchParams(search).get('setting') === VERSION)
     return { pathname: BOAT_ADDRESS, search, hash }
+  // Its settings are on the first page of Settings.
+  if (/^\/preferences\/?$/i.test(pathname)) return { pathname: '/settings', search: '', hash }
   const page = pathname.replace(/^\/addons(?=\/|$)/i, '/plugins')
   const query = /^\/settings\/features\/?$/i.test(pathname)
     ? search.replace(/([?&]setting=)addons_/, '$1plugins_')

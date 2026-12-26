@@ -76,15 +76,16 @@ const serverPages = (server?: ServerSettings): SettingsPage[] => [
   }
 ]
 
-export const PREFERENCES: SettingsPage = {
-  to: '/preferences',
-  title: 'Preferences',
-  line: 'Colors, units, sound and the Home background',
-  keywords:
-    'appearance theme automatic light dark night mode red background photo picture metric imperial nautical knots feet meters fahrenheit celsius'
-}
+/** What the parts of the first page are called in an address. */
+export const OWN = { colors: 'colors', units: 'units', sound: 'sound', background: 'background' }
 
-/** What search finds besides the pages Settings lists. */
+const own = (id: string, title: string, line: string, keywords: string): SettingsPage => ({
+  to: settingAddress('/settings', [id]),
+  title,
+  line,
+  keywords
+})
+
 const FOUND_ONLY: SettingsPage[] = [
   {
     to: VERSION_ADDRESS,
@@ -92,7 +93,20 @@ const FOUND_ONLY: SettingsPage[] = [
     line: 'Which one is running, and its update',
     keywords: 'server upgrade'
   },
-  PREFERENCES
+  own(
+    OWN.colors,
+    'Colors',
+    'The colors on this device',
+    'preferences appearance theme automatic light dark night mode red'
+  ),
+  own(
+    OWN.units,
+    'Preferred units',
+    'How values are shown to you',
+    'preferences metric imperial nautical knots feet meters fahrenheit celsius'
+  ),
+  own(OWN.sound, 'Sound', 'Chimes and alarms on this device', 'preferences volume mute test alarm'),
+  own(OWN.background, 'Home background', 'What shows behind Home', 'preferences photo picture')
 ]
 
 interface Situation {

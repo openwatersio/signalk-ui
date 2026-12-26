@@ -139,7 +139,7 @@ Two answers, both for everyone.
 - **One at a time.** Both are for one notification, since an answer that covers everything hides the one that arrived a moment before the tap.
 - **An emergency has only Acknowledge,** because Signal K refuses to silence one.
 - **An alert has only Acknowledge,** because it chimes once. So does a notification that makes no sound, or is already silenced.
-- **Only someone who may write to Signal K can answer.** Anyone else has no buttons, and can turn all sound off for their own device in Preferences.
+- **Only someone who may write to Signal K can answer.** Anyone else has no buttons, and can turn all sound off for their own device in Settings.
 
 ## Fewer notifications
 
@@ -345,14 +345,14 @@ Most of the list is in the Alerts API, for notifications raised through it. The 
 - **An alarm can arrive without sound after [a warning that was silenced or acknowledged](../server-issues.md#an-answered-warning-can-take-the-sound-off-the-alarm-after-it),** from a plugin that copies the method of the notification it replaces, as the Anchor Alarm plugin does. It looks the same as one an admin turned the sound off for, so it stops at Shown.
 - **Silence has no end.** Until the server times it, a silenced notification stays quiet until it ends or gets more urgent, whether or not anyone acknowledges it.
 - **A value that hovers at its limit sounds again** each time it comes back, even just after someone silenced or acknowledged it, since Signal K takes it for a new notification.
-- **A device that can't answer can't stop one alarm.** Someone who isn't signed in, or can only view, can turn all sound off in Preferences, emergencies included. Its toast can't be closed either. The sign-in page that covers unsaved changes doesn't lead there, so its sound lasts until someone signs in, leaves the page or answers elsewhere.
+- **A device that can't answer can't stop one alarm.** Someone who isn't signed in, or can only view, can turn all sound off in Settings, emergencies included. Its toast can't be closed either. The sign-in page that covers unsaved changes doesn't lead there, so its sound lasts until someone signs in, leaves the page or answers elsewhere.
 - **A restart forgets every answer.** Notifications that were acknowledged sound again on every device.
 - **A browser can't be relied on to wake anyone.** A sleeping tablet or a phone on silent plays nothing. The wired sounder is the dependable route until push exists.
 - **Whether the sounds are heard over an engine, or wake anyone, is untested.** Both have to be tried on a boat.
 - **An acknowledge doesn't reach NMEA 2000 devices.** The chart plotter that raised a notification keeps sounding. The Alarm Silencer plugin sends it back today.
 - **A recovered plugin is only noticed while an admin has the UI open.** A dismissed failure can stay hidden through a recovery, or another failed install, that nobody saw. The 10 minutes start again when the connection drops.
 - **With security disabled, a dismissed plugin is hidden only where it was dismissed.**
-- **With the server's notification handling turned off**, notifications carry nothing to answer with, so they are listed without answers, and only turning sound off in Preferences stops them. Saying so, with a link to the setting, is still to do.
+- **With the server's notification handling turned off**, notifications carry nothing to answer with, so they are listed without answers, and only turning sound off in Settings stops them. Saying so, with a link to the setting, is still to do.
 
 ## Open decisions
 

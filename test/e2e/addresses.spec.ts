@@ -3,8 +3,6 @@ import { expect, test } from '../fixtures'
 /** The addresses version 0.2.0 had, with the title of what it opens. Links and bookmarks to them stay good. */
 const RELEASED: Record<string, string | RegExp> = {
   '/': /./,
-  '/preferences': 'Preferences',
-  '/preferences?from=settings': 'Preferences',
   '/notifications': 'Notifications',
   '/data': 'Data',
   '/data/environment/depth/belowTransducer': /./,
@@ -69,4 +67,12 @@ test('goes to the version from the address it had in the last release', async ({
   await page.goto('./#/settings?setting=version')
   await expect(page).toHaveURL(/#\/settings\/server\?setting=version$/)
   await expect(page.locator('main div:focus')).toContainText(/Signal K \d/)
+})
+
+test('opens what each person chooses from the address it had in the last release', async ({ page }) => {
+  for (const address of ['/preferences', '/preferences?from=settings']) {
+    await page.goto(`./#${address}`)
+    await expect(page).toHaveURL(/#\/settings$/)
+    await expect(page.getByRole('combobox', { name: 'Colors' })).toBeVisible()
+  }
 })

@@ -9,7 +9,7 @@
 // returns another that puts it back, and does its own cleaning up if it fails:
 //
 //   export default {
-//     Preferences: '#/preferences',
+//     Settings: '#/settings',
 //     'More menu': async (page) => {
 //       await page.goto('#/')
 //       await page.getByRole('button', { name: 'More' }).click()

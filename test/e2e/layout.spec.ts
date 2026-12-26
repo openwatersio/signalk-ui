@@ -28,7 +28,6 @@ const PAGES = {
   settings: '#/settings',
   'settings search': '#/settings?q=port',
   'the boat’s page': '#/settings/server',
-  preferences: '#/preferences',
   boat: '#/settings/boat',
   antennas: '#/settings/antennas',
   users: '#/settings/users',
@@ -86,7 +85,7 @@ test('the bar is as tall without a menu as with one, so titles stay in place', a
   }
   // Neither has Back, which would hold the bar open by itself.
   const withMenu = await heightOn('#/plugins', 'Plugins', 1)
-  expect(await heightOn('#/settings', 'Settings', 0)).toBe(withMenu)
+  expect(await heightOn('#/notifications', 'Notifications', 0)).toBe(withMenu)
 })
 
 test('the bar stays, and takes over the title once it scrolls away', async ({ page }) => {

@@ -79,11 +79,10 @@ Settings is in the menu for everyone. Its first row is the boat, and the rest be
 | --- | --- | --- |
 | **The boat's name,** or "Signal K" for a boat without one, with who is signed in under it, "Not signed in", or "Security is disabled, so nobody signs in" | [The boat's page](#the-boats-page) | Everywhere |
 | **Boats** | The list of boats, to switch, add and remove | The phone apps. Home keeps its own way to switch |
-| **Preferences** | Colors, units, sound and the Home background | The web |
 | **Appearance** and **Alerts,** under "This iPhone" or "This phone" | Each its own page | The phone apps |
-| **Help** | Signal K's documentation | The web |
-| **Standard admin UI** | `/admin/` | The web, for admins |
 | **Privacy policy** | The policy, in the browser | The phone apps |
+
+On the web, colors, units, sound and the Home background are on the first page itself, under the boat's row. Every page of Settings there has Help, which is Signal K's documentation, in its "…" menu, and the standard admin UI for admins.
 
 On an iPad or an Android tablet the heading names that device in the same way.
 
@@ -111,8 +110,9 @@ No address stops working.
 | `/settings/server` | The boat's page, for everyone. It takes the search and the setting that `/settings` takes today, as `?q=` and `?setting=` |
 | `/settings?setting=version` | The version on the boat's page, since that address was in a release and the version moves there |
 | `/settings/` and any page under it | The same page as today, for admins. Its Back leads to the boat's page |
+| `/preferences` | The first page of Settings, which holds what was there |
 | `/?page=` and a dashboard's id | That dashboard. Home is `/`. The address says `page` because released versions do |
-| `/preferences`, `/notifications`, `/data`, `/plugins`, `/apps/` and an app's id | The same as today |
+| `/notifications`, `/data`, `/plugins`, `/apps/` and an app's id | The same as today |
 
 ## Open questions
 

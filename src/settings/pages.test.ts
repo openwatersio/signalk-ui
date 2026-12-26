@@ -34,11 +34,13 @@ it.each([
   ['access requests', '/settings/devices'],
   ['restore', '/settings/backups'],
   ['conections', '/settings/connections'],
-  ['units', '/preferences'],
+  ['units', '/settings?setting=units'],
   ['upgrade', '/settings/server?setting=version'],
   ['restart', '/settings/server?setting=restart'],
-  ['background', '/preferences'],
-  ['dark mode', '/preferences']
+  ['background', '/settings?setting=background'],
+  ['dark mode', '/settings?setting=colors'],
+  ['volume', '/settings?setting=sound'],
+  ['preferences', '/settings?setting=units']
 ])('finds %s', (query, to) => expect(find(query)).toContain(to))
 
 it('finds a page by its name without everything on it', () => {

@@ -1,10 +1,10 @@
 # Settings
 
-Settings is in the menu for everyone. Its first page has the boat, with who is signed in, then Preferences and Help. Admins also have a search there and a link to the standard admin UI.
+Settings is in the menu for everyone. Its first page has the boat, with who is signed in, then what belongs to this person and this device: colors, units, sound and the Home background. Admins also have a search there.
 
-<img src="../screenshots/settings.png" alt="Settings, with Cerulean, Preferences, Help and Standard admin UI" width="800">
+<img src="../screenshots/settings.png" alt="Settings, with a boat called Cerulean, then colors, units and sound" width="800">
 
-Preferences belongs to whoever is signed in and the device they are on: colors, units, sound and the Home background.
+The "…" menu on every page of Settings has Help and, for admins, the standard admin UI.
 
 ## The boat
 

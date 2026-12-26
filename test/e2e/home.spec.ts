@@ -136,8 +136,8 @@ test('restarting is on the boat’s page, not in each page’s menu', async ({ p
   await page.getByRole('button', { name: 'Cancel' }).click()
 
   // A page with nothing of its own to offer has no menu.
-  await page.goto('#/settings')
-  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
+  await page.goto('#/notifications')
+  await expect(page.getByRole('heading', { name: 'Notifications', level: 1 })).toBeVisible()
   await expect(page.getByRole('button', { name: 'More' })).toHaveCount(0)
 })
 
@@ -191,9 +191,12 @@ test.describe('for people who aren’t admins', () => {
     // Settings is theirs too, without what belongs to admins.
     await crew.getByRole('link', { name: 'Settings', exact: true }).click()
     const main = crew.getByRole('main')
-    await expect(main.getByRole('link')).toHaveText([/Signed in as crew$/, /^Preferences/, 'Help'])
+    await expect(main.getByRole('heading', { level: 2 }).first()).toHaveText('Appearance')
+    await main.getByRole('button', { name: 'More', exact: true }).click()
+    await expect(crew.getByRole('menuitem')).toHaveText(['Help'])
     // Reading it leaves the boat's alarms running here.
-    await expect(main.getByRole('link', { name: 'Help' })).toHaveAttribute('target', '_blank')
+    await expect(crew.getByRole('menuitem', { name: 'Help' })).toHaveAttribute('target', '_blank')
+    await crew.keyboard.press('Escape')
     await expect(main.getByRole('searchbox')).toHaveCount(0)
     await main.getByRole('link', { name: /Signed in as crew$/ }).click()
     await expect(main.getByRole('button', { name: 'Sign out' })).toBeVisible()

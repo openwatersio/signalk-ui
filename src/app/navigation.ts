@@ -19,7 +19,7 @@ export const NAVIGATION: Destination[] = [
 ]
 
 /** Last in the menu, for everyone. It sits at the foot of a side menu with notifications. */
-export const SETTINGS: Destination = { label: 'Settings', icon: Settings, to: '/settings', also: '/preferences' }
+export const SETTINGS: Destination = { label: 'Settings', icon: Settings, to: '/settings' }
 
 /** One item in the main menu, a link or a button. `isWide` is false while an app has the room. */
 export const menuItem = (isWide: boolean) =>

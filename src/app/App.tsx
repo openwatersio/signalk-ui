@@ -28,7 +28,6 @@ import { DataLogsPage } from '@/pages/DataLogsPage'
 import { DebugPage, ServerLogPage } from '@/pages/ServerLogPage'
 import { PriorityPage, TimeoutsPage } from '@/pages/DataPages'
 import { NotificationsPage } from '@/pages/NotificationsPage'
-import { PreferencesPage } from '@/pages/PreferencesPage'
 import { PresetPage } from '@/pages/PresetPage'
 import { UnitsSettingsPage } from '@/pages/UnitsSettingsPage'
 import { SourcePage } from '@/pages/SourcePage'
@@ -50,6 +49,7 @@ import { RestartProvider } from './Restart'
 import { Shell } from './Shell'
 import { PassingMessages } from './PassingMessages'
 import { SignIn, SignInAgain } from './SignIn'
+import { SectionMenu, SettingsMenu } from './MoreMenu'
 
 const client = createQueryClient()
 // A session can end at any time. Asking who is signed in again brings up the sign-in page.
@@ -74,7 +74,6 @@ export const router = createHashRouter([
           // An error on a page leaves the menu working.
           { index: true, element: <HomePage />, errorElement: <ErrorPage /> },
           { path: 'apps/:id', element: <AppPage />, errorElement: <ErrorPage /> },
-          { path: 'preferences', element: <PreferencesPage />, errorElement: <ErrorPage /> },
           { path: 'notifications', element: <NotificationsPage />, errorElement: <ErrorPage /> },
           {
             path: 'plugins',
@@ -98,41 +97,49 @@ export const router = createHashRouter([
           { path: 'data/*', element: <DataPage />, errorElement: <ErrorPage /> },
           {
             path: 'settings',
-            element: <Settings />,
-            errorElement: <ErrorPage />,
+            element: (
+              <SectionMenu value={<SettingsMenu />}>
+                <Outlet />
+              </SectionMenu>
+            ),
             children: [
-              { index: true, element: <SettingsPage /> },
-              { path: 'server', element: <ServerPage /> }
-            ]
-          },
-          {
-            path: 'settings',
-            element: <AdminsOnly />,
-            errorElement: <ErrorPage />,
-            children: [
-              { path: 'boat', element: <BoatPage /> },
-              { path: 'antennas', element: <AntennasPage /> },
-              { path: 'users', element: <UsersPage /> },
-              { path: 'users/new', element: <NewUserPage /> },
-              { path: 'users/:id', element: <UserPage /> },
-              { path: 'devices', element: <DevicesPage /> },
-              { path: 'devices/:id', element: <DevicePage /> },
-              { path: 'security', element: <SecurityPage /> },
-              { path: 'network', element: <NetworkPage /> },
-              { path: 'features', element: <FeaturesPage /> },
-              { path: 'server-log', element: <ServerLogPage /> },
-              { path: 'server-log/detail', element: <DebugPage /> },
-              { path: 'data-logs', element: <DataLogsPage /> },
-              { path: 'backups', element: <BackupsPage /> },
-              { path: 'priority', element: <PriorityPage /> },
-              { path: 'timeouts', element: <TimeoutsPage /> },
-              { path: 'connections', element: <ConnectionsPage /> },
-              { path: 'connections/new', element: <ConnectionPage /> },
-              { path: 'connections/:id', element: <ConnectionPage /> },
-              { path: 'connections/:id/devices/:device', element: <SourcePage /> },
-              { path: 'history', element: <HistoryPage /> },
-              { path: 'units', element: <UnitsSettingsPage /> },
-              { path: 'units/:id', element: <PresetPage /> }
+              {
+                element: <Settings />,
+                errorElement: <ErrorPage />,
+                children: [
+                  { index: true, element: <SettingsPage /> },
+                  { path: 'server', element: <ServerPage /> }
+                ]
+              },
+              {
+                element: <AdminsOnly />,
+                errorElement: <ErrorPage />,
+                children: [
+                  { path: 'boat', element: <BoatPage /> },
+                  { path: 'antennas', element: <AntennasPage /> },
+                  { path: 'users', element: <UsersPage /> },
+                  { path: 'users/new', element: <NewUserPage /> },
+                  { path: 'users/:id', element: <UserPage /> },
+                  { path: 'devices', element: <DevicesPage /> },
+                  { path: 'devices/:id', element: <DevicePage /> },
+                  { path: 'security', element: <SecurityPage /> },
+                  { path: 'network', element: <NetworkPage /> },
+                  { path: 'features', element: <FeaturesPage /> },
+                  { path: 'server-log', element: <ServerLogPage /> },
+                  { path: 'server-log/detail', element: <DebugPage /> },
+                  { path: 'data-logs', element: <DataLogsPage /> },
+                  { path: 'backups', element: <BackupsPage /> },
+                  { path: 'priority', element: <PriorityPage /> },
+                  { path: 'timeouts', element: <TimeoutsPage /> },
+                  { path: 'connections', element: <ConnectionsPage /> },
+                  { path: 'connections/new', element: <ConnectionPage /> },
+                  { path: 'connections/:id', element: <ConnectionPage /> },
+                  { path: 'connections/:id/devices/:device', element: <SourcePage /> },
+                  { path: 'history', element: <HistoryPage /> },
+                  { path: 'units', element: <UnitsSettingsPage /> },
+                  { path: 'units/:id', element: <PresetPage /> }
+                ]
+              }
             ]
           },
           { path: '*', element: <Navigate to="/" replace /> }
@@ -242,11 +249,13 @@ function SignInPage() {
   )
 }
 
-/** Its first page and the boat's page are for everyone. A search or a setting in the address is still for admins. */
+/** Its first page and the boat's page are for everyone. A search, or one of the boat's settings, in the address is for admins. */
 function Settings() {
   const isAdmin = useIsAdmin()
   const params = useSearchParams()[0]
-  return isAdmin || !(params.has('q') || params.has('setting')) ? <Outlet /> : <AdminsOnly />
+  const { pathname } = useLocation()
+  const isBoats = params.has('setting') && !/^\/settings\/?$/i.test(pathname)
+  return isAdmin || !(params.has('q') || isBoats) ? <Outlet /> : <AdminsOnly />
 }
 
 /** Plugins and the boat's settings are for admins. */

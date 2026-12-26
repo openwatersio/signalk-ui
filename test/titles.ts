@@ -8,7 +8,6 @@ export const TITLES: Record<string, { address: string; name?: string; title?: st
   {
     '': { address: '#/' },
     'apps/:id': { address: '#/apps/%40signalk%2Ffreeboard-sk', name: 'Freeboard-SK' },
-    preferences: { address: '#/preferences', name: 'Preferences' },
     notifications: { address: '#/notifications', name: 'Notifications' },
     plugins: { address: '#/plugins', name: 'Plugins' },
     'plugins/add': { address: '#/plugins/add', name: 'Install a plugin' },

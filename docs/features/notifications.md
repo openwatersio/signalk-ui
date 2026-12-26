@@ -51,7 +51,7 @@ One notification sounds at a time, the most urgent, and in a browser with severa
 - **[Silencing or acknowledging it](#answering)** on any device stops the sound on all of them.
 - **A state Signal K has no name for,** such as `warning` or `critical`, counts as a warning. Only `normal`, `nominal` and no state at all mean that nothing is wrong.
 - **A limit with its sound disabled** makes none, and neither does one nobody has set a sound for. Its row on the value's page says "No sound". An emergency sounds either way.
-- **Preferences** has a switch for sound, its volume, and a test. They belong to the device. Sound is on to begin with.
+- **Settings** has a switch for sound, its volume, and a test. They belong to the device. Sound is on to begin with.
 - **"Touch for sound"** is on an alarm, wherever it shows, while the browser is holding sound back, which most do until someone touches the page.
 - **An iPhone switched to silent** still sounds an alarm, where the browser allows it, and stays quiet for a chime.
 
@@ -70,7 +70,7 @@ An emergency has only Acknowledge, because Signal K doesn't let one be silenced.
 
 The toast of an alarm or emergency has no way to close it but these two. Any other can be closed, which answers nothing: it stays in the list, and the toast is gone from that screen until the page is opened again, it becomes more urgent, or it is raised again, as it is when Signal K restarts.
 
-Answers go to Signal K and come back to every device. Someone who isn't signed in, or can only view, has none. They can disable all sound for their own device in Preferences, emergencies included.
+Answers go to Signal K and come back to every device. Someone who isn't signed in, or can only view, has none. They can disable all sound for their own device in Settings, emergencies included.
 
 ## What it doesn't do yet
 
@@ -79,7 +79,7 @@ Answers go to Signal K and come back to every device. Someone who isn't signed i
 - Nobody can quiet an alarm for a while. Silence has no end and can't be undone, so one that nobody acknowledges stays quiet until it ends or gets more urgent.
 - A value that hovers at its limit sounds again each time it comes back, even just after someone silenced it.
 - With the Anchor Alarm plugin's warning enabled, silencing or acknowledging the warning takes the sound off the alarm that follows when the anchor drags. The plugin copies the sound setting that the answer took away.
-- Over changes that weren't saved, the sign-in page has no answers and no way to Preferences. An alarm sounds there until someone signs in, leaves the page or answers on another device.
+- Over changes that weren't saved, the sign-in page has no answers and no way to Settings. An alarm sounds there until someone signs in, leaves the page or answers on another device.
 - Sound settings are kept for each address. A device with the UI open at two addresses of the same boat sounds twice.
 - An app that makes its own alarm sound, such as KIP, sounds as well.
 - The sign-in page of a boat that isn't open to everyone shows no alarms, and doesn't say so. Signal K sends notifications only to someone signed in. Over changes that weren't saved, alarms show without saying what they are, until Signal K stops sending them.

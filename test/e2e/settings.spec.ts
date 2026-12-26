@@ -523,9 +523,12 @@ test('finds a setting from the Settings page, and goes to it', async ({ page }) 
   await search.fill('submarine pizza')
   await expect(page.getByRole('link', { name: 'Search plugins' })).toBeVisible()
   await search.fill('units')
-  await page.getByRole('link', { name: /^Preferences/ }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Preferences' })).toBeVisible()
-  await page.getByRole('button', { name: 'Back' }).click()
+  await page.getByRole('link', { name: /^Preferred units/ }).click()
+  await expect(page.getByRole('combobox', { name: 'Preferred units' })).toBeInViewport()
+  await expect(page.locator('main div:focus')).toContainText('Preferred units')
+  await expect(search).toHaveValue('')
+  // The first page has no Back of its own.
+  await page.goBack()
   await expect(search).toHaveValue('units')
   await search.fill('mmsi')
   await expect(page.getByRole('link', { name: /^MMSI\s*Boat/ })).toBeVisible()
@@ -545,7 +548,7 @@ test('says when it couldn’t search every setting', async ({ page }) => {
   await page.getByRole('button', { name: 'Try again' }).click()
   await expect(page.getByRole('link', { name: /^Compress live data/ })).toBeVisible()
   await page.getByLabel('Search settings').fill('-')
-  await expect(page.getByRole('main').getByRole('link', { name: /^Preferences/ })).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'Colors' })).toBeVisible()
 })
 
 test('records more detail in the server log', async ({ page }) => {
@@ -779,4 +782,19 @@ test('leaves History out on a Signal K too old to say what keeps it', async ({ p
   await expect(page.getByRole('link', { name: /^History/ })).toBeHidden()
   await page.goto('#/settings/history')
   await expect(page.getByText('Needs a newer Signal K')).toBeVisible()
+})
+
+test('has Help and the standard admin UI in the menu of every page, after the page’s own', async ({ page }) => {
+  for (const [address, own] of [
+    ['', []],
+    ['/server', []],
+    ['/network', []],
+    ['/server-log', ['Clear the log']]
+  ] as const) {
+    await page.goto(`#/settings${address}`)
+    await page.getByRole('button', { name: 'More', exact: true }).click()
+    await expect(page.getByRole('menuitem')).toHaveText([...own, 'Help', 'Standard admin UI'])
+    await expect(page.getByRole('menu').getByRole('separator')).toHaveCount(own.length)
+    await page.keyboard.press('Escape')
+  }
 })

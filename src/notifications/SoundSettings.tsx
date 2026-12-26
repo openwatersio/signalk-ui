@@ -7,7 +7,7 @@ import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 import { LOWEST_VOLUME, sounder, useIsTestingSound, useSoundSettings } from './sounder'
 
-/** Whether this device makes sound for notifications and how loud, on the Preferences page. */
+/** Whether this device makes sound for notifications and how loud, on the first page of Settings. */
 export function SoundSettings() {
   const { isOn, volume } = useSoundSettings()
   const isTesting = useIsTestingSound()

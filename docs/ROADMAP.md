@@ -55,7 +55,7 @@ The design is in [navigation.md](specs/navigation.md), and each of its [open que
 
 | Step | Delivers | Waits for |
 | --- | --- | --- |
-| **1. Web: Settings for everyone, built** | Settings with the boat's row, Preferences, Help and the standard admin UI, the boat's page at `/settings/server`, and no Account | |
+| **1. Web: Settings for everyone, built** | Settings with the boat's row and each person's own choices, Help and the standard admin UI in its More menu, the boat's page at `/settings/server`, and no Account | |
 | **2. Web: the bell and the bar over an open app** | The bell beside each page's buttons, and Back, the bell and "Open in new tab" over an open app. They go together, since an open app has no buttons of ours to put a bell beside | |
 | **3. Web: dashboards in the menu** | Each dashboard as a place, More on a phone, and adding, naming, ordering and removing dashboards in the menu. Home's tabs, dots and swiping go, and the app's labels say "dashboard" | Steps 1 and 2, which make room in a phone's bar |
 | **4. Web: folding the side menu** | A button at its head, and a screen that remembers | |
