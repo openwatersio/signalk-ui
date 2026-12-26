@@ -60,7 +60,8 @@ function Attempt({ app, onRetry }: { app: App; onRetry: () => void }) {
     void hasPage(app.open, asking.signal).then((found) => asking.signal.aborted || setAnswer(found))
     return () => asking.abort()
   }, [app.open])
-  const isSettled = isReady || hasFailed
+  // With no answer about the page, the frame can still turn out to have it.
+  const isSettled = isReady || (hasFailed && !(answer === 'none' && !page))
   useEffect(() => {
     if (isSettled) return
     const timer = setTimeout(() => setIsSlow(true), PATIENCE_MS)

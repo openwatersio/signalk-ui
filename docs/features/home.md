@@ -26,13 +26,13 @@ The widgets are the ones that come with the UI. A plugin can't add its own yet. 
 
 ## Pages
 
-Home can have several pages, to swipe between or choose by name. Home starts with a page called Underway, and with Electrical, Tanks and Engines when the boat reports them. They are pages like any other: rename them, change or remove anything on them, or remove the whole page. A page you add can be empty, or start from what the boat reports, as Underway, Electrical, Tanks, Engines or Sailing. Until you first change Home, its pages follow what the boat has. After that they stay as you left them, and you add new equipment yourself. A page you added in version 0.1 follows the boat until you change that page.
+Home can have several pages, to swipe between or choose by name. Home starts with a page called Underway, and with Electrical, Tanks and Engines when the boat reports them. They are pages like any other: rename them, change or remove anything on them, or remove the whole page. A page you add can be empty, or start from what the boat reports, as Underway, Electrical, Tanks, Engines or Sailing. Until you first change Home, its pages follow what the boat has. After that they stay as you left them, and you add new equipment yourself. A page you added in version 0.1 or 0.2 follows the boat until you change that page.
 
 <img src="../screenshots/home-electrical.png" alt="The Electrical page, with batteries, solar and a charger" width="800">
 
 ## Underway
 
-The Underway page starts with a chart, and speed, depth, wind and course beside it. The chart is the chart app you opened last, or Freeboard-SK if you haven't opened one. It works as it does on its own, and it keeps running while you look at another page of Home.
+The Underway page starts with speed, depth, wind and course beside a chart. The chart is the one you opened last of Freeboard-SK, Binnacle and Caveman, or the first of them you have. Without any of them, the page has no chart. It works as it does on its own, and it keeps running while you look at another page of Home.
 
 Any app can be shown on any page this way. Choose Edit Home from the More menu, then Add, then App, and choose the app and Large. For an app whose icon is on the page already, touch the icon and choose Large. Touch a large app while editing to turn it into its icon, remove it, or open its settings, where another app can take its place. A page has one large app.
 

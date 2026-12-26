@@ -207,6 +207,27 @@ test('can’t be changed while what the boat has couldn’t be read', async ({ p
   await expect(page.getByRole('menuitem', { name: 'Edit Home' })).toBeDisabled()
 })
 
+test('can’t be changed with what the boat had on the last visit, until it has been read again', async ({ page }) => {
+  await page.goto('./')
+  await expect(page.getByRole('link', { name: 'Freeboard-SK' })).toBeVisible()
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Plugins' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Plugins' })).toBeVisible()
+  let answer = () => {}
+  const answered = new Promise<void>((resolve) => (answer = resolve))
+  await page.route('**/signalk/v1/api/vessels/self?*', async (route) => {
+    await answered
+    await route.continue()
+  })
+  const asked = page.waitForRequest('**/signalk/v1/api/vessels/self?*')
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' }).click()
+  await asked
+  await page.getByRole('button', { name: 'More' }).click()
+  const change = page.getByRole('menuitem', { name: 'Edit Home' })
+  await expect(change).toBeDisabled()
+  answer()
+  await expect(change).toBeEnabled()
+})
+
 test('adds a widget about one device, chosen from the ones the boat has', async ({ page }) => {
   await seed([{ items: [FREEBOARD] }])
   await report(page)

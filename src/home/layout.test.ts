@@ -63,7 +63,7 @@ describe('arranging', () => {
   })
 
   it('removes and adds without touching the rest', () => {
-    expect(ids(remove(pages, 'b'))).toEqual([['a', 'c']])
+    expect(ids(remove(pages, 'b', 0))).toEqual([['a', 'c']])
     expect(ids(putApp(pages, 0, icon('d')))).toEqual([['a', 'b', 'c', 'd']])
     expect(putApp(pages, 0, icon('a'))).toBe(pages)
     expect(ids(putApp([], 0, icon('a')))).toEqual([['a']])
@@ -73,7 +73,7 @@ describe('arranging', () => {
 
   it('leaves what it was given as it was', () => {
     move(pages, 0, 2)
-    remove(pages, 'a')
+    remove(pages, 'a', 0)
     expect(ids(pages)).toEqual([['a', 'b', 'c']])
   })
 })

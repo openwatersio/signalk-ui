@@ -154,11 +154,9 @@ export function move(pages: LayoutPage[], from: number, to: number, on = 0): Lay
   })
 }
 
-/** Takes something off a page, or an app's icon off every page when none is given. */
-export const remove = (pages: LayoutPage[], id: string, on?: number): LayoutPage[] =>
-  pages.map((page, index) =>
-    on === undefined || index === on ? { ...page, items: page.items.filter((item) => item.id !== id) } : page
-  )
+/** Takes something off a page. */
+export const remove = (pages: LayoutPage[], id: string, on: number): LayoutPage[] =>
+  pages.map((page, index) => (index === on ? { ...page, items: page.items.filter((item) => item.id !== id) } : page))
 
 /** Goes at the end of a page. */
 export const addItem = (pages: LayoutPage[], item: LayoutItem, on = 0): LayoutPage[] =>

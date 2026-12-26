@@ -48,15 +48,21 @@ test.describe('an app on its own', () => {
     await expect(page.getByRole('status', { name: 'Loading KIP' })).toHaveCount(0)
   })
 
-  test('can be used while part of it never finishes loading, such as a camera’s picture', async ({ page }) => {
-    await page.route('**/camera.mjpeg', () => {})
-    await page.route(KIP, (route) =>
-      route.fulfill({ contentType: 'text/html', body: '<button>Turn left</button><img src="/camera.mjpeg">' })
-    )
-    await page.goto(PAGE)
-    await page.frameLocator('iframe').getByRole('button', { name: 'Turn left' }).click()
-    await expect(page.getByRole('status', { name: 'Loading KIP' })).toHaveCount(0)
-  })
+  for (const isAnswered of [true, false])
+    test(`can be used while part of it never finishes loading, such as a camera’s picture${isAnswered ? '' : ', though asking about it failed'}`, async ({
+      page
+    }) => {
+      await page.route('**/camera.mjpeg', () => {})
+      await page.route(KIP, (route) =>
+        route.request().method() === 'HEAD' && !isAnswered
+          ? route.abort()
+          : route.fulfill({ contentType: 'text/html', body: '<button>Turn left</button><img src="/camera.mjpeg">' })
+      )
+      await page.goto(PAGE)
+      await page.frameLocator('iframe').getByRole('button', { name: 'Turn left' }).click()
+      await expect(page.getByRole('status', { name: 'Loading KIP' })).toHaveCount(0)
+      await expect(page.getByText('KIP didn’t load')).toHaveCount(0)
+    })
 
   test('is not waited for without end when the server never says whether it is there', async ({ page }) => {
     await page.clock.install()

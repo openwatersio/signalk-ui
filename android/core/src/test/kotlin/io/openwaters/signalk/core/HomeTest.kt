@@ -12,4 +12,19 @@ class HomeTest {
         val apps = listOf("a", "b").map { BoatApp(it, it, null, "/") }
         assertEquals(listOf("b", "a"), Home.of(apps, home, null).items(null).map { it.id })
     }
+
+    @Test fun aNumberOnTwoPagesIsListedOnce() {
+        fun speed(id: String, more: String = "") =
+            """{"type":"widget","id":"$id","widget":"number","paths":{"value":{"path":"navigation.speedOverGround"}}$more}"""
+        val home = Json.parseToJsonElement(
+            """{"pages":[{"items":[${speed("one")}]},{"items":[${speed("two", ""","size":"2x1"""")},${speed("three", ""","options":{"name":"short"}""")}]}]}""",
+        )
+        assertEquals(listOf("one", "three"), Home.of(emptyList(), home, null).items(null).map { it.id })
+    }
+
+    @Test fun aStarterHasAValueWhereOneOfItsPathsDoes() {
+        val speeds = setOf("navigation.speedOverGround", "navigation.speedThroughWater")
+        assertEquals(listOf("navigation.speedThroughWater"), Home.starters(speeds, setOf("navigation.speedThroughWater")))
+        assertEquals(listOf("navigation.speedOverGround"), Home.starters(speeds, emptySet()))
+    }
 }

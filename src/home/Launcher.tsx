@@ -78,7 +78,7 @@ export function Launcher({ open, onOpenChange, apps, pages, on = 0, lastUsed, on
       <div className="min-h-0 flex-1 overflow-y-auto border-t pb-[env(safe-area-inset-bottom)]">
         {found.length ? (
           found.map((app) => {
-            const isThere = isOn(pages, app.id)
+            const isThere = isOn(pages, app.id, on)
             return (
               <Row
                 key={app.id}
@@ -91,10 +91,12 @@ export function Launcher({ open, onOpenChange, apps, pages, on = 0, lastUsed, on
                       variant="ghost"
                       size="icon"
                       aria-pressed={isThere}
-                      aria-label={`${app.name} on Home`}
-                      title={isThere ? 'Remove from Home' : 'Add to Home'}
+                      aria-label={`${app.name} on this page`}
+                      title={isThere ? 'Remove from this page' : 'Add to this page'}
                       onClick={() =>
-                        onChange(isThere ? remove(pages, app.id) : putApp(pages, on, { app: app.id, isLarge: false }))
+                        onChange(
+                          isThere ? remove(pages, app.id, on) : putApp(pages, on, { app: app.id, isLarge: false })
+                        )
                       }
                     >
                       {isThere ? <Check className="text-primary" /> : <Plus />}
