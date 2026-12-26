@@ -1,4 +1,5 @@
 import { expect, SIGNED_IN, test, type APIRequestContext, type Page } from '../fixtures'
+import { openPreferences } from '../account'
 
 const HOME = '/signalk/v1/applicationData/SCOPE/signalk-ui/1.0.0/home'
 let admin: APIRequestContext
@@ -20,8 +21,7 @@ test.afterEach(async () => {
 
 const backdrop = (page: Page) => page.locator('img[src*="/signalk-ui/backgrounds/"]:not([src*="small"])').last()
 const open = async (page: Page) => {
-  await page.getByRole('button', { name: 'Account' }).click()
-  await page.getByRole('menuitem', { name: 'Preferences' }).click()
+  await openPreferences(page)
   return page.getByRole('group', { name: 'Home background' })
 }
 

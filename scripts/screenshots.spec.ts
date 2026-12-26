@@ -294,8 +294,14 @@ test('Plugins: finding one', async ({ page }) => {
 })
 
 test('Settings: the first page', async ({ page }) => {
-  await open(page, 'dark', './#/settings')
+  await page.setViewportSize({ width: 1100, height: 560 })
+  await open(page, 'light', './#/settings')
   await shoot(page, 'settings')
+})
+
+test('Settings: the boat’s page', async ({ page }) => {
+  await open(page, 'dark', './#/settings/server')
+  await shoot(page, 'settings-boat')
 })
 
 test('Settings: finding one', async ({ page }) => {

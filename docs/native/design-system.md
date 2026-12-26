@@ -181,13 +181,13 @@ This section describes the menu the apps have today. The one they are built towa
 
 **A phone on its side has little height.** On Android the menu moves to the side there, as a rail, and titles are small. While someone types, the title bar goes too, so the field stays in view above the keyboard.
 
-The items today match the web's: Home, Data, Plugins, Notifications and Account. Notifications shows a badge and is for everyone, since it holds the boat's alarms. Plugins is for admins, and joins when it's built, [last](PLAN.md#stages).
+The items today are Home, Data, Plugins, Notifications and Account. The web has [Settings for everyone](../specs/navigation.md#settings) in place of Account, and the apps follow. Notifications shows a badge and is for everyone, since it holds the boat's alarms. Plugins is for admins, and joins when it's built, [last](PLAN.md#stages).
 
-**Account is a screen in the apps today.** On the web it opens a menu, but a tab has to lead somewhere. It lists the server that is open and who is signed in, a way to [switch](#servers), Units, Appearance, Settings, Help, Sign out and, last, the privacy policy. That row leaves the app, so it opens in the browser. On a tablet, Settings has its own place in the menu, as on the web.
+**Account is a screen in the apps today.** It lists the server that is open and who is signed in, a way to [switch](#servers), Units, Appearance, Settings, Help, Sign out and, last, the privacy policy. That row leaves the app, so it opens in the browser. On a tablet, Settings has its own place in the menu, as on the web.
 
 **What the web has in Preferences are rows of Account.** Units sits with the boat, because the boat keeps the choice and every device follows it. Appearance and alerts are this device's own. The Units row says which units someone sees, and leads to a page with each choice and a few of its units under it. For someone who can't choose, the row still says which units they see and leads nowhere. That is how both systems show something that is only there to read, so there is no line that explains it.
 
-**Settings in Account opens the web UI's Settings, for now.** Only admins see the row, and only while the boat is connected. The page opens inside the app, already signed in, since someone who was approved as a device has no password to give a browser. Where the web UI is missing or disabled, it opens the stock admin UI. The apps' own Settings pages take over the same row when they exist.
+**Settings in Account opens the first page of the web UI's Settings, for now.** The boat's settings are one touch further, in its first row. Only admins see the row, and only while the boat is connected. The page opens inside the app, already signed in, since someone who was approved as a device has no password to give a browser. Where the web UI is missing or disabled, it opens the stock admin UI. The apps' own Settings pages take over the same row when they exist.
 
 **A page from the boat is told whether the app is light or dark.** The app can be set apart from the device, and a page that asks gets the app's answer. Night counts as dark.
 

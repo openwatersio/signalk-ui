@@ -7,12 +7,13 @@ import { Page, Section } from '@/components/Page'
 import { queries } from '@/server/queries'
 import { dataLogs } from '@/settings/server'
 import { ServerSettingsForm } from '@/settings/ServerSettingsForm'
+import { BOAT_ADDRESS } from '@/settings/pages'
 
 /** Files that connections and plugins record, and how they're kept. */
 export function DataLogsPage() {
   const files = useQuery(queries.dataLogs)
   return (
-    <Page title="Data logs" back="/settings">
+    <Page title="Data logs" back={BOAT_ADDRESS}>
       <ServerSettingsForm form={dataLogs} name="Data log settings" />
       <Section
         title="Files"

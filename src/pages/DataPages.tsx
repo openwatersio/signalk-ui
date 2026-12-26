@@ -18,13 +18,14 @@ import { groupTitle, move, prioritiesToServer, timeoutsSchema, timeoutsToForm, t
 import { COURSE_API_ONLY } from '@/settings/server'
 import { ServerSettingsForm } from '@/settings/ServerSettingsForm'
 import { SwitchSetting } from '@/settings/SwitchSetting'
+import { BOAT_ADDRESS } from '@/settings/pages'
 
 const DEFAULT_FALLBACK_MS = 15_000
 
 const timeouts = { schema: () => timeoutsSchema, toForm: timeoutsToForm, toServer: timeoutsToServer }
 
 export const TimeoutsPage = () => (
-  <Page title="Data timeouts" back="/settings">
+  <Page title="Data timeouts" back={BOAT_ADDRESS}>
     <Lead>Changes take effect when Signal K restarts.</Lead>
     <ServerSettingsForm form={timeouts} name="Data timeouts" />
   </Page>
@@ -34,7 +35,7 @@ export function PriorityPage() {
   const priorities = useQuery(queries.priorities)
   const groups = useQuery(queries.sourceGroups)
   return (
-    <Page title="Source priority" back="/settings">
+    <Page title="Source priority" back={BOAT_ADDRESS}>
       <Lead>Which source to prefer when several report the same data.</Lead>
       <Loaded query={priorities} what="the priorities">
         {(saved) => (

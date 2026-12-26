@@ -67,7 +67,7 @@ it('leads from a failed update of Signal K to where it is updated', async () => 
     installing: [{ name: 'signalk-server', version: '9.0.0', installFailed: true }]
   })
   expect(result.current.installs).toMatchObject([
-    { title: 'Couldn’t update Signal K', to: '/settings?setting=version' }
+    { title: 'Couldn’t update Signal K', to: '/settings/server?setting=version' }
   ])
 })
 

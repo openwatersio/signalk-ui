@@ -1,4 +1,3 @@
-import { useSyncExternalStore } from 'react'
 import { cn } from 'cn'
 import { Database, House, Puzzle, Settings, type LucideIcon } from 'lucide-react'
 
@@ -19,8 +18,8 @@ export const NAVIGATION: Destination[] = [
   { label: 'Plugins', icon: Puzzle, to: '/plugins', admins: true }
 ]
 
-/** Sits at the foot of the menu with notifications and the account. A phone has it in the account menu instead. */
-export const SETTINGS: Destination = { label: 'Settings', icon: Settings, to: '/settings', admins: true }
+/** Last in the menu, for everyone. It sits at the foot of a side menu with notifications. */
+export const SETTINGS: Destination = { label: 'Settings', icon: Settings, to: '/settings', also: '/preferences' }
 
 /** One item in the main menu, a link or a button. `isWide` is false while an app has the room. */
 export const menuItem = (isWide: boolean) =>
@@ -32,17 +31,3 @@ export const menuItem = (isWide: boolean) =>
   )
 
 export const menuIcon = (isWide: boolean) => cn('size-6 flex-none', isWide && 'lg:size-5')
-
-const BESIDE = '(min-width: 48rem)'
-
-/** Whether the menu runs down the side, so what it opens goes beside it. On a phone it is a bar at the bottom. */
-export function useIsBeside() {
-  return useSyncExternalStore(
-    (onChange) => {
-      const media = matchMedia(BESIDE)
-      media.addEventListener('change', onChange)
-      return () => media.removeEventListener('change', onChange)
-    },
-    () => matchMedia(BESIDE).matches
-  )
-}

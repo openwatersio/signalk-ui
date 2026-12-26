@@ -15,6 +15,8 @@ it.each([
   ['/addons/add/category/2?q=a%20b', '/plugins/add/category/2?q=a%20b'],
   ['/addons/%40signalk%2Fudp-nmea-plugin/log', '/plugins/%40signalk%2Fudp-nmea-plugin/log'],
   ['/addons/addons', '/plugins/addons'],
+  ['/settings?setting=version', '/settings/server?setting=version'],
+  ['/settings/?setting=version', '/settings/server?setting=version'],
   ['/settings/features?setting=addons_wasm', '/settings/features?setting=plugins_wasm'],
   ['/settings/features?a=1&setting=addons_plugins', '/settings/features?a=1&setting=plugins_plugins']
 ])('finds what was at %s', (old, now) => expect(from(old)).toBe(now))
@@ -22,6 +24,10 @@ it.each([
 it.each([
   '/',
   '/plugins',
+  '/settings',
+  '/settings?q=version',
+  '/settings/server?setting=version',
+  '/preferences?from=settings',
   '/plugins/addons',
   '/addonsets',
   '/apps/addons',

@@ -14,6 +14,7 @@ import { useServerLog } from '@/server/connection'
 import { queries, useClearLog, useRememberDebug, useSaveServerSettings, useSetDebug } from '@/server/queries'
 import { ACCESS_LOGGING } from '@/settings/server'
 import { SwitchSetting } from '@/settings/SwitchSetting'
+import { BOAT_ADDRESS } from '@/settings/pages'
 
 const enabledKeys = (debugEnabled?: string) => (debugEnabled ?? '').split(',').filter(Boolean)
 
@@ -26,7 +27,7 @@ export function ServerLogPage() {
   return (
     <Page
       title="Server log"
-      back="/settings"
+      back={BOAT_ADDRESS}
       menu={
         <DropdownMenuItem
           onClick={() => clear.mutate(undefined, { onError: (problem) => toast.error(problem.message) })}

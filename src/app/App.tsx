@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query'
-import { createHashRouter, Navigate, Outlet, useLocation } from 'react-router'
+import { createHashRouter, Navigate, Outlet, useLocation, useSearchParams } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { Button } from '@/components/ui/button'
 import { Loading, Message } from '@/components/Message'
@@ -17,6 +17,7 @@ import { ChangesPage } from '@/pages/ChangesPage'
 import { ChecksPage } from '@/pages/ChecksPage'
 import { AntennasPage } from '@/pages/AntennasPage'
 import { BoatPage } from '@/pages/BoatPage'
+import { ServerPage } from '@/pages/ServerPage'
 import { SettingsPage } from '@/pages/SettingsPage'
 import { DevicePage, DevicesPage } from '@/pages/DevicesPage'
 import { SecurityPage } from '@/pages/SecurityPage'
@@ -97,10 +98,18 @@ export const router = createHashRouter([
           { path: 'data/*', element: <DataPage />, errorElement: <ErrorPage /> },
           {
             path: 'settings',
-            element: <AdminsOnly />,
+            element: <Settings />,
             errorElement: <ErrorPage />,
             children: [
               { index: true, element: <SettingsPage /> },
+              { path: 'server', element: <ServerPage /> }
+            ]
+          },
+          {
+            path: 'settings',
+            element: <AdminsOnly />,
+            errorElement: <ErrorPage />,
+            children: [
               { path: 'boat', element: <BoatPage /> },
               { path: 'antennas', element: <AntennasPage /> },
               { path: 'users', element: <UsersPage /> },
@@ -233,7 +242,14 @@ function SignInPage() {
   )
 }
 
-/** Plugins and Settings are for admins. */
+/** Its first page and the boat's page are for everyone. A search or a setting in the address is still for admins. */
+function Settings() {
+  const isAdmin = useIsAdmin()
+  const params = useSearchParams()[0]
+  return isAdmin || !(params.has('q') || params.has('setting')) ? <Outlet /> : <AdminsOnly />
+}
+
+/** Plugins and the boat's settings are for admins. */
 function AdminsOnly() {
   const { data: login } = useLogin()
   const isAdmin = useIsAdmin()

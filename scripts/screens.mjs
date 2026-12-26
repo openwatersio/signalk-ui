@@ -10,9 +10,9 @@
 //
 //   export default {
 //     Preferences: '#/preferences',
-//     'Account menu': async (page) => {
+//     'More menu': async (page) => {
 //       await page.goto('#/')
-//       await page.getByRole('button', { name: 'Account' }).click()
+//       await page.getByRole('button', { name: 'More' }).click()
 //     }
 //   }
 import { spawnSync } from 'node:child_process'

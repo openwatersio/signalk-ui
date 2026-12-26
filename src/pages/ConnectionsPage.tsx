@@ -30,6 +30,7 @@ import { ConnectionDevices } from '@/pages/SourcePage'
 import { RemoteAccess } from '@/pages/RemoteAccess'
 import { isWebSocket, moveAsked, remoteOf } from '@/settings/remoteAccess'
 import { SAVED } from '@/settings/saved'
+import { BOAT_ADDRESS } from '@/settings/pages'
 
 const SettingsForm = lazy(() => import('@/settings/SettingsForm'))
 const NEW = '/settings/connections/new'
@@ -50,7 +51,7 @@ export function ConnectionsPage() {
   return (
     <Page
       title="Connections"
-      back="/settings"
+      back={BOAT_ADDRESS}
       aside={
         <ButtonLink to={NEW} variant="secondary" size="sm">
           <Plus /> Add connection

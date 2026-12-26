@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useNavigate, useSearchParams } from 'react-router'
+import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { AppearanceSettings } from '@/app/AppearanceSettings'
 import { Card } from '@/components/Card'
@@ -25,7 +25,6 @@ const SAMPLE = ['speed', 'depth', 'temperature', 'pressure']
  */
 export function PreferencesPage() {
   const { presets, boat, own, isOwnKnown, canChooseOwn, canSetBoat, isPending, who } = useUnitChoice()
-  const isFromSettings = useSearchParams()[0].get('from') === 'settings'
   const navigate = useNavigate()
   const chooseOwn = useChooseOwnUnits()
   const setBoat = useSetBoatUnits()
@@ -37,7 +36,7 @@ export function PreferencesPage() {
     else if (preset) setBoat.mutate(preset, { onError: failed })
   }
   return (
-    <Page title="Preferences" back={isFromSettings ? '/settings' : undefined} isBusy={isPending}>
+    <Page title="Preferences" back="/settings" isBusy={isPending}>
       <AppearanceSettings />
       <Section
         title="Units"

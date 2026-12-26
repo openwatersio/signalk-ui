@@ -15,6 +15,7 @@ import { queries, useAddUser, useDeleteUser, useIsTurningOff, useLogin, useUpdat
 import type { Permission } from '@/server/types'
 import { SAVED } from '@/settings/saved'
 import { explainErrors, newUserSchema, permissionTitle, userSchema, whyKeep } from '@/settings/security'
+import { BOAT_ADDRESS } from '@/settings/pages'
 
 const SettingsForm = lazy(() => import('@/settings/SettingsForm'))
 
@@ -53,7 +54,7 @@ export function UsersPage() {
   return (
     <Page
       title="Users"
-      back="/settings"
+      back={BOAT_ADDRESS}
       aside={
         isTurningOff === false && (
           <ButtonLink to="/settings/users/new" variant="secondary" size="sm">

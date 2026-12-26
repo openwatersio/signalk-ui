@@ -34,10 +34,11 @@ it.each([
   ['access requests', '/settings/devices'],
   ['restore', '/settings/backups'],
   ['conections', '/settings/connections'],
-  ['units', '/preferences?from=settings'],
-  ['upgrade', '/settings?setting=version'],
-  ['background', '/preferences?from=settings'],
-  ['dark mode', '/preferences?from=settings']
+  ['units', '/preferences'],
+  ['upgrade', '/settings/server?setting=version'],
+  ['restart', '/settings/server?setting=restart'],
+  ['background', '/preferences'],
+  ['dark mode', '/preferences']
 ])('finds %s', (query, to) => expect(find(query)).toContain(to))
 
 it('finds a page by its name without everything on it', () => {
@@ -59,6 +60,9 @@ it('finds a setting that another one hides only while it shows', () => {
   expect(found).not.toContain('/settings/data-logs?setting=logCountToKeep')
   expect(find('newest files', { server: hidden })).toContain('/settings/data-logs?setting=keepMostRecentLogsOnly')
 })
+
+it('finds Restart only where Signal K can restart itself', () =>
+  expect(find('restart signal', { isSecure: false })).not.toContain('/settings/server?setting=restart'))
 
 it('gives every setting an address of its own', () => {
   const all = find('')

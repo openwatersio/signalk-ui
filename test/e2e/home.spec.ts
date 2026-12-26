@@ -1,6 +1,7 @@
 import { expect, SIGNED_IN, stubPhotos, test, type APIRequestContext, type Browser } from '../fixtures'
+import { askToRestart } from '../account'
 
-const MENU = ['Home', 'Data', 'Plugins', 'Settings', /^Notifications/]
+const MENU = ['Home', 'Data', 'Plugins', /^Notifications/, 'Settings']
 
 /** A visitor with no session, as on a tablet that has never signed in. */
 const stranger = async (browser: Browser) => {
@@ -100,13 +101,13 @@ test.describe('an app on its own', () => {
   })
 })
 
-test('keeps Settings, notifications and the account in the menu, at every size', async ({ page }) => {
+test('keeps notifications and Settings in the menu, at every size', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('./')
   const menu = page.getByRole('navigation', { name: 'Main' })
-  await expect(menu.getByRole('button')).toHaveText(['Account'])
+  await expect(menu.getByRole('link')).toHaveText(MENU)
   // The page's own bar has neither.
-  await expect(page.getByRole('main').getByRole('button', { name: /Notifications|Account/ })).toHaveCount(0)
+  await expect(page.getByRole('main').getByRole('button', { name: /Notifications|Settings/ })).toHaveCount(0)
   await menu.getByRole('link', { name: 'Notifications' }).click()
   await expect(page.getByRole('heading', { name: 'Notifications', level: 1 })).toBeVisible()
   await expect(page.getByText('Nothing needs your attention')).toBeVisible()
@@ -116,24 +117,21 @@ test('keeps Settings, notifications and the account in the menu, at every size',
   await page.getByRole('link', { name: 'KIP' }).click()
   await expect(page.locator('iframe[title="KIP"]')).toBeVisible()
   await expect(menu.getByRole('link', { name: 'Notifications' })).toBeVisible()
-  await expect(menu.getByRole('button')).toHaveCount(1)
+  await expect(menu.getByRole('link', { name: 'Settings' })).toBeVisible()
 
-  // A phone's bar has no room for Settings, so the account menu leads there.
   await page.setViewportSize({ width: 390, height: 760 })
-  await expect(menu.getByRole('link')).toHaveText(['Home', 'Data', 'Plugins', /^Notifications/])
-  await menu.getByRole('button', { name: 'Account' }).click()
-  await page.getByRole('menuitem', { name: 'Settings' }).click()
+  await expect(menu.getByRole('link')).toHaveText(MENU)
+  await menu.getByRole('link', { name: 'Settings' }).click()
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
 })
 
-test('restarting is in the account menu, not in each page’s', async ({ page }) => {
+test('restarting is on the boat’s page, not in each page’s menu', async ({ page }) => {
   await page.goto('./')
   await page.getByRole('button', { name: 'More' }).click()
   await expect(page.getByRole('menuitem', { name: 'Edit Home' })).toBeVisible()
   await expect(page.getByRole('menuitem', { name: 'Restart Signal K' })).toHaveCount(0)
   await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'Account' }).click()
-  await page.getByRole('menuitem', { name: 'Restart Signal K' }).click()
+  await askToRestart(page)
   await expect(page.getByRole('alertdialog', { name: 'Restart Signal K?' })).toBeVisible()
   await page.getByRole('button', { name: 'Cancel' }).click()
 
@@ -179,7 +177,8 @@ test.describe('for people who aren’t admins', () => {
     await expect(crew.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText([
       'Home',
       'Data',
-      /^Notifications/
+      /^Notifications/,
+      'Settings'
     ])
     // Notifications is for everyone. What only an admin can deal with isn't in it.
     await crew.getByRole('link', { name: /^Notifications/ }).click()
@@ -189,10 +188,17 @@ test.describe('for people who aren’t admins', () => {
     await crew.getByRole('button', { name: 'More' }).click()
     await expect(crew.getByRole('menuitem', { name: 'Edit Home' })).toBeVisible()
     await crew.keyboard.press('Escape')
-    await crew.getByRole('button', { name: 'Account' }).click()
-    await expect(crew.getByRole('menuitem', { name: 'Preferences' })).toBeVisible()
-    await expect(crew.getByRole('menuitem', { name: 'Restart Signal K' })).toHaveCount(0)
-    await crew.keyboard.press('Escape')
+    // Settings is theirs too, without what belongs to admins.
+    await crew.getByRole('link', { name: 'Settings', exact: true }).click()
+    const main = crew.getByRole('main')
+    await expect(main.getByRole('link')).toHaveText([/Signed in as crew$/, /^Preferences/, 'Help'])
+    // Reading it leaves the boat's alarms running here.
+    await expect(main.getByRole('link', { name: 'Help' })).toHaveAttribute('target', '_blank')
+    await expect(main.getByRole('searchbox')).toHaveCount(0)
+    await main.getByRole('link', { name: /Signed in as crew$/ }).click()
+    await expect(main.getByRole('button', { name: 'Sign out' })).toBeVisible()
+    await expect(main.getByRole('link')).toHaveCount(0)
+    await expect(main.getByText('Restart Signal K')).toHaveCount(0)
 
     await crew.goto('#/settings/users')
     await expect(crew.getByText('This part is for admins')).toBeVisible()
@@ -218,11 +224,16 @@ test.describe('for people who aren’t admins', () => {
     await expect(visitor.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText([
       'Home',
       'Data',
-      /^Notifications/
+      /^Notifications/,
+      'Settings'
     ])
 
-    await visitor.getByRole('button', { name: 'Account' }).click()
-    await visitor.getByRole('menuitem', { name: 'Sign in' }).click()
+    await visitor.getByRole('link', { name: 'Settings', exact: true }).click()
+    await visitor
+      .getByRole('main')
+      .getByRole('link', { name: /Not signed in$/ })
+      .click()
+    await visitor.getByRole('link', { name: 'Sign in' }).click()
     await visitor.getByRole('link', { name: 'Continue without signing in' }).click()
     await expect(visitor.getByRole('button', { name: 'Find an app' })).toBeVisible()
 

@@ -1,5 +1,6 @@
 import { expect, test } from '../fixtures'
 import { report } from '../report'
+import { openPreferences } from '../account'
 
 // Every test signs in as the same admin, so whatever this changes goes back for the rest.
 test.afterEach(async ({ page }) => {
@@ -14,8 +15,7 @@ test('chooses your own units, and makes them the default', async ({ page }) => {
   await page.goto('#/data/environment/depth')
   await expect(page.getByRole('link', { name: /^Below transducer/ })).toContainText(/\d m$/)
 
-  await page.getByRole('button', { name: 'Account' }).click()
-  await page.getByRole('menuitem', { name: 'Preferences' }).click()
+  await openPreferences(page)
   const preset = page.getByRole('combobox', { name: 'Preferred units' })
   const choose = async (name: RegExp) => {
     await preset.click()
@@ -59,7 +59,7 @@ test('names the units an account chose before it was made read-only', async ({ p
     await lookout.getByLabel('Username').fill('lookout')
     await lookout.getByLabel('Password').fill('lookout-password')
     await lookout.getByRole('button', { name: 'Sign in' }).click()
-    await expect(lookout.getByRole('button', { name: 'Account' })).toBeVisible()
+    await expect(lookout.getByRole('navigation', { name: 'Main' })).toBeVisible()
     await lookout.goto('#/preferences')
     const preset = lookout.getByRole('combobox', { name: 'Preferred units' })
     await preset.click()

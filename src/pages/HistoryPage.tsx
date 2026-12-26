@@ -8,6 +8,7 @@ import { Page } from '@/components/Page'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useCanChooseHistory, useHistoryProviders } from '@/plugins/useHistoryProviders'
 import { useChooseHistoryProvider } from '@/server/queries'
+import { BOAT_ADDRESS } from '@/settings/pages'
 
 /** One that is enabled can be running and still not keep history. */
 const away = ({ isDisabled }: { isDisabled: boolean }) => (isDisabled ? 'isn’t running' : 'isn’t keeping history')
@@ -17,7 +18,7 @@ export function HistoryPage() {
   const choose = useChooseHistoryProvider()
   const canChoose = useCanChooseHistory()
   return (
-    <Page title="History" back="/settings">
+    <Page title="History" back={BOAT_ADDRESS}>
       <Lead>Which plugin to use for trends and past trips.</Lead>
       {!canChoose ? (
         <Message title="Needs a newer Signal K">Update Signal K to choose which plugin to use.</Message>

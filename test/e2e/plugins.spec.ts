@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '../fixtures'
+import { askToRestart } from '../account'
 
 /** Small, has a few settings, and needs nothing else. */
 const PLUGIN = { id: 'signalk-anchoralarm-plugin', name: 'Anchor Alarm' }
@@ -75,10 +76,8 @@ test('still lists and sets up what is installed without the internet', async ({ 
 
 test('explains what to do when the server will not restart itself', async ({ page }) => {
   await page.route('**/skServer/restart', (route) => route.fulfill({ status: 401, json: 'Restart not allowed' }))
-  await page.goto('#/plugins')
-  await page.getByRole('button', { name: 'Account' }).click()
-  await page.getByRole('menuitem', { name: 'Restart Signal K' }).click()
-  await page.getByRole('button', { name: 'Restart' }).click()
+  await askToRestart(page)
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Restart' }).click()
   await expect(page.getByText('Restart Signal K yourself')).toBeVisible()
 })
 

@@ -15,7 +15,7 @@ Day or night comes from `environment.displayMode`, which a chartplotter's own di
 
 ## Choosing for yourself
 
-Preferences, in the account menu, has Automatic, Light, Dark and Night. The choice is kept in the browser, so a phone and a helm display can differ.
+Settings > Preferences has Automatic, Light, Dark and Night. The choice is kept in the browser, so a phone and a helm display can differ.
 
 ## What it covers
 
