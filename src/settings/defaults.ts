@@ -1,4 +1,4 @@
-import { createSchemaUtils, type RJSFSchema } from '@rjsf/utils'
+import { createSchemaUtils, deepEquals, type RJSFSchema } from '@rjsf/utils'
 import validator from '@rjsf/validator-ajv8'
 
 /** A plugin's schema, made usable as a form. Plugins often leave out that their settings are an object. */
@@ -30,10 +30,19 @@ const describes = (node: unknown, name: string): boolean =>
   ((isObject(node) && isObject(node.properties) && name in node.properties) ||
     Object.values(node).some((child) => describes(child, name)))
 
+/** Far more than settings are nested. */
+const MOST_PASSES = 10
+
 /** The saved settings with the schema's defaults filled in. Settings the schema doesn't mention are kept. */
 export function withDefaults(schema: RJSFSchema, configuration: unknown): Record<string, unknown> {
   const utils = createSchemaUtils(validator, schema)
-  const filled: unknown = utils.getDefaultFormState(schema, configuration ?? {})
+  // A default can bring up more settings with defaults of their own, and each pass goes one step further.
+  let filled: unknown = configuration ?? {}
+  for (let pass = 0; pass < MOST_PASSES; pass++) {
+    const before = filled
+    filled = utils.getDefaultFormState(schema, before)
+    if (deepEquals(before, filled)) break
+  }
   return (withLists(schema, filled) ?? {}) as Record<string, unknown>
 
   /** The standard admin UI gives plugins an empty list rather than nothing, and many would crash without it. */

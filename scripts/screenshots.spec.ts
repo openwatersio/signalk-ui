@@ -221,6 +221,35 @@ test('Settings: finding one', async ({ page }) => {
   await shoot(page, 'settings-search')
 })
 
+test('Settings: connections on the network', async ({ page }) => {
+  let send: (message: object) => void = () => {}
+  await page.routeWebSocket('**/signalk/v1/stream**', (socket) => {
+    socket.connectToServer()
+    send = (message) => socket.send(JSON.stringify(message))
+  })
+  // Only what the picture is about, not what is on the network it is taken on.
+  await page.route('**/skServer/runDiscovery', (route) => route.fulfill({ json: 'Discovery started' }))
+  await open(page, 'light', './#/settings/connections/new')
+  const found = { enabled: true, editable: true }
+  // The page may not be connected yet.
+  await expect(() => {
+    send({
+      type: 'DISCOVERY_CHANGED',
+      data: [
+        { ...found, id: 'Zeus (12345)', type: 'NMEA0183', options: { type: 'tcp', host: '10.0.0.5', port: 10110 } },
+        {
+          ...found,
+          id: 'ws-openplotter.local:3000 (10.0.0.9)',
+          type: 'SignalK',
+          options: { type: 'ws', host: 'openplotter.local', port: 3000 }
+        }
+      ]
+    })
+    return expect(page.getByRole('link', { name: 'openplotter.local' })).toBeVisible({ timeout: 500 })
+  }).toPass()
+  await shoot(page, 'discovered-connections')
+})
+
 test.describe('Signing in', () => {
   test.use({ storageState: { cookies: [], origins: [] } })
 

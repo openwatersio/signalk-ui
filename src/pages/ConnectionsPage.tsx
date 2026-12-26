@@ -1,21 +1,25 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
-import { useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { ButtonLink } from '@/components/ButtonLink'
 import { Card, Row } from '@/components/Card'
 import { Confirm } from '@/components/Confirm'
-import { Loaded, Loading, Message } from '@/components/Message'
+import { Loaded, Loading, Message, Spinner } from '@/components/Message'
 import { Lead } from '@/components/Lead'
-import { Page } from '@/components/Page'
+import { Page, Section } from '@/components/Page'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Switch } from '@/components/ui/switch'
-import { queries, useDeleteConnection, useSaveConnection } from '@/server/queries'
+import { useConnectionState } from '@/server/connection'
+import { queries, useDeleteConnection, useDiscover, useSaveConnection } from '@/server/queries'
 import type { Connection } from '@/server/types'
 import {
   connectionSchema,
+  describeFound,
   explainErrors,
+  foundForm,
+  notAdded,
   toForm,
   toServer,
   typeTitle,
@@ -25,6 +29,7 @@ import { ConnectionDevices } from '@/pages/SourcePage'
 import { SAVED } from '@/settings/saved'
 
 const SettingsForm = lazy(() => import('@/settings/SettingsForm'))
+const NEW = '/settings/connections/new'
 const pathOf = (id: string) => `/settings/connections/${encodeURIComponent(id)}`
 
 /** How a connection is doing, from what the server last said about it and how much it's sending. */
@@ -44,7 +49,7 @@ export function ConnectionsPage() {
       title="Connections"
       back="/settings"
       aside={
-        <ButtonLink to="/settings/connections/new" variant="secondary" size="sm">
+        <ButtonLink to={NEW} variant="secondary" size="sm">
           <Plus /> Add connection
         </ButtonLink>
       }
@@ -106,10 +111,13 @@ export function ConnectionPage() {
   const navigate = useNavigate()
   const [isRemoving, setIsRemoving] = useState(false)
   const connection = connections.data?.find((c) => c.id === id)
+  /** The one that was chosen from what Signal K found. */
+  const chosen = useLocation().state as Partial<Chosen> | null
+  const found = chosen?.found
   const title = isNew ? 'Add connection' : id
 
   const onSave = (form: Record<string, unknown>) => {
-    const next = toServer(form as ConnectionForm, connection)
+    const next = toServer(form, connection)
     save.mutate(next, {
       onSuccess: () => {
         if (isNew || next.id !== id) void navigate(pathOf(next.id), { replace: true, state: SAVED })
@@ -121,7 +129,7 @@ export function ConnectionPage() {
   return (
     <Page
       title={title}
-      back="/settings/connections"
+      back={found ? NEW : '/settings/connections'}
       menu={
         connection && (
           <DropdownMenuItem variant="destructive" onClick={() => setIsRemoving(true)}>
@@ -131,7 +139,7 @@ export function ConnectionPage() {
       }
     >
       <Loaded query={connections} what="the connections">
-        {() =>
+        {(list) =>
           isNew || (connection && connection.editable !== false) ? (
             <Suspense fallback={<Loading />}>
               {connection && <Health connection={connection} />}
@@ -140,9 +148,11 @@ export function ConnectionPage() {
                   <ConnectionDevices connection={connection.id} />
                 </div>
               )}
+              {isNew && !found && <Discovered existing={list} />}
               <SettingsForm
+                key={found?.id}
                 schema={connectionSchema(ports, connection, hasCanboat)}
-                configuration={connection ? toForm(connection) : { enabled: true, logging: false }}
+                configuration={connection ? toForm(connection) : (chosen?.form ?? { enabled: true, logging: false })}
                 isSaving={save.isPending}
                 isFirstTime={false}
                 saveLabel={isNew ? 'Add connection' : undefined}
@@ -176,6 +186,59 @@ export function ConnectionPage() {
         Data that only comes from this connection stops arriving.
       </Confirm>
     </Page>
+  )
+}
+
+interface Chosen {
+  found: Connection
+  form: ConnectionForm
+}
+
+/** How long Signal K listens for most of what it can find. A slower one still joins the list. */
+const SEARCH_MS = 10_000
+/** A second search during the first misses what the first has heard, so coming back to the page doesn't start one. */
+let lastSearch = -SEARCH_MS
+
+/** What Signal K finds on the network while the page is open. Choosing one fills in the form. */
+function Discovered({ existing }: { existing: Connection[] }) {
+  const found = notAdded(useQuery(queries.discovered).data ?? [], existing)
+  const { mutate: discover, isError } = useDiscover()
+  const [isOver, setIsOver] = useState(false)
+  const isOpen = useConnectionState() === 'open'
+  useEffect(() => {
+    // What it finds before the connection is open would be missed.
+    if (!isOpen) return
+    if (Date.now() - lastSearch >= SEARCH_MS) {
+      lastSearch = Date.now()
+      discover()
+    }
+    const timer = setTimeout(() => setIsOver(true), lastSearch + SEARCH_MS - Date.now())
+    return () => clearTimeout(timer)
+  }, [discover, isOpen])
+  if (!found.length && (isOver || isError)) return null
+  return (
+    <div className="mb-6 *:first:mt-0">
+      <Section title="Discovered connections">
+        {found.length ? (
+          <Card>
+            {describeFound(found).map(({ connection: c, name, line }) => (
+              // The address differs so that leaving a form with something typed in it asks first.
+              <Row
+                key={c.id}
+                to={`${NEW}?found=${encodeURIComponent(c.id)}`}
+                state={{ found: c, form: foundForm(c, existing) } satisfies Chosen}
+                title={name}
+                line={line}
+              />
+            ))}
+          </Card>
+        ) : (
+          <div role="status" aria-label="Loading" className="flex justify-center py-2">
+            <Spinner className="size-7" />
+          </div>
+        )}
+      </Section>
+    </div>
   )
 }
 

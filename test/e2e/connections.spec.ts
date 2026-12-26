@@ -1,4 +1,5 @@
 import { once } from 'node:events'
+import { createSocket } from 'node:dgram'
 import { connect, createServer, type AddressInfo, type Server, type Socket } from 'node:net'
 import { NMEA0183_PORT } from '../ports'
 import { expect, test, type Page } from '../server'
@@ -317,4 +318,84 @@ test('hears what is sent to Signal K’s own NMEA 0183 port', async ({ page }) =
     await page.request.delete('/skServer/providers/own-port')
     socket.destroy()
   }
+})
+
+test('fills in the form from what Signal K hears on the network', async ({ page }) => {
+  test.slow()
+  // What a Digital Yacht WLN10 sends to everyone. Signal K listens for it for a few seconds.
+  const wind = createSocket('udp4')
+  const sending = setInterval(() => wind.send('$IIMWV,084.0,R,10.4,N,A*04\r\n', 2000, '127.0.0.1'), 100)
+  try {
+    const found = page.getByRole('main').getByRole('link', { name: 'WLN10 NMEA 0183' })
+    // It listens on a port that every server on this computer shares, so another one's search can be in the way.
+    await expect(async () => {
+      await page.goto('about:blank')
+      await page.goto('#/settings/connections/new')
+      await expect(found).toBeVisible({ timeout: 6000 })
+    }).toPass()
+    await found.click()
+    await expect(page.getByRole('heading', { name: 'Discovered connections' })).toHaveCount(0)
+    await expect(page.getByRole('combobox', { name: 'Type' })).toContainText('NMEA 0183')
+    await expect(page.getByRole('combobox', { name: 'Connection method' })).toContainText('UDP')
+    await expect(page.getByLabel(/^Network port/)).toHaveValue('2000')
+    await expect(page.getByLabel(/^Name/)).toHaveValue('WLN10')
+    await page.getByLabel(/^Name/).fill('here')
+    // Removing one that is on makes the server report an error, which the next test would see. See docs/server-issues.md.
+    await page.getByRole('switch', { name: 'Turned on' }).click()
+    await page.getByRole('button', { name: 'Add connection' }).click()
+    await expect(page).toHaveURL(/\/connections\/here$/)
+    const [saved] = (await connections(page)).filter(({ id }) => id === 'here')
+    expect(saved).toMatchObject({ enabled: false, type: 'NMEA0183', options: { type: 'udp', port: 2000 } })
+    // It is still being heard, and isn't offered again.
+    await page.goto('#/settings/connections/new')
+    await expect(page.getByRole('heading', { name: 'Discovered connections' })).toBeVisible()
+    await expect(found).toHaveCount(0)
+  } finally {
+    clearInterval(sending)
+    wind.close()
+  }
+})
+
+test('lists what was found over the form, and keeps what was typed', async ({ page }) => {
+  let send: (message: object) => void = () => {}
+  await page.routeWebSocket('**/signalk/v1/stream**', (socket) => {
+    socket.connectToServer()
+    send = (message) => socket.send(JSON.stringify(message))
+  })
+  await page.route('**/skServer/runDiscovery', (route) => route.fulfill({ json: 'Discovery started' }))
+  await page.goto('#/settings/connections/new')
+  const heading = page.getByRole('heading', { name: 'Discovered connections' })
+  await expect(heading).toBeVisible()
+  await expect(page.getByRole('status', { name: 'Loading' })).toBeVisible()
+  await page.getByLabel(/^Name/).fill('mine')
+  const options = { type: 'ws', host: 'openplotter.local', port: 3000 }
+  const id = 'ws-openplotter.local:3000 (10.0.0.9)'
+  send({ type: 'DISCOVERY_CHANGED', data: [{ id, type: 'SignalK', enabled: false, editable: true, options }] })
+  const row = page.getByRole('link', { name: 'openplotter.local Signal K' })
+  await expect(page.getByRole('status', { name: 'Loading' })).toHaveCount(0)
+  await expect(page.getByLabel(/^Name/)).toHaveValue('mine')
+  await row.click()
+  const dialog = page.getByRole('alertdialog', { name: 'Leave without saving?' })
+  await dialog.getByRole('button', { name: 'Keep editing' }).click()
+  await expect(page.getByLabel(/^Name/)).toHaveValue('mine')
+  await row.click()
+  await dialog.getByRole('button', { name: 'Leave' }).click()
+  await expect(page.getByLabel(/^Name/)).toHaveValue('openplotter')
+  await expect(page.getByRole('switch', { name: 'Turned on' })).toBeChecked()
+  await expect(page.getByLabel(/^Address/)).toHaveValue('openplotter.local')
+  // Back to the list, which is still there.
+  await page.goBack()
+  await expect(row).toBeVisible()
+  await expect(page.getByLabel(/^Name/)).toHaveValue('')
+})
+
+test('has only the form when nothing is found', async ({ page }) => {
+  await page.clock.install()
+  await page.route('**/skServer/runDiscovery', (route) => route.fulfill({ json: 'Discovery started' }))
+  await page.goto('#/settings/connections/new')
+  const heading = page.getByRole('heading', { name: 'Discovered connections' })
+  await expect(heading).toBeVisible()
+  await page.clock.fastForward(11_000)
+  await expect(heading).toHaveCount(0)
+  await expect(page.getByLabel(/^Name/)).toBeVisible()
 })

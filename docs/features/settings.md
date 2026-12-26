@@ -15,6 +15,10 @@ Settings is where admins set up the boat, the people and devices that use it, it
 
 A connection can be any kind that the standard admin UI has. NMEA 2000 comes through a gateway, a CAN bus or [canboat](https://github.com/canboat/canboat), NMEA 0183 and Signal K over a network or a serial port, and SeaTalk 1 through GPIO. A recorded file can be played back too. What canboat reads is a choice only when it is installed on Signal K's computer.
 
+Add connection searches the network when it opens, and lists what it finds under Discovered connections. Choosing one fills in the form, which can be changed before it's added. Signal K can find other Signal K servers, B&G, Simrad and Lowrance displays, the Digital Yacht WLN10, Yacht Devices gateways that send over UDP, and the Maretron IPG100. The list leaves when nothing is found.
+
+<img src="../screenshots/discovered-connections.png" alt="Add connection, with a chart plotter and another Signal K server listed over the form" width="800">
+
 ## Finding a setting
 
 Search looks through every setting, including ones several pages down, and a result goes straight to it. Each result says which page it's on.

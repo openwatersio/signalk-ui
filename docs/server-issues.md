@@ -380,6 +380,33 @@ These would help other clients the most:
 - **In this UI:** the bar that asks for a restart goes, and Settings says that Signal K is up to date, though it hasn't restarted. While the update installs, the bar can ask for a restart that other changes wait for, and that would cut the update off.
 - **Status:** not reported upstream.
 
+## A search of the network gets in the way of itself and of new connections
+
+- **Where:** `src/discovery.ts` and `src/interfaces/providers.ts`, behind `PUT /skServer/runDiscovery`.
+- **What happens:** a search listens on UDP ports 2000, 2002 and 2052 for 5 to 10 seconds, and nothing else can. A connection that is added on one of them meanwhile fails with "address already in use" and doesn't try again. A second search meanwhile hears nothing on them. Starting a search empties the server's list without telling anyone, so whoever connects next gets the last search's results. Saving with `wasDiscovered` before any search since a restart fails, because the list doesn't exist yet.
+- **Evidence:** read in 2.38.2.
+- **In this UI:** Add connection doesn't search again within ten seconds, and leaves out what already is a connection. It doesn't send `wasDiscovered`. Something from an earlier search can show up in the list after the connection to Signal K drops. A connection that is typed in for one of those ports, and added within ten seconds, needs to be turned off and on.
+- **What would need to change:** the ports would be shared or let go when a connection needs them, an empty list would be sent when a search starts, and the list would exist from the start.
+- **Status:** not reported upstream.
+
+## A search of the network throws when it finds a gateway
+
+- **Where:** `discover` in canboatjs, `lib/discovery.ts`, which `PUT /skServer/runDiscovery` runs.
+- **What happens:** when it hears a Yacht Devices gateway on UDP port 2002, it closes its socket. Five seconds later its timer closes the same socket again, and Node throws `ERR_SOCKET_DGRAM_NOT_RUNNING`. The server catches it and goes on, with "Uncaught exception" in its log.
+- **Evidence:** read in canboatjs as shipped with 2.38.2. Closing a socket twice was reproduced in Node, not on a server with a gateway.
+- **In this UI:** Add connection starts a search each time it opens, as the stock admin UI's Connections page does, so the message can show up in the log.
+- **What would need to change:** the timer would close the socket only if nothing was found, as the search for the Maretron IPG100 beside it does.
+- **Status:** not reported upstream.
+
+## Removing a UDP connection throws
+
+- **Where:** `src/udp.ts` and `src/simple.ts` in `@signalk/streams`, and `identifyPluginFromStack` in `src/index.ts`.
+- **What happens:** ending a UDP connection closes its socket and ends the rest of its pipeline. The end of the pipeline ends the connection again, which closes the socket a second time, and Node throws `ERR_SOCKET_DGRAM_NOT_RUNNING`. The server catches it and goes on. It then looks for the name of a plugin anywhere in the error's file paths, so a server installed in a folder whose path holds a plugin's name reports the error as that plugin's.
+- **Evidence:** seen on 2.38.2 when removing an NMEA 0183 connection over UDP that was on. The server's folder had `signalk-ui` in its path, and `signalk-ui` got the status "Uncaught error: Not running".
+- **In this UI:** the connection is removed, and the error is only in the server log unless a path matches.
+- **What would need to change:** the connection would close its socket only once, and plugins would be matched by the folder they are installed in.
+- **Status:** not reported upstream.
+
 ## Nothing says that saved settings wait for a restart
 
 - **Where:** `src/serverroutes.ts`, `PUT /skServer/settings` and `PUT /skServer/security/config`. The first saves the server's features, network, log and timeout settings, and answers "Settings changed". The second saves its security settings, and answers "security config saved".
@@ -465,7 +492,7 @@ These would help other clients the most:
 - **Where:** `src/interfaces/providers.ts`, `applyProviderSettings`, which saves a new connection as it was sent. The defaults are in the admin UI's `ProvidersConfiguration.tsx`.
 - **What happens:** a connection added by anything else goes without them, and a missing one doesn't mean what a new connection gets:
   - `useCanName` is on for new connections. Without it, NMEA 2000 devices are named by their address on the bus, which can change, so a saved source priority or name can end up on another device.
-  - `createDevice` is on for new Yacht Devices connections. See [the next entry](#a-yacht-devices-connection-without-createdevice-never-sends).
+  - `createDevice` is on for new Yacht Devices connections, except one over UDP without an address, which would send to every device on the network. That one is left without `createDevice` and gets it along with an address. See [the next entry](#a-yacht-devices-connection-without-createdevice-never-sends).
   - `mxpgnBusOrder` is off for new NMEA 0183 connections. Without it, NMEA 2000 data in `$MXPGN` sentences is read with its bytes the other way around.
 - **Evidence:** the missing settings were reproduced on 2.38.2, by adding the same connection in both UIs. What the first and last one change was read in `n2k-signalk.ts` and `nmea0183-signalk.ts`.
 - **In this UI:** a new connection is saved with the same settings, and a browser test compares the two for the NMEA 2000 and NMEA 0183 types, Signal K over a serial port, and playback from a file.
@@ -477,8 +504,8 @@ These would help other clients the most:
 - **Where:** `ydgw02.js` in `@canboat/canboatjs`, `cansend` and `_transform`. It is ready to send when `createDevice` is `false`, or once its device has an address when it is `true`.
 - **What happens:** when `createDevice` isn't set, neither is ever the case. Data arrives as usual, and what Signal K and its plugins send to the bus is dropped without an error, such as AIS targets, an autopilot's commands and the requests that ask devices who they are. The admin UI shows the setting as off, the same as `false`.
 - **Evidence:** reproduced with canboatjs 3.20.0, which comes with 2.38.2, by giving its stream the same message to send with each value. It sent the message with `true` and `false`, and nothing without the setting. Not tried with a gateway.
-- **In this UI:** new connections are saved with it on. Saved ones aren't changed, except that one switched to a Yacht Devices gateway from something else gets it too. It may not be enough over UDP, where the server's own notes say the gateway doesn't pass on what it is sent.
-- **What would need to change:** treating a missing `createDevice` as `false` would let these connections send.
+- **In this UI:** new connections are saved with it on, except one over UDP without an address. Saved ones aren't changed, except that one switched to a Yacht Devices gateway from something else gets it, and so does one over UDP when it gets its first address. It may not be enough over UDP, where the server's own notes say the gateway doesn't pass on what it is sent.
+- **What would need to change:** treating a missing `createDevice` as `false` would let these connections send. This UI relies on them not sending when there is no address, so one over UDP would then need an address before it sends.
 - **Status:** not reported upstream.
 
 ## A Maretron gateway's password can end up in the log

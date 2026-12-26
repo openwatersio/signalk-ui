@@ -142,6 +142,13 @@ export const queries = {
     staleTime: Infinity,
     enabled: false
   }),
+  /** What Signal K has found on the network. It only comes as events, and the last one comes again on connecting. */
+  discovered: queryOptions({
+    queryKey: ['discovered'],
+    queryFn: (): Connection[] => [],
+    staleTime: Infinity,
+    enabled: false
+  }),
   priorities: queryOptions({ queryKey: ['priorities'], queryFn: () => request<Priorities>('/skServer/priorities') }),
   sourceGroups: queryOptions({
     queryKey: ['sourceGroups'],
@@ -724,6 +731,17 @@ export function useSaveConnection() {
         ? request(`/skServer/providers/${encodeURIComponent(c.originalId)}`, { method: 'PUT', body: c })
         : request('/skServer/providers', { method: 'POST', body: c }),
     onSuccess: () => client.invalidateQueries({ queryKey: queries.connections.queryKey })
+  })
+}
+
+/** Everything found comes as an event, so this only starts it. The server drops what it found before. */
+export function useDiscover() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () => {
+      client.setQueryData(queries.discovered.queryKey, [])
+      return request('/skServer/runDiscovery', { method: 'PUT' })
+    }
   })
 }
 

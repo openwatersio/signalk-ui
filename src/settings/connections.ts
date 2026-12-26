@@ -19,6 +19,8 @@ type Field =
 interface Kind {
   title: string
   fields: Field[]
+  /** What it works without, when it was never set. The server keeps a value that is only left out. */
+  optional?: Field[]
   /** Defaults for a new connection of this kind. */
   defaults?: Record<string, unknown>
   /** What a new connection of this kind is saved with that isn't on the form. */
@@ -57,6 +59,7 @@ const KINDS: Record<string, { title: string; kinds: Record<string, Kind> }> = {
       'ydwg02-udp-canboatjs': {
         title: 'Yacht Devices YDWG-02 or YDEN-02, over UDP',
         fields: ['host', 'port'],
+        optional: ['host'],
         hidden: AS_DEVICE
       },
       'navlink2-tcp-canboatjs': { title: 'Digital Yacht NavLink 2, over TCP', fields: ['host', 'port'] },
@@ -225,7 +228,7 @@ function withCurrent(choices: { const: string; title: string }[], value: unknown
 }
 
 /** Dots would split its data's source, and "new" is the address of the page that adds one. */
-const ID_PATTERN = '^(?!new$)[^.\\s]+$'
+const ID_PATTERN = '^(?![Nn][Ee][Ww]$)[^.\\s]+$'
 export const explainErrors = explain(
   {
     '.id': 'Use a name other than “new”, without spaces or dots',
@@ -323,8 +326,9 @@ export function connectionSchema(ports: string[], current?: Connection, hasCanbo
                   },
                   required: kind.fields.filter(
                     (f) =>
-                      ['device', 'host', 'interface', 'gpio'].includes(f) ||
-                      (f === 'baudrate' && !kind.defaults?.baudrate)
+                      !(kind.optional?.includes(f) && !current?.options?.[f]) &&
+                      (['device', 'host', 'interface', 'gpio'].includes(f) ||
+                        (f === 'baudrate' && !kind.defaults?.baudrate))
                   )
                 }))
               }
@@ -388,7 +392,7 @@ function shownFields(type?: string, kind?: string): string[] {
  * keeps what it has, set or not. What its old way of connecting never had starts as it does for a new connection.
  */
 function hiddenOptions(type: string, kind?: string, original?: Connection): Record<string, unknown> {
-  const ofKind = KINDS[type]?.kinds[kind ?? '']?.hidden
+  const { hidden: ofKind } = KINDS[type]?.kinds[kind ?? ''] ?? {}
   if (original?.type !== type) return { ...HIDDEN[type], ...ofKind }
   const before = original.options ?? {}
   const had = KINDS[type]?.kinds[String(before.type)]?.hidden ?? {}
@@ -412,16 +416,61 @@ export function toServer(form: ConnectionForm, original?: Connection): Connectio
   if ('password' in shown && sameKind && original.options?.password && !shown.password) shown.password = ''
   // Set by hand means the boat it names, which the form doesn't show.
   if (shown.selfHandling === 'manualSelf' && form.remoteSelf !== undefined) shown.remoteSelf = form.remoteSelf
+  const hidden: Record<string, unknown> = sameKind ? { ...original.options } : hiddenOptions(type, kind, original)
+  // With no address it would send to every device on the network, so it only listens until it has one.
+  if (kind === 'ydwg02-udp-canboatjs') {
+    if (!shown.host && !sameKind) delete hidden.createDevice
+    else if (shown.host && !original?.options?.host) hidden.createDevice ??= true
+  }
   return {
     id,
     enabled,
     logging,
     type,
     options: {
-      ...(sameKind ? original.options : hiddenOptions(type, kind, original)),
+      ...hidden,
       ...(kind !== undefined && { type: kind }),
       ...shown
     },
     ...(original && { originalId: original.id })
   }
 }
+
+/* What Signal K found on the network */
+
+/** The names of the ones on the list, with the type under each, and how it connects where only that tells two apart. */
+export function describeFound(found: Connection[]) {
+  const rows = found.map((c) => ({ connection: c, name: foundName(c), line: KINDS[c.type]?.title ?? c.type }))
+  const isAlike = (a: (typeof rows)[number]) =>
+    rows.some((b) => b !== a && b.name === a.name && b.connection.type === a.connection.type)
+  return rows.map((row) => (isAlike(row) ? { ...row, line: typeTitle(row.connection) } : row))
+}
+
+/** Signal K names another server by its protocol, host, port and address together. The host is what people know. */
+const foundName = ({ id, type, options }: Connection) =>
+  (type === 'SignalK' && String(options?.host ?? '').replace(/\.$/, '')) || id
+
+/** The form for one that was found. A name can't have dots or spaces, or be one that another connection has. */
+export function foundForm(found: Connection, existing: Connection[]): ConnectionForm {
+  const name = foundName(found)
+    .replace(/\.local$/i, '')
+    .replace(/[^\p{L}\p{N}_-]+/gu, '-')
+    .replace(/^-+|-+$/g, '')
+  const isTaken = (id: string) => id.toLowerCase() === 'new' || existing.some((c) => c.id === id)
+  let id = name
+  for (let n = 2; isTaken(id); n++) id = `${name}-${n}`
+  return { ...toForm(found), id, enabled: true, logging: false }
+}
+
+/** Leaves out what is already a connection. The server misses one whose port was saved as a number, or as text. */
+export const notAdded = (found: Connection[], existing: Connection[]) =>
+  found.filter(({ type, options: f }) =>
+    existing.every(
+      ({ type: other, options: c }) =>
+        type !== other ||
+        f?.type !== c?.type ||
+        String(f?.port) !== String(c?.port) ||
+        // One that sends to everyone has no address to tell it by.
+        (!!f?.host && f.host !== c?.host && f.address !== c?.host)
+    )
+  )
