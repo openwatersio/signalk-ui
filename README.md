@@ -55,12 +55,18 @@ The widgets are the ones that come with the UI. Plugins can't add their own yet.
 
 The [background](docs/features/home.md#background) can be plain, a photo you choose, or one that suits the weather, the light and what the boat is doing.
 
-<img src="docs/screenshots/background-turquoise.jpg" alt="Home over a photo of a boat turning over turquoise water, from above" width="270">
-<img src="docs/screenshots/background-rock.jpg" alt="Home over a photo of a rocky point in deep blue water" width="270">
-<img src="docs/screenshots/background-sunset.jpg" alt="Home over a photo of a sailboat at sunset" width="270">
-<img src="docs/screenshots/background-dawn.jpg" alt="Home over a photo of pink clouds at dawn" width="270">
-<img src="docs/screenshots/background-aurora.jpg" alt="Home over a photo of the northern lights" width="270">
-<img src="docs/screenshots/background-stars.jpg" alt="Home over a photo of the Milky Way" width="270">
+<table>
+  <tr>
+    <td><img src="docs/screenshots/background-turquoise.jpg" alt="Home over a photo of a boat turning over turquoise water, from above" width="270"></td>
+    <td><img src="docs/screenshots/background-rock.jpg" alt="Home over a photo of a rocky point in deep blue water" width="270"></td>
+    <td><img src="docs/screenshots/background-sunset.jpg" alt="Home over a photo of a sailboat at sunset" width="270"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/background-dawn.jpg" alt="Home over a photo of pink clouds at dawn" width="270"></td>
+    <td><img src="docs/screenshots/background-aurora.jpg" alt="Home over a photo of the northern lights" width="270"></td>
+    <td><img src="docs/screenshots/background-stars.jpg" alt="Home over a photo of the Milky Way" width="270"></td>
+  </tr>
+</table>
 
 ### Notifications
 
