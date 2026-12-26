@@ -32,7 +32,7 @@ The tabs are Home, Data, Notifications and Account. Home has no pages yet.
 | --- | --- | --- | --- |
 | Who is signed in | The name, at the top | Under the boat's name | Under the boat's name |
 | The boats | | The boat's row opens the list, to switch, add and remove | The boat's row switches, and Servers opens the list |
-| Settings | On a phone, for admins | For admins. It opens the web's | For admins. It opens the web's |
+| Settings | On a phone, for admins | For admins. It opens the web's Settings | For admins. It opens the web's Settings |
 | Preferences | Yes | | |
 | This device | In Preferences | Appearance and Alerts | Alerts and Appearance |
 | Signing in | Sign in | Request access, Sign in with a password, See the request | The same three |
@@ -183,7 +183,7 @@ Settings is in the menu for everyone. Its first row is the boat, and the rest be
 | Request access, Sign in with a password, See the request | The boat's page, on the phones |
 | The boat's settings, for admins | The boat's page |
 | Restart Signal K | The boat's page, under Server |
-| The boats | A row under the boat's in Settings, on the phones. Home keeps its own way to switch |
+| The boats | A row under the boat's row in Settings, on the phones. Home keeps its own way to switch |
 | Preferences | A row in Settings |
 | Appearance and Alerts | "This iPhone" and "This phone" in Settings |
 | Help, Standard admin UI, Privacy policy | The last rows of Settings |
@@ -201,7 +201,7 @@ The person's name is at the foot of the side menu, and is a round button beside 
 ## What it changes beyond the menu
 
 - **[The Home spec](../specs/home.md#moving-between-pages).** Tabs, dots and swiping between pages go away, since neither phone swipes between places in its menu. Adding, naming, ordering and removing a page move to the menu while editing. The first page is still headed by the boat's name and called Home.
-- **Addresses.** `/settings` is the new first page, for everyone, and its search still finds the boat's settings. The list of the boat's settings gets an address of its own. Every other address stays: the pages under Settings, a page as `?page=` and its id, `/preferences` and `/notifications`.
+- **Addresses.** `/settings` is the new first page, for everyone, and its search still finds the boat's settings. The list of the boat's settings, with who is signed in, is at `/settings/server`. It is the page `/settings` is today, and it takes the same `?search=`-style addresses a search result on it has today. Every other address stays: the pages under Settings, a page as `?page=` and its id, `/preferences` and `/notifications`.
 - **Five places on a phone.** [iOS](../design/ios.md#moving-around) and [Android](../design/android.md#moving-around) both stop at five, so "…" is the fifth from five places up. Android's "…" is ours to build. On an iPhone it is the system's.
 - **Every place always shows.** Settings is there for everyone on all three, where today it is for admins.
 - **An open app.** It has a bar of ours, which settles two of the [open questions](../specs/home.md#opening-an-app): "Open in new tab" goes in its menu, and a phone keeps its tabs under the app.
@@ -220,7 +220,7 @@ The person's name is at the foot of the side menu, and is a round button beside 
 - **"…" lists what is left in the same order.** It is called More, as both systems call it.
 - **A page's place has the page's own icon and name.**
 - **The side menu folds with a button at its head,** to the icons it already has on an upright tablet. A screen remembers it.
-- **No address stops working.** The one new address is the list of the boat's settings.
+- **No address stops working.** The one new address is `/settings/server`, the list of the boat's settings.
 - **Account's content goes into Settings,** with the boat's settings under the boat's row.
 - **A phone keeps its tabs under an open app,** to begin with.
 - **Pages replace Home's tabs, dots and swiping.** A page has one way in on every screen.
