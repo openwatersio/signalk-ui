@@ -32,6 +32,22 @@ export interface Meta {
   [key: string]: unknown
 }
 
+const TEXTS = ['description', 'units', 'displayName', 'shortName', 'longName'] as const
+
+/**
+ * Metadata as Signal K has it, without what can't be used. Signal K stores whatever it is given, so a name or unit can be
+ * a number or a list, and every screen expects text there.
+ */
+export function asMeta(stored: unknown): Meta | undefined {
+  if (!isObject(stored)) return undefined
+  if (TEXTS.every((key) => stored[key] === undefined || typeof stored[key] === 'string')) return stored as Meta
+  return Object.fromEntries(
+    Object.entries(stored).filter(
+      ([key, value]) => !TEXTS.includes(key as (typeof TEXTS)[number]) || typeof value === 'string'
+    )
+  )
+}
+
 /** One reading from one source. */
 export interface Reading {
   value: unknown
@@ -102,7 +118,7 @@ export function flatten(tree: Tree, prefix = ''): Item[] {
         value: node.value,
         $source,
         timestamp: node.timestamp as string | undefined,
-        meta: node.meta as Meta | undefined,
+        meta: asMeta(node.meta),
         values,
         ...timeoutOf(node)
       })
@@ -130,7 +146,8 @@ export const sourceOf = (u: Pick<NonNullable<Delta['updates']>[number], '$source
  * Metadata brought up to date with what an update says. The server's own updates hold all of it, so what they leave out
  * has been removed. A plugin's holds only what it sets.
  */
-export function updateMeta(current: Meta | undefined, value: Meta, update: Parameters<typeof sourceOf>[0]): Meta {
+export function updateMeta(current: Meta | undefined, given: Meta, update: Parameters<typeof sourceOf>[0]): Meta {
+  const value = asMeta(given) ?? {}
   const source = sourceOf(update)
   if (source && source !== 'defaults') return { ...current, ...value }
   // Servers before 2.36 leave out units that come from the preset. Any stored for the value itself have been removed.

@@ -73,6 +73,19 @@ test.afterEach(async ({ page }) => {
   await page.request.delete(`${HEADING_META}/displayUnits`)
 })
 
+test('names a value from its path when the name stored for it is a number', async ({ page }) => {
+  // Signal K stores it as it came.
+  expect((await page.request.put(`${DEPTH_META}/displayName`, { data: { value: 23 } })).ok()).toBe(true)
+  await expect
+    .poll(async () => (await (await page.request.get(DEPTH_META)).json()).displayName, { timeout: 15_000 })
+    .toBe(23)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('#/data/environment/depth/belowTransducer')
+  // The heading is made from the path until the value and what is stored for it have arrived.
+  await expect(page.getByRole('region', { name: 'Value', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Depth below transducer')
+})
+
 test('forgets a name that was cleared on another device', async ({ page }) => {
   await page.goto('#/data/environment/depth/belowTransducer')
   const value = page.getByRole('region', { name: 'Value', exact: true })
