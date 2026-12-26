@@ -13,13 +13,20 @@ describe('request', () => {
     // Text that only has a tag in it is still text.
     answers('<b>saved</b>')
     expect(await request('/skServer/security/config')).toBe('<b>saved</b>')
+    // A value that Signal K has stored is what it is, even when it looks like a page.
+    answers('"<html> Bay"')
+    expect(await request('/signalk/v1/api/vessels/self/name')).toBe('<html> Bay')
   })
 
   it.each([
     '<!DOCTYPE html><html><body>Sign in</body></html>',
     '\n  <!doctype html>\n<title>Sign in</title>',
     '<html lang="en"><head></head></html>',
-    '<HTML><BODY>Login</BODY></HTML>'
+    '<HTML><BODY>Login</BODY></HTML>',
+    '<!-- gateway -->\n<!DOCTYPE html><html><title>Sign in</title></html>',
+    '<?xml version="1.0"?>\n<!DOCTYPE html><html></html>',
+    '<head><meta http-equiv="refresh" content="0;url=/login"></head>',
+    '<script>location = "/login"</script>'
   ])('fails a read that a web page answered in place of Signal K', async (page) => {
     answers(page, { status: 200, headers: { 'Content-Type': 'text/html' } })
     const failed = await request('/skServer/plugins').catch((error: unknown) => error)
