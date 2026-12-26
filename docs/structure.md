@@ -121,7 +121,7 @@ Every page in the stock UI.
 | Apps & Plugins > Store: versions | **Versions** in a plugin's More menu. The list comes from npm, so it needs the internet |
 | Apps & Plugins > Store: changelog | **What's new** under a plugin's About, when its author has written release notes |
 | Apps & Plugins > Store: indicators | **Checks** under a plugin's About: what the plugin registry found, or what the server can tell from the package when the registry hasn't tried it, the author's test results on each kind of computer, and how much it's used. The composite score is left out |
-| Apps & Plugins > Configuration: default history provider | **Settings > History**. Notifications says when the chosen plugin isn't running. A running plugin that keeps history links there from its own page |
+| Apps & Plugins > Configuration: default history provider | **Settings > History**. Notifications says when the chosen plugin isn't keeping history, and History leads to that plugin's page. A running plugin that keeps history links there from its own page |
 | Server > Settings: the boat | **Settings > Boat**, with the sensor offsets |
 | Server > Settings: server options | Each on the page about it. Ports, HTTPS and discovery are in **Settings > Server > Network**, with the technical ones under "Advanced". Request logging is with the server log, and API-only courses are with **Source priority** |
 | Server > Settings: interfaces | **Settings > Server > Server features**, explained in plain words. It asks before disabling one this UI needs, and says how to get back |

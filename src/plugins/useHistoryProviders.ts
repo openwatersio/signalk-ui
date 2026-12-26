@@ -25,9 +25,8 @@ export function useHistoryProviders() {
       id,
       name: plugin?.name ?? id,
       isInstalled: !!plugin || isPending || !!error,
-      /** Known to be, rather than failing or still starting. */
-      isDisabled: state === 'off' || state === 'setup',
-      log: plugin && addressOf(plugin, 'log')
+      isDisabled: state === 'off',
+      page: plugin && addressOf(plugin)
     }
   }
   const isMissing = !!data?.configuredId && !data.configuredAvailable
@@ -35,6 +34,8 @@ export function useHistoryProviders() {
     /** False until the server has said. */
     isKnown: !!data,
     providers: (data?.ids ?? []).map(named),
+    /** The one chosen has just started, or is about to, and the server gives it a moment before it counts as missing. */
+    isStarting: !!data?.configuredId && data.configuredAvailable && !data.ids.length,
     /** The one answering now. */
     inUse: data?.defaultId ? named(data.defaultId) : undefined,
     /** The one chosen, when it isn't running. It may not be installed any more. */

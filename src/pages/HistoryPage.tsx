@@ -14,7 +14,7 @@ const isAway = ({ name, isDisabled }: { name: string; isDisabled: boolean }) =>
   isDisabled ? `${name} isn’t running` : `${name} isn’t keeping history`
 
 export function HistoryPage() {
-  const { isKnown, providers, inUse, missing } = useHistoryProviders()
+  const { isKnown, providers, inUse, missing, isStarting } = useHistoryProviders()
   const choose = useChooseHistoryProvider()
   const canChoose = useCanChooseHistory()
   return (
@@ -22,14 +22,14 @@ export function HistoryPage() {
       <Lead>Which plugin to use for trends and past trips.</Lead>
       {!canChoose ? (
         <Message title="Needs a newer Signal K">Update Signal K to choose which plugin to use.</Message>
-      ) : !isKnown ? (
+      ) : !isKnown || isStarting ? (
         <Loading />
       ) : !providers.length ? (
         <Message
           title={!missing?.isInstalled ? 'Nothing is keeping history' : isAway(missing)}
           action={
-            missing?.log && !missing.isDisabled ? (
-              <ButtonLink to={missing.log}>{missing.name} log</ButtonLink>
+            missing?.page ? (
+              <ButtonLink to={missing.page}>{missing.name}</ButtonLink>
             ) : (
               <ButtonLink to="/plugins/add?q=history">Find a plugin</ButtonLink>
             )
@@ -47,11 +47,11 @@ export function HistoryPage() {
                 ? `${isAway(missing)}, so ${inUse?.name} is in use for now.`
                 : `The chosen plugin isn’t installed, so ${inUse?.name} is in use for now. Choose one to keep.`}
               {missing.isDisabled && ` ${missing.name} takes over when it’s enabled.`}
-              {missing.log && !missing.isDisabled && (
+              {missing.page && (
                 <>
                   {' '}
-                  <Link className="font-medium text-primary" to={missing.log}>
-                    {missing.name} log
+                  <Link className="font-medium text-primary" to={missing.page}>
+                    {missing.name}
                   </Link>
                 </>
               )}
