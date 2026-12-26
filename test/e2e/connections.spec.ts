@@ -557,3 +557,19 @@ test('says what to enter when a name is left empty, and adds nothing', async ({ 
   await expect(name).toBeFocused()
   expect(added).toBe(0)
 })
+
+test('says nothing yet about an address that has only just become required', async ({ page }) => {
+  await page.route('**/skServer/runDiscovery', (route) => route.fulfill({ json: 'Discovery started' }))
+  await page.goto('#/settings/connections/new')
+  const method = page.getByRole('combobox', { name: 'Connection method' })
+  const choose = async (name: RegExp) => {
+    await method.click()
+    await page.getByRole('option', { name }).click()
+  }
+  await choose(/^Yacht Devices YDWG-02.*UDP/)
+  await page.getByLabel('Address').click()
+  await page.keyboard.press('Tab')
+  await choose(/^Digital Yacht NavLink 2/)
+  await expect(page.getByLabel('Address')).toHaveAttribute('required', '')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})

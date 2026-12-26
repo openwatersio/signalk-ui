@@ -52,12 +52,15 @@ export function useEmpty(transformErrors?: ErrorTransformer) {
   return { empty, forget: () => setRound((n) => n + 1) }
 }
 
-/** For one required setting: what to say once someone has left it empty, and what to call when the focus leaves it. */
-export function useLeftEmpty(name: string, isEmpty: boolean) {
+/** For one setting: what to say once someone has left it empty, and what to call when the focus leaves it. */
+export function useLeftEmpty(name: string, isRequired: boolean, isEmpty: boolean) {
   const { round, say, afterClick } = use(EmptyContext)
   const [left, setLeft] = useState<number>()
   return {
-    message: isEmpty && left === round ? say(name) : undefined,
-    leave: () => afterClick(() => setLeft(round))
+    message: isRequired && isEmpty && left === round ? say(name) : undefined,
+    // One that wasn't required yet says nothing when another choice makes it so.
+    leave: () => {
+      if (isRequired) afterClick(() => setLeft(round))
+    }
   }
 }

@@ -157,7 +157,8 @@ function FieldTemplate(props: FieldTemplateProps) {
     isMenu && formData !== undefined && !optionsList(schema, uiSchema)?.some((o) => o.value === formData)
   const { message, leave } = useLeftEmpty(
     String(fieldPathId.path.at(-1)),
-    !!required && (formData === undefined || isUnlisted)
+    !!required,
+    formData === undefined || isUnlisted
   )
   if (hidden) return <div hidden>{children}</div>
   if (isGroup(schema))
