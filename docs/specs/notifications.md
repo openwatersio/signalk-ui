@@ -223,7 +223,7 @@ An error is listed once it has lasted a minute, so starting up and a dropped con
 
 ### The list
 
-Notifications is a page of its own. A bell beside each page's buttons opens it, as [the main menu's spec](navigation.md#the-bell) says. Today the bell is in the menu. It has an address, so a banner or a phone's notification can lead straight to it, and Back returns to where you were. It has three sections.
+Notifications is a page of its own. A bell beside each page's buttons opens it, as [the main menu's spec](navigation.md#the-bell) says. Today it is in the main menu: a bell on the web, and a tab in the phone apps. It has an address, so a banner or a phone's notification can lead straight to it, and Back returns to where you were. It has three sections.
 
 | Section | Holds | Who sees it |
 | --- | --- | --- |

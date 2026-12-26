@@ -2,7 +2,7 @@
 
 **Status: not built.** The menu today is Home, Data and Plugins, then Settings, Notifications and Account, with Home's pages as tabs or dots inside Home. The [build order](../ROADMAP.md#the-main-menu-in-order) is in the roadmap.
 
-The menu holds the places someone goes: Home's pages, then Data, Plugins and Settings. Notifications is a bell on every page, and what a person and a device need is in Settings. It is the same on the web, iPhone, iPad and Android, except that Plugins isn't in the phone apps.
+The menu holds the places someone goes: Home's pages, then Data, Plugins and Settings. Notifications is a bell on every page, and what a person and a device need is in Settings. It is the same on the web, iPhone, iPad and Android, except that the phone apps have no Plugins until [it is built there](../native/PLAN.md#stages).
 
 Drawings of every part, on each kind of screen, are in the [navigation proposal](../proposals/navigation.md). What a page is and how it is arranged is in [home.md](home.md#pages), and what each section holds is in [structure.md](../structure.md).
 
@@ -118,7 +118,7 @@ A builder needs an answer to each of these. The proposal doesn't have one.
 - **Pages that are there from the start.** The [presets](home.md#presets) give a new Home up to five pages, which would put Data in More on a phone nobody has set up.
 - **How a page is headed.** The first is headed by the boat's name. Whether the others are headed by their own name on every screen, or only on a phone as today, isn't settled.
 - **What Settings says for someone who isn't signed in,** and on a boat with security off, in the line under the boat's name.
-- **Units in the phone apps.** Both have a row for it in Account, beside the boat's.
+- **Units in the phone apps.** Today both have a row for it in Account, beside the boat's. Where it goes in Settings isn't settled: on the first page, or on the boat's page, since the boat keeps the choice.
 - **What else the menu over an open app holds,** in the phone apps above all, where there is no new tab to open.
 - **Plugins for someone who isn't an admin.** It is left out of their menu today, and the proposal says that every place always shows.
 - **What the fold button changes.** Whether an upright tablet can open its menu, and whether opening it beside an app is remembered apart from the rest.
