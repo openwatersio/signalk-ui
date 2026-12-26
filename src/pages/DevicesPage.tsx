@@ -66,7 +66,7 @@ export function DevicePage() {
       back="/settings/devices"
       menu={
         device &&
-        !isTurningOff && (
+        isTurningOff === false && (
           <DropdownMenuItem variant="destructive" onClick={() => setIsRemoving(true)}>
             <Trash2 /> Remove device
           </DropdownMenuItem>

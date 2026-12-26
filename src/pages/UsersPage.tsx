@@ -54,7 +54,7 @@ export function UsersPage() {
       title="Users"
       back="/settings"
       aside={
-        !isTurningOff && (
+        isTurningOff === false && (
           <ButtonLink to="/settings/users/new" variant="secondary" size="sm">
             <Plus /> Add user
           </ButtonLink>
@@ -130,7 +130,7 @@ export function UserPage() {
       back="/settings/users"
       menu={
         user &&
-        !isTurningOff && (
+        isTurningOff === false && (
           <DropdownMenuItem variant="destructive" disabled={!!keep} onClick={() => setIsRemoving(true)}>
             <Trash2 /> Remove user
           </DropdownMenuItem>

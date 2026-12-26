@@ -222,3 +222,43 @@ test('starts with a first admin on a boat that never had security', async ({ pag
   await expect(page.getByText('You’ll be the first admin.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Start over with a new admin' })).toHaveCount(0)
 })
+
+test('is turning off as soon as the server says so, before the users are read again', async ({ page }) => {
+  let isOff = false
+  await page.route('**/skServer/disableSecurity', (route) => {
+    isOff = true
+    return route.fulfill({ body: 'Security disabled' })
+  })
+  // The list is asked for again, and never comes.
+  await page.route('**/skServer/security/users', (route) => (isOff ? undefined : route.continue()))
+  await page.goto('#/settings/security')
+  await turnOff(page).click()
+  await dialog(page).getByLabel('Password').fill('admin')
+  await dialog(page).getByRole('button', { name: 'Turn off' }).click()
+  await expect(page.getByText('Security turns off when Signal K restarts')).toBeVisible()
+  await expect(page.getByRole('switch')).toHaveCount(0)
+})
+
+test('offers no change until it’s known whether security is turning off', async ({ page }) => {
+  let answer = () => {}
+  const known = new Promise<void>((resolve) => (answer = resolve))
+  await page.route('**/skServer/security/users', async (route) => {
+    await known
+    await route.continue()
+  })
+  await page.route('**/skServer/security/devices', (route) =>
+    route.fulfill({ json: [{ clientId: 'helm', description: 'Helm display', permissions: 'readonly' }] })
+  )
+  const more = page.getByRole('button', { name: 'More' })
+  await page.goto('#/settings/devices/helm')
+  await expect(heading(page, 'Helm display')).toBeVisible()
+  await expect(more).toHaveCount(0)
+  await page.goto('#/settings/users')
+  await expect(heading(page, 'Users')).toBeVisible()
+  const add = page.getByRole('link', { name: 'Add user' })
+  await expect(add).toHaveCount(0)
+  answer()
+  await expect(add).toBeVisible()
+  await page.goto('#/settings/devices/helm')
+  await expect(more).toBeVisible()
+})

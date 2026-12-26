@@ -603,12 +603,16 @@ export function useDisableSecurity() {
       await checkStillOn(client)
       return request('/skServer/disableSecurity', { method: 'POST', body })
     },
-    onSuccess: () =>
-      Promise.all(
+    onSuccess: () => {
+      // What it has done by now, so that no page offers a change while the lists are read again.
+      client.setQueryData(queries.users.queryKey, [])
+      client.setQueryData(queries.securityBackup.queryKey, true)
+      return Promise.all(
         [queries.users, queries.devices, queries.security, queries.securityBackup].map(({ queryKey }) =>
           client.invalidateQueries({ queryKey })
         )
       )
+    }
   })
 }
 
