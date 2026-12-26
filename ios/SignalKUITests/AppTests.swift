@@ -279,7 +279,7 @@ final class AppTests: XCTestCase {
         go(to: "Account")
         // Only there once the boat has said who may look, and it would ask soon after.
         see(app.buttons["Sign in with a password"])
-        XCTAssertFalse(app.staticTexts["Connect to Wren"].waitForExistence(timeout: 1), "Asked again")
+        XCTAssertFalse(app.staticTexts["Connect to Wren"].waitForExistence(timeout: 1 * patience), "Asked again")
         picture("2 Account", after: 1)
         app.buttons["Request access"].tap()
         see(app.buttons["Continue while you wait"]).tap()
@@ -507,7 +507,7 @@ final class AppTests: XCTestCase {
         way.isOpen = true
         see(app.webViews.firstMatch.buttons.firstMatch)
         // The old page shows until the new one loads or fails.
-        XCTAssertFalse(app.staticTexts["Couldn’t open Freeboard-SK"].waitForExistence(timeout: 2), "It didn’t come back")
+        XCTAssertFalse(app.staticTexts["Couldn’t open Freeboard-SK"].waitForExistence(timeout: 2 * patience), "It didn’t come back")
         picture("2 Answered")
     }
 
