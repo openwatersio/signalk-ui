@@ -149,7 +149,7 @@ export const explainRest: ErrorTransformer = (errors) => {
     .filter(({ schemaPath }) => !isMenu(menuOf(schemaPath)))
     .map((error) => {
       if (error.name === 'required') return { ...error, message: 'Required' }
-      return isMenu(error.schemaPath) ? { ...error, message: NOT_LISTED } : error
+      return error.name === 'enum' || isMenu(error.schemaPath) ? { ...error, message: NOT_LISTED } : error
     })
     .filter(({ property, message }) => {
       const said = `${property} ${message}`

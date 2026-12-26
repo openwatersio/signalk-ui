@@ -23,7 +23,7 @@ import { Section } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Disclosure } from './Disclosure'
-import { IsEmptyContext, useLeftEmpty } from './empty'
+import { FieldContext, useLeftEmpty } from './empty'
 import { FindContext, SoughtContext } from './find'
 import { hasErrors, isGroup, itemName, mentions, NOT_LISTED, summaryOf, titleOf } from './schema'
 import { useSought } from './useSought'
@@ -205,12 +205,12 @@ function FieldTemplate(props: FieldTemplateProps) {
         <div
           className={cn('min-w-0', isSwitch ? 'flex-none' : 'w-full', !isSwitch && !isWide && '@xl:w-72 @xl:flex-none')}
           onBlur={({ currentTarget, target, relatedTarget }) => {
-            // Opening a menu takes the focus into it, which isn't leaving it.
-            const isWithin = currentTarget.contains(relatedTarget) || target.getAttribute('aria-expanded') === 'true'
-            if (required && !isWithin) leave()
+            // Opening a menu takes the focus into it, and from one choice to the next, which isn't leaving it.
+            const isInMenu = !currentTarget.contains(target) || target.getAttribute('aria-expanded') === 'true'
+            if (!isInMenu && !currentTarget.contains(relatedTarget)) leave()
           }}
         >
-          <IsEmptyContext value={!!message}>{children}</IsEmptyContext>
+          <FieldContext value={{ isEmpty: !!message, leave }}>{children}</FieldContext>
           {message && !rawErrors?.length ? <ErrorText id={id}>{isUnlisted ? NOT_LISTED : message}</ErrorText> : errors}
         </div>
       </div>
@@ -393,7 +393,7 @@ function BaseInputTemplate(props: BaseInputTemplateProps) {
     onBlur,
     onFocus
   } = props
-  const isWrong = use(IsEmptyContext) || !!rawErrors?.length
+  const isWrong = use(FieldContext).isEmpty || !!rawErrors?.length
   const suggestions = Array.isArray(schema.examples) ? (schema.examples as unknown[]).map(String) : []
   const input = (
     <Input

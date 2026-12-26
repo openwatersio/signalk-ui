@@ -11,8 +11,8 @@ interface Empty {
 }
 
 export const EmptyContext = createContext<Empty>({ round: 0, say: () => 'Required', afterClick: (run) => run() })
-/** Whether the setting around it says that it's empty, for its control. */
-export const IsEmptyContext = createContext(false)
+/** For a control: whether its setting says that it's empty, and what a menu calls when it closes. */
+export const FieldContext = createContext({ isEmpty: false, leave: () => {} })
 
 /** For the form, which gives every other error when it is saved. */
 export function useEmpty(transformErrors?: ErrorTransformer) {
