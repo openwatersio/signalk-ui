@@ -19,7 +19,7 @@
 
 ## Specs
 
-- [Home](specs/home.md): apps, the header, the background, pages and nine kinds of widget are built. Placing things freely, app frames and pages that come pre-installed are not
+- [Home](specs/home.md): apps, the header, the background, pages, nine kinds of widget, apps shown in place on a page, and the pages a new Home starts with are built. Placing things freely is not
 - [Widgets](specs/widgets.md): the format for widgets, for us, plugins and people. A draft
 - [Notifications](specs/notifications.md): the page is [built](features/notifications.md). This is the design, with what comes next, such as taking over the screen
 
@@ -44,3 +44,4 @@
 - [Design systems](research/09-design-systems.md): the comparison behind how it looks
 - [Plugin settings screens](research/10-plugin-settings-screens.md): why plugins write their own, and what a declared form would need
 - [Gauge ranges](research/11-gauge-ranges.md): where each default range comes from, and which values have no honest one
+- [Widget platforms](research/12-widget-platforms.md): how Home Assistant, Grafana and others build their widgets, and which reach native apps

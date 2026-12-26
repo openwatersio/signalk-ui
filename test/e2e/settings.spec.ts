@@ -647,6 +647,24 @@ test('saves data timeouts', async ({ page }) => {
   expect(settings.staleness).toMatchObject({ enforceDataTimeouts: true, defaultTimeout: 45 })
 })
 
+/** Holds what saves a connection until it's told to answer, and notes the page's title as soon as the address changes. */
+async function holdSave(page: Page, method: string) {
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => (answer = resolve))
+  await page.route('**/skServer/providers{,/*}', async (route) => {
+    if (route.request().method() === method) await held
+    await route.fallback()
+  })
+  await page.evaluate(() => {
+    const replaceState = history.replaceState.bind(history)
+    history.replaceState = (...to) => {
+      replaceState(...to)
+      queueMicrotask(() => (document.body.dataset.titleOnArrival ??= document.querySelector('h1')?.textContent ?? ''))
+    }
+  })
+  return answer
+}
+
 test('adds a connection, changes it, turns it off and removes it', async ({ page }) => {
   await page.goto('#/settings')
   await page.getByRole('link', { name: /^Connections/ }).click()
@@ -658,8 +676,15 @@ test('adds a connection, changes it, turns it off and removes it', async ({ page
   await page.getByRole('option', { name: 'TCP, from another device' }).click()
   await expect(page.getByLabel('Network port')).toHaveValue('10110')
   await page.getByLabel('Address').fill('127.0.0.1')
-  await page.getByRole('button', { name: 'Add connection' }).click()
+  const answer = await holdSave(page, 'POST')
+  await page.getByLabel('Network port').focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Saving…')).toBeVisible()
+  await page.keyboard.type('9')
+  await expect(page.getByLabel('Network port')).toHaveValue('10110')
+  answer()
   await expect(page).toHaveURL(/#\/settings\/connections\/plotter$/)
+  await expect(page.locator('body')).toHaveAttribute('data-title-on-arrival', 'plotter')
 
   const read = async () =>
     ((await (await page.request.get('/skServer/providers')).json()) as { id: string; enabled?: boolean }[]).find(
@@ -687,6 +712,26 @@ test('adds a connection, changes it, turns it off and removes it', async ({ page
   await page.getByRole('button', { name: 'Remove' }).click()
   await expect(page).toHaveURL(/#\/settings\/connections$/)
   expect(await read()).toBeUndefined()
+})
+
+test('renames a connection, and takes nothing typed while it does', async ({ page }) => {
+  const options = { type: 'tcp', host: '127.0.0.1', port: 10110 }
+  const added = await page.request.post('/skServer/providers', {
+    data: { id: 'radar', type: 'NMEA0183', enabled: false, options }
+  })
+  expect(added.ok()).toBe(true)
+  await page.goto('#/settings/connections/radar')
+  await page.getByLabel('Name').fill('sounder')
+  const answer = await holdSave(page, 'PUT')
+  await page.getByLabel('Network port').focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Saving…')).toBeVisible()
+  await page.keyboard.type('9')
+  await expect(page.getByLabel('Network port')).toHaveValue('10110')
+  answer()
+  await expect(page).toHaveURL(/#\/settings\/connections\/sounder$/)
+  await expect(page.locator('body')).toHaveAttribute('data-title-on-arrival', 'sounder')
+  expect((await page.request.delete('/skServer/providers/sounder')).ok()).toBe(true)
 })
 
 test('chooses which plugin answers for history, and says when the chosen one is away', async ({ page }) => {

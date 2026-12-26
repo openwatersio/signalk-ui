@@ -116,7 +116,7 @@ const widthOf = (text: string) => [...text].reduce((sum, character) => sum + (WI
 /** The room of the chevrons beside a number. */
 const CHEVRONS = 1.2
 /** How wide a number is drawn, or the widest it gets, as a share of its size. */
-const roomOf = ({ text, side, widest = text }: Pick<SlotData, 'text' | 'side' | 'widest'>) =>
+export const roomOf = ({ text, side, widest = text }: Pick<SlotData, 'text' | 'side' | 'widest'>) =>
   widthOf(widest) + (side === undefined ? 0 : CHEVRONS)
 
 /**
@@ -182,7 +182,7 @@ function value(part: Part, drawing: Drawing) {
 }
 
 /** About how wide a word or a unit is, set small, with the gap beside it. In rem, as the text is. */
-const smallWidth = (text: string, gap: number) => (text ? text.length * DIGIT * 0.75 + gap : 0)
+export const smallWidth = (text: string, gap: number) => (text ? text.length * DIGIT * 0.75 + gap : 0)
 
 /** Between two columns of readings, so a word is plainly nearer its own number than the one before it. */
 const COLUMN_GAP = 1.25
@@ -190,7 +190,7 @@ const ROW_GAP = 0.5
 /** The smallest a reading's number is drawn beside its word, in rem. With less room than that the word goes under it. */
 const SMALLEST = 0.875
 /** Numbers up to this wide are sized alike, so one that gains a digit or a sign doesn't change the size of them all. */
-const USUAL = widthOf('-88.8')
+export const USUAL = widthOf('-88.8')
 
 /** The values inside a part that the boat reports, each with its word when it has one. */
 const shownIn = (part: Part, drawing: Drawing) =>

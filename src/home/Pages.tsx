@@ -33,8 +33,8 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { Item } from '@/data/model'
 import { pageIds, pageName } from './layout'
-import type { LayoutPage } from './model'
-import { countFor, PRESETS, type Preset } from './presets'
+import type { App, LayoutPage } from './model'
+import { itemsFor, PRESETS } from './presets'
 
 /** The icons a page can have, by the name saved with it. */
 export const PAGE_ICONS: Record<string, LucideIcon> = {
@@ -524,21 +524,21 @@ export function PageField({ page, index, onChange, isSmall, onDone }: PageFieldP
 interface AddPageProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  pages: LayoutPage[]
   items: readonly Item[]
-  /** Adds an empty page, or a ready-made one. */
-  onAdd: (preset?: Preset) => void
+  /** The chart app a page with a chart is given. */
+  chart?: App
+  /** Adds an empty page, or one made from a preset. */
+  onAdd: (page?: Partial<LayoutPage>) => void
 }
 
 /**
- * The pages there are to add: an empty one to arrange by hand, and the ready-made ones that would have something to
- * show on this boat and aren't on Home already.
+ * The pages there are to add: an empty one to arrange by hand, and one from each preset that would have something to
+ * show on this boat.
  */
-export function AddPage({ open, onOpenChange, pages, items, onAdd }: AddPageProps) {
-  const has = new Set(pages.map((page) => page.preset))
-  const offered = PRESETS.map((preset) => ({ preset, count: countFor(preset, items) })).filter(
-    ({ preset, count }) => count > 0 && !has.has(preset.preset)
-  )
+export function AddPage({ open, onOpenChange, items, chart, onAdd }: AddPageProps) {
+  const offered = open
+    ? PRESETS.map((preset) => ({ preset, made: itemsFor(preset, items, chart) })).filter(({ made }) => made.length)
+    : []
   const row =
     'flex w-full items-center gap-4 px-5 py-3 text-left outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset'
   return (
@@ -559,15 +559,19 @@ export function AddPage({ open, onOpenChange, pages, items, onAdd }: AddPageProp
             </span>
           </button>
         </li>
-        {offered.map(({ preset, count }) => (
+        {offered.map(({ preset, made }) => (
           <li key={preset.preset}>
-            <button type="button" onClick={() => onAdd(preset)} className={row}>
+            <button
+              type="button"
+              onClick={() => onAdd({ name: preset.name, icon: preset.icon, items: made })}
+              className={row}
+            >
               <PageIcon page={{ icon: preset.icon, items: [] }} className="size-6 flex-none text-muted-foreground" />
               <span className="min-w-0 flex-1">
                 <span className="block text-base font-medium">{preset.name}</span>
                 <span className="mt-0.5 block text-sm text-pretty text-muted-foreground">{preset.description}</span>
               </span>
-              <span className="flex-none text-sm text-muted-foreground tabular-nums">{count} found</span>
+              <span className="flex-none text-sm text-muted-foreground tabular-nums">{made.length} found</span>
             </button>
           </li>
         ))}
