@@ -12,7 +12,7 @@ This is new to the main UI rather than a page carried over from the stock admin 
 | --- | --- | --- |
 | **Boat** | Anything raised in Signal K's `notifications`: a value past its limit, a man overboard, or whatever a plugin or instrument reports | Everyone |
 | **Access requests** | A person requesting an account, or a device requesting access | Admins |
-| **Signal K** | A plugin that is failing or couldn't be installed, Signal K and plugin updates, and a history plugin that isn't running | Admins |
+| **Signal K** | A plugin that is failing or couldn't be installed, Signal K and plugin updates, and a history plugin that isn't keeping history | Admins |
 
 Those nobody has acknowledged come first, then the most urgent, then the newest. Each level has its own shape as well as its own color, so they can be told apart at night.
 
