@@ -1605,6 +1605,13 @@
       "levelName": "Y"
     },
     {
+      "path": "x.y",
+      "displayName": 23,
+      "itemName": "Y",
+      "leafName": "Y",
+      "levelName": "Y"
+    },
+    {
       "path": "environment.wind.speedApparent",
       "itemName": "Apparent wind speed",
       "leafName": "Apparent wind speed",
