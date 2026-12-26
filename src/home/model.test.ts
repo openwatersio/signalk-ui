@@ -16,10 +16,19 @@ describe('buildApps', () => {
 })
 
 it('starts with a widget for each of a few things the boat reports, then every app', () => {
-  const reported = ['environment.depth.belowKeel', 'navigation.speedThroughWater', 'navigation.speedOverGround']
+  const reported = new Map(
+    ['environment.depth.belowKeel', 'navigation.speedThroughWater', 'navigation.speedOverGround'].map((path) => [
+      path,
+      { value: 1 as unknown }
+    ])
+  )
   // One for each kind, from the first of its paths the boat reports, and none for what it doesn't report.
   expect(starterPaths(reported)).toEqual(['navigation.speedOverGround', 'environment.depth.belowKeel'])
-  expect(starterPaths([])).toEqual([])
+  expect(starterPaths(new Map())).toEqual([])
+  // One that went quiet gives way to another with a value, and stays when there is none.
+  reported.set('navigation.speedOverGround', { value: null })
+  reported.set('environment.depth.belowKeel', { value: null })
+  expect(starterPaths(reported)).toEqual(['navigation.speedThroughWater', 'environment.depth.belowKeel'])
   expect(defaultPages(buildApps([{ name: 'a' }]), ['environment.depth.belowKeel'])).toEqual([
     {
       items: [

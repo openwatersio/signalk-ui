@@ -97,6 +97,8 @@
 
 :root {
   --background: var(--page);
+  /* For what covers other content and must show nothing of it. */
+  --solid: var(--page);
   --shadow-card-value: 0 1px 2px rgb(16 24 40 / 0.08);
 }
 :root,
@@ -150,6 +152,7 @@
 html[data-photo] {
   color-scheme: dark;
   --background: transparent;
+  --solid: rgb(16 24 34);
   --foreground: #fff;
   --card: rgb(16 24 34 / 0.4);
   --popover: rgb(16 24 34 / 0.62);

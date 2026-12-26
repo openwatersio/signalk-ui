@@ -125,18 +125,23 @@ export function useLayout(apps: App[] = [], starters = '') {
     [client, savesOnServer, who]
   )
 
+  /** Still finding out what was saved. Showing every app meanwhile would make Home jump. */
+  const isPending = (savesOnServer && ownQuery.isPending) || (hasServerCopy && boatQuery.isPending)
+  /**
+   * This person's layout couldn't be read, so there is nothing right to show or to change. The boat's failing only
+   * falls back to every app, which still opens them all.
+   */
+  const error = savesOnServer && !ownQuery.data ? ownQuery.error : null
+
   return {
     pages,
     lastUsed: own.lastUsed,
-    /** Still finding out what was saved. Showing every app meanwhile would make Home jump. */
-    isPending: (savesOnServer && ownQuery.isPending) || (hasServerCopy && boatQuery.isPending),
+    isPending,
+    /** Nobody has arranged Home, for this person or for the boat, as far as could be read. */
+    isDefault: !isPending && !error && !own.pages && !boat.pages,
     /** Whether this person has their own arrangement. */
     isArranged: !!own.pages,
-    /**
-     * This person's layout couldn't be read, so there is nothing right to show or to change. The boat's failing only
-     * falls back to every app, which still opens them all.
-     */
-    error: savesOnServer && !ownQuery.data ? ownQuery.error : null,
+    error,
     retry: () => void Promise.all([ownQuery.refetch(), !!boatQuery.error && boatQuery.refetch()]),
     /**
      * The last read of a layout failed, so what shows may be old, or every app standing in for a boat layout that

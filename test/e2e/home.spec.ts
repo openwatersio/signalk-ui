@@ -32,6 +32,74 @@ test('opens an app beside the menu, and Home leads back', async ({ page }) => {
   await expect(app).toHaveCount(0)
 })
 
+test.describe('an app on its own', () => {
+  const KIP = '**/@mxtommy/kip/'
+  const PAGE = './#/apps/%40mxtommy%2Fkip'
+
+  test('says so when it doesn’t load, and tries again', async ({ page }) => {
+    await page.route(KIP, (route) => route.fulfill({ status: 500, body: 'Broken' }))
+    await page.goto(PAGE)
+    await expect(page.getByText('KIP didn’t load')).toBeVisible()
+    await page.unroute(KIP)
+    await page.route(KIP, (route) => route.fulfill({ contentType: 'text/html', body: 'Instruments' }))
+    await page.getByRole('button', { name: 'Try again' }).click()
+    await expect(page.frameLocator('iframe').getByText('Instruments')).toBeVisible()
+    await expect(page.getByText('KIP didn’t load')).toHaveCount(0)
+    await expect(page.getByRole('status', { name: 'Loading KIP' })).toHaveCount(0)
+  })
+
+  for (const isAnswered of [true, false])
+    test(`can be used while part of it never finishes loading, such as a camera’s picture${isAnswered ? '' : ', though asking about it failed'}`, async ({
+      page
+    }) => {
+      await page.route('**/camera.mjpeg', () => {})
+      await page.route(KIP, (route) =>
+        route.request().method() === 'HEAD' && !isAnswered
+          ? route.abort()
+          : route.fulfill({ contentType: 'text/html', body: '<button>Turn left</button><img src="/camera.mjpeg">' })
+      )
+      // Seen by the page itself, since a click waits for whatever covers the app to go.
+      await page.addInitScript(() =>
+        new MutationObserver(() => {
+          if (document.body?.innerText.includes('didn’t load')) document.documentElement.dataset.failed = 'yes'
+        }).observe(document, { childList: true, subtree: true })
+      )
+      await page.goto(PAGE)
+      await page.frameLocator('iframe').getByRole('button', { name: 'Turn left' }).click()
+      await expect(page.getByRole('status', { name: 'Loading KIP' })).toHaveCount(0)
+      await expect(page.locator('html')).not.toHaveAttribute('data-failed')
+    })
+
+  test('is not waited for without end when the server never says whether it is there', async ({ page }) => {
+    await page.clock.install()
+    const ELSEWHERE = 'http://instruments.test/'
+    await page.route(ELSEWHERE, (route) => route.fulfill({ contentType: 'text/html', body: 'Instruments' }))
+    await page.route(KIP, (route) =>
+      route.request().method() === 'HEAD'
+        ? undefined
+        : route.fulfill({ contentType: 'text/html', body: `<script>location.replace('${ELSEWHERE}')</script>` })
+    )
+    await page.goto(PAGE)
+    await expect(page.frameLocator('iframe').getByText('Instruments')).toBeAttached()
+    await expect(page.getByRole('status', { name: 'Loading KIP' })).toBeVisible()
+    await page.clock.runFor(21_000)
+    await expect(page.getByRole('status', { name: 'Loading KIP' })).toHaveCount(0)
+    await expect(page.getByText('KIP is taking a long time')).toHaveCount(0)
+  })
+
+  test('can be on another site', async ({ page }) => {
+    const ELSEWHERE = 'http://instruments.test/'
+    await page.route(ELSEWHERE, (route) => route.fulfill({ contentType: 'text/html', body: 'Instruments' }))
+    await page.route(KIP, (route) =>
+      route.fulfill({ contentType: 'text/html', body: `<script>location.replace('${ELSEWHERE}')</script>` })
+    )
+    await page.goto(PAGE)
+    await expect(page.frameLocator('iframe').getByText('Instruments')).toBeVisible()
+    await expect(page.getByRole('status', { name: 'Loading KIP' })).toHaveCount(0)
+    await expect(page.getByText('KIP didn’t load')).toHaveCount(0)
+  })
+})
+
 test('keeps Settings, notifications and the account in the menu, at every size', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('./')

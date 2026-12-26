@@ -123,7 +123,8 @@ export function ConnectionPage() {
     save.mutate(next, {
       onSuccess: () => {
         if (connection && next.id !== id) moveAsked(connection.id, next.id, remoteOf(toForm(connection)))
-        if (isNew || next.id !== id) void navigate(pathOf(next.id), { replace: true, state: SAVED })
+        // Drawn at once. Otherwise the old form can be typed in for a moment on a slow device, and that is lost.
+        if (isNew || next.id !== id) void navigate(pathOf(next.id), { replace: true, state: SAVED, flushSync: true })
       },
       onError: (problem) => toast.error('Couldn’t save', { description: problem.message })
     })
@@ -152,24 +153,27 @@ export function ConnectionPage() {
                 </div>
               )}
               {isNew && !found && <Discovered existing={list} />}
-              <SettingsForm
-                key={found?.id}
-                schema={connectionSchema(ports, connection, hasCanboat)}
-                configuration={connection ? toForm(connection) : (chosen?.form ?? { enabled: true, logging: false })}
-                isSaving={save.isPending}
-                isFirstTime={false}
-                saveLabel={isNew ? 'Add connection' : undefined}
-                transformErrors={explainErrors}
-                above={
-                  connection &&
-                  ((form, change) =>
-                    form.type === 'SignalK' &&
-                    isWebSocket(form.kind) && (
-                      <RemoteAccess connection={connection} form={form} onToken={(token) => change({ token })} />
-                    ))
-                }
-                onSave={onSave}
-              />
+              {/* A new page takes this one's place once it's saved under another name, and wouldn't have what is typed meanwhile. */}
+              <div inert={save.isPending && save.variables.id !== id}>
+                <SettingsForm
+                  key={found?.id}
+                  schema={connectionSchema(ports, connection, hasCanboat)}
+                  configuration={connection ? toForm(connection) : (chosen?.form ?? { enabled: true, logging: false })}
+                  isSaving={save.isPending}
+                  isFirstTime={false}
+                  saveLabel={isNew ? 'Add connection' : undefined}
+                  transformErrors={explainErrors}
+                  above={
+                    connection &&
+                    ((form, change) =>
+                      form.type === 'SignalK' &&
+                      isWebSocket(form.kind) && (
+                        <RemoteAccess connection={connection} form={form} onToken={(token) => change({ token })} />
+                      ))
+                  }
+                  onSave={onSave}
+                />
+              </div>
             </Suspense>
           ) : connection ? (
             <Message title="This connection is set up by hand">

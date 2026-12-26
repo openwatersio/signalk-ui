@@ -36,6 +36,18 @@ export async function request<T>(path: string, { method = 'GET', body, signal }:
   return data as T
 }
 
+/**
+ * Whether the server has a page for a frame to show. `none` is no answer at all. One that leads elsewhere, or that can't
+ * be asked about without being read, is there.
+ */
+export async function hasPage(path: string, signal?: AbortSignal): Promise<'yes' | 'no' | 'none'> {
+  const response = await fetch(path, { method: 'HEAD', signal, credentials: 'same-origin', redirect: 'manual' }).catch(
+    () => undefined
+  )
+  if (!response) return 'none'
+  return response.ok || response.type === 'opaqueredirect' || [405, 501].includes(response.status) ? 'yes' : 'no'
+}
+
 function messageFrom(data: unknown): string {
   if (typeof data === 'string') return data.startsWith('<') ? '' : data
   if (data && typeof data === 'object') {
