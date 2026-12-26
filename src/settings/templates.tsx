@@ -23,8 +23,9 @@ import { Section } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Disclosure } from './Disclosure'
+import { FieldContext, useLeftEmpty } from './empty'
 import { FindContext, SoughtContext } from './find'
-import { hasErrors, isGroup, itemName, mentions, summaryOf, titleOf } from './schema'
+import { hasErrors, isGroup, itemName, mentions, NOT_LISTED, summaryOf, titleOf } from './schema'
 import { useSought } from './useSought'
 
 /*
@@ -140,6 +141,7 @@ function FieldTemplate(props: FieldTemplateProps) {
     description,
     rawDescription,
     errors,
+    rawErrors,
     help,
     displayLabel,
     schema,
@@ -149,6 +151,15 @@ function FieldTemplate(props: FieldTemplateProps) {
     formData
   } = props
   const { className: marked, ...sought } = useSought(id, use(SoughtContext) === id)
+  const isMenu = registry.schemaUtils.isSelect(schema)
+  // One saved earlier may no longer be among the choices, and the menu then shows none.
+  const isUnlisted =
+    isMenu && formData !== undefined && !optionsList(schema, uiSchema)?.some((o) => o.value === formData)
+  const { message, leave } = useLeftEmpty(
+    String(fieldPathId.path.at(-1)),
+    !!required,
+    formData === undefined || isUnlisted
+  )
   if (hidden) return <div hidden>{children}</div>
   if (isGroup(schema))
     return (
@@ -171,14 +182,10 @@ function FieldTemplate(props: FieldTemplateProps) {
   const isWide =
     ['textarea', 'checkboxes', 'radio'].includes(String(getUiOptions(uiSchema, registry.globalUiOptions).widget)) ||
     schema.type === 'array'
-  // A menu with something chosen can't go back to nothing, so there is nothing to require.
-  const isChosen =
-    registry.schemaUtils.isSelect(schema) && !!optionsList(schema, uiSchema)?.some((o) => o.value === formData)
   const text = (
     <span className="min-w-0 flex-1">
       <label htmlFor={id} className="block leading-snug break-words">
         {label}
-        {required && !isSwitch && !isChosen && <span className="text-muted-foreground"> (required)</span>}
       </label>
       {rawDescription && <span className="mt-0.5 block text-sm text-muted-foreground">{description}</span>}
       {help}
@@ -198,9 +205,14 @@ function FieldTemplate(props: FieldTemplateProps) {
         {displayLabel || isSwitch ? text : null}
         <div
           className={cn('min-w-0', isSwitch ? 'flex-none' : 'w-full', !isSwitch && !isWide && '@xl:w-72 @xl:flex-none')}
+          onBlur={({ currentTarget, target, relatedTarget }) => {
+            // Opening a menu takes the focus into it, and from one choice to the next, which isn't leaving it.
+            const isInMenu = !currentTarget.contains(target) || target.getAttribute('aria-expanded') === 'true'
+            if (!isInMenu && !currentTarget.contains(relatedTarget)) leave()
+          }}
         >
-          {children}
-          {errors}
+          <FieldContext value={{ isEmpty: !!message, leave }}>{children}</FieldContext>
+          {message && !rawErrors?.length ? <ErrorText id={id}>{isUnlisted ? NOT_LISTED : message}</ErrorText> : errors}
         </div>
       </div>
     </WrapIfAdditional>
@@ -382,6 +394,7 @@ function BaseInputTemplate(props: BaseInputTemplateProps) {
     onBlur,
     onFocus
   } = props
+  const isWrong = use(FieldContext).isEmpty || !!rawErrors?.length
   const suggestions = Array.isArray(schema.examples) ? (schema.examples as unknown[]).map(String) : []
   const input = (
     <Input
@@ -389,8 +402,8 @@ function BaseInputTemplate(props: BaseInputTemplateProps) {
       id={id}
       name={htmlName || id}
       aria-label={label}
-      aria-invalid={!!rawErrors?.length}
-      aria-describedby={rawErrors?.length ? `${id}-error` : undefined}
+      aria-invalid={isWrong}
+      aria-describedby={isWrong ? `${id}-error` : undefined}
       required={required}
       disabled={disabled}
       readOnly={readonly}
@@ -418,12 +431,14 @@ function BaseInputTemplate(props: BaseInputTemplateProps) {
   )
 }
 
+const ErrorText = ({ id, children }: { id: string; children: ReactNode }) => (
+  <p id={`${id}-error`} role="alert" className="mt-1.5 text-sm text-destructive first-letter:uppercase">
+    {children}
+  </p>
+)
+
 const FieldErrorTemplate = ({ errors, fieldPathId }: FieldErrorProps) =>
-  errors?.length ? (
-    <p id={`${fieldPathId.$id}-error`} role="alert" className="mt-1.5 text-sm text-destructive first-letter:uppercase">
-      {errors.join('. ')}
-    </p>
-  ) : null
+  errors?.length ? <ErrorText id={fieldPathId.$id}>{errors.join('. ')}</ErrorText> : null
 
 const DescriptionFieldTemplate = ({ description }: DescriptionFieldProps) =>
   description ? <Description>{description}</Description> : null

@@ -108,6 +108,9 @@ export const explain =
       return message ? { ...error, message } : error
     })
 
+/** For a menu whose value isn't one of its choices. */
+export const NOT_LISTED = 'Choose one from the list'
+
 /** Where an error is, as ".antennas.0.source". An empty setting outside any group comes without the first dot. */
 const dotted = (property = '') => (property && !property.startsWith('.') ? `.${property}` : property)
 
@@ -146,7 +149,7 @@ export const explainRest: ErrorTransformer = (errors) => {
     .filter(({ schemaPath }) => !isMenu(menuOf(schemaPath)))
     .map((error) => {
       if (error.name === 'required') return { ...error, message: 'Required' }
-      return isMenu(error.schemaPath) ? { ...error, message: 'Choose one from the list' } : error
+      return error.name === 'enum' || isMenu(error.schemaPath) ? { ...error, message: NOT_LISTED } : error
     })
     .filter(({ property, message }) => {
       const said = `${property} ${message}`

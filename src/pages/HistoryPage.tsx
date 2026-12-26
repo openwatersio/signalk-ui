@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { ButtonLink } from '@/components/ButtonLink'
 import { Card, Row } from '@/components/Card'
@@ -8,8 +9,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useCanChooseHistory, useHistoryProviders } from '@/plugins/useHistoryProviders'
 import { useChooseHistoryProvider } from '@/server/queries'
 
+/** One that is enabled can be running and still not keep history. */
+const away = ({ isDisabled }: { isDisabled: boolean }) => (isDisabled ? 'isn’t running' : 'isn’t keeping history')
+
 export function HistoryPage() {
-  const { isKnown, providers, inUse, missing } = useHistoryProviders()
+  const { isKnown, providers, inUse, missing, isStarting } = useHistoryProviders()
   const choose = useChooseHistoryProvider()
   const canChoose = useCanChooseHistory()
   return (
@@ -17,24 +21,42 @@ export function HistoryPage() {
       <Lead>Which plugin to use for trends and past trips.</Lead>
       {!canChoose ? (
         <Message title="Needs a newer Signal K">Update Signal K to choose which plugin to use.</Message>
-      ) : !isKnown ? (
+      ) : !isKnown || isStarting ? (
         <Loading />
       ) : !providers.length ? (
         <Message
-          title={missing?.isInstalled ? `${missing.name} isn’t running` : 'Nothing is keeping history'}
-          action={<ButtonLink to="/plugins/add?q=history">Find a plugin</ButtonLink>}
+          title={!missing?.isInstalled ? 'Nothing is keeping history' : `${missing.name} ${away(missing)}`}
+          action={
+            missing?.page ? (
+              <ButtonLink to={missing.page}>{missing.name}</ButtonLink>
+            ) : (
+              <ButtonLink to="/plugins/add?q=history">Find a plugin</ButtonLink>
+            )
+          }
         >
           {missing?.isInstalled
-            ? 'Enable it to get history back. No other installed plugin keeps history.'
+            ? `${missing.isDisabled ? 'Enable it to get history back. ' : ''}No other installed plugin keeps history.`
             : 'Install a plugin that keeps history, and enable it.'}
         </Message>
       ) : (
         <>
           {missing && (
             <Card className="mb-5 px-4 py-3.5">
-              {missing.isInstalled
-                ? `${missing.name} isn’t running, so ${inUse?.name} is in use for now. ${missing.name} takes over when it’s enabled.`
-                : `The chosen plugin isn’t installed, so ${inUse?.name} is in use for now. Choose one to keep.`}
+              {missing.isInstalled ? (
+                <>
+                  {missing.page ? (
+                    <Link className="font-medium text-primary" to={missing.page}>
+                      {missing.name}
+                    </Link>
+                  ) : (
+                    missing.name
+                  )}{' '}
+                  {away(missing)}, so {inUse?.name} is in use for now.
+                  {missing.isDisabled && ` ${missing.name} takes over when it’s enabled.`}
+                </>
+              ) : (
+                `The chosen plugin isn’t installed, so ${inUse?.name} is in use for now. Choose one to keep.`
+              )}
             </Card>
           )}
           <Card>

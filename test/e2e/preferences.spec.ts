@@ -1,4 +1,5 @@
 import { expect, test } from '../fixtures'
+import { report } from '../report'
 
 // Every test signs in as the same admin, so whatever this changes goes back for the rest.
 test.afterEach(async ({ page }) => {
@@ -46,6 +47,53 @@ test('chooses your own units, and makes them the default', async ({ page }) => {
   await page.keyboard.press('Escape')
   await page.goto('#/data/environment/depth')
   await expect(page.getByRole('link', { name: /^Below transducer/ })).toContainText(/\d foot$/)
+})
+
+test('names the units an account chose before it was made read-only', async ({ page, browser }) => {
+  const users = '/skServer/security/users/lookout'
+  await page.request.post(users, { data: { type: 'readwrite', password: 'lookout-password' } })
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
+  const lookout = await context.newPage()
+  try {
+    await lookout.goto('./')
+    await lookout.getByLabel('Username').fill('lookout')
+    await lookout.getByLabel('Password').fill('lookout-password')
+    await lookout.getByRole('button', { name: 'Sign in' }).click()
+    await expect(lookout.getByRole('button', { name: 'Account' })).toBeVisible()
+    await lookout.goto('#/preferences')
+    const preset = lookout.getByRole('combobox', { name: 'Preferred units' })
+    await preset.click()
+    await lookout.getByRole('option', { name: /^Imperial \(US\)/ }).click()
+    await expect(preset).toContainText('Imperial (US)')
+
+    await page.request.put(users, { data: { type: 'readonly' } })
+    await lookout.reload()
+    await expect(preset).toBeDisabled()
+    await expect(preset).toContainText('Imperial (US)')
+    await expect(lookout.getByText('Your account can’t change settings.', { exact: true })).toBeVisible()
+    await lookout.goto('#/data/environment/depth')
+    await expect(lookout.getByRole('link', { name: /^Below transducer/ })).toContainText(/\d foot$/)
+
+    // The server converts a whole value, and this UI the parts of one.
+    await page.goto('#/data')
+    await report(page, { 'environment.current': { drift: 1.5433, setTrue: 1.0472 } })
+    await lookout.goto('#/data/environment/current')
+    await expect(lookout.getByRole('region', { name: 'Value', exact: true })).toContainText(/Drift 3\.\d+ mph/)
+
+    // When the choice can't be read, nothing says that it's the default.
+    const own = '**/applicationData/user/unitpreferences/**'
+    await lookout.route(own, (route) => route.fulfill({ status: 500 }))
+    await lookout.goto('#/preferences')
+    const failed = lookout.waitForResponse(own)
+    await lookout.reload()
+    await failed
+    await lookout.waitForTimeout(500)
+    await expect(lookout.getByText('Your account can’t change settings.', { exact: true })).toBeVisible()
+    await expect(preset).not.toContainText(/\w/)
+  } finally {
+    await context.close()
+    await page.request.delete(users)
+  }
 })
 
 test('leaves managing units to Settings, from the end of the choice', async ({ page }) => {
