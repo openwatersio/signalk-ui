@@ -33,7 +33,8 @@ The Save button leaves once everything is saved. If something couldn't be saved,
 
 Some changes take effect only when Signal K restarts, such as network settings, security, a restored backup, or a plugin that was installed or updated. Admins then see a bar at the top of every page that names what is waiting, with a Restart button that asks first. One restart finishes them all. The bar can't be closed, and goes once Signal K has restarted.
 
-- While a plugin is still installing, the bar says so and the button waits.
+- While a plugin is still being installed, updated or uninstalled, or waits its turn, there is no bar, since a restart would cut it off. The bar comes once all of them are over. Each plugin's own page shows how far it is.
+- When more than four things wait, the bar names three and says how many more there are. The names take two lines at most, and long ones are cut short.
 - With security off, Signal K refuses to restart itself. The bar has no button then, and asks for a restart by hand. The account menu doesn't offer one either.
 - Settings that wait are remembered in the browser that saved them, so an admin on another device doesn't see those in the bar.
 

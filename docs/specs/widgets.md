@@ -464,10 +464,9 @@ What exists: widgets saved in Home's layout, a settings form with a path picker,
 
 Each step is small, works on its own, and shapes the one after it.
 
-1. **The other built-in types from fields,** a few at a time, each looking as good as its hand-made layout, which then goes.
-2. **A `switch`,** the first field that controls something.
-3. **The [grid](home.md#the-grid),** with things placed anywhere at any size.
-4. **New widget,** from the same fields.
+1. **A `switch`,** the first field that controls something.
+2. **The [grid](home.md#the-grid),** with things placed anywhere at any size.
+3. **New widget,** from the same fields.
 
 What comes after is chosen from these by what people ask for, in no order yet: the larger view and other taps, the rest of the [controls](#controls), panels, a widget's color, [graphs](#graphs), [plugins](#from-a-plugin) with `signalk-tides` as the first, [drawings](#drawings), a [layout for each screen](home.md#a-layout-for-each-screen), and the iOS and Android apps with [a phone's home screen](#on-a-phones-home-screen), which needs a stage in the [native plan](../native/PLAN.md#stages).
 

@@ -43,7 +43,7 @@ The list comes from the server's app list alone, so it loads for people who aren
 
 ### Opening an app
 
-An app opens inside this UI, beside the main menu. The way back is probably the menu itself: it collapses to its icons when an app opens, and touching Home again returns to the app list. The app gets the rest of the screen, with no bar of ours above it.
+An app opens inside this UI, beside the main menu. The way back is the menu itself: it collapses to its icons when an app opens, and touching Home again returns to the app list. The app gets the rest of the screen, with no bar of ours above it.
 
 Apps made to live inside the stock admin UI open the same way, showing their page there.
 
@@ -68,7 +68,7 @@ Open questions:
 
 ### What gets stored
 
-Nothing yet. The grid is built from a list of pages, each a list of items. An item is an app, `{ type: 'app', id }`, or a [widget](#milestone-3-widgets). Milestone 2 saves that list.
+The grid is built from a list of pages, each a list of items. An item is an app, `{ type: 'app', id }`, or a [widget](#milestone-3-widgets). Once someone changes Home, that list is saved in one of the places under [Saving](#saving).
 
 ### Tests
 
@@ -164,7 +164,7 @@ Widgets are saved in the layout as items of type `widget`, holding only what the
 
 ### What comes next
 
-Widgets made of fields, which people and plugins can make too, and a tap that opens a larger view. See the [build order](widgets.md#build-order).
+Widgets that people and plugins make, and a tap that opens a larger view. See the [build order](widgets.md#build-order).
 
 KIP and Skip are a good guide to what people want from widgets: gauges, wind, batteries, tanks, switches, trends and night mode.
 

@@ -1,6 +1,6 @@
 {
   "name": "signalk-ui",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A user interface for Signal K: your boat, its data, apps, plugins and settings in one place",
   "homepage": "https://openwaters.io",
   "bugs": {
