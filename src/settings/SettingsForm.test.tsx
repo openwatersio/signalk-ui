@@ -474,15 +474,113 @@ it('keeps what was typed when saving only asked something', async () => {
   expect(screen.getByLabelText(/^Name/)).toHaveProperty('value', 'Bow anchor')
 })
 
-it('marks a menu as required only until something is chosen', async () => {
-  const { user } = show({ ...schema, required: ['name', 'level'] }, { name: 'Bow' })
-  expect(screen.getAllByText('(required)')).toHaveLength(2)
-  await user.click(screen.getByRole('combobox', { name: /^Level/ }))
-  await user.click(await screen.findByRole('option', { name: 'alarm' }))
-  expect(screen.getAllByText('(required)')).toHaveLength(1)
+it('says so when a required setting is left empty, and stops once it is filled in', async () => {
+  const { user } = show({ ...schema, required: ['name', 'level'] }, {})
+  const name = screen.getByLabelText('Name')
+  const said = () => screen.queryAllByRole('alert').map((alert) => alert.textContent)
+  expect(screen.queryByText(/required/i)).toBeNull()
+  expect(name).toHaveProperty('required', true)
+  await user.click(name)
+  expect(said()).toEqual([])
+  await user.tab()
+  expect(said()).toEqual(['Required'])
+  expect(name.getAttribute('aria-invalid')).toBe('true')
+  expect(document.getElementById(name.getAttribute('aria-describedby')!)?.textContent).toBe('Required')
+  await user.type(name, 'Bow')
+  expect(said()).toEqual([])
+  await user.clear(name)
+  expect(said()).toEqual(['Required'])
 })
 
-it('still marks a menu as required when what was saved isn’t one of its choices', () => {
-  show({ ...schema, required: ['level'] }, { level: 'legacy' })
-  expect(screen.getAllByText('(required)')).toHaveLength(1)
+it('says so once when the form is also saved, and forgets it when the change is canceled', async () => {
+  const { onSave, user } = show(schema, { name: 'Bow' })
+  await user.clear(screen.getByLabelText('Name'))
+  await user.tab()
+  await user.click(save())
+  expect(onSave).not.toHaveBeenCalled()
+  expect(screen.getByRole('alert').textContent).toBe('Required')
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('alert')).toBeNull()
+  await user.clear(screen.getByLabelText('Name'))
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it.each([
+  ['nothing', {}, 'Required'],
+  ['something that isn’t a choice', { level: 'legacy' }, 'Choose one from the list']
+])('says so when a required menu with %s is left, and not while it is open', async (_, saved, says) => {
+  const { user } = show({ ...schema, required: ['level'] }, saved)
+  const menu = screen.getByRole('combobox', { name: 'Level' })
+  expect(menu.getAttribute('aria-required')).toBe('true')
+  await user.click(menu)
+  await screen.findByRole('option', { name: 'alarm' })
+  await user.keyboard('{ArrowDown}{ArrowDown}')
+  await user.hover(screen.getByRole('option', { name: 'alarm' }))
+  expect(screen.queryByRole('alert')).toBeNull()
+  await user.keyboard('{Escape}')
+  expect((await screen.findByRole('alert')).textContent).toBe(says)
+  await user.type(screen.getByLabelText('Name'), 'x')
+  await user.click(await screen.findByRole('button', { name: /^Save/ }))
+  expect(screen.getByRole('alert').textContent).toBe(says)
+  expect(menu.getAttribute('aria-invalid')).toBe('true')
+  await user.click(menu)
+  await user.click(await screen.findByRole('option', { name: 'alarm' }))
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it('keeps the error with its own item when a list changes', async () => {
+  const { user } = show(
+    {
+      type: 'object',
+      properties: {
+        ports: {
+          type: 'array',
+          items: { type: 'object', required: ['host'], properties: { host: { type: 'string', title: 'Host' } } }
+        }
+      }
+    },
+    { ports: [{}, {}] }
+  )
+  for (const name of ['Item 1', 'Item 2']) await user.click(screen.getByRole('button', { name }))
+  await user.click(screen.getAllByLabelText('Host')[0]!)
+  await user.tab()
+  expect(screen.getAllByRole('alert')).toHaveLength(1)
+  await user.click(screen.getByRole('button', { name: 'Move Item 1 down' }))
+  expect(screen.getByRole('alert').id).toBe('root_ports_1_host-error')
+  await user.click(screen.getByRole('button', { name: 'Remove Item 2' }))
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it('says so for a setting with a dot in its name', async () => {
+  const { user } = show({ required: ['gps.host'], properties: { 'gps.host': { type: 'string', title: 'Host' } } }, {})
+  await user.click(screen.getByLabelText('Host'))
+  await user.tab()
+  expect(screen.getByRole('alert').textContent).toBe('Required')
+})
+
+it('says so for the keyboard after the mouse came up outside the window', async () => {
+  const { user } = show(schema, {})
+  await user.pointer({ keys: '[MouseLeft>]', target: screen.getByLabelText('Name') })
+  await user.tab()
+  expect((await screen.findByRole('alert')).textContent).toBe('Required')
+})
+
+it('uses the form’s own words for a setting in a group that a choice brought up', async () => {
+  const { user } = show(
+    connectionSchema([]),
+    { id: 'gps', type: 'SignalK', kind: 'ws' },
+    { transformErrors: explainConnection, saveLabel: 'Add' }
+  )
+  await user.click(screen.getByLabelText('Address'))
+  await user.tab()
+  expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual(['Enter an address'])
+})
+
+it('waits for the mouse to come up before the page gets longer', async () => {
+  const { user } = show(schema, {})
+  await user.click(screen.getByLabelText('Name'))
+  await user.pointer({ keys: '[MouseLeft>]', target: screen.getByLabelText('Radius') })
+  expect(screen.queryByRole('alert')).toBeNull()
+  await user.pointer({ keys: '[/MouseLeft]' })
+  expect((await screen.findByRole('alert')).textContent).toBe('Required')
 })
