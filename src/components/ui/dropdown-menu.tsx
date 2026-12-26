@@ -31,8 +31,9 @@ function DropdownMenuContent({
     MenuPrimitive.Positioner.Props,
     "align" | "alignOffset" | "side" | "sideOffset" | "anchor"
   > & { positionerClassName?: string }) {
+  // The part that catches a click outside comes along, so it is over a sheet too and not under it.
   return (
-    <MenuPrimitive.Portal>
+    <MenuPrimitive.Portal className="relative z-50">
       <MenuPrimitive.Positioner
         className={cn("isolate z-50 outline-none", positionerClassName)}
         anchor={anchor}

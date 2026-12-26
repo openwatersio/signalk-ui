@@ -254,6 +254,23 @@ test('an alarm can be seen and answered over an open dialog, which stays open', 
   await dialog.getByRole('button', { name: 'Cancel' }).click()
 })
 
+test('an alarm can be seen and answered while a list of choices is open', async ({ page }) => {
+  const address = './#/data/navigation'
+  for (const [name, role] of [
+    ['Filter by source', 'dialog'],
+    ['More', 'menu']
+  ] as const) {
+    await open(page, address)
+    await page.getByRole('button', { name }).click()
+    await expect(page.getByRole(role)).toBeVisible()
+    await says({ [FAST]: DRAGGING })
+    const toast = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
+    await toast.getByRole('button', { name: 'Acknowledge' }).click()
+    await expect(toast).toHaveCount(0)
+    await says({ [FAST]: OVER })
+  }
+})
+
 test('a sign-in page over unsaved changes hides what is new from whoever is looking', async ({ page, context }) => {
   await open(page, './#/settings/priority')
   await page.getByLabel('Delay (seconds)').fill('30')
