@@ -45,6 +45,9 @@ it('drops the name and unit a plugin replaces with ones that aren’t text', () 
   expect(later(before, { displayName: 23, units: 7 })).toEqual({ timeout: 30 })
   expect(later(before, { displayName: null })).toEqual({ units: 'K', timeout: 30 })
   expect(later(before, { timeout: 60 })).toEqual({ displayName: 'Cabin', units: 'K', timeout: 60 })
+  // Metadata that isn't a set of fields adds nothing.
+  expect(later(before, ['a', 'b'])).toEqual(before)
+  expect(later(before, 'abc' as unknown as object)).toEqual(before)
 })
 
 it('checks the unit and description of each part of a value', () => {

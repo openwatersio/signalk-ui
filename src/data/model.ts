@@ -158,7 +158,7 @@ export const sourceOf = (u: Pick<NonNullable<Delta['updates']>[number], '$source
 export function updateMeta(current: Meta | undefined, given: Meta, update: Parameters<typeof sourceOf>[0]): Meta {
   const source = sourceOf(update)
   // Checked after it is added, so a name that isn't text takes the place of the one before it, as it has on the server.
-  if (source && source !== 'defaults') return asMeta({ ...current, ...given }) ?? {}
+  if (source && source !== 'defaults') return asMeta({ ...current, ...(isObject(given) && given) }) ?? {}
   const value = asMeta(given) ?? {}
   // Servers before 2.36 leave out units that come from the preset. Any stored for the value itself have been removed.
   const units = current?.displayUnits
