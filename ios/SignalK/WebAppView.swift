@@ -179,11 +179,9 @@ final class WebAppPage: NSObject {
         // The page that opened it starts again for someone else or at another address, and a tab of its goes.
         if isTab, view == nil || hasMoved || token != session.token { return close() }
         self.link = link
-        if view != nil, token != session.token {
-            close()
-            WebAppFiles.forget(session.id)
-        }
+        if view != nil, token != session.token { close() }
         token = session.token
+        WebAppFiles.of(session.id).belong(to: token)
         defer { isDue = false }
         if view != nil, !hasMoved {
             // A form isn't sent again by itself, and one that failed says so until someone has read it.
@@ -263,7 +261,7 @@ final class WebAppPage: NSObject {
     /// Where a boat's files can be offered: over one of its web apps that is on the screen.
     static func place(of files: WebAppFiles) -> UIViewController? {
         all.allObjects.first { page in
-            page.view?.window != nil && page.server.map { WebAppFiles.of($0) === files } == true
+            page.view?.window != nil && page.token == files.token && page.server.map { WebAppFiles.of($0) === files } == true
         }?.view?.window?.rootViewController
     }
 
@@ -452,7 +450,7 @@ extension WebAppPage: WKNavigationDelegate, WKUIDelegate {
     }
 
     private func keep(_ download: WKDownload) {
-        guard let server else { return download.cancel { _ in } }
+        guard let server, WebAppFiles.of(server).token == token else { return download.cancel { _ in } }
         WebAppFiles.of(server).keep(download, from: link)
         // A tab opened for a file has nothing to show.
         if !hasArrived { leave() }

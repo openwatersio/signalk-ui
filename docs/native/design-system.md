@@ -236,7 +236,7 @@ iOS has no menu on a large title, and one drawn by hand is missing from VoiceOve
 
 **What leads elsewhere opens there,** in the browser, or in the app for an email address or a phone number. A page can't start a message or a call without a touch. Coming back finds the page as it was, on Android in the same way as after choosing a file.
 
-**A page's questions are the system's dialogs,** with the page's words and OK and Cancel. On iOS nothing covers an alarm, so a new one closes the question, and a page can ask nothing until the alarm is answered or its line is closed. Either counts as Cancel. A file that arrives meanwhile, or that couldn’t be saved, waits for its turn, and an open share sheet comes back after the alarm. A file still arrives when its page or tab has closed, and is offered over the boat’s next web app on the screen. Signing out forgets it.
+**A page's questions are the system's dialogs,** with the page's words and OK and Cancel. On iOS nothing covers an alarm, so a new one closes the question, and a page can ask nothing until the alarm is answered or its line is closed. Either counts as Cancel. A file that arrives meanwhile, or that couldn’t be saved, waits for its turn, and an open share sheet comes back after the alarm. A file still arrives when its page or tab has closed, and is offered over the boat’s next web app on the screen. Signing out forgets it, and so does signing in as someone else.
 
 **A page that wasn't made for a phone is shown whole,** as a browser shows it, and two fingers zoom in.
 

@@ -27,6 +27,8 @@ final class WebAppFiles: NSObject {
     @ObservationIgnored private var shown: (saved: Saved, over: UIViewController)?
     @ObservationIgnored private var turns: Task<Void, Never>?
     private let folder: URL
+    /// Who the files were fetched as. They hold what that person could see, so nobody else is offered them.
+    @ObservationIgnored private(set) var token: String?
 
     static func of(_ server: UUID) -> WebAppFiles {
         if let files = all[server] { return files }
@@ -38,18 +40,29 @@ final class WebAppFiles: NSObject {
     private init(_ folder: URL) { self.folder = folder }
 
     /// Removes a server's, as when someone signs out.
-    static func forget(_ server: UUID) {
-        guard let files = all.removeValue(forKey: server) else { return }
-        for download in files.downloads.keys {
+    static func forget(_ server: UUID) { all[server]?.clear() }
+
+    /// Forgets what another person's web apps saved, before this one's open.
+    func belong(to token: String?) {
+        if token != self.token { clear() }
+        self.token = token
+    }
+
+    private func clear() {
+        for download in downloads.keys {
             download.delegate = nil
             download.cancel()
         }
-        files.downloads = [:]
-        files.waiting = []
-        files.turns?.cancel()
-        files.shown?.over.dismiss(animated: true)
-        files.shown = nil
-        files.remove(files.folder)
+        downloads = [:]
+        waiting = []
+        turns?.cancel()
+        turns = nil
+        if let shown {
+            shown.saved.isPutAway = true
+            shown.over.dismiss(animated: true)
+        }
+        shown = nil
+        remove(folder)
     }
 
     /// Removes what was cut short when the app last ran.
