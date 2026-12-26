@@ -4,7 +4,7 @@ A boat with security on asks people to sign in, or lets anyone look and asks onl
 
 ## Requesting an account
 
-Someone without an account can ask for one from the sign-in page, where Settings > Security lets people request accounts. They pick a username and password.
+Someone without an account can ask for one from the sign-in page, where Security, on the boat's page in Settings, lets people request accounts. They pick a username and password.
 
 <img src="../screenshots/request-account.png" alt="Requesting an account with a username and password" width="800">
 

@@ -20,6 +20,7 @@ import { useOnPage } from './inView'
 import { inOrder, subjectOf, titleOf, URGENT_LEVELS, type BoatNotification } from './model'
 import { Answers, LevelIcon, Standing, useIsUnheard } from './parts'
 import { useAlarming } from './sounder'
+import { BOAT_ADDRESS } from '@/settings/pages'
 
 /** One thing a toast can show. Those in the same list are in the order they are shown. */
 interface Item extends Waiting {
@@ -63,7 +64,7 @@ const announced = (all: Announcement[] | undefined, { pathname, search }: Locati
     urgency: -1,
     // The page it leads to says the same, unless it is showing what a search found instead.
     isInView:
-      !(pathname === '/settings' && isSearch(new URLSearchParams(search).get('q') ?? '')) &&
+      !(pathname === BOAT_ADDRESS && isSearch(new URLSearchParams(search).get('q') ?? '')) &&
       [a.to, ...(a.alsoOn ?? [])].some((page) => page.split('?')[0] === pathname)
   }))
 

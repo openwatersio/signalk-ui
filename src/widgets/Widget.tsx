@@ -1,7 +1,8 @@
 import { type ReactNode } from 'react'
 import { cn } from 'cn'
+import { LEVEL_NAMES } from '@/data/meta'
 import type { Size, WidgetItem } from '@/home/model'
-import { hasUnknownPart, isOff, PartView } from './Body'
+import { hasUnknownPart, isOff, PartView, StateMark } from './Body'
 import { typeOf } from './catalog'
 import { layOut } from './fields'
 import { useFitting } from './fit'
@@ -36,9 +37,10 @@ export function describe(item: WidgetItem, context: Context) {
   // One in an alarm zone can take the first one's place, and a tap opens what is drawn.
   const first = slotsIn(bodyOf(item, type, reading)).find((slot) => !reading.absent.has(slot))
   const said = values.length ? values.join(', ') : reading.isStale ? 'Not heard lately' : 'No value'
+  const level = reading.state !== 'normal' && isOff(reading.state) && reading.state
   return {
     name,
-    text: [said, isOff(reading.state) && (reading.message || reading.state)].filter(Boolean).join(', '),
+    text: [said, ...(level ? [LEVEL_NAMES[level], reading.message] : [])].filter(Boolean).join(', '),
     opens: (first && choiceFor(item, type, first)) || reading.main?.choice
   }
 }
@@ -77,9 +79,16 @@ export function Widget({ item, context }: { item: WidgetItem; context: Context }
         <Note title={reading.name || type.name}>Not reported right now</Note>
       ) : (
         <>
-          <Name short={reading.short} show={options.name}>
-            {reading.name}
-          </Name>
+          <span className="flex flex-none items-start gap-1">
+            {/* A name on two lines keeps the mark's room at all times, so a mark never wraps it anew and moves the number. */}
+            <span className={cn('min-w-0 flex-1', options.name === 'full' && !isOff(reading.state) && 'mr-5')}>
+              <Name short={reading.short} show={options.name}>
+                {reading.name}
+              </Name>
+            </span>
+            {/* Shorter to the layout than the name beside it, so the row is as tall without it. */}
+            <StateMark state={reading.state} className="-mt-px -mb-1 size-4 flex-none" />
+          </span>
           <span className="mt-1.5 flex min-h-0 flex-1 flex-col">
             <PartView
               part={part}

@@ -4,7 +4,11 @@ import { report } from '../report'
 
 test('browses the boat’s data side by side, live', async ({ page }) => {
   let drops = 0
-  page.on('websocket', (socket) => socket.on('close', () => drops++))
+  const sent: unknown[] = []
+  page.on('websocket', (socket) => {
+    socket.on('close', () => drops++)
+    socket.on('framesent', ({ payload }) => sent.push(JSON.parse(String(payload))))
+  })
   await page.goto('#/plugins')
   await page.getByRole('link', { name: 'Data' }).first().click()
   // A tablet has room for the first group's values from the start.
@@ -46,6 +50,8 @@ test('browses the boat’s data side by side, live', async ({ page }) => {
   await page.getByRole('link', { name: 'Settings' }).first().click()
   await page.waitForTimeout(1500)
   expect(drops).toBe(0)
+  const all = sent.filter((message) => JSON.stringify(message).includes('"path":"*"'))
+  expect(all.at(-1)).toHaveProperty('unsubscribe')
 })
 
 test('Back steps up the path, however you got there', async ({ page }) => {
@@ -71,6 +77,20 @@ test.afterEach(async ({ page }) => {
   await page.request.delete(`${DEPTH_META}/alarmMethod`)
   await page.request.delete(`${DEPTH_META}/displayName`)
   await page.request.delete(`${HEADING_META}/displayUnits`)
+})
+
+test('names a value from its path when the name stored for it is a number', async ({ page }) => {
+  // Signal K stores it as it came.
+  expect((await page.request.put(`${DEPTH_META}/displayName`, { data: { value: 23 } })).ok()).toBe(true)
+  await expect
+    .poll(async () => (await (await page.request.get(DEPTH_META)).json()).displayName, { timeout: 15_000 })
+    .toBe(23)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('#/data/environment/depth/belowTransducer')
+  // The heading is made from the path until the value and what is stored for it have arrived.
+  const value = page.getByRole('region', { name: 'Value', exact: true })
+  await expect(value.getByText('Depth below Transducer.', { exact: false })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Depth below transducer')
 })
 
 test('forgets a name that was cleared on another device', async ({ page }) => {
@@ -344,6 +364,50 @@ test('pauses the values everywhere in Data, but not what needs someone', async (
   await page.goBack()
   await expect(row).toContainText('44')
   await expect(page.getByRole('button', { name: 'Resume' })).toHaveCount(0)
+})
+
+test('the mark on a level opens its notification, even when nothing reports what it’s about', async ({ page }) => {
+  const raise = (message: string) => ({ state: 'warn', method: ['visual'], message })
+  const raised = {
+    'notifications.electrical.markTest.vecan': raise('No CAN traffic'),
+    'notifications.performance.markTest': raise('Too slow')
+  }
+  await page.goto('#/data')
+  await report(page, { ...raised, 'electrical.markTest.voltage': 12 })
+  const mark = page.getByRole('link', { name: 'Warning: No CAN traffic' })
+  const value = page.getByRole('region', { name: 'Value', exact: true })
+  try {
+    // From the top, from further down, and from a search that doesn't find it.
+    for (const start of ['#/data', '#/data/electrical', '#/data?q=voltage']) {
+      await page.goto(start)
+      await mark.last().click()
+      await expect(page).toHaveURL(/#\/data\/electrical\/markTest\/vecan$/)
+      await expect(value.getByText('No CAN traffic')).toBeVisible()
+    }
+    // The rest of the row still opens the level.
+    await page.goto('#/data')
+    await page.getByRole('link', { name: 'Electrical', exact: true }).click()
+    await expect(page).toHaveURL(/#\/data\/electrical$/)
+    await page.goto('#/data')
+    await page.getByRole('link', { name: 'Warning: Too slow' }).click()
+    await expect(value.getByText('Too slow')).toBeVisible()
+    // Another vessel's page for the same path says nothing about your boat.
+    await report(page, { 'performance.markTest': 3 }, 'vessels.urn:mrn:imo:mmsi:230099321')
+    await page.goto('#/data/vessels/urn:mrn:imo:mmsi:230099321/performance/markTest')
+    await expect(value.getByText('Raw data')).toBeVisible()
+    await expect(value.getByText('Too slow')).toHaveCount(0)
+    // One that ends doesn't take the focus off the level.
+    await page.goto('#/data')
+    await expect(mark).toBeVisible()
+    const level = page.getByRole('link', { name: 'Electrical', exact: true })
+    await level.focus()
+    await report(page, { 'notifications.electrical.markTest.vecan': null })
+    await expect(mark).toHaveCount(0)
+    await expect(level).toBeFocused()
+  } finally {
+    await report(page, Object.fromEntries(Object.keys(raised).map((path) => [path, null])))
+  }
+  await expect(mark).toHaveCount(0)
 })
 
 test('stays paused through a lost connection', async ({ page }) => {

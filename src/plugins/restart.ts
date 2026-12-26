@@ -2,7 +2,7 @@ import { SERVER_PACKAGE, type Plugin } from './model'
 
 /* What plugins and Signal K itself still need a restart for. */
 
-const isBusy = ({ change }: Plugin) => change?.step === 'working' || change?.step === 'waiting'
+export const isBusy = ({ change }: Plugin) => change?.step === 'working' || change?.step === 'waiting'
 const isDone = ({ change }: Plugin) => change?.step === 'done'
 
 /** What a restart would finish. A restart would cut off a change on its way, so there is nothing until all of them are over. */

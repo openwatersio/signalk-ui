@@ -20,7 +20,7 @@ import {
   Zap,
   type LucideIcon
 } from 'lucide-react'
-import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Card, Row } from '@/components/Card'
 import { Loading, Message } from '@/components/Message'
 import { Page, Section } from '@/components/Page'
@@ -51,7 +51,7 @@ import { usePausableData } from '@/data/pause'
 import { useNow } from '@/data/useBoatData'
 import { addressOf, asPosition, LIST_ADDRESS, matchesVessel, placeAt, SELF, vesselName } from '@/data/vessels'
 import { devicePath, SourceFilter, useConnectionName, useSourceName } from '@/pages/SourcePage'
-import { about, subjectOf, type BoatNotification } from '@/notifications/model'
+import { about, subjectOf, titleOf, type BoatNotification } from '@/notifications/model'
 import { LevelIcon as NotificationIcon, NotificationCard } from '@/notifications/parts'
 import { LimitEditor } from '@/pages/LimitEditor'
 import { ValueSettings } from '@/pages/ValueSettings'
@@ -186,8 +186,8 @@ export function DataPage() {
   const value = trail.at(-1)?.kind === 'value' ? at : undefined
   const item = value ? reported.find((i) => i.path === value) : undefined
   const all = source && value ? everything.find((i) => i.path === value) : undefined
-  // Several can be about one thing, such as two people overboard.
-  const notified = value ? aboutOnly(notifications, value) : NONE
+  // Several can be about one thing, such as two people overboard. All are about your own boat.
+  const notified = value && !isOther ? aboutOnly(notifications, value) : NONE
   const limitParam = search.get('limit')
   const limit =
     limitParam === 'new' ? 'new' : limitParam !== null && /^\d+$/.test(limitParam) ? Number(limitParam) : undefined
@@ -336,6 +336,7 @@ export function DataPage() {
           <Card>
             {level.levels.map((path) => {
               const Icon = ICONS[path] ?? Folder
+              const notification = isOwn ? about(notifications, path, true) : undefined
               return (
                 <Row
                   key={path}
@@ -343,7 +344,8 @@ export function DataPage() {
                   current={path === open}
                   media={column.path === '' && <LevelIcon icon={Icon} />}
                   title={levelName(path)}
-                  end={isOwn && <Notified notification={about(notifications, path, true)} />}
+                  action={notification && !notification.isAcknowledged && <NotifiedLink notification={notification} />}
+                  chevron
                 />
               )
             })}
@@ -502,11 +504,30 @@ interface ValuesProps {
   notifications: readonly BoatNotification[]
 }
 
-/** Marks a row that has a notification, or leads to one. */
+/** Marks a value that has a notification. */
 function Notified({ notification }: { notification?: BoatNotification }) {
   return notification && !notification.isAcknowledged ? (
     <NotificationIcon level={notification.level} className="size-5" />
   ) : null
+}
+
+/**
+ * Marks a level with a notification somewhere below it, and opens that one. Nothing may report what it's about, so the
+ * rows below can't be counted on to lead there. A search would hide it, so it isn't kept.
+ */
+function NotifiedLink({ notification }: { notification: BoatNotification }) {
+  const name = `${LEVEL_NAMES[notification.level]}: ${titleOf(notification)}`
+  return (
+    <Link
+      to={dataPath(subjectOf(notification))}
+      aria-label={name}
+      title={name}
+      // Large enough to touch, without moving the icon from where a value's is.
+      className="-mx-3 -my-1.5 flex size-11 items-center justify-center rounded-full outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+    >
+      <NotificationIcon level={notification.level} className="size-5" />
+    </Link>
+  )
 }
 
 function Values({ items, name, open, to, line, notifications }: ValuesProps) {
