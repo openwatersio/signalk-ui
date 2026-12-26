@@ -56,9 +56,7 @@ for (const [name, address] of Object.entries(PAGES)) {
     page.on('pageerror', (error) => problems.push(error.message))
     await page.goto(address)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-    await expect(
-      page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: NOTIFICATIONS })
-    ).toBeVisible()
+    await expect(page.getByRole('main').getByRole('link', { name: NOTIFICATIONS })).toBeVisible()
     await expect(
       page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings', exact: true })
     ).toBeVisible()
@@ -76,18 +74,6 @@ for (const [name, address] of Object.entries(PAGES)) {
   })
 }
 
-test('the bar is as tall without a menu as with one, so titles stay in place', async ({ page }) => {
-  const heightOn = async (address: string, title: string, menus: number) => {
-    await page.goto(address)
-    await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'More' })).toHaveCount(menus)
-    return page.locator('.page-bar').evaluate((bar) => bar.getBoundingClientRect().height)
-  }
-  // Neither has Back, which would hold the bar open by itself.
-  const withMenu = await heightOn('#/plugins', 'Plugins', 1)
-  expect(await heightOn('#/notifications', 'Notifications', 0)).toBe(withMenu)
-})
-
 test('the bar stays, and takes over the title once it scrolls away', async ({ page }) => {
   await page.goto('#/plugins/signalk-to-nmea2000')
   const small = page.locator('[data-slot=bar-title]')
@@ -98,9 +84,7 @@ test('the bar stays, and takes over the title once it scrolls away', async ({ pa
   await expect(small).toHaveCSS('opacity', '1')
   await expect(page.getByRole('heading', { level: 1 })).not.toBeInViewport()
   await expect(page.getByRole('button', { name: 'Back' })).toBeInViewport({ ratio: 1 })
-  await expect(
-    page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: NOTIFICATIONS })
-  ).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('main').getByRole('link', { name: NOTIFICATIONS })).toBeInViewport({ ratio: 1 })
   await page.locator('main').evaluate((main) => main.scrollTo(0, 0))
   await expect(small).toHaveCSS('opacity', '0')
 })

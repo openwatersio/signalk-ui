@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { focusManager, useQueryClient } from '@tanstack/react-query'
 import { Dialog } from '@base-ui/react/dialog'
 import { ButtonLink } from '@/components/ButtonLink'
@@ -44,6 +44,11 @@ interface SignInAgainProps {
  */
 export function SignInAgain({ username, onLeave }: SignInAgainProps) {
   const title = 'Sign in to save your changes'
+  // Toasts then keep clear of this page's title and not of the one it covers. See toasts.css.
+  useLayoutEffect(() => {
+    document.documentElement.dataset.covered = ''
+    return () => void delete document.documentElement.dataset.covered
+  }, [])
   return (
     <Dialog.Root open>
       <Dialog.Portal>

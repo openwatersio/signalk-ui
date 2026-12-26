@@ -22,6 +22,13 @@ beforeEach(() => {
       disconnect() {}
     }
   )
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    }
+  )
   connection.state = 'open'
   connection.isUpToDate = true
 })

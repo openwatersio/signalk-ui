@@ -34,7 +34,7 @@ export function PassingMessages() {
       aria-label="Messages"
       aria-live="polite"
       // Below the bars over every page and what has just arrived in Notifications, and over dialogs.
-      className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+1rem+var(--bars,0px)+var(--arrivals,0px))] z-[55] mx-auto w-[calc(100%-2rem)] max-w-md md:top-[calc(env(safe-area-inset-top)+1.5rem+var(--bars,0px)+var(--arrivals,0px))]"
+      className="pointer-events-none fixed inset-x-0 top-[calc(var(--toast-top)+var(--arrivals,0px))] z-[55] mx-auto w-[calc(100%-2rem)] max-w-md"
     >
       {first &&
         (first.type === 'loading' ? (

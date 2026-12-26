@@ -11,6 +11,7 @@
 @import '@fontsource/barlow/500.css';
 @import '@fontsource/barlow/600.css';
 @import './tokens.css';
+@import './toasts.css';
 
 @custom-variant dark (&:is(.dark *));
 

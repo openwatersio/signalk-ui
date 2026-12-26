@@ -29,7 +29,7 @@ export function UnitsSettingsPage() {
   const { presets, boat, isPending } = useUnitChoice()
   const setBoat = useSetBoatUnits()
   return (
-    <Page title="Units" back={BOAT_ADDRESS} isBusy={isPending}>
+    <Page title="Units" back={BOAT_ADDRESS}>
       <UnitsWarning />
       <Section>
         <Card>

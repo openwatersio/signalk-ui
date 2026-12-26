@@ -7,6 +7,7 @@ export function ErrorPage() {
   const detail = isRouteErrorResponse(error) ? error.statusText : error instanceof Error ? error.message : String(error)
   return (
     <Message
+      isPage
       title="Something went wrong on this page"
       action={<Button onClick={() => location.reload()}>Reload</Button>}
     >

@@ -183,7 +183,7 @@ function Stack({ children }: { children: ReactNode }) {
     <section
       ref={box}
       aria-label="New notifications"
-      className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+1rem+var(--bars,0px))] z-[60] mx-auto w-[calc(100%-2rem)] max-w-md md:top-[calc(env(safe-area-inset-top)+1.5rem+var(--bars,0px))]"
+      className="pointer-events-none fixed inset-x-0 top-(--toast-top) z-[60] mx-auto w-[calc(100%-2rem)] max-w-md"
     >
       {children}
     </section>

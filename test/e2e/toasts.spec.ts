@@ -17,8 +17,7 @@ const OVER = { state: 'normal', message: '', method: [] }
 /** What stands over the page. The list and the bell say the same things. */
 const toasts = (page: Page) => page.getByRole('region', { name: 'New notifications' })
 
-const bell = (page: Page) =>
-  page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Notifications/ })
+const bell = (page: Page) => page.getByRole('main').locator('a[href="#/notifications"]')
 
 /** Opens a page, and waits until it takes whatever comes next as new. */
 async function open(page: Page, address = './#/data') {
@@ -312,6 +311,10 @@ test('an alarm that makes no sound shows over a sign-in page that covers unsaved
   const toast = toasts(page).getByRole('group', { name: 'An alarm needs an answer' })
   await expect(toast).toBeVisible()
   await expect(toasts(page).getByRole('group')).toHaveCount(1)
+  await expect(async () => {
+    const [over, title] = [(await toast.boundingBox())!, (await signIn.getByRole('heading').boundingBox())!]
+    expect(over.y + over.height).toBeLessThanOrEqual(title.y)
+  }).toPass({ timeout: 5000 })
   await expect(toasts(page).getByRole('button')).toHaveCount(0)
   await expect(toasts(page).getByText('The anchor is dragging')).toHaveCount(0)
   // Of two as urgent, the one that sounds comes first, however old.
@@ -590,4 +593,80 @@ test.describe('a failing plugin', () => {
     says({ installFailed: true })
     await expect(toast).toBeVisible()
   })
+})
+
+for (const [device, size] of Object.entries({
+  phone: { width: 390, height: 760 },
+  tablet: { width: 820, height: 1180 },
+  laptop: { width: 1280, height: 800 }
+})) {
+  test(`an alarm covers no title and no button of the page’s bar, on a ${device}`, async ({ page }) => {
+    await page.setViewportSize(size)
+    await says({ [FAST]: DRAGGING })
+    const toast = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
+    for (const address of [
+      './#/',
+      './#/data',
+      './#/plugins/signalk-to-nmea2000',
+      './#/settings',
+      './#/apps/%40mxtommy%2Fkip'
+    ]) {
+      await page.goto(address)
+      await expect(toast).toBeVisible()
+      await expect(bell(page)).toBeVisible()
+      // It moves as it arrives, and the page's title comes once it is known.
+      await expect(async () => {
+        const { y } = (await toast.boundingBox())!
+        const above = [
+          page.getByRole('heading', { level: 1 }),
+          bell(page),
+          page.getByRole('button', { name: 'More', exact: true })
+        ]
+        for (const each of above) {
+          const box = (await each.boundingBox())!
+          expect(box.y + box.height).toBeLessThanOrEqual(y)
+        }
+      }).toPass({ timeout: 5000 })
+    }
+  })
+}
+
+test('an alarm keeps clear of an open menu, and stays on the screen under a very long title', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 })
+  await says({ [FAST]: DRAGGING })
+  const toast = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
+  await page.goto('./#/apps/%40mxtommy%2Fkip')
+  await expect(toast).toBeVisible()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await expect(async () => {
+    const [menu, over] = [(await page.getByRole('menu').boundingBox())!, (await toast.boundingBox())!]
+    expect(menu.y + menu.height).toBeLessThanOrEqual(over.y)
+  }).toPass({ timeout: 5000 })
+  await page.getByRole('menuitem', { name: 'Reload' }).click()
+
+  await page.goto(`./#/settings/users/${'W'.repeat(500)}`)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^W+$/)
+  await expect(toast).toBeInViewport({ ratio: 1 })
+})
+
+test('an alarm covers no title of a page that has only a message', async ({ page }) => {
+  await says({ [FAST]: DRAGGING })
+  const toast = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
+  for (const size of [
+    { width: 390, height: 760 },
+    { width: 1280, height: 800 }
+  ]) {
+    await page.setViewportSize(size)
+    for (const [address, title] of [
+      ['./#/plugins/not-a-plugin', 'Not found'],
+      ['./#/apps/not-an-app', 'This app isn’t here']
+    ] as const) {
+      await page.goto(address)
+      await expect(toast).toBeVisible()
+      await expect(async () => {
+        const [words, over] = [(await page.getByText(title).boundingBox())!, (await toast.boundingBox())!]
+        expect(words.y + words.height).toBeLessThanOrEqual(over.y)
+      }).toPass({ timeout: 5000 })
+    }
+  }
 })

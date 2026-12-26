@@ -1,6 +1,6 @@
 # The main menu
 
-**Status: [Settings](#settings) is built on the web, and the rest isn't.** The web's menu today is Home, Data and Plugins, then Notifications and Settings, with the dashboards as tabs or dots inside Home. The [build order](../ROADMAP.md#the-main-menu-in-order) is in the roadmap.
+**Status: [Settings](#settings), [the bell](#the-bell) and [the bar over an open app](#an-open-app) are built on the web, and the rest isn't.** The web's menu today is Home, Data, Plugins and Settings, with the dashboards as tabs or dots inside Home. The [build order](../ROADMAP.md#the-main-menu-in-order) is in the roadmap.
 
 The menu holds the places someone goes: the dashboards, then Data, Plugins and Settings. Notifications is a bell on every page, and what a person and a device need is in Settings. It is the same on the web, iPhone, iPad and Android, except that the phone apps have no Plugins until [it is built there](../native/PLAN.md#stages).
 
@@ -70,9 +70,9 @@ On the web, a button at the head of the side menu folds it to icons with small n
 
 ## The bell
 
-Notifications is a bell beside each page's buttons, in the same corner on every page and every size of screen. It opens Notifications, whose address stays `/notifications`. As the bell in the menu does today, it counts what is waiting and takes the color of the most urgent.
+Notifications is a bell beside each page's buttons, in the same corner on every page and every size of screen. It opens Notifications, whose address stays `/notifications`. It counts what is waiting and takes the color of the most urgent.
 
-It has no place in the menu, so a menu full of dashboards never pushes it out of sight.
+While Home is being arranged, the bar has only the buttons for that, and alarms still show over the page. It has no place in the menu, so a menu full of dashboards never pushes it out of sight.
 
 ## An open app
 
@@ -81,13 +81,15 @@ An app opens under a slim bar of ours. It holds, from the left:
 - **Back**
 - **The app's name**
 - **The bell**
-- **"…",** a menu with "Open in new tab" on the web
+- **"…",** a menu with "Reload", and "Open in new tab" on the web
+
+Back leads to the page before the app, whatever was done inside it, or to Home when the app was opened from a link. Safari before 26.2 and Firefox before 147 can't tell the app's own steps apart, so there it always leads Home. Reload keeps the page of the app that is open. The bar is there while an app loads, when it fails, and when it is gone. An app shown on a dashboard has no bar.
 
 The rest of the screen is the app's:
 
 - **On a wide screen of the web,** the menu stays beside it, folded to icons.
 - **On a phone,** the tabs stay under it, on the web and in both phone apps. This is to begin with. The bar and the tabs together take about 105 px from the app, and leaving the tabs out would give back about 57 px.
-- **An alarm still shows over the app,** and an app that went full screen still leaves it. How each phone does that is in the [native design system](../native/design-system.md#servers).
+- **An alarm still shows over the app,** just under the bar, and an app that went full screen still leaves it. How each phone does that is in the [native design system](../native/design-system.md#servers).
 
 ## Settings
 
@@ -131,9 +133,3 @@ No address stops working.
 | `/preferences` | The first page of Settings, which holds what was there |
 | `/?page=` and a dashboard's id | That dashboard. Home is `/`. The address says `page` because released versions do |
 | `/notifications`, `/data`, `/plugins`, `/apps/` and an app's id | The same as today |
-
-## Open questions
-
-The proposal doesn't answer this. Whoever builds it proposes it with pictures before writing code.
-
-- **What else the menu over an open app holds,** in the phone apps above all, where there is no new tab to open.

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useState } from 'react'
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query'
 import { createHashRouter, Navigate, Outlet, useLocation, useSearchParams } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
+import { Page } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { Loading, Message } from '@/components/Message'
 import { AddPage, AllPage, CategoryPage } from '@/pages/AddPage'
@@ -60,6 +61,13 @@ const checkSignIn = (error: Error) => {
 client.getQueryCache().config.onError = checkSignIn
 client.getMutationCache().config.onError = checkSignIn
 
+/** An error on a page, in the frame of one, so the bell is still there. */
+const IN_PAGE = (
+  <Page>
+    <ErrorPage />
+  </Page>
+)
+
 // Addresses use # so they work from the server's static files, with no help from a plugin.
 // A new address also goes in test/titles.ts, which says what the tab is called there.
 export const router = createHashRouter([
@@ -72,13 +80,13 @@ export const router = createHashRouter([
         errorElement: <ErrorPage />,
         children: [
           // An error on a page leaves the menu working.
-          { index: true, element: <HomePage />, errorElement: <ErrorPage /> },
-          { path: 'apps/:id', element: <AppPage />, errorElement: <ErrorPage /> },
-          { path: 'notifications', element: <NotificationsPage />, errorElement: <ErrorPage /> },
+          { index: true, element: <HomePage />, errorElement: IN_PAGE },
+          { path: 'apps/:id', element: <AppPage />, errorElement: IN_PAGE },
+          { path: 'notifications', element: <NotificationsPage />, errorElement: IN_PAGE },
           {
             path: 'plugins',
             element: <AdminsOnly />,
-            errorElement: <ErrorPage />,
+            errorElement: IN_PAGE,
             children: [
               { index: true, element: <PluginsPage /> },
               { path: 'add', element: <AddPage /> },
@@ -94,7 +102,7 @@ export const router = createHashRouter([
             ]
           },
           // One route, so everything in Data is the same page and stays paused while someone moves around it.
-          { path: 'data/*', element: <DataPage />, errorElement: <ErrorPage /> },
+          { path: 'data/*', element: <DataPage />, errorElement: IN_PAGE },
           {
             path: 'settings',
             element: (
@@ -105,7 +113,7 @@ export const router = createHashRouter([
             children: [
               {
                 element: <Settings />,
-                errorElement: <ErrorPage />,
+                errorElement: IN_PAGE,
                 children: [
                   { index: true, element: <SettingsPage /> },
                   { path: 'server', element: <ServerPage /> }
@@ -113,7 +121,7 @@ export const router = createHashRouter([
               },
               {
                 element: <AdminsOnly />,
-                errorElement: <ErrorPage />,
+                errorElement: IN_PAGE,
                 children: [
                   { path: 'boat', element: <BoatPage /> },
                   { path: 'antennas', element: <AntennasPage /> },
@@ -267,11 +275,14 @@ function AdminsOnly() {
   if (isAdmin) return <Outlet />
   if (login?.status !== 'loggedIn') return <Navigate to="/sign-in" state={{ from: pathname + search + hash }} replace />
   return (
-    <Message
-      title="This part is for admins"
-      action={<Button onClick={() => signOut.mutate()}>Sign in as someone else</Button>}
-    >
-      You’re signed in as {login.username}, who can’t change how the boat is set up.
-    </Message>
+    <Page>
+      <Message
+        isPage
+        title="This part is for admins"
+        action={<Button onClick={() => signOut.mutate()}>Sign in as someone else</Button>}
+      >
+        You’re signed in as {login.username}, who can’t change how the boat is set up.
+      </Message>
+    </Page>
   )
 }

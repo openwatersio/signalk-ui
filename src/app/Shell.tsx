@@ -8,15 +8,15 @@ import { usePublishedHeight } from '@/components/usePublishedHeight'
 import { BackgroundProvider, photoFailed, useBackground } from '@/home/backgrounds'
 import { Logo } from './Logo'
 import { menuIcon, menuItem, NAVIGATION, SETTINGS } from './navigation'
-import { Notifications } from './Notifications'
+import { WaitingForAdmins } from './Notifications'
 import { RestartBar } from './Restart'
 import { setWindowColor } from './theme'
 import { mix, parse, scrimFor, shade, toHex, topOf, type Rgb, type Top } from './windowColor'
 
 /**
  * The menu around every page: a bar at the bottom on a phone, icons down the side on a small tablet, a full list on
- * anything wider. An open app gets the room, so the list stays as icons. Notifications and Settings sit at its
- * foot, so they are there whatever the page is.
+ * anything wider. An open app gets the room, so the list stays as icons. Settings sits at its foot, so it is there
+ * whatever the page is.
  */
 export function Shell() {
   const main = useScrollMemory()
@@ -43,7 +43,6 @@ export function Shell() {
         ))}
         {/* One row with the rest on a phone, and pushed to the foot of the side menu. */}
         <div className="contents md:mt-auto md:flex md:flex-col md:gap-1">
-          <Notifications isWide={isWide} />
           <Destination {...SETTINGS} isWide={isWide} />
         </div>
       </nav>
@@ -52,7 +51,9 @@ export function Shell() {
         <Bars />
         <main ref={main} className="min-h-0 flex-1 scroll-pt-24 overflow-y-auto">
           <BackgroundProvider value={photo}>
-            <Outlet />
+            <WaitingForAdmins>
+              <Outlet />
+            </WaitingForAdmins>
           </BackgroundProvider>
         </main>
       </div>

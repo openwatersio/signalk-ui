@@ -1,6 +1,6 @@
 # Where things live
 
-This is how the UI is organized. Developer tools, the search for the whole app and a list of every alert are not built yet. Neither is the main menu as it is here: today it also has Notifications, and dashboards are tabs or dots inside Home. The [roadmap](ROADMAP.md) has what remains.
+This is how the UI is organized. Developer tools, the search for the whole app and a list of every alert are not built yet. Neither is the main menu as it is here: today the dashboards are tabs or dots inside Home. The [roadmap](ROADMAP.md) has what remains.
 
 ## Goal
 
@@ -42,7 +42,7 @@ The main menu runs down the left on a tablet or laptop, and along the bottom on 
 
 The bar at the top of each page holds Back, the page's actions, the bell, and a More menu when the page has less common actions. Back returns to the page before. On a page opened from a link it goes up to the page above, and in Data it always goes up a level.
 
-Plugins and the boat's settings are for admins only. Everyone has Home, Data, Notifications and Settings.
+Plugins and the boat's settings are for admins only. Everyone has Home, Data and Settings, and the bell.
 
 ## Home
 

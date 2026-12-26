@@ -1,5 +1,6 @@
-import { createContext, use, type ReactNode } from 'react'
+import { createContext, use, useRef, type ReactNode } from 'react'
 import { CircleHelp, Ellipsis, MonitorCog } from 'lucide-react'
+import { usePublishedHeight } from '@/components/usePublishedHeight'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -39,10 +40,19 @@ export function MoreMenu({ children }: { children?: ReactNode }) {
         <Ellipsis />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        {children}
-        {children && shared && <DropdownMenuSeparator />}
-        {shared}
+        <Items>
+          {children}
+          {children && shared && <DropdownMenuSeparator />}
+          {shared}
+        </Items>
       </DropdownMenuContent>
     </DropdownMenu>
   )
+}
+
+/** Says how tall the open menu is, so a toast goes below it. */
+function Items({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null)
+  usePublishedHeight(box, '--open-menu')
+  return <div ref={box}>{children}</div>
 }
