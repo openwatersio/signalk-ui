@@ -368,6 +368,8 @@ export function toForm(c: Connection): ConnectionForm {
   const { type: kind, ...options } = c.options ?? {}
   return {
     ...options,
+    // A cleared token is kept as empty text.
+    ...(options.token === '' && { token: undefined }),
     ...Object.fromEntries(
       NUMBERS.filter((name) => /^\s*\d*\s*$/.test(String(options[name]))).map((name) => [
         name,

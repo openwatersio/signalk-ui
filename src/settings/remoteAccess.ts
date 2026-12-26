@@ -31,22 +31,25 @@ export interface RemoteRequest {
   at: number
 }
 
-/** Kept in the browser, so the answer is found whenever someone comes back. By address, since a connection can be renamed. */
-const keyOf = ({ host, port }: Remote) => `signalk-ui.access.${host}:${port}`
+/** Another address is another server, which has its own requests and tokens. */
+export const addressOf = ({ host, port, useTLS }: Remote) => `${useTLS ? 'wss' : 'ws'}://${host}:${port}`
 
-export function readAsked(remote: Remote): RemoteRequest | undefined {
+/** Kept in the browser, so the answer is found whenever someone comes back. Each connection waits for its own. */
+const keyOf = (id: string, remote: Remote) => `signalk-ui.access.${id}@${addressOf(remote)}`
+
+export function readAsked(id: string, remote: Remote): RemoteRequest | undefined {
   try {
-    const asked = JSON.parse(localStorage.getItem(keyOf(remote)) ?? 'null') as RemoteRequest | null
-    return asked ?? undefined
+    const asked = JSON.parse(localStorage.getItem(keyOf(id, remote)) ?? 'null') as Partial<RemoteRequest> | null
+    if (typeof asked?.id === 'string' && typeof asked.at === 'number') return { id: asked.id, at: asked.at }
   } catch {
-    return undefined
+    // It can't be read, so there is nothing to wait for.
   }
 }
 
-export function saveAsked(remote: Remote, asked?: RemoteRequest) {
+export function saveAsked(id: string, remote: Remote, asked?: RemoteRequest) {
   try {
-    if (asked) localStorage.setItem(keyOf(remote), JSON.stringify(asked))
-    else localStorage.removeItem(keyOf(remote))
+    if (asked) localStorage.setItem(keyOf(id, remote), JSON.stringify(asked))
+    else localStorage.removeItem(keyOf(id, remote))
   } catch {
     // Without storage, it waits only while the page is open.
   }
@@ -64,7 +67,8 @@ export type Answer = { is: 'pending' } | { is: 'approved'; token: string } | { i
 /** A request the other server no longer knows looks like one that couldn't be sent, so only time tells that it is gone. */
 export function answerOf({ state, accessRequest }: AccessReply, { at }: RemoteRequest, now = Date.now()): Answer {
   if (state === 'COMPLETED') {
-    if (accessRequest?.token) return { is: 'approved', token: accessRequest.token }
+    if (accessRequest?.permission === 'APPROVED' && accessRequest.token)
+      return { is: 'approved', token: accessRequest.token }
     return { is: accessRequest?.permission === 'DENIED' ? 'denied' : 'expired' }
   }
   return { is: state !== 'PENDING' && now - at > EXPIRES_MS ? 'expired' : 'pending' }

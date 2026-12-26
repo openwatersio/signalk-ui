@@ -6,10 +6,11 @@ import { Field } from '@/components/Field'
 import { Spinner } from '@/components/Message'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { remoteAnswer, remoteLogin, useRequestRemoteAccess, useSaveConnection } from '@/server/queries'
+import { remoteAnswer, remoteLogin, useRequestRemoteAccess, useSaveToken } from '@/server/queries'
 import type { Connection } from '@/server/types'
 import { toForm, type ConnectionForm } from '@/settings/connections'
 import {
+  addressOf,
   readAsked,
   remoteOf,
   saveAsked,
@@ -32,27 +33,36 @@ export function RemoteAccess(props: RemoteAccessProps) {
   // Only the saved address is asked, so a token never goes to one that is half typed.
   const saved = remoteOf(toForm(props.connection))
   // A request belongs to the server that got it.
-  return <Access key={saved && `${saved.host}:${saved.port}`} saved={saved} {...props} />
+  return <Access key={saved && addressOf(saved)} saved={saved} {...props} />
 }
 
 function Access({ connection, form, onToken, saved }: RemoteAccessProps & { saved?: Remote }) {
   const remote = isSame(saved, remoteOf(form)) ? saved : undefined
-  const [asked, setAsked] = useState(() => saved && readAsked(saved))
+  const [asked, setAsked] = useState(() => saved && readAsked(connection.id, saved))
   const ask = useRequestRemoteAccess()
-  const { mutate: save } = useSaveConnection()
+  const save = useSaveToken()
   if (saved && asked) {
     const stop = () => {
-      saveAsked(saved)
+      saveAsked(connection.id, saved)
       setAsked(undefined)
     }
     const finish = (answer: Answer) => {
-      stop()
-      if (answer.is !== 'approved')
+      if (answer.is === 'pending' || save.isPending) return
+      if (answer.is !== 'approved') {
+        stop()
         return void toast.error(answer.is === 'denied' ? 'Your request was denied' : 'Your request expired')
-      onToken(answer.token)
-      save(
-        { ...connection, options: { ...connection.options, token: answer.token }, originalId: connection.id },
-        { onError: (problem) => toast.error('Couldn’t save', { description: problem.message }) }
+      }
+      const { token } = answer
+      save.mutate(
+        { id: connection.id, remote: saved, token },
+        {
+          onSuccess: () => {
+            stop()
+            onToken(token)
+          },
+          // It is tried again with the next answer.
+          onError: (problem) => toast.error('Couldn’t save', { id: 'remote-token', description: problem.message })
+        }
       )
     }
     return <Waiting remote={saved} asked={asked} onAnswer={finish} onCancel={stop} />
@@ -76,10 +86,7 @@ function Access({ connection, form, onToken, saved }: RemoteAccessProps & { save
 }
 
 const isSame = (a?: Remote, b?: Remote) =>
-  a?.host === b?.host &&
-  String(a?.port) === String(b?.port) &&
-  a?.useTLS === b?.useTLS &&
-  !!a?.selfsignedcert === !!b?.selfsignedcert
+  (a && addressOf(a)) === (b && addressOf(b)) && !!a?.selfsignedcert === !!b?.selfsignedcert
 
 interface TokenCardProps {
   remote?: Remote
@@ -121,14 +128,14 @@ interface WaitingProps {
 }
 
 function Waiting({ remote, asked, onAnswer, onCancel }: WaitingProps) {
-  const { data: answer } = useQuery(remoteAnswer(remote, asked))
+  const { data: answer, dataUpdatedAt } = useQuery(remoteAnswer(remote, asked))
   const latest = useRef(onAnswer)
   useEffect(() => {
     latest.current = onAnswer
   })
   useEffect(() => {
-    if (answer && answer.is !== 'pending') latest.current(answer)
-  }, [answer])
+    if (answer) latest.current(answer)
+  }, [answer, dataUpdatedAt])
   return (
     <Card className="mb-6">
       <div className="flex min-h-14 items-center gap-3 px-4 py-2.5">

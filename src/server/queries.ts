@@ -41,7 +41,16 @@ import type {
   UnitPreference,
   Webapp
 } from './types'
-import { answerOf, saveAsked, type AccessReply, type Remote, type RemoteRequest } from '@/settings/remoteAccess'
+import { toForm } from '@/settings/connections'
+import {
+  addressOf,
+  answerOf,
+  remoteOf,
+  saveAsked,
+  type AccessReply,
+  type Remote,
+  type RemoteRequest
+} from '@/settings/remoteAccess'
 
 /** Where one of your own boat's values keeps its metadata. */
 export const metaUrl = (path: string) =>
@@ -429,13 +438,14 @@ export const remoteAnswer = (remote: Remote, asked: RemoteRequest) =>
         await request<AccessReply>('/skServer/checkAccessRequest', {
           method: 'POST',
           body: { ...remote, requestId: asked.id }
-        }),
+        }).catch(() => ({ state: 'ERROR' })),
         asked
       ),
     // An answer holds a token, which isn't to be kept around.
     gcTime: 0,
     retry: false,
-    refetchInterval: ({ state }) => (!state.data || state.data.is === 'pending' ? 5000 : false)
+    // An approved one too, until its token is saved.
+    refetchInterval: 5000
   })
 
 interface RemoteLogin {
@@ -462,12 +472,16 @@ export function useRequestRemoteAccess() {
       const { state, requestId, error } = await request<AccessReply>('/skServer/requestAccess', {
         method: 'POST',
         // It refuses a second request from the same ID, even once the first is forgotten here.
-        body: { ...remote, clientId: `${name}-${Date.now()}`, description: `Signal K Server connection: ${name}` }
+        body: {
+          ...remote,
+          clientId: `${name.replace(/[\\/\0]/g, '-')}-${Date.now()}`,
+          description: `Signal K Server connection: ${name}`
+        }
       })
       if (state !== 'PENDING' || !requestId) throw new Error(error)
       const asked = { id: requestId, at: Date.now() }
       // Here, so that it isn't lost when someone leaves the page first.
-      saveAsked(remote, asked)
+      saveAsked(name, remote, asked)
       return asked
     }
   })
@@ -712,6 +726,21 @@ export function useSaveConnection() {
       c.originalId
         ? request(`/skServer/providers/${encodeURIComponent(c.originalId)}`, { method: 'PUT', body: c })
         : request('/skServer/providers', { method: 'POST', body: c }),
+    onSuccess: () => client.invalidateQueries({ queryKey: queries.connections.queryKey })
+  })
+}
+
+/** Adds the token another server gave to what the connection is by now, since that can be long after it was asked for. */
+export function useSaveToken() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, remote, token }: { id: string; remote: Remote; token: string }) => {
+      const now = (await client.fetchQuery({ ...queries.connections, staleTime: 0 })).find((c) => c.id === id)
+      const there = now && remoteOf(toForm(now))
+      if (!there || addressOf(there) !== addressOf(remote)) throw new Error('The connection has changed.')
+      const body = { ...now, options: { ...now.options, token }, originalId: id }
+      await request(`/skServer/providers/${encodeURIComponent(id)}`, { method: 'PUT', body })
+    },
     onSuccess: () => client.invalidateQueries({ queryKey: queries.connections.queryKey })
   })
 }

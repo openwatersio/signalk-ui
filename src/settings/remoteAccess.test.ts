@@ -28,6 +28,7 @@ it('reads the answer, and gives up on one that has gone', () => {
     is: 'approved',
     token: 't'
   })
+  expect(answerOf({ state: 'COMPLETED', accessRequest: { permission: 'DENIED', token: 't' } }, asked).is).toBe('denied')
 })
 
 it('saves a token, clears it, and keeps it when only the protocol changes', () => {
@@ -37,6 +38,8 @@ it('saves a token, clears it, and keeps it when only the protocol changes', () =
   // The server keeps what it has for anything left out.
   expect(save({ token: undefined })).toBe('')
   expect(save({ kind: 'ws' })).toBe('secret')
+  // One that was cleared looks the same as one that never was.
+  expect(toForm({ ...connection, options: { ...connection.options, token: '' } }).token).toBeUndefined()
   const without = { ...connection, options: { ...connection.options, token: undefined } }
   expect(toServer(toForm(without), without).options).not.toHaveProperty('token', '')
 })

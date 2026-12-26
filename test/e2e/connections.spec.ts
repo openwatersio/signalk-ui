@@ -429,6 +429,11 @@ test.describe('access to another Signal K server', () => {
     await page.goto('#/settings/connections/here')
   })
 
+  // One that a test left behind would be answered in place of the next one's.
+  test.afterEach(async ({ page }) => {
+    while (await waiting(page)) await answer(page, 'denied')
+  })
+
   const token = (page: Page) => page.getByLabel('Authentication token')
   const saved = async (page: Page) => (await connections(page)).find(({ id }) => id === 'here')!.options.token
 
@@ -462,6 +467,36 @@ test.describe('access to another Signal K server', () => {
     }
   })
 
+  test('is saved to the connection that asked, as it is by then, and again when that fails', async ({ page }) => {
+    await page.getByRole('button', { name: 'Request access' }).click()
+    await expect(page.getByText('Waiting for approval')).toBeVisible()
+    // Someone else changes it, and adds another to the same server.
+    const here = (await connections(page)).find(({ id }) => id === 'here')!
+    const change = await page.request.put('/skServer/providers/here', { data: { ...here, logging: true } })
+    expect(change.ok()).toBe(true)
+    const other = { ...here, id: 'there', options: { ...here.options, token: 'its-own' } }
+    expect((await page.request.post('/skServer/providers', { data: other })).ok()).toBe(true)
+    await page.route('**/skServer/providers/here', (route) => route.fulfill({ status: 500, body: 'No' }), { times: 1 })
+    const device = await answer(page, 'approved')
+    try {
+      await expect(page.getByText('Couldn’t save')).toBeVisible()
+      await expect(page.getByText('Read and write')).toBeVisible()
+      const all = await connections(page)
+      expect(all.find(({ id }) => id === 'here')).toMatchObject({
+        logging: true,
+        options: { token: expect.stringMatching(/./) as unknown }
+      })
+      expect(all.find(({ id }) => id === 'there')!.options.token).toBe('its-own')
+    } finally {
+      await page.request.delete(`/skServer/security/devices/${device}`)
+    }
+    // Its device is gone from the other server, so it can ask again.
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'Request access' })).toBeVisible()
+    await page.goto('#/settings/connections/there')
+    await expect(token(page)).toHaveValue('its-own')
+  })
+
   test('says when it is denied, and can be asked for again or canceled', async ({ page }) => {
     await page.getByRole('button', { name: 'Request access' }).click()
     await answer(page, 'denied')
@@ -474,6 +509,5 @@ test.describe('access to another Signal K server', () => {
     await expect(page.getByRole('button', { name: 'Request access' })).toBeVisible()
     await page.reload()
     await expect(page.getByRole('button', { name: 'Request access' })).toBeVisible()
-    await answer(page, 'denied')
   })
 })
