@@ -221,6 +221,23 @@ test.describe('access requests', () => {
     await device.dispose()
   })
 
+  test('denies one that the page doesn’t show, along with its namesake', async ({ page, playwright }) => {
+    const stranger = await playwright.request.newContext({ baseURL: SERVER_URL })
+    const name = `${ASKING}${Date.now()}`
+    await stranger.post('/signalk/v1/access/requests', { data: { userId: name, password: 'one-password' } })
+    // Whatever the server says of the second never reaches the page.
+    await page.routeWebSocket(/serverevents/, () => {})
+    await page.goto('#/notifications')
+    const card = page.getByRole('group', { name: `${name} wants an account` })
+    await expect(card).toHaveCount(1)
+    await stranger.post('/signalk/v1/access/requests', { data: { userId: name, password: 'another-password' } })
+    await card.getByRole('button', { name: 'Deny' }).click()
+    await expect(card).toHaveCount(0)
+    const left = await (await page.request.get('/skServer/security/access/requests')).json()
+    expect(left.filter((r: { accessIdentifier: string }) => r.accessIdentifier === name)).toEqual([])
+    await stranger.dispose()
+  })
+
   test('approves nothing when the request on the page is gone', async ({ page, playwright }) => {
     const device = await playwright.request.newContext({ baseURL: SERVER_URL })
     const clientId = `${ASKING}${Date.now()}`
