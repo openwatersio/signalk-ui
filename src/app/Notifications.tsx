@@ -1,3 +1,4 @@
+import { createContext, use, type ReactNode } from 'react'
 import { cn } from 'cn'
 import { Bell } from 'lucide-react'
 import { useLocation } from 'react-router'
@@ -9,23 +10,29 @@ import { useIsAdmin } from '@/server/queries'
 
 const DOT = { alert: 'bg-primary', warn: 'bg-warning', alarm: 'bg-destructive', emergency: 'bg-destructive' }
 
-/** The bell beside every page's buttons. It counts what is waiting and takes the color of the most urgent. */
-export function Notifications() {
-  return useIsAdmin() ? <ForAdmins /> : <BellLink />
+/** How many of those only an admin can deal with are waiting. */
+const ForAdmins = createContext(0)
+
+/**
+ * Counts them once for every page, since asking again with each page's bell would have the server list its plugins
+ * whenever someone goes to another page.
+ */
+export function WaitingForAdmins({ children }: { children: ReactNode }) {
+  return useIsAdmin() ? <Counted>{children}</Counted> : children
 }
 
-/** Admins also wait on access requests and what Signal K itself needs, which only they can ask the server for. */
-function ForAdmins() {
+function Counted({ children }: { children: ReactNode }) {
   const { requests, failed } = useAccessRequests()
   // Requests that can't be loaded count as one, since the page then has something to say.
-  return <BellLink forAdmins={requests.length + (failed ? 1 : 0) + useHousekeeping().length} />
+  return <ForAdmins value={requests.length + (failed ? 1 : 0) + useHousekeeping().length}>{children}</ForAdmins>
 }
 
-function BellLink({ forAdmins = 0 }: { forAdmins?: number }) {
+/** The bell beside every page's buttons, for everyone. It counts what is waiting and takes the color of the most urgent. */
+export function Notifications() {
   const { pathname } = useLocation()
   // One that was acknowledged stays listed while it lasts, and no longer waits on anyone.
   const waiting = useBoatNotifications().filter((n) => !n.isAcknowledged)
-  const count = waiting.length + forAdmins
+  const count = waiting.length + use(ForAdmins)
   const isCurrent = pathname === '/notifications'
   return (
     <ButtonLink

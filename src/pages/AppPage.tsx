@@ -17,7 +17,9 @@ import { useLayout } from '@/home/useLayout'
 export function AppPage() {
   const { id } = useParams()
   const apps = useApps()
-  const [attempt, setAttempt] = useState(0)
+  // Where the app was when it was last reloaded.
+  const [reloaded, setReloaded] = useState({ id, open: '', count: 0 })
+  const frame = useRef<HTMLDivElement>(null)
   const { markUsed, isPending } = useLayout()
   const app = apps.data?.find((each) => each.id === id)
   const isHere = !!app
@@ -41,7 +43,11 @@ export function AppPage() {
         <Notifications />
         {app && (
           <MoreMenu>
-            <DropdownMenuItem onClick={() => setAttempt((count) => count + 1)}>
+            <DropdownMenuItem
+              onClick={() =>
+                setReloaded(({ count }) => ({ id, open: placeIn(frame.current) ?? app.open, count: count + 1 }))
+              }
+            >
               <RotateCw /> Reload
             </DropdownMenuItem>
             <DropdownMenuItem render={<a href={app.open} target="_blank" rel="noreferrer" />}>
@@ -50,11 +56,14 @@ export function AppPage() {
           </MoreMenu>
         )}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div ref={frame} className="min-h-0 flex-1 overflow-y-auto">
         <Loaded query={apps} what="this app">
           {() =>
             app ? (
-              <AppFrame key={attempt} app={app} />
+              <AppFrame
+                key={reloaded.count}
+                app={reloaded.id === id && reloaded.open ? { ...app, open: reloaded.open } : app}
+              />
             ) : (
               <Message title="This app isn’t here" action={<ButtonLink to="/">See the boat’s apps</ButtonLink>}>
                 It may have been disabled or uninstalled.
@@ -65,4 +74,10 @@ export function AppPage() {
       </div>
     </div>
   )
+}
+
+/** The address an app has gone to in its frame. Nothing when it can't be seen, as on another site or after an error. */
+function placeIn(holder: HTMLElement | null) {
+  const address = holder?.querySelector('iframe')?.contentDocument?.URL
+  return address?.startsWith('http') ? address : undefined
 }

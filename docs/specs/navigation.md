@@ -83,7 +83,7 @@ An app opens under a slim bar of ours. It holds, from the left:
 - **The bell**
 - **"…",** a menu with "Reload", and "Open in new tab" on the web
 
-Back leads to the page before the app, whatever was done inside it, or to Home when the app was opened from a link. A browser from before 2026, which can't tell the app's own steps apart, always goes Home. The bar is there while an app loads, when it fails, and when it is gone. An app shown on a dashboard has no bar.
+Back leads to the page before the app, whatever was done inside it, or to Home when the app was opened from a link. Safari before 26.2 and Firefox before 147 can't tell the app's own steps apart, so there it always leads Home. Reload keeps the page of the app that is open. The bar is there while an app loads, when it fails, and when it is gone. An app shown on a dashboard has no bar.
 
 The rest of the screen is the app's:
 

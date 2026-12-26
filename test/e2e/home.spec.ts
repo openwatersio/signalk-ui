@@ -267,12 +267,15 @@ test.describe('the bar over an app', () => {
   test('reloads the app, and opens it in a new tab', async ({ page }) => {
     await page.goto(KIP)
     await expect(page.getByRole('heading', { level: 1, name: 'KIP' })).toBeVisible()
+    await inside(page).getByRole('link', { name: 'Charts' }).click()
     const before = await inside(page).getByText(/^Load/).textContent()
     await page.getByRole('button', { name: 'More' }).click()
     await expect(page.getByRole('menuitem')).toHaveText(['Reload', 'Open in new tab'])
     await expect(page.getByRole('menuitem', { name: 'Open in new tab' })).toHaveAttribute('target', '_blank')
     await page.getByRole('menuitem', { name: 'Reload' }).click()
     await expect(inside(page).getByText(/^Load/)).not.toHaveText(before!)
+    // It stays where it was.
+    expect(page.frames().at(-1)!.url()).toMatch(/#charts$/)
   })
 
   test('leads back to the page before, whatever was done in the app', async ({ page }) => {

@@ -8,6 +8,7 @@ import { usePublishedHeight } from '@/components/usePublishedHeight'
 import { BackgroundProvider, photoFailed, useBackground } from '@/home/backgrounds'
 import { Logo } from './Logo'
 import { menuIcon, menuItem, NAVIGATION, SETTINGS } from './navigation'
+import { WaitingForAdmins } from './Notifications'
 import { RestartBar } from './Restart'
 import { setWindowColor } from './theme'
 import { mix, parse, scrimFor, shade, toHex, topOf, type Rgb, type Top } from './windowColor'
@@ -50,7 +51,9 @@ export function Shell() {
         <Bars />
         <main ref={main} className="min-h-0 flex-1 scroll-pt-24 overflow-y-auto">
           <BackgroundProvider value={photo}>
-            <Outlet />
+            <WaitingForAdmins>
+              <Outlet />
+            </WaitingForAdmins>
           </BackgroundProvider>
         </main>
       </div>
