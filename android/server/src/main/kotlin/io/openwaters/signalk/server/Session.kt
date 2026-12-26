@@ -948,8 +948,8 @@ class Session(
                     val ids = state.notices.mapTo(mutableSetOf()) { it.id }
                     if (_housekeeping.value.undismissed.keys.any { it !in ids }) _housekeeping.update { it.copy(undismissed = it.undismissed.filterKeys(ids::contains)) }
                     if (listsProblem != null && !listing.isActive) listing = launch { readLists(http) }
-                    // An event that was missed would leave a change on its way forever. A restart reads for itself, and two would
-                    // each make the other's answer an old one.
+                    // An event that was missed would leave a change on its way forever. A restart reads for itself, and this
+                    // would make its answer an old one.
                     val isRestarting = _housekeeping.value.restart == Restart.Asking
                     if ((state.isChanging || !isStoreCurrent) && !storing.isActive && !isRestarting) storing = launch { readStore(http) }
                     // The server doesn't tell anyone that another admin dismissed one.
