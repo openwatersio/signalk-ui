@@ -242,6 +242,10 @@ describe('what Signal K found on the network', () => {
     expect(toServer(form).options).toMatchObject({ useCanName: true, port: 2002 })
     expect(toServer(form).options).not.toHaveProperty('createDevice')
     expect(toServer({ ...form, host: '10.0.0.7' }).options!.createDevice).toBe(true)
+    // One that got its address later sends too.
+    const listening = { ...gateway, options: toServer(form).options }
+    expect(toServer({ ...toForm(listening), host: '10.0.0.7' }, listening).options!.createDevice).toBe(true)
+    expect(toServer(toForm(listening), listening).options).not.toHaveProperty('createDevice')
     const isValid = (form: object, current?: Connection) => {
       const schema = connectionSchema([], current)
       return validator.isValid(schema, form, schema)

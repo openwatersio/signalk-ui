@@ -416,16 +416,19 @@ export function toServer(form: ConnectionForm, original?: Connection): Connectio
   if ('password' in shown && sameKind && original.options?.password && !shown.password) shown.password = ''
   // Set by hand means the boat it names, which the form doesn't show.
   if (shown.selfHandling === 'manualSelf' && form.remoteSelf !== undefined) shown.remoteSelf = form.remoteSelf
-  const hidden = hiddenOptions(type, kind, original)
-  // With no address it would send to every device on the network.
-  if (kind === 'ydwg02-udp-canboatjs' && !shown.host) delete hidden.createDevice
+  const hidden: Record<string, unknown> = sameKind ? { ...original.options } : hiddenOptions(type, kind, original)
+  // With no address it would send to every device on the network, so it only listens until it has one.
+  if (kind === 'ydwg02-udp-canboatjs') {
+    if (!shown.host && !sameKind) delete hidden.createDevice
+    else if (shown.host && !original?.options?.host) hidden.createDevice ??= true
+  }
   return {
     id,
     enabled,
     logging,
     type,
     options: {
-      ...(sameKind ? original.options : hidden),
+      ...hidden,
       ...(kind !== undefined && { type: kind }),
       ...shown
     },
