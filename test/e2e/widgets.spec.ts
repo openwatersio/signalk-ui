@@ -861,7 +861,7 @@ for (const width of [320, 390, 412, 430])
     }
   })
 
-test('a number that gets longer keeps its smaller size when it gets shorter again, and eases to it', async ({
+test('a number that gets longer is smaller at once, stays so when it is short again, and eases back after the hold', async ({
   page
 }) => {
   const AMPS = 'electrical.batteries.house.current'
@@ -886,6 +886,8 @@ test('a number that gets longer keeps its smaller size when it gets shorter agai
     )
   await seed('user', [{ type: 'widget', id: 'w1', widget: 'number', size: '1x1', paths: { value: { path: AMPS } } }])
   await page.emulateMedia({ reducedMotion: 'no-preference' })
+  // The hold is half a minute, which the test passes at once.
+  await page.clock.install()
   await page.goto('./')
   const number = tileOf(page, 'number').locator('.tabular-nums')
   await expect(number).toHaveText('-8.2')
@@ -914,10 +916,16 @@ test('a number that gets longer keeps its smaller size when it gets shorter agai
   const sizes = await shrinking
   const long = sizes.at(-1)!
   expect(long).toBeLessThan(short - 2)
-  // It passes through sizes between the two.
-  expect(sizes.some((each) => each < short - 1 && each > long + 1)).toBe(true)
+  // Never at a size in between, where it would be wider than its tile.
+  expect(new Set(sizes)).toEqual(new Set([long]))
 
   const staying = sizesUntil('-8.2')
   send(-8.2)
   expect(new Set(await staying)).toEqual(new Set([long]))
+
+  await page.clock.fastForward(30_000)
+  const growing = await sizesUntil('-8.2')
+  expect(growing.at(-1)).toBe(short)
+  // It passes through sizes between the two.
+  expect(growing.some((each) => each > long + 1 && each < short - 1)).toBe(true)
 })

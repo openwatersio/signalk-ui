@@ -159,8 +159,14 @@ function Alone({ slot, room, style, tile }: FigureProps) {
   return <Drawn slot={slot} room={useHeld(room, `${tile ?? ''} ${slot.format ?? ''}`)} style={style} />
 }
 
-// The room is eased, so a number that changes length doesn't jump to another size.
+/**
+ * A number in the room it is given. More room for a longer number is taken at once, so it is never wider than its
+ * tile. Less room is eased to, so a number doesn't jump to a larger size.
+ */
 function Drawn({ slot, room, style }: FigureProps) {
+  const [last, setLast] = useState({ room, isLonger: false })
+  if (last.room !== room) setLast({ room, isLonger: room > last.room })
+  const isLonger = last.room === room ? last.isLonger : room > last.room
   return (
     <span
       style={
@@ -170,7 +176,10 @@ function Drawn({ slot, room, style }: FigureProps) {
           color: isOff(slot.state) ? COLORS[slot.state] : undefined
         } as CSSProperties
       }
-      className="leading-none font-semibold tracking-tight whitespace-nowrap tabular-nums transition-[--figure-room] duration-300 ease-out motion-reduce:transition-none"
+      className={cn(
+        'leading-none font-semibold tracking-tight whitespace-nowrap tabular-nums',
+        !isLonger && 'transition-[--figure-room] duration-300 ease-out motion-reduce:transition-none'
+      )}
     >
       {slot.side === undefined ? slot.text : <Sided side={slot.side ?? undefined}>{slot.text}</Sided>}
     </span>
