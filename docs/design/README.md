@@ -49,6 +49,7 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 - **A mark beside a number is centered on the number.** A chevron or icon in a line of text lines up with the middle of the digits, not with the line they stand on, at every text size.
 - **An angle is drawn at its own size.** A rudder that turns 35° either way is an arc of 70°, not a full dial, and its zero is where it is on the boat.
 - **Courses, headings and bearings are whole degrees by default.** Someone who wants decimals sets them for the value or on one widget.
+- **A heading names what is under it, never what it isn't.** "Other", "More" or "Something else" says only that something came before. When no name fits, the group usually needs no heading: a form under a list of choices is plainly a form.
 - **Text never repeats what is next to it.** A line under a title, label or button adds something, or isn't there. Under "Restarting Signal K…" that is what to do if it takes too long, and until then nothing. What the page will do by itself, such as carry on afterwards, goes without saying.
 - **Places are named from where the reader is.** "This" and "here" mean the phone or tablet they hold. The server's machine is "the computer Signal K runs on".
 - **Text does not break at random.** A label stays on one line, or breaks where a reader would pause. Where it can't fit, it gets a shorter form before it is cut off.

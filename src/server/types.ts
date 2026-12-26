@@ -323,6 +323,8 @@ export interface Connection {
   json?: string
   /** Sent when saving under a new name. */
   originalId?: string
+  /** Signal K found it on the network. Saved with the name it was found by, it leaves that list. */
+  wasDiscovered?: boolean
 }
 
 export interface Statistics {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Connection } from '@/server/types'
-import { connectionSchema, toForm, toServer, typeTitle } from './connections'
+import { connectionSchema, describeFound, foundForm, foundToServer, toForm, toServer, typeTitle } from './connections'
 
 const nmea: Connection = {
   id: 'plotter',
@@ -173,5 +173,62 @@ describe('connections', () => {
   it('reads a playback file', () => {
     const file: Connection = { id: 'f', type: 'FileStream', options: { dataType: 'NMEA0183', filename: '/x.log' } }
     expect(toServer(toForm(file), file).options).toEqual({ dataType: 'NMEA0183', filename: '/x.log' })
+  })
+})
+
+describe('what Signal K found on the network', () => {
+  const signalK = (type: string, port: number): Connection => ({
+    id: `${type}-openplotter.local:${port} (10.0.0.9)`,
+    type: 'SignalK',
+    enabled: false,
+    options: { type, host: 'openplotter.local', port, address: '10.0.0.9' }
+  })
+  const zeus: Connection = {
+    id: 'Zeus (12345)',
+    type: 'NMEA0183',
+    enabled: true,
+    options: { type: 'tcp', host: '10.0.0.5', port: 10110 }
+  }
+
+  it('is listed by name and type, and by how it connects when two are alike', () => {
+    const lines = (...found: Connection[]) => describeFound(found).map(({ name, line }) => [name, line])
+    expect(lines(zeus, signalK('ws', 3000))).toEqual([
+      ['Zeus (12345)', 'NMEA 0183'],
+      ['openplotter.local', 'Signal K']
+    ])
+    expect(lines(signalK('ws', 3000), signalK('wss', 3443))).toEqual([
+      ['openplotter.local', 'Signal K · WebSocket'],
+      ['openplotter.local', 'Signal K · Secure WebSocket']
+    ])
+  })
+
+  it('starts turned on, with a name that can be used', () => {
+    const named = (id: string, existing: string[] = []) =>
+      foundForm(
+        { ...zeus, id },
+        existing.map((each) => ({ ...zeus, id: each }))
+      ).id
+    expect(named('Zeus (12345)')).toBe('Zeus-12345')
+    expect(named('Maretron-IPG-10.0.0.5')).toBe('Maretron-IPG-10-0-0-5')
+    expect(named('new')).toBe('new-2')
+    expect(named('WLN10', ['WLN10', 'WLN10-2'])).toBe('WLN10-3')
+    expect(foundForm(signalK('ws', 3000), [])).toMatchObject({
+      id: 'openplotter',
+      enabled: true,
+      kind: 'ws',
+      port: 3000
+    })
+  })
+
+  it('is saved as found, with its port as the server wrote it', () => {
+    const found: Connection = { id: 'WLN10', type: 'NMEA0183', enabled: true, options: { type: 'udp', port: '2000' } }
+    const form = foundForm(found, [])
+    expect(foundToServer({ ...form, id: 'wind' }, found)).toMatchObject({
+      id: 'wind',
+      originalId: 'WLN10',
+      wasDiscovered: true,
+      options: { type: 'udp', port: '2000' }
+    })
+    expect(foundToServer({ ...form, port: 2001 }, found).options!.port).toBe(2001)
   })
 })

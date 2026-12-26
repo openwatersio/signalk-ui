@@ -131,6 +131,13 @@ export const queries = {
     staleTime: Infinity,
     enabled: false
   }),
+  /** What Signal K has found on the network since it was last asked to search. It only comes as events. */
+  discovered: queryOptions({
+    queryKey: ['discovered'],
+    queryFn: (): Connection[] => [],
+    staleTime: Infinity,
+    enabled: false
+  }),
   priorities: queryOptions({ queryKey: ['priorities'], queryFn: () => request<Priorities>('/skServer/priorities') }),
   sourceGroups: queryOptions({
     queryKey: ['sourceGroups'],
@@ -641,15 +648,26 @@ export function useRenameSource() {
   })
 }
 
-/** The server restarts just that connection. A new one is added; one with `originalId` replaces it. */
+/** The server restarts just that connection. A new one is added; one with `originalId` replaces it, unless that is what it was found by. */
 export function useSaveConnection() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: (c: Connection) =>
-      c.originalId
+      c.originalId && !c.wasDiscovered
         ? request(`/skServer/providers/${encodeURIComponent(c.originalId)}`, { method: 'PUT', body: c })
         : request('/skServer/providers', { method: 'POST', body: c }),
     onSuccess: () => client.invalidateQueries({ queryKey: queries.connections.queryKey })
+  })
+}
+
+/** Everything found comes as an event, so this only starts it. The server drops what it found before. */
+export function useDiscover() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () => {
+      client.setQueryData(queries.discovered.queryKey, [])
+      return request('/skServer/runDiscovery', { method: 'PUT' })
+    }
   })
 }
 

@@ -63,6 +63,12 @@ it('can’t cancel what is already being saved', async () => {
   expect(screen.getByRole('button', { name: 'Cancel' })).toHaveProperty('disabled', true)
 })
 
+it('has nothing unsaved when a default brings up more settings with defaults', async () => {
+  show(connectionSchema([]), { enabled: true, logging: false })
+  expect(await screen.findByLabelText('Baud rate')).toHaveProperty('value', '115200')
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+})
+
 it('undoes changes', async () => {
   const { user } = show(schema, { name: 'Bow' })
   await user.type(screen.getByLabelText(/^Name/), ' anchor')

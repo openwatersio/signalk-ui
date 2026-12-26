@@ -19,6 +19,8 @@ type Field =
 interface Kind {
   title: string
   fields: Field[]
+  /** Fields it works without. */
+  optional?: Field[]
   /** Defaults for a new connection of this kind. */
   defaults?: Record<string, unknown>
   /** What a new connection of this kind is saved with that isn't on the form. */
@@ -57,6 +59,8 @@ const KINDS: Record<string, { title: string; kinds: Record<string, Kind> }> = {
       'ydwg02-udp-canboatjs': {
         title: 'Yacht Devices YDWG-02 or YDEN-02, over UDP',
         fields: ['host', 'port'],
+        // Without it, the server sends to every device on the network.
+        optional: ['host'],
         hidden: AS_DEVICE
       },
       'navlink2-tcp-canboatjs': { title: 'Digital Yacht NavLink 2, over TCP', fields: ['host', 'port'] },
@@ -323,8 +327,9 @@ export function connectionSchema(ports: string[], current?: Connection, hasCanbo
                   },
                   required: kind.fields.filter(
                     (f) =>
-                      ['device', 'host', 'interface', 'gpio'].includes(f) ||
-                      (f === 'baudrate' && !kind.defaults?.baudrate)
+                      !kind.optional?.includes(f) &&
+                      (['device', 'host', 'interface', 'gpio'].includes(f) ||
+                        (f === 'baudrate' && !kind.defaults?.baudrate))
                   )
                 }))
               }
@@ -424,4 +429,38 @@ export function toServer(form: ConnectionForm, original?: Connection): Connectio
     },
     ...(original && { originalId: original.id })
   }
+}
+
+/* What Signal K found on the network */
+
+/** The names of the ones on the list, with the type under each, and how it connects where only that tells two apart. */
+export function describeFound(found: Connection[]) {
+  const rows = found.map((c) => ({ connection: c, name: foundName(c), line: KINDS[c.type]?.title ?? c.type }))
+  const isAlike = (a: (typeof rows)[number]) =>
+    rows.some((b) => b !== a && b.name === a.name && b.connection.type === a.connection.type)
+  return rows.map((row) => (isAlike(row) ? { ...row, line: typeTitle(row.connection) } : row))
+}
+
+/** Signal K names another server by its protocol, host, port and address together. The host is what people know. */
+const foundName = ({ id, type, options }: Connection) =>
+  (type === 'SignalK' && String(options?.host ?? '').replace(/\.$/, '')) || id
+
+/** The form for one that was found. A name can't have dots or spaces, or be one that another connection has. */
+export function foundForm(found: Connection, existing: Connection[]): ConnectionForm {
+  const name = foundName(found)
+    .replace(/\.local$/i, '')
+    .replace(/[^\p{L}\p{N}_-]+/gu, '-')
+    .replace(/^-+|-+$/g, '')
+  const isTaken = (id: string) => id === 'new' || existing.some((c) => c.id === id)
+  let id = name
+  for (let n = 2; isTaken(id); n++) id = `${name}-${n}`
+  return { ...toForm(found), id, enabled: true, logging: false }
+}
+
+/** The server knows one it has by its port, written the way it was found, and would otherwise find it again. */
+export function foundToServer(form: ConnectionForm, found: Connection): Connection {
+  const next = toServer(form)
+  const { port } = found.options ?? {}
+  if (port !== undefined && String(next.options?.port) === String(port)) next.options!.port = port
+  return { ...next, wasDiscovered: true, originalId: found.id }
 }

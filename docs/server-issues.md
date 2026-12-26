@@ -379,6 +379,15 @@ These would help other clients the most:
 - **In this UI:** the bar that asks for a restart goes, and Settings says that Signal K is up to date, though it hasn't restarted.
 - **Status:** not reported upstream.
 
+## A search of the network throws when it finds a gateway
+
+- **Where:** `discover` in canboatjs, `lib/discovery.ts`, which `PUT /skServer/runDiscovery` runs.
+- **What happens:** when it hears a Yacht Devices gateway on UDP port 2002, it closes its socket. Five seconds later its timer closes the same socket again, and Node throws `ERR_SOCKET_DGRAM_NOT_RUNNING`. The server catches it and goes on, with "Uncaught exception" in its log.
+- **Evidence:** read in canboatjs as shipped with 2.38.2. Closing a socket twice was reproduced in Node, not on a server with a gateway.
+- **In this UI:** Add connection starts a search each time it opens, as the stock admin UI's Connections page does, so the message can show up in the log.
+- **What would need to change:** the timer would close the socket only if nothing was found, as the search for the Maretron IPG100 beside it does.
+- **Status:** not reported upstream.
+
 ## Nothing says that saved settings wait for a restart
 
 - **Where:** `src/serverroutes.ts`, `PUT /skServer/settings` and `PUT /skServer/security/config`. The first saves the server's features, network, log and timeout settings, and answers "Settings changed". The second saves its security settings, and answers "security config saved".

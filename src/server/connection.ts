@@ -24,7 +24,8 @@ import type {
   ServerSettings,
   Statistics,
   Status,
-  Store
+  Store,
+  Connection as FoundConnection
 } from './types'
 
 export type ConnectionState = 'connecting' | 'open' | 'lost'
@@ -441,6 +442,9 @@ class Connection {
         break
       case 'DEBUG_SETTINGS':
         client.setQueryData(queries.debug.queryKey, data as DebugSettings)
+        break
+      case 'DISCOVERY_CHANGED':
+        client.setQueryData(queries.discovered.queryKey, data as FoundConnection[])
         break
       case 'RESTORESTATUS':
         client.setQueryData(queries.restore.queryKey, data as RestoreStatus)
