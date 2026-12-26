@@ -47,13 +47,13 @@ export function useNames() {
 }
 
 /**
- * The steps of an address after `base`, each as it was written into it. The router's own rest of an address has a `/`
- * for a `%2F`, so a step with a slash in it reads as two, and a step that is empty is easily lost. A slash at the end
- * adds no step.
+ * The steps of an address after its first, each as it was written into it. The router's own rest of an address has a
+ * `/` for a `%2F`, so a step with a slash in it reads as two (https://github.com/remix-run/react-router/issues/11293).
+ * The first step is the router's to match, in any case it likes. A slash at the end adds no step. This can go once
+ * src/lib/address.test.ts passes with `useParams()['*']` alone.
  */
-export function stepsIn(pathname: string, base: string): string[] {
-  if (pathname !== base && !pathname.startsWith(`${base}/`)) return []
-  const steps = pathname.slice(base.length + 1).split('/')
+export function stepsIn(pathname: string): string[] {
+  const steps = pathname.split('/').slice(2)
   if (steps.at(-1) === '') steps.pop()
   return steps.map(decoded)
 }

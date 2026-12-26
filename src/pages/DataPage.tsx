@@ -135,9 +135,9 @@ function within(items: readonly Item[], path: string) {
  * Pausing holds every value on these pages still. What needs someone doesn't wait: notifications go on arriving.
  */
 export function DataPage() {
-  // Read from the address itself, since a part of a path can be empty or have a slash in it.
+  // Read from the address itself, since a part of a path can have a slash in it.
   const { pathname } = useLocation()
-  const place = useMemo(() => placeAt(stepsIn(pathname, '/data')), [pathname])
+  const place = useMemo(() => placeAt(stepsIn(pathname)), [pathname])
   const isList = place.isList
   const context = place.isList ? SELF : place.context
   const asked = place.isList ? '' : place.path

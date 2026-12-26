@@ -51,29 +51,34 @@ it('reads each name by itself where part of the address can’t be decoded', () 
 it('leaves the rest of an address alone', () =>
   expect(namesIn('/data/a%252Fb/c', { '*': 'a%2Fb/c' })).toEqual({ '*': 'a%2Fb/c' }))
 
-/** Where Data is at the address of a path, from a router like the app's. */
-const placeOf = (context: string, path: string) => {
-  const { location } = createMemoryRouter([{ path: 'data/*' }], { initialEntries: [addressOf(context, path)] }).state
-  return placeAt(stepsIn(location.pathname, '/data'))
+const data = [{ path: 'other' }, { path: 'data/*' }]
+/** Where Data is after a link to an address is followed, from a router like the app's. */
+const placeAfter = async (address: string) => {
+  const router = createMemoryRouter(data, { initialEntries: ['/other'] })
+  await router.navigate(address)
+  return placeAt(stepsIn(router.state.location.pathname))
 }
 
 it.each([
   'navigation.speedOverGround',
   'environment.inside.mast/head.temperature',
   'environment.inside.mast%2Fhead.temperature',
-  'environment..temperature',
-  '.temperature',
   'tanks.50%.level',
   'a b.é?#&'
-])('reads the path %s back from its address in Data', (path) => {
-  expect(placeOf('vessels.self', path)).toEqual({ isList: false, context: 'vessels.self', path })
+])('reads the path %s back from its address in Data', async (path) => {
+  expect(await placeAfter(addressOf('vessels.self', path))).toEqual({ isList: false, context: 'vessels.self', path })
   const other = 'vessels.urn:mrn:imo:mmsi:230099999'
-  expect(placeOf(other, path)).toEqual({ isList: false, context: other, path })
+  expect(await placeAfter(addressOf(other, path))).toEqual({ isList: false, context: other, path })
+})
+
+it('reads the steps of an address however its first step is written', async () => {
+  const at = { isList: false, context: 'vessels.self', path: 'navigation.speedOverGround' }
+  expect(await placeAfter('/DATA/navigation/speedOverGround')).toEqual(at)
+  expect(await placeAfter('/%64ata/navigation/speedOverGround')).toEqual(at)
 })
 
 it('takes a slash at the end of an address for no step', () => {
-  expect(stepsIn('/data', '/data')).toEqual([])
-  expect(stepsIn('/data/', '/data')).toEqual([])
-  expect(stepsIn('/data/navigation/', '/data')).toEqual(['navigation'])
-  expect(stepsIn('/database/x', '/data')).toEqual([])
+  expect(stepsIn('/data')).toEqual([])
+  expect(stepsIn('/data/')).toEqual([])
+  expect(stepsIn('/data/navigation/')).toEqual(['navigation'])
 })

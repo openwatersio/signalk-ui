@@ -61,6 +61,13 @@ These would help other clients the most:
 - **Evidence:** seen on 2.38.2 while building this UI.
 - **In this UI:** it leaves the colons as they are.
 
+The same handling is behind metadata for a value whose path has a slash in one part, such as `environment.inside.mast/head.temperature`:
+
+- **Where:** `src/put.ts`, which takes the path of a `PUT` to `…/meta/…` as it arrives.
+- **What happens:** the part can only be sent as `mast%2Fhead`, since a plain slash would be two parts. `PUT /signalk/v1/api/vessels/self/environment/inside/mast%2Fhead/temperature/meta/displayName` answers 202, and the value still has no name afterwards.
+- **Evidence:** tried on the 2.38.2 server the browser tests run against.
+- **In this UI:** Data opens such a value, and what its settings save does not reach it.
+
 ## One subscription can't be ended alone
 
 - **Where:** `src/subscriptionmanager.ts` in 2.38.2.
