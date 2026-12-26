@@ -266,7 +266,7 @@ The first is what everyone gets, and the second is there when it isn't enough.
 ### Moving between dashboards
 
 - **Each dashboard is a place in the [main menu](navigation.md),** first in the list, with its own icon and name. That is its one way in on every screen: there are no tabs, dots or swiping between them.
-- **The first is called Home** and headed by [the boat's name](#the-header). It has a house for its icon until it is given another.
+- **The first is called Home** and headed by [the boat's name](#the-header). It has a house for its icon.
 - **Every other dashboard is headed by its own name.**
 - **On the web, Back returns to the page before,** as it does from any place in the menu. [The menu's spec](navigation.md#what-is-in-it) has the phones.
 - **The address holds the dashboard,** as `?page=` and the dashboard's id, so it can be bookmarked or set as what a helm display opens on. Home has no id in its address. An address for one that is gone shows Home.
@@ -285,7 +285,7 @@ What is built differs: the dashboards are tabs in the bar at the top of Home, or
 - **Dashboards are saved with the layout,** in the same places and for the same people as in [Saving](#saving). An admin's "Save for everyone" gives the whole boat the same dashboards to start from.
 - **Dragging to the next dashboard,** by taking an app or widget to the edge of the screen, is not built.
 
-What is built differs in where the first of these happens. A plus after the tabs or beside the dots adds a dashboard. A tab is dragged, or arrows at the ends of the row are touched, to move one. The name and icon are changed on the dashboard's tab, or in its heading where the dashboards are dots. A button in the bar removes it. The first can be moved, renamed and removed like the others.
+What is built differs, and goes once the list is there. A plus after the tabs or beside the dots adds a dashboard. A tab is dragged, or arrows at the ends of the row are touched, to move one. The name and icon are changed on the dashboard's tab, or in its heading where the dashboards are dots. A button in the bar removes it. All of these work on Home too, which the list leaves in its place.
 
 ### What is saved
 
