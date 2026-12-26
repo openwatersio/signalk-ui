@@ -6,7 +6,7 @@ The [Nightly workflow](../../.github/workflows/nightly.yml) uploads the iOS app 
 
 It runs at 10:47 UTC on the latest commit on `main`.
 
-1. **Chooses.** An app goes up if its folder changed since its last upload, and if it is switched on in the `NIGHTLY_APPS` variable. One whose last upload failed goes up too, because the store may have taken that build. An app that hasn't changed goes up again after about a month, because TestFlight builds stop working after 90 days.
+1. **Chooses.** An app goes up if its folder changed since its last upload, other than the notes beside its code, and if it is switched on in the `NIGHTLY_APPS` variable. One whose last upload failed goes up too, because the store may have taken that build. An app that hasn't changed goes up again after about a month, because TestFlight builds stop working after 90 days.
 2. **Tests** each app it is about to upload, the same way a pull request does. An app that fails isn't uploaded.
 3. **Uploads** each app on its own, so a problem with one doesn't hold back the other. Only one run goes at a time. The next one waits, and a newer one takes its place. Testers see [the text for that app](#what-testers-read), and under it the titles of the pull requests merged since the last build. The iOS app is built and signed on [our own Mac](ci-mac.md), or on GitHub's when ours doesn't answer. If ours goes away in the middle, GitHub's build may be refused because Apple has that number already. Start a new run then.
 

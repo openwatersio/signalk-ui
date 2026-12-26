@@ -75,6 +75,9 @@ export function isWanted({ app, event, chosen, scheduled, isChanged }) {
   return (scheduled ?? '').split(/[\s,]+/).includes(app) && isChanged
 }
 
+/** An app's folder, without the files beside its code that only people and git read, as in affects-native.sh. */
+export const contentsOf = (app) => ['--', app, `:(exclude,glob)${app}/*.md`, `:(exclude)${app}/.gitignore`]
+
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim()
 const isKnown = (commit) => {
   try {
@@ -114,7 +117,7 @@ async function main() {
   const outputs = { number: buildNumber(new Date()) }
   for (const app of Object.keys(APPS)) {
     const since = found[app] && isKnown(found[app]) ? found[app] : undefined
-    const isChanged = !since || unsure.has(app) || git('diff', '--name-only', since, 'HEAD', '--', app) !== ''
+    const isChanged = !since || unsure.has(app) || git('diff', '--name-only', since, 'HEAD', ...contentsOf(app)) !== ''
     const isUploading = isWanted({
       app,
       event: env.GITHUB_EVENT_NAME,

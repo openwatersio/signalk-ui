@@ -45,7 +45,8 @@ jobs:
 
       - id: changed
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BEFORE: ${{ github.event.before }}
+          IS_PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
           APP: ${{ inputs.app }}
         run: |
           case "$APP" in
@@ -53,6 +54,9 @@ jobs:
             ios | android) echo "$APP=true" | tee -a "$GITHUB_OUTPUT"; exit ;;
             *) echo "::error::There is no app called $APP."; exit 1 ;;
           esac
+          # The commit on main that a pull request is merged into here. The one GitHub names can be older, and then what
+          # others have merged since counts as this pull request's.
+          if [[ $IS_PULL_REQUEST == true ]]; then BASE=$(git rev-parse HEAD^1); else BASE=$BEFORE; fi
           # The first push to a branch has no commit before it.
           git cat-file -e "$BASE^{commit}" 2>/dev/null || BASE=$(git hash-object -t tree /dev/null)
           # Without --no-renames, a file moved out of an app would only show up where it went.
