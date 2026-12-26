@@ -1,6 +1,6 @@
 # Pages in the main menu
 
-An idea to look at, not a decision: Home's pages join the main menu, Notifications gets a more prominent place, and Account goes away.
+Home's pages join the main menu, Notifications becomes a bell beside each page's buttons, and Account becomes part of Settings.
 
 Pictures under "Today" are screenshots. Every other picture is a drawing: real pages with a drawn menu around them, and made-up pages named Tanks, Engines, Anchor and Passage. The phone apps are drawn around the web's Home, which is what the [widgets proposal](https://github.com/openwatersio/signalk-ui/pull/107) gives them.
 
@@ -56,7 +56,7 @@ An app has no bar of ours. On the web the menu stays beside it or under it. In t
 
 Each page is a place in the menu, first in the list. Home's own tabs and dots go away.
 
-These drawings already have the recommended answers to the two sections after this one: the bell is beside each page's buttons, and Account is gone.
+In these drawings the bell is beside each page's buttons and Account is gone, as the two sections after this one describe.
 
 ### On a phone
 
@@ -120,9 +120,9 @@ A tablet has a rail at the side:
 
 ## Notifications
 
-Three places for it. Each is drawn with an alarm and a warning waiting.
+It is a bell beside each page's buttons. Two other places for it follow, and each is drawn with an alarm and a warning waiting.
 
-### A: a bell beside each page's buttons
+### A bell beside each page's buttons
 
 It is in the same corner on every page and every size of screen. An open app gets a slim bar of ours, with Back, the bell and a menu.
 
@@ -139,7 +139,7 @@ On a phone the tabs stay under the app to begin with.
 - **Without:** the app has about 57 px more height. Another page is Back, then its tab.
 - **With:** another page is one tap away. The bar and the tabs together take about 105 px from the app.
 
-### B: a tab of its own
+### Not chosen: a tab of its own
 
 It keeps a place in the menu whatever else is there, which costs a phone one page. An open app stays as it is.
 
@@ -147,7 +147,7 @@ It keeps a place in the menu whatever else is there, which costs a phone one pag
 | --- | --- | --- | --- |
 | <img src="navigation/bell-b-phone.png" alt="A phone with Notifications as the fourth tab, before More" width="180"> | <img src="navigation/bell-b-wide.png" alt="A laptop with Notifications first in the menu" width="330"> | <img src="navigation/bell-b-app-wide.jpg" alt="KIP on a laptop with the bell first in the narrow menu" width="330"> | <img src="navigation/bell-b-app-phone.jpg" alt="KIP on a phone above tabs that include Notifications" width="180"> |
 
-### C: a line that shows while something waits
+### Not chosen: a line that shows while something waits
 
 Nothing shows until something waits. Then a line with its answers sits above the page, or above a phone's tabs, in place of the message over the page. It never covers an app. Notifications itself stays in the menu, or behind "…".
 
@@ -155,9 +155,9 @@ Nothing shows until something waits. Then a line with its answers sits above the
 | --- | --- | --- | --- |
 | <img src="navigation/bell-c-phone.png" alt="A phone with a red line above the tabs that says Shallow water and 1 more" width="180"> | <img src="navigation/bell-c-wide.png" alt="A laptop with a red line across the top of the page" width="330"> | <img src="navigation/bell-c-app-wide.jpg" alt="KIP on a laptop under the red line" width="330"> | <img src="navigation/bell-c-app-phone.jpg" alt="KIP on a phone above the red line and the tabs" width="180"> |
 
-**A is recommended.** Once pages fill a phone's tabs, Notifications is pushed behind "…". A keeps it in view on every page without taking a tab.
+**Why the bell.** Once pages fill a phone's tabs, Notifications is pushed behind "…". The bell keeps it in view on every page without taking a tab.
 
-What changes for an open app with A:
+What the bell changes for an open app:
 
 - It has a way back and a bell on every screen. Today the phone apps show neither.
 - "Open in new tab" has a menu to live in.
@@ -204,13 +204,13 @@ The person's name is at the foot of the side menu, and is a round button beside 
 - **Addresses.** `/settings` is the new first page, for everyone, and its search still finds the boat's settings. The list of the boat's settings gets an address of its own. Every other address stays: the pages under Settings, a page as `?page=` and its id, `/preferences` and `/notifications`.
 - **Five places on a phone.** [iOS](../design/ios.md#moving-around) and [Android](../design/android.md#moving-around) both stop at five, so "…" is the fifth from five places up. Android's "…" is ours to build. On an iPhone it is the system's.
 - **Every place always shows.** Settings is there for everyone on all three, where today it is for admins.
-- **An open app.** With A it has a bar of ours, which settles two of the [open questions](../specs/home.md#opening-an-app): "Open in new tab" goes in its menu, and a phone keeps its tabs under the app.
+- **An open app.** It has a bar of ours, which settles two of the [open questions](../specs/home.md#opening-an-app): "Open in new tab" goes in its menu, and a phone keeps its tabs under the app.
 - **The Underway page** in [pull request 112](https://github.com/openwatersio/signalk-ui/pull/112) becomes a place in the menu, reached by its name where a swipe over its chart would pan the chart.
 - **Widgets on the phones' Home** in [pull request 107](https://github.com/openwatersio/signalk-ui/pull/107) ends with pages swiped inside Home, as dots on an iPhone and tabs on Android. They would be places in each system's bar.
-- **Answering alarms on the phones** in [pull request 110](https://github.com/openwatersio/signalk-ui/pull/110) works in the Notifications tab. With A that page opens from the bell.
-- **The design guidelines** say the account menu holds actions for the whole server, that Account keeps the other ways in, and that the tab bar shows on every page but an open app. Each line follows whatever is chosen.
+- **Answering alarms on the phones** in [pull request 110](https://github.com/openwatersio/signalk-ui/pull/110) works in the Notifications tab. That page opens from the bell.
+- **The design guidelines** say the account menu holds actions for the whole server, that Account keeps the other ways in, and that the tab bar shows on every page but an open app. Each line changes to match.
 
-## Decided here
+## Decided
 
 - **A tablet has its menu on the left.**
 - **An iPad has both,** because the system's bar does both and lets the person choose.
@@ -223,10 +223,7 @@ The person's name is at the foot of the side menu, and is a round button beside 
 - **No address stops working.** The one new address is the list of the boat's settings.
 - **Account's content goes into Settings,** with the boat's settings under the boat's row.
 - **A phone keeps its tabs under an open app,** to begin with.
-
-## Questions
-
-1. **Do pages replace Home's tabs, dots and swiping?** Yes. A page then has one way in on every screen.
-2. **Does Data keep a tab on a phone once there are four pages?** No. The first four places show, and Data is behind "…".
-3. **Where does Notifications go?** A, the bell beside each page's buttons.
-4. **Does an open app get a slim bar of ours?** Yes, with A.
+- **Pages replace Home's tabs, dots and swiping.** A page has one way in on every screen.
+- **Data has no tab of its own on a phone once there are four pages.** The first four places show, and Data is behind "…".
+- **Notifications is a bell beside each page's buttons.**
+- **An open app gets a slim bar of ours,** with Back, the bell and a menu.
