@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { use, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from 'cn'
 import { MonitorSmartphone, UserPlus, X, type LucideIcon } from 'lucide-react'
@@ -11,10 +11,11 @@ import { useNow } from '@/data/useBoatData'
 import { dataPath } from '@/pages/DataPage'
 import { LEVEL_NAMES } from '@/data/meta'
 import { useBoatNotifications, useConnectionOpens, useHasBoatNotifications } from '@/server/connection'
-import { useIsAdmin, useLogin } from '@/server/queries'
+import { useIsAdmin } from '@/server/queries'
 import { isPerson, requestTitle, useAccessRequests } from './AccessRequest'
 import { close, idOf, NONE, track, type Lists, type Waiting } from './arrivals'
 import { useAnnouncements, type Announcement } from './housekeeping'
+import { CoveredContext } from './covered'
 import { useOnPage } from './inView'
 import { inOrder, subjectOf, titleOf, URGENT_LEVELS, type BoatNotification } from './model'
 import { Answers, LevelIcon, Standing, useIsUnheard } from './parts'
@@ -102,13 +103,12 @@ const unnamed = ({ notification }: Item, isHeard: boolean, isUnheard: boolean): 
 })
 
 function Arrivals({ forAdmins = {} }: { forAdmins?: Record<string, Announcement[] | undefined> }) {
-  const { data: login } = useLogin()
   const boat = useBoatNotifications()
   const hasBoat = useHasBoatNotifications()
   const opens = useConnectionOpens()
   const location = useLocation()
   // The page to sign in again covers whatever was in view.
-  const isCovered = !!login?.hasEnded
+  const isCovered = use(CoveredContext)
   const visible = useOnPage()
   const isInView = location.pathname === '/notifications' && !isCovered
   const now = useNow()
