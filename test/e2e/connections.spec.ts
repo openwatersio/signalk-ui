@@ -321,13 +321,18 @@ test('hears what is sent to Signal K’s own NMEA 0183 port', async ({ page }) =
 })
 
 test('fills in the form from what Signal K hears on the network', async ({ page }) => {
+  test.slow()
   // What a Digital Yacht WLN10 sends to everyone. Signal K listens for it for a few seconds.
   const wind = createSocket('udp4')
   const sending = setInterval(() => wind.send('$IIMWV,084.0,R,10.4,N,A*04\r\n', 2000, '127.0.0.1'), 100)
   try {
-    await page.goto('#/settings/connections')
-    await page.getByRole('link', { name: 'Add connection' }).click()
     const found = page.getByRole('main').getByRole('link', { name: 'WLN10 NMEA 0183' })
+    // It listens on a port that every server on this computer shares, so another one's search can be in the way.
+    await expect(async () => {
+      await page.goto('about:blank')
+      await page.goto('#/settings/connections/new')
+      await expect(found).toBeVisible({ timeout: 6000 })
+    }).toPass()
     await found.click()
     await expect(page.getByRole('heading', { name: 'Discovered connections' })).toHaveCount(0)
     await expect(page.getByRole('combobox', { name: 'Type' })).toContainText('NMEA 0183')
@@ -338,7 +343,11 @@ test('fills in the form from what Signal K hears on the network', async ({ page 
     await page.getByRole('button', { name: 'Add connection' }).click()
     await expect(page).toHaveURL(/\/connections\/here$/)
     const [saved] = (await connections(page)).filter(({ id }) => id === 'here')
-    expect(saved).toMatchObject({ enabled: true, type: 'NMEA0183', options: { type: 'udp', port: '2000' } })
+    expect(saved).toMatchObject({ enabled: true, type: 'NMEA0183', options: { type: 'udp', port: 2000 } })
+    // It is still being heard, and isn't offered again.
+    await page.goto('#/settings/connections/new')
+    await expect(page.getByRole('heading', { name: 'Discovered connections' })).toBeVisible()
+    await expect(found).toHaveCount(0)
   } finally {
     clearInterval(sending)
     wind.close()
@@ -372,8 +381,9 @@ test('lists what was found over the form, and keeps what was typed', async ({ pa
   await expect(page.getByLabel(/^Name/)).toHaveValue('openplotter')
   await expect(page.getByRole('switch', { name: 'Turned on' })).toBeChecked()
   await expect(page.getByLabel(/^Address/)).toHaveValue('openplotter.local')
+  // Back to the list, which is still there.
   await page.goBack()
-  await expect(heading).toBeVisible()
+  await expect(row).toBeVisible()
   await expect(page.getByLabel(/^Name/)).toHaveValue('')
 })
 

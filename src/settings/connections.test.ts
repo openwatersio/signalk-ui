@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import validator from '@rjsf/validator-ajv8'
 import type { Connection } from '@/server/types'
-import { connectionSchema, describeFound, foundForm, foundToServer, toForm, toServer, typeTitle } from './connections'
+import { connectionSchema, describeFound, foundForm, notAdded, toForm, toServer, typeTitle } from './connections'
 
 const nmea: Connection = {
   id: 'plotter',
@@ -210,7 +211,7 @@ describe('what Signal K found on the network', () => {
       ).id
     expect(named('Zeus (12345)')).toBe('Zeus-12345')
     expect(named('Maretron-IPG-10.0.0.5')).toBe('Maretron-IPG-10-0-0-5')
-    expect(named('new')).toBe('new-2')
+    expect(named('New.local')).toBe('New-2')
     expect(named('WLN10', ['WLN10', 'WLN10-2'])).toBe('WLN10-3')
     expect(foundForm(signalK('ws', 3000), [])).toMatchObject({
       id: 'openplotter',
@@ -220,15 +221,32 @@ describe('what Signal K found on the network', () => {
     })
   })
 
-  it('is saved as found, with its port as the server wrote it', () => {
-    const found: Connection = { id: 'WLN10', type: 'NMEA0183', enabled: true, options: { type: 'udp', port: '2000' } }
-    const form = foundForm(found, [])
-    expect(foundToServer({ ...form, id: 'wind' }, found)).toMatchObject({
-      id: 'wind',
-      originalId: 'WLN10',
-      wasDiscovered: true,
-      options: { type: 'udp', port: '2000' }
-    })
-    expect(foundToServer({ ...form, port: 2001 }, found).options!.port).toBe(2001)
+  it('leaves out what is already a connection', () => {
+    const wlan: Connection = { id: 'WLN10', type: 'NMEA0183', options: { type: 'udp', port: '2000' } }
+    const saved = (c: Connection, options: object) => ({ ...c, id: 'mine', options: { ...c.options, ...options } })
+    const found = [wlan, zeus, signalK('ws', 3000)]
+    expect(notAdded(found, [])).toEqual(found)
+    expect(notAdded(found, [saved(wlan, { port: 2000 }), saved(signalK('ws', 3000), { host: '10.0.0.9' })])).toEqual([
+      zeus
+    ])
+    expect(notAdded([zeus], [saved(zeus, { host: '10.0.0.6' })])).toEqual([zeus])
+  })
+
+  it('only listens to a gateway without an address, and keeps asking for one that was set', () => {
+    const gateway: Connection = {
+      id: 'YDGW',
+      type: 'NMEA2000',
+      options: { type: 'ydwg02-udp-canboatjs', port: '2002' }
+    }
+    const form = foundForm(gateway, [])
+    expect(toServer(form).options).toMatchObject({ useCanName: true, port: 2002 })
+    expect(toServer(form).options).not.toHaveProperty('createDevice')
+    expect(toServer({ ...form, host: '10.0.0.7' }).options!.createDevice).toBe(true)
+    const isValid = (form: object, current?: Connection) => {
+      const schema = connectionSchema([], current)
+      return validator.isValid(schema, form, schema)
+    }
+    expect(isValid(form)).toBe(true)
+    expect(isValid(form, { ...gateway, options: { ...gateway.options, host: '10.0.0.7' } })).toBe(false)
   })
 })
