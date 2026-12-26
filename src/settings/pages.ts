@@ -76,6 +76,14 @@ const serverPages = (server?: ServerSettings): SettingsPage[] => [
   }
 ]
 
+export const PREFERENCES: SettingsPage = {
+  to: '/preferences',
+  title: 'Preferences',
+  line: 'Colors, units, sound and the Home background',
+  keywords:
+    'appearance theme automatic light dark night mode red background photo picture metric imperial nautical knots feet meters fahrenheit celsius'
+}
+
 /** What search finds besides the pages Settings lists. */
 const FOUND_ONLY: SettingsPage[] = [
   {
@@ -84,13 +92,7 @@ const FOUND_ONLY: SettingsPage[] = [
     line: 'Which one is running, and its update',
     keywords: 'server upgrade'
   },
-  {
-    to: '/preferences',
-    title: 'Preferences',
-    line: 'Colors, units, sound and the Home background',
-    keywords:
-      'appearance theme automatic light dark night mode red background photo picture metric imperial nautical knots feet meters fahrenheit celsius'
-  }
+  PREFERENCES
 ]
 
 interface Situation {

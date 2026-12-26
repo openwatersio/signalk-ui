@@ -102,7 +102,7 @@ A device's request is answered in Notifications too.
 
 ## Where each page goes
 
-Every page in the stock UI.
+Every page in the stock UI. What is under **Settings** here is on the boat's page, the first row of Settings.
 
 | Today | In the new UI |
 | --- | --- |

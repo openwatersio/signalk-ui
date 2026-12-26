@@ -1,12 +1,14 @@
 import { expect, test } from '../fixtures'
 
-/** Every address version 0.2.0 had, with the title of what it opens. Links and bookmarks to them stay good. */
+/** The addresses version 0.2.0 had, with the title of what it opens. Links and bookmarks to them stay good. */
 const RELEASED: Record<string, string | RegExp> = {
   '/': /./,
   '/preferences': 'Preferences',
   '/preferences?from=settings': 'Preferences',
   '/notifications': 'Notifications',
   '/data': 'Data',
+  '/data/environment/depth/belowTransducer': /./,
+  '/data/vessels': /./,
   '/plugins': 'Plugins',
   '/plugins/add': 'Install a plugin',
   '/plugins/add/all': /./,
@@ -26,7 +28,7 @@ const RELEASED: Record<string, string | RegExp> = {
   '/settings/users/new': 'Add user',
   '/settings/users/admin': 'admin',
   '/settings/devices': 'Devices',
-  '/settings/devices/helm': /./,
+  '/settings/devices/helm': 'Device',
   '/settings/security': 'Security',
   '/settings/network': 'Network',
   '/settings/features': 'Server features',
@@ -53,6 +55,14 @@ test('opens every address of the last release', async ({ page }) => {
       await expect(page).toHaveURL((url) => url.hash === `#${address}`)
       await expect(page.getByRole('main').getByRole('heading', { level: 1 }).first()).toHaveText(title)
     })
+})
+
+test('opens an app and signing in at the addresses of the last release', async ({ page }) => {
+  await page.goto('./#/apps/%40mxtommy%2Fkip')
+  await expect(page.locator('iframe[title="KIP"]')).toBeVisible()
+  // Someone who is signed in already has nothing to do there.
+  await page.goto('./#/sign-in')
+  await expect(page).toHaveURL(/#\/$/)
 })
 
 test('goes to the version from the address it had in the last release', async ({ page }) => {

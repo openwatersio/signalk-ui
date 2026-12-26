@@ -3,7 +3,7 @@ import { Card, Row } from '@/components/Card'
 import { Page } from '@/components/Page'
 import { useIsAdmin } from '@/server/queries'
 import { SettingsSearch } from '@/settings/SettingsSearch'
-import { BOAT_ADDRESS } from '@/settings/pages'
+import { BOAT_ADDRESS, PREFERENCES } from '@/settings/pages'
 import { useServerName, useWho } from '@/settings/who'
 
 /** The first page of Settings, for everyone: the boat, then what belongs to this person and this device. */
@@ -26,10 +26,10 @@ export function SettingsPage() {
         />
       </Card>
       <Card>
-        <Row to="/preferences" title="Preferences" line={<Whole>Colors, units, sound and the Home background</Whole>} />
+        <Row to={PREFERENCES.to} title={PREFERENCES.title} line={<Whole>{PREFERENCES.line!}</Whole>} />
       </Card>
       <Card>
-        <Row href="/documentation/" title="Help" />
+        <Row href="/documentation/" newTab title="Help" />
         {isAdmin && <Row href="/admin/" title="Standard admin UI" />}
       </Card>
     </div>

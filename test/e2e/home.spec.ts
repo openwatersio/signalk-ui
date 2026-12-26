@@ -192,6 +192,8 @@ test.describe('for people who aren’t admins', () => {
     await crew.getByRole('link', { name: 'Settings', exact: true }).click()
     const main = crew.getByRole('main')
     await expect(main.getByRole('link')).toHaveText([/Signed in as crew$/, /^Preferences/, 'Help'])
+    // Reading it leaves the boat's alarms running here.
+    await expect(main.getByRole('link', { name: 'Help' })).toHaveAttribute('target', '_blank')
     await expect(main.getByRole('searchbox')).toHaveCount(0)
     await main.getByRole('link', { name: /Signed in as crew$/ }).click()
     await expect(main.getByRole('button', { name: 'Sign out' })).toBeVisible()

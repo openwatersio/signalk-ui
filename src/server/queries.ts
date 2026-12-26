@@ -101,6 +101,17 @@ export const queries = {
   }),
   plugins: queryOptions({ queryKey: ['plugins'], queryFn: () => request<ServerPlugin[]>('/skServer/plugins') }),
   vessel: queryOptions({ queryKey: ['vessel'], queryFn: () => request<Vessel>('/skServer/vessel') }),
+  /** What the boat is called, or nothing. By itself, for a page that needs none of the boat's live data. */
+  boatName: queryOptions({
+    queryKey: ['boatName'],
+    queryFn: () =>
+      request<unknown>('/signalk/v1/api/vessels/self/name')
+        .then((name) => (typeof name === 'string' ? name : ''))
+        .catch((error: unknown) => {
+          if (error instanceof ServerError && error.status === 404) return ''
+          throw error
+        })
+  }),
   antennas: queryOptions({
     queryKey: ['antennas'],
     queryFn: () => request<GnssSettings>('/signalk/v2/api/vessels/self/sensors/gnss')
@@ -556,7 +567,10 @@ export function useSaveVessel() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: (vessel: Vessel) => request('/skServer/vessel', { method: 'PUT', body: vessel }),
-    onSuccess: () => client.invalidateQueries({ queryKey: queries.vessel.queryKey })
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: queries.boatName.queryKey })
+      return client.invalidateQueries({ queryKey: queries.vessel.queryKey })
+    }
   })
 }
 

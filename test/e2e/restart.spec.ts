@@ -86,6 +86,14 @@ test('offers no restart that Signal K would refuse, with security off', async ({
   await expect(page.getByText('Restart Signal K')).toHaveCount(0)
 })
 
+test('holds Restart back while something is being installed', async ({ page }) => {
+  await page.route('**/skServer/appstore/install*/**', () => {})
+  await page.goto('#/plugins/signalk-tides')
+  await page.getByRole('button', { name: 'Install', exact: true }).click()
+  await page.goto('#/settings/server')
+  await expect(page.getByRole('main').getByRole('button', { name: 'Restart', exact: true })).toBeDisabled()
+})
+
 test('asks for a restart when the server says that a moved antenna needs one', async ({ page }) => {
   await page.route('**/sensors/gnss', (route) =>
     route.request().method() === 'PUT'

@@ -1,8 +1,11 @@
-import { useBoatName } from '@/home/Header'
-import { useLogin } from '@/server/queries'
+import { useQuery } from '@tanstack/react-query'
+import { queries, useLogin } from '@/server/queries'
 
-/** What the boat goes by in Settings. */
-export const useServerName = () => useBoatName() ?? 'Signal K'
+/** What the boat goes by in Settings. Blank until it is known, so no other name shows first. */
+export function useServerName() {
+  const { data: name, isPending } = useQuery(queries.boatName)
+  return isPending ? '\u00a0' : name || 'Signal K'
+}
 
 /** Who is signed in, said the same way wherever it is said. */
 export function useWho() {

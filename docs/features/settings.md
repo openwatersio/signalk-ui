@@ -49,7 +49,7 @@ The Save button leaves once everything is saved. If something couldn't be saved,
 
 ## Disabling and enabling security
 
-An admin disables security at the end of Settings > Security, with their password. It is disabled when Signal K restarts, which the bar at the top offers. Until then the Security, Users and Devices pages say so and can't be changed, and it can't be undone.
+An admin disables security at the end of Security, which is on the boat's page in Settings, with their password. It is disabled when Signal K restarts, which the bar at the top offers. Until then the Security, Users and Devices pages say so and can't be changed, and it can't be undone.
 
 While it is disabled, anyone on the boat's network can change anything, or [copy what it takes to sign in later](../server-issues.md#the-key-behind-every-sign-in-can-be-downloaded-with-security-off). The page is titled "Security is disabled". Signal K keeps the users and devices, and one of the earlier admins brings them all back with their username and password. **Start over with a new admin** begins without them, and nobody's earlier sign-in works any more. Either way, Signal K then has to be restarted by hand, since it doesn't restart itself with security disabled.
 
@@ -64,7 +64,7 @@ Some changes take effect only when Signal K restarts, such as network settings, 
 - With security disabled, Signal K refuses to restart itself. The bar has no button then, and asks for a restart by hand. The boat's page doesn't offer one either.
 - Settings that wait are remembered in the browser that saved them, so an admin on another device doesn't see those in the bar.
 
-Restart Signal K is also on the boat's page for admins, under Server, for any other time. If Signal K can't be reached or doesn't answer, a message says that it couldn't be restarted.
+Restart Signal K is also on the boat's page for admins, under Server, for any other time. It waits while anything is being installed, updated or uninstalled. If Signal K can't be reached or doesn't answer, a message says that it couldn't be restarted.
 
 ## What isn't in Settings
 

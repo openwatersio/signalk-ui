@@ -1,6 +1,6 @@
 import { useSearchParams } from 'react-router'
 import { cn } from 'cn'
-import { useCanRestart, useRestart } from '@/app/Restart'
+import { useCanRestart, useIsRestartHeld, useRestart } from '@/app/Restart'
 import { ButtonLink } from '@/components/ButtonLink'
 import { Card, Row } from '@/components/Card'
 import { Page, Section } from '@/components/Page'
@@ -63,7 +63,8 @@ function Who() {
             </Button>
           ) : (
             login?.authenticationRequired && (
-              <ButtonLink size="sm" to="/sign-in" state={{ from: BOAT_ADDRESS }}>
+              // Signing in leads back here, so Back skips the sign-in page.
+              <ButtonLink size="sm" to="/sign-in" replace state={{ from: BOAT_ADDRESS }}>
                 Sign in
               </ButtonLink>
             )
@@ -77,6 +78,7 @@ function Who() {
 function Restart() {
   const { ask } = useRestart()
   const canRestart = useCanRestart()
+  const isHeld = useIsRestartHeld()
   const { className, ...sought } = useSought(RESTART, useSearchParams()[0].get('setting') === RESTART)
   if (!canRestart) return null
   return (
@@ -90,7 +92,7 @@ function Restart() {
       <Row
         title="Restart Signal K"
         end={
-          <Button size="sm" variant="secondary" onClick={ask}>
+          <Button size="sm" variant="secondary" disabled={isHeld} onClick={ask}>
             Restart
           </Button>
         }

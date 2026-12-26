@@ -228,7 +228,7 @@ test.describe('when a session ends with unsaved changes', () => {
       await expect(page.getByLabel('Delay (seconds)')).toHaveValue('30')
     })
 
-  test('signs out for good when they choose to', async ({ page }) => {
+  test('asks nothing again of someone who signs out', async ({ page }) => {
     await page.goto('#/settings/server')
     await expect(page.getByText('Signed in as admin')).toBeVisible()
     await page.getByRole('button', { name: 'Sign out' }).click()

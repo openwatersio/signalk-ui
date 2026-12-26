@@ -131,6 +131,15 @@ export function useCanRestart() {
   return !!login?.authenticationRequired && login.userLevel === 'admin'
 }
 
+/** Whether a restart would cut off something on its way: a plugin or Signal K being installed, updated or uninstalled. */
+export function useIsRestartHeld() {
+  const { changed, catalog } = usePlugins()
+  // The server looks each one up before it says that it's on its way.
+  const isAsking = useIsMutating({ mutationKey: USES_NPM }) > 0
+  // Until the store has answered, nothing says whether there are any.
+  return catalog.isPending || isAsking || changed.some(isBusy)
+}
+
 const isDone = ({ change }: Plugin) => change?.step === 'done'
 const nameOf = ({ id, name }: Plugin) => ({ name: id === SERVER_PACKAGE ? 'Signal K' : name })
 const MOST_NAMES = 4
@@ -163,15 +172,11 @@ function Names({ of: things }: { of: { name: string }[] }) {
  * finishes any number of changes. For admins, since only they can restart it, and only once they can press the button.
  */
 export function RestartBar() {
-  const { changed, catalog } = usePlugins()
-  // The server looks each one up before it says that it's on its way.
-  const isAsking = useIsMutating({ mutationKey: USES_NPM }) > 0
+  const { changed } = usePlugins()
   const settings = useWaiting()
   const { ask } = useRestart()
   const canRestart = useCanRestart()
-  // A restart would cut off a change on its way, so nothing asks for one until all of them are over.
-  // Until the store has answered, nothing says whether there are any.
-  const isHeld = catalog.isPending || isAsking || changed.some(isBusy)
+  const isHeld = useIsRestartHeld()
   const waiting = isHeld ? [] : [...changed.filter(isDone).map(nameOf), ...settings]
   return (
     // Always there, since a screen reader only says what joins a live region it already knows.
