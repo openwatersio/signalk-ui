@@ -112,10 +112,10 @@ To go back to the released version, run `npm install signalk-ui@latest` in the s
 
 ## Pull requests
 
-While you work, run only the tests for what you are changing. Before the last review, run everything once for the side you changed, and say in the description what ran:
+Run the tests for what you are changing, and say in the description what ran. CI runs every test on each pull request that can affect them, so you don't need to run them all yourself.
 
-- **The web UI or the plugin:** `npm run check`, `npm test` and `npm run test:e2e`.
-- **A native app:** the tests in its README, for [iOS](ios/README.md) or [Android](android/README.md). Moving an app to newer shared files with `node scripts/native.mjs pin` changes that app too.
+- **The web UI or the plugin:** `npm run check`, `npm test`, and the browser tests of the pages you changed, such as `npm run test:e2e -- connections.spec.ts`. For something many pages use, run a few files near it.
+- **A native app:** the tests in its README, for [iOS](ios/README.md) or [Android](android/README.md), that cover your change. Moving an app to newer shared files with `node scripts/native.mjs pin` changes that app too.
 
 A web change doesn't need the native tests, and a native change doesn't need the browser tests.
 

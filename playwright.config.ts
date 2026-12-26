@@ -1,5 +1,8 @@
 import { defineConfig, devices } from '@playwright/test'
 
+// Node otherwise lets each test process and Signal K server grow for as long as the computer has memory to spare.
+process.env.NODE_OPTIONS ??= '--max-old-space-size=256 --max-semi-space-size=4'
+
 /**
  * Tests the built UI against Signal K servers of its own, so it can install, restart and uninstall without touching yours.
  * Each worker starts one. See test/server.ts.
