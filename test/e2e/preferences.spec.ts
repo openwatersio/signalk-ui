@@ -48,26 +48,41 @@ test('chooses your own units, and makes them the default', async ({ page }) => {
   await expect(page.getByRole('link', { name: /^Below transducer/ })).toContainText(/\d foot$/)
 })
 
-test('names the units an account chose before it was made read-only', async ({ page }) => {
-  await page.route('**/skServer/loginStatus', async (route) => {
-    const response = await route.fetch()
-    await route.fulfill({ response, json: { ...(await response.json()), userLevel: 'readonly' } })
-  })
-  const preset = page.getByRole('combobox', { name: 'Preferred units' })
-  await page.goto('#/preferences')
-  await expect(preset).toContainText('Nautical (Metric)')
-  await expect(preset).toBeDisabled()
-  await expect(
-    page.getByText('Values are shown in the default units. Your account can’t change settings.')
-  ).toBeVisible()
+test('names the units an account chose before it was made read-only', async ({ page, browser }) => {
+  const users = '/skServer/security/users/lookout'
+  await page.request.post(users, { data: { type: 'readwrite', password: 'lookout-password' } })
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
+  const lookout = await context.newPage()
+  try {
+    await lookout.goto('./')
+    await lookout.getByLabel('Username').fill('lookout')
+    await lookout.getByLabel('Password').fill('lookout-password')
+    await lookout.getByRole('button', { name: 'Sign in' }).click()
+    await expect(lookout.getByRole('button', { name: 'Account' })).toBeVisible()
+    await lookout.goto('#/preferences')
+    const preset = lookout.getByRole('combobox', { name: 'Preferred units' })
+    await preset.click()
+    await lookout.getByRole('option', { name: /^Nautical Imperial \(US\)/ }).click()
+    await expect(preset).toContainText('Nautical Imperial (US)')
 
-  await page.request.post('/signalk/v1/applicationData/user/unitpreferences/1.0.0', {
-    data: { activePreset: 'imperial-us' }
-  })
-  await page.reload()
-  await expect(preset).toContainText('Imperial (US)')
-  await expect(preset).toBeDisabled()
-  await expect(page.getByText('Your account can’t change settings.', { exact: true })).toBeVisible()
+    await page.request.put(users, { data: { type: 'readonly' } })
+    await lookout.reload()
+    await expect(preset).toBeDisabled()
+    await expect(preset).toContainText('Nautical Imperial (US)')
+    await expect(lookout.getByText('Your account can’t change settings.', { exact: true })).toBeVisible()
+    await lookout.goto('#/data/environment/depth')
+    await expect(lookout.getByRole('link', { name: /^Below transducer/ })).toContainText(/\d foot$/)
+
+    // When the choice can't be read, nothing says that it's the default.
+    await lookout.route('**/applicationData/user/unitpreferences/**', (route) => route.fulfill({ status: 500 }))
+    await lookout.goto('#/preferences')
+    await lookout.reload()
+    await expect(lookout.getByText('Your account can’t change settings.', { exact: true })).toBeVisible()
+    await expect(preset).not.toContainText('Nautical')
+  } finally {
+    await context.close()
+    await page.request.delete(users)
+  }
 })
 
 test('leaves managing units to Settings, from the end of the choice', async ({ page }) => {

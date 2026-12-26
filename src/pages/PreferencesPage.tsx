@@ -24,7 +24,7 @@ const SAMPLE = ['speed', 'depth', 'temperature', 'pressure']
  * presets themselves in Settings.
  */
 export function PreferencesPage() {
-  const { presets, boat, own, canChooseOwn, canSetBoat, isPending, who } = useUnitChoice()
+  const { presets, boat, own, isOwnKnown, canChooseOwn, canSetBoat, isPending, who } = useUnitChoice()
   const isFromSettings = useSearchParams()[0].get('from') === 'settings'
   const navigate = useNavigate()
   const chooseOwn = useChooseOwnUnits()
@@ -47,14 +47,14 @@ export function PreferencesPage() {
             : canSetBoat
               ? 'How values are shown on this boat.'
               : who
-                ? `${own ? '' : 'Values are shown in the default units. '}Your account can’t change settings.`
+                ? `${isOwnKnown && !own ? 'Values are shown in the default units. ' : ''}Your account can’t change settings.`
                 : 'Sign in to choose your own units.'
         }
       >
         <Card>
           <SelectRow
             title="Preferred units"
-            value={own ?? (canChooseOwn ? DEFAULT : (boat ?? ''))}
+            value={own ?? (canChooseOwn ? DEFAULT : (isOwnKnown && boat) || '')}
             disabled={isPending || isSaving || (!canChooseOwn && !canSetBoat)}
             options={[
               ...(canChooseOwn ? [{ value: DEFAULT, label: 'Default', line: boat && nameOf(boat) }] : []),

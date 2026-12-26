@@ -164,6 +164,9 @@ export function useUnitChoice() {
     isPending: presetsQuery.isPending || configQuery.isPending || (hasOwn && ownQuery.isPending),
     boat,
     own,
+    /** False while your own choice loads, and when it couldn't be read. */
+    isOwnKnown: !hasOwn || ownQuery.isSuccess,
+    isOwnPending: hasOwn && ownQuery.isPending,
     canChooseOwn,
     canSetBoat: isAdmin,
     who
@@ -442,7 +445,7 @@ export function useDeletePreset() {
  * use it to tell a value's own unit from the one it would have anyway.
  */
 export function useActiveUnits() {
-  const { own, canChooseOwn, isPending } = useUnitChoice()
+  const { own, isOwnPending } = useUnitChoice()
   const boatQuery = useQuery(queries.activeUnits)
   const ownPresetQuery = useQuery({ ...unitQueries.preset(own ?? ''), enabled: !!own })
   const definitions = useQuery(queries.unitDefinitions).data
@@ -457,7 +460,7 @@ export function useActiveUnits() {
   )
   return {
     categories,
-    isFetched: boatQuery.isFetched && !(canChooseOwn && isPending) && (!own || ownPresetQuery.isFetched)
+    isFetched: boatQuery.isFetched && !isOwnPending && (!own || ownPresetQuery.isFetched)
   }
 }
 
