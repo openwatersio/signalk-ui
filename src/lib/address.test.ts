@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { createMemoryRouter } from 'react-router'
-import { namesIn } from './address'
+import { addressOf, placeAt } from '@/data/vessels'
+import { namesIn, stepsIn } from './address'
 
 const routes = [{ path: 'settings/connections/:id' }, { path: 'settings/connections/:id/devices/:device' }]
 /** What a page at the address reads, from a router like the app's. */
@@ -49,3 +50,30 @@ it('reads each name by itself where part of the address can’t be decoded', () 
 
 it('leaves the rest of an address alone', () =>
   expect(namesIn('/data/a%252Fb/c', { '*': 'a%2Fb/c' })).toEqual({ '*': 'a%2Fb/c' }))
+
+/** Where Data is at the address of a path, from a router like the app's. */
+const placeOf = (context: string, path: string) => {
+  const { location } = createMemoryRouter([{ path: 'data/*' }], { initialEntries: [addressOf(context, path)] }).state
+  return placeAt(stepsIn(location.pathname, '/data'))
+}
+
+it.each([
+  'navigation.speedOverGround',
+  'environment.inside.mast/head.temperature',
+  'environment.inside.mast%2Fhead.temperature',
+  'environment..temperature',
+  '.temperature',
+  'tanks.50%.level',
+  'a b.é?#&'
+])('reads the path %s back from its address in Data', (path) => {
+  expect(placeOf('vessels.self', path)).toEqual({ isList: false, context: 'vessels.self', path })
+  const other = 'vessels.urn:mrn:imo:mmsi:230099999'
+  expect(placeOf(other, path)).toEqual({ isList: false, context: other, path })
+})
+
+it('takes a slash at the end of an address for no step', () => {
+  expect(stepsIn('/data', '/data')).toEqual([])
+  expect(stepsIn('/data/', '/data')).toEqual([])
+  expect(stepsIn('/data/navigation/', '/data')).toEqual(['navigation'])
+  expect(stepsIn('/database/x', '/data')).toEqual([])
+})

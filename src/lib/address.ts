@@ -45,3 +45,15 @@ export function useNames() {
   const { pathname } = useLocation()
   return useMemo(() => namesIn(pathname, params), [pathname, params])
 }
+
+/**
+ * The steps of an address after `base`, each as it was written into it. The router's own rest of an address has a `/`
+ * for a `%2F`, so a step with a slash in it reads as two, and a step that is empty is easily lost. A slash at the end
+ * adds no step.
+ */
+export function stepsIn(pathname: string, base: string): string[] {
+  if (pathname !== base && !pathname.startsWith(`${base}/`)) return []
+  const steps = pathname.slice(base.length + 1).split('/')
+  if (steps.at(-1) === '') steps.pop()
+  return steps.map(decoded)
+}

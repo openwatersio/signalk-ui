@@ -20,7 +20,7 @@ import {
   Zap,
   type LucideIcon
 } from 'lucide-react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { Card, Row } from '@/components/Card'
 import { Loading, Message } from '@/components/Message'
 import { Page, Section } from '@/components/Page'
@@ -49,6 +49,7 @@ import { isSilent, LEVEL_NAMES, type Level } from '@/data/meta'
 import { connectionOf, deviceOf, fromSource } from '@/data/sources'
 import { usePausableData } from '@/data/pause'
 import { useNow } from '@/data/useBoatData'
+import { stepsIn } from '@/lib/address'
 import { addressOf, asPosition, LIST_ADDRESS, matchesVessel, placeAt, SELF, vesselName } from '@/data/vessels'
 import { devicePath, SourceFilter, useConnectionName, useSourceName } from '@/pages/SourcePage'
 import { about, subjectOf, titleOf, type BoatNotification } from '@/notifications/model'
@@ -134,8 +135,9 @@ function within(items: readonly Item[], path: string) {
  * Pausing holds every value on these pages still. What needs someone doesn't wait: notifications go on arriving.
  */
 export function DataPage() {
-  const steps = useParams()['*'] ?? ''
-  const place = useMemo(() => placeAt(steps.split('/').filter(Boolean)), [steps])
+  // Read from the address itself, since a part of a path can be empty or have a slash in it.
+  const { pathname } = useLocation()
+  const place = useMemo(() => placeAt(stepsIn(pathname, '/data')), [pathname])
   const isList = place.isList
   const context = place.isList ? SELF : place.context
   const asked = place.isList ? '' : place.path

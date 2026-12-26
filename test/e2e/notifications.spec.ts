@@ -1,4 +1,5 @@
 import { expect, SIGNED_IN, test, type APIRequestContext, type Browser } from '../fixtures'
+import { report } from '../report'
 
 const META = '/signalk/v1/api/vessels/self/navigation/speedOverGround/meta'
 const stranger = (browser: Browser) => browser.newContext({ storageState: { cookies: [], origins: [] } })
@@ -93,4 +94,24 @@ test('someone who can only look sees it, and can’t answer it', async ({ browse
   await expect(list.getByText('Going too fast')).toBeVisible()
   await expect(list.getByRole('list').getByRole('button')).toHaveCount(0)
   await context.close()
+})
+
+test('opens what a notification is about when a part of its path has a slash in it', async ({ page }) => {
+  const about = 'notifications.environment.inside.mast/head.temperature'
+  await page.goto('./')
+  await report(page, { [about]: { state: 'warn', method: ['visual'], message: 'Mast head is hot' } })
+  try {
+    await page.goto('#/notifications')
+    await page.getByRole('main').getByRole('link').filter({ hasText: 'Mast head is hot' }).click()
+    // The slash stays in its own step of the address, and the page is that value's.
+    await expect(page).toHaveURL(/#\/data\/environment\/inside\/mast%2Fhead\/temperature$/)
+    await expect(page.getByRole('main')).toContainText('Mast head is hot')
+    await expect(page.getByRole('main').getByText('Nothing is reporting this')).toHaveCount(0)
+    // The address alone leads there too.
+    await page.reload()
+    await expect(page.getByRole('main')).toContainText('Mast head is hot')
+    await expect(page.getByRole('main').getByText('Nothing is reporting this')).toHaveCount(0)
+  } finally {
+    await report(page, { [about]: { state: 'normal', method: [], message: '' } })
+  }
 })
