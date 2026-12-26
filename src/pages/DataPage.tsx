@@ -223,6 +223,9 @@ export function DataPage() {
           ? levelName(column.path)
           : vessel!
   const title = sideBySide ? (vessel ?? (isList ? 'Other vessels' : 'Data')) : nameOf(only)
+  // The tab and history go by what was opened, which is the last column and a phone's heading. A wide screen opens the
+  // first group unasked.
+  const opened = sideBySide && !at && !isOther && !isList ? title : nameOf(trail.at(-1)!)
   const pathOf = (column: Column) =>
     column.kind === 'vessels'
       ? LIST_ADDRESS
@@ -375,6 +378,7 @@ export function DataPage() {
     <Page
       wide
       title={title}
+      name={opened}
       back={back}
       backGoesUp
       fill={sideBySide}

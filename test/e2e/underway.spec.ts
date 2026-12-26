@@ -787,3 +787,12 @@ test.describe('on a phone', () => {
     expect(await isMarked(page)).toBe(true)
   })
 })
+
+test('names the tab after a first dashboard that an app leads, as its heading does', async ({ page }) => {
+  await standIn(page)
+  await seed([UNDERWAY])
+  await page.goto('./')
+  await hasLoaded(page)
+  await expect(page.getByRole('heading', { level: 1, name: 'Underway' })).toBeVisible()
+  await expect(page).toHaveTitle('Underway · Signal K')
+})

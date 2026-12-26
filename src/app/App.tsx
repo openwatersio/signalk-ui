@@ -60,7 +60,8 @@ client.getQueryCache().config.onError = checkSignIn
 client.getMutationCache().config.onError = checkSignIn
 
 // Addresses use # so they work from the server's static files, with no help from a plugin.
-const router = createHashRouter([
+// A new address also goes in test/titles.ts, which says what the tab is called there.
+export const router = createHashRouter([
   {
     element: <Everywhere />,
     errorElement: <ErrorPage />,

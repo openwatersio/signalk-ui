@@ -1,9 +1,11 @@
 import type { ComponentProps, ReactNode } from 'react'
 import { Input } from '@/components/ui/input'
 import { Logo } from './Logo'
+import { useTitle } from './title'
 
 /** The pages someone sees before they are let in: a title, and what to do about it. */
 export function Entry({ title, children }: { title: string; children: ReactNode }) {
+  useTitle(title)
   return (
     <main className="grid min-h-full place-items-center px-4 pt-[calc(2rem+env(safe-area-inset-top))] pb-8">
       <div className="w-full max-w-sm">
