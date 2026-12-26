@@ -573,3 +573,19 @@ test('says nothing yet about an address that has only just become required', asy
   await expect(page.getByLabel('Address')).toHaveAttribute('required', '')
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
+
+test('says what to enter in an address that was saved empty', async ({ page }) => {
+  const saved = { id: 'mast', type: 'SignalK', enabled: false, options: { type: 'ws', host: '', port: 3000 } }
+  await page.route('**/skServer/providers', (route) => route.fulfill({ json: [saved] }))
+  await page.goto('#/settings/connections/mast')
+  await page.getByLabel('Address').click()
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('alert')).toHaveText('Enter an address')
+  // Saving it says so too, and saves nothing.
+  let isSaved = false
+  page.on('request', (request) => (isSaved ||= request.method() === 'PUT'))
+  await page.getByRole('switch', { name: 'Keep a data log' }).click()
+  await page.getByRole('button', { name: /^Save/ }).click()
+  await expect(page.getByLabel('Address')).toBeFocused()
+  expect(isSaved).toBe(false)
+})
