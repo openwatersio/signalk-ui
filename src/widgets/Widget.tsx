@@ -1,5 +1,6 @@
 import { type ReactNode } from 'react'
 import { cn } from 'cn'
+import { LEVEL_NAMES } from '@/data/meta'
 import type { Size, WidgetItem } from '@/home/model'
 import { hasUnknownPart, isOff, PartView, StateMark } from './Body'
 import { typeOf } from './catalog'
@@ -36,9 +37,10 @@ export function describe(item: WidgetItem, context: Context) {
   // One in an alarm zone can take the first one's place, and a tap opens what is drawn.
   const first = slotsIn(bodyOf(item, type, reading)).find((slot) => !reading.absent.has(slot))
   const said = values.length ? values.join(', ') : reading.isStale ? 'Not heard lately' : 'No value'
+  const level = reading.state !== 'normal' && isOff(reading.state) && reading.state
   return {
     name,
-    text: [said, isOff(reading.state) && (reading.message || reading.state)].filter(Boolean).join(', '),
+    text: [said, ...(level ? [LEVEL_NAMES[level], reading.message] : [])].filter(Boolean).join(', '),
     opens: (first && choiceFor(item, type, first)) || reading.main?.choice
   }
 }

@@ -114,6 +114,34 @@ describe('the mark of an alarm zone', () => {
     expect(new Set(shapes.flat()).size).toBe(4)
   })
 
+  it('is one for the whole widget, for the most serious of its values', () => {
+    const { container } = draw(
+      { path: CHARGE, value: 0.1, meta: { units: 'ratio', zones: [{ upper: 0.2, state: 'warn' }] } },
+      {
+        path: 'electrical.batteries.house.voltage',
+        value: 10,
+        meta: { units: 'V', zones: [{ upper: 11, state: 'alarm' }] }
+      }
+    )
+    const marks = [...container.querySelectorAll('[data-mark]')]
+    expect(marks.map((mark) => mark.getAttribute('data-mark'))).toEqual(['alarm'])
+  })
+
+  it('is said in words, with what the zone says', () => {
+    const item = {
+      type: 'widget',
+      id: 'n',
+      widget: 'number',
+      paths: { value: { path: 'depth' } }
+    } as const
+    const depth = (state: string, message?: string) =>
+      say(item, contextOf({ path: 'depth', value: 2, meta: { units: 'm', zones: [{ upper: 3, state, message }] } }))
+        .text
+    expect(depth('warn')).toBe('2 m, Warning')
+    expect(depth('emergency', 'Shallow')).toBe('2 m, Emergency, Shallow')
+    expect(depth('normal', 'Deep enough')).toBe('2 m')
+  })
+
   it('is not on a value that is fine', () => {
     for (const state of ['normal', 'nominal']) expect(marksFor(state)).toEqual([])
   })
@@ -146,7 +174,7 @@ describe('a solar charger that reports more than fits', () => {
   })
 
   it('says which voltage is which', () => {
-    expect(say(solar, context).text).toBe('186 W, 13 A, Battery 14 V, Panel 60 V, alarm')
+    expect(say(solar, context).text).toBe('186 W, 13 A, Battery 14 V, Panel 60 V, Alarm')
   })
 })
 
