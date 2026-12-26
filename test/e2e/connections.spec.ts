@@ -589,3 +589,47 @@ test('says what to enter in an address that was saved empty', async ({ page }) =
   await expect(page.getByLabel('Address')).toBeFocused()
   expect(isSaved).toBe(false)
 })
+
+test('says that the connections couldn’t be loaded when one is saved and can’t be read back', async ({ page }) => {
+  await startHere(page, 'NMEA 0183')
+  await page.getByLabel(/^Name/).fill('here')
+  await page.getByRole('switch', { name: 'Enabled' }).click()
+  await choose(page, 'Connection method', 'TCP, from another device')
+  await page.getByLabel(/^Address/).fill('plotter')
+  // The server saves it, and then stops answering.
+  let isDown = true
+  await page.route('**/skServer/providers', (route) =>
+    isDown && route.request().method() === 'GET' ? route.fulfill({ status: 503, body: 'Down' }) : route.fallback()
+  )
+  await page.getByRole('button', { name: 'Add connection' }).click()
+  await expect(page).toHaveURL(/\/connections\/here$/)
+  await expect(page.getByText('Couldn’t load the connections')).toBeVisible()
+  await expect(page.getByText('There’s no such connection')).toHaveCount(0)
+  isDown = false
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByLabel(/^Address/)).toHaveValue('plotter')
+})
+
+test('opens the connection whose name has %2F in it, and not the one with a slash there', async ({ page }) => {
+  const named = (id: string, host: string) => ({
+    id,
+    enabled: false,
+    logging: false,
+    type: 'NMEA0183',
+    options: { type: 'tcp', host, port: 10110 }
+  })
+  const ids = ['mast%2Fhead', 'mast/head']
+  try {
+    await add(page, named(ids[0]!, 'encoded'))
+    await add(page, named(ids[1]!, 'slash'))
+    await page.goto('#/settings/connections')
+    await page.getByRole('link', { name: /^mast%2Fhead/ }).click()
+    await expect(page.getByRole('heading', { name: 'mast%2Fhead' })).toBeVisible()
+    await expect(page.getByLabel(/^Address/)).toHaveValue('encoded')
+    await page.goto(`#/settings/connections/${encodeURIComponent(ids[1]!)}`)
+    await expect(page.getByRole('heading', { name: 'mast/head' })).toBeVisible()
+    await expect(page.getByLabel(/^Address/)).toHaveValue('slash')
+  } finally {
+    for (const id of ids) await page.request.delete(`/skServer/providers/${encodeURIComponent(id)}`)
+  }
+})

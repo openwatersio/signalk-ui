@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Check, ChevronLeft, ChevronRight, ListFilter } from 'lucide-react'
-import { useParams } from 'react-router'
+import { useNames } from '@/lib/address'
 import { toast } from 'sonner'
 import { Card, Row } from '@/components/Card'
 import { LeaveGuard } from '@/components/LeaveGuard'
@@ -319,7 +319,7 @@ export function ConnectionDevices({ connection }: { connection: string }) {
  * name goes back to the one Signal K gives it.
  */
 export function SourcePage() {
-  const params = useParams()
+  const params = useNames()
   const connection = params.id!
   const device = params.device!
   const source = device === connection ? connection : `${connection}.${device}`
