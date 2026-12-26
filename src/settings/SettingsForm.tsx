@@ -1,4 +1,4 @@
-import { type ComponentType, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { type ComponentType, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
 import Form, { getDefaultRegistry } from '@rjsf/core'
 import {
@@ -16,6 +16,7 @@ import { SearchField } from '@/components/SearchField'
 import { asObject, withDefaults } from './defaults'
 import { AttemptContext, FindContext, SoughtContext } from './find'
 import { templates } from './templates'
+import { useLeftEmpty } from './useLeftEmpty'
 import { widgets } from './widgets'
 import { countFields, explainRest } from './schema'
 
@@ -91,6 +92,14 @@ function PageForm({
       // It throws when a setting's name has a quote in it. The error still shows.
     }
   }, [failed])
+  const reword: ErrorTransformer = useCallback(
+    (errors, ui) => {
+      const rest = explainRest(errors, ui)
+      return transformErrors?.(rest, ui) ?? rest
+    },
+    [transformErrors]
+  )
+  const { errors, leave, forget } = useLeftEmpty({ schema, uiSchema, data, validator, transformErrors: reword })
   const isChanged = !isSame(data, basis)
   const setting = useSearchParams()[0].get('setting')
 
@@ -124,10 +133,9 @@ function PageForm({
               fields={fields}
               noHtml5Validate
               showErrorList={false}
-              transformErrors={(errors, ui) => {
-                const rest = explainRest(errors, ui)
-                return transformErrors?.(rest, ui) ?? rest
-              }}
+              transformErrors={reword}
+              extraErrors={errors}
+              onBlur={leave}
               onChange={(event) => setData(event.formData as Record<string, unknown>)}
               onError={([first]) => {
                 setFind('')
@@ -149,7 +157,14 @@ function PageForm({
           status={isSaving ? 'Saving…' : saveLabel ? saveStatus : isChanged ? 'Not saved yet' : 'Not set up yet'}
           isSaving={isSaving}
           label={saveLabel ?? (isFirstTime ? 'Save and enable' : 'Save')}
-          onCancel={isChanged && !saveLabel ? () => setData(basis) : undefined}
+          onCancel={
+            isChanged && !saveLabel
+              ? () => {
+                  setData(basis)
+                  forget()
+                }
+              : undefined
+          }
         />
       )}
       <LeaveGuard when={isChanged} isSaving={isSaving} />

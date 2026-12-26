@@ -1,4 +1,4 @@
-import { ariaDescribedByIds, enumOptionsValueForIndex, type RegistryWidgetsType, type WidgetProps } from '@rjsf/utils'
+import { enumOptionsValueForIndex, type RegistryWidgetsType, type WidgetProps } from '@rjsf/utils'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
@@ -12,7 +12,8 @@ const CheckboxWidget = ({ id, value, disabled, readonly, onChange }: WidgetProps
 
 /** Choices are tracked by position because their values can be any type. */
 function SelectWidget(props: WidgetProps) {
-  const { id, value, options, required, disabled, readonly, schema, rawErrors, label, multiple, onChange } = props
+  const { id, value, options, required, disabled, readonly, schema, rawErrors, label, multiple, onChange, onBlur } =
+    props
   if (multiple) return <CheckboxesWidget {...props} />
   const choices = options.enumOptions ?? []
   const items: Record<string, string> = Object.fromEntries(choices.map((c, i) => [String(i), c.label]))
@@ -23,6 +24,7 @@ function SelectWidget(props: WidgetProps) {
       items={{ [NOTHING]: 'Not set', ...items }}
       value={selected < 0 ? NOTHING : String(selected)}
       disabled={disabled || readonly}
+      onOpenChange={(isOpen) => !isOpen && onBlur(id, value)}
       onValueChange={(index) =>
         onChange(index === NOTHING || index === null ? options.emptyValue : enumOptionsValueForIndex(index, choices))
       }
@@ -31,7 +33,10 @@ function SelectWidget(props: WidgetProps) {
         id={id}
         aria-label={label}
         aria-invalid={!!rawErrors?.length}
-        aria-describedby={ariaDescribedByIds(id)}
+        aria-describedby={rawErrors?.length ? `${id}-error` : undefined}
+        aria-required={required}
+        // Opening the menu takes the focus into it, which isn't leaving it.
+        onBlur={(event) => event.currentTarget.getAttribute('aria-expanded') !== 'true' && onBlur(id, value)}
         className="w-full"
       >
         <SelectValue />
@@ -90,6 +95,7 @@ const TextareaWidget = ({
     id={id}
     aria-label={label}
     aria-invalid={!!rawErrors?.length}
+    aria-describedby={rawErrors?.length ? `${id}-error` : undefined}
     required={required}
     disabled={disabled}
     readOnly={readonly}

@@ -474,15 +474,62 @@ it('keeps what was typed when saving only asked something', async () => {
   expect(screen.getByLabelText(/^Name/)).toHaveProperty('value', 'Bow anchor')
 })
 
-it('marks a menu as required only until something is chosen', async () => {
-  const { user } = show({ ...schema, required: ['name', 'level'] }, { name: 'Bow' })
-  expect(screen.getAllByText('(required)')).toHaveLength(2)
-  await user.click(screen.getByRole('combobox', { name: /^Level/ }))
-  await user.click(await screen.findByRole('option', { name: 'alarm' }))
-  expect(screen.getAllByText('(required)')).toHaveLength(1)
+it('says so when a required setting is left empty, and stops once it is filled in', async () => {
+  const { user } = show({ ...schema, required: ['name', 'level'] }, {})
+  const name = screen.getByLabelText('Name')
+  const said = () => screen.queryAllByRole('alert').map((alert) => alert.textContent)
+  expect(screen.queryByText(/required/i)).toBeNull()
+  expect(name).toHaveProperty('required', true)
+  await user.click(name)
+  expect(said()).toEqual([])
+  await user.tab()
+  expect(said()).toEqual(['Required'])
+  expect(name.getAttribute('aria-invalid')).toBe('true')
+  expect(document.getElementById(name.getAttribute('aria-describedby')!)?.textContent).toBe('Required')
+  await user.type(name, 'Bow')
+  expect(said()).toEqual([])
+  await user.clear(name)
+  expect(said()).toEqual(['Required'])
 })
 
-it('still marks a menu as required when what was saved isn’t one of its choices', () => {
-  show({ ...schema, required: ['level'] }, { level: 'legacy' })
-  expect(screen.getAllByText('(required)')).toHaveLength(1)
+it('says so once when the form is also saved, and forgets it when the change is canceled', async () => {
+  const { onSave, user } = show(schema, { name: 'Bow' })
+  await user.clear(screen.getByLabelText('Name'))
+  await user.tab()
+  await user.click(save())
+  expect(onSave).not.toHaveBeenCalled()
+  expect(screen.getByRole('alert').textContent).toBe('Required')
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('alert')).toBeNull()
+  await user.clear(screen.getByLabelText('Name'))
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it('says so when a required menu is closed without a choice, and not while it is open', async () => {
+  const { user } = show({ ...schema, required: ['level'] }, { level: 'legacy' })
+  const menu = screen.getByRole('combobox', { name: 'Level' })
+  expect(menu.getAttribute('aria-required')).toBe('true')
+  await user.click(menu)
+  await user.click(await screen.findByRole('option', { name: 'alarm' }))
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it('uses the form’s own words for a setting in a group that a choice brought up', async () => {
+  const { user } = show(
+    connectionSchema([]),
+    { id: 'gps', type: 'SignalK', kind: 'ws' },
+    { transformErrors: explainConnection, saveLabel: 'Add' }
+  )
+  await user.click(screen.getByLabelText('Address'))
+  await user.tab()
+  expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual(['Enter an address'])
+})
+
+it('waits for the mouse to come up before the page gets longer', async () => {
+  const { user } = show(schema, {})
+  await user.click(screen.getByLabelText('Name'))
+  await user.pointer({ keys: '[MouseLeft>]', target: screen.getByLabelText('Radius') })
+  expect(screen.queryByRole('alert')).toBeNull()
+  await user.pointer({ keys: '[/MouseLeft]' })
+  expect((await screen.findByRole('alert')).textContent).toBe('Required')
 })
