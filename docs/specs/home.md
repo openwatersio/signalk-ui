@@ -89,9 +89,7 @@ Once it has been edited, Home shows the apps someone chose. Removing an app take
 
 ### Launcher
 
-A search button on Home, and a keyboard shortcut, open the launcher. It lists every installed app, by name or by when it was last used, and typing narrows the list. Each app can be opened or added to Home.
-
-The launcher is also where everything is added from. For someone who can change Home it lists the kinds of widget beside the apps, with a choice between the two at the top, and one search for both. Add, while editing, opens it.
+A search button on Home, and a keyboard shortcut, open the launcher. It lists every installed app, by name or by when it was last used, and typing narrows the list. Each app can be opened or added to Home. Everything else is added from [the list of widgets](#milestone-3-widgets).
 
 ### Saving
 
@@ -154,7 +152,8 @@ The format, the types and the order they are built in are in [widgets.md](widget
 ### What Home has
 
 - **Nine kinds.** Three show one value: Number, Level as a bar, and Gauge as a dial with its alarm zones. Six show a device: a battery, tank, engine, solar charger, charger or alternator.
-- **Adding one.** Add opens [the launcher](#launcher), which lists widgets beside apps. A widget is chosen from a list with a picture of each type, drawn with sample values at one shared size, then given a value from a list of what the boat reports, which can be searched. It joins Home when its settings are saved.
+- **Adding one.** Add opens a list with a picture of each type, drawn with sample values at one shared size. The one that is chosen is then given a value from a list of what the boat reports, which can be searched. It joins Home when its settings are saved.
+- **An app is a widget too,** to the people who use it: the first in the list, and also found there by its own name. Its settings choose the app, and Icon or Large in place of a size. Large is an [app frame](#app-frames). To whoever writes widgets it is not one, since it runs code. It is saved as an item of its own kind, and no plugin can define one.
 - **Settings.** The top of the settings shows the widget at every size it comes in, with the chosen one marked, and each follows the other settings as they change. Each widget has a value. Under "Advanced" are its name, its value's source, unit and range, whether an angle shows port and starboard and where its zero is, whether its alarm zones show, and decimal places. Left alone, a widget's name stays on one line. It is the value's whole name where the tile has room, such as "Apparent wind speed", the short name an instrument would use where it doesn't, such as AWS, and cut off only when there is neither. The name can also be set to always short, to always whole, which may take a second line, or written by hand. A level or gauge needs a range to draw against: the value's own, 0 to 100% for a ratio, the usual one for a common value such as an engine's revolutions, a full turn for an angle on a gauge, or one set in the widget. Where there is none, the settings open at Range and say so. Anything left alone follows the value's own settings in Data, so a unit or zone changed there changes the widget too.
 - **Sizes.** An app's icon is one cell of the grid. A widget is one cell, two wide, two tall or two by two, from the sizes its type has. Rows are one height, and later items move up into the gaps a large widget leaves, so what shows can be in a different order from the list that "Move earlier" and the keyboard follow.
 - **Touching one** opens its value in Data. While editing it opens a menu with Settings, the sizes, and the same moves an app has.
@@ -199,7 +198,7 @@ Moving between pages, adding, naming and ordering them are built. Items on a pag
 
 [Pages](#pages) says how much of this is built: a page has one frame for now, and the button that opens the app is in the page bar.
 
-An app can be shown in place on a page, running, beside widgets: a chart, a radar, a camera. While editing, an app's menu has "Show on the page", and "Show as an icon" to go back.
+An app can be shown in place on a page, running, beside widgets: a chart, a radar, a camera. People add it as a [widget](#milestone-3-widgets) that shows an app, at the size called Large. Its menu and its settings turn it into its icon and back.
 
 - **It has no bar of ours.** A button on its corner opens the app full screen, and Home leads back.
 - **One or two on a page.** Each is a whole web page, and an old tablet may not run more.
@@ -282,7 +281,7 @@ The first is what everyone gets, and the second is there when it isn't enough.
 - While editing, a plus after the tabs or beside the dots adds a page. The new page goes after the last and is shown at once.
 - While editing, a tab is dragged along the row to move its page, or the arrows at either end of the row move the page that is showing, and touching the tab of the page that is showing makes it a field: its name is typed where it stands, and touching its icon opens the icons to choose from. Where the pages are dots, the page's heading is that field, arrows at either end of the dots move the page that is showing earlier or later, and the first page, headed by the boat, has no name to change. In both, a button in the bar removes it. Removing a page that has things added to it asks first, and one that doesn't goes at once. The last page can't be removed.
 - An app or widget is carried to another page from its menu while editing: "Move to" and the page's name. It goes at the end of that page. Swiping is off while editing, when a moving finger is carrying something, and the tabs or dots still turn the page.
-- An app added from the launcher goes on the page that is showing. An app's icon is on Home once, whichever page that is. Its [frame](#app-frames) can be on several.
+- An app added from the launcher goes on the page that is showing. An app's icon can be on each page once, and its [frame](#app-frames) on several.
 - Pages are saved with the layout, in the same places and for the same people as in [Saving](#saving). An admin's "Save for everyone" gives the whole boat the same pages to start from.
 - Dragging an app or widget to the edge of the screen to carry it to the next page is not built.
 
@@ -307,7 +306,7 @@ A layout has an `id`, a `name` and a list of `pages`. This is a page:
 | --- | --- |
 | `id`, `name`, `icon` | The page. `icon` is one of a set of names this UI has pictures for |
 | `items` | What is on it. A [widget](widgets.md#a-widget-on-a-page), an app's icon as `app`, or an [app frame](#app-frames) as `frame` |
-| `id` of an item | Its own, for a widget or a frame, so one app can have several frames. An icon has the app's, since it is on Home once |
+| `id` of an item | Its own, for a widget or a frame, so one app can have several frames. An icon has the app's, since it is on a page once. Versions 0.1 and 0.2 keep only the first of an icon that is on several pages |
 | `app` | The app a frame shows |
 | `at` | An item's top left cell, as column and row from 0. One without it goes in the first space that fits, which is how a page saved without places is laid out |
 | `size` | Columns by rows |

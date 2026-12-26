@@ -167,9 +167,9 @@ test('an edit isn’t lost to Escape or to leaving the page', async ({ page }) =
   await edit(page)
   await arrange(page, 'KIP', 'Remove from Home')
   await page.getByRole('button', { name: 'Add', exact: true }).click()
-  await expect(page.getByRole('dialog', { name: 'Apps' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Add a widget' })).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('dialog', { name: 'Apps' })).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: 'Add a widget' })).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect.poll(() => order(page)).toEqual(['Freeboard-SK', 'Instrument Panel'])
 

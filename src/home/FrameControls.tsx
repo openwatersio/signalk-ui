@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
-import { CircleMinus, CornerUpRight, Minus, SquareDashed } from 'lucide-react'
+import { CircleMinus, CornerUpRight, Minus, Settings2 } from 'lucide-react'
 import { cn } from 'cn'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import { AppSizes } from './AppSizes'
 import { isFocusTaken } from './menuFocus'
 
 interface FrameControlsProps {
@@ -9,7 +10,8 @@ interface FrameControlsProps {
   /** The frame goes to the edges of the screen, so nothing can hang over its corner. */
   isToEdge: boolean
   onRemove: () => void
-  /** Missing when the app's icon is already on Home. */
+  onSettings: () => void
+  /** Missing when the app's icon is already on this page. */
   onIcon?: () => void
   /** The other pages it could go to. */
   others: { index: number; name: string }[]
@@ -17,7 +19,7 @@ interface FrameControlsProps {
 }
 
 /** What lies over an app frame while Home is edited: a touch offers what can be done with it, as on any tile. */
-export function FrameControls({ name, isToEdge, onRemove, onIcon, others, onCarry }: FrameControlsProps) {
+export function FrameControls({ name, isToEdge, onRemove, onSettings, onIcon, others, onCarry }: FrameControlsProps) {
   const [isOpen, setIsOpen] = useState(false)
   const cover = useRef<HTMLButtonElement>(null)
   // The frame is too large for a menu to open beside, so it opens at the corner.
@@ -54,11 +56,10 @@ export function FrameControls({ name, isToEdge, onRemove, onIcon, others, onCarr
           finalFocus={() => !isFocusTaken(menu.current) && cover.current}
           aria-label={`Arrange ${name}`}
         >
-          {onIcon && (
-            <DropdownMenuItem onClick={onIcon}>
-              <SquareDashed /> Show as an icon
-            </DropdownMenuItem>
-          )}
+          <DropdownMenuItem onClick={onSettings}>
+            <Settings2 /> Settings
+          </DropdownMenuItem>
+          <AppSizes isLarge onIcon={onIcon} />
           {others.map((other) => (
             <DropdownMenuItem key={other.index} onClick={() => onCarry(other.index)}>
               <CornerUpRight /> Move to {other.name}

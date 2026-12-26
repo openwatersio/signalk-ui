@@ -409,7 +409,7 @@ test('asks before removing a page with something on it', async ({ page }) => {
 test('an app added from the launcher goes on the page that is showing', async ({ page }) => {
   await seed([{ items: [FREEBOARD] }, { id: 'two', name: 'Second', items: [] }])
   await page.goto('./#/?page=two')
-  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await page.getByRole('button', { name: 'Find an app' }).click()
   await page.getByRole('button', { name: 'KIP on Home' }).click()
   await page.keyboard.press('Escape')
   await expect(tile(page, 'KIP')).toBeVisible()

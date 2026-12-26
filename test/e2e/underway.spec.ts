@@ -4,6 +4,7 @@ import { report } from './boat'
 const APP_DATA = '/signalk/v1/applicationData'
 const HOME = 'signalk-ui/1.0.0/home'
 const FREEBOARD = { type: 'app', id: '@signalk/freeboard-sk' }
+const KIP = { type: 'app', id: '@mxtommy/kip' }
 const FRAME = { type: 'frame', id: 'chart', app: FREEBOARD.id }
 const reading = (path: string, id = path) => ({
   type: 'widget',
@@ -97,6 +98,14 @@ const drag = async (page: Page, from: Point, to: Point) => {
   await touch('touchEnd')
   await detach()
 }
+const gallery = (page: Page) => page.getByRole('dialog', { name: 'Add a widget' })
+const settings = (page: Page) => page.getByRole('dialog', { name: 'Widget settings' })
+const size = (page: Page, name: 'Icon' | 'Large') =>
+  settings(page).getByRole('group', { name: 'Size' }).getByRole('button', { name })
+const chooseApp = async (page: Page, name: string) => {
+  await settings(page).getByRole('button', { name: /^App/ }).click()
+  await settings(page).getByRole('list', { name: 'Apps' }).getByRole('button', { name }).click()
+}
 const editHome = async (page: Page) => {
   await page.getByRole('button', { name: 'More' }).click()
   await page.getByRole('menuitem', { name: 'Edit Home' }).click()
@@ -164,13 +173,21 @@ test.describe('on a tablet', () => {
     await expect(chart(page)).toHaveCount(0)
     await expect(widgets(page)).toHaveCount(4)
     await page.getByRole('button', { name: 'Add', exact: true }).click()
-    await page.getByRole('button', { name: 'Show KIP on this page' }).click()
+    await gallery(page).getByRole('button', { name: /^App/ }).click()
+    const add = settings(page).getByRole('button', { name: 'Add', exact: true })
+    await expect(add).toBeDisabled()
+    await chooseApp(page, 'KIP')
+    await size(page, 'Large').click()
+    await add.click()
     await expect(page.frameLocator('iframe[title="KIP"]').getByText('Instruments')).toBeVisible()
-    // A page shows one app at a time.
+    // One runs on a page at a time, and any other is there as its icon.
     await page.getByRole('button', { name: 'Add', exact: true }).click()
-    await expect(page.getByRole('button', { name: 'KIP on Home' })).toBeVisible()
-    await expect(page.getByRole('button', { name: /^Show .* on this page$/ })).toHaveCount(0)
-    await page.keyboard.press('Escape')
+    await gallery(page).getByRole('textbox', { name: 'Search widgets' }).fill('freeboard')
+    await gallery(page).getByRole('button', { name: 'Freeboard-SK' }).click()
+    await expect(size(page, 'Large')).toBeDisabled()
+    await expect(settings(page).getByText('This page has room for one large app')).toBeVisible()
+    await add.click()
+    await expect(page.getByRole('button', { name: 'Arrange Freeboard-SK' })).toBeVisible()
     await save(page)
     expect((await stored()).pages[1].items[0]).toEqual({ type: 'frame', id: expect.any(String), app: '@mxtommy/kip' })
   })
@@ -181,16 +198,52 @@ test.describe('on a tablet', () => {
     await page.goto('./')
     await editHome(page)
     await page.getByRole('button', { name: 'Arrange Freeboard-SK' }).click()
-    await page.getByRole('menuitem', { name: 'Show on the page' }).click()
+    await page.getByRole('menuitem', { name: 'Large' }).click()
     await hasLoaded(page)
     await expect(widgets(page)).toHaveCount(1)
     const cover = page.getByRole('button', { name: 'Arrange Freeboard-SK' })
     await cover.click()
     const menu = page.getByRole('menu', { name: 'Arrange Freeboard-SK' })
     await expect(menu).toBeInViewport({ ratio: 1 })
-    await menu.getByRole('menuitem', { name: 'Show as an icon' }).click()
+    await menu.getByRole('menuitem', { name: 'Icon' }).click()
     await expect(chart(page)).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Arrange Freeboard-SK' })).toBeVisible()
+  })
+
+  test('an app’s settings change which one it is and its size, and an icon is on each page once', async ({ page }) => {
+    await seed([{ items: [FREEBOARD, KIP] }, { ...UNDERWAY, items: [FRAME, ...READINGS] }])
+    await standIn(page)
+    await page.route('**/@mxtommy/kip/', (route) => route.fulfill({ contentType: 'text/html', body: 'Instruments' }))
+    await openPage(page)
+    await editHome(page)
+    await page.getByRole('button', { name: 'Arrange Freeboard-SK' }).click()
+    await page.getByRole('menuitem', { name: 'Settings' }).click()
+    await expect(size(page, 'Large')).toHaveAttribute('aria-pressed', 'true')
+    await chooseApp(page, 'KIP')
+    await settings(page).getByRole('button', { name: 'Save' }).click()
+    await expect(page.frameLocator('iframe[title="KIP"]').getByText('Instruments')).toBeVisible()
+    await expect(chart(page)).toHaveCount(0)
+
+    // Home has the icon of KIP, and this page can have it too.
+    await page.getByRole('button', { name: 'Arrange KIP' }).click()
+    await page.getByRole('menuitem', { name: 'Settings' }).click()
+    await size(page, 'Icon').click()
+    await settings(page).getByRole('button', { name: 'Save' }).click()
+    await expect(page.locator('iframe')).toHaveCount(0)
+    // With its icon there, another widget for it can only be large.
+    await page.getByRole('button', { name: 'Add', exact: true }).click()
+    await gallery(page).getByRole('textbox', { name: 'Search widgets' }).fill('kip')
+    await gallery(page).getByRole('button', { name: 'KIP' }).click()
+    await expect(size(page, 'Icon')).toBeDisabled()
+    await expect(size(page, 'Large')).toHaveAttribute('aria-pressed', 'true')
+    await settings(page).getByRole('button', { name: 'Widgets' }).click()
+    await gallery(page).getByRole('button', { name: 'Close' }).click()
+    // Off this page, and still on the other.
+    await page.getByRole('button', { name: 'Remove KIP' }).click()
+    await save(page)
+    const saved = (await stored()).pages
+    expect(saved[0].items).toEqual([FREEBOARD, KIP])
+    expect(saved[1].items).toHaveLength(4)
   })
 
   test('says so when the app is no longer installed, and lets it be removed', async ({ page }) => {

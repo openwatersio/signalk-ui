@@ -2,6 +2,7 @@ import {
   defaultPages,
   newId,
   type App,
+  type AppItem,
   type FrameItem,
   type LayoutItem,
   type LayoutPage,
@@ -49,18 +50,22 @@ export function readSaved(value: unknown): Saved {
   const { pages, lastUsed, background, ...rest } = value as Record<string, unknown>
   const saved: Saved = rest
   if (Array.isArray(pages)) {
-    // An app can be on Home once. Twice would also break dragging.
+    // Everything has an id of its own, except an app's icon. That has the app's, and can be on each page once: the same
+    // id twice on a page would also break dragging.
     const seen = new Set<string>()
-    const isNew = (id: string) => !seen.has(id) && !!seen.add(id)
     saved.pages = pages
       .filter((page: unknown): page is { items: unknown[] } => Array.isArray((page as LayoutPage | null)?.items))
-      .map((page) => ({
-        ...page,
-        items: page.items.flatMap((item) => {
+      .map((page) => {
+        const here = new Set<string>()
+        const items = page.items.flatMap((item) => {
           const read = readItem(item)
-          return read && isNew(read.id) ? [read] : []
+          if (!read || here.has(read.id) || (read.type !== 'app' && seen.has(read.id))) return []
+          here.add(read.id)
+          if (read.type !== 'app') seen.add(read.id)
+          return [read]
         })
-      }))
+        return { ...page, items }
+      })
   }
   if (lastUsed && typeof lastUsed === 'object' && !Array.isArray(lastUsed))
     saved.lastUsed = Object.fromEntries(
@@ -91,25 +96,47 @@ export const shownOn = (pages: LayoutPage[], apps: App[], on = 0): Shown[] => {
 export const frameOn = (pages: LayoutPage[], on = 0): FrameItem | undefined =>
   pages[on]?.items.find((item): item is FrameItem => item.type === 'frame' && typeof item.app === 'string')
 
-/** Shows an app on a page, running, in place of its icon if that is on the same page. A page keeps the frame it has. */
-export function addFrame(pages: LayoutPage[], app: string, on = 0): LayoutPage[] {
-  if (frameOn(pages, on)) return pages
-  return onPage(pages, on, (page) => ({
-    ...page,
-    items: [{ type: 'frame', id: newId(), app }, ...page.items.filter((item) => item.id !== app)]
-  }))
+/** An app on Home: running in its place, or its icon. */
+export interface AppChoice {
+  app: string
+  isLarge: boolean
 }
 
-/** Puts an app's icon where its frame is. An icon is on Home once, so one that is there already stays the only one. */
-export const frameToIcon = (pages: LayoutPage[], { id, app }: FrameItem): LayoutPage[] =>
-  isOn(pages, app)
-    ? remove(pages, id)
-    : pages.map((page) => ({
-        ...page,
-        items: page.items.map((item) => (item.id === id ? { type: 'app', id: app } : item))
-      }))
+/**
+ * Whether a page has room for an app at a size, in place of `was` when it is on the page already. A page has one icon of
+ * each app, and one app running.
+ */
+export function canShow(
+  pages: LayoutPage[],
+  on: number,
+  { app, isLarge }: { app?: string; isLarge: boolean },
+  was?: LayoutItem
+): boolean {
+  const there = isLarge ? frameOn(pages, on) : pages[on]?.items.find(({ type, id }) => type === 'app' && id === app)
+  return !there || there.id === was?.id
+}
 
-export const isOn = (pages: LayoutPage[], id: string) => pages.some((page) => page.items.some((item) => item.id === id))
+/** Puts an app on a page, or changes the one that is there as `was`. One that runs leads the page. */
+export function putApp(pages: LayoutPage[], on: number, choice: AppChoice, was?: AppItem | FrameItem): LayoutPage[] {
+  const { app, isLarge } = choice
+  if (!canShow(pages, on, choice, was)) return pages
+  const next: LayoutItem = !isLarge
+    ? { type: 'app', id: app }
+    : was?.type === 'frame'
+      ? { ...was, app }
+      : { type: 'frame', id: newId(), app }
+  return onPage(pages, on, (page) => {
+    if (was && was.type === next.type)
+      return { ...page, items: page.items.map((item) => (item.id === was.id ? next : item)) }
+    const rest = page.items.filter((item) => item.id !== was?.id)
+    if (isLarge) return { ...page, items: [next, ...rest] }
+    return { ...page, items: was ? page.items.map((item) => (item.id === was.id ? next : item)) : [...rest, next] }
+  })
+}
+
+/** Whether something is on a page, or on any when none is given. */
+export const isOn = (pages: LayoutPage[], id: string, on?: number) =>
+  pages.some((page, index) => (on === undefined || index === on) && page.items.some((item) => item.id === id))
 
 /** The pages with one of them changed. A layout with no pages at all gets its first. */
 const onPage = (pages: LayoutPage[], on: number, how: (page: LayoutPage) => LayoutPage): LayoutPage[] =>
@@ -127,21 +154,22 @@ export function move(pages: LayoutPage[], from: number, to: number, on = 0): Lay
   })
 }
 
-export const remove = (pages: LayoutPage[], id: string): LayoutPage[] =>
-  pages.map((page) => ({ ...page, items: page.items.filter((item) => item.id !== id) }))
-
-/** Goes at the end of a page. An app already on Home stays where it is, whichever page that is. */
-export const add = (pages: LayoutPage[], id: string, on = 0): LayoutPage[] =>
-  isOn(pages, id) ? pages : addItem(pages, { type: 'app', id }, on)
+/** Takes something off a page, or an app's icon off every page when none is given. */
+export const remove = (pages: LayoutPage[], id: string, on?: number): LayoutPage[] =>
+  pages.map((page, index) =>
+    on === undefined || index === on ? { ...page, items: page.items.filter((item) => item.id !== id) } : page
+  )
 
 /** Goes at the end of a page. */
 export const addItem = (pages: LayoutPage[], item: LayoutItem, on = 0): LayoutPage[] =>
   onPage(pages, on, (page) => ({ ...page, items: [...page.items, item] }))
 
-/** Takes something off the page it is on and puts it at the end of another. */
-export function moveTo(pages: LayoutPage[], id: string, to: number): LayoutPage[] {
-  const item = pages.flatMap((page) => page.items).find((each) => each.id === id)
-  return item && pages[to] ? addItem(remove(pages, id), item, to) : pages
+/** Takes something off one page and puts it at the end of another. An icon that is there already stays the only one. */
+export function moveTo(pages: LayoutPage[], id: string, to: number, from: number): LayoutPage[] {
+  const item = pages[from]?.items.find((each) => each.id === id)
+  if (!item || !pages[to] || to === from) return pages
+  const rest = remove(pages, id, from)
+  return isOn(rest, id, to) ? rest : addItem(rest, item, to)
 }
 
 const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined)
@@ -222,3 +250,9 @@ export const byLastUsed = (apps: App[], lastUsed: Record<string, number> = {}) =
     .map((app, index) => ({ app, index }))
     .sort((a, b) => (lastUsed[b.app.id] ?? 0) - (lastUsed[a.app.id] ?? 0) || a.index - b.index)
     .map(({ app }) => app)
+
+/** The apps whose names have every word that was typed. */
+export function findApps(apps: App[], query: string): App[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  return apps.filter((app) => words.every((word) => `${app.name} ${app.id}`.toLowerCase().includes(word)))
+}

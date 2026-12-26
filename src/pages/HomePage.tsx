@@ -5,7 +5,6 @@ import { SortableContext, rectSortingStrategy, useSortable } from '@dnd-kit/sort
 import { CSS } from '@dnd-kit/utilities'
 import { cn } from 'cn'
 import {
-  AppWindow,
   ArrowLeft,
   ArrowRight,
   Check,
@@ -34,13 +33,14 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { nextPhoto, useShownBackground } from '@/home/backgrounds'
 import { Header, useBoatName } from '@/home/Header'
-import { Launcher, type Kind } from '@/home/Launcher'
+import { AppSettings, type AppSetting } from '@/home/AppSettings'
+import { AppSizes } from '@/home/AppSizes'
+import { Launcher } from '@/home/Launcher'
 import {
-  addFrame,
   addItem,
+  canShow,
   changePage,
   frameOn,
-  frameToIcon,
   isOn,
   move,
   movePage,
@@ -48,13 +48,22 @@ import {
   newPage,
   pageIds,
   pageName,
+  putApp,
   remove,
   removePage,
   replace,
   shownOn,
   type Shown
 } from '@/home/layout'
-import { appPath, starterPaths, type App, type LayoutPage as Pages, type Size, type WidgetItem } from '@/home/model'
+import {
+  appPath,
+  starterPaths,
+  type App,
+  type AppItem,
+  type LayoutPage as Pages,
+  type Size,
+  type WidgetItem
+} from '@/home/model'
 import { isFocusTaken } from '@/home/menuFocus'
 import { AddPage, PageDots, PageField, PageIcon, PageTabs, useIsWide, useSwipe } from '@/home/Pages'
 import { chartFor } from '@/home/chart'
@@ -69,6 +78,7 @@ import { AddonIcon } from '@/addons/AddonIcon'
 import { nameOf } from '@/addons/model'
 import { useBoatData } from '@/data/useBoatData'
 import { queries, useIsAdmin } from '@/server/queries'
+import { AddWidget } from '@/widgets/AddWidget'
 import { typeOf } from '@/widgets/catalog'
 import { newWidget, sizeOf, type Context } from '@/widgets/slots'
 import { describe, SizeIcon, Widget } from '@/widgets/Widget'
@@ -89,14 +99,11 @@ export function HomePage() {
   // What's being arranged. Nothing is saved until Done, so an admin can say who it's for.
   const [draft, setDraft] = useState<Pages[]>()
   const [isFinding, setIsFinding] = useState(false)
-  // Which of the two the sheet that finds them is listing.
-  const [kind, setKind] = useState<Kind>('apps')
-  const find = (what: Kind = 'apps') => {
-    setKind(what)
-    setIsFinding(true)
-  }
+  const [isAdding, setIsAdding] = useState(false)
   // The widget whose settings are open. A new one joins Home when its settings are saved.
   const [setting, setSetting] = useState<{ item: WidgetItem; isNew?: boolean }>()
+  // The same for a widget that shows an app.
+  const [appSetting, setAppSetting] = useState<AppSetting>()
   const definitions = useQuery(queries.unitDefinitions).data
   const context = useMemo<Context>(
     () => ({ byPath: new Map(items.map((item) => [item.path, item])), definitions }),
@@ -159,13 +166,13 @@ export function HomePage() {
       }
       // Escape also closes menus and the launcher, so it only leaves editing when there is nothing to lose. With a
       // widget's settings open it is for them, and leaving editing underneath would save the widget without Done.
-      const hasSheet = !!setting || isAddingPage || removing
+      const hasSheet = !!setting || !!appSetting || isAdding || isAddingPage || removing
       // So it is with a popup open over the page, which Escape closes.
       const inPopup = event.target instanceof Element && !!event.target.closest('[role="dialog"]')
       if (event.key === 'Escape' && !isChanged && !hasSheet && !inPopup) setDraft(undefined)
       // The arrow keys turn pages, unless something that uses them itself has the keyboard.
       const isTurn = event.key === 'ArrowLeft' || event.key === 'ArrowRight'
-      const isBusy = isFinding || !!setting || removing
+      const isBusy = isFinding || isAdding || !!setting || !!appSetting || removing
       const isTaken =
         event.target instanceof Element &&
         !!event.target.closest(
@@ -178,7 +185,7 @@ export function HomePage() {
     }
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
-  }, [isChanged, setting, isAddingPage, isFinding, removing])
+  }, [isChanged, setting, appSetting, isAdding, isAddingPage, isFinding, removing])
   // Editing what hasn't loaded would save an empty layout over the real one. A Home nobody has arranged starts with
   // widgets for what the boat reports, so it waits for the boat's data too.
   // So are the pages a new Home has, and one saved by the name of its preset. Without that data they would be saved
@@ -308,8 +315,8 @@ export function HomePage() {
                 variant="raised"
                 size="icon"
                 aria-label="Add"
-                title="Add an app or a widget"
-                onClick={() => find()}
+                title="Add a widget"
+                onClick={() => setIsAdding(true)}
               >
                 <Plus />
               </Button>
@@ -405,6 +412,7 @@ export function HomePage() {
                 context={context}
                 className={frame ? BESIDE[arrangement] : GRID}
                 onSettings={change && ((item) => setSetting({ item }))}
+                onAppSettings={(was) => setAppSetting({ was })}
                 isEditing={!!draft}
                 onEdit={isReady ? edit : undefined}
                 onChange={setDraft}
@@ -412,7 +420,7 @@ export function HomePage() {
             ) : (
               <Message
                 title={frame ? `Nothing beside ${frameName}` : nothing}
-                action={<Button onClick={() => find()}>Add</Button>}
+                action={change && <Button onClick={() => setIsAdding(true)}>Add</Button>}
               >
                 {draft ? 'Apps and widgets go here.' : 'Apps and widgets go here. Every app is still a search away.'}
               </Message>
@@ -438,19 +446,24 @@ export function HomePage() {
                     <FramePage
                       key={id}
                       isShown={isShown}
-                      frame={app ? <AppFrame key={its.id} app={app} /> : <Gone id={its.app} />}
+                      frame={app ? <AppFrame key={`${its.id} ${app.id}`} app={app} /> : <Gone id={its.app} />}
                       controls={
                         isShown &&
                         draft && (
                           <FrameControls
                             name={app?.name ?? nameOf(its.app)}
                             isToEdge={arrangement === 'panel'}
-                            onRemove={() => setDraft(remove(draft, its.id))}
-                            onIcon={app && !isOn(draft, app.id) ? () => setDraft(frameToIcon(draft, its)) : undefined}
+                            onRemove={() => setDraft(remove(draft, its.id, at))}
+                            onSettings={() => setAppSetting({ was: its })}
+                            onIcon={
+                              canShow(draft, at, { app: its.app, isLarge: false }, its)
+                                ? () => setDraft(putApp(draft, at, { app: its.app, isLarge: false }, its))
+                                : undefined
+                            }
                             others={draft.flatMap((page, index) =>
                               index === current || frameOn(draft, index) ? [] : [{ index, name: pageName(page, index) }]
                             )}
-                            onCarry={(to) => setDraft(moveTo(draft, its.id, to))}
+                            onCarry={(to) => setDraft(moveTo(draft, its.id, to, at))}
                           />
                         )
                       }
@@ -497,15 +510,36 @@ export function HomePage() {
                   on={current}
                   lastUsed={layout.lastUsed}
                   onChange={change}
-                  kind={kind}
-                  onKind={setKind}
-                  onWidget={
-                    change &&
-                    ((type) => {
-                      setIsFinding(false)
-                      setSetting({ item: newWidget(type), isNew: true })
-                    })
-                  }
+                />
+                <AddWidget
+                  open={isAdding}
+                  onOpenChange={setIsAdding}
+                  apps={found}
+                  onType={(type) => {
+                    setIsAdding(false)
+                    setSetting({ item: newWidget(type), isNew: true })
+                  }}
+                  onApp={(app) => {
+                    setIsAdding(false)
+                    setAppSetting({ app })
+                  }}
+                />
+                <AppSettings
+                  setting={appSetting}
+                  apps={found}
+                  pages={pages}
+                  on={current}
+                  onClose={() => setAppSetting(undefined)}
+                  onBack={() => {
+                    setAppSetting(undefined)
+                    setIsAdding(true)
+                  }}
+                  onSave={(choice, was) => {
+                    if (!change) return cannotSave('Home can’t be changed right now.')
+                    if (was && !isOn(pages, was.id, current)) return cannotSave('This widget is no longer on Home.')
+                    change(putApp(pages, current, choice, was))
+                    setAppSetting(undefined)
+                  }}
                 />
                 <WidgetSettings
                   item={setting?.item}
@@ -515,15 +549,12 @@ export function HomePage() {
                   onClose={() => setSetting(undefined)}
                   onBack={() => {
                     setSetting(undefined)
-                    find('widgets')
+                    setIsAdding(true)
                   }}
                   onSave={(item) => {
-                    // Closing as if it had saved would lose what was just set up.
-                    if (!change)
-                      return void toast.error('Couldn’t save', { description: 'Home can’t be changed right now.' })
+                    if (!change) return cannotSave('Home can’t be changed right now.')
                     // Removed on another device while its settings were open, so there is nothing to change.
-                    if (!setting?.isNew && !isOn(pages, item.id))
-                      return void toast.error('Couldn’t save', { description: 'This widget is no longer on Home.' })
+                    if (!setting?.isNew && !isOn(pages, item.id)) return cannotSave('This widget is no longer on Home.')
                     change(setting?.isNew ? addItem(pages, item, current) : replace(pages, item))
                     setSetting(undefined)
                   }}
@@ -565,6 +596,9 @@ export function HomePage() {
     </div>
   )
 }
+
+/** Says why a widget's settings weren't saved. They stay open, since closing them would lose what was just set up. */
+const cannotSave = (why: string) => void toast.error('Couldn’t save', { description: why })
 
 interface PageHeadingProps {
   page?: Pages
@@ -653,6 +687,7 @@ interface GridProps {
   className: string
   /** Opens a widget's settings. Missing while Home can't be changed. */
   onSettings?: (item: WidgetItem) => void
+  onAppSettings: (item: AppItem) => void
   isEditing: boolean
   /** Starts editing, when a held app is picked up. Missing while Home can't be changed. */
   onEdit?: () => void
@@ -667,7 +702,18 @@ const SLIP_PX = 8
  * The apps and widgets on Home. Touching one opens it, and holding one picks it up and starts editing, in the same
  * press. While editing, one drags at once, and touching it offers the same moves without dragging.
  */
-function Grid({ shown, pages, on, context, className, isEditing, onEdit, onChange, onSettings }: GridProps) {
+function Grid({
+  shown,
+  pages,
+  on,
+  context,
+  className,
+  isEditing,
+  onEdit,
+  onChange,
+  onSettings,
+  onAppSettings
+}: GridProps) {
   // The press that started editing keeps the constraint it began with until it lets go.
   const [isFirstHold, setIsFirstHold] = useState(false)
   const isQuick = isEditing && !isFirstHold
@@ -721,12 +767,18 @@ function Grid({ shown, pages, on, context, className, isEditing, onEdit, onChang
               isFixed={!isEditing && !onEdit}
               onEarlier={index > 0 ? () => swap(one, shown[index - 1]) : undefined}
               onLater={index < shown.length - 1 ? () => swap(one, shown[index + 1]) : undefined}
-              onRemove={() => onChange(remove(pages, one.item.id))}
+              onRemove={() => onChange(remove(pages, one.item.id, on))}
               onSettings={onSettings}
+              onAppSettings={onAppSettings}
               onResize={(item, size) => onChange(replace(pages, { ...item, size }))}
-              onFrame={one.app && !frameOn(pages, on) ? () => onChange(addFrame(pages, one.item.id, on)) : undefined}
-              others={others}
-              onCarry={(to) => onChange(moveTo(pages, one.item.id, to))}
+              onLarge={
+                one.item.type === 'app' && !frameOn(pages, on)
+                  ? () => onChange(putApp(pages, on, { app: one.item.id, isLarge: true }, one.item as AppItem))
+                  : undefined
+              }
+              // A page has one icon of each app.
+              others={others.filter(({ index }) => !isOn(pages, one.item.id, index))}
+              onCarry={(to) => onChange(moveTo(pages, one.item.id, to, on))}
             />
           ))}
         </ul>
@@ -787,9 +839,10 @@ interface GridTileProps {
   onLater?: () => void
   onRemove: () => void
   onSettings?: (item: WidgetItem) => void
+  onAppSettings: (item: AppItem) => void
   onResize: (item: WidgetItem, size: Size) => void
   /** Shows an app on the page, running. Missing when the page shows one already. */
-  onFrame?: () => void
+  onLarge?: () => void
   /** The other pages, for carrying this to one of them. */
   others: { index: number; name: string }[]
   onCarry: (to: number) => void
@@ -804,8 +857,9 @@ function GridTile({
   onLater,
   onRemove,
   onSettings,
+  onAppSettings,
   onResize,
-  onFrame,
+  onLarge,
   others,
   onCarry
 }: GridTileProps) {
@@ -918,10 +972,13 @@ function GridTile({
                 {each === size && <Check className="ml-auto" />}
               </DropdownMenuItem>
             ))}
-          {onFrame && (
-            <DropdownMenuItem onClick={onFrame}>
-              <AppWindow /> Show on the page
-            </DropdownMenuItem>
+          {item.type === 'app' && (
+            <>
+              <DropdownMenuItem onClick={() => onAppSettings(item)}>
+                <Settings2 /> Settings
+              </DropdownMenuItem>
+              <AppSizes onLarge={onLarge} />
+            </>
           )}
           <DropdownMenuItem disabled={!onEarlier} onClick={onEarlier}>
             <ArrowLeft /> Move earlier

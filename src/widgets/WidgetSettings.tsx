@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { cn } from 'cn'
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Card, Row } from '@/components/Card'
@@ -75,6 +75,78 @@ const lacksRange = (item: WidgetItem, context: Context) =>
       !slotData(choice, context, { isDial: slot.dial }).scale
     )
   })
+
+interface SettingsBarProps {
+  title: string
+  isNew?: boolean
+  canSave: boolean
+  onClose: () => void
+  onBack?: () => void
+}
+
+/** The top of a widget's settings: the way out, what kind it is, and the button that saves them. */
+export function SettingsBar({ title, isNew, canSave, onClose, onBack }: SettingsBarProps) {
+  return (
+    <div className="flex flex-none items-center justify-between gap-2 p-3">
+      {/* A new widget came from the gallery, and the way back to it is how its kind is changed. */}
+      {isNew && onBack ? (
+        <Button type="button" variant="ghost" onClick={onBack}>
+          <ChevronLeft className="size-5" />
+          Widgets
+        </Button>
+      ) : (
+        <Button type="button" variant="ghost" onClick={onClose}>
+          Cancel
+        </Button>
+      )}
+      <h2 className="truncate text-base font-semibold">{title}</h2>
+      <Button type="submit" disabled={!canSave}>
+        {isNew ? 'Add' : 'Save'}
+      </Button>
+    </div>
+  )
+}
+
+/** The widget at every size it comes in, as it will show, with the chosen one marked. */
+export function Sizes({ children }: { children: ReactNode }) {
+  return (
+    <div
+      role="group"
+      aria-label="Size"
+      className="flex flex-wrap items-center justify-center gap-2 rounded-xl bg-muted/50 p-3"
+    >
+      {children}
+    </div>
+  )
+}
+
+interface SizeButtonProps {
+  name: string
+  isChosen: boolean
+  isDisabled?: boolean
+  onChoose: () => void
+  /** A picture of the widget at this size. */
+  children: ReactNode
+}
+
+export function SizeButton({ name, isChosen, isDisabled, onChoose, children }: SizeButtonProps) {
+  return (
+    <button
+      type="button"
+      aria-label={name}
+      aria-pressed={isChosen}
+      disabled={isDisabled}
+      onClick={onChoose}
+      className={cn(
+        'flex flex-col items-center gap-1.5 rounded-2xl p-2 text-xs font-medium text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+        'opacity-60 hover:opacity-100 disabled:opacity-30 aria-pressed:bg-muted aria-pressed:text-foreground aria-pressed:opacity-100 aria-pressed:ring-2 aria-pressed:ring-primary'
+      )}
+    >
+      {children}
+      {name}
+    </button>
+  )
+}
 
 function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSettingsProps & { item: WidgetItem }) {
   const [draft, setDraft] = useState(item)
@@ -166,48 +238,27 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
         onSave(draft)
       }}
     >
-      <div className="flex flex-none items-center justify-between gap-2 p-3">
-        {/* A new widget came from the gallery, and the way back to it is how its kind is changed. */}
-        {isNew && onBack ? (
-          <Button type="button" variant="ghost" onClick={onBack}>
-            <ChevronLeft className="size-5" />
-            Widgets
-          </Button>
-        ) : (
-          <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-        )}
-        <h2 className="truncate text-base font-semibold">{type.name}</h2>
-        <Button type="submit" disabled={!isSetUp(draft, type) || hasProblem}>
-          {isNew ? 'Add' : 'Save'}
-        </Button>
-      </div>
+      <SettingsBar
+        title={type.name}
+        isNew={isNew}
+        canSave={isSetUp(draft, type) && !hasProblem}
+        onClose={onClose}
+        onBack={onBack}
+      />
       {/* Outside what scrolls, so a change further down the form can be seen as it is made. */}
       <div className="flex-none border-t px-4 pt-4 pb-3">
-        {/* The widget at every size it comes in, as it will show, with the chosen one marked. */}
-        <div
-          role="group"
-          aria-label="Size"
-          className="flex flex-wrap items-center justify-center gap-2 rounded-xl bg-muted/50 p-3"
-        >
+        <Sizes>
           {type.sizes.map((each) => (
-            <button
+            <SizeButton
               key={each}
-              type="button"
-              aria-label={SIZE_NAMES[each]}
-              aria-pressed={size === each}
-              onClick={() => setDraft({ ...draft, size: each })}
-              className={cn(
-                'flex flex-col items-center gap-1.5 rounded-2xl p-2 text-xs font-medium text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                'opacity-60 hover:opacity-100 aria-pressed:bg-muted aria-pressed:text-foreground aria-pressed:opacity-100 aria-pressed:ring-2 aria-pressed:ring-primary'
-              )}
+              name={SIZE_NAMES[each]}
+              isChosen={size === each}
+              onChoose={() => setDraft({ ...draft, size: each })}
             >
               <Preview {...shown} size={each} scale={type.sizes.length > 2 ? 0.55 : 0.7} />
-              {SIZE_NAMES[each]}
-            </button>
+            </SizeButton>
           ))}
-        </div>
+        </Sizes>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <Card className="divide-y">
@@ -350,7 +401,7 @@ const SAME = '-'
 const DEVICE = '\u0000device'
 
 /** A row that leads to choosing something, and says what is chosen. */
-function Chooser({ title, line, onChoose }: { title: string; line: string; onChoose: () => void }) {
+export function Chooser({ title, line, onChoose }: { title: string; line: string; onChoose: () => void }) {
   return (
     <button
       type="button"

@@ -59,13 +59,12 @@ const tileOf = (page: Page, type: string) =>
 
 const settings = (page: Page) => page.getByRole('dialog', { name: 'Widget settings' })
 
-/** The one sheet that lists what can go on Home: apps, and the kinds of widget. */
-const gallery = (page: Page) => page.getByRole('dialog', { name: 'Apps and widgets' })
+/** The sheet that lists the kinds of widget. */
+const gallery = (page: Page) => page.getByRole('dialog', { name: 'Add a widget' })
 
 /** From edit mode to the settings of a new widget. */
 const startWidget = async (page: Page, type: 'Number' | 'Level' | 'Gauge') => {
   await page.getByRole('button', { name: 'Add', exact: true }).click()
-  await gallery(page).getByRole('button', { name: 'Widgets', exact: true }).click()
   await gallery(page)
     .getByRole('list', { name: 'Widgets' })
     .getByRole('button', { name: new RegExp(`^${type}`) })
