@@ -48,6 +48,28 @@ test('chooses your own units, and makes them the default', async ({ page }) => {
   await expect(page.getByRole('link', { name: /^Below transducer/ })).toContainText(/\d foot$/)
 })
 
+test('names the units an account chose before it was made read-only', async ({ page }) => {
+  await page.route('**/skServer/loginStatus', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...(await response.json()), userLevel: 'readonly' } })
+  })
+  const preset = page.getByRole('combobox', { name: 'Preferred units' })
+  await page.goto('#/preferences')
+  await expect(preset).toContainText('Nautical (Metric)')
+  await expect(preset).toBeDisabled()
+  await expect(
+    page.getByText('Values are shown in the default units. Your account can’t change settings.')
+  ).toBeVisible()
+
+  await page.request.post('/signalk/v1/applicationData/user/unitpreferences/1.0.0', {
+    data: { activePreset: 'imperial-us' }
+  })
+  await page.reload()
+  await expect(preset).toContainText('Imperial (US)')
+  await expect(preset).toBeDisabled()
+  await expect(page.getByText('Your account can’t change settings.', { exact: true })).toBeVisible()
+})
+
 test('leaves managing units to Settings, from the end of the choice', async ({ page }) => {
   await page.goto('#/preferences')
   await page.getByRole('combobox', { name: 'Preferred units' }).click()

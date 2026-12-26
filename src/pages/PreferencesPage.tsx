@@ -47,14 +47,14 @@ export function PreferencesPage() {
             : canSetBoat
               ? 'How values are shown on this boat.'
               : who
-                ? 'Values are shown in the default units. Your account can’t change settings.'
+                ? `${own ? '' : 'Values are shown in the default units. '}Your account can’t change settings.`
                 : 'Sign in to choose your own units.'
         }
       >
         <Card>
           <SelectRow
             title="Preferred units"
-            value={canChooseOwn ? (own ?? DEFAULT) : (boat ?? '')}
+            value={own ?? (canChooseOwn ? DEFAULT : (boat ?? ''))}
             disabled={isPending || isSaving || (!canChooseOwn && !canSetBoat)}
             options={[
               ...(canChooseOwn ? [{ value: DEFAULT, label: 'Default', line: boat && nameOf(boat) }] : []),

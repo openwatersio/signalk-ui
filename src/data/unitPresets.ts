@@ -141,26 +141,27 @@ export function useUnitChoice() {
   const { data: login } = useLogin()
   const isAdmin = useIsAdmin()
   const who = login?.status === 'loggedIn' ? login.username : undefined
-  const canChooseOwn =
-    !!login?.authenticationRequired && !!who && (login.userLevel === 'admin' || login.userLevel === 'readwrite')
+  // An account that has since been made read-only keeps what it chose, and the server still shows it those units.
+  const hasOwn = !!login?.authenticationRequired && !!who
+  const canChooseOwn = hasOwn && (login.userLevel === 'admin' || login.userLevel === 'readwrite')
   const presetsQuery = useQuery(unitQueries.presets)
   const configQuery = useAdminQuery(unitQueries.config)
   const config = configQuery.data
   const active = useQuery(queries.activeUnits).data as Preset | undefined
-  const ownQuery = useQuery({ ...unitQueries.own(who), enabled: canChooseOwn })
+  const ownQuery = useQuery({ ...unitQueries.own(who), enabled: hasOwn })
   const presets = [...(presetsQuery.data?.builtIn ?? []), ...(presetsQuery.data?.custom ?? [])]
   // Only admins can read the boat's setting. Anyone can see the preset it leads to, which carries its display name.
   const boat =
     config?.activePreset ??
     presets.find((p) => active?.name && p.displayName === active.name)?.name ??
     (isAdmin ? DEFAULT_PRESET : undefined)
-  const saved = canChooseOwn ? ownQuery.data?.activePreset : undefined
+  const saved = hasOwn ? ownQuery.data?.activePreset : undefined
   // A preset that has gone, such as a deleted custom one, leaves the server using the boat's.
   const own = saved && (!presetsQuery.isSuccess || presets.some((p) => p.name === saved)) ? saved : undefined
   return {
     presets,
     // Until the boat's setting loads, an admin would see the default in its place, and choosing it would do nothing.
-    isPending: presetsQuery.isPending || configQuery.isPending || (canChooseOwn && ownQuery.isPending),
+    isPending: presetsQuery.isPending || configQuery.isPending || (hasOwn && ownQuery.isPending),
     boat,
     own,
     canChooseOwn,
