@@ -93,7 +93,8 @@ describe('a charger', () => {
 
     it('keeps the room of a longer number when an alarm puts a shorter one in its place', () => {
       for (const size of ['1x1', '2x1'] as const) {
-        const { rerender, unmount } = charger(size, VOLTAGE, CURRENT)
+        const cool = { ...HOT, value: 300 }
+        const { rerender, unmount } = charger(size, VOLTAGE, CURRENT, cool)
         const long = roomOf('14.4')
         expect(long).not.toBe('')
         const show = (...items: object[]) =>
@@ -105,7 +106,7 @@ describe('a charger', () => {
           )
         show(VOLTAGE, CURRENT, HOT)
         expect([roomOf('14.4'), roomOf('370')]).toEqual([long, long])
-        show(VOLTAGE, CURRENT)
+        show(VOLTAGE, CURRENT, cool)
         expect(roomOf('14.4')).toBe(long)
         unmount()
       }

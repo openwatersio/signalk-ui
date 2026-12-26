@@ -234,11 +234,14 @@ const widestOf = (shown: { slot: SlotData }[]) => Math.max(USUAL, ...shown.map((
  * held, and the hold outlasts a number that is drawn anew. It is of everything the widget reads and not only of what
  * shows, so it also outlasts an alarm that puts one reading in another's place.
  */
-function useWidest(shown: { slot: SlotData }[], { slots }: Drawing) {
-  const of = Object.keys(slots)
-    .sort()
-    .map((name) => slots[name]?.format ?? '')
-    .join('\n')
+function useWidest(shown: { slot: SlotData }[], { slots, size }: Drawing) {
+  // A tile of another size shows other readings, and is sized afresh.
+  const of = [
+    size,
+    ...Object.keys(slots)
+      .sort()
+      .map((name) => slots[name]?.format ?? '')
+  ].join('\n')
   return { widest: useHeld(widestOf(shown), of), of }
 }
 
