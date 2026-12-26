@@ -96,7 +96,8 @@ jobs:
       - run: swift test
         working-directory: ios/Core
 
-  # Waits for one of our Macs, for as long as one says that this is in line. If none answers, GitHub's do the work.
+  # Waits for one of our Macs, for as long as one says that this is in line. GitHub's Macs do only what this is skipped
+  # for: the alarm tests fail there, so anything else would wait for a result that says nothing.
   # A pull request that changes ios-app.yml has to test its own copy, which only GitHub's Macs take.
   find-mac:
     name: Find a Mac
@@ -140,8 +141,8 @@ jobs:
       runner: ${{ needs.find-mac.outputs.label }}
       ours: true
 
-  # Our Mac stops a job when it runs low on memory, which leaves no result, and the alarm tests usually fail on GitHub's
-  # Macs. So this waits for ours once more. A Mac answers only for a job that it stopped itself, before any step failed.
+  # Our Mac stops a job when it runs low on memory, which leaves no result, so this waits for it once more. A Mac answers
+  # only for a job that it stopped itself, before any step failed.
   find-mac-again:
     name: Find a Mac again
     needs: ios-app-ours
@@ -179,10 +180,10 @@ jobs:
 
   ios-app:
     name: iOS app
-    needs: [changes, ios-app-ours, ios-app-ours-again]
+    needs: [changes, find-mac]
     if: >-
       ${{ !cancelled() && needs.changes.outputs.ios == 'true' && !needs.changes.outputs.ios-passed
-      && !needs.ios-app-ours.outputs.result && !needs.ios-app-ours-again.outputs.result }}
+      && needs.find-mac.result == 'skipped' }}
     uses: ./.github/workflows/ios-app.yml
     with:
       runner: xcode-27
@@ -217,7 +218,7 @@ jobs:
   native:
     name: Native apps
     if: always()
-    needs: [changes, ios-core, ios-app-ours, ios-app-ours-again, ios-app, android]
+    needs: [changes, ios-core, find-mac, ios-app-ours, find-mac-again, ios-app-ours-again, ios-app, android]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -248,15 +249,26 @@ jobs:
           NAMES: ${{ needs.changes.outputs.ios-names }}
           OURS: ${{ needs.ios-app-ours.outputs.result || needs.ios-app-ours-again.outputs.result }}
           ANDROID: ${{ needs.android.result }}
+          FOUND: ${{ needs.find-mac.result }}
+          TRIED: ${{ needs.find-mac.outputs.label == format('ci-mac-{0}-{1}', github.run_id, github.run_attempt) }}
+          TRIED_AGAIN: ${{ needs.find-mac-again.outputs.label == format('ci-mac-{0}-{1}-again', github.run_id, github.run_attempt) }}
+          RETRY: ${{ inputs.app && 'Start a new run of the nightly' || 'Run all jobs again, not only the failed ones' }}
         run: |
           echo "Pins: $PINS, iOS core: $CORE, iOS app: ${IOS:-not tested}, Android: $ANDROID"
           if [[ $OURS == failure ]]; then echo "The iOS tests failed on our Mac. To try them again, run all jobs again, not only the failed ones."; fi
+          if [[ $WANTED == true && -z $PASSED && -z $IOS && $FOUND =~ ^(success|failure)$ ]]; then
+            if [[ $TRIED_AGAIN == true ]]; then why='Our Mac stopped the tests twice, most likely because it ran out of memory.'
+            elif [[ $TRIED == true ]]; then why='Our Mac went away during the tests and did not take them again.'
+            else why='None of our Macs took the tests.'; fi
+            echo "::error title=iOS app not tested::$why This says nothing about the app. $RETRY."
+            echo "The iOS app wasn't tested. $why $RETRY." >> "$GITHUB_STEP_SUMMARY"
+          fi
           if [[ $WANTED == true && -n $PASSED ]]; then
             echo "::notice title=iOS app not tested here::The same files passed in $PASSED"
             echo "The iOS app wasn't tested here. The same files passed in $PASSED" >> "$GITHUB_STEP_SUMMARY"
           elif [[ $WANTED == true && -n $COVERS ]]; then
             printf '%s\n\n' "The iOS app: ${IOS:-not tested}. Merges since its last pass on record:" "$COVERS" >> "$GITHUB_STEP_SUMMARY"
-            if [[ $IOS != success || $CORE != success ]]; then echo "::error title=iOS app::It did not pass. Merges since its last pass on record: $NAMES"; fi
+            if [[ $IOS == failure || $CORE != success ]]; then echo "::error title=iOS app::It did not pass. Merges since its last pass on record: $NAMES"; fi
           fi
           [[ $PINS == success && $CORE =~ ^(success|skipped)$ && $ANDROID =~ ^(success|skipped)$ ]]
           [[ $WANTED != true || $IOS == success || -n $PASSED ]]
