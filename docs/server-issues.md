@@ -194,7 +194,7 @@ These would help other clients the most:
 - **Where:** the metadata of any standard path, such as `/signalk/v1/api/vessels/self/navigation/speedOverGround/meta`.
 - **What happens:** the specification gives metadata a `shortName`, and the server fills none in. The usual abbreviation appears only inside the description, as "Commonly abbreviated SOG." The schema package ships `dist/i18n/en.json` with a `shortName` for about 200 paths, which the server doesn't serve, and which mixes abbreviations (`SOG`, `DBT`) with full words (`Angle Apparent`) and gives the true wind speed's `TWS` to `environment.wind.speedOverGround`.
 - **Evidence:** read from a dev server on signalk-server 2.38.2, where `navigation.speedOverGround`, `environment.wind.angleApparent` and `environment.depth.belowTransducer` each have a description, units and display units, and no names.
-- **In this UI:** [src/data/abbreviations.ts](../src/data/abbreviations.ts) lists the abbreviations sailors know on sight, and reads one from the description for a path it doesn't list. A `shortName` set on the value wins over both.
+- **In this UI:** [src/data/abbreviations.json](../src/data/abbreviations.json) lists the abbreviations sailors know on sight, and the UI reads one from the description for a path it doesn't list. A `shortName` set on the value wins over both.
 - **Status:** not reported upstream.
 
 ## Standard paths have no gauge range
@@ -249,6 +249,15 @@ These would help other clients the most:
 - **What happens:** the check is never true, so approving gives the permission in the answer, even to a device that named one. The code reads as though the named one should win, and the stock UI shows it as fixed.
 - **Evidence:** read in 2.38.2, and seen there: a device that asked for `readwrite` was approved as `admin` and got it.
 - **In this UI:** it relies on this. An admin can give more or less than was asked for. A fix that made the named permission win would ignore that choice without saying so, so any change upstream should keep the approver's choice. A browser test approves a device with more than it asked for.
+- **Status:** not reported upstream.
+
+## A device's description can be anything
+
+- **Where:** `src/tokensecurity.ts`, `validateAccessRequest` and `setAccessRequestStatus`. The first checks that there is a `description` but not what it is, and the second copies the `description` into the list of devices as it came.
+- **What happens:** a device can ask with a number or an object for a description. Once it is approved, every client that expects text gets something else, for as long as the device is listed.
+- **Evidence:** reproduced on 2.38.2 with a `description` of 7. `GET /skServer/security/devices` gives back the number.
+- **In this UI:** a description that isn't text is left out, and the device goes by its ID, in Devices and in Notifications.
+- **What would need to change:** refuse a request whose `description` isn't text.
 - **Status:** not reported upstream.
 
 ## Application data doesn't exist with security off

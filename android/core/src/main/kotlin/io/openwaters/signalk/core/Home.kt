@@ -53,18 +53,74 @@ data class BoatApp(
                 ?: displayName?.trim()?.replace(Regex("\\s+"), " ")?.replace(PREFIX, "")?.ifEmpty { null }
                 ?: id.replace(Regex("^@[^/]+/"), "").removePrefix("signalk-").replace(Regex("-(plugin|signalk)$"), "")
                     .replace(Regex("[-_]+"), " ").replaceFirstChar { it.uppercase() }
+    }
+}
 
+/** What is on Home: the web apps on the server, and how someone arranged them among widgets. */
+class Home private constructor(
+    /** Every app the server has, by name, whether or not Home shows it. */
+    val installed: List<BoatApp>,
+    /** This person's arrangement, else the boat's. Missing until someone arranges Home. */
+    private val arranged: List<Item>?,
+) {
+    /** One thing on it. */
+    sealed interface Item {
+        val id: String
+        val size: CellSize
+
+        data class App(val app: BoatApp) : Item {
+            override val id get() = app.id
+            override val size get() = CellSize.SMALL
+        }
+
+        data class Tile(val widget: Widget) : Item {
+            override val id get() = widget.id
+            override val size get() = widget.size
+        }
+    }
+
+    /** Whether someone arranged it. Until then, what is on it depends on what the boat reports. */
+    val isArranged get() = arranged != null
+
+    /** Whether it shows anything of the boat's data, or would if the boat reports it. */
+    val readsData get() = arranged == null || arranged.any { it is Item.Tile }
+
+    /** Everything on it, in order. One that nobody has arranged starts with a few of the numbers the boat reports. */
+    fun items(data: BoatData?): List<Item> =
+        arranged ?: (starters(data?.items?.keys.orEmpty()).map { Item.Tile(Widget.number(it)) } + installed.map { Item.App(it) })
+
+    companion object {
         /**
-         * The apps on Home, in order: this person's arrangement, the boat's, or every app until someone arranges them. Several
-         * pages can be saved, and this has the apps of all of them, from first to last.
+         * Several pages can be saved, and this has what is on all of them, from first to last. An app that was uninstalled
+         * keeps its place in what is saved, for when it comes back.
          *
          * @param own and [boat] what each keeps under `home` in the server's application data.
          */
-        fun shown(installed: List<BoatApp>, own: JsonElement?, boat: JsonElement?): List<BoatApp> {
-            val pages = own["pages"] as? JsonArray ?: boat["pages"] as? JsonArray ?: return installed
+        fun of(installed: List<BoatApp>, own: JsonElement?, boat: JsonElement?): Home {
+            val pages = own["pages"] as? JsonArray ?: boat["pages"] as? JsonArray ?: return Home(installed, null)
             // An ID belongs to the first thing that has it, whatever its kind and page.
-            return pages.flatMap { it["items"].array }.filter { it["id"].string != null && it["type"].string != null }.distinctBy { it["id"].string }
-                .filter { it["type"].string == "app" }.mapNotNull { item -> installed.find { it.id == item["id"].string } }
+            val saved = pages.flatMap { it["items"].array }.filter { it["id"].string != null && it["type"].string != null }.distinctBy { it["id"].string }
+            return Home(installed, saved.mapNotNull { item ->
+                val id = item["id"].string!!
+                when (item["type"].string) {
+                    "app" -> installed.find { it.id == id }?.let { Item.App(it) }
+                    "widget" -> Item.Tile(Widget(id, item))
+                    else -> null
+                }
+            })
         }
+
+        /**
+         * What most boats report and most people look for first. Each line is one number, from the first of its paths the boat
+         * reports.
+         */
+        private val STARTERS = listOf(
+            listOf("navigation.speedOverGround", "navigation.speedThroughWater"),
+            listOf("navigation.courseOverGroundTrue", "navigation.headingTrue", "navigation.headingMagnetic"),
+            listOf("environment.wind.speedApparent", "environment.wind.speedTrue"),
+            listOf("environment.depth.belowTransducer", "environment.depth.belowKeel", "environment.depth.belowSurface"),
+        )
+
+        internal fun starters(reported: Set<String>) = STARTERS.mapNotNull { paths -> paths.find { it in reported } }
     }
 }

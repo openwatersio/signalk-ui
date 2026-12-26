@@ -24,11 +24,11 @@ enum Angles {
         return (range?["lower"]?.number ?? known?.lower ?? 0) < 0 && (range?["upper"]?.number ?? known?.upper ?? 0) > 0
     }
 
-    /// An angle as its size and its side. It is in whole degrees unless somebody chose another number of decimals.
-    static func part(_ value: Double, _ display: DisplayUnits?) -> ValuePart {
+    /// An angle as its size and its side. It is in whole degrees unless `decimals` or someone's preferences say another number of them.
+    static func part(_ value: Double, _ display: DisplayUnits?, decimals: Int? = nil) -> ValuePart {
         var units = display?.formula.flatMap { Units.convert(value, $0) } != nil ? display! : degrees
         if ["°", "deg"].contains(units.symbol), !units.isFormatChosen { units.displayFormat = "0" }
-        func read(_ angle: Double) -> String { Units.format(angle, units, units: "rad") }
+        func read(_ angle: Double) -> String { Units.format(angle, units, units: "rad", decimals: decimals) }
         // Some devices report 350° for 10° to port.
         let angle = abs(value) > .pi ? atan2(sin(value), cos(value)) : value
         let text = read(abs(angle))

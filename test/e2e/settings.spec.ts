@@ -277,6 +277,31 @@ test.describe('access requests', () => {
     await device.dispose()
   })
 
+  test('lists a device whose description isn’t words', async ({ page, playwright }) => {
+    const device = await playwright.request.newContext({ baseURL: SERVER_URL })
+    const clientId = `${ASKING}${Date.now()}`
+    await device.post('/signalk/v1/access/requests', { data: { clientId, description: 'Tablet' } })
+    const approved = await page.request.put(`/skServer/security/access/requests/${clientId}/approved`, {
+      data: { permissions: 'readonly', expiration: 'NEVER' }
+    })
+    expect(approved.ok()).toBe(true)
+    // Signal K 2.38.2 keeps a number a device asked with. Given here, so that a server that refuses one passes too.
+    await page.route('**/skServer/security/devices', async (route) => {
+      const all: { clientId: string }[] = await (await route.fetch()).json()
+      await route.fulfill({ json: all.map((d) => (d.clientId === clientId ? { ...d, description: 7 } : d)) })
+    })
+
+    await page.goto('#/settings/devices')
+    await page.getByRole('link', { name: new RegExp(`^${clientId}`) }).click()
+    await expect(page.getByRole('heading', { level: 1, name: clientId })).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('')
+    await page.unroute('**/skServer/security/devices')
+    await page.getByRole('textbox', { name: 'Name' }).fill('Helm display')
+    await page.getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Helm display' })).toBeVisible()
+    await device.dispose()
+  })
+
   test('says when access requests can’t be loaded', async ({ page }) => {
     await page.route('**/skServer/security/access/requests', (route) => route.fulfill({ status: 500, body: 'Broken' }))
     await page.goto('#/notifications')
