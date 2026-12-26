@@ -52,6 +52,8 @@ Four, with Signal K's names.
 | **Alarm** | alarm | Needs action now | Shallow water, anchor dragging |
 | **Emergency** | emergency | Danger to life or the boat | Man overboard, fire, flooding |
 
+`normal` and `nominal` mean that nothing needs anyone, and so does a notification without a state. Any other word counts as a warning: a plugin can send what it likes, and one nobody can rank still means that something isn't normal.
+
 ## The ladder
 
 Five levels of attention. Each notification starts on one, and climbs while nobody answers.

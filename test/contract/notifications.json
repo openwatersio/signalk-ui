@@ -179,6 +179,55 @@
       }
     },
     {
+      "name": "reads the state the Victron plugin calls warning",
+      "path": "notifications.electrical.vecan.vecan0.sameUniqueNameUsed",
+      "value": {
+        "state": "warning",
+        "message": "SameUniqueNameUsed",
+        "method": ["visual", "sound"],
+        "id": "5d0f3a52",
+        "status": {
+          "silenced": false,
+          "acknowledged": false,
+          "canSilence": true,
+          "canAcknowledge": true,
+          "canClear": false
+        }
+      },
+      "source": "venus.com.victronenergy.vecan.vecan0",
+      "expected": {
+        "level": "warn",
+        "message": "SameUniqueNameUsed",
+        "hasSound": true,
+        "canSilence": true,
+        "canAcknowledge": true
+      }
+    },
+    {
+      "name": "lists a state it doesn’t know as a warning",
+      "path": "notifications.propulsion.port.oilPressure",
+      "value": { "state": "critical", "message": "Oil pressure" },
+      "expected": { "level": "warn", "message": "Oil pressure" }
+    },
+    {
+      "name": "reads a state in capitals",
+      "path": "notifications.navigation.anchor",
+      "value": { "state": "ALARM", "message": "Dragging" },
+      "expected": { "level": "alarm" }
+    },
+    {
+      "name": "reads nothing from Normal in capitals",
+      "path": "notifications.navigation.anchor",
+      "value": { "state": "Normal", "message": "Holding" },
+      "expected": null
+    },
+    {
+      "name": "reads nothing from one without a state",
+      "path": "notifications.navigation.anchor",
+      "value": { "message": "Holding" },
+      "expected": null
+    },
+    {
       "name": "reads nothing from normal",
       "path": "notifications.environment.depth.belowTransducer",
       "value": {
