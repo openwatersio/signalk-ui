@@ -74,7 +74,11 @@ describe('a charger', () => {
   it('shows voltage and current in numbers of one size, whatever their lengths', () => {
     for (const size of ['1x1', '2x1'] as const) {
       const { unmount } = charger(size, VOLTAGE, CURRENT)
-      const sizeOf = (text: string) => screen.getByText(text).style.fontSize
+      // The size reads the room, so both are what sets it.
+      const sizeOf = (text: string) => {
+        const { fontSize } = screen.getByText(text).style
+        return fontSize && `${fontSize} ${screen.getByText(text).style.getPropertyValue('--figure-room')}`
+      }
       expect(sizeOf('14.4')).not.toBe('')
       expect(sizeOf('14.4')).toBe(sizeOf('-112.4'))
       unmount()

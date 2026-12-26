@@ -586,7 +586,7 @@ describe('devices', () => {
 
   it('give a value another number of decimal places where a part asks', () => {
     const volts = slotData({ path: 'electrical.batteries.house.voltage' }, context)
-    expect(volts.read(0)).toEqual({ text: '13', unit: 'V' })
+    expect(volts.read(0)).toMatchObject({ text: '13', unit: 'V' })
     expect(volts.read(2).text).toBe('12.80')
   })
 })

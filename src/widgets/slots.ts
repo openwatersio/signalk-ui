@@ -37,6 +37,8 @@ export interface SlotData {
   side?: Side | null
   /** The longest an angle from the bow reads, so it turns without changing size. */
   widest?: string
+  /** What sets how the number is written, so a change of that is told from a change of the value. */
+  format?: string
   name: string
   /** What to call it where the name doesn't fit. */
   short?: string
@@ -54,7 +56,7 @@ export interface SlotData {
   /** A number in the stored unit, as it reads in the shown one. */
   shown: (value: number) => string
   /** The value as people read it with another number of decimal places, for a part of a widget that asks for its own. */
-  read: (decimals?: number) => Pick<SlotData, 'text' | 'unit' | 'side' | 'widest'>
+  read: (decimals?: number) => Pick<SlotData, 'text' | 'unit' | 'side' | 'widest' | 'format'>
 }
 
 const SIGNS = new Set(['°', 'deg', '%'])
@@ -201,7 +203,7 @@ export function slotData(
   // A path can be chosen before the boat reports it, and it still has a name.
   const named = item ?? (choice?.path ? { path: choice.path } : undefined)
   const zones = choice?.ignoreZones ? [] : (item?.meta?.zones ?? [])
-  const read = (places = decimals) => {
+  const written = (places = decimals) => {
     if (value !== undefined) return parts(value, places)
     // An angle with sides is in degrees when nothing else is asked for.
     const unit = unitOf(display, isSided ? DEGREES.symbol : stored)
@@ -209,6 +211,10 @@ export function slotData(
     // Where a number would have it: an angle with sides has its unit within its text.
     return isSided ? { text: withUnit('—', unit), unit: undefined } : { text: '—', unit }
   }
+  const read = (places = decimals) => ({
+    ...written(places),
+    format: `${places ?? display?.displayFormat ?? ''} ${display?.targetUnit ?? display?.symbol ?? ''}`
+  })
   return {
     isSet: !!choice?.path,
     isKnown: !!item,

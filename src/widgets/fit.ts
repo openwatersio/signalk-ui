@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 /** The first of a few wordings, longest first, that fits its box on one line, or the last when none does. */
 export function useFitting(wordings: readonly string[]) {
@@ -31,4 +31,30 @@ export function useFitting(wordings: readonly string[]) {
     return () => watching.disconnect()
   }, [box, all])
   return { box: setBox, wording: wordings[Math.min(index, wordings.length - 1)] ?? '' }
+}
+
+/** How long a number keeps the size of a longer one it has just been, in milliseconds. */
+export const HOLD = 30_000
+
+/**
+ * The room to size a number for: its own, or that of a longer one it has been within the hold. A value that hovers
+ * where it gains a digit then stays one size. `of` says what the number is of, and another one starts afresh.
+ */
+export function useHeld(width: number, of: string) {
+  const [held, setHeld] = useState({ width, of })
+  // Room for a longer number is given at once, since it has to fit.
+  if (held.of !== of || width > held.width) setHeld({ width, of })
+  const room = held.of === of ? Math.max(width, held.width) : width
+  const latest = useRef(width)
+  useEffect(() => {
+    latest.current = width
+  })
+  const isShorter = width < room
+  useEffect(() => {
+    if (!isShorter) return
+    // Counted from when it last was that long, whatever shorter lengths it has had since.
+    const timer = setTimeout(() => setHeld({ width: latest.current, of }), HOLD)
+    return () => clearTimeout(timer)
+  }, [isShorter, room, of])
+  return room
 }

@@ -3,7 +3,7 @@ import { cn } from 'cn'
 import { withinTurn } from '@/data/angles'
 import type { Size } from '@/home/model'
 import { Sided } from '@/components/Sided'
-import { useFitting } from './fit'
+import { useFitting, useHeld } from './fit'
 import { WIDGET_ICONS } from './icons'
 import { saidOf, severityOf, shareOf, zoneShares, type SlotData, type State } from './slots'
 import { isPart, roleFor, slotsIn, textOf, type Part, type Role, type Scope } from './tree'
@@ -119,19 +119,34 @@ const CHEVRONS = 1.2
 export const roomOf = ({ text, side, widest = text }: Pick<SlotData, 'text' | 'side' | 'widest'>) =>
   widthOf(widest) + (side === undefined ? 0 : CHEVRONS)
 
-/**
- * As large as fits the width for its length, and no taller than a share of its box. Anything up to four digits is
- * sized alike, so a speed passing 10 doesn't change size.
- */
-const fit = (width: number, widthShare: number, heightShare: number): CSSProperties => ({
-  fontSize: `min(${(widthShare / Math.max(width, 4 * DIGIT)).toFixed(1)}cqw, ${heightShare}cqh)`
+/** The room a number is sized for, as a figure's size reads it. */
+const ROOM = 'var(--figure-room)'
+/** Anything up to four digits is sized alike, so a speed passing 10 doesn't change size. */
+const SHORTEST = 4 * DIGIT
+
+/** As large as fits the width for its length, and no taller than a share of its box. */
+const fit = (widthShare: number, heightShare: number): CSSProperties => ({
+  fontSize: `min(${widthShare}cqw / max(${ROOM}, ${SHORTEST}), ${heightShare}cqh)`
 })
 
-function Figure({ slot, style }: { slot: SlotData; style?: CSSProperties }) {
+interface FigureProps {
+  slot: SlotData
+  /** How wide the number is, or the longest of those it is sized with, as a share of its size. */
+  room: number
+  /** Its size, which reads the room from `ROOM`. */
+  style: CSSProperties
+}
+
+function Figure({ slot, room, style }: FigureProps) {
+  // The room is held and then eased, so a number that changes length neither flickers between sizes nor jumps to one.
+  // Another value, unit or number of decimals is sized afresh.
+  const held = useHeld(room, `${slot.name} ${slot.format ?? ''}`)
   return (
     <span
-      style={{ ...style, color: isOff(slot.state) ? COLORS[slot.state] : undefined }}
-      className="leading-none font-semibold tracking-tight whitespace-nowrap tabular-nums"
+      style={
+        { ...style, '--figure-room': held, color: isOff(slot.state) ? COLORS[slot.state] : undefined } as CSSProperties
+      }
+      className="leading-none font-semibold tracking-tight whitespace-nowrap tabular-nums transition-[--figure-room] duration-300 ease-out motion-reduce:transition-none"
     >
       {slot.side === undefined ? slot.text : <Sided side={slot.side ?? undefined}>{slot.text}</Sided>}
     </span>
@@ -174,7 +189,8 @@ function value(part: Part, drawing: Drawing) {
     <span style={box} className={cn(MEASURED, 'flex items-center', JUSTIFY[align])}>
       <Inline
         slot={shown}
-        style={fit(roomOf(shown), shown.unit && unit === 'inline' ? 72 : 88, 72)}
+        room={roomOf(shown)}
+        style={fit(shown.unit && unit === 'inline' ? 72 : 88, 72)}
         hasUnit={unit === 'inline'}
       />
     </span>
@@ -279,7 +295,8 @@ function Readings({ part, drawing }: { part: Part; drawing: Drawing }) {
               <span className={cn('flex min-w-0 flex-1 flex-col', ITEMS[align])}>
                 <Figure
                   slot={slot}
-                  style={{ fontSize: `min(100cqw / ${widest.toFixed(2)}, 100cqh - 0.875rem, 1.5rem)` }}
+                  room={widest}
+                  style={{ fontSize: `min(100cqw / ${ROOM}, 100cqh - 0.875rem, 1.5rem)` }}
                 />
                 <span className="max-w-full truncate text-xs leading-[0.875rem] text-muted-foreground">
                   {word && <span>{word}</span>}
@@ -294,9 +311,8 @@ function Readings({ part, drawing }: { part: Part; drawing: Drawing }) {
                 {word && <span className="min-w-0 truncate text-xs leading-tight text-muted-foreground">{word}</span>}
                 <Inline
                   slot={slot}
-                  style={{
-                    fontSize: `min((100cqw - ${words[index % count]! + unit}rem) / ${widest.toFixed(2)}, 72cqh)`
-                  }}
+                  room={widest}
+                  style={{ fontSize: `min((100cqw - ${words[index % count]! + unit}rem) / ${ROOM}, 72cqh)` }}
                 />
               </span>
             )}
@@ -328,7 +344,7 @@ function Stacked({ slot, note, noteState = 'normal', align = 'center', widest = 
       style={{ ...style, containerType: 'size' }}
       className={cn(MEASURED, 'flex flex-col justify-center gap-[5cqh]', ITEMS[align])}
     >
-      <Figure slot={slot} style={fit(widest, 100, 64)} />
+      <Figure slot={slot} room={widest} style={fit(100, 64)} />
       {/* Kept even when empty, so the number sits at the same height in every tile. */}
       <span
         style={{ color: isOff(noteState) ? COLORS[noteState] : undefined }}
@@ -341,10 +357,10 @@ function Stacked({ slot, note, noteState = 'normal', align = 'center', widest = 
 }
 
 /** A number with its unit after it. */
-function Inline({ slot, style, hasUnit = true }: { slot: SlotData; style: CSSProperties; hasUnit?: boolean }) {
+function Inline({ slot, room, style, hasUnit = true }: FigureProps & { hasUnit?: boolean }) {
   return (
     <span className="flex flex-none items-baseline gap-1">
-      <Figure slot={slot} style={style} />
+      <Figure slot={slot} room={room} style={style} />
       {hasUnit && slot.unit && <span className="text-xs text-muted-foreground">{slot.unit}</span>}
     </span>
   )
@@ -515,8 +531,7 @@ function gauge(part: Part, drawing: Drawing) {
   const isAngle = !!slot.zero
   const dial = dialOf(slot)
   const [x, y] = pointAt(RADIUS, dial, share ?? 0)
-  const width = roomOf(slot)
-  const { fontSize } = fit(width, isAngle ? 60 : 46, isSmall ? 30 : 26)
+  const { fontSize } = fit(isAngle ? 60 : 46, isSmall ? 30 : 26)
   return (
     <span style={{ ...room(part), containerType: 'size' }} className={cn(MEASURED, 'relative')}>
       <svg viewBox={isAngle ? '0 0 100 100' : '0 0 100 92'} className="absolute inset-0 size-full" aria-hidden>
@@ -565,11 +580,12 @@ function gauge(part: Part, drawing: Drawing) {
       >
         <Figure
           slot={slot}
+          room={roomOf(slot)}
           // A long number in a phone's smallest tile comes closer to the dial instead of being too small to read, and
           // shrinks further only when it is wider than the tile.
           style={{
             // The dial is as wide as the shorter side, which a long number has to fit within.
-            fontSize: `max(min(0.75rem, ${(100 / width).toFixed(1)}cqw), min(${fontSize}, ${(60 / width).toFixed(1)}cqmin))`
+            fontSize: `max(min(0.75rem, 100cqw / ${ROOM}), min(${fontSize}, 60cqmin / ${ROOM}))`
           }}
         />
         {(slot.unit || !isAngle) && <span className="text-xs leading-none text-muted-foreground">{slot.unit}</span>}

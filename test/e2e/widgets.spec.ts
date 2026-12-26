@@ -1,3 +1,4 @@
+import type { WebSocketRoute } from '@playwright/test'
 import { expect, SIGNED_IN, stubPhotos, test, type APIRequestContext, type Locator, type Page } from '../fixtures'
 import { report } from './boat'
 
@@ -793,3 +794,64 @@ for (const width of [320, 390, 412, 430])
       expect(isCut, `${text}`).toBe(false)
     }
   })
+
+test('a number that gets longer keeps its smaller size when it gets shorter again, and eases to it', async ({
+  page
+}) => {
+  const AMPS = 'electrical.batteries.house.current'
+  const amps = (value: number) => ({
+    value,
+    $source: 'test',
+    timestamp: new Date().toISOString(),
+    meta: { units: 'A', displayUnits: { targetUnit: 'A', symbol: 'A', displayFormat: '0.0', override: {} } }
+  })
+  await report(page, { electrical: { batteries: { house: { current: amps(-8.2) } } } })
+  // The boat's stream is this test's, so the value changes when the test says.
+  let stream: WebSocketRoute | undefined
+  await page.routeWebSocket('**/signalk/v1/stream**', (socket) => {
+    stream = socket
+  })
+  const send = (value: number) =>
+    stream!.send(
+      JSON.stringify({
+        context: 'vessels.self',
+        updates: [{ $source: 'test', timestamp: new Date().toISOString(), values: [{ path: AMPS, value }] }]
+      })
+    )
+  await seed('user', [{ type: 'widget', id: 'w1', widget: 'number', size: '1x1', paths: { value: { path: AMPS } } }])
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('./')
+  const number = tileOf(page, 'number').locator('.tabular-nums')
+  await expect(number).toHaveText('-8.2')
+  const size = () => number.evaluate((element) => parseFloat(getComputedStyle(element).fontSize))
+  const short = await size()
+
+  /** Every size the number has from when it reads `text` until it has kept one for a while. */
+  const sizesUntil = (text: string) =>
+    number.evaluate(async (element, text) => {
+      const sizes: number[] = []
+      let since = 0
+      const start = performance.now()
+      while (performance.now() - start < 5000) {
+        await new Promise(requestAnimationFrame)
+        if (element.textContent !== text) continue
+        const size = parseFloat(getComputedStyle(element).fontSize)
+        if (size !== sizes.at(-1)) since = performance.now()
+        sizes.push(size)
+        if (performance.now() - since > 600) break
+      }
+      return sizes
+    }, text)
+
+  const shrinking = sizesUntil('-112.4')
+  send(-112.4)
+  const sizes = await shrinking
+  const long = sizes.at(-1)!
+  expect(long).toBeLessThan(short - 2)
+  // It passes through sizes between the two.
+  expect(sizes.some((each) => each < short - 1 && each > long + 1)).toBe(true)
+
+  const staying = sizesUntil('-8.2')
+  send(-8.2)
+  expect(new Set(await staying)).toEqual(new Set([long]))
+})
