@@ -16,13 +16,14 @@ public struct UnitPreset: Sendable, Equatable, Identifiable {
         return read("builtIn").filter { one in !made.contains { $0.id == one.id } } + made
     }
 
-    /// A preset's units for a few kinds of value, such as "kn · m · °C · mbar".
-    public static func sample(of preset: JSON, definitions: JSON?) -> String {
-        sampled.compactMap { category in
-            guard let units = preset["categories"]?[category] else { return nil }
+    /// A preset's units for a few kinds of value, such as "kn · m · °C · mbar". Nothing when it isn't a preset.
+    public static func sample(of preset: JSON, definitions: JSON) -> String? {
+        guard let categories = preset["categories"]?.object else { return nil }
+        return sampled.compactMap { category in
+            guard let units = categories[category] else { return nil }
             if let symbol = units["symbol"]?.string { return symbol.isEmpty ? nil : symbol }
             guard let stored = units["baseUnit"]?.string, let target = units["targetUnit"]?.string else { return nil }
-            let symbol = definitions?[stored]?["conversions"]?[target]?["symbol"]?.string ?? target
+            let symbol = definitions[stored]?["conversions"]?[target]?["symbol"]?.string ?? target
             return symbol.isEmpty ? nil : symbol
         }.joined(separator: " · ")
     }
@@ -42,23 +43,24 @@ public struct UnitChoice: Sendable, Equatable {
     /// What the server goes by when the boat has no preset.
     private static let standard = "nautical-metric"
 
-    /// Only these have a choice of their own that the server keeps.
-    public static func canChooseOwn(_ access: Access) -> Bool { access.isSignedIn && access.canWrite }
-
     /// - Parameters:
     ///   - active: the preset the boat uses, which anyone can read. It has the preset's name and not its ID.
-    ///   - config: the boat's setting, which only an admin can read.
-    ///   - own: what the server keeps for whoever is signed in.
-    public init(presets list: JSON, active: JSON?, config: JSON?, own mine: JSON?, access: Access) {
+    ///   - config: the boat's setting, as an admin reads it.
+    ///   - own: what the server keeps for whoever is signed in. It goes by that for someone who may no longer change it too.
+    /// Nothing when one of them isn't an answer from the server, such as a page from a proxy.
+    public init?(presets list: JSON, active: JSON, config: JSON?, own mine: JSON?, access: Access) {
+        guard [list, active, config, mine].allSatisfy({ $0 == nil || $0?.object != nil }), list["builtIn"]?.array != nil else { return nil }
         presets = UnitPreset.all(list)
-        canChooseOwn = Self.canChooseOwn(access)
+        canChooseOwn = access.isSignedIn && access.canWrite
         canSetBoat = access.isAdmin
-        activeName = active?["name"]?.string
-        boat = config?["activePreset"]?.string
+        activeName = active["name"]?.string
+        let set = config?["activePreset"]?.string
+        // One that was deleted can still be set, and the server uses another.
+        boat = presets.first { $0.id == set }?.id
             ?? presets.first { [activeName] in $0.name == activeName }?.id
             ?? (access.isAdmin ? Self.standard : nil)
         // The server goes by the boat's when the one someone chose has been deleted.
-        let chosen = canChooseOwn ? mine?["activePreset"]?.string : nil
+        let chosen = access.isSignedIn ? mine?["activePreset"]?.string : nil
         own = presets.contains { $0.id == chosen } ? chosen : nil
     }
 

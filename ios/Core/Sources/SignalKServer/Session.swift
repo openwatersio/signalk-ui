@@ -108,6 +108,8 @@ public final class Session: Identifiable {
     @ObservationIgnored private var requestReads = 0
     /// The same for the choice of units, which saving one changes too.
     @ObservationIgnored private var unitReads = 0
+    @ObservationIgnored private var sampleReads = 0
+    @ObservationIgnored private var readingUnits: Task<Void, Never>?
 
     private static let allNotified = "all-notified"
     /// How long an alert waits to learn how to say what it is about.
@@ -268,6 +270,8 @@ public final class Session: Identifiable {
         loading?.cancel()
         loading = nil
         readingRequests?.cancel()
+        readingUnits?.cancel()
+        readingUnits = nil
         feed.stopLoading()
     }
 
@@ -277,6 +281,7 @@ public final class Session: Identifiable {
         data = .waiting
         unitDefinitions = nil
         unitReads += 1
+        sampleReads += 1
         units = nil
         unitSamples = [:]
         home = .waiting
@@ -397,7 +402,7 @@ public final class Session: Identifiable {
         // Changing the unit preferences sends every value's units at once.
         if delta.updates.contains(where: { $0.meta.count > 1 }) {
             readPartUnits()
-            Task { await loadUnits() }
+            loadUnitsSoon()
         }
         if isFollowing, feed.apply(delta, now: Date.now.timeIntervalSince1970 * 1000) { redrawSoon() }
     }
@@ -470,36 +475,49 @@ public final class Session: Identifiable {
 
     // MARK: - Choosing units
 
-    private func loadUnits() async {
+    /// Asks which units someone sees and may choose. Without every answer the last one stays, since a guess could name the wrong units.
+    public func loadUnits() async {
         guard let link, let access else { return }
         unitReads += 1
         let read = unitReads
-        do {
-            async let active = try? link.json("\(Self.unitsPath)/active")
-            async let config = access.isAdmin ? try? link.json("\(Self.unitsPath)/config") : nil
-            // Without it, someone would seem to have chosen nothing.
-            async let own = UnitChoice.canChooseOwn(access) ? link.json(Self.ownUnitsPath) : nil
-            let choice = try await UnitChoice(
-                presets: link.json("\(Self.unitsPath)/presets"), active: active, config: config, own: own, access: access)
-            guard self.link === link, read == unitReads else { return }
-            if units != choice { units = choice }
-        } catch { return }
-        if !unitSamples.isEmpty { await loadUnitSamples() }
+        async let presets = link.json("\(Self.unitsPath)/presets")
+        async let active = link.json("\(Self.unitsPath)/active")
+        async let config = access.isAdmin ? link.json("\(Self.unitsPath)/config") : nil
+        async let own = access.isSignedIn ? link.json(Self.ownUnitsPath) : nil
+        guard let choice = try? await UnitChoice(presets: presets, active: active, config: config, own: own, access: access),
+            self.link === link, read == unitReads, choice != units
+        else { return }
+        units = choice
+    }
+
+    /// The server can tell of many values in a row, such as after connecting.
+    private func loadUnitsSoon() {
+        guard readingUnits == nil else { return }
+        readingUnits = Task {
+            do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            // From here on, more to hear about may have come after what this reads.
+            readingUnits = nil
+            await loadUnits()
+        }
     }
 
     /// Reads what each preset's units look like.
     public func loadUnitSamples() async {
         guard let link, let presets = units?.presets else { return }
-        let definitions = try? await link.json("\(Self.unitsPath)/definitions")
-        await withTaskGroup { group in
+        sampleReads += 1
+        let read = sampleReads
+        guard let definitions = try? await link.json("\(Self.unitsPath)/definitions"), definitions.object != nil else { return }
+        let samples = await withTaskGroup { group in
             for preset in presets {
                 group.addTask { (preset.id, try? await link.json("\(Self.unitsPath)/presets/\(preset.id.asPathPart)")) }
             }
-            for await (id, preset) in group {
-                guard self.link === link, let preset else { continue }
-                unitSamples[id] = UnitPreset.sample(of: preset, definitions: definitions)
-            }
+            var samples: [String: String] = [:]
+            for await case (let id, let preset?) in group { samples[id] = UnitPreset.sample(of: preset, definitions: definitions) }
+            return samples
         }
+        // One that couldn't be read keeps what it had.
+        let kept = unitSamples.filter { sample in presets.contains { $0.id == sample.key } }
+        if self.link === link, read == sampleReads { unitSamples = kept.merging(samples) { $1 } }
     }
 
     /// Chooses the units someone sees, or with none, goes back to the boat's.

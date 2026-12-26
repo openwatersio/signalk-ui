@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -24,6 +25,7 @@ import io.openwaters.signalk.ListPage
 import io.openwaters.signalk.Loading
 import io.openwaters.signalk.Page
 import io.openwaters.signalk.Row
+import io.openwaters.signalk.core.UnitChoice
 import io.openwaters.signalk.server.ServerError
 import io.openwaters.signalk.server.Session
 import io.openwaters.signalk.single
@@ -35,9 +37,7 @@ import java.io.IOException
 fun UnitsPage(session: Session, onBack: () -> Unit) {
     val units by session.units.collectAsStateWithLifecycle()
     val choice = units.choice
-    val scope = rememberCoroutineScope()
-    var saving by remember(session) { mutableStateOf<Choice?>(null) }
-    var problem by remember(session) { mutableStateOf<Pair<Choice, String>?>(null) }
+    LaunchedEffect(session) { session.loadUnits() }
     LaunchedEffect(session, choice?.presets) { session.loadUnitSamples() }
     var hasShown by remember(session) { mutableStateOf(false) }
     LaunchedEffect(choice?.canChange) {
@@ -46,6 +46,16 @@ fun UnitsPage(session: Session, onBack: () -> Unit) {
         hasShown = choice != null
     }
     if (choice == null) return Page({ Text("Units") }, onBack) { inside -> Loading(Modifier.padding(inside)) }
+    key(session) { UnitsList(choice, units.samples, onBack, session::chooseUnits, session::setBoatUnits) }
+}
+
+@Composable
+internal fun UnitsList(
+    choice: UnitChoice, samples: Map<String, String>, onBack: () -> Unit, onOwn: suspend (String?) -> Unit, onBoat: suspend (String) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf<Choice?>(null) }
+    var problem by remember { mutableStateOf<Pair<Choice, String>?>(null) }
     val picked = saving.takeIf { it != Choice.Sharing }
         ?: (if (choice.canChooseOwn) choice.own else choice.boat)?.let(Choice::Preset) ?: Choice.Standard
 
@@ -56,9 +66,9 @@ fun UnitsPage(session: Session, onBack: () -> Unit) {
         scope.launch {
             try {
                 when (it) {
-                    Choice.Standard -> session.chooseUnits(null)
-                    is Choice.Preset -> if (choice.canChooseOwn) session.chooseUnits(it.id) else session.setBoatUnits(it.id)
-                    Choice.Sharing -> choice.own?.let { own -> session.setBoatUnits(own) }
+                    Choice.Standard -> onOwn(null)
+                    is Choice.Preset -> if (choice.canChooseOwn) onOwn(it.id) else onBoat(it.id)
+                    Choice.Sharing -> choice.own?.let { own -> onBoat(own) }
                 }
             } catch (error: IOException) {
                 problem = it to "Couldn’t change units. ${(error as? ServerError)?.message ?: "Can’t reach Signal K."}"
@@ -73,7 +83,7 @@ fun UnitsPage(session: Session, onBack: () -> Unit) {
     }
 
     val options = listOfNotNull(Triple(Choice.Standard, "Default", choice.boatName).takeIf { choice.canChooseOwn }) +
-        choice.presets.map { Triple(Choice.Preset(it.id), it.name, units.samples[it.id]) }
+        choice.presets.map { Triple(Choice.Preset(it.id), it.name, samples[it.id]) }
     ListPage("Units", onBack) {
         single {
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {

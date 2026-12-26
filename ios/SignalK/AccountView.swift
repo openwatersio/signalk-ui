@@ -55,6 +55,7 @@ struct AccountView: View {
                 }
             }
             .navigationTitle("Account")
+            .task(id: session.link?.address) { await session.loadUnits() }
             .navigationDestination(for: WebApp.self) { WebAppView(app: $0) }
             .confirm(
                 "Sign out of \(signingOut?.server.name ?? "")?",
@@ -142,6 +143,7 @@ struct UnitsView: View {
         .disabled(saving != nil)
         .navigationTitle("Units")
         .navigationBarTitleDisplayMode(.inline)
+        .task { await session.loadUnits() }
         .task(id: session.units?.presets) { await session.loadUnitSamples() }
         // Someone signed out, or may no longer change them.
         .onChange(of: session.units?.canChange == true, initial: true) { _, canChange in if !canChange { dismiss() } }

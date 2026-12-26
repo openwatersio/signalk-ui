@@ -429,7 +429,7 @@ class Session(
         // Changing the unit preferences sends every value's units at once.
         if (delta.updates.any { it.meta.size > 1 }) {
             readPartUnits()
-            state.value.url?.let { url -> listening?.launch { readUnits(http(url)) } }
+            readUnitsSoon()
         }
         if (!followsData) return
         feed.add(delta)
@@ -495,43 +495,65 @@ class Session(
 
     /** Counts the times the choice was asked for or changed, since only the last answer is current. */
     private var unitReads = 0
+    private var sampleReads = 0
+    private var readingUnits: Job? = null
 
+    /** Without every answer the last one stays, since a guess could name the wrong units. */
     private suspend fun readUnits(http: Http) {
         val access = state.value.access ?: return
         val read = ++unitReads
         val before = era
-        suspend fun ask(path: String) = try { http.ask(path) } catch (_: IOException) { null }
         val choice = try {
             coroutineScope {
                 val list = async { http.ask("$UNITS_API/presets") }
-                val active = async { ask("$UNITS_API/active") }
-                val config = async { if (access.isAdmin) ask("$UNITS_API/config") else null }
-                // Without it, someone would seem to have chosen nothing.
-                val own = async { if (UnitChoice.canChooseOwn(access)) http.ask(OWN_UNITS) else null }
+                val active = async { http.ask("$UNITS_API/active") }
+                val config = async { if (access.isAdmin) http.ask("$UNITS_API/config") else null }
+                val own = async { if (access.isOpen || access.canSignIn) null else http.ask(OWN_UNITS) }
                 UnitChoice.of(list.await(), active.await(), config.await(), own.await(), access)
             }
         } catch (_: IOException) {
             return
         }
-        if (read != unitReads || !isStill(before, http)) return
-        _units.update { it.copy(choice = choice) }
-        if (_units.value.samples.isNotEmpty()) readUnitSamples(http)
+        if (choice != null && read == unitReads && isStill(before, http)) _units.update { it.copy(choice = choice) }
     }
 
-    private suspend fun readUnitSamples(http: Http) = coroutineScope {
-        val before = era
-        suspend fun ask(path: String) = try { http.ask(path) } catch (_: IOException) { null }
-        val definitions = ask("$UNITS_API/definitions")
-        val samples = _units.value.choice?.presets.orEmpty().map { preset ->
-            async { ask("$UNITS_API/presets/${part(preset.id)}")?.let { preset.id to UnitPreset.sample(it, definitions) } }
-        }.awaitAll().filterNotNull()
-        if (isStill(before, http)) _units.update { it.copy(samples = it.samples + samples) }
+    /** The server can tell of many values in a row, such as after connecting. */
+    private fun readUnitsSoon() {
+        val url = state.value.url ?: return
+        if (readingUnits?.isActive == true) return
+        readingUnits = listening?.launch {
+            delay(READ_UNITS_AFTER_MS.milliseconds)
+            // From here on, more to hear about may have come after what this reads.
+            readingUnits = null
+            readUnits(http(url))
+        }
+    }
+
+    /** Asks which units someone sees and may choose. */
+    suspend fun loadUnits() = withContext(line) {
+        val url = state.value.url ?: return@withContext
+        listening?.launch { readUnits(http(url)) }?.join()
     }
 
     /** Reads what each preset's units look like. */
     suspend fun loadUnitSamples() = withContext(line) {
         val url = state.value.url ?: return@withContext
         listening?.launch { readUnitSamples(http(url)) }?.join()
+    }
+
+    private suspend fun readUnitSamples(http: Http) = coroutineScope {
+        val read = ++sampleReads
+        val before = era
+        suspend fun ask(path: String) = try { http.ask(path) } catch (_: IOException) { null }
+        val definitions = ask("$UNITS_API/definitions") as? JsonObject ?: return@coroutineScope
+        val presets = _units.value.choice?.presets.orEmpty()
+        val samples = presets.map { preset ->
+            async { ask("$UNITS_API/presets/${part(preset.id)}")?.let { UnitPreset.sample(it, definitions) }?.let { preset.id to it } }
+        }.awaitAll().filterNotNull().toMap()
+        if (read == sampleReads && isStill(before, http)) _units.update { units ->
+            // One that couldn't be read keeps what it had.
+            units.copy(samples = units.samples.filterKeys { id -> presets.any { it.id == id } } + samples)
+        }
     }
 
     /** Chooses the units someone sees, or with none, goes back to the boat's. */
@@ -897,6 +919,7 @@ class Session(
         _data.value = DataState()
         _unitDefinitions.value = null
         unitReads++
+        sampleReads++
         _units.value = UnitsState()
         _home.value = HomeState()
         _state.update { it.copy(access = null, conditions = null, notifications = BoatNotifications(), climbs = Climbs(), about = emptyMap(), requests = null, requestsError = null) }
@@ -1036,6 +1059,7 @@ class Session(
         /** Someone may turn security off, or let everyone look. */
         private const val LOCKED_RETRY_MS = 30_000L
         private const val ASK_EVERY_MS = 3000L
+        private const val READ_UNITS_AFTER_MS = 1000L
         private const val UNITS_API = "/signalk/v1/unitpreferences"
         private const val OWN_UNITS = "/signalk/v1/applicationData/user/unitpreferences/1.0.0"
         /** How long an alert waits to learn how to say what it is about. */

@@ -278,6 +278,19 @@ private func admin(_ index: Int = 0) async throws -> Connection {
     }
 
     @Test func choosesUnits() async throws {
+        let (admin, config, own) = (try await admin(), "/signalk/v1/unitpreferences/config", "/signalk/v1/applicationData/user/unitpreferences/1.0.0")
+        let custom = "/signalk/v1/unitpreferences/presets/custom/test-\(UUID().uuidString.lowercased())"
+        let (boatBefore, ownBefore) = (try await admin.json(config), try await admin.json(own))
+        let result = await Task { @MainActor in try await chooseUnits(admin: admin, own: own, custom: custom) }.result
+        // The test may have deleted it already. One that can't be put back doesn't stop the next.
+        _ = try? await admin.json(custom, method: "DELETE")
+        for (path, method, body) in [(config, "PUT", boatBefore), (own, "POST", ownBefore)] {
+            await #expect(throws: Never.self) { _ = try await admin.json(path, method: method, body: body) }
+        }
+        try result.get()
+    }
+
+    private func chooseUnits(admin: Connection, own: String, custom: String) async throws {
         let session = try await session()
         session.start()
         await until("asks for a sign-in") { session.state == .needsSignIn }
@@ -304,14 +317,11 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         try await session.setBoatUnits(before)
 
         // Chosen on another device, then deleted by an admin.
-        let admin = try await admin()
-        let custom = "/signalk/v1/unitpreferences/presets/custom/test-units"
         var preset = try #require(try await admin.json("/signalk/v1/unitpreferences/presets/metric").object)
         preset["name"] = "Test units"
         _ = try await admin.json(custom, method: "PUT", body: .object(preset))
         _ = try await admin.json(
-            "/signalk/v1/applicationData/user/unitpreferences/1.0.0", method: "POST",
-            body: .array([.object(["op": "add", "path": "/activePreset", "value": "test-units"])]))
+            own, method: "POST", body: .array([.object(["op": "add", "path": "/activePreset", "value": .string(String(custom.split(separator: "/").last!))])]))
         await until("hears of it") { session.units?.currentName == "Test units" }
         _ = try await admin.json(custom, method: "DELETE")
         try await session.setBoatUnits(before)

@@ -722,6 +722,8 @@ class ServersTest {
     private fun FakeBoat.haveUnits() {
         instead["$unitsApi/presets"] = { json("""{"builtIn":[{"name":"metric","displayName":"Metric System"},{"name":"nautical","displayName":"Nautical"}],"custom":[]}""") }
         instead["$unitsApi/active"] = { json("""{"name":"Nautical"}""") }
+        instead["$unitsApi/definitions"] = { json("{}") }
+        instead["$unitsApi/config"] = { json("""{"activePreset":"nautical"}""") }
         instead["$unitsApi/presets/metric"] = { json("""{"categories":{"speed":{"symbol":"km/h"},"depth":{"symbol":"m"}}}""") }
     }
 
@@ -764,6 +766,43 @@ class ServersTest {
         assertEquals(before.choice, session.units.value.choice)
         session.signOut()
         assertNull(session.units.value.choice)
+    }
+
+    @Test fun anAnswerThatDoesNotComeSaysNothingAboutTheUnits() = runBlocking<Unit> {
+        val boat = boat()
+        boat.level = "readwrite"
+        boat.haveUnits()
+        val session = add(boat.url).signedIn()
+        val before = withTimeout(5.seconds) { session.units.first { it.choice != null } }
+        session.loadUnitSamples()
+        boat.instead["$unitsApi/active"] = { boat.json("Starting", 503) }
+        boat.instead["$unitsApi/presets/metric"] = { boat.json("Starting", 503) }
+        session.loadUnits()
+        session.loadUnitSamples()
+        assertEquals(before.choice, session.units.value.choice)
+        assertEquals("km/h · m", session.units.value.samples["metric"])
+        // A page from something on the way is no answer either.
+        boat.instead["$unitsApi/active"] = { boat.json("\"<html>\"") }
+        boat.instead["$unitsApi/presets/metric"] = { boat.json("\"<html>\"") }
+        session.loadUnits()
+        session.loadUnitSamples()
+        assertEquals(before.choice, session.units.value.choice)
+        assertEquals("km/h · m", session.units.value.samples["metric"])
+    }
+
+    @Test fun readsTheUnitsNowAndThenWhileTheBoatSaysMuch() = runBlocking<Unit> {
+        val boat = boat()
+        boat.haveUnits()
+        val session = add(boat.url).signedIn()
+        withTimeout(5.seconds) { session.units.first { it.choice != null } }
+        fun reads() = boat.asked.count { it == "$unitsApi/presets" }
+        val before = reads()
+        repeat(15) {
+            boat.socket!!.send("""{"context":"vessels.self","updates":[{"meta":[{"path":"a","value":{}},{"path":"b","value":{}}]}]}""")
+            delay(200.milliseconds)
+        }
+        val during = reads() - before
+        assertTrue("Read $during times", during in 1..5)
     }
 
     @Test fun choosingTheBoatsKeepsItsOtherSettings() = runBlocking<Unit> {

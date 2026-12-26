@@ -10,6 +10,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,6 +57,7 @@ fun AccountPage(
     // The boat asked about stays the same if another opens meanwhile.
     var signingOut by remember { mutableStateOf<Session?>(null) }
     var isSwitching by remember { mutableStateOf(false) }
+    LaunchedEffect(session, state.url) { session.loadUnits() }
     val access = state.access
     // It has a sign-in that was never used at this address, and so isn't sent there.
     val isStrange = state.url != null && saved.tokenFor(state.url) == null
