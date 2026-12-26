@@ -18,7 +18,8 @@ export function useHistoryProviders() {
   const { data } = useQuery(queries.history)
   const { installed, isPending, error } = usePlugins()
   return {
-    /** False until the server has said. */ isKnown: !!data,
+    /** False until the server has said. */
+    isKnown: !!data,
     ...historyOf(data, installed, !isPending && !error)
   }
 }

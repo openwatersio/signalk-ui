@@ -14,6 +14,7 @@ import { LeaveGuard } from '@/components/LeaveGuard'
 import { SaveBar } from '@/components/SaveBar'
 import { SearchField } from '@/components/SearchField'
 import { asObject, withDefaults } from './defaults'
+import { EmptyContext, useEmpty } from './empty'
 import { AttemptContext, FindContext, SoughtContext } from './find'
 import { templates } from './templates'
 import { widgets } from './widgets'
@@ -91,6 +92,7 @@ function PageForm({
       // It throws when a setting's name has a quote in it. The error still shows.
     }
   }, [failed])
+  const { empty, forget } = useEmpty(transformErrors)
   const isChanged = !isSame(data, basis)
   const setting = useSearchParams()[0].get('setting')
 
@@ -112,34 +114,36 @@ function PageForm({
       <SoughtContext value={setting ? `root_${setting}` : undefined}>
         <FindContext value={find}>
           <AttemptContext value={failed.attempt}>
-            <Form
-              ref={form}
-              id={FORM_ID}
-              schema={schema}
-              uiSchema={uiSchema}
-              formData={data}
-              validator={validator}
-              templates={templates}
-              widgets={widgets}
-              fields={fields}
-              noHtml5Validate
-              showErrorList={false}
-              transformErrors={(errors, ui) => {
-                const rest = explainRest(errors, ui)
-                return transformErrors?.(rest, ui) ?? rest
-              }}
-              onChange={(event) => setData(event.formData as Record<string, unknown>)}
-              onError={([first]) => {
-                setFind('')
-                setFailed(({ attempt }) => ({ attempt: attempt + 1, first }))
-              }}
-              onSubmit={(event) => {
-                if (onSave(event.formData as Record<string, unknown>) !== false) setSent(event.formData)
-              }}
-            >
-              {/* An empty child stops the form adding its own button. */}
-              <></>
-            </Form>
+            <EmptyContext value={empty}>
+              <Form
+                ref={form}
+                id={FORM_ID}
+                schema={schema}
+                uiSchema={uiSchema}
+                formData={data}
+                validator={validator}
+                templates={templates}
+                widgets={widgets}
+                fields={fields}
+                noHtml5Validate
+                showErrorList={false}
+                transformErrors={(errors, ui) => {
+                  const rest = explainRest(errors, ui)
+                  return transformErrors?.(rest, ui) ?? rest
+                }}
+                onChange={(event) => setData(event.formData as Record<string, unknown>)}
+                onError={([first]) => {
+                  setFind('')
+                  setFailed(({ attempt }) => ({ attempt: attempt + 1, first }))
+                }}
+                onSubmit={(event) => {
+                  if (onSave(event.formData as Record<string, unknown>) !== false) setSent(event.formData)
+                }}
+              >
+                {/* An empty child stops the form adding its own button. */}
+                <></>
+              </Form>
+            </EmptyContext>
           </AttemptContext>
         </FindContext>
       </SoughtContext>
@@ -149,7 +153,14 @@ function PageForm({
           status={isSaving ? 'Saving…' : saveLabel ? saveStatus : isChanged ? 'Not saved yet' : 'Not set up yet'}
           isSaving={isSaving}
           label={saveLabel ?? (isFirstTime ? 'Save and enable' : 'Save')}
-          onCancel={isChanged && !saveLabel ? () => setData(basis) : undefined}
+          onCancel={
+            isChanged && !saveLabel
+              ? () => {
+                  setData(basis)
+                  forget()
+                }
+              : undefined
+          }
         />
       )}
       <LeaveGuard when={isChanged} isSaving={isSaving} />

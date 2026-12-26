@@ -14,7 +14,7 @@ To change it, hold an app or a widget, or choose Edit Home from the More menu. T
 
 ## Choosing a widget
 
-While editing, Add lists the kinds of widget. App is the first of them. Choose an app, and whether it shows as its icon or as a pane, running on the page. Typing an app's name in the search finds it directly. Each page can have one icon of an app, so the same one can be on several pages.
+While editing, Add lists the kinds of widget. App is the first of them. Choose an app, and whether it shows as its icon or as a pane, running on the dashboard. Typing an app's name in the search finds it directly. Each dashboard can have one icon of an app, so the same one can be on several.
 
 Each kind of widget is shown with sample values, so you can see what you're adding. Some show a single value, and others show the main readings of one device, such as a battery or an engine. A larger size has room for more of them, and a reading in an alarm zone takes the place of one that isn't. A widget takes its name, unit, range and alarm colors from the value itself, so a change made in [Data](data.md) shows here too. Where Signal K has no range for a common value, such as how far a rudder turns, the widget starts from a usual one.
 
@@ -24,29 +24,29 @@ An angle to one side of the boat, such as the wind or the rudder, points to port
 
 The widgets are the ones that come with the UI. A plugin can't add its own yet. The [widget format](../specs/widgets.md) is the draft for that.
 
-## Pages
+## Dashboards
 
-Home can have several pages, to swipe between or choose by name. Home starts with a page called Underway, and with Electrical, Tanks and Engines when the boat reports them. They are pages like any other: rename them, change or remove anything on them, or remove the whole page. A page you add can be empty, or start from what the boat reports, as Underway, Electrical, Tanks, Engines or Sailing. Until you first change Home, its pages follow what the boat has, so it can't be changed until the boat's data has been read. After that they stay as you left them, and you add new equipment yourself. A page you added in version 0.1 or 0.2 follows the boat until you change that page.
+Home is the first dashboard, and there can be more, to swipe between or choose by name. The app calls them "pages" for now. A boat starts with one called Underway, and with Electrical, Tanks and Engines when it reports them. They are dashboards like any other: rename them, change or remove anything on them, or remove the whole one. A dashboard you add can be empty, or start from what the boat reports, as Underway, Electrical, Tanks, Engines or Sailing. Until you first change Home, the dashboards follow what the boat has, so they can't be changed until the boat's data has been read. After that they stay as you left them, and you add new equipment yourself. A dashboard you added in version 0.1 or 0.2 follows the boat until you change that dashboard.
 
-<img src="../screenshots/home-electrical.png" alt="The Electrical page, with batteries, solar and a charger" width="800">
+<img src="../screenshots/home-electrical.png" alt="The Electrical dashboard, with batteries, solar and a charger" width="800">
 
 ## Underway
 
-The Underway page starts with speed, depth, wind and course beside a chart. The chart is the one you opened last of Freeboard-SK, Binnacle and Caveman, or the first of them you have. Without any of them, the page has no chart. It works as it does on its own, and it keeps running while you look at another page of Home.
+Underway starts with speed, depth, wind and course beside a chart. The chart is the one you opened last of Freeboard-SK, Binnacle and Caveman, or the first of them you have. Without any of them, the dashboard has no chart. It works as it does on its own, and it keeps running while you look at another dashboard.
 
-Any app can be shown on any page this way. Choose Edit Home from the More menu, then Add, then App, and choose the app and Pane. For an app whose icon is on the page already, touch the icon and choose Pane. Touch a pane while editing to turn it into its icon, remove it, or open its settings, where another app can take its place. A page has one pane.
+Any app can be shown on any dashboard this way. Choose Edit Home from the More menu, then Add, then App, and choose the app and Pane. For an app whose icon is on the dashboard already, touch the icon and choose Pane. Touch a pane while editing to turn it into its icon, remove it, or open its settings, where another app can take its place. A dashboard has one pane.
 
-Each reading starts as the first of a few values the boat reports for it. Depth is below the transducer, or else below the keel or the surface. Until you first change Home, the page follows the boat: when a sensor goes quiet, the next one that still reports takes its place, and the chart changes when you open another chart app. After that each widget shows the value it was saved with, which you can change in its settings.
+Each reading starts as the first of a few values the boat reports for it. Depth is below the transducer, or else below the keel or the surface. Until you first change Home, the dashboard follows the boat: when a sensor goes quiet, the next one that still reports takes its place, and the chart changes when you open another chart app. After that each widget shows the value it was saved with, which you can change in its settings.
 
-<img src="../screenshots/home-underway.png" alt="The Underway page on a tablet, with a chart over two thirds of it and speed, depth, wind and course beside it" width="800">
+<img src="../screenshots/home-underway.png" alt="The Underway dashboard on a tablet, with a chart over two thirds of it and speed, depth, wind and course beside it" width="800">
 
-On a tablet held upright the readings are under the chart. On a phone the chart fills the page, and a panel at the bottom shows the four readings in small. Pull the panel up, or touch it, to see the widgets.
+On a tablet held upright the readings are under the chart. On a phone the chart fills the dashboard, and a panel at the bottom shows the four readings in small. Pull the panel up, or touch it, to see the widgets.
 
-<img src="../screenshots/home-underway-phone.png" alt="The Underway page on a phone, with the chart above a closed panel that shows speed, depth, wind and course" width="300">
+<img src="../screenshots/home-underway-phone.png" alt="The Underway dashboard on a phone, with the chart above a closed panel that shows speed, depth, wind and course" width="300">
 
 The maps in these pictures are © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, with sea marks from [OpenSeaMap](https://www.openseamap.org), [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/).
 
-A finger on the chart moves the chart. To go to another page, touch its tab or dot, or swipe across the widgets. The button beside the search opens the chart app on its own.
+A finger on the chart moves the chart. To go to another dashboard, touch its tab or dot, or swipe across the widgets. The button beside the search opens the chart app on its own.
 
 The widgets beside the chart can be moved, resized and removed, and more can be added. The chart keeps its place and size.
 

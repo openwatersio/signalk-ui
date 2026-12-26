@@ -219,11 +219,11 @@ An error is listed once it has lasted a minute, so starting up and a dropped con
 - **Each problem is a row of its own,** so a plugin with a failed update and an error is listed twice, and dismissing one leaves the other.
 - **Dismiss** hides it for every admin on every device, and survives a restart. The plugin stays marked in Plugins.
 - **It comes back** when it's news again. For an error, that is when the plugin fails after working for 10 minutes. A new message alone doesn't bring it back, since many carry a count or a time. For a failed install, it's when another try fails.
-- **Kept** in shared application data, one entry for each problem, removed when the problem is over or the plugin is uninstalled. With security off the server has no application data, so each browser keeps its own.
+- **Kept** in shared application data, one entry for each problem, removed when the problem is over or the plugin is uninstalled. With security disabled the server has no application data, so a dismissal is kept only where it was made.
 
 ### The list
 
-Notifications is a page of its own, which the bell in the main menu opens. It has an address, so a banner or a phone's notification can lead straight to it, and Back returns to where you were. It has three sections.
+Notifications is a page of its own. A bell beside each page's buttons opens it, as [the main menu's spec](navigation.md#the-bell) says. Today it is in the main menu: a bell on the web, and a tab in the phone apps. It has an address, so a banner or a phone's notification can lead straight to it, and Back returns to where you were. It has three sections.
 
 | Section | Holds | Who sees it |
 | --- | --- | --- |
@@ -351,7 +351,7 @@ Most of the list is in the Alerts API, for notifications raised through it. The 
 - **Whether the sounds are heard over an engine, or wake anyone, is untested.** Both have to be tried on a boat.
 - **An acknowledge doesn't reach NMEA 2000 devices.** The chart plotter that raised a notification keeps sounding. The Alarm Silencer plugin sends it back today.
 - **A recovered plugin is only noticed while an admin has the UI open.** A dismissed failure can stay hidden through a recovery, or another failed install, that nobody saw. The 10 minutes start again when the connection drops.
-- **With security off, a dismissed plugin is hidden in one browser only.**
+- **With security disabled, a dismissed plugin is hidden only where it was dismissed.**
 - **With the server's notification handling turned off**, notifications carry nothing to answer with, so they are listed without answers, and only turning sound off in Preferences stops them. Saying so, with a link to the setting, is still to do.
 
 ## Open decisions
