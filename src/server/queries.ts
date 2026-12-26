@@ -518,23 +518,67 @@ export const useUpdateDevice = () =>
 export const useDeleteDevice = () =>
   useSecurityChange(queries.devices.queryKey, (clientId: string) => request(device(clientId), { method: 'DELETE' }))
 
+/** What tells one request from another. The whole of it can carry a password, and what a change is given is kept for a while. */
+type Asked = Pick<AccessRequest, 'requestId' | 'accessIdentifier'>
+
+/** Those waiting under a name now, read from the server because it says nothing when one ends by itself. */
+async function waitingAs(name: string) {
+  const all = await request<unknown>('/skServer/security/access/requests')
+  if (!Array.isArray(all)) throw new Error('Signal K answered with something else.')
+  return (all as AccessRequest[]).filter((r) => r.accessIdentifier === name)
+}
+
+/**
+ * Refuses to approve a request that the server might take for another. It goes by the name alone and answers the first
+ * one with it, so a stranger's device asking under someone's name would get what they were given.
+ */
+async function checkStillAlone({ requestId, accessIdentifier }: Asked) {
+  const [first, ...others] = await waitingAs(accessIdentifier)
+  if (others.length) throw new Error('Another request uses the same name. Deny both, and they can ask again.')
+  if (first?.requestId !== requestId) throw new Error('It has ended, or was answered somewhere else.')
+}
+
 export function useAnswerRequest() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: ({
-      id,
+    mutationFn: async ({
+      asked: { requestId, accessIdentifier },
       approve,
       ...body
     }: {
-      id: string
+      asked: Asked
       approve: boolean
       permissions: Permission
       expiration: string
-    }) =>
-      request(`/skServer/security/access/requests/${encodeURIComponent(id)}/${approve ? 'approved' : 'denied'}`, {
-        method: 'PUT',
-        body
-      }),
+    }) => {
+      const answer = (status: string) =>
+        request(`/skServer/security/access/requests/${encodeURIComponent(accessIdentifier)}/${status}`, {
+          method: 'PUT',
+          body
+        })
+      if (approve) {
+        await checkStillAlone({ requestId, accessIdentifier })
+        return answer('approved')
+      }
+      // A denial goes to the first with the name too. All of them are denied, or the one meant could be the one left.
+      // When the list can't be read, that is as many as the page shows. One that arrives meanwhile is answered last, so
+      // it stays.
+      const isSame = (r: AccessRequest) => r.accessIdentifier === accessIdentifier
+      const same = await waitingAs(accessIdentifier).then(
+        (waiting) => waiting.length,
+        () => client.getQueryData(queries.accessRequests.queryKey)?.filter(isSame).length ?? 1
+      )
+      await answer('denied')
+      try {
+        for (let left = same - 1; left > 0; left--) await answer('denied')
+      } catch (problem) {
+        // Someone else can answer one in the meantime. Signal K answers with a 500 when none is left.
+        if (!(problem instanceof ServerError && problem.status === 500)) throw problem
+      }
+    },
+    // One that was refused may be gone from the server's list, and nothing else says so. Not waited for, so the reason
+    // shows at once.
+    onError: () => void client.invalidateQueries({ queryKey: queries.accessRequests.queryKey }),
     onSuccess: () =>
       Promise.all([
         client.invalidateQueries({ queryKey: queries.accessRequests.queryKey }),
