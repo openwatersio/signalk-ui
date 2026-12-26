@@ -65,7 +65,7 @@ export function AppPage() {
                 app={reloaded.id === id && reloaded.open ? { ...app, open: reloaded.open } : app}
               />
             ) : (
-              <Message title="This app isn’t here" action={<ButtonLink to="/">See the boat’s apps</ButtonLink>}>
+              <Message isPage title="This app isn’t here" action={<ButtonLink to="/">See the boat’s apps</ButtonLink>}>
                 It may have been disabled or uninstalled.
               </Message>
             )

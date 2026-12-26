@@ -1,12 +1,15 @@
 /*
- * Where toasts begin, at every width: below the bars over every page, the page's own bar, and its large title or the
+ * Where toasts begin, at every width: below the bars over every page, the page's own bar, and its title or the
  * More menu while that is open, so none covers a title or a button. The heights come from usePublishedHeight. However
  * long a title is, a toast stays in view.
  */
 :root {
   --toast-top: calc(
     env(safe-area-inset-top) + var(--bars, 0px) + var(--page-bar, 0.5rem) + 0.5rem +
-      max(min(var(--page-title, 0px), 30dvh), min(var(--open-menu, -0.75rem) + 0.75rem, 60dvh))
+      max(
+        min(var(--page-title, 0px) + var(--message-title, 0px), 30dvh),
+        min(var(--open-menu, -0.75rem) + 0.75rem, 60dvh)
+      )
   );
 }
 /* The page to sign in again covers all of those, and its title is in the middle. */

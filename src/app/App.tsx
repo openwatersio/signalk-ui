@@ -277,6 +277,7 @@ function AdminsOnly() {
   return (
     <Page>
       <Message
+        isPage
         title="This part is for admins"
         action={<Button onClick={() => signOut.mutate()}>Sign in as someone else</Button>}
       >

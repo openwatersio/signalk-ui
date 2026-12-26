@@ -648,3 +648,25 @@ test('an alarm keeps clear of an open menu, and stays on the screen under a very
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^W+$/)
   await expect(toast).toBeInViewport({ ratio: 1 })
 })
+
+test('an alarm covers no title of a page that has only a message', async ({ page }) => {
+  await says({ [FAST]: DRAGGING })
+  const toast = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
+  for (const size of [
+    { width: 390, height: 760 },
+    { width: 1280, height: 800 }
+  ]) {
+    await page.setViewportSize(size)
+    for (const [address, title] of [
+      ['./#/plugins/not-a-plugin', 'Not found'],
+      ['./#/apps/not-an-app', 'This app isn’t here']
+    ] as const) {
+      await page.goto(address)
+      await expect(toast).toBeVisible()
+      await expect(async () => {
+        const [words, over] = [(await page.getByText(title).boundingBox())!, (await toast.boundingBox())!]
+        expect(words.y + words.height).toBeLessThanOrEqual(over.y)
+      }).toPass({ timeout: 5000 })
+    }
+  }
+})
