@@ -446,11 +446,8 @@ test.describe('on a tablet', () => {
     await seed(TWO)
     await standIn(page)
     await page.goto(`./#/plugins/${encodeURIComponent(FREEBOARD.id)}`)
-    const open = page.getByRole('link', { name: 'Open' })
-    await expect(open).toBeVisible()
-    await page.waitForLoadState('networkidle')
-    await open.click()
-    await expect(page).toHaveURL(/\/@signalk\/freeboard-sk\/$/)
+    await page.getByRole('link', { name: 'Open' }).click()
+    await expect(chart(page)).toBeVisible()
     await expect.poll(async () => (await stored()).lastUsed).toEqual({ [FREEBOARD.id]: expect.any(Number) })
   })
 

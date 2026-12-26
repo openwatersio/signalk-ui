@@ -119,7 +119,7 @@ export function buildAddons({ plugins = [], webapps = [], store, statuses = [] }
         (check) => entry?.indicators?.checks?.find((c) => c.id === check)?.status
       )
       const installedVersion = plugin?.version ?? webapp?.version ?? onServer.get(id)?.installedVersion
-      const isOpenable = webapp && (!plugin || plugin.data?.enabled)
+      const isOpenable = webapp && id !== THIS_UI && (!plugin || plugin.data?.enabled)
       return {
         id,
         name: nameOf(id, given, plugin?.name),
@@ -220,6 +220,9 @@ function changeOf(entry: StoreEntry | undefined, installed: boolean): Change | u
 
 export const iconOf = (webapp?: Webapp) =>
   webapp?.signalk?.appIcon && `/${webapp.name}/${webapp.signalk.appIcon.replace(/^\.?\//, '')}`
+
+/** The server lists this UI as an app too, but opening it from itself leads nowhere new. */
+export const THIS_UI = 'signalk-ui'
 
 /** Webapps made to live inside the stock UI have no page of their own, so they open there. */
 export const openAddress = (webapp: Webapp) =>

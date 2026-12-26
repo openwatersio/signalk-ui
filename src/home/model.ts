@@ -1,4 +1,4 @@
-import { iconOf, nameOf, openAddress } from '@/addons/model'
+import { iconOf, nameOf, openAddress, THIS_UI } from '@/addons/model'
 import { STARTER_ENTRIES } from '@/addons/starterSet'
 import type { Zero } from '@/data/angles'
 import type { Item } from '@/data/model'
@@ -97,7 +97,7 @@ export interface LayoutPage {
 }
 
 /** This UI and the stock admin UI are apps to the server, but opening either from here leads nowhere new. */
-const HIDDEN = new Set(['signalk-ui', '@signalk/server-admin-ui'])
+const HIDDEN = new Set([THIS_UI, '@signalk/server-admin-ui'])
 
 /** Built from the server's app list alone, which needs no internet and no admin rights. */
 export function buildApps(webapps: Webapp[] = []): App[] {

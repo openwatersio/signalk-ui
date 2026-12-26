@@ -115,10 +115,7 @@ export function useLayout(apps: App[] = [], starters = '') {
             ? Promise.resolve()
             : // Taking a part away fails on the server when it's already gone, as after Undo on another device, so
               // it's replaced with something that doesn't read as that part.
-              saveAppData('user', path, value ?? {}, {
-                // Opening an app can leave this page at once.
-                keepalive: part === 'lastUsed'
-              }),
+              saveAppData('user', path, value ?? {}),
         (error, isLast) => {
           if (!quietly) toast.error('Couldn’t save Home', { description: error.message })
           if (isLast) void client.invalidateQueries({ queryKey })

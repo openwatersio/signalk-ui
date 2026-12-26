@@ -1,0 +1,229 @@
+# Pages in the main menu
+
+Home's pages join the main menu, Notifications becomes a bell beside each page's buttons, and Account becomes part of Settings.
+
+Pictures under "Today" are screenshots. Every other picture is a drawing: real pages with a drawn menu around them, and made-up pages named Tanks, Engines, Anchor and Passage. The phone apps are drawn around the web's Home, which is what the [widgets proposal](https://github.com/openwatersio/signalk-ui/pull/107) gives them.
+
+## Today
+
+### The web
+
+The menu is Home, Data and Plugins, then Settings, Notifications and Account. Home's pages are tabs at the top of Home, or dots on a phone.
+
+| Phone | Tablet | Laptop |
+| --- | --- | --- |
+| <img src="navigation/today-web-phone.png" alt="Home in the web UI on a phone, with five tabs along the bottom and three dots for its pages" width="200"> | <img src="navigation/today-web-tablet.png" alt="Home on an upright tablet, with the menu as icons down the side and the pages as tabs at the top" width="300"> | <img src="navigation/today-web-desktop.png" alt="Home on a laptop, with the menu down the side and the pages as tabs at the top" width="420"> |
+
+### The phone apps
+
+The tabs are Home, Data, Notifications and Account. Home has no pages yet.
+
+| iPhone | iPad | Android | Android tablet |
+| --- | --- | --- | --- |
+| <img src="navigation/today-iphone-home.png" alt="Home on an iPhone with four tabs in a floating bar" width="180"> | <img src="navigation/today-ipad-home.png" alt="Home on an iPad with the four places in a sidebar" width="300"> | <img src="navigation/today-android-home.png" alt="Home on Android with four places in a bar at the bottom" width="180"> | <img src="navigation/today-android-tablet-home.png" alt="Home on an Android tablet with four places in a rail at the side" width="300"> |
+
+### What Account holds
+
+| Web, on a phone | Web, on a laptop | iPhone | iPhone, the boat's row | Android |
+| --- | --- | --- | --- | --- |
+| <img src="navigation/today-web-phone-account.png" alt="The web's Account menu on a phone" width="180"> | <img src="navigation/today-web-desktop-account.png" alt="The web's Account menu on a laptop" width="300"> | <img src="navigation/today-iphone-account.png" alt="Account on an iPhone" width="180"> | <img src="navigation/today-iphone-servers.png" alt="The list of boats on an iPhone, titled Servers" width="180"> | <img src="navigation/today-android-account.png" alt="Account on Android" width="180"> |
+
+| | Web | iPhone and iPad | Android |
+| --- | --- | --- | --- |
+| Who is signed in | The name, at the top | Under the boat's name | Under the boat's name |
+| The boats | | The boat's row opens the list, to switch, add and remove | The boat's row switches, and Servers opens the list |
+| Settings | On a phone, for admins | For admins. It opens the web's Settings | For admins. It opens the web's Settings |
+| Preferences | Yes | | |
+| This device | In Preferences | Appearance and Alerts | Alerts and Appearance |
+| Signing in | Sign in | Request access, Sign in with a password, See the request | The same three |
+| Sign out | Yes | Yes | Yes |
+| Help | Yes | | |
+| Standard admin UI | For admins | | |
+| Restart Signal K | For admins | | |
+| Privacy policy | | Yes | Yes |
+
+Both phone apps also switch boats from Home: a button on the iPhone, and the boat's name on Android.
+
+### An open app
+
+An app has no bar of ours. On the web the menu stays beside it or under it. In the phone apps it takes the whole screen. An alarm shows over it, and an app that went full screen leaves full screen.
+
+| Laptop | Phone |
+| --- | --- |
+| <img src="navigation/today-web-desktop-app-alarm.jpg" alt="KIP open beside the menu on a laptop, with an alarm over it and a count on the bell" width="460"> | <img src="navigation/today-web-phone-app-alarm.jpg" alt="KIP open on a phone above the tabs, with an alarm over it" width="200"> |
+
+## Pages in the menu
+
+Each page is a place in the menu, first in the list. Home's own tabs and dots go away.
+
+In these drawings the bell is beside each page's buttons and Account is gone, as the two sections after this one describe.
+
+### On a phone
+
+Five places fit. When there are more, the fifth is "…" and holds the rest.
+
+| One page | Three pages | Seven pages | "…" |
+| --- | --- | --- | --- |
+| <img src="navigation/web-phone-one.png" alt="Home, Data, Plugins and Settings along the bottom" width="200"> | <img src="navigation/web-phone-three.png" alt="Home, Sailing, Electrical, Data and More along the bottom" width="200"> | <img src="navigation/web-phone-many.png" alt="Home, Sailing, Electrical, Tanks and More along the bottom" width="200"> | <img src="navigation/web-phone-more.png" alt="More open, with Engines, Anchor and Passage, then Data, Plugins and Settings" width="200"> |
+
+### On a tablet
+
+The menu on the left:
+
+<img src="navigation/web-tablet-left.png" alt="A tablet with Home, Sailing, Electrical, Data and Plugins down the left, and Settings at the foot" width="700">
+
+The menu on top, with a button that opens it at the side:
+
+<img src="navigation/web-tablet-top.png" alt="A tablet with the same places in a bar across the top" width="700">
+
+On top with seven pages. The bar is full at six, so one page, Data, Plugins and Settings are behind "…":
+
+<img src="navigation/web-tablet-top-many.png" alt="A tablet with six pages in the bar across the top, then More" width="700">
+
+**On the left is better.** It holds every page by name, where the bar on top holds six.
+
+### On a laptop
+
+| Three pages | Seven pages |
+| --- | --- |
+| <img src="navigation/web-desktop-three.png" alt="A laptop with three pages, then Data and Plugins, down the left" width="440"> | <img src="navigation/web-desktop-many.png" alt="A laptop with seven pages, then Data and Plugins, down the left" width="440"> |
+
+A button at the head of the menu folds it to icons, as it already is on an upright tablet and beside an open app. The screen remembers the choice.
+
+| Open | Folded, three pages | Folded, seven pages |
+| --- | --- | --- |
+| <img src="navigation/web-desktop-unfolded.png" alt="A laptop with a button beside the logo that folds the menu" width="290"> | <img src="navigation/web-desktop-folded-three.png" alt="A laptop with the menu folded to icons with small names, for three pages" width="290"> | <img src="navigation/web-desktop-folded-many.png" alt="A laptop with the menu folded to icons with small names, for seven pages" width="290"> |
+
+### iPhone and iPad
+
+The system's own tab bar. Plugins is not in the phone apps.
+
+| One page | Three pages | Seven pages | More |
+| --- | --- | --- | --- |
+| <img src="navigation/iphone-one.png" alt="An iPhone with Home, Data and Settings in the tab bar" width="200"> | <img src="navigation/iphone-three.png" alt="An iPhone with Home, Sailing, Electrical, Data and Settings in the tab bar" width="200"> | <img src="navigation/iphone-many.png" alt="An iPhone with Home, Sailing, Electrical, Tanks and More in the tab bar" width="200"> | <img src="navigation/iphone-more.png" alt="The iPhone's More page, listing Engines, Anchor, Passage, Data and Settings" width="200"> |
+
+On an iPad the same bar is a sidebar or a bar on top, and its own button changes between them.
+
+| Sidebar | On top |
+| --- | --- |
+| <img src="navigation/ipad-side.png" alt="An iPad with the pages, Data and Settings in a sidebar" width="440"> | <img src="navigation/ipad-top.png" alt="An iPad with the same places in a bar at the top" width="440"> |
+
+### Android
+
+| One page | Three pages | Seven pages | More |
+| --- | --- | --- | --- |
+| <img src="navigation/android-one.png" alt="Android with Home, Data and Settings in the bar" width="200"> | <img src="navigation/android-three.png" alt="Android with Home, Sailing, Electrical, Data and Settings in the bar" width="200"> | <img src="navigation/android-many.png" alt="Android with Home, Sailing, Electrical, Tanks and More in the bar" width="200"> | <img src="navigation/android-more.png" alt="Android's More sheet, listing Engines, Anchor, Passage, Data and Settings" width="200"> |
+
+A tablet has a rail at the side:
+
+<img src="navigation/android-tablet.png" alt="An Android tablet with the pages, Data and Settings in a rail" width="700">
+
+## Notifications
+
+It is a bell beside each page's buttons. Two other places for it follow, and each is drawn with an alarm and a warning waiting.
+
+### A bell beside each page's buttons
+
+It is in the same corner on every page and every size of screen. An open app gets a slim bar of ours, with Back, the bell and a menu.
+
+| Phone | Laptop | An open app | An open app on a phone |
+| --- | --- | --- | --- |
+| <img src="navigation/bell-a-phone-quiet.png" alt="A phone with a red bell and a count of two beside Search" width="180"> | <img src="navigation/bell-a-wide.png" alt="A laptop with a red bell and a count of two beside Search" width="330"> | <img src="navigation/bell-a-app-wide.jpg" alt="KIP on a laptop under a slim bar with Back, its name, the bell and a menu" width="330"> | <img src="navigation/bell-a-app-phone-tabs.jpg" alt="KIP on a phone between the same slim bar and the tabs" width="180"> |
+
+On a phone the tabs stay under the app to begin with.
+
+| Without the tabs | With the tabs, to begin with |
+| --- | --- |
+| <img src="navigation/bell-a-app-phone.jpg" alt="KIP on a phone under the slim bar, filling the rest of the screen" width="200"> | <img src="navigation/bell-a-app-phone-tabs.jpg" alt="KIP on a phone between the slim bar and the tabs" width="200"> |
+
+- **Without:** the app has about 57 px more height. Another page is Back, then its tab.
+- **With:** another page is one tap away. The bar and the tabs together take about 105 px from the app.
+
+### Not chosen: a tab of its own
+
+It keeps a place in the menu whatever else is there, which costs a phone one page. An open app stays as it is.
+
+| Phone | Laptop | An open app | An open app on a phone |
+| --- | --- | --- | --- |
+| <img src="navigation/bell-b-phone.png" alt="A phone with Notifications as the fourth tab, before More" width="180"> | <img src="navigation/bell-b-wide.png" alt="A laptop with Notifications first in the menu" width="330"> | <img src="navigation/bell-b-app-wide.jpg" alt="KIP on a laptop with the bell first in the narrow menu" width="330"> | <img src="navigation/bell-b-app-phone.jpg" alt="KIP on a phone above tabs that include Notifications" width="180"> |
+
+### Not chosen: a line that shows while something waits
+
+Nothing shows until something waits. Then a line with its answers sits above the page, or above a phone's tabs, in place of the message over the page. It never covers an app. Notifications itself stays in the menu, or behind "…".
+
+| Phone | Laptop | An open app | An open app on a phone |
+| --- | --- | --- | --- |
+| <img src="navigation/bell-c-phone.png" alt="A phone with a red line above the tabs that says Shallow water and 1 more" width="180"> | <img src="navigation/bell-c-wide.png" alt="A laptop with a red line across the top of the page" width="330"> | <img src="navigation/bell-c-app-wide.jpg" alt="KIP on a laptop under the red line" width="330"> | <img src="navigation/bell-c-app-phone.jpg" alt="KIP on a phone above the red line and the tabs" width="180"> |
+
+**Why the bell.** Once pages fill a phone's tabs, Notifications is pushed behind "…". The bell keeps it in view on every page without taking a tab.
+
+What the bell changes for an open app:
+
+- It has a way back and a bell on every screen. Today the phone apps show neither.
+- "Open in new tab" has a menu to live in.
+- An alarm still shows over the app, and an app that went full screen still leaves it.
+
+## Account
+
+### It becomes part of Settings
+
+Settings is in the menu for everyone. Its first row is the boat, and the rest belongs to this person and this device. The boat's row opens who is signed in and, for admins, the boat's settings.
+
+| Web, laptop | The boat's row | Web, phone | The boat's row |
+| --- | --- | --- | --- |
+| <img src="navigation/account-settings-wide.png" alt="Settings on a laptop: Wren, then Preferences, then Help and Standard admin UI" width="300"> | <img src="navigation/account-boat-wide.png" alt="Wren on a laptop: admin with Sign out, then the boat's settings" width="300"> | <img src="navigation/account-settings-phone.png" alt="The same Settings on a phone" width="170"> | <img src="navigation/account-boat-phone.png" alt="The same page for Wren on a phone" width="170"> |
+
+| iPhone | The boat's row | Android | The boat's row |
+| --- | --- | --- | --- |
+| <img src="navigation/account-settings-iphone.png" alt="Settings on an iPhone: Wren and Boats, then This iPhone, then Privacy policy" width="200"> | <img src="navigation/account-boat-iphone.png" alt="Wren on an iPhone: admin and Sign out, then the boat's settings" width="200"> | <img src="navigation/account-settings-android.png" alt="Settings on Android: Wren and Boats, then This phone, then Privacy policy" width="200"> | <img src="navigation/account-boat-android.png" alt="Wren on Android: admin and Sign out, then the boat's settings" width="200"> |
+
+| What Account holds | Where it goes |
+| --- | --- |
+| Who is signed in, Sign in and Sign out | The boat's page |
+| Request access, Sign in with a password, See the request | The boat's page, on the phones |
+| The boat's settings, for admins | The boat's page |
+| Restart Signal K | The boat's page, under Server |
+| The boats | A row under the boat's row in Settings, on the phones. Home keeps its own way to switch |
+| Preferences | A row in Settings |
+| Appearance and Alerts | "This iPhone" and "This phone" in Settings |
+| Help, Standard admin UI, Privacy policy | The last rows of Settings |
+
+Someone who isn't an admin sees the same Settings. Their boat's page holds who is signed in and Sign out.
+
+### Not chosen: a place for the person
+
+The person's name is at the foot of the side menu, and is a round button beside the bell on a phone. It opens what Account opens today. Settings stays for admins only.
+
+| Laptop | Phone |
+| --- | --- |
+| <img src="navigation/account-person-wide.png" alt="A laptop with admin at the foot of the menu, and its menu open" width="440"> | <img src="navigation/account-person-phone.png" alt="A phone with a round button for the person beside the bell, and its menu open" width="200"> |
+
+## What it changes beyond the menu
+
+- **[The Home spec](../specs/home.md#moving-between-pages).** Tabs, dots and swiping between pages go away, since neither phone swipes between places in its menu. Adding, naming, ordering and removing a page move to the menu while editing. The first page is still headed by the boat's name and called Home.
+- **Addresses.** `/settings` is the new first page, for everyone, and its search still finds the boat's settings. The list of the boat's settings, with who is signed in, is at `/settings/server`. It is the page `/settings` is today, and it takes the same `?search=`-style addresses a search result on it has today. Every other address stays: the pages under Settings, a page as `?page=` and its id, `/preferences` and `/notifications`.
+- **Five places on a phone.** [iOS](../design/ios.md#moving-around) and [Android](../design/android.md#moving-around) both stop at five, so "…" is the fifth from five places up. Android's "…" is ours to build. On an iPhone it is the system's.
+- **Every place always shows.** Settings is there for everyone on all three, where today it is for admins.
+- **An open app.** It has a bar of ours, which settles two of the [open questions](../specs/home.md#opening-an-app): "Open in new tab" goes in its menu, and a phone keeps its tabs under the app.
+- **The Underway page** in [pull request 112](https://github.com/openwatersio/signalk-ui/pull/112) becomes a place in the menu, reached by its name where a swipe over its chart would pan the chart.
+- **Widgets on the phones' Home** in [pull request 107](https://github.com/openwatersio/signalk-ui/pull/107) ends with pages swiped inside Home, as dots on an iPhone and tabs on Android. They would be places in each system's bar.
+- **Answering alarms on the phones** in [pull request 110](https://github.com/openwatersio/signalk-ui/pull/110) works in the Notifications tab. That page opens from the bell.
+- **The design guidelines** say the account menu holds actions for the whole server, that Account keeps the other ways in, and that the tab bar shows on every page but an open app. Each line changes to match.
+
+## Decided
+
+- **A tablet has its menu on the left.**
+- **An iPad has both,** because the system's bar does both and lets the person choose.
+- **An Android tablet has a rail,** since Material has no bar on top.
+- **The menu's order is the pages, then Data, Plugins and Settings.** A line parts the pages from the rest where there is room.
+- **A phone's bar shows the first four in that order,** then "…".
+- **"…" lists what is left in the same order.** It is called More, as both systems call it.
+- **A page's place has the page's own icon and name.**
+- **The side menu folds with a button at its head,** to the icons it already has on an upright tablet. A screen remembers it.
+- **No address stops working.** The one new address is `/settings/server`, the list of the boat's settings.
+- **Account's content goes into Settings,** with the boat's settings under the boat's row.
+- **A phone keeps its tabs under an open app,** to begin with.
+- **Pages replace Home's tabs, dots and swiping.** A page has one way in on every screen.
+- **Data has no tab of its own on a phone once there are four pages.** The first four places show, and Data is behind "…".
+- **Notifications is a bell beside each page's buttons.**
+- **An open app gets a slim bar of ours,** with Back, the bell and a menu.
