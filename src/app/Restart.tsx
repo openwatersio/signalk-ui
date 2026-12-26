@@ -1,5 +1,6 @@
-import { createContext, use, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { Fragment, createContext, use, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useIsMutating, useQuery } from '@tanstack/react-query'
+import { cn } from 'cn'
 import { RotateCw } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -18,7 +19,7 @@ import { SERVER_PACKAGE, type Addon } from '@/addons/model'
 import { useAddons } from '@/addons/useAddons'
 import { connection } from '@/server/connection'
 import { ServerError } from '@/server/http'
-import { queries, restartServer, useLogin } from '@/server/queries'
+import { USES_NPM, queries, restartServer, useLogin } from '@/server/queries'
 import { sawUptime, useWaiting } from './waiting'
 
 type State = 'idle' | 'asking' | 'sending' | 'restarting' | 'slow' | 'refused'
@@ -132,26 +133,46 @@ export function useCanRestart() {
 
 const isDone = ({ change }: Addon) => change?.step === 'done'
 const nameOf = ({ id, name }: Addon) => ({ name: id === SERVER_PACKAGE ? 'Signal K' : name })
-/** On a narrow screen a long list ends in how many more there are, which keeps the bar slim. */
 const MOST_NAMES = 4
-const listSome = (things: { name: string }[]) =>
-  things.length > MOST_NAMES
-    ? listNames([...things.slice(0, MOST_NAMES - 1), { name: `${things.length - MOST_NAMES + 1} more` }])
-    : listNames(things)
+
+/**
+ * At most two lines. A long list ends in how many more there are, and its names are cut short before that is.
+ */
+function Names({ of: things }: { of: { name: string }[] }) {
+  const isLong = things.length > MOST_NAMES
+  return (
+    <p className={cn('min-w-0 break-words text-muted-foreground lg:flex-1', !isLong && 'line-clamp-2')}>
+      {isLong ? (
+        <>
+          {things.slice(0, MOST_NAMES - 1).map(({ name }, i) => (
+            <Fragment key={i}>
+              <span className="inline-block max-w-[45%] truncate align-bottom">{name}</span>,{' '}
+            </Fragment>
+          ))}
+          and {things.length - MOST_NAMES + 1} more
+        </>
+      ) : (
+        listNames(things)
+      )}
+    </p>
+  )
+}
 
 /**
  * Says on every page that changes wait for a restart, with the button for it, until Signal K has restarted. One restart
- * finishes any number of changes. For admins, since only they can restart it.
+ * finishes any number of changes. For admins, since only they can restart it, and only once they can press the button.
  */
 export function RestartBar() {
-  const { changed } = useAddons()
+  const { changed, catalog } = useAddons()
+  // The server looks each one up before it says that it's on its way.
+  const isAsking = useIsMutating({ mutationKey: USES_NPM }) > 0
   const settings = useWaiting()
   const { ask } = useRestart()
   const canRestart = useCanRestart()
-  // A restart would cut these off.
-  const busy = changed.filter(isBusy)
-  const waiting = [...changed.filter(isDone).map(nameOf), ...settings]
-  const names = busy.length ? busy.map(nameOf) : waiting
+  // A restart would cut off a change on its way, so nothing asks for one until all of them are over.
+  // Until the store has answered, nothing says whether there are any.
+  const isHeld = catalog.isPending || isAsking || changed.some(isBusy)
+  const waiting = isHeld ? [] : [...changed.filter(isDone).map(nameOf), ...settings]
   return (
     // Always there, since a screen reader only says what joins a live region it already knows.
     <div role="status" className="flex-none">
@@ -162,14 +183,10 @@ export function RestartBar() {
             <p className="flex-none font-medium">
               {canRestart ? 'Restart Signal K to finish' : 'Restart Signal K yourself to finish'}
             </p>
-            <p className="min-w-0 break-words text-muted-foreground">
-              {busy.length > 0 && 'Still working on '}
-              <span className="lg:hidden">{listSome(names)}</span>
-              <span className="max-lg:hidden">{listNames(names)}</span>
-            </p>
+            <Names of={waiting} />
           </div>
           {canRestart && (
-            <Button size="sm" className="flex-none" disabled={busy.length > 0} onClick={ask}>
+            <Button size="sm" className="flex-none" onClick={ask}>
               Restart
             </Button>
           )}
