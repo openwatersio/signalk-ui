@@ -447,6 +447,46 @@ test.describe('on a tablet', () => {
     await expect(page.getByText('Freeboard-SK didn’t load')).toHaveCount(0)
   })
 
+  test('turns from page to page without anything else moving', async ({ page }) => {
+    const KIP_PAGE = { id: 'kip', name: 'KIP', items: [{ type: 'frame', id: 'kip-frame', app: KIP.id }] }
+    await seed([...TWO, KIP_PAGE])
+    await standIn(page)
+    await page.route('**/@mxtommy/kip/', (route) => route.fulfill({ contentType: 'text/html', body: 'Instruments' }))
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    // Narrow enough that the buttons beside the tabs decide where the tabs are.
+    await page.setViewportSize({ width: 820, height: 1180 })
+    await openPage(page)
+    const tab = (name: string) =>
+      page.getByRole('navigation', { name: 'Pages' }).getByRole('button', { name, exact: true })
+    /** Everywhere the tabs and the page being left were while `name` came in, and how far the page reached outside. */
+    const turnTo = async (name: string, leaving?: string) => {
+      const seen = page.evaluate(async (leaving) => {
+        const main = document.querySelector('main')!
+        const tabs = new Set<number>()
+        const left = new Set<number>()
+        let outside = 0
+        const start = performance.now()
+        while (performance.now() - start < 800) {
+          await new Promise(requestAnimationFrame)
+          tabs.add(Math.round(document.querySelector('nav[aria-label="Pages"]')!.getBoundingClientRect().x))
+          const frame = leaving && document.querySelector(`iframe[title="${leaving}"]`)
+          if (frame && getComputedStyle(frame).visibility === 'visible')
+            left.add(Math.round(frame.getBoundingClientRect().x))
+          outside = Math.max(outside, main.scrollWidth - main.clientWidth)
+        }
+        return { tabs: tabs.size, left: left.size, outside }
+      }, leaving)
+      await tab(name).click()
+      return seen
+    }
+    const still = { tabs: 1, left: 1, outside: 0 }
+    expect(await turnTo('KIP', 'Freeboard-SK')).toEqual(still)
+    expect(await turnTo('Underway', 'KIP')).toEqual(still)
+    expect(await turnTo('KIP', 'Freeboard-SK')).toEqual(still)
+    expect(await turnTo('Home', 'KIP')).toEqual(still)
+    expect(await turnTo('Underway')).toEqual({ ...still, left: 0 })
+  })
+
   test('leaves the chart be when it leads to another site', async ({ page, baseURL }) => {
     await seed(TWO)
     await standIn(page)

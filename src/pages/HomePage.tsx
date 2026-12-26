@@ -124,29 +124,31 @@ export function HomePage() {
   // The address holds the page that is showing, so it can be bookmarked. Without one it is the first.
   const [params, setParams] = useSearchParams()
   const current = Math.max(0, pageIds(pages).indexOf(params.get('page') ?? ''))
-  // Which way the last turn went, so the page comes in from that side.
-  const [turned, setTurned] = useState<1 | -1>()
+  // Which page was turned to last, and which way, so it comes in from that side. The one before it can show a moment longer.
+  const [turned, setTurned] = useState<{ to: string; way: 1 | -1 }>()
   /** Shows a page of `among`, which is the pages as they are about to be when a change moves them around. */
   const show = (index: number, among = pages) => {
     const to = Math.max(0, Math.min(index, among.length - 1))
     if (among === pages && to === current) return
-    setTurned(to < current ? -1 : 1)
+    const id = pageIds(among)[to]!
+    setTurned({ to: id, way: to < current ? -1 : 1 })
     // Turning pages isn't going somewhere new, so Back still leaves Home. Whatever else the address holds stays.
     setParams(
       (now) => {
         const next = new URLSearchParams(now)
         if (to === 0) next.delete('page')
-        else next.set('page', pageIds(among)[to]!)
+        else next.set('page', id)
         return next
       },
       { replace: true }
     )
-    // A page starts at its top, wherever the last one was scrolled to.
-    box.current?.closest('main')?.scrollTo({ top: 0 })
   }
   const [isAddingPage, setIsAddingPage] = useState(false)
   const [removing, setRemoving] = useState(false)
   const box = useRef<HTMLDivElement>(null)
+  const pageId = pageIds(pages)[current]
+  // A page starts at its top, wherever the last one was scrolled to.
+  useLayoutEffect(() => void box.current?.closest('main')?.scrollTo({ top: 0 }), [pageId])
   useSwipe(box, (by) => show(current + by), !!draft, pages.length < 2)
   // With room for them, the pages are tabs in the bar. Without, they are dots under the page.
   const isWide = useIsWide(box)
@@ -249,9 +251,9 @@ export function HomePage() {
   const frameName = frameApp?.name ?? (frame ? nameOf(frame.app) : '')
   // Pages led by an app frame that have been shown, in that order. Each keeps its app running while Home is open.
   const [framed, setFramed] = useState<string[]>([])
-  const pageId = pageIds(pages)[current]
   if (isFramed && pageId && !framed.includes(pageId)) setFramed([...framed, pageId])
-  const enter = cn(turned === 1 && 'animate-page-next', turned === -1 && 'animate-page-previous')
+  const way = turned?.to === pageId ? turned?.way : undefined
+  const enter = cn(way === 1 && 'animate-page-next', way === -1 && 'animate-page-previous')
   const heading = (
     <PageHeading
       page={page}
@@ -272,7 +274,8 @@ export function HomePage() {
     />
   )
   return (
-    <div ref={box} className={cn('relative flex flex-col', isFramed ? 'h-full' : 'min-h-full')}>
+    // Clipped, since a page that comes in from the side starts partly outside.
+    <div ref={box} className={cn('relative flex flex-col overflow-x-clip', isFramed ? 'h-full' : 'min-h-full')}>
       <Page
         wide
         compact={isFramed}
@@ -359,7 +362,7 @@ export function HomePage() {
           ) : (
             <>
               {/* Here and not on the app, whose own buttons reach every corner of it on a small screen. */}
-              {frameApp && (
+              {frameApp ? (
                 <ButtonLink
                   to={appPath(frameApp.id)}
                   variant="raised"
@@ -369,6 +372,9 @@ export function HomePage() {
                 >
                   <Maximize2 />
                 </ButtonLink>
+              ) : (
+                // Its room is kept on the other pages, so the tabs stay where they are.
+                isWide && pages.some((_, index) => frameOn(pages, index)) && <span aria-hidden className="size-11" />
               )}
               <Button variant="raised" size="icon" aria-label="Find an app" onClick={() => setIsFinding(true)}>
                 <Search />

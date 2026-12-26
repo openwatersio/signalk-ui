@@ -138,11 +138,14 @@ export function SizeButton({ name, isChosen, isDisabled, onChoose, children }: S
       disabled={isDisabled}
       onClick={onChoose}
       className={cn(
-        'flex flex-col items-center gap-1.5 rounded-2xl p-2 text-xs font-medium text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-        'opacity-60 hover:opacity-100 disabled:opacity-30 aria-pressed:bg-muted aria-pressed:text-foreground aria-pressed:opacity-100 aria-pressed:ring-2 aria-pressed:ring-primary'
+        'group flex flex-col items-center gap-1 rounded-2xl p-1 text-xs font-medium text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+        'opacity-60 hover:opacity-100 disabled:opacity-30 aria-pressed:text-foreground aria-pressed:opacity-100'
       )}
     >
-      {children}
+      {/* Only the picture is marked, so the names of all of them are in the same place. */}
+      <span className="rounded-2xl p-1.5 group-aria-pressed:bg-muted group-aria-pressed:ring-2 group-aria-pressed:ring-primary">
+        {children}
+      </span>
       {name}
     </button>
   )

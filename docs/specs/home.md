@@ -201,7 +201,7 @@ Moving between pages, adding, naming and ordering them are built. Items on a pag
 An app can be shown in place on a page, running, beside widgets: a chart, a radar, a camera. People add it as a [widget](#milestone-3-widgets) that shows an app, at the size called Large. Its menu and its settings turn it into its icon and back.
 
 - **It has no bar of ours.** A button on its corner opens the app full screen, and Home leads back.
-- **One or two on a page.** Each is a whole web page, and an old tablet may not run more.
+- **Several fit on a page,** as many as the grid has room for, such as two side by side with a third across the bottom. Each is a whole web page, so an old tablet may struggle with more than two.
 - **The same app can be on a page twice,** such as a chart zoomed in and one zoomed out. Whether each keeps its own settings is up to the app.
 - **A frame loads when its page is first shown,** and keeps running while Home is open, so coming back to a chart is instant.
 - **It is trusted as an open app is.** See [Opening an app](#opening-an-app).
@@ -353,7 +353,9 @@ In the order they'd likely be built:
 | --- | --- |
 | Whether 12 by 8 is the right grid | Yes on an 11 inch tablet, where a cell is about 80 px and holds an app's icon or one number. Not tried on a small tablet or a helm display |
 | Where the header goes on a page that fills the screen | On Home only. A page with a frame needs the height |
-| How many frames keep running | The last two shown. Not measured on an old tablet |
+| How many frames keep running | Those of the last two pages shown. Not measured on an old tablet |
+| How a phone shows a page with several frames and none that leads it | Not settled. In reading order, each would be a web page to scroll past |
+| How much space is between things on a page | Not settled. The gaps suit widgets and look wide between apps. Either every page is tighter, or a page has a setting for it |
 | Whether a plugin can ship a preset | Not yet. A preset is code, and plugins ship data |
 | A layout for the whole boat when security is off | Leave it in the browser until someone asks. Keeping it on the server means this UI's plugin stores it |
 | What admins land on | Home, like everyone else |

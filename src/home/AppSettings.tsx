@@ -14,29 +14,50 @@ import type { App, AppItem, FrameItem, LayoutPage } from './model'
 /** An app on Home is its icon, or the app itself running in its place. */
 export const APP_SIZES = { icon: 'Icon', large: 'Large' }
 
-/** An app at one of its sizes, as a picture. The app isn't run for it, so Large shows whose place it is. */
+/** An app at one of its sizes, as a picture: its icon, or a page with the app as its largest pane. The app isn't run for it. */
 export function AppPreview({ app, isLarge, scale = 1 }: { app?: App; isLarge?: boolean; scale?: number }) {
-  const size = isLarge ? 88 : 64
   const icon = app ? (
-    <AddonIcon addon={app} size={size} />
+    <AddonIcon addon={app} size={64} />
   ) : (
     <span
-      style={{ width: size, height: size, borderRadius: size * 0.22 }}
+      style={{ width: 64, height: 64, borderRadius: 14 }}
       className="flex items-center justify-center bg-primary text-primary-foreground"
     >
-      <AppWindow style={{ width: size / 2, height: size / 2 }} />
+      <AppWindow className="size-8" />
     </span>
   )
-  return (
-    <span
-      aria-hidden
-      className="pointer-events-none flex flex-none flex-col items-center justify-center gap-2 overflow-hidden rounded-xl data-large:bg-card data-large:shadow-card"
-      data-large={isLarge || undefined}
-      style={{ width: isLarge ? 240 : 112, height: isLarge ? 264 : 124, zoom: scale }}
-    >
+  const named = (
+    <>
       {icon}
       <span className="line-clamp-2 px-1 text-center text-[13px] leading-tight font-medium text-foreground">
         {app?.name ?? 'App'}
+      </span>
+    </>
+  )
+  if (!isLarge)
+    return (
+      <span
+        aria-hidden
+        className="pointer-events-none flex flex-none flex-col items-center justify-center gap-2 overflow-hidden"
+        style={{ width: 112, height: 124, zoom: scale }}
+      >
+        {named}
+      </span>
+    )
+  return (
+    <span
+      aria-hidden
+      className="pointer-events-none flex flex-none gap-2 rounded-xl bg-card p-2 shadow-card"
+      style={{ width: 272, height: 192, zoom: scale }}
+    >
+      <span className="flex min-w-0 flex-1 flex-col items-center justify-center gap-2 rounded-lg bg-primary/15 ring-2 ring-primary/60 ring-inset">
+        {named}
+      </span>
+      {/* The page's widgets, two beside each other as they are next to an app. */}
+      <span className="grid w-22 flex-none grid-cols-2 gap-2">
+        {Array.from({ length: 8 }, (_, index) => (
+          <span key={index} className="rounded-md bg-muted-foreground/20" />
+        ))}
       </span>
     </span>
   )
