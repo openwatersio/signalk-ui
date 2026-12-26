@@ -9,7 +9,15 @@ import { Input } from '@/components/ui/input'
 import { remoteAnswer, remoteLogin, useRequestRemoteAccess, useSaveConnection } from '@/server/queries'
 import type { Connection } from '@/server/types'
 import { toForm, type ConnectionForm } from '@/settings/connections'
-import { readAsked, remoteOf, saveAsked, tokenOf, type RemoteRequest, type Remote } from '@/settings/remoteAccess'
+import {
+  readAsked,
+  remoteOf,
+  saveAsked,
+  tokenOf,
+  type Answer,
+  type Remote,
+  type RemoteRequest
+} from '@/settings/remoteAccess'
 import { permissionTitle } from '@/settings/security'
 
 interface RemoteAccessProps {
@@ -20,24 +28,41 @@ interface RemoteAccessProps {
 }
 
 /** What another Signal K server lets this one do, and a way to ask it for that. */
-export function RemoteAccess({ connection, form, onToken }: RemoteAccessProps) {
+export function RemoteAccess(props: RemoteAccessProps) {
   // Only the saved address is asked, so a token never goes to one that is half typed.
-  const saved = remoteOf(toForm(connection))
+  const saved = remoteOf(toForm(props.connection))
+  // A request belongs to the server that got it.
+  return <Access key={saved && `${saved.host}:${saved.port}`} saved={saved} {...props} />
+}
+
+function Access({ connection, form, onToken, saved }: RemoteAccessProps & { saved?: Remote }) {
   const remote = isSame(saved, remoteOf(form)) ? saved : undefined
   const [asked, setAsked] = useState(() => saved && readAsked(saved))
   const ask = useRequestRemoteAccess()
-  const keep = (to: Remote, next?: RemoteRequest) => {
-    saveAsked(to, next)
-    setAsked(next)
+  const { mutate: save } = useSaveConnection()
+  if (saved && asked) {
+    const stop = () => {
+      saveAsked(saved)
+      setAsked(undefined)
+    }
+    const finish = (answer: Answer) => {
+      stop()
+      if (answer.is !== 'approved')
+        return void toast.error(answer.is === 'denied' ? 'Your request was denied' : 'Your request expired')
+      onToken(answer.token)
+      save(
+        { ...connection, options: { ...connection.options, token: answer.token }, originalId: connection.id },
+        { onError: (problem) => toast.error('Couldn’t save', { description: problem.message }) }
+      )
+    }
+    return <Waiting remote={saved} asked={asked} onAnswer={finish} onCancel={stop} />
   }
-  if (saved && asked)
-    return <Waiting connection={connection} remote={saved} asked={asked} onToken={onToken} onOver={() => keep(saved)} />
   const token = form.token as string | undefined
   const request = (to: Remote) =>
     ask.mutate(
       { remote: to, name: connection.id },
       {
-        onSuccess: (next) => keep(to, next),
+        onSuccess: setAsked,
         onError: (problem) => toast.error('Couldn’t request access', { description: problem.message || undefined })
       }
     )
@@ -89,39 +114,28 @@ function TokenCard({ remote, token, isSaved, onToken, children }: TokenCardProps
 }
 
 interface WaitingProps {
-  connection: Connection
   remote: Remote
   asked: RemoteRequest
-  onToken: (token: string) => void
-  onOver: () => void
+  onAnswer: (answer: Answer) => void
+  onCancel: () => void
 }
 
-function Waiting({ connection, remote, asked, onToken, onOver }: WaitingProps) {
+function Waiting({ remote, asked, onAnswer, onCancel }: WaitingProps) {
   const { data: answer } = useQuery(remoteAnswer(remote, asked))
-  const { mutate: save } = useSaveConnection()
-  const finish = () => {
-    if (!answer || answer.is === 'pending') return
-    onOver()
-    if (answer.is !== 'approved')
-      return void toast.error(answer.is === 'denied' ? 'Your request was denied' : 'Your request expired')
-    onToken(answer.token)
-    save(
-      { ...connection, options: { ...connection.options, token: answer.token }, originalId: connection.id },
-      { onError: (problem) => toast.error('Couldn’t save', { description: problem.message }) }
-    )
-  }
-  const latest = useRef(finish)
+  const latest = useRef(onAnswer)
   useEffect(() => {
-    latest.current = finish
+    latest.current = onAnswer
   })
-  useEffect(() => latest.current(), [answer])
+  useEffect(() => {
+    if (answer && answer.is !== 'pending') latest.current(answer)
+  }, [answer])
   return (
     <Card className="mb-6">
       <div className="flex min-h-14 items-center gap-3 px-4 py-2.5">
         <div role="status" className="flex min-w-0 flex-1 items-center gap-3 text-muted-foreground">
           <Spinner /> Waiting for approval
         </div>
-        <Button variant="link" onClick={onOver}>
+        <Button variant="link" onClick={onCancel}>
           Cancel
         </Button>
       </div>

@@ -41,7 +41,7 @@ import type {
   UnitPreference,
   Webapp
 } from './types'
-import { answerOf, type AccessReply, type Remote, type RemoteRequest } from '@/settings/remoteAccess'
+import { answerOf, saveAsked, type AccessReply, type Remote, type RemoteRequest } from '@/settings/remoteAccess'
 
 /** Where one of your own boat's values keeps its metadata. */
 export const metaUrl = (path: string) =>
@@ -465,7 +465,10 @@ export function useRequestRemoteAccess() {
         body: { ...remote, clientId: `${name}-${Date.now()}`, description: `Signal K Server connection: ${name}` }
       })
       if (state !== 'PENDING' || !requestId) throw new Error(error)
-      return { id: requestId, at: Date.now() }
+      const asked = { id: requestId, at: Date.now() }
+      // Here, so that it isn't lost when someone leaves the page first.
+      saveAsked(remote, asked)
+      return asked
     }
   })
 }
