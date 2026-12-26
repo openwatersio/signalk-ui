@@ -1,10 +1,10 @@
 /* Sounds for the boat's notifications while the page is open, and keeps this device's own sound settings. */
 import { useSyncExternalStore } from 'react'
 import { connection } from '@/server/connection'
-import { keepTime, SNOOZE_MS, UNSTARTED } from './ladder'
+import { keepTime, UNSTARTED } from './ladder'
 import { URGENT_LEVELS, type BoatNotification, type UrgentLevel } from './model'
 import { Player } from './player'
-import { hear, snoozeOf, stillSnoozed, type Hearing, type Heard, type Snooze, type Snoozes } from './sound'
+import { hear, type Hearing, type Heard } from './sound'
 import { ANSWER_MS, Tabs } from './tabs'
 
 export interface SoundSettings {
@@ -14,7 +14,6 @@ export interface SoundSettings {
 }
 
 const SETTINGS = 'signalk-ui.sound'
-const SNOOZED = 'signalk-ui.snoozed'
 /** The switch turns sound off, so the slider never does. */
 export const LOWEST_VOLUME = 10
 const DEFAULTS: SoundSettings = { isOn: true, volume: 75 }
@@ -44,16 +43,6 @@ function readSettings(): SoundSettings {
   }
 }
 
-function readSnoozes(): Snoozes {
-  const isSnooze = (s: unknown): s is Snooze => {
-    const { at, until, level } = (s ?? {}) as Partial<Snooze>
-    return (
-      typeof at === 'number' && ['number', 'undefined'].includes(typeof until) && URGENT_LEVELS.some((l) => l === level)
-    )
-  }
-  return new Map(Object.entries(saved(SNOOZED)).filter((one): one is [string, Snooze] => isSnooze(one[1])))
-}
-
 /** From 1 for an alert, and 0 for nothing. */
 const urgencyOf = (one?: { level: UrgentLevel }) => (one ? URGENT_LEVELS.indexOf(one.level) + 1 : 0)
 
@@ -61,8 +50,7 @@ class Sounder {
   settings = readSettings()
   state: SoundState
   isTesting = false
-  snoozes = readSnoozes()
-  /** What has climbed as far as an alarm sound on this device, snoozed or not. */
+  /** What has climbed as far as an alarm sound on this device. */
   alarming: readonly string[] = []
   private listeners = new Set<() => void>()
   private player = new Player(() => this.update())
@@ -89,7 +77,6 @@ class Sounder {
   start() {
     // Another tab may have changed them while nobody was listening here.
     this.settings = readSettings()
-    this.snoozes = readSnoozes()
     this.listed = []
     this.clock = UNSTARTED
     this.heard = undefined
@@ -107,10 +94,9 @@ class Sounder {
     const left = () => this.tabs.close()
     const returned = ({ persisted }: PageTransitionEvent) => persisted && this.tabs.open()
     const changed = ({ key }: StorageEvent) => {
-      if (key !== null && key !== SETTINGS && key !== SNOOZED) return
+      if (key !== null && key !== SETTINGS) return
       this.settings = readSettings()
       if (!this.settings.isOn) this.test(false)
-      this.snoozes = readSnoozes()
       this.update()
       this.notify()
     }
@@ -155,18 +141,6 @@ class Sounder {
     localStorage.setItem(SETTINGS, JSON.stringify(this.settings))
   }
 
-  /** Hides one on this device and stops its sound here, until it gets more urgent. Nobody else is told. */
-  snooze({ key, level }: BoatNotification, ms: number | 'untilItEnds' = SNOOZE_MS[level]) {
-    const at = Date.now()
-    this.setSnoozes(this.allSnoozes().set(key, { at, level, ...(ms !== 'untilItEnds' && { until: at + ms }) }))
-  }
-
-  wake({ key }: Pick<BoatNotification, 'key'>) {
-    const snoozes = this.allSnoozes()
-    snoozes.delete(key)
-    this.setSnoozes(snoozes)
-  }
-
   /** Plays an alarm on this device, as it builds. */
   test(isTesting: boolean) {
     clearTimeout(this.testing)
@@ -180,24 +154,6 @@ class Sounder {
   readonly subscribe = (notify: () => void) => {
     this.listeners.add(notify)
     return () => this.listeners.delete(notify)
-  }
-
-  /** With any that another tab has just kept, so that keeping this tab's doesn't lose them. */
-  private allSnoozes = () => new Map([...this.snoozes, ...readSnoozes()])
-
-  private setSnoozes(snoozes: Snoozes) {
-    this.snoozes = snoozes
-    this.keepSnoozes()
-    this.update()
-    this.notify()
-  }
-
-  private keepSnoozes() {
-    try {
-      localStorage.setItem(SNOOZED, JSON.stringify(Object.fromEntries(this.snoozes)))
-    } catch {
-      // A browser can refuse to. They still count on this page, and sound matters more.
-    }
   }
 
   /** Someone can touch an app inside the page, which the page isn't told about but the browser counts. */
@@ -226,7 +182,7 @@ class Sounder {
     const now = Date.now()
     this.keepUp(now)
     const { isOn, volume } = this.settings
-    const hearing = hear(this.heard, this.listed, this.clock, this.snoozes, now, this.awaySince)
+    const hearing = hear(this.heard, this.listed, this.clock, now, this.awaySince)
     const loudest = isOn ? hearing.loudest : undefined
     this.setAlarming(isOn ? hearing.alarming : [])
     if (connection.hasNotifications && !this.awaySince) {
@@ -237,7 +193,7 @@ class Sounder {
     // It can end, be answered or be quieted while the other tabs are asked.
     const cause = this.chime && this.listed.find(({ key }) => key === this.chime!.key)
     const isOver = !cause?.hasSound || cause.isSilenced || cause.isAcknowledged || !!this.awaySince
-    if (!isOn || loudest || isOver || snoozeOf(this.snoozes, cause, now)) this.chime = undefined
+    if (!isOn || loudest || isOver) this.chime = undefined
 
     const wants = urgencyOf(loudest) || urgencyOf(this.chime)
     const clock = performance.now()
@@ -288,17 +244,11 @@ class Sounder {
     }
     this.awaySince = connection.state === 'open' && isUpToDate ? undefined : (this.awaySince ?? now)
     const at = { now, opens, boatAhead }
-    const before = this.clock
     // The clock has to see the list start over, to tell what was raised again from what never ended.
     if (opens !== this.clock.opens && this.heard) this.clock = keepTime(this.clock, [], at)
     if (!isUpToDate) return
     this.listed = notifications
     this.clock = keepTime(this.clock, notifications, at)
-    // A page that has lost the boat doesn't know what another tab snoozed.
-    if (this.awaySince || stillSnoozed(this.snoozes, before, this.clock, now) === this.snoozes) return
-    this.snoozes = stillSnoozed(this.allSnoozes(), before, this.clock, now)
-    this.keepSnoozes()
-    this.notify()
   }
 
   private setAlarming(alarming: readonly string[]) {
@@ -320,7 +270,6 @@ class Sounder {
 
 export const sounder = new Sounder()
 export const useSound = () => useSyncExternalStore(sounder.subscribe, () => sounder.state)
-export const useSnoozes = () => useSyncExternalStore(sounder.subscribe, () => sounder.snoozes)
 export const useAlarming = () => useSyncExternalStore(sounder.subscribe, () => sounder.alarming)
 export const useSoundSettings = () => useSyncExternalStore(sounder.subscribe, () => sounder.settings)
 export const useIsTestingSound = () => useSyncExternalStore(sounder.subscribe, () => sounder.isTesting)
