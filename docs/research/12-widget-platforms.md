@@ -2,13 +2,13 @@
 
 Research for the widget format in [widgets.md](../specs/widgets.md) and the discussion of a shared format in [issue 91](https://github.com/openwatersio/signalk-ui/issues/91). It asks how Home Assistant, Grafana and similar platforms build widgets underneath: what a widget is technically, how third parties add one, how it binds to data, how its settings are edited, how it is sized and themed, whether it reaches native apps and phone home screens, and what each platform's maintainers say went well or badly.
 
-Researched 2026-12-26, from official documentation, source code and maintainers' own posts, linked inline. Source code was read at the commit in each link. Nothing was run. A sentence marked **Inference** is a judgment of this note's, and so is all of [section 11](#11-what-this-means-for-signalk-ui). [Section 12](#12-not-verified) lists what could not be checked.
+Researched 2026-12-26, from official documentation, source code and maintainers' own posts, linked inline. A link to source code with a commit in it is the version read. A link to a branch, such as `main` or `develop`, was read as that branch stood on that date, and the file may have changed since. Nothing was run. A sentence marked **Inference** is a judgment of this note's, and so is all of [section 11](#11-what-this-means-for-signalk-ui). [Section 12](#12-not-verified) lists what could not be checked.
 
 [06-widgets.md](06-widgets.md) surveys the formats themselves and the open specifications, and [04-comparable-platforms.md](04-comparable-platforms.md) covers Home Assistant as a product. This note goes under those: the mechanics, and the costs each platform has recorded.
 
 ## Summary
 
-- **A widget is one of three things:** a definition the host draws, code the host loads into its page, or a page in a frame. Every platform here that lets third parties add widgets does it with code or a frame. Every platform whose widgets reach a native app or a phone's home screen does it with definitions from a closed list.
+- **A widget is one of three things:** a definition the host draws, code the host loads into its page, or a page in a frame. Every platform here that lets third parties add widgets does it with code or a frame. Every platform whose widgets are drawn by more than one kind of client, a native app or a phone's home screen among them, does it with definitions from a closed list. Code reaches a native screen only where it is written for that one host: QML for Victron's GUI, and Swift for WilhelmSK.
 - **Home Assistant's built-in cards are plain data, and that is what let one developer draw them natively** on iPhone, Apple TV, Apple Watch and CarPlay in December 2026. Custom cards are JavaScript and are left out of all four. What Home Assistant doesn't publish as data had to be written again in Swift: state formatting, each card's default size, the theme's CSS and the code that generates dashboards.
 - **Datadog and openHAB sitemaps go furthest.** Datadog draws the same widget definitions natively on iOS, with formatting, scale and color worked out once on a server the web shares. openHAB's server evaluates a sitemap's visibility and color rules and sends each client the result, and six kinds of native client draw it.
 - **Code widgets break when the host changes, on every platform that has them.** Grafana took from version 9 to version 12 to remove AngularJS, and migrated five panels automatically. Node-RED's Dashboard 2 carries over no third-party widget from Dashboard 1. Home Assistant found that 37 of the 60 most-downloaded custom cards needed changes after one change to entity naming.
@@ -23,7 +23,7 @@ Researched 2026-12-26, from official documentation, source code and maintainers'
 | --- | --- | --- |
 | A definition the host draws | Home Assistant built-in cards, openHAB sitemaps, Datadog, WidgetKit, Android App Widgets, Wear Tiles, Adaptive Cards, CZone on a chartplotter, espOS HMI Designer, WilhelmSK layouts | Yes, in every case |
 | A definition in the web's own vocabulary | openHAB Main UI widgets, Kibana's Vega panels | No. Only a browser draws it |
-| Code the host loads into its page | Home Assistant custom cards, Grafana panel plugins, Node-RED Dashboard 2 widgets, ThingsBoard widgets, Kibana embeddables, Skip's proposal, Victron gui-v2 plugins | No, apart from gui-v2, whose host is the same Qt program everywhere |
+| Code the host loads | Home Assistant custom cards, Grafana panel plugins, Node-RED Dashboard 2 widgets, ThingsBoard widgets, Kibana embeddables, Skip's proposal, Victron gui-v2 plugins, WilhelmSK gauges | Only gui-v2 and WilhelmSK, where the code is written in the one host's own toolkit |
 | A page in a frame | Plotter Extensions, Datadog's `iframe` widget and embedded apps, KIP's embed widget, EmpirBus, chartplotter HTML5 apps | Only inside a web view |
 
 ## 2. Home Assistant
@@ -355,8 +355,8 @@ All of this section is inference.
 
 ### Which approaches support widgets a native app can draw
 
-- **Only definitions from a closed list reached a native client:** Home Assistant's built-in cards, openHAB sitemaps, Datadog's widgets and CZone's switch pages. In each, third parties can't add a new kind of widget. They compose the kinds there are, or bind them to their own data.
-- **No platform read here has third-party widgets that are both code and drawn natively.** Home Assistant's native renderer, the nearest, leaves them out on every surface. gui-v2 is the exception that explains the rule: its plugins run everywhere because the host is one Qt program everywhere.
+- **Only definitions from a closed list reached more than one kind of client:** Home Assistant's built-in cards, openHAB sitemaps, Datadog's widgets and CZone's switch pages. In each, third parties can't add a new kind of widget. They compose the kinds there are, or bind them to their own data.
+- **Third-party code is drawn natively only where it is written for one host.** gui-v2's plugins are QML and run everywhere because the host is one Qt program everywhere. A WilhelmSK gauge is Swift, for that app alone. Neither could be drawn by a second host in another toolkit. Home Assistant's native renderer, which is a second host, leaves custom cards out on every surface.
 - **The format in [widgets.md](../specs/widgets.md) is on the side that has worked.** Its nearest relatives are openHAB sitemaps for the closed list and metadata from the item, Datadog for one definition on web, phone and home screen, and Garmin's simple data field for a host that owns layout.
 
 ### What the declarative platforms accepted
