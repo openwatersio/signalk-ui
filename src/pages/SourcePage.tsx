@@ -31,11 +31,7 @@ import { BOAT_ADDRESS } from '@/settings/pages'
 
 /**
  * Where a device's page is, under its connection in Settings. A plugin's own data has no device, so the connection's
- * ID stands in for it.
- */
-/**
- * Where a source's page is. A source with no device is at its connection's name, where a device of that name would be
- * too, so that device's address says which it is.
+ * ID stands in for it. A device can have that name too, so its address says that it is the device.
  */
 export const devicePath = (ref: string) =>
   `/settings/connections/${encodeURIComponent(connectionOf(ref))}/devices/${encodeURIComponent(deviceOf(ref) || ref)}${
