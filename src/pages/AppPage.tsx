@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useParams } from 'react-router'
+import { useTitle } from '@/app/title'
 import { ButtonLink } from '@/components/ButtonLink'
 import { Loaded, Message } from '@/components/Message'
 import { AppFrame } from '@/home/AppFrame'
@@ -11,7 +12,10 @@ export function AppPage() {
   const { id } = useParams()
   const apps = useApps()
   const { markUsed, isPending } = useLayout()
-  const isHere = !!apps.data?.some((each) => each.id === id)
+  const here = apps.data?.find((each) => each.id === id)
+  const isHere = !!here
+  // An app has no page frame to name it.
+  useTitle(here?.name)
   useEffect(() => {
     if (id && isHere && !isPending) markUsed(id)
   }, [id, isHere, isPending, markUsed])
