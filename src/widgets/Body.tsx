@@ -137,6 +137,8 @@ interface FigureProps {
   style: CSSProperties
   /** What the room is of, when it is that of several numbers sized together and held for them all. */
   of?: string
+  /** The size of the tile a number sized by itself is in. */
+  tile?: Size
 }
 
 /** A number, in the room of several sized together when it is one of them, or else in its own, held. */
@@ -144,9 +146,9 @@ function Figure(props: FigureProps) {
   return props.of === undefined ? <Alone {...props} /> : <Drawn {...props} />
 }
 
-/** A number sized by itself. Another value, or the same one written another way, is sized afresh. */
-function Alone({ slot, room, style }: FigureProps) {
-  return <Drawn slot={slot} room={useHeld(room, slot.format ?? '')} style={style} />
+/** A number sized by itself. Another value, the same one written another way, or a tile of another size is sized afresh. */
+function Alone({ slot, room, style, tile }: FigureProps) {
+  return <Drawn slot={slot} room={useHeld(room, `${tile ?? ''} ${slot.format ?? ''}`)} style={style} />
 }
 
 // The room is eased, so a number that changes length doesn't jump to another size.
@@ -196,6 +198,7 @@ function value(part: Part, drawing: Drawing) {
         )}
         align={align}
         noteState={whole?.state}
+        tile={drawing.size}
         style={room(part)}
       />
     )
@@ -204,6 +207,7 @@ function value(part: Part, drawing: Drawing) {
       <Inline
         slot={shown}
         room={roomOf(shown)}
+        tile={drawing.size}
         style={fit(shown.unit && unit === 'inline' ? 72 : 88, 72)}
         hasUnit={unit === 'inline'}
       />
@@ -367,6 +371,7 @@ interface StackedProps {
   widest?: number
   /** What that room is of. */
   of?: string
+  tile?: Size
   style?: CSSProperties
 }
 
@@ -378,6 +383,7 @@ function Stacked({
   align = 'center',
   widest = roomOf(slot),
   of,
+  tile,
   style
 }: StackedProps) {
   return (
@@ -385,7 +391,7 @@ function Stacked({
       style={{ ...style, containerType: 'size' }}
       className={cn(MEASURED, 'flex flex-col justify-center gap-[5cqh]', ITEMS[align])}
     >
-      <Figure slot={slot} room={widest} of={of} style={fit(100, 64)} />
+      <Figure slot={slot} room={widest} of={of} tile={tile} style={fit(100, 64)} />
       {/* Kept even when empty, so the number sits at the same height in every tile. */}
       <span
         style={{ color: isOff(noteState) ? COLORS[noteState] : undefined }}
@@ -398,10 +404,10 @@ function Stacked({
 }
 
 /** A number with its unit after it. */
-function Inline({ slot, room, style, of, hasUnit = true }: FigureProps & { hasUnit?: boolean }) {
+function Inline({ slot, room, style, of, tile, hasUnit = true }: FigureProps & { hasUnit?: boolean }) {
   return (
     <span className="flex flex-none items-baseline gap-1">
-      <Figure slot={slot} room={room} of={of} style={style} />
+      <Figure slot={slot} room={room} of={of} tile={tile} style={style} />
       {hasUnit && slot.unit && <span className="text-xs text-muted-foreground">{slot.unit}</span>}
     </span>
   )
@@ -622,6 +628,7 @@ function gauge(part: Part, drawing: Drawing) {
         <Figure
           slot={slot}
           room={roomOf(slot)}
+          tile={drawing.size}
           // A long number in a phone's smallest tile comes closer to the dial instead of being too small to read, and
           // shrinks further only when it is wider than the tile.
           style={{

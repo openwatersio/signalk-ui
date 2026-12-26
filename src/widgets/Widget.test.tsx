@@ -112,6 +112,21 @@ describe('a charger', () => {
       }
     })
 
+    it('sizes a number by itself afresh in a tile of another size', () => {
+      const number = (size: '1x1' | '2x1', value: number) => (
+        <Widget
+          item={{ type: 'widget', id: 'n', widget: 'number', size, paths: { value: { path: CURRENT.path } } }}
+          context={contextOf({ ...CURRENT, value })}
+        />
+      )
+      const { rerender } = render(number('1x1', -112.4))
+      const long = roomOf('-112.4')
+      rerender(number('1x1', -8.2))
+      expect(roomOf('-8.2')).toBe(long)
+      rerender(number('2x1', -8.2))
+      expect(Number(roomOf('-8.2'))).toBeLessThan(Number(long))
+    })
+
     it('lets numbers sized together grow after one hold and not two', () => {
       const short = { ...CURRENT, value: -12.4 }
       const { rerender } = charger('2x1', VOLTAGE, CURRENT)
