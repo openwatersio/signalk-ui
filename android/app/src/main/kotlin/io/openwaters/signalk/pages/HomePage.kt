@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,9 +13,8 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -54,16 +54,25 @@ import io.openwaters.signalk.Message
 import io.openwaters.signalk.Page
 import io.openwaters.signalk.R
 import io.openwaters.signalk.core.BoatApp
+import io.openwaters.signalk.core.BoatData
+import io.openwaters.signalk.core.Home
+import io.openwaters.signalk.core.read
 import io.openwaters.signalk.pictureFilter
 import io.openwaters.signalk.server.Servers
 import io.openwaters.signalk.server.Session
 import kotlinx.coroutines.launch
 
-/** The boat's web apps, as whoever arranged them left them. */
+/** What someone arranged for the boat, its numbers among its web apps. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomePage(servers: Servers, session: Session, pictures: ImageLoader, onServer: (Session) -> Unit, onServers: () -> Unit, onApp: (BoatApp) -> Unit) {
+fun HomePage(
+    servers: Servers, session: Session, pictures: ImageLoader, onServer: (Session) -> Unit, onServers: () -> Unit,
+    onValue: (String) -> Unit, onApp: (BoatApp) -> Unit,
+) {
     val home by session.home.collectAsStateWithLifecycle()
+    // The boat sends its data only while something reads it, and a Home of apps alone doesn't.
+    val data = if (home.home?.readsData == true) session.data.collectAsStateWithLifecycle().value else null
+    val definitions by session.unitDefinitions.collectAsStateWithLifecycle()
     val state by session.state.collectAsStateWithLifecycle()
     val saved by session.saved.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -71,10 +80,12 @@ fun HomePage(servers: Servers, session: Session, pictures: ImageLoader, onServer
     val refresh: () -> Unit = {
         scope.launch {
             isRefreshing = true
+            if (data?.error != null) session.reloadData()
             session.reloadHome()
             isRefreshing = false
         }
     }
+    val items = remember(home.home, data?.data) { home.home?.items(data?.data).orEmpty() }
     val finding = rememberSearchBarState()
     val find: () -> Unit = { scope.launch { finding.animateToExpanded() } }
     val url = saved.addresses.first()
@@ -87,18 +98,22 @@ fun HomePage(servers: Servers, session: Session, pictures: ImageLoader, onServer
                 home.error != null && home.installed.isEmpty() -> Message("Couldn’t load Home", home.error!!, Modifier.padding(inside)) {
                     Button(refresh) { Text("Try again") }
                 }
-                home.isLoading -> Loading(Modifier.padding(inside))
-                home.shown.isEmpty() -> if (home.installed.isEmpty()) Message("No apps yet", "Apps installed on the boat show here.", Modifier.padding(inside))
+                // A Home that nobody has arranged starts with some of what the boat reports, and the apps would jump if they came first.
+                home.isLoading || home.home?.isArranged == false && data?.isLoading == true -> Loading(Modifier.padding(inside))
+                items.isEmpty() -> if (home.installed.isEmpty()) Message("No apps yet", "Apps installed on the boat show here.", Modifier.padding(inside))
                 else Message("Nothing on Home", "Every app is still a search away.", Modifier.padding(inside)) { Button(find) { Text(FIND_AN_APP) } }
                 else -> PullToRefreshBox(isRefreshing, refresh, Modifier.padding(top = inside.calculateTopPadding())) {
                     val direction = LocalLayoutDirection.current
-                    Apps(
-                        home.shown, url, isConnected = state.url != null, pictures, onApp,
-                        PaddingValues(
-                            start = inside.calculateStartPadding(direction) + 12.dp, end = inside.calculateEndPadding(direction) + 12.dp,
-                            top = 8.dp, bottom = inside.calculateBottomPadding() + 24.dp,
-                        ),
+                    val padding = PaddingValues(
+                        start = inside.calculateStartPadding(direction) + 16.dp, end = inside.calculateEndPadding(direction) + 16.dp,
+                        top = 8.dp, bottom = inside.calculateBottomPadding() + 24.dp,
                     )
+                    Arranged(items, padding) { item ->
+                        when (item) {
+                            is Home.Item.App -> AppTile(item.app, onApp) { AppIcon(item.app, url, isConnected = state.url != null, pictures, size = 56.dp) }
+                            is Home.Item.Tile -> WidgetTile((data?.data ?: BoatData()).read(item.widget, definitions), item.size, onValue)
+                        }
+                    }
                 }
             }
         }
@@ -106,33 +121,36 @@ fun HomePage(servers: Servers, session: Session, pictures: ImageLoader, onServer
     }
 }
 
+private val SPACING = 12.dp
+
 @Composable
-private fun Apps(
-    apps: List<BoatApp>, url: String, isConnected: Boolean, pictures: ImageLoader, onApp: (BoatApp) -> Unit, padding: PaddingValues,
-) = LazyVerticalGrid(
-    // Large text needs wider columns, or names break in the middle of a word.
-    GridCells.Adaptive(104.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)), Modifier.fillMaxSize(),
-    contentPadding = padding,
-    verticalArrangement = Arrangement.spacedBy(8.dp),
-) {
-    items(apps, key = { it.id }) { app ->
-        Column(
-            Modifier.clip(MaterialTheme.shapes.large).clickable(role = Role.Button) { onApp(app) }.padding(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            AppIcon(app, url, isConnected, pictures)
-            Text(
-                app.name, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center,
-                maxLines = 2, overflow = TextOverflow.Ellipsis,
-            )
+private fun Arranged(items: List<Home.Item>, padding: PaddingValues, tile: @Composable (Home.Item) -> Unit) =
+    BoxWithConstraints(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding)) {
+        val scale = LocalDensity.current.fontScale
+        // Four on every phone, where the web has three on a narrow one. The largest text needs wider ones, and a tablet has room for more.
+        val columns = when {
+            scale > 1.5f -> 2
+            maxWidth < 640.dp -> 4
+            else -> ((maxWidth + SPACING) / (112.dp + SPACING)).toInt()
+        }
+        HomeGrid(items.map { it.size }, columns, rowHeight = 96.dp * scale.coerceAtLeast(1f), SPACING) {
+            items.forEach { key(it.id) { tile(it) } }
         }
     }
+
+@Composable
+private fun AppTile(app: BoatApp, onApp: (BoatApp) -> Unit, icon: @Composable () -> Unit) = Column(
+    Modifier.clip(MaterialTheme.shapes.large).clickable(role = Role.Button) { onApp(app) },
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(4.dp),
+) {
+    icon()
+    Text(app.name, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
 }
 
 @Composable
-private fun AppIcon(app: BoatApp, url: String, isConnected: Boolean, pictures: ImageLoader, size: Dp = 64.dp) =
-    Surface(Modifier.size(size), shape = if (size < 64.dp) MaterialTheme.shapes.small else MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+private fun AppIcon(app: BoatApp, url: String, isConnected: Boolean, pictures: ImageLoader, size: Dp) =
+    Surface(Modifier.size(size), shape = if (size < 48.dp) MaterialTheme.shapes.small else MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
         var isMissing by remember(app.icon, url) { mutableStateOf(app.icon == null) }
         Box(contentAlignment = Alignment.Center) {
             if (isMissing) Text(app.name.take(1), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.headlineSmall)

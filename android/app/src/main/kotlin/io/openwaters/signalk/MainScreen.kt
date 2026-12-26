@@ -147,7 +147,7 @@ private fun Destination(
     val back = navigator::back
     val openData = { path: String -> navigator.open(Screen.Data(path)) }
     when (screen) {
-        Screen.Home -> HomePage(servers, session, pictures, onServer, onServers = { navigator.go(Place.ACCOUNT); navigator.open(Screen.Servers) }) {
+        Screen.Home -> HomePage(servers, session, pictures, onServer, onServers = { navigator.go(Place.ACCOUNT); navigator.open(Screen.Servers) }, onValue = openData) {
             navigator.open(Screen.App(it.id))
         }
         is Screen.App -> AppPage(session, back) { home -> home.installed.find { it.id == screen.id } }

@@ -344,6 +344,10 @@ test('that page doesn’t name an alarm that the boat hides from visitors', asyn
         for (const { addedNodes, removedNodes } of changes)
           for (const node of [...addedNodes, ...removedNodes]) seen.push(node.textContent ?? '')
       }).observe(document.body, { childList: true, subtree: true })
+      // On a slow screen, some of the page can draw between who is signed in changing and the rest hearing of it.
+      const { setTimeout } = window
+      window.setTimeout = ((run: TimerHandler, ms = 0, ...rest: unknown[]) =>
+        setTimeout(run, ms || 100, ...rest)) as typeof window.setTimeout
     })
     await page.getByRole('button', { name: 'Leave without saving' }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0)

@@ -6,7 +6,7 @@ func parts(of path: String) -> [String] { path.split(separator: ".", omittingEmp
 /// The last part of a path, as words: navigation.speedOverGround is "Speed over ground".
 public func pathName(_ path: String) -> String { capitalized(words(of: parts(of: path).last!)) }
 
-private func capitalized(_ words: String) -> String { words.prefix(1).uppercased() + words.dropFirst() }
+func capitalized(_ words: String) -> String { words.prefix(1).uppercased() + words.dropFirst() }
 
 private func words(of part: String) -> String {
     var words = ""

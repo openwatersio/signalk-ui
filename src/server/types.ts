@@ -223,7 +223,8 @@ export interface User {
 export interface Device {
   clientId: string
   permissions: Permission | string
-  description?: string
+  /** Read it with `descriptionOf`: a device can send anything, and the server keeps it. */
+  description?: unknown
   /** When its access ends, in seconds since 1970. */
   tokenExpiry?: number
 }

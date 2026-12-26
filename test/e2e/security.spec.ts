@@ -229,6 +229,7 @@ test('is turning off as soon as the server says so, before the users are read ag
     isOff = true
     return route.fulfill({ body: 'Security disabled' })
   })
+  await page.route('**/skServer/security/hasBackup', (route) => route.fulfill({ json: { hasBackup: isOff } }))
   // The list is asked for again, and never comes.
   await page.route('**/skServer/security/users', (route) => (isOff ? undefined : route.continue()))
   await page.goto('#/settings/security')
