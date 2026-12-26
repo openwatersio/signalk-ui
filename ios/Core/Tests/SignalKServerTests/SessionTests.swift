@@ -44,7 +44,7 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         await until("connects") { session.state == .open }
         #expect(session.access?.isAdmin == true)
         await until("learns the boat's name") { session.server.name == "Aurora" }
-        await until("lists the apps") { session.apps.value?.contains { $0.id == "@signalk/freeboard-sk" } == true }
+        await until("lists the apps") { session.home.value?.installed.contains { $0.id == "@signalk/freeboard-sk" } == true }
         await until("asks about day and night") { session.conditions != nil }
 
         let reading = Task { await session.readData() }

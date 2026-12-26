@@ -35,16 +35,25 @@ public enum Units {
     }
 
     /// A number in the units the server's preferences ask for, or in SI units when they can't be used.
-    public static func format(_ value: Double, _ display: DisplayUnits? = nil, units: String? = nil) -> String {
+    public static func format(_ value: Double, _ display: DisplayUnits? = nil, units: String? = nil, decimals: Int? = nil) -> String {
+        let (text, unit) = parts(value, display, units: units, decimals: decimals)
+        return with(unit, text)
+    }
+
+    /// The same, with the unit apart from the number. A duration says its own.
+    static func parts(_ value: Double, _ display: DisplayUnits?, units: String?, decimals: Int? = nil) -> (text: String, unit: String?) {
         if let formula = display?.formula {
-            if let style = durationStyle(formula), let duration = duration(value, style) { return duration }
+            if let style = durationStyle(formula), let duration = duration(value, style) { return (duration, nil) }
             if let converted = convert(value, formula) {
-                let count = decimals(display?.displayFormat) ?? defaultDecimals(converted)
-                return with(display?.symbol, fixed(converted, count))
+                let count = decimals ?? Self.decimals(display?.displayFormat) ?? defaultDecimals(converted)
+                return (fixed(converted, count), display?.symbol)
             }
         }
-        return with(units, plain(significant(value, 6)))
+        return (decimals.map { fixed(value, $0) } ?? plain(significant(value, 6)), units)
     }
+
+    /// Whether a unit belongs against the number, where a longer one stands apart.
+    static func isSign(_ unit: String) -> Bool { ["°", "deg", "%"].contains(unit) }
 
     private static let longestDuration = 1e12
 
@@ -91,7 +100,7 @@ public enum Units {
 
     private static func defaultDecimals(_ value: Double) -> Int { abs(value) >= 100 ? 0 : abs(value) >= 10 ? 1 : 2 }
 
-    private static func with(_ unit: String?, _ text: String) -> String {
+    static func with(_ unit: String?, _ text: String) -> String {
         switch unit {
         case nil, "": text
         case "°", "deg": text + "°"

@@ -43,16 +43,25 @@ object Units {
         Formula.parse(formula)?.run(value)?.takeIf { it.isFinite() }
 
     /** A number in the units the server's preferences ask for, or in SI units when they can't be used. */
-    fun format(value: Double, display: DisplayUnits? = null, units: String? = null): String {
+    fun format(value: Double, display: DisplayUnits? = null, units: String? = null, decimals: Int? = null): String {
+        val (text, unit) = partsOf(value, display, units, decimals)
+        return withUnit(unit, text)
+    }
+
+    /** The same, with the unit apart from the number. A duration says its own. */
+    internal fun partsOf(value: Double, display: DisplayUnits?, units: String?, decimals: Int? = null): Pair<String, String?> {
         val formula = display?.formula
         if (formula != null) {
-            DURATION.matchEntire(formula)?.let { duration(value, it.groupValues[1]) }?.let { return it }
+            DURATION.matchEntire(formula)?.let { duration(value, it.groupValues[1]) }?.let { return it to null }
             convert(value, formula)?.let {
-                return withUnit(display.symbol, fixed(it, decimals(display.displayFormat) ?: defaultDecimals(it)))
+                return fixed(it, decimals ?: decimalsIn(display.displayFormat) ?: defaultDecimals(it)) to display.symbol
             }
         }
-        return withUnit(units, plain(significant(value, 6)))
+        return (if (decimals != null) fixed(value, decimals) else plain(significant(value, 6))) to units
     }
+
+    /** Whether a unit belongs against the number, where a longer one stands apart. */
+    internal fun isSign(unit: String) = unit in setOf("°", "deg", "%")
 
     private const val LONGEST_DURATION = 1e12
 
@@ -93,12 +102,12 @@ object Units {
     /** An imported preset can hold anything as its format. */
     private const val MOST_DECIMALS = 100
 
-    private fun decimals(format: String?): Int? =
+    private fun decimalsIn(format: String?): Int? =
         if (format.isNullOrEmpty()) null else (DECIMALS.find(format)?.groupValues?.get(1)?.length ?: 0).coerceAtMost(MOST_DECIMALS)
 
     private fun defaultDecimals(value: Double) = if (abs(value) >= 100) 0 else if (abs(value) >= 10) 1 else 2
 
-    private fun withUnit(unit: String?, text: String) = when (unit) {
+    internal fun withUnit(unit: String?, text: String) = when (unit) {
         null, "" -> text
         "°", "deg" -> "$text°"
         "%" -> "$text%"
