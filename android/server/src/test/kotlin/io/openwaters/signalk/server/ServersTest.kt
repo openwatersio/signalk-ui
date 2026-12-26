@@ -110,10 +110,163 @@ class ServersTest {
         boat.instead[path] = { boat.json("""{"message":"Disk full"}""", 500) }
         assertEquals("Disk full", runCatching { session.dismiss(notice) }.exceptionOrNull()?.message)
         assertEquals(listOf(notice), session.housekeeping.value.notices)
+        assertEquals(mapOf("cantRun wasm" to "Disk full"), session.housekeeping.value.undismissed)
         kept = """{"cantRun wasm":{"at":"2026-06-01T10:00:00Z"}}"""
         boat.instead[path] = { boat.json(kept) }
         session.dismiss(notice)
         assertEquals(emptyList<String>(), session.housekeeping.value.notices.map { it.title })
+        assertEquals(emptyMap<String, String>(), session.housekeeping.value.undismissed)
+        looking.cancel()
+    }
+
+    private val dismissedPath = "/signalk/v1/applicationData/global/signalk-ui-failing-addons/1.0.0"
+
+    @Test fun anOldListEndsNoDismissal() = runBlocking<Unit> {
+        val boat = busyBoat()
+        boat.instead[dismissedPath] = { boat.json("{}") }
+        val session = add(boat.url).signedIn()
+        val looking = launch { session.housekeeping.collect {} }
+        session.untilHouse { !it.housekeeping.isPending }
+        looking.cancel()
+        until { boat.eventSocket == null }
+        // While nobody looked, someone installed Moon and dismissed its problem.
+        val before = boat.asked.count { it == dismissedPath }
+        boat.instead[dismissedPath] = { boat.json("""{"cantRun moon":{"at":"2026-06-01T10:00:00Z"}}""") }
+        boat.instead["/skServer/plugins"] = {
+            boat.json("""[{"id":"moon","packageName":"moon","name":"Moon","version":"1.0.0","type":"wasm","state":"disabled","data":{}}]""").newBuilder().headersDelay(7, TimeUnit.SECONDS).build()
+        }
+        val again = launch { session.housekeeping.collect {} }
+        session.untilHouse { it.housekeeping.dismissed == setOf("cantRun moon") }
+        delay(9.seconds)
+        assertEquals("It was only read", before + 1, boat.asked.count { it == dismissedPath })
+        assertEquals(setOf("cantRun moon"), session.housekeeping.value.housekeeping.dismissed)
+        again.cancel()
+    }
+
+    @Test fun aPageInsteadOfTheListEndsNoDismissal() = runBlocking<Unit> {
+        val boat = busyBoat()
+        boat.instead[dismissedPath] = { boat.json("""{"cantRun wasm":{"at":"2026-06-01T10:00:00Z"}}""") }
+        boat.instead["/skServer/plugins"] = { boat.json("<html>Bad gateway</html>") }
+        val session = add(boat.url).signedIn()
+        val looking = launch { session.housekeeping.collect {} }
+        assertEquals("Can’t reach Signal K.", session.untilHouse { it.error != null }.error)
+        delay(6.seconds)
+        assertEquals(1, boat.asked.count { it == dismissedPath })
+        boat.instead["/skServer/plugins"] = { boat.json("""[{"id":"tides","packageName":"tides","name":"Tides","version":"1.0.0","data":{"enabled":true}}]""") }
+        session.untilHouse { it.error == null && !it.housekeeping.isPending }
+        looking.cancel()
+    }
+
+    @Test fun anOldStoreEndsNoDismissal() = runBlocking<Unit> {
+        val boat = busyBoat()
+        boat.instead[dismissedPath] = { boat.json("{}") }
+        val session = add(boat.url).signedIn()
+        val looking = launch { session.housekeeping.collect {} }
+        session.untilHouse { !it.housekeeping.isPending }
+        looking.cancel()
+        until { boat.eventSocket == null }
+        val before = boat.asked.count { it == dismissedPath }
+        boat.instead[dismissedPath] = { boat.json("""{"change moon":{"at":"2026-06-01T10:00:00Z"}}""") }
+        boat.instead["/skServer/appstore/available/"] = {
+            boat.json("""{"available":[],"installed":[],"updates":[],"installing":[{"name":"moon","installFailed":true}]}""").newBuilder().headersDelay(7, TimeUnit.SECONDS).build()
+        }
+        val again = launch { session.housekeeping.collect {} }
+        delay(9.seconds)
+        assertEquals("It was only read", before + 1, boat.asked.count { it == dismissedPath })
+        assertEquals(setOf("change moon"), session.housekeeping.value.housekeeping.dismissed)
+        assertNull(session.housekeeping.value.waitingForRestart)
+        again.cancel()
+    }
+
+    @Test fun asksTheStoreAgainAfterItCouldNotSay() = runBlocking<Unit> {
+        val boat = busyBoat()
+        val good = boat.instead["/skServer/appstore/available/"]!!
+        boat.instead["/skServer/appstore/available/"] = { boat.json("<html>Bad gateway</html>") }
+        val session = add(boat.url).signedIn()
+        val looking = launch { session.housekeeping.collect {} }
+        session.untilHouse { it.error != null }
+        boat.instead["/skServer/appstore/available/"] = good
+        assertEquals("Wind", session.untilHouse { it.error == null && it.waitingForRestart != null }.waitingForRestart)
+        looking.cancel()
+    }
+
+    @Test fun aRestartFromBeforeAnInstallIsNotSent() = runBlocking<Unit> {
+        val boat = busyBoat()
+        val session = add(boat.url).signedIn()
+        val looking = launch { session.housekeeping.collect {} }
+        session.untilHouse { it.waitingForRestart != null }
+        looking.cancel()
+        until { boat.eventSocket == null }
+        boat.instead["/skServer/appstore/available/"] = {
+            boat.json("""{"available":[],"installed":[],"updates":[],"installing":[{"name":"wind"},{"name":"moon","isInstalling":true}]}""").newBuilder().headersDelay(1, TimeUnit.SECONDS).build()
+        }
+        val again = launch { session.housekeeping.collect {} }
+        until { boat.eventSocket != null }
+        delay(200.milliseconds)
+        assertEquals("Wind", session.housekeeping.value.waitingForRestart)
+        session.restartServer()
+        assertEquals(emptyList<String>(), boat.answers.toList())
+        assertNull(session.housekeeping.value.restart)
+        again.cancel()
+    }
+
+    @Test fun aFailingListDoesNotKeepTheStoreFromBeingAskedAgain() = runBlocking<Unit> {
+        val boat = busyBoat()
+        val good = boat.instead["/skServer/appstore/available/"]!!
+        boat.instead["/skServer/plugins"] = { boat.json("""{"message":"Broken"}""", 500) }
+        val asked = AtomicInteger()
+        boat.instead["/skServer/appstore/available/"] = { if (asked.incrementAndGet() == 1) boat.json("", 502) else good() }
+        val session = add(boat.url).signedIn()
+        val looking = launch { session.housekeeping.collect {} }
+        session.untilHouse { it.waitingForRestart == "Wind" }
+        looking.cancel()
+    }
+
+    @Test fun aStoreTurnedOffForgetsWhatItSaid() = runBlocking<Unit> {
+        val boat = busyBoat()
+        boat.instead[dismissedPath] = { boat.json("""{"change moon":{"at":"2026-06-01T10:00:00Z"}}""") }
+        boat.instead["/skServer/appstore/available/"] = { boat.json("", 404) }
+        val session = add(boat.url).signedIn()
+        val looking = launch { session.housekeeping.collect {} }
+        session.untilHouse { !it.housekeeping.isPending }
+        assertNull(session.housekeeping.value.error)
+        delay(6.seconds)
+        assertEquals("It was only read", 1, boat.asked.count { it == dismissedPath })
+        looking.cancel()
+    }
+
+    @Test fun aReasonIsGoneWithItsProblem() = runBlocking<Unit> {
+        val boat = busyBoat()
+        val session = add(boat.url).signedIn()
+        val looking = launch { session.housekeeping.collect {} }
+        val notice = session.untilHouse { !it.housekeeping.isPending }.notices.single()
+        boat.instead[dismissedPath] = { boat.json("""{"message":"Disk full"}""", 500) }
+        assertTrue(runCatching { session.dismiss(notice) }.isFailure)
+        boat.instead["/skServer/plugins"] = { boat.json("[]") }
+        boat.eventSocket!!.send("""{"type":"PLUGINS_CHANGED","data":{}}""")
+        session.untilHouse { it.notices.isEmpty() && it.undismissed.isEmpty() }
+        looking.cancel()
+    }
+
+    @Test fun anOlderAnswerOffersNoRestartDuringAnInstall() = runBlocking<Unit> {
+        val boat = busyBoat()
+        val done = """{"available":[],"installed":[],"updates":[],"installing":[{"name":"wind","displayName":"Wind"}]}"""
+        val busy = """{"available":[],"installed":[],"updates":[],"installing":[{"name":"wind","displayName":"Wind"},{"name":"moon","isInstalling":true}]}"""
+        val asked = AtomicInteger()
+        boat.instead["/skServer/appstore/available/"] = {
+            if (asked.incrementAndGet() > 1) boat.json(busy) else {
+                while (boat.eventSocket == null) Thread.sleep(10)
+                boat.eventSocket!!.send("""{"type":"APP_STORE_CHANGED","data":$busy}""")
+                Thread.sleep(300)
+                boat.json(done)
+            }
+        }
+        val session = add(boat.url).signedIn()
+        val restarts = CopyOnWriteArrayList<String>()
+        val looking = launch { session.housekeeping.collect { state -> state.waitingForRestart?.let { restarts += it } } }
+        session.untilHouse { it.housekeeping.isChanging }
+        assertEquals(emptyList<String>(), restarts.toList())
+        assertEquals(2, asked.get())
         looking.cancel()
     }
 

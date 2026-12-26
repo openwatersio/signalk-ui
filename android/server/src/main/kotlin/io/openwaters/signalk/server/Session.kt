@@ -179,6 +179,8 @@ data class HousekeepingState(
     /** Why it couldn't say what is installed. */
     val error: String? = null,
     val restart: Restart? = null,
+    /** Why each notice that someone dismissed is still there, by its ID. */
+    val undismissed: Map<String, String> = emptyMap(),
 ) {
     val notices get() = housekeeping.notices
     /** What the row about a restart names. It stays while one is on its way. */
@@ -926,8 +928,14 @@ class Session(
     private suspend fun hearHousekeeping(http: Http) = coroutineScope {
         val opened = withTimeoutOrNull(ATTEMPT_LIMIT_MS) { http.stream("subscribe=none&sendCachedValues=false&serverevents=all") } ?: return@coroutineScope
         opened.use { stream ->
+            // Much can have been installed since it was last read.
+            areListsCurrent = false
+            isStoreCurrent = false
+            listsProblem = null
+            storeProblem = null
             keepHouse { it.resume(now()) }
-            var reading = launch { readHousekeeping(http) }
+            var listing = launch { readLists(http) }
+            var storing = launch { readStore(http) }
             launch { readDismissed(http) }
             launch {
                 var looks = 0
@@ -936,16 +944,23 @@ class Session(
                     looks++
                     keepHouse { it }
                     val state = _housekeeping.value.housekeeping
+                    // The next time it happens, nobody has tried to dismiss it yet.
+                    val ids = state.notices.mapTo(mutableSetOf()) { it.id }
+                    if (_housekeeping.value.undismissed.keys.any { it !in ids }) _housekeeping.update { it.copy(undismissed = it.undismissed.filterKeys(ids::contains)) }
+                    if (listsProblem != null && !listing.isActive) listing = launch { readLists(http) }
                     // An event that was missed would leave a change on its way forever.
-                    if (state.isChanging && !reading.isActive) reading = launch { readStore(http) }
+                    if ((state.isChanging || !isStoreCurrent) && !storing.isActive) storing = launch { readStore(http) }
                     // The server doesn't tell anyone that another admin dismissed one.
                     if (state.hasFailures && looks % LOOKS_PER_REREAD == 0) launch { readDismissed(http) }
                     forgetWhatIsOver(http)
                 }
             }
             for (message in stream.messages) {
-                if (message["type"].string == "PLUGINS_CHANGED") launch { readPlugins(http) }
-                else keepHouse { it.hear(message) }
+                if (message["type"].string == "PLUGINS_CHANGED") launch { readLists(http) }
+                else {
+                    if (message["type"].string == "APP_STORE_CHANGED") storeEvents++
+                    keepHouse { it.hear(message) }
+                }
             }
             coroutineContext[Job]?.children?.forEach { it.cancel() }
         }
@@ -957,43 +972,71 @@ class Session(
     /** It only goes forward, whatever someone does to the phone's clock. */
     private fun now() = System.nanoTime() / 1_000_000
 
+    /** Counts the times each list was asked for, since only the last answer is current. */
+    private var listReads = 0
+    private var storeReads = 0
+    /** What the server said about its store on its own, which can overtake an answer. */
+    private var storeEvents = 0
+    /** Whether what is installed has been read since the connection opened, and since the server last said it changed. */
+    private var areListsCurrent = false
+    /** Whether the store has been read since the connection opened, with nothing newer said meanwhile. */
+    private var isStoreCurrent = false
+    private var listsProblem: String? = null
+    private var storeProblem: String? = null
+
     /** Reads what is installed and what is in the store. */
-    private suspend fun readHousekeeping(http: Http) {
-        val problems = coroutineScope {
-            listOf(
-                async { readPlugins(http) },
-                async { tryTo(http, { ask("/skServer/webapps") }) { answer -> keepHouse { it.withWebapps(answer) } } },
-                async { readStore(http) },
-            ).awaitAll()
-        }
-        _housekeeping.update { it.copy(error = problems.firstNotNullOfOrNull { problem -> problem }) }
+    private suspend fun readHousekeeping(http: Http): Unit = coroutineScope {
+        launch { readLists(http) }
+        launch { readStore(http) }
     }
 
-    private suspend fun readPlugins(http: Http) = tryTo(http, { ask("/skServer/plugins") }) { answer -> keepHouse { it.withPlugins(answer) } }
-
-    private suspend fun readStore(http: Http): String? {
+    /** Reads which plugins and web apps are installed. */
+    private suspend fun readLists(http: Http) {
+        val read = ++listReads
         val before = era
-        return try {
-            val store = http.ask("/skServer/appstore/available/")
-            if (isStill(before, http)) keepHouse { it.withStore(store) }
-            null
+        areListsCurrent = false
+        // Something else can answer in the server's place, such as a proxy with a page about an error.
+        suspend fun list(path: String) = http.ask(path) as? JsonArray ?: throw IOException(UNREACHABLE)
+        val (lists, problem) = try {
+            coroutineScope { listOf(async { list("/skServer/plugins") }, async { list("/skServer/webapps") }).awaitAll() } to null
         } catch (error: IOException) {
-            if (isStill(before, http)) keepHouse { it.withStore(null) }
-            // One with its store turned off has nothing to say.
-            wordsFor(error).takeIf { (error as? ServerError)?.status != 404 }
+            null to wordsFor(error)
         }
+        if (read != listReads || !isStill(before, http)) return
+        if (lists != null) {
+            keepHouse { it.withPlugins(lists[0]).withWebapps(lists[1]) }
+            areListsCurrent = true
+        }
+        listsProblem = problem
+        sayWhatIsWrong()
     }
 
-    private suspend fun tryTo(http: Http, read: suspend Http.() -> JsonElement, use: (JsonElement) -> Unit): String? {
+    private suspend fun readStore(http: Http) {
+        val read = ++storeReads
+        val heard = storeEvents
         val before = era
-        return try {
-            val answer = http.read()
-            if (isStill(before, http)) use(answer)
-            null
+        var store: JsonElement? = null
+        var problem: IOException? = null
+        try {
+            store = http.ask("/skServer/appstore/available/").also { if (it["installing"] !is JsonArray) throw IOException(UNREACHABLE) }
         } catch (error: IOException) {
-            wordsFor(error)
+            problem = error
         }
+        if (read != storeReads || !isStill(before, http)) return
+        // An answer that an event overtook can be older than the event, so it is asked for again at the next look.
+        isStoreCurrent = problem == null && heard == storeEvents
+        if ((problem as? ServerError)?.status == 404) {
+            // One with its store turned off has nothing to say, and what it said before no longer counts.
+            isStoreCurrent = true
+            problem = null
+            store = NO_STORE
+        }
+        if (isStoreCurrent || problem != null) keepHouse { it.withStore(store) }
+        storeProblem = problem?.let(::wordsFor)
+        sayWhatIsWrong()
     }
+
+    private fun sayWhatIsWrong() = _housekeeping.update { it.copy(error = listsProblem ?: storeProblem) }
 
     /** Asks again what is installed, such as after it couldn't be read. */
     suspend fun reloadHousekeeping() = withContext(line) {
@@ -1021,7 +1064,18 @@ class Session(
     /** Takes a problem out of sight, for every admin on every device. */
     suspend fun dismiss(notice: Notice) {
         // It goes on when whoever dismissed it has left the page.
-        scope.async(line) { saveDismissed(reachable(), setOf(notice.id), isDismissed = true) }.await()
+        scope.async(line) {
+            fun say(why: String?) = _housekeeping.update { it.copy(undismissed = if (why == null) it.undismissed - notice.id else it.undismissed + (notice.id to why)) }
+            say(null)
+            val before = era
+            try {
+                saveDismissed(reachable(), setOf(notice.id), isDismissed = true)
+            } catch (error: IOException) {
+                // Its row was gone until now, so nothing on the page can say why it came back.
+                if (era == before) say(wordsFor(error))
+                throw error
+            }
+        }.await()
     }
 
     private suspend fun saveDismissed(http: Http, names: Set<String>, isDismissed: Boolean) {
@@ -1047,8 +1101,8 @@ class Session(
 
     /** So that a problem that comes back is news again. */
     private suspend fun forgetWhatIsOver(http: Http) {
-        // A plugin missing from a list that couldn't be read hasn't been uninstalled.
-        if (_housekeeping.value.error != null) return
+        // A plugin missing from an old list, or from one that couldn't be read, hasn't been uninstalled.
+        if (!areListsCurrent || !isStoreCurrent || _housekeeping.value.error != null) return
         val over = _housekeeping.value.housekeeping.over(now()).ifEmpty { return }
         try {
             saveDismissed(http, over, isDismissed = false)
@@ -1072,6 +1126,12 @@ class Session(
             fun isGone() = this@Session.stream !== stream
             say(Restart.Asking)
             val problem = try {
+                // Just connected, the phone can still show what was waiting before someone else began an install.
+                if (!isStoreCurrent && _housekeeping.value.waitingForRestart != null) {
+                    readStore(reachable())
+                    if (_housekeeping.value.restart != Restart.Asking) return@async
+                    if (_housekeeping.value.waitingForRestart == null) return@async say(null)
+                }
                 withTimeoutOrNull(RESTART_LIMIT_MS.milliseconds) { reachable().ask("/skServer/restart", method = "PUT") } ?: throw IOException()
                 null
             } catch (error: IOException) {
@@ -1100,7 +1160,10 @@ class Session(
     private fun hasRestarted() {
         if (_housekeeping.value.restart == null) return
         waitingForReturn?.cancel()
-        _housekeeping.update { it.copy(housekeeping = it.housekeeping.restarted(), restart = null) }
+        _housekeeping.update {
+            val isUnderWay = it.restart == Restart.Asking || it.restart == Restart.Waiting || it.restart == Restart.Slow
+            it.copy(housekeeping = if (isUnderWay) it.housekeeping.restarted() else it.housekeeping, restart = null)
+        }
     }
 
     // Signing in
@@ -1290,6 +1353,7 @@ class Session(
         private const val ANNOUNCED_EARLY_MS = 1000L
         /** The server drops a request after an hour, and doesn't say so. */
         private const val REREAD_REQUESTS_MS = 5 * 60_000L
+        private val NO_STORE = JsonObject(mapOf("installing" to JsonArray(emptyList()), "storeAvailable" to JsonPrimitive(false)))
         private const val UNREACHABLE = "Can’t reach Signal K."
         private const val RETRY_MS = 2000L
         /** Someone may turn security off, or let everyone look. */

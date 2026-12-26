@@ -227,7 +227,7 @@ public struct Housekeeping: Sendable, Equatable {
                 change: store?.changing[id].map { change in
                     Package.Change(kind: change.isRemoval ? .uninstall : isInstalled ? .update : .install, step: change.step)
                 })
-        }.sorted { inNameOrder($0.name, $1.name) }
+        }.sorted { plain($0.name) == plain($1.name) ? inCodeOrder($0.id, $1.id) : inNameOrder($0.name, $1.name) }
     }
 
     private struct Package: Equatable {

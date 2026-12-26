@@ -15,7 +15,6 @@ struct HousekeepingRows: View {
 private struct NoticeRow: View {
     @Environment(Session.self) private var session
     let notice: Housekeeping.Notice
-    @State private var problem: String?
 
     var body: some View {
         // Until it is known which page has it, there is nothing to open.
@@ -31,7 +30,7 @@ private struct NoticeRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(notice.title)
                 if let line = notice.line { Text(line).font(.subheadline).foregroundStyle(.secondary) }
-                if let problem { Text("Couldn’t dismiss it. \(problem)").font(.subheadline).foregroundStyle(.wrong) }
+                if let problem = session.undismissed[notice.id] { Text("Couldn’t dismiss it. \(problem)").font(.subheadline).foregroundStyle(.wrong) }
             }
         } icon: { Image(systemName: notice.systemImage).foregroundStyle(.tint) }
     }
@@ -39,12 +38,7 @@ private struct NoticeRow: View {
     @ViewBuilder private var dismiss: some View {
         if notice.canDismiss {
             Button("Dismiss", systemImage: "xmark") {
-                problem = nil
-                Task {
-                    do { try await session.dismiss(notice) } catch {
-                        problem = (error as? ServerError)?.message ?? "Can’t reach the server."
-                    }
-                }
+                Task { try? await session.dismiss(notice) }
             }
             .tint(.gray)
         }

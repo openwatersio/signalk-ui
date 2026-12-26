@@ -13,7 +13,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import androidx.test.core.app.ApplicationProvider
 import io.openwaters.signalk.alerts.Alerts
 import io.openwaters.signalk.core.Look
@@ -40,6 +42,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -59,6 +62,7 @@ class AnsweringTest {
     @Volatile private var plugins: String? = null
     @Volatile private var installing = "[]"
     @Volatile private var dismissed = "{}"
+    @Volatile private var dismissing = 200
     @Volatile private var hasAlarm = true
     private val sockets = CopyOnWriteArrayList<WebSocket>()
 
@@ -93,6 +97,7 @@ class AnsweringTest {
             path == "/skServer/webapps" -> json("[]")
             path == "/skServer/appstore/available/" -> json("""{"available":[],"installed":[],"updates":[],"installing":$installing,"storeAvailable":true}""")
             path == "/signalk/v1/applicationData/global/signalk-ui-failing-addons/1.0.0" -> {
+                if (request.method != "GET" && dismissing != 200) return json("""{"message":"Disk full"}""", dismissing)
                 if (request.method != "GET") dismissed = """{"cantRun wasm":{"at":"2026-06-01T10:00:00Z"}}"""
                 json(dismissed)
             }
@@ -160,6 +165,35 @@ class AnsweringTest {
         assertEquals(listOf("/signalk/v2/api/notifications/7/silence"), answers.toList())
         compose.waitUntil(5_000) { !isThere("Silence") }
         see("Acknowledge")
+    }
+
+    @Config(qualifiers = "w320dp-h640dp-port")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun aSmallScreenWithLargeTextPutsBothAnswersUnderTheTitle() {
+        RuntimeEnvironment.setFontScale(1.5f)
+        level = "alarm"
+        arrive()
+        val before = compose.onNode(hasText("Man overboard"), useUnmergedTree = true).getBoundsInRoot()
+        compose.onNodeWithText("Man overboard").performTouchInput { swipeLeft() }
+        see("Silence")
+        compose.waitForIdle()
+        val title = compose.onNode(hasText("Man overboard"), useUnmergedTree = true).getBoundsInRoot()
+        val (silence, acknowledge) = listOf("Silence", "Acknowledge").map { compose.onNode(hasText(it) and hasClickAction()).getBoundsInRoot() }
+        assertEquals(before, title)
+        assertTrue("$silence under $title", title.bottom <= silence.top && silence.right <= acknowledge.left)
+        assertTrue("$silence, $acknowledge", listOf(silence, acknowledge).all { it.height >= 47.dp && it.width > 100.dp })
+    }
+
+    @Test fun aFailedDismissalSaysWhy() {
+        needMuch()
+        dismissing = 500
+        hasAlarm = false
+        requests = "[]"
+        arrive(first = "$longName can’t run")
+        compose.onNodeWithText("$longName can’t run").performTouchInput { swipeLeft() }
+        see("Dismiss")
+        compose.onNode(hasText("Dismiss") and hasClickAction()).performClick()
+        see("Couldn’t dismiss it. Disk full")
     }
 
     @Test fun anAlarmsPageSaysWhyAnAnswerDidNotCount() {

@@ -11,7 +11,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -34,22 +33,20 @@ fun LazyListScope.housekeeping(session: Session, state: HousekeepingState, isOpe
     // The restart comes first, since one finishes any number of changes.
     val rows = listOfNotNull(names?.let { null to it }) + state.notices.map { it to null }
     group(rows, title, key = { (notice) -> notice?.let { "notice ${it.id}" } ?: "restart" }) { (notice, waiting), index ->
-        if (notice != null) NoticeRow(session, notice, index, rows.size) { onOpen(Screen.Web(notice.page)) }
+        if (notice != null) NoticeRow(session, notice, state.undismissed[notice.id], index, rows.size) { onOpen(Screen.Web(notice.page)) }
         else RestartRow(session, waiting!!, state.restart, isOpen, index, rows.size)
     }
 }
 
 @Composable
-private fun NoticeRow(session: Session, notice: Notice, index: Int, count: Int, onOpen: () -> Unit) {
+private fun NoticeRow(session: Session, notice: Notice, problem: String?, index: Int, count: Int, onOpen: () -> Unit) {
     val scope = rememberCoroutineScope()
-    var problem by remember { mutableStateOf<String?>(null) }
     val dismiss = SwipeAction("Dismiss", R.drawable.ic_close, isMain = false) {
-        problem = null
         scope.launch {
             try {
                 session.dismiss(notice)
-            } catch (error: IOException) {
-                problem = "Couldn’t dismiss it. ${error.message.orEmpty()}"
+            } catch (_: IOException) {
+                // The row says why once it is back.
             }
         }
     }
@@ -57,7 +54,7 @@ private fun NoticeRow(session: Session, notice: Notice, index: Int, count: Int, 
         Row(notice.title, index, count, onOpen, icon = notice.icon, line = {
             Column {
                 notice.line?.let { Text(it) }
-                problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                problem?.let { Text("Couldn’t dismiss it. $it", color = MaterialTheme.colorScheme.error) }
             }
         })
     }

@@ -81,7 +81,7 @@ fun AccountPage(
                             hasSession -> signedInAs(access?.name ?: signIn.user)
                             isWaiting -> "Waiting for approval"
                             canSignIn -> "Not signed in"
-                            access != null -> "Security is off, so nobody signs in"
+                            access != null -> "Security is disabled, so nobody signs in"
                             else -> "Not connected"
                         },
                     )

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -44,6 +46,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -187,9 +190,14 @@ fun Swipeable(actions: List<SwipeAction>, row: @Composable () -> Unit) {
     val state = remember { AnchoredDraggableState(Side.CLOSED) }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
-    val width = (if (actions.size > 1) NARROW_BUTTON else BUTTON_WIDTH) * density.fontScale.coerceIn(1f, 1.5f)
+    val scale = density.fontScale.coerceIn(1f, 1.5f)
+    val width = (if (actions.size > 1) NARROW_BUTTON else BUTTON_WIDTH) * scale
     // Two buttons become one when someone silences it.
-    val room = (width + BUTTON_GAP) * actions.size.coerceAtLeast(1)
+    val beside = (width + BUTTON_GAP) * actions.size.coerceAtLeast(1)
+    var whole by remember { mutableStateOf(Dp.Unspecified) }
+    // A small screen or large text leaves no room for the words beside the buttons, so the buttons go under them.
+    val isUnder = whole != Dp.Unspecified && whole - beside < LEAST_WORDS * scale
+    val room = if (isUnder) whole / 2 else beside
     SideEffect {
         state.updateAnchors(DraggableAnchors {
             Side.CLOSED at 0f
@@ -204,28 +212,39 @@ fun Swipeable(actions: List<SwipeAction>, row: @Composable () -> Unit) {
     }
     val isMirrored = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(
-        if (actions.isEmpty()) Modifier else Modifier.anchoredDraggable(state, isMirrored, Orientation.Horizontal)
+        if (actions.isEmpty()) Modifier else Modifier.onSizeChanged { whole = with(density) { it.width.toDp() } }.anchoredDraggable(state, isMirrored, Orientation.Horizontal)
             .semantics(mergeDescendants = true) { customActions = actions.map { CustomAccessibilityAction(it.label) { choose(it); true } } },
     ) {
         val moved = state.offset.takeIf { !it.isNaN() } ?: 0f
+        val button = @Composable { one: SwipeAction, modifier: Modifier ->
+            Button(
+                { choose(one) }, modifier, shape = MaterialTheme.shapes.large, contentPadding = PaddingValues(4.dp),
+                colors = if (one.isMain) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
+            ) {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (!isUnder) Icon(painterResource(one.icon), null)
+                    Text(one.label, maxLines = 1)
+                }
+            }
+        }
+        if (isUnder) Column {
+            row()
+            val shown = with(density) { (-moved / room.toPx()).coerceIn(0f, 1f) }
+            if (moved < 0f) Row(Modifier.padding(top = BUTTON_GAP).height(TOUCH_HEIGHT * shown), Arrangement.spacedBy(BUTTON_GAP)) {
+                for (one in actions.reversed()) button(one, Modifier.weight(1f).fillMaxHeight())
+            }
+            return@Box
+        }
         if (moved < 0f) Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) {
             Row(horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP)) {
                 // The main one is at the edge, as on an alarm's page it is the filled one.
-                for (one in actions.reversed()) Button(
-                    { choose(one) }, Modifier.width(width).fillMaxHeight(), shape = MaterialTheme.shapes.large, contentPadding = PaddingValues(4.dp),
-                    colors = if (one.isMain) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
-                ) {
-                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(painterResource(one.icon), null)
-                        Text(one.label, maxLines = 1)
-                    }
-                }
+                for (one in actions.reversed()) button(one, Modifier.width(width).fillMaxHeight())
             }
         }
         // Narrower instead of moved, so its words wrap and can all be read.
         Box(Modifier.layout { measurable, constraints ->
-            val width = (constraints.maxWidth + moved.roundToInt()).coerceAtLeast(0)
-            val placed = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+            val left = (constraints.maxWidth + moved.roundToInt()).coerceAtLeast(0)
+            val placed = measurable.measure(constraints.copy(minWidth = left, maxWidth = left))
             layout(constraints.maxWidth, placed.height) { placed.placeRelative(0, 0) }
         }) { row() }
     }
@@ -234,3 +253,5 @@ fun Swipeable(actions: List<SwipeAction>, row: @Composable () -> Unit) {
 private val BUTTON_WIDTH = 112.dp
 private val NARROW_BUTTON = 96.dp
 private val BUTTON_GAP = 4.dp
+private val LEAST_WORDS = 140.dp
+private val TOUCH_HEIGHT = 48.dp
