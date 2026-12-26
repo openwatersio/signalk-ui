@@ -140,7 +140,7 @@ function Form({ setting, apps, pages, on, onSave, onClose, onBack }: AppSettings
           <p className="mt-2 px-1 text-sm text-muted-foreground">The icon of {nameFor(id)} is already on this page.</p>
         )}
         {!fits(true) && (
-          <p className="mt-2 px-1 text-sm text-muted-foreground">This page has room for {MOST_FRAMES} panes.</p>
+          <p className="mt-2 px-1 text-sm text-muted-foreground">This page already has {MOST_FRAMES} panes.</p>
         )}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">

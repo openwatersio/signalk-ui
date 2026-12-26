@@ -252,11 +252,9 @@ export function HomePage() {
   const [frame] = frames
   const isFramed = !!frame
   const frameName = frame && (apps.data?.find((each) => each.id === frame.app)?.name ?? nameOf(frame.app))
-  // The apps in the frames there is room for. The others have an icon that opens them.
-  const running = (hasOneFrame ? frames.slice(0, 1) : frames).flatMap(
-    ({ app }) => apps.data?.find((each) => each.id === app) ?? []
-  )
-  const [frameApp] = running
+  // Each app once, though it can be in several frames, and those a phone has as icons too.
+  const frameApps = [...new Set(frames.flatMap(({ app }) => apps.data?.find((each) => each.id === app) ?? []))]
+  const [frameApp] = frameApps
   // Pages with app frames that have been shown, in that order. Each keeps its app running while Home is open.
   const [framed, setFramed] = useState<string[]>([])
   if (isFramed && pageId && !framed.includes(pageId)) setFramed([...framed, pageId])
@@ -289,6 +287,7 @@ export function HomePage() {
         compact={isFramed}
         // The first page is the boat's own. The others are known by their names, which their tabs already show.
         title={current === 0 ? (boat ?? 'Home') : isWide ? undefined : name}
+        name={current === 0 && !isFramed ? (boat ?? 'Home') : name}
         center={
           isWide ? (
             <PageTabs
@@ -370,7 +369,7 @@ export function HomePage() {
           ) : (
             <>
               {/* Here and not on the app, whose own buttons reach every corner of it on a small screen. */}
-              {new Set(running).size > 1 ? (
+              {frameApps.length > 1 ? (
                 <DropdownMenu>
                   <DropdownMenuTrigger
                     render={<Button variant="raised" size="icon" aria-label="Open an app" title="Open an app" />}
@@ -378,7 +377,7 @@ export function HomePage() {
                     <Maximize2 />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" aria-label="Open an app">
-                    {[...new Set(running)].map((app) => (
+                    {frameApps.map((app) => (
                       <DropdownMenuItem key={app.id} render={<Link to={appPath(app.id)} />}>
                         <PluginIcon plugin={app} size={20} /> {app.name}
                       </DropdownMenuItem>

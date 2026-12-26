@@ -108,6 +108,8 @@ test('turns pages by tab, key and swipe, and the address follows', async ({ page
 
   await dots(page).getByRole('button', { name: 'Sailing' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Sailing' })).toBeVisible()
+  // The tab and history go by the same name.
+  await expect(page).toHaveTitle('Sailing · Signal K')
   await expect(tile(page, 'KIP')).toBeVisible()
   await expect(tile(page, 'Freeboard-SK')).toHaveCount(0)
   await expect(page).toHaveURL(/#\/\?page=sail$/)

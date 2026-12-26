@@ -684,6 +684,10 @@ test.describe('on a phone', () => {
     await standIn(page)
     await openPage(page)
     await expect(page.locator('iframe')).toHaveCount(1)
+    // The bar has them all, with the panel closed too.
+    await page.getByRole('button', { name: 'Open an app' }).click()
+    await expect(page.getByRole('menuitem')).toHaveText(['Freeboard-SK', 'KIP'])
+    await page.keyboard.press('Escape')
     await editHome(page)
     await handle(page).click()
     await page.getByRole('button', { name: 'Arrange KIP' }).click()
@@ -874,4 +878,13 @@ test.describe('on a phone', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Underway' })).toBeVisible()
     expect(await isMarked(page)).toBe(true)
   })
+})
+
+test('names the tab after a first dashboard that an app leads, as its heading does', async ({ page }) => {
+  await standIn(page)
+  await seed([UNDERWAY])
+  await page.goto('./')
+  await hasLoaded(page)
+  await expect(page.getByRole('heading', { level: 1, name: 'Underway' })).toBeVisible()
+  await expect(page).toHaveTitle('Underway · Signal K')
 })
