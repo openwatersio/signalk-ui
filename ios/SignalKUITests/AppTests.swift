@@ -914,6 +914,62 @@ final class AppTests: XCTestCase {
         see(sheet)
     }
 
+    /// A form that a web app's own page sends goes once, whatever happens to it, and Reload leads back to where it was.
+    @MainActor func testFormsOfAWebAppAreSentOnce() async throws {
+        let way = try await Way(to: servers[0])
+        way.pages = [
+            "/@signalk/freeboard-sk/": ("text/html", "<meta name=viewport content='width=device-width'><body style='margin: 80px'><a href='settings.html'>Settings</a>"),
+            "/@signalk/freeboard-sk/settings.html": ("text/html", """
+                <meta name="viewport" content="width=device-width">
+                <body style="margin: 80px; font-size: 24px">
+                <button onclick="location.hash = 'units'; show()">Units</button><p id="at"></p>
+                <form method="post">
+                <button formaction="/lost">Lose</button> <button formaction="/late">Wait</button> <button formaction="/sent">Send</button>
+                <button formaction="settings.html">Save</button>
+                </form>
+                <script>function show() { at.textContent = 'At ' + location.hash }; show()</script>
+                """),
+            "POST /lost": ("", ""),
+            "POST /late": ("never", ""),
+            "POST /sent": ("text/html", "<meta name=viewport content='width=device-width'><p>It was sent"),
+            "POST /@signalk/freeboard-sk/settings.html": ("text/html", "<meta name=viewport content='width=device-width'><p>It was saved")
+        ]
+        launch()
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        see(app.staticTexts["Freeboard-SK"]).tap()
+        let page = app.webViews.firstMatch
+        see(page.links["Settings"]).tap()
+        see(page.buttons["Units"]).tap()
+        see(page.staticTexts["At #units"])
+
+        page.buttons["Lose"].tap()
+        see(app.buttons["Try again"]).tap()
+        see(page.staticTexts["At #units"])
+        XCTAssertEqual(way.count("POST /lost"), 1)
+
+        page.buttons["Wait"].tap()
+        try await Task.sleep(for: .seconds(2))
+        app.navigationBars.buttons["Reload"].tap()
+        try await Task.sleep(for: .seconds(3))
+        see(page.staticTexts["At #units"])
+        XCTAssertEqual(way.count("POST /late"), 1)
+
+        page.buttons["Send"].tap()
+        see(page.staticTexts["It was sent"])
+        app.navigationBars.buttons["Reload"].tap()
+        see(page.staticTexts["At #units"])
+        XCTAssertEqual(way.count("POST /sent"), 1)
+
+        // An answer at the form's own address leads back to the form too, though not to the same part of it.
+        page.buttons["Save"].tap()
+        see(page.staticTexts["It was saved"])
+        app.navigationBars.buttons["Reload"].tap()
+        see(page.buttons["Units"])
+        XCTAssertEqual(way.count("POST /@signalk/freeboard-sk/settings.html"), 1)
+    }
+
     @MainActor func testWebAppFillsTheScreen() async throws {
         let way = try await Way(to: servers[0])
         way.pages = [
@@ -1296,7 +1352,7 @@ private final class Way: @unchecked Sendable {
     private var connections: [NWConnection] = []
     private var lets = true
     /// What it answers by itself, by address or method and address: the type, with any more headers, and the text. Without a
-    /// type it hangs up.
+    /// type it hangs up, and with "never" it says nothing.
     var pages: [String: (String, String)] = [:]
     /// How many seconds the end of an answer takes, by address.
     var slow: [String: Double] = [:]
@@ -1369,6 +1425,7 @@ private final class Way: @unchecked Sendable {
             }
             answered.append("\(words[0]) \(words[1])")
             if type.isEmpty { return connection.cancel() }
+            if type == "never" { return }
             let answer = "HTTP/1.1 200 OK\r\nContent-Type: \(type)\r\nContent-Length: \(text.utf8.count)\r\nConnection: close\r\n\r\n\(text)"
             let end = Data(answer.utf8.suffix(1))
             connection.send(content: Data(answer.utf8.dropLast()), completion: .idempotent)
