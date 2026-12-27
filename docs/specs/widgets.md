@@ -482,7 +482,7 @@ What comes after is chosen from these by what people ask for, in no order yet: t
 | Decision | Proposal |
 | --- | --- |
 | Whether a plugin may answer with a drawing, or only with a series | Both, as in [Ways to draw a curve](#ways-to-draw-a-curve) |
-| Whether fields alone look good enough for the built-in widgets | Yes for all nine, at the sizes they have |
+| Whether fields alone look good enough for the built-in widgets | Yes for all ten, at the sizes they have |
 | Where a plugin declares its widgets | Not settled. A file named in `package.json` can be read without running the plugin, but the server lists and serves only packages that are webapps. A resource type works for any plugin that is turned on, with no change to the server, but the plugin has to register it. The type could be one of its own, or `plotterExtensions` with a second kind of widget beside `iframe` |
 | Sharing the format with Freeboard-SK, Skip and KIP | Once it has proved itself on dashboards here. Where it is written down, and who agrees to a change, aren't settled |
 | Which instruments need an entry of their own in [what a field can show](#what-a-field-can-show), such as a compass, a horizon, or wind with heading and course | Not settled. Each one is drawing code in every host |
