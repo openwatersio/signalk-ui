@@ -118,7 +118,7 @@ describe('a switch', () => {
   })
 
   it('says that a write failed after the server stopped hearing the value', async () => {
-    let finish = (_: Response) => {}
+    let finish!: (reply: Response) => void
     answer = () => new Promise((resolve) => (finish = resolve))
     const { control, report } = draw({ value: true })
     await press(control)
@@ -199,9 +199,10 @@ describe('a switch', () => {
     const opened = vi.fn()
     render(
       <QueryClientProvider client={signedIn()}>
-        <a href="#" onClick={opened}>
+        {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- stands in for Home's tile */}
+        <div onClick={opened}>
           <Widget item={WIDGET} context={contextOf({ value: false })} />
-        </a>
+        </div>
       </QueryClientProvider>
     )
     await press(screen.getByRole('switch'))
@@ -213,9 +214,10 @@ describe('a switch', () => {
     const arranged = vi.fn()
     render(
       <QueryClientProvider client={signedIn()}>
-        <a href="#" role="button" aria-haspopup="menu" onClick={arranged}>
+        {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- stands in for Home's tile */}
+        <div aria-haspopup="menu" onClick={arranged}>
           <Widget item={WIDGET} context={contextOf({ value: false })} />
-        </a>
+        </div>
       </QueryClientProvider>
     )
     await press(screen.getByRole('switch'))
