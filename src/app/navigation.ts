@@ -1,22 +1,28 @@
 import { cn } from 'cn'
-import { Database, House, Puzzle, Settings, type LucideIcon } from 'lucide-react'
+import { Database, Puzzle, Settings, type LucideIcon } from 'lucide-react'
 
 interface Destination {
   label: string
   icon: LucideIcon
   to: string
-  /** Other addresses that belong to it. */
-  also?: string
   /** Only admins see it. */
   admins?: boolean
 }
 
-/** The top of the main menu. See docs/structure.md. */
+/** After the dashboards in the main menu. See docs/specs/navigation.md. */
 export const NAVIGATION: Destination[] = [
-  { label: 'Home', icon: House, to: '/', also: '/apps/' },
   { label: 'Data', icon: Database, to: '/data' },
   { label: 'Plugins', icon: Puzzle, to: '/plugins', admins: true }
 ]
+
+/** A phone's bar has room for five places. */
+const MOST = 5
+
+/**
+ * How many of the places before Notifications a phone's bar shows. With more than five in all, the last two are
+ * Notifications and More, which has the rest.
+ */
+export const countInBar = (before: number) => (before + 2 <= MOST ? before : MOST - 2)
 
 /** Last in the menu, for everyone. It sits at the foot of a side menu with Notifications. */
 export const SETTINGS: Destination = { label: 'Settings', icon: Settings, to: '/settings' }

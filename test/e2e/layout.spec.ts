@@ -1,4 +1,5 @@
-import { expect, test, tryEach } from '../fixtures'
+import { expect, SIGNED_IN, test, tryEach } from '../fixtures'
+import { forgetDashboards, haveOneDashboard } from '../home'
 import { TITLES } from '../titles'
 
 /** Whether or not anything is waiting. */
@@ -25,6 +26,16 @@ const PAGES = {
   'settings search': '#/settings?q=port',
   connection: '#/settings/connections/nmea0183-sample-data'
 }
+
+for (const [when, change] of [
+  [test.beforeEach, haveOneDashboard],
+  [test.afterEach, forgetDashboards]
+] as const)
+  when(async ({ playwright, baseURL }) => {
+    const admin = await playwright.request.newContext({ baseURL, storageState: SIGNED_IN })
+    await change(admin)
+    await admin.dispose()
+  })
 
 type Title = Omit<(typeof TITLES)[string], 'address'>
 
@@ -126,7 +137,7 @@ test('the bar is as tall without a menu as with one, so titles stay in place', a
   const heightOn = async (address: string, title: string, menus: number) => {
     await page.goto(address)
     await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'More' })).toHaveCount(menus)
+    await expect(page.locator('main').getByRole('button', { name: 'More' })).toHaveCount(menus)
     return page.locator('.page-bar').evaluate((bar) => bar.getBoundingClientRect().height)
   }
   // Neither has Back, which would hold the bar open by itself.
