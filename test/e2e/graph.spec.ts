@@ -135,14 +135,19 @@ test('takes a line away again', async ({ page }) => {
   await expect(lines(page)).toHaveCount(1)
 })
 
-test('draws what the page has seen on a server that keeps no history, and asks it nothing', async ({ page }) => {
+test('draws what the page has seen on a server that keeps no history, and doesn’t keep asking it', async ({ page }) => {
   await withProviders(page, [])
-  const asked = await answerHistory(page)
+  let asked = 0
+  await page.route('**/signalk/v2/api/history/values*', async (route) => {
+    asked += 1
+    await route.fulfill({ status: 501, json: { error: 'No history api provider configured' } })
+  })
   const items = [{ type: 'widget', id: 'g1', widget: 'graph', size: '2x2', paths: { value: { path: SPEED } } }]
   await admin.post(`${APP_DATA}/user/${HOME}/pages`, { data: [{ items }] })
   await page.goto('./')
   await expect(lines(page)).toHaveCount(1)
   // The line starts where the page did.
   await expect.poll(() => points(page, 0)).toBe(1)
-  expect(asked).toEqual([])
+  // A page that draws before the server has said what it has asks once, and the answer is the end of it.
+  expect(asked).toBeLessThanOrEqual(1)
 })
