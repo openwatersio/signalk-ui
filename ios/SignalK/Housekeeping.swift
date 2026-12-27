@@ -116,18 +116,13 @@ private struct RestartRow: View {
     @State private var isAsking = false
 
     var body: some View {
-        if session.serverRestart?.isUnderWay == true {
-            label(session.serverRestart == .asking ? "Asking Signal K to restart…" : "Restarting Signal K…") { ProgressView() }
+        if let restart = session.serverRestart, restart.isUnderWay {
+            label(restart.progress) { ProgressView() }
         } else if session.access?.isOpen == true {
             // Signal K refuses everyone while security is off.
             label("Restart Signal K yourself to finish") { icon }
         } else {
-            Button { isAsking = true } label: { label("Restart Signal K to finish") { icon } }
-                .confirm(
-                    "Restart Signal K?", isPresented: $isAsking,
-                    message: "Instruments, alarms and anything else that uses Signal K stop working until it’s back, usually in less than a minute.",
-                    action: "Restart", role: nil
-                ) { Task { await session.restartServer() } }
+            Button { isAsking = true } label: { label("Restart Signal K to finish") { icon } }.askingToRestart($isAsking, session)
         }
     }
 
@@ -143,7 +138,39 @@ private struct RestartRow: View {
     }
 }
 
+/// Restarts Signal K at any time, unless that would cut off something being installed.
+struct RestartButton: View {
+    @Environment(Session.self) private var session
+    @State private var isAsking = false
+
+    var body: some View {
+        if let restart = session.serverRestart, restart.isUnderWay {
+            HStack {
+                Text(restart.progress)
+                Spacer()
+                ProgressView()
+            }
+        } else {
+            Button("Restart Signal K") { isAsking = true }
+                .disabled(session.link == nil || session.housekeeping.isChanging)
+                .askingToRestart($isAsking, session)
+        }
+    }
+}
+
+extension Restart {
+    fileprivate var progress: String { self == .asking ? "Asking Signal K to restart…" : "Restarting Signal K…" }
+}
+
 extension View {
+    fileprivate func askingToRestart(_ isAsking: Binding<Bool>, _ session: Session) -> some View {
+        confirm(
+            "Restart Signal K?", isPresented: isAsking,
+            message: "Instruments, alarms and anything else that uses Signal K stop working until it’s back, usually in less than a minute.",
+            action: "Restart", role: nil
+        ) { Task { await session.restartServer() } }
+    }
+
     /// What someone has to know when a restart doesn't go by itself.
     func restartDialogs(_ session: Session) -> some View {
         let said: (title: String, text: String)? =

@@ -53,7 +53,6 @@ export function Panel({ over, summary, context, isEditing, foot, children }: Pan
   const [held, setHeld] = useState<number>()
   const open = held ?? (isOpen ? 1 : 0)
   const id = useId()
-  const box = useRef<HTMLElement>(null)
   const body = useRef<HTMLDivElement>(null)
   const { height, scrolls } = useOpenHeight(over, body)
 
@@ -88,7 +87,7 @@ export function Panel({ over, summary, context, isEditing, foot, children }: Pan
     const [across, up] = [event.clientX - began.x, began.y - event.clientY]
     if (held === undefined) {
       if (Math.hypot(across, up) < SLIP_PX) return
-      // Sideways is a swipe to another page.
+      // Sideways it isn't meant for the panel.
       if (Math.abs(across) > Math.abs(up)) return void (drag.current = undefined)
       wasDragged.current = true
     }
@@ -120,18 +119,10 @@ export function Panel({ over, summary, context, isEditing, foot, children }: Pan
     document.addEventListener('lostpointercapture', onLost)
     return () => document.removeEventListener('lostpointercapture', onLost)
   }, [])
-  // Heard before Home, which turns the page when a finger has gone far enough sideways.
-  useEffect(() => {
-    const element = box.current!
-    const onEnd = (event: TouchEvent) => wasDragged.current && event.stopPropagation()
-    element.addEventListener('touchend', onEnd, { passive: true })
-    return () => element.removeEventListener('touchend', onEnd)
-  }, [])
 
   return (
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape closes it from anywhere inside.
     <section
-      ref={box}
       aria-label="Widgets"
       className="relative z-10 flex-none"
       onKeyDown={(event) => {

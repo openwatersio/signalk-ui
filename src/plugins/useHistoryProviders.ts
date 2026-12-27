@@ -8,10 +8,9 @@ import { compareVersions } from './versions'
 const SAYS_SINCE = '2.31.0-0'
 
 /** False for a server too old to say. True until its version is known. */
-export function useCanChooseHistory() {
-  const version = useQuery(queries.version).data
-  return !version || compareVersions(version, SAYS_SINCE) >= 0
-}
+export const canChooseHistory = (version?: string) => !version || compareVersions(version, SAYS_SINCE) >= 0
+
+export const useCanChooseHistory = () => canChooseHistory(useQuery(queries.version).data)
 
 /** The plugins that can answer questions about the past, by the names people know them by. */
 export function useHistoryProviders() {

@@ -250,7 +250,7 @@ test('offers no change until it’s known whether security is turning off', asyn
   await page.route('**/skServer/security/devices', (route) =>
     route.fulfill({ json: [{ clientId: 'helm', description: 'Helm display', permissions: 'readonly' }] })
   )
-  const more = page.getByRole('button', { name: 'More' })
+  const more = page.locator('main').getByRole('button', { name: 'More' })
   const remove = page.getByRole('menuitem', { name: 'Remove device' })
   await page.goto('#/settings/devices/helm')
   await expect(heading(page, 'Helm display')).toBeVisible()

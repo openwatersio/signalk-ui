@@ -188,8 +188,8 @@ try {
   await approvePhone()
   await sleep(2500)
 
-  await tap('Account')
-  await tap('Alerts on this phone')
+  await tap('Settings')
+  await tap('Alerts')
   await find((text) => text === 'Never your only alarm', 'Never your only alarm')
   await tap('Off')
   await tap('Allow')
@@ -220,9 +220,9 @@ try {
   await setAlarm('normal')
   await find((text) => text === 'This has ended', 'This has ended')
   await sleep(2000)
-  await tap('Account')
-  await tap('Alerts on this phone')
-  // Account says "On" too, until the page has opened.
+  await tap('Settings')
+  await tap('Alerts')
+  // Settings says "On" too, until the page has opened.
   await find((text) => text === 'Never your only alarm', 'Never your only alarm')
   await tap('On')
   await find((text) => text === 'Off', 'Off')

@@ -145,8 +145,17 @@ export function Preview({ item, context, size, scale = 1 }: PreviewProps) {
   const [width, height] = BOXES[size]
   return (
     // Inert, so a control in it can't be reached by a key either: a picture of a switch must never be the switch.
-    <span aria-hidden inert className="pointer-events-none block flex-none" style={{ width, height, zoom: scale }}>
-      <Widget item={{ ...item, size }} context={context} />
+    <span
+      aria-hidden
+      inert
+      className="pointer-events-none block flex-none"
+      style={{ width: width * scale, height: height * scale }}
+    >
+      {/* Scaled as a picture is. Safari's `zoom` leaves what a part is moved by at full size, which puts a switch's
+          thumb outside its track. */}
+      <span className="block origin-top-left" style={{ width, height, transform: `scale(${scale})` }}>
+        <Widget item={{ ...item, size }} context={context} />
+      </span>
     </span>
   )
 }

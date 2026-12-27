@@ -33,7 +33,7 @@ The newest build isn't always the one in the public test. To change the text the
 
 ## Privacy
 
-Both stores and the last row of Account in the apps link to [the privacy policy](../../PRIVACY.md). The stores also ask what the apps collect. When an app starts to send, keep or ask for something new, change the policy in the same pull request, then check the answers in both stores and in [PrivacyInfo.xcprivacy](../../ios/SignalK/PrivacyInfo.xcprivacy).
+Both stores and the last row of Settings in the apps link to [the privacy policy](../../PRIVACY.md). The stores also ask what the apps collect. When an app starts to send, keep or ask for something new, change the policy in the same pull request, then check the answers in both stores and in [PrivacyInfo.xcprivacy](../../ios/SignalK/PrivacyInfo.xcprivacy).
 
 ## Switching it on
 

@@ -197,6 +197,16 @@ class ContractTest(@Suppress("unused") private val name: String, private val che
                 },
                 "restart" to { c -> assertEquals(c["expected"].string, housekeeping(c).waitingForRestart) },
             ),
+            "settings" to mapOf(
+                "groups" to { c ->
+                    assertEquals(c["expected"], JsonArray(BoatSettings.groups(c["isSecure"].bool!!, c["version"].string).map { group ->
+                        JsonObject(listOfNotNull(
+                            group.title?.let { "title" to JsonPrimitive(it) }, if (group.hasVersion) "hasVersion" to JsonPrimitive(true) else null,
+                            "pages" to JsonArray(group.pages.map { obj("title" to it.title, "to" to it.address) }),
+                        ).toMap())
+                    }))
+                },
+            ),
             "servers" to mapOf(
                 "addresses" to { c ->
                     val expected = when (c["expected"].string) {

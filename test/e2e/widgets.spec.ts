@@ -34,8 +34,8 @@ test.afterEach(async () => {
 test.use({ contextOptions: { reducedMotion: 'reduce' } })
 
 const edit = async (page: Page) => {
-  await page.getByRole('button', { name: 'More' }).click()
-  await page.getByRole('menuitem', { name: 'Edit Home' }).click()
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
 }
 
 /** Done asks an admin who the change is for. */
@@ -61,7 +61,7 @@ const tileOf = (page: Page, type: string) =>
 const settings = (page: Page) => page.getByRole('dialog', { name: 'Widget settings' })
 
 /** The sheet that lists the kinds of widget. */
-const gallery = (page: Page) => page.getByRole('dialog', { name: 'Add a widget' })
+const gallery = (page: Page) => page.getByRole('dialog', { name: 'Add', exact: true })
 
 /** From edit mode to the settings of a new widget. */
 const startWidget = async (page: Page, type: 'Number' | 'Level' | 'Gauge') => {
@@ -304,7 +304,7 @@ test('moves and removes a widget with its menu', async ({ page }) => {
   expect((await tile.boundingBox())!.width).toBeCloseTo(after.width, 0)
 
   await edit(page)
-  await pick(page, tile, 'Remove from Home')
+  await pick(page, tile, 'Remove from this dashboard')
   // The apps that made way for it are still there.
   const left = async () => (await order(page)).sort()
   await expect.poll(left).toEqual(KNOWN)

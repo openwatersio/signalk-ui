@@ -2,46 +2,38 @@ import SignalKCore
 import SignalKServer
 import SwiftUI
 
-/// The boat that is open, who is signed in to it, and how this device behaves.
-struct AccountView: View {
-    @Environment(Session.self) private var session
-    @Environment(Servers.self) private var servers
-    @Environment(\.joining) @Binding private var joining
-    @AppStorage("appearance") private var appearance = Appearance.automatic
-    /// The boat to sign out of, which stays the one asked about if another opens meanwhile.
-    @State private var signingOut: Session?
-    private static let privacyPolicy = URL(string: "https://github.com/openwatersio/signalk-ui/blob/main/PRIVACY.md")!
+/// Where a row of Settings leads.
+enum SettingsStep: Hashable {
+    case boat, boats, units, appearance, alerts
+    /// The boat's settings, on the boat.
+    case web(WebApp)
 
-    /// The web's Settings, on the boat they were opened on.
-    @State private var path: [WebApp] = []
+    /// Whether it shows the boat that is open, and nothing of the next one.
+    fileprivate var isOfBoat: Bool {
+        switch self {
+        case .boat, .units, .web: true
+        case .boats, .appearance, .alerts: false
+        }
+    }
+}
+
+/// The boat that is open and who is signed in to it, then how this device behaves.
+struct SettingsView: View {
+    @Environment(Session.self) private var session
+    @AppStorage("appearance") private var appearance = Appearance.automatic
+    @State private var path: [SettingsStep] = []
+    private static let privacyPolicy = URL(string: "https://github.com/openwatersio/signalk-ui/blob/main/PRIVACY.md")!
 
     var body: some View {
         NavigationStack(path: $path) {
             List {
                 Section {
-                    NavigationLink { ServersView() } label: { ServerLabel(session: session, line: who) }
-                    if let units = session.units, let name = units.currentName {
-                        if units.canChange {
-                            NavigationLink { UnitsView() } label: { LabeledContent("Units", value: name) }
-                        } else {
-                            LabeledContent("Units", value: name)
-                        }
-                    }
-                    if session.access?.isAdmin == true, session.link != nil, let settings = session.settings {
-                        NavigationLink("Settings", value: settings)
-                    }
-                    if session.access?.isSignedIn == true {
-                        Button("Sign out", role: .destructive) { signingOut = session }
-                    } else if session.server.asked != nil {
-                        Button("See the request") { joining = .status }
-                    } else if session.access?.canSignIn == true {
-                        if session.access?.canAsk == true { Button("Request access") { joining = .request } }
-                        Button("Sign in with a password") { joining = .password }
-                    }
+                    NavigationLink(value: SettingsStep.boat) { ServerLabel(session: session, line: session.who) }
+                    NavigationLink("Boats", value: SettingsStep.boats)
                 }
                 Section("This \(UIDevice.current.model)") {
-                    NavigationLink { AppearanceView() } label: { LabeledContent("Appearance", value: appearance.label) }
-                    NavigationLink("Alerts") { AlertsView() }
+                    NavigationLink(value: SettingsStep.appearance) { LabeledContent("Appearance", value: appearance.label) }
+                    NavigationLink("Alerts", value: SettingsStep.alerts)
                 }
                 Section {
                     Link(destination: Self.privacyPolicy) {
@@ -54,32 +46,99 @@ struct AccountView: View {
                     .foregroundStyle(.primary)
                 }
             }
-            .navigationTitle("Account")
-            .task(id: session.link?.address) { await session.loadUnits() }
-            .navigationDestination(for: WebApp.self) { WebAppView(app: $0) }
-            .confirm(
-                "Sign out of \(signingOut?.server.name ?? "")?",
-                isPresented: Binding { signingOut != nil } set: { if !$0 { signingOut = nil } },
-                message: "The boat stays in your list. What its web apps saved on this \(UIDevice.current.model) goes too.", action: "Sign out"
-            ) { [signingOut] in signingOut?.signOut() }
+            .navigationTitle("Settings")
+            .navigationDestination(for: SettingsStep.self) { step in
+                switch step {
+                case .boat: BoatView()
+                case .boats: ServersView()
+                case .units: UnitsView()
+                case .appearance: AppearanceView()
+                case .alerts: AlertsView()
+                case .web(let app): WebAppView(app: app)
+                }
+            }
         }
         // An open page would go on talking to whoever is at the address now.
         .onChange(of: session.state) {
             switch session.state {
-            case .needsSignIn, .otherBoat, .certificate: path = []
+            case .needsSignIn, .otherBoat, .certificate: path.removeAll { if case .web = $0 { true } else { false } }
             default: break
             }
         }
-        .onChange(of: session.id) { path = [] }
+        .onChange(of: session.id) { path.removeAll(where: \.isOfBoat) }
     }
+}
 
-    private var who: String {
-        guard let access = session.access else { return session.status }
+extension Session {
+    fileprivate var who: String {
+        guard let access else { return status }
         if access.isOpen { return "Security is disabled, so nobody signs in" }
-        guard access.isSignedIn else { return session.server.asked == nil ? "Not signed in" : "Waiting for approval" }
+        guard access.isSignedIn else { return server.asked == nil ? "Not signed in" : "Waiting for approval" }
         // An approved device is known to the server by an ID, which says nothing to anyone.
         guard let name = access.name, UUID(uuidString: name) == nil else { return "Approved by an admin" }
         return "Signed in as \(name)"
+    }
+}
+
+/// Who is signed in to the boat, the units its values are shown in and, for an admin, its settings.
+private struct BoatView: View {
+    @Environment(Session.self) private var session
+    @Environment(\.joining) @Binding private var joining
+    /// The boat to sign out of, which stays the one asked about if another opens meanwhile.
+    @State private var signingOut: Session?
+
+    var body: some View {
+        List {
+            Section {
+                Text(session.who)
+                if session.access?.isSignedIn == true {
+                    Button("Sign out", role: .destructive) { signingOut = session }
+                } else if session.server.asked != nil {
+                    Button("See the request") { joining = .status }
+                } else if session.access?.canSignIn == true {
+                    if session.access?.canAsk == true { Button("Request access") { joining = .request } }
+                    Button("Sign in with a password") { joining = .password }
+                }
+            }
+            if let units = session.units, let name = units.currentName {
+                Section {
+                    let label = LabeledContent("Preferred units", value: name)
+                    if units.canChange { NavigationLink(value: SettingsStep.units) { label } } else { label }
+                }
+            }
+            if session.access?.isAdmin == true, let hasWebUI = session.hasWebUI {
+                if hasWebUI { settings } else { NavigationLink("Standard admin UI", value: SettingsStep.web(.standardAdmin)) }
+            }
+        }
+        .navigationTitle(session.server.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .task(id: session.link?.address) { await session.loadUnits() }
+        .confirm(
+            "Sign out of \(signingOut?.server.name ?? "")?",
+            isPresented: Binding { signingOut != nil } set: { if !$0 { signingOut = nil } },
+            message: "The boat stays in your list. What its web apps saved on this \(UIDevice.current.model) goes too.", action: "Sign out"
+        ) { [signingOut] in signingOut?.signOut() }
+    }
+
+    @ViewBuilder private var settings: some View {
+        ForEach(BoatSettings.groups(isSecure: session.access?.isOpen != true, version: session.serverVersion), id: \.title) { group in
+            Section {
+                if group.hasVersion {
+                    row(BoatSettings.versionPage) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(["Signal K", session.serverVersion].compactMap(\.self).joined(separator: " "))
+                            if let line = session.housekeeping.serverLine { Text(line).font(.subheadline).foregroundStyle(.secondary) }
+                        }
+                    }
+                    if session.access?.isOpen != true { RestartButton() }
+                }
+                ForEach(group.pages, id: \.address) { page in row(page.address) { Text(page.title) } }
+            } header: { if let title = group.title { Text(title) } }
+        }
+    }
+
+    private func row(_ address: String, label: () -> some View) -> some View {
+        NavigationLink(value: SettingsStep.web(.page(address, named: "Settings", hasWebUI: true)), label: label)
     }
 }
 
@@ -123,7 +182,7 @@ struct UnitsView: View {
         List {
             if let units = session.units {
                 Section {
-                    Picker("Units", selection: Binding { picked(units) } set: { save($0, units) }) {
+                    Picker("Preferred units", selection: Binding { picked(units) } set: { save($0, units) }) {
                         if units.canChooseOwn { row("Default", units.boatName ?? " ", .standard) }
                         ForEach(units.presets) { row($0.name, session.unitSamples[$0.id] ?? " ", .preset($0.id)) }
                     }
@@ -141,13 +200,12 @@ struct UnitsView: View {
             }
         }
         .disabled(saving != nil)
-        .navigationTitle("Units")
+        .navigationTitle("Preferred units")
         .navigationBarTitleDisplayMode(.inline)
         .task { await session.loadUnits() }
         .task(id: session.units?.presets) { await session.loadUnitSamples() }
         // Someone signed out, or may no longer change them.
         .onChange(of: session.units?.canChange == true, initial: true) { _, canChange in if !canChange { dismiss() } }
-        .onChange(of: session.id) { dismiss() }
     }
 
     private func row(_ title: String, _ line: String, _ choice: Choice) -> some View {

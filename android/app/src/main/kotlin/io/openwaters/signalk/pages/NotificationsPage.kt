@@ -39,7 +39,6 @@ fun NotificationsPage(session: Session, onOwnRequest: () -> Unit, onOpen: (Scree
         ?: state.refusal?.let { it.text to "You can request access again." }
     val requests = state.requests.orEmpty()
     val house by session.housekeeping.collectAsStateWithLifecycle()
-    RestartDialogs(session, house.restart)
     val hasAccess = requests.isNotEmpty() || state.requestsError != null
     if (notifications.isEmpty() && request == null && !hasAccess && house.count == 0) return Page({ Text("Notifications") }) { inside ->
         val isChecking = state.answersRequests && state.requests == null || state.access?.isAdmin == true && house.housekeeping.isPending

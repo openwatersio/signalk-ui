@@ -1,6 +1,6 @@
 # Where things live
 
-This is how the UI is organized. Developer tools, the search for the whole app and a list of every alert are not built yet. Neither is the main menu as it is here: today the dashboards are tabs or dots inside Home. The [roadmap](ROADMAP.md) has what remains.
+This is how the UI is organized. Developer tools, the search for the whole app and a list of every alert are not built yet. The [roadmap](ROADMAP.md) has what remains.
 
 ## Goal
 
@@ -15,7 +15,7 @@ This document covers the second: what the sections are, what they're called, and
 
 **Main menu**
 
-- **Home**: the landing page for everyday users, and the first dashboard. Each one someone adds comes after it
+- **Home**: the landing page for everyday users, and the dashboard everyone starts with. The other dashboards are places beside it
 - **Data**: the home for the boat's data
   - Browse by path, in columns that drill down
   - Search and a source filter, which both narrow the same tree

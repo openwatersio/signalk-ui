@@ -1,6 +1,6 @@
 # Home
 
-**Status: partly built.** Apps, arranging, the header, the background, several dashboards, an app shown in place on a dashboard, presets and eleven kinds of widget are built. [Dashboards](#dashboards) and [Presets](#presets) say how each differs from what is built.
+**Status: partly built.** Apps, arranging, the header, the background, several dashboards, an app shown in place on a dashboard, presets and eleven kinds of widget are built. [Presets](#presets) says how they differ from what is built.
 
 Home is the landing page for everyday users. Eventually it's the interface to a boat and its data: from it you open apps and see how the boat's systems are doing.
 
@@ -79,7 +79,7 @@ The grid is built from a list of dashboards, each a list of items. An item is an
 
 ### Editing
 
-Holding an app picks it up and starts editing in the same press, so it can be dragged straight to its new place. "Edit" in the dashboard's menu starts editing too. The apps wiggle, unless the device asks for less motion, and the page bar shows only Add and Done, and Cancel once something has changed. While editing, an app follows a finger as soon as it moves, and it all scrolls from the space around the apps or when an app is dragged to the edge. A button on the corner of each icon removes it. Everything a drag does can also be done without one (move earlier, move later, remove), because drags fail on a wet screen.
+Holding an app picks it up and starts editing in the same press, so it can be dragged straight to its new place. "Edit" in the dashboard's menu starts editing too. The apps wiggle, unless the device asks for less motion, and the page bar has Add, Done and the "…" menu, and Cancel once something has changed. While editing, an app follows a finger as soon as it moves, and it all scrolls from the space around the apps or when an app is dragged to the edge. A button on the corner of each icon removes it. Everything a drag does can also be done without one (move earlier, move later, remove), because drags fail on a wet screen.
 
 Nothing is saved until Done, and Cancel leaves Home as it was. Leaving the page with changes asks first. Editing waits until the saved layout has loaded. For an admin, Done asks whether to save for them or for everyone.
 
@@ -167,7 +167,7 @@ KIP and Skip are a good guide to what people want from widgets: gauges, wind, ba
 
 ## Dashboards
 
-A dashboard is a place in the [main menu](navigation.md): a grid that holds widgets, app icons and app frames, each where someone put it. Home is the one everybody starts with, and it is a dashboard like any other. The labels in the app still say "page", as in "Add a page".
+A dashboard is a place in the [main menu](navigation.md): a grid that holds widgets, app icons and app frames, each where someone put it. Home is the one everybody starts with, and it is a dashboard like any other.
 
 ```
 Underway, on a tablet
@@ -182,7 +182,7 @@ Underway, on a tablet
 +---------------------------------+---------------+
 ```
 
-Having several, and adding, naming and ordering them, are built inside Home. They become places in the main menu, arranged in [one list](navigation.md#editing-the-dashboards). The grid is built, with everything on it placed and resized by whoever uses it, and so are app frames, up to four on each dashboard. The button that opens an app full screen is in the page bar, because on a phone Freeboard-SK's own buttons, man overboard among them, reach the corners of the frame. Layouts for each screen, and what "This screen" holds, are not built.
+Having several is built, as places in the main menu, [arranged there](navigation.md#editing-the-dashboards). The grid is built, with everything on it placed and resized by whoever uses it, and so are app frames, up to four on each dashboard. The button that opens an app full screen is in the page bar, because on a phone Freeboard-SK's own buttons, man overboard among them, reach the corners of the frame. Layouts for each screen, and what "This screen" holds, are not built.
 
 ### The grid
 
@@ -267,26 +267,21 @@ The first is what everyone gets, and the second is there when it isn't enough.
 ### Moving between dashboards
 
 - **Each dashboard is a place in the [main menu](navigation.md),** first in the list, with its own icon and name. That is its one way in on every screen: there are no tabs, dots or swiping between them.
-- **The first is called Home** and headed by [the boat's name](#the-header). It has a house for its icon.
-- **Every other dashboard is headed by its own name.**
+- **The first is headed by [the boat's name](#the-header),** and every other by its own. The first is called Home and has a house for its icon until someone changes them.
 - **On the web, Back returns to the page before,** as it does from any place in the menu. [The menu's spec](navigation.md#what-is-in-it) has the phones.
-- **The address holds the dashboard,** as `?page=` and the dashboard's id, so it can be bookmarked or set as what a helm display opens on. Home has no id in its address. An address for one that is gone shows Home.
+- **The address holds the dashboard,** as `?page=` and the dashboard's id, so a link to it can be saved, shared or set as what a helm display opens on. The link stays good when the dashboard is renamed or moved. The menu's link to the first dashboard is `/`, which opens whichever is first. An address for one that is gone shows the first.
 - **An app frame keeps every touch that starts on it,** so dragging a chart pans the chart. Another dashboard is reached by its name in the menu.
 - **The background photo stays put** behind every dashboard.
 
-What is built differs: the dashboards are tabs in the bar at the top of Home, or dots at the bottom where there isn't room, and a swipe, a sideways scroll or an arrow key turns to the next. All of that goes once the dashboards are in the menu. A dashboard's address is built, but going to another replaces it, so Back leaves Home in one step.
-
 ### Arranging dashboards
 
-- **Adding, naming, ordering and removing a dashboard are in one list,** which ["Edit dashboards"](navigation.md#editing-the-dashboards) in the "…" menu opens.
-- **A new dashboard** goes after the last, and is shown once the list is done.
-- **Removing a dashboard** that has things added to it asks first, and one that doesn't goes at once. Home can't be removed.
+- **Adding, naming, ordering and removing a dashboard are part of [editing](#editing) one.** [The menu's spec](navigation.md#editing-the-dashboards) has how each is done.
+- **A new dashboard** goes after the last, and is shown at once.
+- **Removing a dashboard** that has things added to it asks first, and one that doesn't goes at once. Home can be removed like any other, and the last one left can't.
 - **An app or widget is carried to another dashboard** from its menu while editing: "Move to" and the dashboard's name. It goes at the end of that dashboard. The menu still leads to the other dashboards while editing.
 - **An app added from the launcher** goes on the dashboard that is showing. An app's icon can be on each dashboard once, and its [frame](#app-frames) on several.
 - **Dashboards are saved with the layout,** in the same places and for the same people as in [Saving](#saving). An admin's "Save for everyone" gives the whole boat the same dashboards to start from.
 - **Dragging to the next dashboard,** by taking an app or widget to the edge of the screen, is not built.
-
-What is built differs, and goes once the list is there. A plus after the tabs or beside the dots adds a dashboard. A tab is dragged, or arrows at the ends of the row are touched, to move one. The name and icon are changed on the dashboard's tab, or in its heading where the dashboards are dots. A button in the bar removes it. All of these work on Home too, which the list leaves in its place.
 
 ### What is saved
 
@@ -339,7 +334,7 @@ A preset makes a dashboard. It is code that looks at what the boat reports, pick
 
 What is built differs in four ways. Adding a dashboard gives each preset's name, what it shows and how much of it was found, without drawing it. Items have no places, so they are packed in the preset's order. Nothing goes on a second, and a full one scrolls. Underway's chart is one of Freeboard-SK, Binnacle and Caveman, since Signal K has no way to tell which apps are a chart.
 
-Versions 0.1 and 0.2 saved a dashboard made from a preset by the preset's name, with what someone hid, moved, resized or added. Such a dashboard is still worked out from what the boat reports each time it opens. It is saved as an ordinary dashboard the first time someone changes it, and changing another dashboard leaves it alone, so the engines of a boat at the dock aren't lost from it.
+Versions 0.1 and 0.2 saved a dashboard made from a preset by the preset's name, with what someone hid, moved, resized or added. Such a dashboard is still worked out from what the boat reports each time it opens. It is saved as an ordinary dashboard the first time someone changes what is on it. Naming it, moving it or changing another dashboard leaves it alone, so the engines of a boat at the dock aren't lost from it.
 
 ## Later
 

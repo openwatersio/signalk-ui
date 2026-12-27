@@ -76,7 +76,7 @@ class FakeBoat(self: String, certificate: HeldCertificate? = null, port: Int = 0
         val isIn = !isLocked || bearer == token
         instead[request.url.encodedPath]?.let { return it() }
         return when (val path = request.url.encodedPath) {
-            "/signalk" -> json("""{"endpoints":{"v1":{}}}""")
+            "/signalk" -> json("""{"endpoints":{"v1":{}},"server":{"id":"signalk-server-node","version":"2.33.0"}}""")
             "/signalk/v1/stream" ->
                 if (bearer != null && !isIn) json("", 401) else MockResponse.Builder().webSocketUpgrade(object : WebSocketListener() {
                     override fun onOpen(webSocket: WebSocket, response: Response) {

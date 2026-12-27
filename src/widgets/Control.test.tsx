@@ -208,7 +208,7 @@ describe('a switch', () => {
         <Preview item={WIDGET} context={contextOf({ value: false })} size="2x1" />
       </QueryClientProvider>
     )
-    expect(container.querySelector('button')!.closest('[inert]')).not.toBeNull()
+    expect(container.querySelector('[role=switch]')!.closest('[inert]')).not.toBeNull()
   })
 
   it('keeps a touch from the tile around it, which opens the value', async () => {

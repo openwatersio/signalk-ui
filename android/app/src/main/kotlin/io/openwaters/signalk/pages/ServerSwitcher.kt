@@ -41,7 +41,7 @@ fun ServerSwitcher(servers: Servers, open: Session, onServer: (Session) -> Unit,
                     leading = { RadioButton(session == open, onClick = null) }, isSelected = session == open,
                 )
             }
-            TextButton({ onClose(); onServers() }, Modifier.padding(top = 8.dp)) { Text("Edit servers") }
+            TextButton({ onClose(); onServers() }, Modifier.padding(top = 8.dp)) { Text("Boats") }
         }
     }
 }

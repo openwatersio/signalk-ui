@@ -13,6 +13,7 @@ import Testing
         "notifications": ["read", "apply", "order", "names", "limits"],
         "home": ["apps", "shown", "starters", "grid", "widgets"],
         "housekeeping": ["failing", "over", "notices", "restart"],
+        "settings": ["groups"],
         "servers": ["addresses", "access"]
     ]
 
@@ -407,5 +408,17 @@ import Testing
 
     @Test(arguments: Case.all("housekeeping", "restart")) func restart(_ c: Case) {
         #expect(housekeeping(c).waitingForRestart == c.expected.string)
+    }
+}
+
+@Suite struct SettingsContract {
+    @Test(arguments: Case.all("settings", "groups")) func groups(_ c: Case) {
+        let groups = BoatSettings.groups(isSecure: c["isSecure"]!.bool!, version: c["version"]?.string).map { group in
+            object([
+                "title": group.title.map(JSON.string), "hasVersion": group.hasVersion ? .bool(true) : nil,
+                "pages": .array(group.pages.map { object(["title": .string($0.title), "to": .string($0.address)]) })
+            ])
+        }
+        #expect(JSON.array(groups) == c.expected)
     }
 }

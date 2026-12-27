@@ -798,11 +798,12 @@ class ServersTest {
         boat.instead["/skServer/webapps"] = { boat.json("", 500) }
         boat.instead["/ui/"] = { boat.json("<!doctype html>") }
         val session = add(boat.url).signedIn()
-        assertEquals("/ui/#/settings", withTimeout(5.seconds) { session.home.first { it.settings != null } }.settings?.open)
+        val home = withTimeout(5.seconds) { session.home.first { it.hasWebUI != null } }
+        assertEquals(true to "2.33.0", home.hasWebUI to home.serverVersion)
         // Disabled, it is still in the server's list, and answers nothing.
         boat.instead.clear()
         session.reloadHome()
-        assertEquals("/admin/", session.home.value.settings?.open)
+        assertEquals(false, session.home.value.hasWebUI)
         assertEquals(listOf("kip"), session.home.value.home!!.items(null).map { it.id })
     }
 
@@ -812,7 +813,7 @@ class ServersTest {
         val session = add(boat.url).signedIn()
         // Reading it again ends once everything has been asked.
         session.reloadHome()
-        assertNull(session.home.value.settings)
+        assertNull(session.home.value.hasWebUI)
     }
 
     @Test fun onlySomeoneWhoMayWriteHasAHomeOfTheirOwn() = runBlocking<Unit> {
