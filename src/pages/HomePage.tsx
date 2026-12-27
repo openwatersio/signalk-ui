@@ -63,7 +63,7 @@ import { besideFor, FramePage, useArrangement, type FrameShown } from '@/home/Fr
 import { GRID } from '@/home/grid'
 import { SpacingChoice } from '@/home/SpacingChoice'
 import { spacingOf } from '@/home/spacing'
-import { asOrdinary, pagesToSave, startPages } from '@/home/presets'
+import { asOrdinary, pagesToSave, startPages } from '@/home/templates'
 import { Grid, PlacedTiles, toIcon } from '@/home/Tiles'
 import { AddDashboard } from '@/home/AddDashboard'
 import { useApps } from '@/home/useApps'

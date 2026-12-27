@@ -114,7 +114,7 @@ describe('adding, removing and changing', () => {
     const { pages: next } = keepPlaces(pages, replace(pages, number('x', { size: '2x1' })), apps)
     expect(placeOf(next, 'x')).toEqual([0, 0, 8, 4])
     expect(placeOf(next, 'y')).toEqual([8, 0, 4, 4])
-    // The other page is as it was saved, or one saved by the name of its preset would lose that.
+    // The other page is as it was saved, or one saved by the name of its template would lose that.
     expect(next[1]).toBe(pages[1])
   })
 

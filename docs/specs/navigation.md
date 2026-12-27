@@ -44,7 +44,7 @@ A phone's bar has room for five. With five places or fewer, all of them show. Wi
 | **Three** | Home, Sailing, Electrical, Notifications, More | Data, Plugins, Settings |
 | **Seven** | Home, Sailing, Electrical, Notifications, More | Tanks, Engines, Anchor, Passage, then above the line Data, Plugins, Settings |
 
-From three dashboards up, Data is in More. The dashboards a [preset](home.md#presets) makes can fill the bar on a phone nobody has set up, and Data is in More there too. In the phone apps, two dashboards, Data, Notifications and Settings fill the bar without More.
+From three dashboards up, Data is in More. The dashboards a [template](home.md#templates) makes can fill the bar on a phone nobody has set up, and Data is in More there too. In the phone apps, two dashboards, Data, Notifications and Settings fill the bar without More.
 
 On the web, More opens a menu above the bar. On an iPhone it is the system's own page. On Android it is a sheet, which is ours to build.
 
@@ -60,7 +60,7 @@ On the web, a button at the head of the side menu folds it to icons with small n
 | --- | --- |
 | **Name it** | Its heading is a field. The first dashboard, which is headed by the boat's name, shows its own name there |
 | **Change its icon** | Touch the icon beside the name, which opens the icons to choose from |
-| **Add one** | "Dashboard", the last of what the "+" button lists. It goes on to what [a preset](home.md#presets) can make, and an empty one. The new one shows at once, with its name selected to be typed over |
+| **Add one** | "Dashboard", the last of what the "+" button lists. It goes on to what [a template](home.md#templates) can make, and an empty one. The new one shows at once, with its name selected to be typed over |
 | **Order them** | Drag one to its place in the menu, where each has a handle. All of it can be dragged, not only the handle. "Move earlier" and "Move later" in the "…" menu do the same without a drag, for a wet screen or a keyboard |
 | **Remove it** | "Remove dashboard" in the "…" menu. A dashboard with something on it asks first. The last one left can't be removed |
 | **Change another one** | Touch it in the menu. It opens, still being edited, and takes the changes along |

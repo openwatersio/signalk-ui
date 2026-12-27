@@ -1,11 +1,11 @@
-import { useRef } from 'react'
+import { useId, useRef } from 'react'
 import { ChevronLeft, Plus } from 'lucide-react'
 import { Sheet } from '@/components/Sheet'
 import { Button } from '@/components/ui/button'
 import type { Item } from '@/data/model'
 import type { App, LayoutPage } from './model'
 import { PageIcon } from './PageIcon'
-import { itemsFor, PRESETS } from './presets'
+import { itemsFor, TEMPLATES } from './templates'
 
 interface AddDashboardProps {
   open: boolean
@@ -13,7 +13,7 @@ interface AddDashboardProps {
   items: readonly Item[]
   /** The chart app a dashboard with a chart is given. */
   chart?: App
-  /** Adds an empty dashboard, or one made from a preset. */
+  /** Adds an empty dashboard, or one made from a template. */
   onAdd: (page?: Partial<LayoutPage>) => void
   /** Back to the widgets, which a dashboard is chosen among. */
   onBack: () => void
@@ -22,17 +22,20 @@ interface AddDashboardProps {
 }
 
 /**
- * The dashboards there are to add: an empty one to arrange by hand, and one from each preset that would have something to
+ * The dashboards there are to add: an empty one to arrange by hand, and one from each template that would have something to
  * show on this boat.
  */
 export function AddDashboard({ open, onOpenChange, items, chart, onAdd, onBack, naming }: AddDashboardProps) {
+  const heading = useId()
   const hasAdded = useRef(false)
   const add = (page?: Partial<LayoutPage>) => {
     hasAdded.current = true
     onAdd(page)
   }
   const offered = open
-    ? PRESETS.map((preset) => ({ preset, made: itemsFor(preset, items, chart) })).filter(({ made }) => made.length)
+    ? TEMPLATES.map((template) => ({ template, made: itemsFor(template, items, chart) })).filter(
+        ({ made }) => made.length
+      )
     : []
   const row =
     'flex w-full items-center gap-4 px-5 py-3 text-left outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset'
@@ -54,33 +57,42 @@ export function AddDashboard({ open, onOpenChange, items, chart, onAdd, onBack, 
         </Button>
         <h2 className="text-base font-semibold">Add a dashboard</h2>
       </div>
-      <ul className="min-h-0 flex-1 divide-y overflow-y-auto border-t pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-        <li>
-          <button type="button" onClick={() => add()} className={row}>
-            <Plus className="size-6 flex-none text-muted-foreground" />
-            <span className="min-w-0 flex-1">
-              <span className="block text-base font-medium">Empty dashboard</span>
-              <span className="mt-0.5 block text-sm text-muted-foreground">Apps and widgets you arrange yourself.</span>
-            </span>
-          </button>
-        </li>
-        {offered.map(({ preset, made }) => (
-          <li key={preset.preset}>
-            <button
-              type="button"
-              onClick={() => add({ name: preset.name, icon: preset.icon, items: made })}
-              className={row}
-            >
-              <PageIcon page={preset} className="size-6 flex-none text-muted-foreground" />
-              <span className="min-w-0 flex-1">
-                <span className="block text-base font-medium">{preset.name}</span>
-                <span className="mt-0.5 block text-sm text-pretty text-muted-foreground">{preset.description}</span>
-              </span>
-              <span className="flex-none text-sm text-muted-foreground tabular-nums">{made.length} found</span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      <div className="min-h-0 flex-1 overflow-y-auto border-t pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+        <button type="button" onClick={() => add()} className={row}>
+          <Plus className="size-6 flex-none text-muted-foreground" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-base font-medium">Empty dashboard</span>
+            <span className="mt-0.5 block text-sm text-muted-foreground">Apps and widgets you arrange yourself.</span>
+          </span>
+        </button>
+        {offered.length > 0 && (
+          <section aria-labelledby={heading} className="border-t">
+            <h3 id={heading} className="px-5 pt-5 pb-2 text-[17px] leading-6 font-semibold">
+              Templates
+            </h3>
+            <ul className="divide-y">
+              {offered.map(({ template, made }) => (
+                <li key={template.id}>
+                  <button
+                    type="button"
+                    onClick={() => add({ name: template.name, icon: template.icon, items: made })}
+                    className={row}
+                  >
+                    <PageIcon page={template} className="size-6 flex-none text-muted-foreground" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-base font-medium">{template.name}</span>
+                      <span className="mt-0.5 block text-sm text-pretty text-muted-foreground">
+                        {template.description}
+                      </span>
+                    </span>
+                    <span className="flex-none text-sm text-muted-foreground tabular-nums">{made.length} found</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
     </Sheet>
   )
 }
