@@ -125,7 +125,7 @@
           "minLength": 1
         },
         "show": {
-          "description": "How it is shown. A new kind raises the format's version.",
+          "description": "How it is shown. Version 1 has `number`, `level`, `gauge`, `switch` and `graph`.",
           "type": "string",
           "minLength": 1
         },
@@ -176,6 +176,15 @@
         "required": {
           "description": "Without it the widget shows as not set up.",
           "type": "boolean"
+        },
+        "span": {
+          "description": "For a graph, how far back it goes, in seconds. An hour when left out."
+        },
+        "method": {
+          "description": "For a graph, which of the History API's aggregates of each stretch of time its own line draws. `average` when left out."
+        },
+        "lines": {
+          "description": "For a graph, the lines it draws besides its own, on the same axis and in the same unit."
         }
       }
     },
@@ -213,8 +222,54 @@
         "meta": {
           "description": "The metadata a boat would give it.",
           "type": "object"
+        },
+        "history": {
+          "description": "A made-up past for a graph, oldest first and ending at the value, in the unit it is stored in. Built-in types only."
         }
       }
+    },
+    "line": {
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": {
+          "description": "Unique among the widget's fields and lines.",
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "description": "Where its value is. Left out, the person picks it.",
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "description": "Its name in the settings. The graph's own when left out.",
+          "type": "string",
+          "minLength": 1
+        },
+        "method": {
+          "$ref": "#/$defs/method"
+        },
+        "suggest": {
+          "description": "Paths offered first.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/paths"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/paths"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "method": {
+      "description": "An aggregate of the History API that this version draws.",
+      "enum": ["average", "min", "max"]
     }
   },
   "if": {
@@ -230,7 +285,20 @@
         "items": {
           "properties": {
             "show": {
-              "enum": ["number", "level", "gauge", "switch"]
+              "enum": ["number", "level", "gauge", "switch", "graph"]
+            },
+            "span": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "method": {
+              "$ref": "#/$defs/method"
+            },
+            "lines": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/line"
+              }
             }
           }
         }
@@ -253,6 +321,12 @@
           "properties": {
             "value": {
               "type": ["number", "boolean"]
+            },
+            "history": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
             }
           }
         }

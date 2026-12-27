@@ -1,7 +1,17 @@
 import { pathName } from '@/lib/names'
 import type { Size } from '@/home/model'
 import type { Part } from './tree'
-import type { Kind, SlotDef } from './types'
+import type { Kind, Method, SlotDef } from './types'
+
+/** One more line on a graph. Like a field, it has a path of its own or the person picks one. */
+export interface GraphLine {
+  id: string
+  path?: string
+  title?: string
+  /** The aggregate it draws: `average` when left out. */
+  method?: Method
+  suggest?: string | string[]
+}
 
 /**
  * One thing a widget shows. A widget lists its fields, most important first, and says nothing about how they are laid
@@ -10,10 +20,10 @@ import type { Kind, SlotDef } from './types'
 export interface Field {
   id: string
   /**
-   * How it is shown: its value as text, as text over a bar that fills, on a dial, or as a switch that sets it. A bar, a
-   * dial and a switch are drawn for the main field, and any other is text.
+   * How it is shown: its value as text, as text over a bar that fills, on a dial, as a switch that sets it, or as a
+   * line over time. A bar, a dial, a switch and a graph are drawn for the main field, and any other is text.
    */
-  show: 'number' | 'level' | 'gauge' | 'switch'
+  show: 'number' | 'level' | 'gauge' | 'switch' | 'graph'
   /** Where its value is, below the widget's device. Without one the person picks it. */
   path?: string
   /**
@@ -35,7 +45,16 @@ export interface Field {
   required?: boolean
   /** The one thing to see at a glance. Without one, numbers matter alike, and any other widget leads with its first. */
   main?: boolean
+  /** For a graph, how far back it goes, in seconds. */
+  span?: number
+  /** For a graph, the aggregate its own line draws: `average` when left out. */
+  method?: Method
+  /** For a graph, the lines it draws besides its own, on the same axis. */
+  lines?: GraphLine[]
 }
+
+/** How far back a graph goes when neither it nor the person says: an hour. */
+export const DEFAULT_SPAN = 3600
 
 /**
  * What the fields need from the boat, which is what someone can set in the widget's settings. The main one is first,
@@ -52,7 +71,10 @@ export const slotsOf = (fields: readonly Field[]): Record<string, SlotDef> =>
         title,
         kind = show === 'switch' ? 'boolean' : 'number',
         suggest,
-        required
+        required,
+        span,
+        method,
+        lines
       }): [string, SlotDef][] => {
         const own: SlotDef = {
           title: title ?? pathName(path ?? id),
@@ -61,8 +83,24 @@ export const slotsOf = (fields: readonly Field[]): Record<string, SlotDef> =>
           ...(suggest && { suggest }),
           ...(required && { required }),
           ...((show === 'level' || show === 'gauge') && { scaled: true }),
-          ...(show === 'gauge' && { dial: true })
+          ...(show === 'gauge' && { dial: true }),
+          ...(show === 'graph' && { span: span ?? DEFAULT_SPAN, method: method ?? 'average' })
         }
+        if (show === 'graph')
+          return [
+            [id, own],
+            ...(lines ?? []).map((line): [string, SlotDef] => [
+              line.id,
+              {
+                title: line.title ?? own.title,
+                kind,
+                with: id,
+                method: line.method ?? 'average',
+                ...(line.path && { under: line.path }),
+                ...(line.suggest && { suggest: line.suggest })
+              }
+            ])
+          ]
         return of
           ? [
               [id, own],
@@ -149,6 +187,7 @@ export function layOut(
   const reported = fields.flatMap((field) => reportedOf(field, absent))
   const main = reported.find((field) => field.main) ?? reported[0]
   if (!main) return undefined
+  if (main.show === 'graph') return graphed(main, size, absent)
   const wholes = new Set(fields.flatMap(({ of }) => of ?? []))
   const portions = new Set([...wholes, ...fields.filter(({ of }) => of).map(({ id }) => id)])
   const severityOf = ({ id, of }: Field) => Math.max(severity(id), of ? severity(of) : 0)
@@ -179,6 +218,19 @@ export function layOut(
       align: size === '2x1' ? 'start' : 'center'
     }))
   )
+}
+
+/**
+ * A graph: its newest value as a number, a key to the other lines the boat reports with the newest of each, and the
+ * lines. One cell has no room for the key. A wide tile has the lines beside the numbers, and any other under them.
+ */
+function graphed({ id, lines = [], span }: Field, size: Size, absent: ReadonlySet<string>): Part {
+  const shown = { value: id, lines: lines.flatMap((line) => (absent.has(line.id) ? [] : [line.id])), span }
+  const value = (grow: number): Part => ({ is: 'value', value: id, unit: 'inline', align: 'start', grow })
+  const graph: Part = { is: 'graph', ...shown, grow: 5 }
+  const keys: Part[] = shown.lines.length && size !== '1x1' ? [{ is: 'keys', ...shown }] : []
+  if (size === '2x1' && keys.length) return row(1, column(2, value(1), ...keys), { ...graph, grow: 3 })
+  return column(1, value(size === '1x1' || size === '2x1' ? 4 : 2), ...keys, graph)
 }
 
 /** The main field, and the numbers beside it or under it. */

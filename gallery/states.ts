@@ -78,6 +78,7 @@ export function statesOf(type: WidgetType): State[] {
     return { id, name, item: { ...item, ...widget }, context: { byPath: new Map(items.map((one) => [one.path, one])) } }
   }
 
+  if (type.fields?.some(({ show }) => show === 'graph')) return graphStates(type)
   const [first] = previewed
   const isMany = previewed.length > 1
   const notSetUp = { id: 'not-set-up', name: 'Not set up', item: newWidget(type), context: { byPath: new Map() } }
@@ -155,5 +156,55 @@ export function statesOf(type: WidgetType): State[] {
       { widget: { options: {}, root: type.device?.each.replace(/\*$/, LONG_ID).replaceAll('*', 'freshWater') } }
     ),
     notSetUp
+  ]
+}
+
+/** A past that follows another, a little off it. */
+const beside = (past: readonly number[], by: (value: number, index: number) => number) => past.map(by)
+
+/** A graph's states: how many lines it has, and whether anything is known of their past. */
+function graphStates(type: WidgetType): State[] {
+  const { item, context } = sampleOf(type)
+  const path = item.paths!.value!.path
+  const own = context.byPath.get(path)!
+  const past = context.past!.get(path)!
+  const other = { ...own, path: 'sample.other', value: 7.1, meta: { ...own.meta, displayName: 'Apparent wind speed' } }
+  const gusts = beside(past, (value, index) => value + 1.6 + (index % 3) * 0.5)
+  const lulls = beside(past, (value, index) => value - 1.2 - (index % 4) * 0.3)
+  const others = beside(past, (value, index) => value * 0.7 + Math.sin(index / 3))
+  const byPath = new Map([...context.byPath, [other.path, other]])
+  const all = new Map([
+    [path, past],
+    [`${path}:max`, gusts],
+    [`${path}:min`, lulls],
+    [other.path, others]
+  ])
+  const lines = {
+    value2: { path, method: 'max' as const },
+    value3: { path: other.path },
+    value4: { path, method: 'min' as const }
+  }
+  const state = (id: string, name: string, count: number, change: Partial<State['context']> = {}): State => ({
+    id,
+    name,
+    item: { ...item, paths: { ...item.paths, ...Object.fromEntries(Object.entries(lines).slice(0, count - 1)) } },
+    context: { byPath, past: all, ...change }
+  })
+  const zoned: Item = { ...own, meta: { ...own.meta, zones: [{ lower: 10.5, state: 'warn' }] } }
+  return [
+    state('normal', 'One line', 1),
+    state('two', 'Two lines', 2),
+    state('three', 'Three lines', 3),
+    state('four', 'Four lines', 4),
+    state('no-history', 'Without history', 1, { past: undefined }),
+    state('two-no-history', 'Two lines without history', 2, { past: undefined }),
+    state('zones', 'With an alarm zone', 2, { byPath: new Map([...byPath, [path, zoned]]) }),
+    state('stale', 'Not heard lately', 1, { byPath: new Map([[path, { ...own, value: null, timedOut: true }]]) }),
+    state('not-reported', 'Not reported', 1, { byPath: new Map(), past: undefined }),
+    {
+      ...state('long-name', 'Long name', 2),
+      item: { ...state('long-name', '', 2).item, options: { label: LONG_NAME } }
+    },
+    { id: 'not-set-up', name: 'Not set up', item: newWidget(type), context: { byPath: new Map() } }
   ]
 }

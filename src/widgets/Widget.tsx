@@ -39,6 +39,12 @@ export function describe(item: WidgetItem, context: Context) {
   const has = (slot: string) => !reading.absent.has(slot) && !!reading.slots[slot] && said(reading.slots[slot])
   const values = Object.entries(reading.slots).flatMap(([slot, data]) => {
     if (!has(slot)) return []
+    const line = type.slots[slot]?.with
+    if (line) {
+      // A line of the graph's own value says nothing more about now, and any other is a value of its own.
+      if (data.path === reading.slots[line]?.path) return []
+      return [`${data.name} ${saidOf(data)}`]
+    }
     const field = type.fields?.find(({ id }) => id === slot)
     const part = type.fields?.find(({ of }) => of === slot)
     // A whole is said with its part. Without one it says what it is.

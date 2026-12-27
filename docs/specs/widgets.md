@@ -100,7 +100,7 @@ A widget and a dashboard are saved as plain data. A preset is code of this UI's 
 | `number` | The value as text, with its unit | Any value. With `of` it is a line such as "124 L of 200 L", in the longest form that fits: "124 of 200 L", then "124 L", or "of 200 L" when it is the whole that is in an alarm zone. A boat that reports only the whole has "Capacity 200 L", or "of 200 L" |
 | `level` | A bar that fills, with alarm zones marked | A range. Without one it is only the number, since an empty bar would read as an empty tank |
 | `gauge` | A dial with alarm zones, or a number where a dial is too small to read beside another field. An angle has its own kind of dial. See [Angles](#angles) | A range, or an angle |
-| `graph` | A line over time, past or to come. See [Graphs](#graphs) | A path with history, or a series |
+| `graph` | Lines over time, past or to come. See [Graphs](#graphs) | A path, or a series |
 | `state` | The value's alarm state, as a colored mark and its message | A path with zones |
 | `text` | Words from the boat, such as a mode | Text |
 | `light` | Whether something is on, as a lamp with its name | A boolean, or a number where 0 is off |
@@ -129,12 +129,25 @@ An angle to one side of the boat shows no sign, and points to the side with a ch
 ### Graphs
 
 ```json
-{ "id": "history", "show": "graph", "path": "capacity.stateOfCharge", "span": 86400 }
+{
+  "id": "wind",
+  "show": "graph",
+  "path": "environment.wind.speedTrue",
+  "span": 3600,
+  "lines": [{ "id": "gusts", "path": "environment.wind.speedTrue", "method": "max" }]
+}
 ```
 
-A graph of a path shows its past, from the server's History API where a provider is installed, and otherwise what this session has seen. `span` is how far back, in seconds.
+A graph of a path shows its past. `span` is how far back, in seconds, and an hour when left out. The person can choose an hour, six hours, a day or a week.
 
-A graph of something else, such as a tide to come, gets its values from [content](#content-from-a-plugin). Either way the host draws it: the line, the axis, the time now, the units and the alarm zones. In a small tile it is a line with no axis.
+- **It can have several lines** on one axis. The field is its own first line, and `lines` lists the others, each with an `id` and, like a field, a `path` or one the person picks. A line the boat doesn't report is left out. The lines share the first one's unit, so the settings offer a further line only values stored in that unit.
+- **A line's style is the aggregate it draws:** `method` is `average`, `min` or `max` of each stretch of time, in the History API's words, and `average` when left out. The same path as its `average` and its `max` is the wind and its gusts. The person can choose it for each line.
+- **How a line looks is the host's.** Every line has dashes or a weight of its own, so none is told by its color: the first is solid and heaviest. A key beside the number shows a piece of each further line with its newest value, named for its aggregate when it is a line of the graph's own path and for its value when it isn't. A definition can't ask for a look, and a [color](#a-widgets-color) is the person's to choose.
+- **The past comes from the server's History API** where a provider is installed: one question for all the lines, as `GET /signalk/v2/api/history/values?paths=<path>:<method>,…&duration=<span>&resolution=<span / 120>`, asked when the widget comes on screen and again no more than once a minute. A line of one `source` asks for `<path>:<method>|<source>`.
+- **Without a provider it is what this session has seen** since the page was opened, and so it is for a stretch of time the provider has nothing for, and when the provider fails. Nothing says so on the tile: the line starts where it starts.
+- **The newest stretch always has what the boat reports now,** so the line is never behind the number.
+
+A graph of something else, such as a tide to come, gets its values from [content](#content-from-a-plugin). Either way the host draws it: the lines, the axis, the units and the alarm zones. In a small tile it is the lines with no axis. At `2x2` it has the most and the least it holds, the times it runs between, and the first line's alarm zones as bands.
 
 ## Layout belongs to the host
 
@@ -433,6 +446,8 @@ A node is `{ "is": "<primitive>", … }`, and a layout can be a list of alternat
 | `bar` | A level, with zones marked | `value`, `direction` |
 | `gauge` | An arc that fills to the value, with zones | `value` |
 | `state` | The slot's zone as a colored mark and its message | `value` |
+| `graph` | A slot's past as a line, with other slots' on the same axis | `value`, `lines`, `span` |
+| `keys` | A piece of each further line of a graph, with what it is and its newest value | `value`, `lines`, `span` |
 
 In a stack, a `stack`, `value`, `readings`, `equals`, `bar` or `gauge` shares the room there is, and words and marks take what they need. `grow` sets a node's share. A node whose slot the boat doesn't report isn't drawn, and neither is a stack with nothing left in it but words.
 
@@ -456,20 +471,20 @@ A field of a node can hold one of these in place of a value. There is no express
 
 - The format has a version of its own, apart from any app's or any other format's. `widgets` in a definition is the one it needs. A host that is older says so on the tile and draws what it can.
 - A new `show` or a new property that can be bound raises the version.
-- The format has a JSON Schema, [widget.schema.json](../../src/widgets/widget.schema.json). It describes version 1 as it is built, which is less than this page sets out: the examples here use `graph`, `text`, `icon` and `tap`, which no host draws yet. It lets a definition say more than a version knows, and holds one written for a later version only to what every version has, so an older host doesn't refuse the whole widget.
+- The format has a JSON Schema, [widget.schema.json](../../src/widgets/widget.schema.json). It describes version 1 as it is built, which is less than this page sets out: the examples here use `text`, `icon` and `tap`, which no host draws yet. `graph` is part of version 1 as built, for lines of paths. It lets a definition say more than a version knows, and holds one written for a later version only to what every version has, so an older host doesn't refuse the whole widget.
 - The built-in widgets are files in that format, one each in [src/widgets/builtin](../../src/widgets/builtin), with [index.json](../../src/widgets/builtin/index.json) for the order they are offered in. The web UI reads them, and the iOS and Android apps get the same files in `contract/widgets`, with the schema as `schema.json`. A built-in widget also lists its `sizes` and `defaultSize`, which a widget from a plugin or a person doesn't.
 - The fixtures are in [widgets.json](../../test/contract/widgets.json), which an app has as `contract/widgets/cases.json`: a widget, a size, what the boat reports, and which values must be drawn, in order, with the one that leads. Every host that draws the format passes the same fixtures, the web UI, both apps and any other Signal K app alike. They check which fields are shown, and not how.
 
 ## Build order
 
-What exists: widgets saved in Home's layout, a settings form with a path picker, the sizes `1x1` to `2x2`, and ten built-in types: `number`, `bar`, `gauge`, `switch`, `battery`, `tank`, `engine`, `solar-charger`, `charger` and `alternator`, each [a file](#versions). Each is a list of `number`, `level`, `gauge` and `switch` fields, which [fields.ts](../../src/widgets/fields.ts) lays out as a [tree](#a-tree-of-primitives). A tap opens the first value it draws in Data. A `switch` writes `true` and `false` to a path that Signal K marks `supportsPut`, moves at once and is drawn fainter until the path reports what was asked or the write fails, and is off for someone who can't write or when nothing takes the write. It has no `values` and doesn't ask first yet. A dashboard can show an app beside its widgets, with the [panel](home.md#on-other-screens) on a phone. The code is in [src/widgets](../../src/widgets).
+What exists: widgets saved in Home's layout, a settings form with a path picker, the sizes `1x1` to `2x2`, and eleven built-in types: `number`, `bar`, `gauge`, `switch`, `graph`, `battery`, `tank`, `engine`, `solar-charger`, `charger` and `alternator`, each [a file](#versions). Each is a list of `number`, `level`, `gauge`, `switch` and `graph` fields, which [fields.ts](../../src/widgets/fields.ts) lays out as a [tree](#a-tree-of-primitives). A tap opens the first value it draws in Data. A `switch` writes `true` and `false` to a path that Signal K marks `supportsPut`, moves at once and is drawn fainter until the path reports what was asked or the write fails, and is off for someone who can't write or when nothing takes the write. It has no `values` and doesn't ask first yet. A `graph` draws up to four lines of paths from the History API or from what the session has seen. It leads its widget alone, draws nothing from a plugin's content, has no mark for the time now and doesn't take a color. A dashboard can show an app beside its widgets, with the [panel](home.md#on-other-screens) on a phone. The code is in [src/widgets](../../src/widgets).
 
 Each step is small, works on its own, and shapes the one after it.
 
 1. **The [grid](home.md#the-grid),** with things placed anywhere at any size.
 2. **New widget,** from the same fields.
 
-What comes after is chosen from these by what people ask for, in no order yet: the larger view and other taps, the rest of the [controls](#controls), panels, a widget's color, [graphs](#graphs), [plugins](#from-a-plugin) with `signalk-tides` as the first, [drawings](#drawings), a [layout for each screen](home.md#a-layout-for-each-screen), and the iOS and Android apps with [a phone's home screen](#on-a-phones-home-screen), which needs a stage in the [native plan](../native/PLAN.md#stages).
+What comes after is chosen from these by what people ask for, in no order yet: the larger view and other taps, the rest of the [controls](#controls), panels, a widget's color, [plugins](#from-a-plugin) with `signalk-tides` as the first, [drawings](#drawings), a [layout for each screen](home.md#a-layout-for-each-screen), and the iOS and Android apps with [a phone's home screen](#on-a-phones-home-screen), which needs a stage in the [native plan](../native/PLAN.md#stages).
 
 ## Later
 
@@ -484,12 +499,11 @@ What comes after is chosen from these by what people ask for, in no order yet: t
 | Decision | Proposal |
 | --- | --- |
 | Whether a plugin may answer with a drawing, or only with a series | Both, as in [Ways to draw a curve](#ways-to-draw-a-curve) |
-| Whether fields alone look good enough for the built-in widgets | Yes for all ten, at the sizes they have |
+| Whether fields alone look good enough for the built-in widgets | Yes for all eleven, at the sizes they have |
 | Where a plugin declares its widgets | Not settled. A file named in `package.json` can be read without running the plugin, but the server lists and serves only packages that are webapps. A resource type works for any plugin that is turned on, with no change to the server, but the plugin has to register it. The type could be one of its own, or `plotterExtensions` with a second kind of widget beside `iframe` |
 | Sharing the format with Freeboard-SK, Skip and KIP | Once it has proved itself on dashboards here. Where it is written down, and who agrees to a change, aren't settled |
 | Which instruments need an entry of their own in [what a field can show](#what-a-field-can-show), such as a compass, a horizon, or wind with heading and course | Not settled. Each one is drawing code in every host |
 | How a widget shows time that runs by itself, as a clock or a countdown does | Not settled. No field does |
-| Whether a graph can have several lines, such as wind speed with its average | Not settled. A `graph` has one path |
 | Whether a gauge can have another look, such as a steel dial | Not settled. A definition can't ask for one, since looks belong to the host |
 | What a plugin does for a widget that is a map, such as AIS targets around the boat or an anchor watch | Not settled. Its own app in a frame is the only way |
 | Sharing a widget made by hand with everyone aboard | By file at first. An admin saving it to the boat, for everyone's list, can come later |

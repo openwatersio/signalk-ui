@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { cn } from 'cn'
-import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { Card, Row } from '@/components/Card'
 import { EditableSelect } from '@/components/EditableSelect'
 import { BARE, Line } from '@/components/Line'
@@ -34,7 +34,8 @@ import {
   unitsFor,
   type Context
 } from './slots'
-import type { OptionDef, SlotDef, WidgetType } from './types'
+import { METHOD_NAMES } from './Graph'
+import { METHODS, SPANS, type Method, type OptionDef, type SlotDef, type WidgetType } from './types'
 import { Preview } from './Widget'
 
 export const SIZE_NAMES: Record<Size, string> = { '1x1': 'Small', '2x1': 'Wide', '1x2': 'Tall', '2x2': 'Large' }
@@ -212,6 +213,8 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
       <PathPicker
         slot={slot}
         items={items}
+        // A further line of a graph is on the first one's axis.
+        like={slot.with ? context.byPath.get(choiceOf(draft, slot.with)?.path ?? '') : undefined}
         chosen={choiceOf(draft, choosing)?.path}
         onBack={() => setChoosing(undefined)}
         onChoose={(path) => {
@@ -231,6 +234,9 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
   const slots = Object.entries(type.slots).filter(
     ([name, each]) => !device || (each.scaled && context.byPath.has(choiceFor(draft, type, name)?.path ?? ''))
   )
+  // The next line a graph can have: the first one nothing is chosen for, once the graph has its own value.
+  const nextLine = slots.find(([name, each]) => each.with && !choiceOf(draft, name) && choiceOf(draft, each.with))?.[0]
+  const span = slots.find(([, each]) => each.span)?.[1].span
   /** A name chosen from the list or written by hand. Only one of the two is kept, and an automatic name leaves nothing. */
   const setName = (key: 'name' | 'label', next?: string) => {
     const { name: _, label: __, ...options } = draft.options ?? {}
@@ -284,18 +290,74 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
               onChoose={() => setChoosing(DEVICE)}
             />
           ) : (
-            slots.map(([name, each]) => (
-              <SlotFields
-                key={name}
-                part="value"
-                slot={each}
-                choice={choiceOf(draft, name)}
-                context={context}
-                onChoose={() => setChoosing(name)}
-                onChange={(change) => changeSlot(name, change)}
-                onProblem={setHasProblem}
-              />
-            ))
+            // A graph's further lines are there once they are added.
+            slots
+              .filter(([name, each]) => !each.with || choiceOf(draft, name))
+              .map(([name, each]) => (
+                <Fragment key={name}>
+                  <SlotFields
+                    part="value"
+                    slot={each}
+                    choice={choiceOf(draft, name)}
+                    context={context}
+                    onChoose={() => setChoosing(name)}
+                    onChange={(change) => changeSlot(name, change)}
+                    onProblem={setHasProblem}
+                  />
+                  {each.method && choiceOf(draft, name) && (
+                    <Line label={AGGREGATE}>
+                      {(id) => (
+                        <>
+                          <Choice
+                            id={id}
+                            value={choiceOf(draft, name)?.method ?? each.method!}
+                            options={METHODS.map((method): [string, string] => [method, METHOD_NAMES[method]])}
+                            onChange={(method) =>
+                              changeSlot(name, { method: method === each.method ? undefined : (method as Method) })
+                            }
+                          />
+                          {each.with && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label="Remove"
+                              title="Remove"
+                              onClick={() => {
+                                const { [name]: _, ...paths } = draft.paths ?? {}
+                                setDraft({ ...draft, paths })
+                              }}
+                            >
+                              <X />
+                            </Button>
+                          )}
+                        </>
+                      )}
+                    </Line>
+                  )}
+                </Fragment>
+              ))
+          )}
+          {nextLine && (
+            <button
+              type="button"
+              onClick={() => setChoosing(nextLine)}
+              className="flex min-h-14 w-full items-center px-4 py-3 text-left font-medium text-primary outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+            >
+              Add a value
+            </button>
+          )}
+          {span !== undefined && (
+            <Line label={SPAN}>
+              {(id) => (
+                <Choice
+                  id={id}
+                  value={String(optionsOf(draft).span ?? span)}
+                  options={SPANS.map((seconds): [string, string] => [String(seconds), SPAN_NAMES[seconds]])}
+                  onChange={(next) => setOption('span', Number(next) === span ? undefined : Number(next))}
+                />
+              )}
+            </Line>
           )}
         </Card>
         {/* A value's own settings in Data already say how to show it, so most widgets need nothing below here. */}
@@ -312,20 +374,23 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
         </button>
         {isAdvanced && (
           <Card className="mt-1 divide-y">
-            {slots.map(([name, each]) => (
-              <SlotFields
-                key={name}
-                part="more"
-                slot={each}
-                // A device shows several values, so each one's settings say which they are for.
-                heading={device ? each.title : undefined}
-                choice={choiceFor(draft, type, name)}
-                context={context}
-                onChoose={() => setChoosing(name)}
-                onChange={(change) => changeSlot(name, change)}
-                onProblem={setHasProblem}
-              />
-            ))}
+            {/* A graph's further lines are on the first one's axis, in its unit. */}
+            {slots
+              .filter(([, each]) => !each.with)
+              .map(([name, each]) => (
+                <SlotFields
+                  key={name}
+                  part="more"
+                  slot={each}
+                  // A device shows several values, so each one's settings say which they are for.
+                  heading={device ? each.title : undefined}
+                  choice={choiceFor(draft, type, name)}
+                  context={context}
+                  onChoose={() => setChoosing(name)}
+                  onChange={(change) => changeSlot(name, change)}
+                  onProblem={setHasProblem}
+                />
+              ))}
             <Line label="Name">
               {(id) => (
                 <EditableSelect
@@ -387,6 +452,11 @@ function Choice({ id, value, options, onChange }: ChoiceProps) {
     </Select>
   )
 }
+
+// TODO(brandon): the two rows' names are his to choose. These are Signal K's word for it and the format's.
+const AGGREGATE = 'Aggregate'
+const SPAN = 'Span'
+const SPAN_NAMES: Record<(typeof SPANS)[number], string> = { 3600: '1 h', 21600: '6 h', 86400: '24 h', 604800: '7 d' }
 
 // A select can't hold an empty value, so this stands for "whatever it would be anyway".
 const SAME = '-'
@@ -708,15 +778,17 @@ function DevicePicker({ type, items, context, chosen, onBack, onChoose }: Device
 interface PathPickerProps {
   slot: SlotDef
   items: readonly Item[]
+  /** The value whose unit the ones offered share. */
+  like?: Item
   chosen?: string
   onBack: () => void
   onChoose: (path: string) => void
 }
 
 /** The boat's values that can fill a slot, to search and pick from. */
-function PathPicker({ slot, items, chosen, onBack, onChoose }: PathPickerProps) {
+function PathPicker({ slot, items, like, chosen, onBack, onChoose }: PathPickerProps) {
   const [query, setQuery] = useState('')
-  const fitting = useMemo(() => candidates(items, slot), [items, slot])
+  const fitting = useMemo(() => candidates(items, slot, like), [items, slot, like])
   const found = fitting.filter((item) => matches(item, query))
   return (
     <>

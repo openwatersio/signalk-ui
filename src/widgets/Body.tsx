@@ -5,6 +5,7 @@ import type { Size } from '@/home/model'
 import { Sided } from '@/components/Sided'
 import { LEVEL_ICONS } from '@/notifications/levels'
 import { Switch } from './Control'
+import { Graph, Keys } from './Graph'
 import { useFitting, useHeld } from './fit'
 import { WIDGET_ICONS } from './icons'
 import { saidOf, severityOf, shareOf, zoneShares, type SlotData, type State } from './slots'
@@ -47,7 +48,7 @@ const wholeOf = (part: Part, { slots, absent }: Drawing) =>
   typeof part.of === 'string' && !absent.has(part.of) ? slots[part.of] : undefined
 
 // The parts that are drawn to fill what room there is. Words and marks take only what they need.
-const GROWS = new Set(['stack', 'value', 'readings', 'equals', 'bar', 'gauge', 'switch'])
+const GROWS = new Set(['stack', 'value', 'readings', 'equals', 'bar', 'gauge', 'switch', 'graph'])
 /** How a part shares a stack's room with its siblings. */
 const room = (part: Part): CSSProperties => {
   const grow = typeof part.grow === 'number' && part.grow >= 0 ? part.grow : GROWS.has(part.is) ? 1 : 0
@@ -675,6 +676,20 @@ function state(part: Part, drawing: Drawing) {
   )
 }
 
+/** What a graph and its key draw from: the first line's slot, then the others' that the boat reports. */
+function graphOf(part: Part, { slots, absent, options, size }: Drawing) {
+  const names = [part.value, ...(Array.isArray(part.lines) ? part.lines : [])]
+  return {
+    slots: names.flatMap((name) => {
+      const slot = typeof name === 'string' && !absent.has(name) ? slots[name] : undefined
+      return slot ? [slot] : []
+    }),
+    span: typeof part.span === 'number' ? part.span : 0,
+    options,
+    size
+  }
+}
+
 const PARTS: Record<string, (part: Part, drawing: Drawing) => ReactNode> = {
   stack,
   value,
@@ -686,5 +701,7 @@ const PARTS: Record<string, (part: Part, drawing: Drawing) => ReactNode> = {
   bar,
   gauge,
   state,
-  switch: (part, drawing) => <Switch part={part} drawing={drawing} />
+  switch: (part, drawing) => <Switch part={part} drawing={drawing} />,
+  graph: (part, drawing) => <Graph {...graphOf(part, drawing)} style={room(part)} />,
+  keys: (part, drawing) => <Keys {...graphOf(part, drawing)} />
 }

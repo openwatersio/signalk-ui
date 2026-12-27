@@ -1,0 +1,60 @@
+{
+  "widgets": 1,
+  "id": "graph",
+  "name": "Graph",
+  "description": "A value over time, as a line.",
+  "category": "Basics",
+  "sizes": ["1x1", "2x1", "1x2", "2x2"],
+  "defaultSize": "2x1",
+  "fields": [
+    {
+      "id": "value",
+      "show": "graph",
+      "title": "Value",
+      "required": true,
+      "main": true,
+      "span": 3600,
+      "lines": [
+        {
+          "id": "value2"
+        },
+        {
+          "id": "value3"
+        },
+        {
+          "id": "value4"
+        }
+      ]
+    }
+  ],
+  "options": {
+    "type": "object",
+    "properties": {
+      "decimals": {
+        "type": "integer",
+        "title": "Decimal places",
+        "minimum": 0,
+        "maximum": 3
+      }
+    }
+  },
+  "preview": {
+    "value": {
+      "name": "True wind speed",
+      "value": 9.6,
+      "meta": {
+        "units": "m/s",
+        "displayUnits": {
+          "formula": "value * 1.94384",
+          "symbol": "kn",
+          "displayFormat": "0.0"
+        }
+      },
+      "history": [
+        8.22, 8.34, 8.82, 8.8, 8.82, 8.92, 8.61, 8.66, 8.81, 9.12, 8.71, 8.53, 8.16, 8.54, 8.77, 8.33, 8.86, 9.34, 9.47,
+        9.54, 9.16, 8.66, 8.72, 8.3, 8.05, 7.86, 7.48, 7.57, 7.62, 8.08, 8.17, 8.38, 8.43, 8.63, 8.62, 8.43, 8.97, 9.47,
+        9.77, 9.6
+      ]
+    }
+  }
+}

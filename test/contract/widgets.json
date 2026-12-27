@@ -1,5 +1,5 @@
 {
-  "about": "Widgets: which values a built-in widget draws at a size, for what the boat reports. `widget` is the id of a definition in src/widgets/builtin, which an app has beside this file as <id>.json. `reported` lists the values the boat reports, by the id of the field, or by the path in `of` for the whole a field is part of. `states` gives the alarm zone a value is in, for the ones that are in one. `shows` is every value drawn, in the order they are drawn, and `main` is the one that leads: drawn largest, or as the bar, dial or switch. A case with no `main` draws its values as equals. A field marked `required` is drawn whether or not the boat reports it, with nothing in it, and any other field the boat doesn't report is left out. The cases say which values are drawn and not how. A value the server stopped hearing counts as reported, and so does a switch that is waiting or can't be used: none of those changes which values are drawn.",
+  "about": "Widgets: which values a built-in widget draws at a size, for what the boat reports. `widget` is the id of a definition in src/widgets/builtin, which an app has beside this file as <id>.json. `reported` lists the values the boat reports, by the id of the field, by the id of a graph's line, or by the path in `of` for the whole a field is part of. `states` gives the alarm zone a value is in, for the ones that are in one. `shows` is every value drawn, in the order they are drawn, and `main` is the one that leads: drawn largest, or as the bar, dial or switch. A case with no `main` draws its values as equals. A field marked `required` is drawn whether or not the boat reports it, with nothing in it, and any other field the boat doesn't report is left out. The cases say which values are drawn and not how. A value the server stopped hearing counts as reported, and so does a switch that is waiting or can't be used: none of those changes which values are drawn. A graph draws its own value, as a number and as a line, and every further line the boat reports; where its past comes from changes none of that.",
   "cases": [
     {
       "name": "Number at 1x1, with everything reported",
@@ -206,7 +206,7 @@
       "shows": ["voltage", "current"]
     },
     {
-      "name": "Number whose value the boat doesn’t report still draws it, with nothing in it",
+      "name": "Number whose value the boat doesn\u2019t report still draws it, with nothing in it",
       "widget": "number",
       "size": "1x1",
       "reported": [],
@@ -214,7 +214,7 @@
       "main": "value"
     },
     {
-      "name": "Switch whose value the boat doesn’t report still draws it, and it can’t be used",
+      "name": "Switch whose value the boat doesn\u2019t report still draws it, and it can\u2019t be used",
       "widget": "switch",
       "size": "1x1",
       "reported": [],
@@ -455,6 +455,102 @@
       "reported": ["voltage"],
       "shows": ["voltage"],
       "main": "voltage"
+    },
+    {
+      "name": "Graph at 1x1 with one line shows its value",
+      "widget": "graph",
+      "size": "1x1",
+      "reported": ["value"],
+      "shows": ["value"],
+      "main": "value"
+    },
+    {
+      "name": "Graph at 1x1 with a second line shows both",
+      "widget": "graph",
+      "size": "1x1",
+      "reported": ["value", "value2"],
+      "shows": ["value", "value2"],
+      "main": "value"
+    },
+    {
+      "name": "Graph at 2x1 with one line shows its value",
+      "widget": "graph",
+      "size": "2x1",
+      "reported": ["value"],
+      "shows": ["value"],
+      "main": "value"
+    },
+    {
+      "name": "Graph at 2x1 with a second line shows both",
+      "widget": "graph",
+      "size": "2x1",
+      "reported": ["value", "value2"],
+      "shows": ["value", "value2"],
+      "main": "value"
+    },
+    {
+      "name": "Graph at 1x2 with one line shows its value",
+      "widget": "graph",
+      "size": "1x2",
+      "reported": ["value"],
+      "shows": ["value"],
+      "main": "value"
+    },
+    {
+      "name": "Graph at 1x2 with a second line shows both",
+      "widget": "graph",
+      "size": "1x2",
+      "reported": ["value", "value2"],
+      "shows": ["value", "value2"],
+      "main": "value"
+    },
+    {
+      "name": "Graph at 2x2 with one line shows its value",
+      "widget": "graph",
+      "size": "2x2",
+      "reported": ["value"],
+      "shows": ["value"],
+      "main": "value"
+    },
+    {
+      "name": "Graph at 2x2 with a second line shows both",
+      "widget": "graph",
+      "size": "2x2",
+      "reported": ["value", "value2"],
+      "shows": ["value", "value2"],
+      "main": "value"
+    },
+    {
+      "name": "Graph at 2x2 with four lines shows them all",
+      "widget": "graph",
+      "size": "2x2",
+      "reported": ["value", "value2", "value3", "value4"],
+      "shows": ["value", "value2", "value3", "value4"],
+      "main": "value"
+    },
+    {
+      "name": "Graph at 1x1 with four lines shows them all",
+      "widget": "graph",
+      "size": "1x1",
+      "reported": ["value", "value2", "value3", "value4"],
+      "shows": ["value", "value2", "value3", "value4"],
+      "main": "value"
+    },
+    {
+      "name": "Graph at 2x1 whose second line the boat doesn't report leaves it out and keeps the third",
+      "widget": "graph",
+      "size": "2x1",
+      "reported": ["value", "value3"],
+      "shows": ["value", "value3"],
+      "main": "value"
+    },
+    {
+      "name": "Graph at 2x1 that the boat doesn't report still shows its own value, with nothing in it",
+      "widget": "graph",
+      "size": "2x1",
+      "reported": [],
+      "shows": ["value"],
+      "main": "value"
     }
   ]
 }

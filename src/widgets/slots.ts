@@ -17,7 +17,16 @@ import { withDefaultFormat, withDefaults } from '@/data/metadata'
 import { convert, numberParts, unitOf, withUnit, type DisplayUnits } from '@/data/units'
 import { newId, type Size, type SlotChoice, type WidgetItem } from '@/home/model'
 import type { UnitDefinition } from '@/server/types'
-import { MAX_DECIMALS, type DeviceDef, type Kind, type SlotDef, type WidgetType } from './types'
+import {
+  MAX_DECIMALS,
+  METHODS,
+  SPANS,
+  type DeviceDef,
+  type Kind,
+  type Method,
+  type SlotDef,
+  type WidgetType
+} from './types'
 
 /** Where a value stands against its zones. Outside every zone it is normal. */
 export type State = 'normal' | Level
@@ -37,6 +46,10 @@ export interface SlotData {
   source?: string
   /** Signal K says that something takes a write to it. */
   isWritable: boolean
+  /** For a line of a graph, the aggregate it draws. */
+  method?: Method
+  /** A made-up past, oldest first, for a picture of a graph. */
+  past?: readonly number[]
   /** The value as people read it, without its unit. */
   text: string
   unit?: string
@@ -86,12 +99,15 @@ const pattern = (suggestion: string) =>
       .join('\\.')}$`
   )
 
-/** The paths that can fill a slot, with the ones its type suggests first. */
-export function candidates(items: readonly Item[], slot: SlotDef): Item[] {
+/**
+ * The paths that can fill a slot, with the ones its type suggests first. A further line of a graph shares the first
+ * one's axis, so `like` is the first one's path and only values stored in its unit are offered.
+ */
+export function candidates(items: readonly Item[], slot: SlotDef, like?: Item): Item[] {
   const suggested = [slot.suggest ?? []].flat().map(pattern)
   const isSuggested = (item: Item) => suggested.some((each) => each.test(item.path))
   return items
-    .filter((item) => fits(item, slot.kind))
+    .filter((item) => fits(item, slot.kind) && (!like || item.meta?.units === like.meta?.units))
     .map((item, index) => ({ item, index }))
     .sort((a, b) => Number(isSuggested(b.item)) - Number(isSuggested(a.item)) || a.index - b.index)
     .map(({ item }) => item)
@@ -182,13 +198,21 @@ export function zoneShares({ scale, zero, zones }: Drawn) {
 
 export interface Context {
   byPath: ReadonlyMap<string, Item>
+  /** A made-up past for a value, oldest first, by path or by `path:method`. A picture of a graph is drawn with it. */
+  past?: ReadonlyMap<string, readonly number[]>
   definitions?: Record<string, UnitDefinition>
 }
 
 export function slotData(
   choice: SlotChoice | undefined,
-  { byPath, definitions }: Context,
-  { label, decimals, isDial, isFlag }: { label?: string; decimals?: number; isDial?: boolean; isFlag?: boolean } = {}
+  { byPath, definitions, past }: Context,
+  {
+    label,
+    decimals,
+    isDial,
+    isFlag,
+    method
+  }: { label?: string; decimals?: number; isDial?: boolean; isFlag?: boolean; method?: Method } = {}
 ): SlotData {
   const item = choice ? byPath.get(choice.path) : undefined
   // One source's reading has its own value and its own silence.
@@ -243,6 +267,8 @@ export function slotData(
     path: choice?.path,
     source: choice?.source,
     isWritable: item?.meta?.supportsPut === true,
+    ...(method && { method: choice?.method ?? method }),
+    ...(method && choice && { past: past?.get(`${choice.path}:${choice.method ?? method}`) ?? past?.get(choice.path) }),
     ...read(),
     read,
     name: label || (named ? itemName(named) : ''),
@@ -273,7 +299,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 export function choiceOf(item: WidgetItem, slot: string): SlotChoice | undefined {
   const value: unknown = isRecord(item.paths) ? item.paths[slot] : undefined
   if (!isRecord(value) || typeof value.path !== 'string' || !value.path) return undefined
-  const { path, source, unit, scale, zero, sides, ignoreZones } = value
+  const { path, source, unit, scale, zero, sides, ignoreZones, method } = value
   const { lower, upper } = isRecord(scale) ? scale : {}
   return {
     path,
@@ -282,7 +308,8 @@ export function choiceOf(item: WidgetItem, slot: string): SlotChoice | undefined
     ...(typeof lower === 'number' && typeof upper === 'number' && upper > lower && { scale: { lower, upper } }),
     ...((zero === 'top' || zero === 'bottom') && { zero }),
     ...(typeof sides === 'boolean' && { sides }),
-    ...(ignoreZones === true && { ignoreZones })
+    ...(ignoreZones === true && { ignoreZones }),
+    ...(METHODS.includes(method as Method) && { method: method as Method })
   }
 }
 
@@ -382,9 +409,16 @@ export function deviceNames(
 }
 
 /** The options every type has, where they hold what they should. */
-export function optionsOf(item: WidgetItem): { label?: string; name?: 'short' | 'full'; decimals?: number } {
-  const { label, name, decimals } = isRecord(item.options) ? item.options : {}
+export function optionsOf(item: WidgetItem): {
+  label?: string
+  name?: 'short' | 'full'
+  decimals?: number
+  span?: number
+} {
+  const { label, name, decimals, span } = isRecord(item.options) ? item.options : {}
   return {
+    // How far back a graph goes, when it is one of the choices.
+    span: SPANS.includes(span as (typeof SPANS)[number]) ? (span as number) : undefined,
     name: name === 'short' || name === 'full' ? name : undefined,
     label: typeof label === 'string' && label ? label : undefined,
     // No more than the settings offer. More than a number can be given would stop the tile from drawing at all.
@@ -425,7 +459,8 @@ export function sampleOf(type: WidgetType, size?: Size): { item: WidgetItem; con
     context: {
       byPath: new Map(
         samples.map(([slot, { value, meta }]) => [pathOf(slot), { path: pathOf(slot), value, meta, values: {} }])
-      )
+      ),
+      past: new Map(samples.flatMap(([slot, { history }]) => (history ? [[pathOf(slot), history]] : [])))
     }
   }
 }
@@ -462,13 +497,17 @@ export function readWidget(item: WidgetItem, type: WidgetType | undefined, conte
   const absent = new Set<string>()
   let main: Reading['main']
   for (const [name, slot] of Object.entries(type?.slots ?? {})) {
-    const choice = choiceFor(item, type, name)
+    const own = choiceFor(item, type, name)
+    // A graph's further lines are on the first one's axis, so they are shown in its unit.
+    const choice = own && slot.with ? { ...own, unit: choiceFor(item, type, slot.with)?.unit } : own
     // A name someone wrote is the widget's, and each slot of a device keeps its own.
     const data = slotData(choice, context, {
       decimals: options.decimals,
       isDial: slot.dial,
       isFlag: slot.kind === 'boolean',
-      label: type?.device ? undefined : options.label
+      method: slot.method,
+      // A graph's further lines are other values, each with its own name.
+      label: type?.device || slot.with ? undefined : options.label
     })
     slots[name] = data
     if (!slot.required && !data.isKnown) absent.add(name)
