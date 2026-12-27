@@ -170,6 +170,8 @@ html[data-photo] {
   --primary: #fff;
   --primary-foreground: #0c1420;
   --logo-ink: #fff;
+  /* Signal K blue as the dark look has it, for what is on: the look's own blue is white here. */
+  --switch-on: #2a4bcc;
   --destructive: #ffb3a4;
   --warning: #ffd27a;
 }

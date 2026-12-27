@@ -343,7 +343,7 @@ A path that is only read needs no control: `light` shows whether something is on
 
 ### Every control
 
-- **It shows what the boat reports,** not what was last pressed. After a write it shows as waiting until the path changes or the write fails, and a failure says why.
+- **It answers a touch at once, and settles on what the boat reports.** A touch moves it straight away, drawn fainter until the path reports what was asked. A write that fails, or one the boat never confirms, puts it back, and a failure says why. A screen reader is told what the boat reports throughout.
 - **It can ask first,** with `"confirm": "Raise the anchor?"`. The host can ask on its own as well, and the widget can't turn that off. A held button doesn't ask, since holding it is the deliberate part.
 - **It is off when the person can't write.** One whose value is stale still works, and says that it doesn't know what is on, because a pump may have to be stopped when its sensor has gone quiet. Signal K says what a value last was when it stops hearing it, and the switch stays there. Where it doesn't say, the switch is drawn at neither side and a touch turns it off.
 - **It keeps its own touches.** Dragging a slider doesn't scroll the dashboard. A slider writes when it is let go, or as it moves with `"live": true`, five times a second at most.
@@ -462,7 +462,7 @@ A field of a node can hold one of these in place of a value. There is no express
 
 ## Build order
 
-What exists: widgets saved in Home's layout, a settings form with a path picker, the sizes `1x1` to `2x2`, and ten built-in types: `number`, `bar`, `gauge`, `switch`, `battery`, `tank`, `engine`, `solar-charger`, `charger` and `alternator`, each [a file](#versions). Each is a list of `number`, `level`, `gauge` and `switch` fields, which [fields.ts](../../src/widgets/fields.ts) lays out as a [tree](#a-tree-of-primitives). A tap opens the first value it draws in Data. A `switch` writes `true` and `false` to a path that Signal K marks `supportsPut`, shows as waiting until the path reports what was asked or the write fails, and is off for someone who can't write or when nothing takes the write. It has no `values` and doesn't ask first yet. A dashboard can show an app beside its widgets, with the [panel](home.md#on-other-screens) on a phone. The code is in [src/widgets](../../src/widgets).
+What exists: widgets saved in Home's layout, a settings form with a path picker, the sizes `1x1` to `2x2`, and ten built-in types: `number`, `bar`, `gauge`, `switch`, `battery`, `tank`, `engine`, `solar-charger`, `charger` and `alternator`, each [a file](#versions). Each is a list of `number`, `level`, `gauge` and `switch` fields, which [fields.ts](../../src/widgets/fields.ts) lays out as a [tree](#a-tree-of-primitives). A tap opens the first value it draws in Data. A `switch` writes `true` and `false` to a path that Signal K marks `supportsPut`, moves at once and is drawn fainter until the path reports what was asked or the write fails, and is off for someone who can't write or when nothing takes the write. It has no `values` and doesn't ask first yet. A dashboard can show an app beside its widgets, with the [panel](home.md#on-other-screens) on a phone. The code is in [src/widgets](../../src/widgets).
 
 Each step is small, works on its own, and shapes the one after it.
 

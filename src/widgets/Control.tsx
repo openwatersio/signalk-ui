@@ -28,9 +28,9 @@ const isArranging = (element: Element) => !!element.closest('[aria-haspopup="men
 export const REPORT_WAIT_MS = 3000
 
 /**
- * A switch that sets a value on the boat, with the word for how it stands. It shows what the boat reports and never
- * what was last pressed: after a touch it is drawn between the two until the boat reports what was asked for or the
- * write fails. See "Controls" in docs/specs/widgets.md.
+ * A switch that sets a value on the boat, with the word for how it stands. A touch moves it at once, drawn fainter
+ * until the boat reports what was asked for, and it goes back when the write fails or the boat never says so. See
+ * "Controls" in docs/specs/widgets.md.
  */
 export function Switch({ part, drawing }: { part: Part; drawing: Drawing }) {
   const slot = typeof part.value === 'string' ? drawing.slots[part.value] : undefined
@@ -101,6 +101,9 @@ function Control({ slot, path, part, drawing }: ControlProps) {
 
   const isWide = drawing.size === '2x1'
   const isSmall = drawing.size === '1x1'
+  // A touch moves it at once, drawn fainter until the boat says the same. A write that fails puts it back.
+  const isShownOn = asked ? asked.to : isOn
+  const isBetween = isUnknown && !asked
   return (
     <span
       style={{ flex: `${typeof part.grow === 'number' ? part.grow : 1} 1 0` }}
@@ -115,29 +118,32 @@ function Control({ slot, path, part, drawing }: ControlProps) {
           'min-w-0 leading-tight font-semibold',
           isSmall ? 'text-lg' : 'text-3xl',
           // The words are longer than the one they stand in for.
-          slot.isStale && (isSmall ? 'text-sm' : isWide ? 'text-lg' : 'text-xl'),
+          slot.isStale && !asked && (isSmall ? 'text-sm' : isWide ? 'text-lg' : 'text-xl'),
           isWaiting && 'opacity-55'
         )}
       >
-        {slot.isStale ? 'Not heard lately' : slot.text}
+        {asked ? (asked.to ? 'On' : 'Off') : slot.isStale ? 'Not heard lately' : slot.text}
       </span>
       <button
         type="button"
         role="switch"
+        // What the boat reports, whatever is drawn while a write is on its way.
         aria-checked={isOn}
         aria-label={slot.name}
         // A switch is on or off to a screen reader, so the word beside it says when it is neither.
         aria-describedby={word}
         aria-busy={isWaiting || undefined}
         aria-disabled={!isUsable || undefined}
+        data-shows={isBetween ? undefined : isShownOn ? 'on' : 'off'}
         onClick={press}
         className={cn(
           // Wider and taller to a finger than it is drawn, so a touch near it is not a touch on the tile.
           'relative flex-none rounded-full outline-none after:absolute after:-inset-x-2 after:-inset-y-2.5 focus-visible:ring-3 focus-visible:ring-ring/50',
-          'transition-colors motion-reduce:transition-none [[aria-haspopup=menu]_&]:pointer-events-none',
+          'transition-[background-color,opacity] motion-reduce:transition-none [[aria-haspopup=menu]_&]:pointer-events-none',
           isSmall ? 'h-7 w-12' : 'h-10 w-[4.5rem]',
-          isOn && !isWaiting ? 'bg-primary' : 'bg-muted-foreground/35',
-          isWaiting && 'outline-2 outline-offset-2 outline-muted-foreground outline-dashed',
+          // Signal K's blue in every look. Over Home's photo the look's own blue is white, so the photo names one.
+          isShownOn && !isBetween ? 'bg-(--switch-on,var(--logo-ink))' : 'bg-muted-foreground/35',
+          isWaiting && 'opacity-60',
           !isUsable && 'cursor-not-allowed opacity-50'
         )}
       >
@@ -145,15 +151,15 @@ function Control({ slot, path, part, drawing }: ControlProps) {
           className={cn(
             'pointer-events-none absolute top-0.5 left-0.5 block rounded-full transition-transform motion-reduce:transition-none',
             isSmall ? 'size-6' : 'size-9',
-            isWaiting || isUnknown
+            isBetween
               ? isSmall
                 ? 'translate-x-2.5'
                 : 'translate-x-4'
-              : isOn && (isSmall ? 'translate-x-5' : 'translate-x-8'),
-            // Over Home's photo the page's own color is clear, in the light look too, so the thumb takes the words' color there.
-            isOn && !isWaiting
-              ? 'bg-primary-foreground'
-              : 'bg-background in-data-photo:bg-foreground dark:bg-foreground'
+              : isShownOn && (isSmall ? 'translate-x-5' : 'translate-x-8'),
+            // Light in every look but Night, which has no light color: over Home's photo the page's own color is clear,
+            // so the thumb takes the words' color there.
+            'bg-background in-data-photo:bg-foreground dark:bg-foreground',
+            isShownOn && !isBetween && '[[data-theme=night]_&]:bg-primary-foreground'
           )}
         />
       </button>
