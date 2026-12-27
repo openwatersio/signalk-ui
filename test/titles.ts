@@ -2,7 +2,7 @@
  * Every address the UI has, with one to open and the name its tab then has, or the
  * whole title where that already names Signal K. The name is left out where it depends on
  * what a test before this one left on the server, such as the boat's name. src/app/titles.test.ts checks that no address is missing, and
- * test/e2e/titles.spec.ts opens each one.
+ * test/e2e/layout.spec.ts opens each one.
  */
 export const TITLES: Record<string, { address: string; name?: string; title?: string | RegExp; signedOut?: boolean }> =
   {
