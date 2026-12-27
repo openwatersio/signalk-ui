@@ -1,5 +1,5 @@
 {
-  "about": "Widgets: which values a built-in widget draws at a size, for what the boat reports. `widget` is the id of a definition in src/widgets/builtin, which an app has as widget.<id>.json. `reported` lists the values the boat reports, by the id of the field, or by the path in `of` for the whole a field is part of. `states` gives the alarm zone a value is in, for the ones that are in one. `shows` is every value drawn, in the order they are drawn, and `main` is the one that leads: drawn largest, or as the bar, dial or switch. A case with no `main` draws its values as equals. The cases say which values are drawn and not how. A value the server stopped hearing counts as reported, and so does a switch that is waiting or can't be used: none of those changes which values are drawn.",
+  "about": "Widgets: which values a built-in widget draws at a size, for what the boat reports. `widget` is the id of a definition in src/widgets/builtin, which an app has beside this file as <id>.json. `reported` lists the values the boat reports, by the id of the field, or by the path in `of` for the whole a field is part of. `states` gives the alarm zone a value is in, for the ones that are in one. `shows` is every value drawn, in the order they are drawn, and `main` is the one that leads: drawn largest, or as the bar, dial or switch. A case with no `main` draws its values as equals. A field marked `required` is drawn whether or not the boat reports it, with nothing in it, and any other field the boat doesn't report is left out. The cases say which values are drawn and not how. A value the server stopped hearing counts as reported, and so does a switch that is waiting or can't be used: none of those changes which values are drawn.",
   "cases": [
     {
       "name": "Number at 1x1, with everything reported",
@@ -206,18 +206,20 @@
       "shows": ["voltage", "current"]
     },
     {
-      "name": "Number with nothing reported draws no value",
+      "name": "Number whose value the boat doesn’t report still draws it, with nothing in it",
       "widget": "number",
       "size": "1x1",
       "reported": [],
-      "shows": []
+      "shows": ["value"],
+      "main": "value"
     },
     {
-      "name": "Switch with nothing reported draws no value",
+      "name": "Switch whose value the boat doesn’t report still draws it, and it can’t be used",
       "widget": "switch",
       "size": "1x1",
       "reported": [],
-      "shows": []
+      "shows": ["value"],
+      "main": "value"
     },
     {
       "name": "Battery at 2x1 that reports no charge leads with its voltage",

@@ -182,7 +182,7 @@ Only real devices can answer the rest: whether an alarm wakes someone, a whole n
 | Colors and other tokens | [design/tokens.json](../../design/tokens.json), which also generates [tokens.css](../../src/styles/tokens.css) | Each app generates its own colors from the same file. Nobody copies a hex code |
 | Rules | `test/contract/*.json`: inputs and expected results for units, the data tree, names, search, colors, layouts and schemas | All three run the same cases |
 | Names, short lines and categories for plugins | [starter-set.md](../../src/plugins/starter-set.md) | Bundled when the app is built, once Plugins is |
-| The built-in widgets | [src/widgets/builtin](../../src/widgets/builtin), in the format [widget.schema.json](../../src/widgets/widget.schema.json) describes, and [widgets.json](../../test/contract/widgets.json) for which values each draws at a size | Copied to each app's `contract` folder. Neither app reads them yet |
+| The built-in widgets | [src/widgets/builtin](../../src/widgets/builtin), in the format [widget.schema.json](../../src/widgets/widget.schema.json) describes, and [widgets.json](../../test/contract/widgets.json) for which values each draws at a size | Copied to `contract/widgets` in each app. Neither app reads them yet |
 | How notifications get louder | [ladder.json](../../test/contract/ladder.json) | All three run the same cases |
 | Pages | The routes in [App.tsx](../../src/app/App.tsx) | Each app's parity list has a row for every one, and CI fails if one is missing |
 | Behavior and wording | The docs, and the pages themselves | Read by whoever ports the change |

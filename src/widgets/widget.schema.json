@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/openwatersio/signalk-ui/blob/main/src/widgets/widget.schema.json",
   "title": "A Signal K widget",
-  "description": "What a widget shows, as a list of fields the host lays out. This is version 1 of the format, as the web UI draws it. A later version adds properties and kinds of field, so a host ignores a property it doesn't know and reads `widgets` to tell whether it can draw everything.",
+  "description": "What a widget shows, as a list of fields the host lays out. This describes version 1 of the format as the web UI draws it, which is less than docs/specs/widgets.md sets out. A definition may say more than a host knows: a host passes over a property it doesn't know, and reads `widgets` to tell whether it can draw everything. A definition written for a later version is held only to what every version has.",
   "type": "object",
   "required": ["widgets", "id", "name", "description", "category", "fields"],
   "properties": {
@@ -11,22 +11,44 @@
       "type": "integer",
       "minimum": 1
     },
-    "id": { "description": "Unique within where it comes from.", "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
-    "name": { "type": "string", "minLength": 1 },
-    "description": { "type": "string", "minLength": 1 },
-    "category": { "description": "Where it is listed when people add one.", "type": "string", "minLength": 1 },
+    "id": {
+      "description": "Unique within where it comes from.",
+      "type": "string",
+      "minLength": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "category": {
+      "description": "Where it is listed when people add one.",
+      "type": "string",
+      "minLength": 1
+    },
     "device": {
       "description": "For a widget about one device. The person picks the device, and each field's path is under it.",
       "type": "object",
       "required": ["title", "each", "noun"],
       "properties": {
-        "title": { "description": "What the settings call it.", "type": "string", "minLength": 1 },
+        "title": {
+          "description": "What the settings call it.",
+          "type": "string",
+          "minLength": 1
+        },
         "each": {
           "description": "Where such devices are, with `*` for each part of the path that tells one from another.",
           "type": "string",
           "pattern": "\\*"
         },
-        "noun": { "description": "What one is, said after its own name.", "type": "string", "minLength": 1 },
+        "noun": {
+          "description": "What one is, said after its own name.",
+          "type": "string",
+          "minLength": 1
+        },
         "sample": {
           "description": "A made-up one's name, for the picture in the list. Built-in types only.",
           "type": "string"
@@ -37,37 +59,57 @@
       "description": "What it shows, most important first.",
       "type": "array",
       "minItems": 1,
-      "items": { "$ref": "#/$defs/field" }
+      "items": {
+        "$ref": "#/$defs/field"
+      }
     },
     "options": {
       "description": "What can be set besides the values, as a JSON Schema object.",
       "type": "object",
       "required": ["type", "properties"],
       "properties": {
-        "type": { "const": "object" },
-        "properties": { "type": "object", "additionalProperties": { "$ref": "#/$defs/option" } }
+        "type": {
+          "const": "object"
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/option"
+          }
+        }
       }
     },
     "preview": {
       "description": "A sample value for each field, and for the whole a field is part of, for the picture in the list.",
       "type": "object",
-      "additionalProperties": { "$ref": "#/$defs/sample" }
+      "additionalProperties": {
+        "$ref": "#/$defs/sample"
+      }
     },
     "sizes": {
       "description": "The sizes it is offered in, the first being how it looks best. Built-in types only: a widget from a plugin or a person doesn't list its own.",
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,
-      "items": { "$ref": "#/$defs/size" }
+      "items": {
+        "$ref": "#/$defs/size"
+      }
     },
     "defaultSize": {
       "description": "The size a new one has. Built-in types only.",
       "$ref": "#/$defs/size"
     }
   },
-  "dependentRequired": { "sizes": ["defaultSize"], "defaultSize": ["sizes"] },
+  "dependentRequired": {
+    "sizes": ["defaultSize"],
+    "defaultSize": ["sizes"]
+  },
   "$defs": {
-    "size": { "description": "Columns by rows.", "type": "string", "pattern": "^[1-9][0-9]*x[1-9][0-9]*$" },
+    "size": {
+      "description": "Columns by rows.",
+      "type": "string",
+      "pattern": "^[1-9][0-9]*x[1-9][0-9]*$"
+    },
     "paths": {
       "description": "A path, with `*` for one part of it.",
       "type": "string",
@@ -77,10 +119,15 @@
       "type": "object",
       "required": ["id", "show"],
       "properties": {
-        "id": { "description": "Unique in the widget.", "type": "string", "minLength": 1 },
+        "id": {
+          "description": "Unique in the widget.",
+          "type": "string",
+          "minLength": 1
+        },
         "show": {
           "description": "How it is shown. A new kind raises the format's version.",
-          "enum": ["number", "level", "gauge", "switch"]
+          "type": "string",
+          "minLength": 1
         },
         "path": {
           "description": "Where its value is. Under the device, when the widget has one. Left out, the person picks it.",
@@ -92,40 +139,101 @@
           "type": "string",
           "minLength": 1
         },
-        "title": { "description": "Its name, where the path's own won't do.", "type": "string", "minLength": 1 },
-        "label": { "description": "A word shown beside the value.", "type": "string", "minLength": 1 },
-        "main": { "description": "The one thing to see at a glance. One field at most.", "type": "boolean" },
+        "title": {
+          "description": "Its name, where the path's own won't do.",
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "description": "A word shown beside the value.",
+          "type": "string",
+          "minLength": 1
+        },
+        "main": {
+          "description": "The one thing to see at a glance. One field at most.",
+          "type": "boolean"
+        },
         "kind": {
-          "description": "What it measures, which narrows the paths offered.",
-          "enum": ["number", "ratio", "boolean"]
+          "description": "What it measures, which narrows the paths offered. The web UI knows `number`, `ratio` and `boolean`.",
+          "type": "string",
+          "minLength": 1
         },
         "suggest": {
           "description": "Paths offered first.",
           "oneOf": [
-            { "$ref": "#/$defs/paths" },
-            { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/paths" } }
+            {
+              "$ref": "#/$defs/paths"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/paths"
+              }
+            }
           ]
         },
-        "required": { "description": "Without it the widget shows as not set up.", "type": "boolean" }
+        "required": {
+          "description": "Without it the widget shows as not set up.",
+          "type": "boolean"
+        }
       }
     },
     "option": {
       "type": "object",
       "required": ["type", "title"],
       "properties": {
-        "type": { "enum": ["string", "integer", "boolean"] },
-        "title": { "type": "string", "minLength": 1 },
-        "minimum": { "type": "number" },
-        "maximum": { "type": "number" }
+        "type": {
+          "enum": ["string", "integer", "boolean"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "minimum": {
+          "type": "number"
+        },
+        "maximum": {
+          "type": "number"
+        }
       }
     },
     "sample": {
       "type": "object",
       "required": ["name", "value"],
       "properties": {
-        "name": { "type": "string", "minLength": 1 },
-        "value": { "description": "In the unit it is stored in.", "type": ["number", "boolean"] },
-        "meta": { "description": "The metadata a boat would give it.", "type": "object" }
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "description": "In the unit it is stored in.",
+          "type": ["number", "boolean"]
+        },
+        "meta": {
+          "description": "The metadata a boat would give it.",
+          "type": "object"
+        }
+      }
+    }
+  },
+  "if": {
+    "properties": {
+      "widgets": {
+        "const": 1
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "fields": {
+        "items": {
+          "properties": {
+            "show": {
+              "enum": ["number", "level", "gauge", "switch"]
+            }
+          }
+        }
       }
     }
   }

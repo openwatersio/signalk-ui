@@ -2,6 +2,7 @@ import Ajv from 'ajv/dist/2020'
 import { readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import contract from '../../test/contract/widgets.json'
+import type { Size } from '@/home/model'
 import { TYPES } from '@/widgets/catalog'
 import order from '@/widgets/builtin/index.json'
 import { MAX_DECIMALS } from '@/widgets/types'
@@ -9,6 +10,8 @@ import schema from '@/widgets/widget.schema.json'
 import { drawn, type FieldsCase } from './widgetFields'
 
 const FOLDER = 'src/widgets/builtin'
+/** Every size this UI lays a widget out at. A new one has to be added here to compile. */
+const SIZES: Record<Size, true> = { '1x1': true, '2x1': true, '1x2': true, '2x2': true }
 const files = import.meta.glob<object>('@/widgets/builtin/*.json', { eager: true, import: 'default' })
 const definitions = Object.entries(files).filter(([file]) => !file.endsWith('/index.json'))
 const validate = new Ajv({ allErrors: true }).compile(schema)
@@ -34,6 +37,8 @@ describe('the built-in widgets', () => {
     '$id offers the size a new one has, has one main field at most, and a sample for what it draws',
     (type) => {
       expect(type.sizes).toContain(type.defaultSize)
+      // The schema takes any size, and this UI has a layout for these.
+      for (const size of type.sizes) expect(Object.keys(SIZES)).toContain(size)
       expect(type.fields!.filter(({ main }) => main).length).toBeLessThanOrEqual(1)
       expect(new Set(type.fields!.map(({ id }) => id)).size).toBe(type.fields!.length)
       for (const slot of Object.keys(type.preview)) expect(Object.keys(type.slots)).toContain(slot)
@@ -44,6 +49,11 @@ describe('the built-in widgets', () => {
 
   it('are refused by the schema when a field is shown in a way this version doesn’t have', () => {
     expect(validate({ ...TYPES[0], fields: [{ id: 'value', show: 'hologram' }] })).toBe(false)
+  })
+
+  it('are held only to what every version has when written for a later one', () => {
+    expect(validate({ ...TYPES[0], widgets: 2, fields: [{ id: 'value', show: 'hologram' }] })).toBe(true)
+    expect(validate({ ...TYPES[0], widgets: 2, fields: [{ id: 'value' }] })).toBe(false)
   })
 
   it('may say more than this version knows, which a host passes over', () => {

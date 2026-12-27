@@ -39,7 +39,10 @@ export function drawn({
 }: Pick<FieldsCase, 'widget' | 'size' | 'reported' | 'states'>) {
   const type = typeOf(widget)
   if (!type?.fields) throw new Error(`No built-in widget is called "${widget}".`)
-  const absent = new Set(Object.keys(type.slots).filter((slot) => !reported.includes(slot)))
+  // As Home has it: a value the widget can't do without is drawn with nothing in it, and any other is left out.
+  const absent = new Set(
+    Object.entries(type.slots).flatMap(([slot, { required }]) => (required || reported.includes(slot) ? [] : [slot]))
+  )
   const body = layOut(type.fields, size, absent, (slot) => severityOf(states[slot]))
   const main = mainOf(body)
   return { shows: slotsIn(body), ...(main && { main }) }
