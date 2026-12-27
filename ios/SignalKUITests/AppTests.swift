@@ -646,6 +646,174 @@ final class AppTests: XCTestCase {
         }
     }
 
+    /// A web app asks for a name, and opens another page without losing its own, as in a browser.
+    @MainActor func testQuestionsAndTabsOfAWebApp() async throws {
+        let way = try await Way(to: servers[0])
+        way.pages = [
+            "/@signalk/freeboard-sk/": ("text/html", """
+                <meta name="viewport" content="width=device-width">
+                <body style="margin: 80px; font-size: 24px">
+                <button onclick="got.textContent = 'Got ' + JSON.stringify(prompt('Name this route', 'Home'))">Name</button><br><br>
+                <button onclick="window.open('./help/index.html?of=chart#top', 'help')">Help</button><br><br>
+                <a href="/track.csv" target="_blank">Track</a><br><br>
+                <a href="/documentation/" target="_blank" rel="noreferrer">Manual</a><br><br>
+                <form action="/sent" method="post" target="_blank"><button>Send</button> <button formaction="/lost">Lose</button></form>
+                <button onclick="insist()">Insist</button>
+                <p id="got">Nothing yet</p>
+                <script>
+                sessionStorage.route = 'North'
+                function insist() { prompt('Again') === null ? setTimeout(insist, 1000) : got.textContent = 'Let go' }
+                if (window.open('./help/index.html?of=chart')) got.textContent = 'Opened by itself'
+                </script>
+                """),
+            "/@signalk/freeboard-sk/help/index.html?of=chart": ("text/html", """
+                <meta name="viewport" content="width=device-width">
+                <body style="margin: 80px; font-size: 24px">
+                <p id="at"></p><button onclick="opener.got.textContent = 'Told'; window.close()">Done</button>
+                <form action="/sent" method="post" onsubmit="setTimeout(() => { location.hash = 'busy' })"><button>Post</button></form>
+                <script>at.textContent = 'Help at ' + location.hash + ' for ' + sessionStorage.route</script>
+                """),
+            "/documentation/": ("text/html", "<meta name=viewport content='width=device-width'><p>How it works"),
+            "POST /lost": ("", ""),
+            "POST /sent": ("text/html", "<meta name=viewport content='width=device-width'><p>It was sent"),
+            "/track.csv": ("text/csv\r\nContent-Disposition: attachment; filename=track.csv", "boat")
+        ]
+        launch()
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        see(app.staticTexts["Freeboard-SK"]).tap()
+        let page = app.webViews.firstMatch
+        // XCTest takes a page for covered once another has shared its process, though touches reach it. It can still be sliding.
+        func touch(_ element: XCUIElement) async throws {
+            see(element)
+            try await Task.sleep(for: .seconds(1))
+            element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
+
+        see(page.staticTexts["Nothing yet"])
+        see(page.buttons["Name"]).tap()
+        let question = see(app.alerts.firstMatch)
+        see(question.staticTexts["Name this route"])
+        picture("1 A question", after: 1)
+        question.buttons["Cancel"].tap()
+        see(page.staticTexts["Got null"])
+        page.buttons["Name"].tap()
+        see(question.textFields.firstMatch).typeText(" by sea")
+        question.buttons["OK"].tap()
+        see(page.staticTexts["Got \"Home by sea\""])
+
+        page.buttons["Help"].tap()
+        see(app.staticTexts["Help at #top for North"])
+        picture("2 Help", after: 1)
+        goBack()
+        see(page.staticTexts["Got \"Home by sea\""])
+        try await touch(page.buttons["Help"])
+        try await touch(app.buttons["Done"])
+        see(page.staticTexts["Told"])
+        try await touch(page.buttons["Send"])
+        see(app.staticTexts["It was sent"])
+        // Reloading would send it again, so that leads back to the form.
+        app.navigationBars.buttons["Reload"].tap()
+        see(page.staticTexts["Told"])
+
+        // A form that got no answer isn't sent again without what was in it.
+        try await touch(page.buttons["Lose"])
+        see(app.buttons["Try again"]).tap()
+        see(page.staticTexts["Told"])
+
+        XCTAssertEqual(way.count("POST /sent"), 1)
+        try await touch(page.buttons["Help"])
+        try await touch(app.buttons["Post"])
+        see(app.staticTexts["It was sent"])
+        app.navigationBars.buttons["Reload"].tap()
+        see(page.staticTexts["Told"])
+        XCTAssertTrue(app.staticTexts["It was sent"].waitForNonExistence(timeout: 5 * patience))
+        XCTAssertEqual(way.count("POST /sent"), 2)
+
+        // The web's Help is a link like this one.
+        try await touch(page.links["Manual"])
+        see(app.staticTexts["How it works"])
+        goBack()
+        see(page.staticTexts["Told"])
+
+        // A tab that turns out to hold a file closes, and the page under it has the file.
+        try await touch(page.links["Track"])
+        see(app.otherElements["ActivityListView"])
+        picture("3 A file", after: 1)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
+        see(page.staticTexts["Told"])
+
+        // An alarm is never covered, not by a page that asks again either.
+        try await touch(page.buttons["Insist"])
+        see(question)
+        try await raise("mob", "emergency", "")
+        let line = labeled("Aurora: Man overboard")
+        let isSeen = question.waitForNonExistence(timeout: 10 * patience) && line.waitForExistence(timeout: 10 * patience) && line.isHittable
+        let isAskedAgain = question.waitForExistence(timeout: 4)
+        picture("4 An alarm", after: 1)
+        try await raise("mob", "normal", "")
+        XCTAssertTrue(isSeen && !isAskedAgain, "The question covers the alarm: \(isSeen) \(isAskedAgain)")
+        see(question.buttons["OK"]).tap()
+        see(page.staticTexts["Let go"])
+    }
+
+    /// A form that a web app's own page sends goes once, whatever happens to it, and Reload leads back to where it was.
+    @MainActor func testFormsOfAWebAppAreSentOnce() async throws {
+        let way = try await Way(to: servers[0])
+        way.pages = [
+            "/@signalk/freeboard-sk/": ("text/html", "<meta name=viewport content='width=device-width'><body style='margin: 80px'><a href='settings.html'>Settings</a>"),
+            "/@signalk/freeboard-sk/settings.html": ("text/html", """
+                <meta name="viewport" content="width=device-width">
+                <body style="margin: 80px; font-size: 24px">
+                <button onclick="location.hash = 'units'; show()">Units</button><p id="at"></p>
+                <form method="post">
+                <button formaction="/lost">Lose</button> <button formaction="/late">Wait</button> <button formaction="/sent">Send</button>
+                <button formaction="settings.html">Save</button>
+                </form>
+                <script>function show() { at.textContent = 'At ' + location.hash }; show()</script>
+                """),
+            "POST /lost": ("", ""),
+            "POST /late": ("never", ""),
+            "POST /sent": ("text/html", "<meta name=viewport content='width=device-width'><p>It was sent"),
+            "POST /@signalk/freeboard-sk/settings.html": ("text/html", "<meta name=viewport content='width=device-width'><p>It was saved")
+        ]
+        launch()
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        see(app.staticTexts["Freeboard-SK"]).tap()
+        let page = app.webViews.firstMatch
+        see(page.links["Settings"]).tap()
+        see(page.buttons["Units"]).tap()
+        see(page.staticTexts["At #units"])
+
+        page.buttons["Lose"].tap()
+        see(app.buttons["Try again"]).tap()
+        see(page.staticTexts["At #units"])
+        XCTAssertEqual(way.count("POST /lost"), 1)
+
+        page.buttons["Wait"].tap()
+        try await Task.sleep(for: .seconds(2))
+        app.navigationBars.buttons["Reload"].tap()
+        try await Task.sleep(for: .seconds(3))
+        see(page.staticTexts["At #units"])
+        XCTAssertEqual(way.count("POST /late"), 1)
+
+        page.buttons["Send"].tap()
+        see(page.staticTexts["It was sent"])
+        app.navigationBars.buttons["Reload"].tap()
+        see(page.staticTexts["At #units"])
+        XCTAssertEqual(way.count("POST /sent"), 1)
+
+        // An answer at the form's own address leads back to the form too, though not to the same part of it.
+        page.buttons["Save"].tap()
+        see(page.staticTexts["It was saved"])
+        app.navigationBars.buttons["Reload"].tap()
+        see(page.buttons["Units"])
+        XCTAssertEqual(way.count("POST /@signalk/freeboard-sk/settings.html"), 1)
+    }
+
     @MainActor func testWebAppFillsTheScreen() async throws {
         let way = try await Way(to: servers[0])
         way.pages = [
@@ -1027,8 +1195,12 @@ private final class Way: @unchecked Sendable {
     private let queue = DispatchQueue(label: "way")
     private var connections: [NWConnection] = []
     private var lets = true
-    /// What it answers by itself, by address: the type, with any more headers, and the text.
+    /// What it answers by itself, by address or method and address: the type, with any more headers, and the text. Without a
+    /// type it hangs up, and with "never" it says nothing.
     var pages: [String: (String, String)] = [:]
+    /// What it answered by itself, as method and address.
+    private var answered: [String] = []
+    func count(_ request: String) -> Int { queue.sync { answered.filter { $0 == request }.count } }
     var address: String { "http://localhost:\(listener.port!.rawValue)" }
 
     var isOpen: Bool {
@@ -1078,14 +1250,24 @@ private final class Way: @unchecked Sendable {
 
     private func lead(_ connection: NWConnection) {
         guard !pages.isEmpty else { return join(connection) }
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, _, _ in
-            guard let self, let data else { return connection.cancel() }
+        ask(connection, after: Data())
+    }
+
+    private func ask(_ connection: NWConnection, after first: Data) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] more, _, _, _ in
+            guard let self, let more else { return connection.cancel() }
+            let data = first + more
+            // The first line can come in pieces.
+            if data.count < 8192, data.firstIndex(of: 10) == nil { return ask(connection, after: data) }
             let words = String(decoding: data, as: UTF8.self).split(separator: " ", maxSplits: 2)
-            guard words.count > 1, let (type, text) = pages[String(words[1])] else {
+            guard words.count > 1, let (type, text) = pages["\(words[0]) \(words[1])"] ?? pages[String(words[1])] else {
                 // With one request on each connection, none gets past.
                 let head = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "Connection: keep-alive", with: "Connection: close")
                 return join(connection, after: Data(head.utf8))
             }
+            answered.append("\(words[0]) \(words[1])")
+            if type.isEmpty { return connection.cancel() }
+            if type == "never" { return }
             let answer = "HTTP/1.1 200 OK\r\nContent-Type: \(type)\r\nContent-Length: \(text.utf8.count)\r\nConnection: close\r\n\r\n\(text)"
             connection.send(content: Data(answer.utf8), contentContext: .finalMessage, isComplete: true, completion: .idempotent)
         }
