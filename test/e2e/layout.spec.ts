@@ -1,14 +1,11 @@
-import { expect, test } from '../fixtures'
+import { expect, test, tryEach } from '../fixtures'
+import { TITLES } from '../titles'
 
 /** Whether or not anything is waiting. */
 const NOTIFICATIONS = /^Notifications(, \d+ waiting)?$/
 
+/** Pages in more of their states than ../titles.ts opens. */
 const PAGES = {
-  home: '#/',
-  notifications: '#/notifications',
-  list: '#/plugins',
-  add: '#/plugins/add',
-  updates: '#/plugins/updates',
   category: '#/plugins/add/category/1',
   'not installed': '#/plugins/signalk-tides',
   'long settings': '#/plugins/signalk-to-nmea2000',
@@ -25,52 +22,82 @@ const PAGES = {
   'other vessels': '#/data/vessels',
   'a vessel not heard': '#/data/vessels/urn:mrn:imo:mmsi:200000000/navigation',
   'source device': '#/settings/connections/nmea0183-sample-data/devices/II',
-  settings: '#/settings',
   'settings search': '#/settings?q=port',
-  'the boat’s page': '#/settings/server',
-  boat: '#/settings/boat',
-  antennas: '#/settings/antennas',
-  users: '#/settings/users',
-  user: '#/settings/users/admin',
-  'new user': '#/settings/users/new',
-  devices: '#/settings/devices',
-  security: '#/settings/security',
-  connections: '#/settings/connections',
-  connection: '#/settings/connections/nmea0183-sample-data',
-  'new connection': '#/settings/connections/new',
-  priority: '#/settings/priority',
-  timeouts: '#/settings/timeouts',
-  network: '#/settings/network',
-  'server features': '#/settings/features',
-  'server log': '#/settings/server-log',
-  'log detail': '#/settings/server-log/detail',
-  'data logs': '#/settings/data-logs',
-  backups: '#/settings/backups',
-  units: '#/settings/units',
-  'unit preset': '#/settings/units/nautical-metric'
+  connection: '#/settings/connections/nmea0183-sample-data'
 }
 
-for (const [name, address] of Object.entries(PAGES)) {
-  test(`${name}: nothing breaks or runs off the side`, async ({ page }) => {
-    const problems: string[] = []
-    page.on('pageerror', (error) => problems.push(error.message))
-    await page.goto(address)
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-    const menu = page.getByRole('navigation', { name: 'Main' })
-    for (const name of [NOTIFICATIONS, /^Settings$/]) await expect(menu.getByRole('link', { name })).toBeVisible()
-    const title = page.getByRole('heading', { level: 1 })
-    for (const width of [320, page.viewportSize()!.width]) {
-      await page.setViewportSize({ width, height: 820 })
-      expect(
-        await page.evaluate(
-          () => document.querySelector('main')!.scrollWidth - document.querySelector('main')!.clientWidth
+type Title = Omit<(typeof TITLES)[string], 'address'>
+
+/** What a page's address gives its tab as a name. */
+const titled = ({ name, title }: Title) => title ?? (name ? `${name} · Signal K` : /.+ · Signal K$/)
+
+// One walk, because starting a test and loading the UI takes longer than looking at a page.
+test('names the tab after each page, and nothing breaks or runs off the side', async ({ page }) => {
+  test.slow()
+  const problems: string[] = []
+  let at = ''
+  page.on('pageerror', (error) => problems.push(`${at}: ${error.message}`))
+  const wide = page.viewportSize()!.width
+  const menu = page.getByRole('navigation', { name: 'Main' })
+  const heading = page.getByRole('heading', { level: 1 })
+  const soon = expect.configure({ soft: true, timeout: 10_000 })
+  const pages: { name: string; address: string; expected: Title; isBookmark?: boolean }[] = [
+    ...Object.entries(TITLES)
+      .filter(([, { signedOut }]) => !signedOut)
+      .map(([route, { address, ...expected }]) => ({
+        name: address,
+        address,
+        expected,
+        // What these show comes from the server, so they are opened as a bookmark is, with nothing loaded yet.
+        isBookmark: /[:*]/.test(route)
+      })),
+    ...Object.entries(PAGES).map(([name, address]) => ({ name, address, expected: {}, isBookmark: true }))
+  ]
+  await tryEach(
+    pages,
+    ({ name }) => name,
+    async ({ name, address, expected, isBookmark }) => {
+      // Otherwise the page before it stays until this one is ready, so it is one whose title tells the two apart.
+      const between = address === '#/notifications' ? TITLES['plugins']! : TITLES['notifications']!
+      at = `before ${name}`
+      if (isBookmark) await page.goto('about:blank')
+      else {
+        await page.goto(between.address)
+        await expect(page).toHaveTitle(titled(between))
+      }
+      at = name
+      await page.goto(address)
+      await expect(page).not.toHaveTitle(titled(between))
+      await soon(page, name).toHaveTitle(titled(expected))
+      // An open app has a bar in place of a heading.
+      if (address.startsWith('#/apps/')) return
+      await soon(heading, name).toBeVisible()
+      for (const link of [NOTIFICATIONS, /^Settings$/])
+        await soon(menu.getByRole('link', { name: link }), name).toBeVisible()
+      for (const width of [320, wide]) {
+        await page.setViewportSize({ width, height: 820 })
+        const over = await page.evaluate(() =>
+          ['main', 'h1'].map((part) => {
+            const element = document.querySelector(part)
+            return element && element.scrollWidth - element.clientWidth
+          })
         )
-      ).toBe(0)
-      expect(await title.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0)
+        soon(over, `${name}, at ${width}`).toEqual([0, 0])
+      }
     }
-    expect(problems).toEqual([])
-  })
-}
+  )
+  expect(problems).toEqual([])
+})
+
+test('names the tab of the sign-in page', async ({ browser }) => {
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
+  const visitor = await context.newPage()
+  for (const { address, ...expected } of Object.values(TITLES).filter(({ signedOut }) => signedOut)) {
+    await visitor.goto(address)
+    await expect(visitor).toHaveTitle(titled(expected))
+  }
+  await context.close()
+})
 
 test('every place in the menu shows, with its whole name, on a narrow phone and on one held sideways', async ({
   page
