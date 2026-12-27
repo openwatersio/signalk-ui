@@ -51,9 +51,10 @@ it('counts a process by its command, or as what started it, and leaves out what 
     one(5, 1, 'worker', 7),
     one(9, 0, 'chrome', 90)
   ])
+  // The tab could still be a copy of its parent, so its memory counts from the next look.
   expect(usage.of()).toEqual({
     cpu: { Playwright: 1, tests: 8, browser: 5 },
-    memory: { Playwright: 10 * MB, tests: 20 * MB, browser: 20 * MB }
+    memory: { Playwright: 10 * MB, tests: 20 * MB, browser: 10 * MB }
   })
   expect(usage.of(2).cpu).toEqual({ tests: 1, browser: 5 })
   expect(usage.groups).toEqual([2, 5])

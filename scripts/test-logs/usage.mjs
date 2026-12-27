@@ -141,8 +141,8 @@ export class Usage {
       const ended = one.ended - (before?.ended ?? 0)
       const known = Math.min(ended, this.#counted.get(id) ?? 0)
       if (known) this.#counted.set(id, this.#counted.get(id) - known)
-      // One that is just starting still looks like its parent, and the memory it shares with it isn't its own.
-      const isStarting = !before && byPid.get(one.parent)?.command === one.command
+      // A process that is just starting is still a copy of its parent, whose memory would count twice.
+      const isStarting = !before && !kinds.some(([, pattern]) => pattern.test(one.command))
       const used = Math.max(0, one.own - (before?.own ?? 0)) + ended - known
       for (const key of new Set([undefined, one.group])) {
         const total = this.#totals.get(key) ?? {}
