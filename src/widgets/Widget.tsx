@@ -34,7 +34,8 @@ export function describe(item: WidgetItem, context: Context) {
   const name = reading.name || type?.name || 'Widget'
   if (!type) return { name, text: 'Unknown widget' }
   if (!reading.isSet) return { name, text: 'Not set up' }
-  const said = ({ value, raw }: SlotData) => value !== undefined || typeof raw === 'boolean'
+  // What something last was isn't how it stands.
+  const said = ({ value, raw, isStale }: SlotData) => value !== undefined || (typeof raw === 'boolean' && !isStale)
   const has = (slot: string) => !reading.absent.has(slot) && !!reading.slots[slot] && said(reading.slots[slot])
   const values = Object.entries(reading.slots).flatMap(([slot, data]) => {
     if (!has(slot)) return []

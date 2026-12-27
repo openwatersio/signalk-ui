@@ -79,12 +79,6 @@ describe('putValue', () => {
     expect(await silent).toMatchObject({ status: 502, message: '' })
   })
 
-  it('names the source the write is for, when one was chosen', async () => {
-    const asked = answers(json({ state: 'COMPLETED', statusCode: 200 }))
-    await putValue(PATH, false, 'relayB')
-    expect(asked[0]!.body).toEqual({ value: false, source: 'relayB' })
-  })
-
   it('never asks more than four times a minute, however long a write takes', async () => {
     const href = '/signalk/v1/requests/abc'
     const asked: string[] = []
@@ -93,7 +87,7 @@ describe('putValue', () => {
       return json({ state: 'PENDING', statusCode: 202, href }, 202)
     })
     const control = new AbortController()
-    const going = putValue(PATH, true, undefined, control.signal).catch(() => undefined)
+    const going = putValue(PATH, true, control.signal).catch(() => undefined)
     await vi.advanceTimersByTimeAsync(31 * 1000)
     const before = asked.length
     await vi.advanceTimersByTimeAsync(4 * ASK_AGAIN_AT_MOST_MS)
@@ -115,7 +109,7 @@ describe('putValue', () => {
   it('stops asking when nobody is waiting any more', async () => {
     const asked = answers(json({ state: 'PENDING', statusCode: 202, href: '/signalk/v1/requests/abc' }, 202))
     const control = new AbortController()
-    const stopped = putValue(PATH, true, undefined, control.signal).catch((error: unknown) => error)
+    const stopped = putValue(PATH, true, control.signal).catch((error: unknown) => error)
     await vi.advanceTimersByTimeAsync(ASK_AGAIN_MS / 2)
     control.abort()
     expect(await stopped).toBeInstanceOf(Error)

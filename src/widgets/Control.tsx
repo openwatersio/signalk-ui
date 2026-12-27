@@ -70,7 +70,7 @@ function Control({ slot, path, part, drawing }: ControlProps) {
     []
   )
   // Something has to take the write, and a value that is neither on nor off can only be one the server lost.
-  const isUsable = mayWrite !== false && slot.isWritable && (!isUnknown || slot.isStale)
+  const isUsable = mayWrite !== false && slot.isWritable && (!isUnknown || (slot.isStale && raw === undefined))
 
   const press = (event: MouseEvent<HTMLButtonElement>) => {
     if (isArranging(event.currentTarget)) return
@@ -85,7 +85,7 @@ function Control({ slot, path, part, drawing }: ControlProps) {
     clearTimeout(giveUp.current)
     setAsked({ to })
     const isLatest = () => going.current === control
-    putValue(path, to, slot.source, control.signal).then(
+    putValue(path, to, control.signal).then(
       () => {
         // It worked, and the report of it is on its way. Something that never reports isn't waited on for good.
         if (isLatest()) giveUp.current = setTimeout(() => isLatest() && setAsked(undefined), REPORT_WAIT_MS)

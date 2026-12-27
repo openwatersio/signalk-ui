@@ -133,7 +133,7 @@ describe('a switch', () => {
     expect(toast.error).toHaveBeenCalledWith('Couldn’t change it', { description: 'The relay did not answer' })
   })
 
-  it('writes to the source someone chose for it', async () => {
+  it('shows the source someone chose for it, and leaves Signal K to say what takes the write', async () => {
     const item = { ...WIDGET, paths: { value: { path: PATH, source: 'relayB' } } }
     const context = contextOf({ value: true, values: { relayA: { value: true }, relayB: { value: false } } })
     render(
@@ -144,7 +144,7 @@ describe('a switch', () => {
     const control = screen.getByRole('switch')
     expect(control.getAttribute('aria-checked')).toBe('false')
     await press(control)
-    expect(writes).toEqual([[expect.stringContaining('/anchorLight/state'), true, 'relayB']])
+    expect(writes).toEqual([true])
   })
 
   it('can’t be used by someone who may only read', async () => {
@@ -230,6 +230,17 @@ describe('a switch', () => {
       expect(control.getAttribute('aria-checked')).toBe('true')
       await press(control)
       expect(writes).toEqual([false])
+    })
+
+    it('is said as not heard, whatever it last was', () => {
+      expect(say(WIDGET, contextOf({ value: null, timedOut: true, lastValue: true })).text).toBe('Not heard lately')
+    })
+
+    it('can’t be used when it last was neither on nor off', async () => {
+      const { control } = draw({ value: null, timedOut: true, lastValue: 1 })
+      expect(control.getAttribute('aria-disabled')).toBe('true')
+      await press(control)
+      expect(writes).toEqual([])
     })
 
     it('turns off when the server doesn’t say what it last was', async () => {

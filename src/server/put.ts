@@ -36,12 +36,12 @@ function read(reply: unknown): Reply {
 /**
  * Writes a value to one of the boat's own paths, and comes back when whatever takes the write says it is done. Signal K
  * answers at once where it can, and otherwise with the address of the request, which is asked until it is over, less
- * and less often. One that failed throws with what Signal K said about it. `source` names which of several takers of
- * the path the write is for.
+ * and less often. One that failed throws with what Signal K said about it. No source is named: Signal K
+ * knows whatever takes a write by a name of its own, which the source of a reading doesn't give.
  */
-export async function putValue(path: string, value: unknown, source?: string, signal?: AbortSignal): Promise<void> {
+export async function putValue(path: string, value: unknown, signal?: AbortSignal): Promise<void> {
   const address = `/signalk/v1/api/vessels/self/${path.split('.').map(encodeURIComponent).join('/')}`
-  let reply = read(await request(address, { method: 'PUT', body: { value, ...(source && { source }) }, signal }))
+  let reply = read(await request(address, { method: 'PUT', body: { value }, signal }))
   for (let wait = ASK_AGAIN_MS; reply.state === 'PENDING'; wait = Math.min(2 * wait, ASK_AGAIN_AT_MOST_MS)) {
     await pause(wait, signal)
     reply = read(await request(reply.href!, { signal }))
