@@ -1,6 +1,6 @@
 # The main menu
 
-**Status: [Settings](#settings), [Notifications](#notifications) and [the bar over an open app](#an-open-app) are built on the web, and the rest isn't.** The web's menu today is Home, Data, Plugins, Notifications and Settings, with the dashboards as tabs or dots inside Home. The [build order](../ROADMAP.md#the-main-menu-in-order) is in the roadmap.
+**Status: [Settings](#settings), [Notifications](#notifications) and [the bar over an open app](#an-open-app) are built on the web, Settings and Notifications in the phone apps too, and the rest isn't.** The web's menu today is Home, Data, Plugins, Notifications and Settings, with the dashboards as tabs or dots inside Home. The phone apps have Home, Data, Notifications and Settings. The [build order](../ROADMAP.md#the-main-menu-in-order) is in the roadmap.
 
 The menu holds the places someone goes: the dashboards, then Data, Plugins, Notifications and Settings. What a person and a device need is in Settings. It is the same on the web, iPhone, iPad and Android, except that the phone apps have no Plugins until [it is built there](../native/PLAN.md#stages).
 
@@ -112,14 +112,14 @@ On an iPad or an Android tablet the heading names that device in the same way.
 It is titled with the boat's name, and holds:
 
 1. **Who is signed in,** with Sign out. Someone who isn't signed in has Sign in there on the web. In the phone apps they have Request access and Sign in with a password, or See the request while one is waiting.
-2. **Units,** in the phone apps, since the boat keeps the choice.
+2. **Preferred units,** in the phone apps, since the boat keeps the choice.
 3. **The boat's settings,** for admins, in the groups that [Settings](../features/settings.md#the-boat) lists. Restart Signal K is with them, under Server.
 
 Someone who isn't an admin sees the same Settings, and a boat's page without the boat's settings.
 
 ### Searching
 
-The search on the first page of Settings still finds the boat's settings, for admins. The boat's page has the same search.
+The search on the first page of Settings still finds the boat's settings, for admins. The boat's page has the same search. The phone apps have no search in Settings.
 
 ## Addresses
 

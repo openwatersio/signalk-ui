@@ -25,7 +25,6 @@ The ones at the top matter most.
 
 | Pattern | Why it fights native | What the apps do | What to settle |
 | --- | --- | --- | --- |
-| **Boat and server for the same thing** | The apps hold several, so the word is on many more screens than on the web | "Add a boat" on the pages that add one, and "Servers" in Account | One word. "Boat" is what a person would say, with "server" kept for the software |
 | **Alert, alarm and notification** | Phones already have notifications and alarms of their own, and "Alert" is also the mildest of our levels | "Alerts" for the setting, "Notifications" for the page | One word for what reaches a locked phone. "Alarms" fits, with "Notifications" kept for the page |
 | **Web apps at night** | Reddening a white chart gives a bright red one, on the web too | The same red filter over the web view, after asking the page for its dark colors | Tell web apps which look is on. A setting in the address or a value they can read would let a chart draw its own night |
 | **Dim text at Night** | Second lines and help are about 3:1 against their background. Both platforms expect 4.5:1 for small text, and their accessibility checks say so | The same token as the web | Lighten the muted Night color, or keep it for text that is large or repeats something. One token changes all three |
@@ -58,9 +57,6 @@ Someone who moves from one to the other should find the same things in the same 
 | What | iOS | Android | Settle on |
 | --- | --- | --- | --- |
 | **An alarm on another boat** | A quiet line above the tab bar, with a red icon | A solid red bar across the top | The same weight on both: a red line in each platform's own place, with the boat's name first |
-| **What Account shows** | Appearance is a row that opens | Every appearance is on the page | A row that opens |
-| **The name of the setting** | Alerts | Alerts on this phone | The same words on both |
-| **The boats** | The first row of Account opens the list | The first row switches, and a second row opens the list | The first row opens the list, where touching one opens it |
 | **A boat that needs a sign-in** | A message with a button, then a sheet | The ways in take the place of the page | The ways in at once |
 | **An empty page** | An icon over the words | Words alone | The icon on both |
 | **An emergency's icon** | A flashing light | A star | One shape by meaning, in the [icon table](design-system.md#icons) |

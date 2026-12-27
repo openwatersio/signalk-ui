@@ -121,6 +121,22 @@ data class Housekeeping private constructor(
 
     private fun serverUpdate() = store?.serverUpdate?.let { Notice("server", Notice.Kind.UPDATES, "Signal K has an update", "Version $it", SERVER_PAGE) }
 
+    /** Whether Signal K itself has an update, or how installing it goes. Missing until its store can say. */
+    val serverLine: String? get() {
+        if (store == null || store.isOffline) return null
+        val next = store.serverUpdate ?: return "Up to date"
+        return when (packages.find { it.id == SERVER_PACKAGE }?.change?.step) {
+            Step.WAITING, Step.WORKING -> "Updating…"
+            Step.DONE -> "Version $next is installed. Restart Signal K to use it."
+            Step.FAILED -> "Version $next didn’t install. The server log says why."
+            null -> "Version $next is available" + when {
+                store.canUpdateServer -> ""
+                store.isInDocker -> ". Update the Docker image to get it."
+                else -> ". Update it the way it was installed."
+            }
+        }
+    }
+
     private fun updates(): Notice? {
         // One that failed can be tried again. One on its way, or waiting for a restart, is no longer news.
         val all = packages.filter { it.installed?.hasUpdate == true && (it.change == null || it.change.step == Step.FAILED) }.map { it.name }
@@ -221,6 +237,9 @@ data class Housekeeping private constructor(
         val updates: Set<String>,
         val changing: Map<String, Changing>,
         val serverUpdate: String?,
+        /** Whether Signal K can install that itself. */
+        val canUpdateServer: Boolean,
+        val isInDocker: Boolean,
         /** Without the internet it can leave out what is installing. */
         val isOffline: Boolean,
     ) {
@@ -246,6 +265,8 @@ data class Housekeeping private constructor(
                         )
                     },
                     serverUpdate = store["serverUpdate"].string?.ifEmpty { null },
+                    canUpdateServer = store["canUpdateServer"].bool == true,
+                    isInDocker = store["isInDocker"].bool == true,
                     isOffline = isOffline,
                 )
             }
@@ -285,8 +306,7 @@ data class Housekeeping private constructor(
     private companion object {
         const val SERVER_PACKAGE = "signalk-server"
 
-        /** Where release 0.2.0 of the web UI has it. Later ones send this on to where it is. */
-        const val SERVER_PAGE = "/settings?setting=version"
+        const val SERVER_PAGE = BoatSettings.VERSION_PAGE
         const val MOST_NAMES = 4
 
         /** "A", "A and B" or "A, B, and C", as the web lists them. */

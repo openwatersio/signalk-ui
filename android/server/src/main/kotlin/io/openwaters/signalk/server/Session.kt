@@ -202,10 +202,10 @@ sealed interface Restart {
 /** The apps on the boat's server, and what is on Home. */
 data class HomeState(
     val home: Home? = null,
-    /** Where an admin changes the boat's settings, once it is known which page has them. */
-    val settings: BoatApp? = null,
     /** Whether the web UI is on. Missing until it is known. */
     val hasWebUI: Boolean? = null,
+    /** Which Signal K the boat runs, once an admin's phone has asked. */
+    val serverVersion: String? = null,
     val isLoading: Boolean = true,
     val error: String? = null,
 ) {
@@ -880,6 +880,8 @@ class Session(
 
     /** The server lists the web UI even while it is off, so only its own address can tell. */
     private suspend fun findSettings(http: Http) {
+        // The settings are listed without it too.
+        val version = try { http.ask("/signalk")["server"]["version"].string } catch (_: IOException) { null }
         val hasWebUI = try {
             http.ask(BoatApp.WEB_UI)
             true
@@ -888,7 +890,7 @@ class Session(
         } catch (_: IOException) {
             return
         }
-        _home.update { it.copy(settings = BoatApp.settings(hasWebUI), hasWebUI = hasWebUI) }
+        _home.update { it.copy(hasWebUI = hasWebUI, serverVersion = version) }
     }
 
     private suspend fun arrangement(http: Http, whose: String) = http.ask("/signalk/v1/applicationData/$whose/signalk-ui/1.0.0")["home"]

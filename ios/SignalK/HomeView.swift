@@ -167,6 +167,6 @@ struct ServerChoices: View {
         }
         .pickerStyle(.inline)
         .labelsHidden()
-        Button("Edit servers", systemImage: "pencil", action: edit)
+        Button("Boats", action: edit)
     }
 }

@@ -126,21 +126,44 @@ private val Notice.icon get() = when (kind) {
 @Composable
 private fun RestartRow(session: Session, names: String, restart: Restart?, isOpen: Boolean, index: Int, count: Int) {
     var isAsking by rememberSaveable { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
     val line = @Composable { Text(names) }
-    if (restart == Restart.Asking || restart == Restart.Waiting || restart == Restart.Slow) Row(
-        if (restart == Restart.Asking) "Asking Signal K to restart…" else "Restarting Signal K…", index, count,
-        leading = { CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) }, line = line,
-    )
+    val progress = restart.progress
+    if (progress != null) Row(progress, index, count, leading = { RestartSpinner() }, line = line)
     // Signal K refuses everyone while security is off.
     else if (isOpen) Row("Restart Signal K yourself to finish", index, count, icon = R.drawable.ic_restart, line = line)
     else Row("Restart Signal K to finish", index, count, { isAsking = true }, icon = R.drawable.ic_restart, line = line)
-    if (isAsking) AlertDialog(
-        onDismissRequest = { isAsking = false },
+    if (isAsking) RestartQuestion(session) { isAsking = false }
+}
+
+/** Restarts Signal K at any time, unless that would cut off something being installed. */
+@Composable
+fun RestartSignalK(session: Session, title: String, house: HousekeepingState, isConnected: Boolean, index: Int, count: Int) {
+    var isAsking by rememberSaveable { mutableStateOf(false) }
+    val progress = house.restart.progress
+    if (progress != null) Row(progress, index, count, end = { RestartSpinner() })
+    else Row(title, index, count, { isAsking = true }.takeIf { isConnected && !house.housekeeping.isChanging })
+    if (isAsking) RestartQuestion(session) { isAsking = false }
+}
+
+/** What a restart that may still come back by itself says. */
+private val Restart?.progress get() = when (this) {
+    Restart.Asking -> "Asking Signal K to restart…"
+    Restart.Waiting, Restart.Slow -> "Restarting Signal K…"
+    Restart.Refused, is Restart.Failed, null -> null
+}
+
+@Composable
+private fun RestartSpinner() = CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+
+@Composable
+private fun RestartQuestion(session: Session, onClose: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    AlertDialog(
+        onDismissRequest = onClose,
         title = { Text("Restart Signal K?") },
         text = { Text("Instruments, alarms and anything else that uses Signal K stop working until it’s back, usually in less than a minute.") },
-        confirmButton = { TextButton({ isAsking = false; scope.launch { session.restartServer() } }) { Text("Restart") } },
-        dismissButton = { TextButton({ isAsking = false }) { Text("Cancel") } },
+        confirmButton = { TextButton({ onClose(); scope.launch { session.restartServer() } }) { Text("Restart") } },
+        dismissButton = { TextButton(onClose) { Text("Cancel") } },
     )
 }
 

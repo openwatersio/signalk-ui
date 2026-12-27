@@ -1225,14 +1225,14 @@
           "kind": "installs",
           "title": "Couldn’t update Signal K",
           "line": "The server log says why",
-          "to": "/settings?setting=version"
+          "to": "/settings/server?setting=version"
         },
         {
           "id": "server",
           "kind": "updates",
           "title": "Signal K has an update",
           "line": "Version 2.40.0",
-          "to": "/settings?setting=version"
+          "to": "/settings/server?setting=version"
         }
       ]
     },
@@ -1677,7 +1677,7 @@
           "kind": "updates",
           "title": "Signal K has an update",
           "line": "Version 2.40.0",
-          "to": "/settings?setting=version"
+          "to": "/settings/server?setting=version"
         },
         {
           "id": "updates",
