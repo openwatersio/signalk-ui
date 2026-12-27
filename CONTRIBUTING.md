@@ -11,6 +11,19 @@ The [philosophy](docs/philosophy.md) says what this UI is for. Before adding som
 - Is it specific to one plugin? If so, what general extension point would cover it?
 - Would another app need the same fact? If so, it belongs in Signal K.
 
+### Fixes
+
+A fix needs a case that has happened, or one that can: something that both the [Signal K specification](https://signalk.org/specification/latest/) and the server's own checks let through. Code for a case that can't occur still has to be read, tested and kept.
+
+Before queuing or building a fix for an unusual path, ID or name, look up what is allowed:
+
+- **In the specification.** The patterns in its [schemas](https://github.com/SignalK/specification/tree/master/schemas) say which characters each part of a path can have. Most named parts, such as a battery's, are letters and digits only.
+- **In the server.** Find where it saves or accepts the value and read what it refuses. It saves a unit preset, for example, only under a name of letters, digits, `_` and `-`.
+
+A reviewer's "what if", or a line under a pull request's known limitations, isn't a bug until someone has looked. If the case can't occur, say so with what you found, and leave the code as it is.
+
+If the server accepts what the specification forbids, add it to [docs/server-issues.md](docs/server-issues.md) and write no code for it here.
+
 ## Layout
 
 | Folder                                       | What's in it                                                                                                    |
@@ -41,6 +54,7 @@ Names, descriptions and categories for well-known plugins come from [src/plugins
 - [features](docs/features) says how something built works, and is true of the UI today.
 - [specs](docs/specs) says what something should do, and how much of it is built.
 - [native](docs/native) has the plan for the iOS and Android apps, and how the design becomes native.
+- [proposals](docs/proposals) are put forward for a decision. Each is a snapshot of when it was written, and isn't kept up to date. What was decided is in the specs.
 - [research](docs/research) is what we found out before deciding. It is a snapshot from its date, and isn't kept up to date.
 
 Many people have built Signal K and its apps, and they read these docs. Say what a better experience looks like and why. Where a shortcoming matters, state it as a fact with its evidence, and leave out judgments of the work or the people behind it.
@@ -74,7 +88,7 @@ To work against another Signal K server, skip `npm run server`, copy [.env.examp
 | `npm run screenshots`                   | Takes the pictures in the README and the feature pages again, into [docs/screenshots](docs/screenshots), using the browser tests' servers. [scripts/screenshots.spec.ts](scripts/screenshots.spec.ts) lists them |
 | `npm run gallery`                       | Takes a picture of each widget in every state. See [Widget gallery](#widget-gallery)                                                                                                                             |
 | `npm run build`                         | Builds the UI into `dist/`, which is what the plugin serves                                                                                                                                                      |
-| `npm run server -- --no-security`       | Runs the local server with security off                                                                                                                                                                          |
+| `npm run server -- --no-security`       | Runs the local server with security disabled                                                                                                                                                                     |
 
 Name a browser test file in full, with `.spec.ts`. The name is matched against the whole path, so in a folder called `addons-page` the word `addons` runs every test. When a test fails now and then, run it alone with `--repeat-each=12` before calling it random: a real bug often shows up that way.
 
@@ -177,6 +191,7 @@ What to look for in this project, besides what any review covers:
 
 - **A check before something that can't be taken back.** Where an app asks Signal K again before it restarts it or changes something for everyone, follow what happens when that question fails, comes late or is overtaken. Unless the answer is current, nothing may be sent.
 - **The way back from a web app's page.** Where a phone app loads a web app's page again, follow it from a page someone reached later, and from an address with a part after #, as well as from the first page. Try it after a form that failed, one still on its way and one that was answered.
+- **A case that can't occur.** Before reporting an unusual path, ID or name, check that the specification and the server allow it, as [Fixes](#fixes) says. Report code written for one that they don't.
 
 ## Releases
 

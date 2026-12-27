@@ -7,7 +7,7 @@ A widget is a tile on [Home](home.md) that shows or controls something on the bo
 ## Goals
 
 1. **A widget says what to show, not how it looks.** It is a list of fields. The host lays them out, so a widget by someone with no eye for design still looks like the rest.
-2. **One definition, drawn everywhere.** It holds no code that runs in the app, so the web UI, the iOS and Android apps and a phone's own home screen all draw the same one.
+2. **One definition, drawn everywhere.** It holds no code that runs in the app, so the web UI, the iOS and Android apps and a phone's own home screen all draw the same one. Another Signal K app can draw it too, in its own way.
 3. **One format, whoever makes it.** Our own widgets, a plugin's and one put together by hand are the same data.
 4. **Bind to a path and inherit the rest.** A field takes its name, unit, range and alarm bands from the path's metadata, unless the person overrides them.
 5. **The host does the work.** Subscriptions, sources, units, stale data, colors, text size and the tile's frame belong to the host.
@@ -138,7 +138,7 @@ A graph of something else, such as a tide to come, gets its values from [content
 
 ## Layout belongs to the host
 
-A widget has no rows, columns, alignment, colors or text sizes. The host has a few layouts, picks the one that suits the room the tile has, and fits as many fields as stay readable, in the order the widget lists them. The main field gets at least as much room as any other. Where they don't all fit, a field in an alarm zone takes the place of one that isn't, the most serious first.
+A widget has no rows, columns, alignment, colors or text sizes. It lists its fields in order of importance, and each host decides how they look at each size. That is what lets a phone's home screen and another app draw the same definition. The host has a few layouts, picks the one that suits the room the tile has, and fits as many fields as stay readable, in the order the widget lists them. The main field gets at least as much room as any other. Where they don't all fit, a field in an alarm zone takes the place of one that isn't, the most serious first.
 
 A tile can be any rectangle of cells. These are the sizes offered first, and the ones a layout is designed at. Any other gets the nearest of these that fits in it, stretched to fill.
 
@@ -232,11 +232,11 @@ The answer has something for each field, by its id:
 | --- | --- | --- | --- | --- |
 | **The plugin answers with a series** and the host draws it | The host | Yes, all | Yes | A list of times and values |
 | **The plugin answers with an SVG** | The plugin, on the server | Colors yes. Units and text only as far as the author takes care | Yes, as shapes. Each host needs the same SVG subset | Drawing code, tried at each size and in each look |
-| **Code from the plugin draws in the app** | The plugin, in the app | Only if handed them | No. A phone's home screen runs no code, and Apple bars downloading code that changes an app | Drawing code, and a sandbox to run it in |
+| **Code from the plugin draws in the app,** as a script or a web component | The plugin, in the app | Only if handed them | No. A phone's home screen runs no code, and Apple bars downloading code that changes an app | Drawing code, and a sandbox to run it in |
 
 **Proposal: the first two, through one address.** A series is the answer for anything over time. An SVG is there for a shape of the plugin's own.
 
-**Decided: a plugin's widget never runs its own code in the app,** on the web included. One that did would be missing from the iOS and Android apps and from every phone's home screen. A plugin that needs to draw for itself has its own app, which a dashboard can hold in a frame.
+**Decided: a plugin's widget never runs its own code in the app,** as a script or a web component, on the web included. One that did would be missing from the iOS and Android apps and from every phone's home screen. A plugin that needs to draw for itself has its own app, which a dashboard can hold in a frame. A widget that is itself a web page in a frame is a [last resort](#later).
 
 ## Drawings
 
@@ -393,7 +393,7 @@ What is made is a definition in the format above. A battery built by hand is the
 
 ## From a plugin
 
-A package names a file of definitions in its `package.json`: `"signalk": { "widgets": "widgets.json" }`. The file, and any drawings beside it, are served from the package's `public` folder. Each is offered in the list people add from, under the plugin's name.
+A plugin ships its definitions as data, with any drawings they use, and the host reads them from the boat's server. Each is offered in the list people add from, under the plugin's name. Where the plugin declares them is [open](#open-decisions).
 
 A definition that breaks the format isn't offered, and its plugin's page says why.
 
@@ -454,9 +454,9 @@ A field of a node can hold one of these in place of a value. There is no express
 
 ## Versions
 
-- `widgets` in a definition is the version of this format it needs. A host that is older says so on the tile and draws what it can.
+- The format has a version of its own, apart from any app's or any other format's. `widgets` in a definition is the one it needs. A host that is older says so on the tile and draws what it can.
 - A new `show` or a new property that can be bound raises the version.
-- The format has a JSON Schema, and a set of fixtures: a definition, some data, and which fields each size must show. The web UI and both apps pass the same fixtures.
+- The format has a JSON Schema, and a set of fixtures: a definition, some data, and which fields each size must show. Every host that draws the format passes the same fixtures, the web UI, both apps and any other Signal K app alike. They check which fields are shown, and not how.
 
 ## Build order
 
@@ -473,7 +473,7 @@ What comes after is chosen from these by what people ask for, in no order yet: t
 ## Later
 
 - **Import from KIP and Skip,** one way, making the nearest widget here for each of theirs. The [research](../research/06-widgets.md) has how each of them saves a dashboard.
-- **[Plotter Extension](https://github.com/SignalK/freeboard-sk/blob/master/docs/api/plotter-extensions-api.md) widgets.** They are web pages in a frame, so they can't be on a phone's home screen.
+- **Widgets that are web pages in a frame,** such as today's [Plotter Extension](https://github.com/SignalK/freeboard-sk/blob/master/docs/api/plotter-extensions-api.md) widgets. They are a last resort, for what is still missing once fields, content and drawings are built. Each one is a web page to run on the device showing it, needs a web view in the iOS and Android apps, and can't be on a phone's home screen.
 - **A group that repeats a widget** for every device that matches a path, such as each battery under `electrical.batteries.*`. What it does when a device goes quiet has to be settled first, so that a dashboard doesn't rearrange itself when an instrument is switched off.
 - **A choice of typeface for widgets,** in Settings.
 - **More say over layout** for authors. See [Layout belongs to the host](#layout-belongs-to-the-host).
@@ -484,8 +484,13 @@ What comes after is chosen from these by what people ask for, in no order yet: t
 | --- | --- |
 | Whether a plugin may answer with a drawing, or only with a series | Both, as in [Ways to draw a curve](#ways-to-draw-a-curve) |
 | Whether fields alone look good enough for the built-in widgets | Yes for all nine, at the sizes they have |
-| Where a plugin declares its widgets | A file named in `package.json`, found through the server's list of webapps. A plugin with no webapp would need the server to list it too, or a resource type of its own as Plotter Extensions has |
-| A shared format with Skip and KIP | Propose the definition here as a neutral one on [skip#744](https://github.com/halos-org/skip/issues/744) before its first implementation |
+| Where a plugin declares its widgets | Not settled. A file named in `package.json` can be read without running the plugin, but the server lists and serves only packages that are webapps. A resource type works for any plugin that is turned on, with no change to the server, but the plugin has to register it. The type could be one of its own, or `plotterExtensions` with a second kind of widget beside `iframe` |
+| Sharing the format with Freeboard-SK, Skip and KIP | Once it has proved itself on dashboards here. Where it is written down, and who agrees to a change, aren't settled |
+| Which instruments need an entry of their own in [what a field can show](#what-a-field-can-show), such as a compass, a horizon, or wind with heading and course | Not settled. Each one is drawing code in every host |
+| How a widget shows time that runs by itself, as a clock or a countdown does | Not settled. No field does |
+| Whether a graph can have several lines, such as wind speed with its average | Not settled. A `graph` has one path |
+| Whether a gauge can have another look, such as a steel dial | Not settled. A definition can't ask for one, since looks belong to the host |
+| What a plugin does for a widget that is a map, such as AIS targets around the boat or an anchor watch | Not settled. Its own app in a frame is the only way |
 | Sharing a widget made by hand with everyone aboard | By file at first. An admin saving it to the boat, for everyone's list, can come later |
 | Whether widgets in the iOS and Android apps use Barlow too | Yes, so a widget looks the same everywhere. The rest of each app keeps the system font |
 | How equipment says that it stops when a held button's writes stop | A field in the path's metadata with the longest it runs without another write, set by the plugin that carries out the write and proposed to Signal K. Held buttons aren't built before it exists |

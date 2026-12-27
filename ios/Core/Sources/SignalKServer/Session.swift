@@ -1076,14 +1076,18 @@ public final class Session: Identifiable {
         serverRestart = .asking
         do {
             guard let link else { throw ServerError(status: nil, message: "") }
-            // Just connected, the device can still show what was waiting before someone else began an install.
-            if !isStoreCurrent, housekeeping.waitingForRestart != nil {
+            // Someone else can have begun an install since the store was last read, and news of it is lost with the connection.
+            let isWaiting = housekeeping.waitingForRestart != nil
+            (isStoreCurrent, storeProblem) = (false, nil)
+            // Something can change while it answers.
+            for _ in 0..<3 where !isStoreCurrent {
                 await readStore(link)
                 guard serverRestart == .asking else { return }
-                if housekeeping.waitingForRestart == nil { return serverRestart = nil }
-                // Without an answer, that install could be under way.
-                if !isStoreCurrent { return serverRestart = .failed(storeProblem?.message ?? "It didn’t answer.") }
+                if storeProblem != nil { break }
             }
+            // Without an answer, that install could be under way.
+            if !isStoreCurrent { return serverRestart = .failed(storeProblem?.message ?? "It didn’t answer.") }
+            if housekeeping.isChanging || (isWaiting && housekeeping.waitingForRestart == nil) { return serverRestart = nil }
             _ = try await link.json("/skServer/restart", method: "PUT", within: 10)
         } catch {
             guard serverRestart == .asking else { return }

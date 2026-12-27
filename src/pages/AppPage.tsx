@@ -5,7 +5,6 @@ import { useTitle } from '@/app/title'
 import { ButtonLink } from '@/components/ButtonLink'
 import { Loaded, Message } from '@/components/Message'
 import { MoreMenu } from '@/app/MoreMenu'
-import { Notifications } from '@/app/Notifications'
 import { BackButton } from '@/components/Page'
 import { usePublishedHeight } from '@/components/usePublishedHeight'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
@@ -40,7 +39,6 @@ export function AppPage() {
         ) : (
           <span className="flex-1" />
         )}
-        <Notifications />
         {app && (
           <MoreMenu>
             <DropdownMenuItem

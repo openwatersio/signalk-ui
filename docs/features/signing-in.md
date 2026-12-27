@@ -1,6 +1,6 @@
 # Signing in
 
-A boat with security on asks people to sign in, or lets anyone look and asks only those who want to change something. [What each kind of boat shows](../structure.md#signing-in) has the details.
+A boat with security enabled asks people to sign in, or lets anyone look and asks only those who want to change something. [What each kind of boat shows](../structure.md#signing-in) has the details.
 
 ## Requesting an account
 

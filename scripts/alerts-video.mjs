@@ -1,5 +1,6 @@
 // Records the video Google Play asks for with the Android alerts service: the app finds a boat, pairs with it, turns on
-// alerts, is closed, and sounds the boat's alarm on the locked phone. docs/native/releasing.md says how to set it up.
+// alerts, is closed, sounds the boat's alarm on the locked phone, and stops listening once alerts are off.
+// docs/native/releasing.md says how to set it up.
 //
 //   ANDROID_SERIAL=emulator-5554 npm run video:alerts [file.webm]
 //
@@ -130,6 +131,9 @@ async function setAlarm(state) {
   if (saved.value.state !== state) throw new Error(`The alarm on ${server} is still ${saved.value.state}, not ${state}`)
 }
 
+/** Whether Android runs the alerts service. Its notification can be out of sight while it does. */
+const isListening = () => shell(`dumpsys activity services ${APP}`).includes('.alerts.AlertService')
+
 const statusBar = (command) => shell(`am broadcast -a com.android.systemui.demo -e command ${command}`)
 
 // Older ones don't ask before an app looks at the network, which the video has to show.
@@ -186,6 +190,7 @@ try {
 
   await tap('Account')
   await tap('Alerts on this phone')
+  await find((text) => text === 'Never your only alarm', 'Never your only alarm')
   await tap('Off')
   await tap('Allow')
   await sleep(2500)
@@ -196,9 +201,8 @@ try {
   shell(`input swipe ${center} ${Math.round(height * 0.57)} ${center} ${Math.round(height * 0.03)} 120`)
   await sleep(1500)
   shell('input keyevent KEYCODE_HOME; cmd statusbar expand-notifications')
-  await sleep(1000)
-  if (!onScreen().some((item) => item.text === 'Listening for alarms'))
-    throw new Error("The alerts service isn't running after the app was closed")
+  await find((text) => text === 'Listening for alarms', 'Listening for alarms')
+  if (!isListening()) throw new Error("The alerts service isn't running after the app was closed")
   await sleep(2000)
   shell('cmd statusbar collapse')
   await sleep(1000)
@@ -211,6 +215,24 @@ try {
     throw new Error("The alarm didn't come up on the locked phone")
   await tap('Open')
   await sleep(3000)
+
+  // The alarm is over first, so the video doesn't show someone turning alerts off to be rid of one.
+  await setAlarm('normal')
+  await find((text) => text === 'This has ended', 'This has ended')
+  await sleep(2000)
+  await tap('Account')
+  await tap('Alerts on this phone')
+  // Account says "On" too, until the page has opened.
+  await find((text) => text === 'Never your only alarm', 'Never your only alarm')
+  await tap('On')
+  await find((text) => text === 'Off', 'Off')
+  await sleep(1500)
+  shell('cmd statusbar expand-notifications')
+  await sleep(3000)
+  if (isListening()) throw new Error('The alerts service still runs after alerts were turned off')
+  const shown = await find(Boolean, 'Notifications')
+  if (shown.some((item) => item.text === 'Listening for alarms'))
+    throw new Error('The notification still shows after alerts were turned off')
   if (Date.now() - started > LIMIT * 1000)
     throw new Error('It took longer than the emulator records, so the end is missing')
   isDone = true
