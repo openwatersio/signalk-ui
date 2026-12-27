@@ -35,14 +35,14 @@ This document covers the second: what the sections are, what they're called, and
 
 **On every page**
 
-- **Notifications**: a bell, which opens one place for everything on the boat that needs the crew's attention
+- **Notifications**: in the main menu, with a count of what is waiting. It is one place for everything on the boat that needs the crew's attention
 - **Search**: one search for the whole app. See [Search](#search)
 
-The main menu runs down the left on a tablet or laptop, and along the bottom on a phone. It holds the dashboards, Home first, then Data, Plugins and Settings. A phone's bar has room for five, and when there are more the fifth is More, with the rest. [The main menu's spec](specs/navigation.md) has the details, for the phone apps too.
+The main menu runs down the left on a tablet or laptop, and along the bottom on a phone. It holds the dashboards, Home first, then Data, Plugins, Notifications and Settings. A phone's bar has room for five, and when there are more the fifth is More, with the rest. Notifications never goes into More. [The main menu's spec](specs/navigation.md) has the details, for the phone apps too.
 
-The bar at the top of each page holds Back, the page's actions, the bell, and a More menu when the page has less common actions. Back returns to the page before. On a page opened from a link it goes up to the page above, and in Data it always goes up a level.
+The bar at the top of each page holds Back, the page's actions, and a More menu when the page has less common actions. Back returns to the page before. On a page opened from a link it goes up to the page above, and in Data it always goes up a level.
 
-Plugins and the boat's settings are for admins only. Everyone has Home, Data and Settings, and the bell.
+Plugins and the boat's settings are for admins only. Everyone has Home, Data, Notifications and Settings.
 
 ## Home
 
@@ -79,7 +79,7 @@ One landing page with what you have and a place to add more. A plugin's settings
 
 ## Notifications
 
-The goal is one place for everything on the boat that needs the crew's attention. It's one page, which the bell on every page opens. How it works is in [notifications.md](features/notifications.md). What you see depends on who you are:
+The goal is one place for everything on the boat that needs the crew's attention. It's one page, which Notifications in the main menu opens. How it works is in [notifications.md](features/notifications.md). What you see depends on who you are:
 
 | | Examples |
 | --- | --- |

@@ -700,7 +700,7 @@ function Credit({
 function Gone({ id }: { id: string }) {
   return (
     <InPlace>
-      <Message title={`${nameOf(id)} isn’t here`}>It may have been turned off or uninstalled.</Message>
+      <Message title={`${nameOf(id)} isn’t here`}>It may have been disabled or uninstalled.</Message>
     </InPlace>
   )
 }

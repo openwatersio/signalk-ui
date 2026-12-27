@@ -48,6 +48,15 @@ These would help other clients the most:
 - **In this UI:** it reads and writes back, and stops if the read fails. Each person's own preset is saved as a JSON Patch on application data, which the server applies under a file lock.
 - **Custom presets too:** `PUT /presets/custom/:name` replaces the whole preset with no version check, so two admins editing one preset at once lose whichever save lands first.
 
+## A connection can only be saved whole
+
+- **Where:** `src/interfaces/providers.ts`, `PUT /skServer/providers/:id`. It applies every setting it is sent to the connection, and doesn't check what the sender last read.
+- **What happens:** enabling or disabling a connection means sending all of it. A client that sends an older copy puts back whatever has changed since, such as an address someone corrected on another screen. Nothing tells a client that a connection changed, so a list left open is older than it looks.
+- **Evidence:** reproduced on the 2.38.2 server the browser tests run against: a connection's address was changed, and disabling it from a list read before that put the old address back.
+- **In this UI:** the switch on Connections reads the connection again and sends that copy with only "enabled" changed. A change that lands between that read and the save is still lost.
+- **What would need to change:** a way to enable or disable a connection alone, or a save that is refused when the connection has changed since it was read.
+- **Status:** not reported upstream.
+
 ## Only the REST tree says which source is in use
 
 - **Where:** the stream (`sourcePolicy=preferred` or `all`) and `/skServer/livePreferredSources`.
@@ -252,6 +261,24 @@ These would help other clients the most:
 - **In this UI:** a plugin that isn't in the answer can't be found, as though it didn't exist. One that is being installed and is missing from the answer looks finished, so a restart can be offered too early, and a dismissed problem with an install can come back. The browser tests start several servers, so they share npm's answers through [test/npm-search.mjs](../test/npm-search.mjs).
 - **Status:** not reported upstream.
 
+## Some saves are answered in text that is labeled as a web page
+
+- **Where:** handlers that answer with a bare `res.send('…')`: "Connection added", "Connection updated" and "Connection deleted" in `src/interfaces/providers.ts`, and "Security enabled", "Security disabled, please restart the server" and "Security restored, please restart the server" in `src/serverroutes.ts`. Others in the same file say what they send: "User added", "Settings changed" and "Vessel changed" are `text/plain`.
+- **What happens:** Express labels a bare string `text/html`, so these answers have the `Content-Type` of a web page. Reads are answered in JSON. A client can't tell such an answer from a page that something between it and Signal K sent in its place, such as a proxy's sign-in page, without reading the text.
+- **Evidence:** the handlers were read in 2.38.2. On a running 2.38.2, reads of the sign-in status, the boat's name and the unit settings came back as `application/json`. The label on a save's answer was not looked at on a running server.
+- **In this UI:** a read that isn't labeled JSON is a failed read. A save isn't checked, and the read that follows it is.
+- **What would need to change:** every answer would be JSON, or these would say `text/plain` as their neighbors do.
+- **Status:** not reported upstream.
+
+## An install that npm's search doesn't return isn't reported
+
+- **Where:** `src/interfaces/appstore.js`, `getModulesInfo`. It marks a package as waiting, installing, removing or failed only while going through the packages that npm's search returned and the ones on disk.
+- **What happens:** a plugin that is being installed for the first time, and that the search left out, is in none of the lists of `GET /skServer/appstore/available/` or of the `APP_STORE_CHANGED` event. Nothing in the answer says that npm is at work. With [a refused search](#a-refused-npm-search-looks-like-an-empty-or-short-catalog) that is any plugin on a page npm refused.
+- **Evidence:** read in 2.38.2. Not reproduced on a running server.
+- **In this UI:** the answer looks as though no install is on its way, so a restart can be offered while one is, and restarting cuts it off. A client can't put this right by remembering what it saw: it would have to guess when an install it can no longer see is over, and a wrong guess withholds the restart.
+- **What would need to change:** the answer would list every operation since Signal K started, whether or not the search has its package. `GET /skServer/appstore/installLog/<name>` already answers from that record: no `code` while npm runs, a `code` once it is over, and 404 after a restart.
+- **Status:** not reported upstream.
+
 ## A device can choose its own permission, whatever the approver picks
 
 - **Where:** `src/tokensecurity.ts`, `setAccessRequestStatus`. It reads `requestedPermissions` from `request.clientRequest`, which for a request over a WebSocket is the message as the device sent it.
@@ -387,6 +414,15 @@ These would help other clients the most:
 - **What happens:** when npm can't say which server version is the latest, the server takes it to be `0.0.0`. It lists its own update as installing only when the latest version is newer than the one running, so its update drops out of the list, both while it installs and once it waits for a restart.
 - **Evidence:** read in 2.38.0, not yet reproduced.
 - **In this UI:** the bar that asks for a restart goes, and Settings says that Signal K is up to date, though it hasn't restarted. While the update installs, the bar can ask for a restart that other changes wait for, and that would cut the update off.
+- **Status:** not reported upstream.
+
+## A restart cuts off an install
+
+- **Where:** `src/serverroutes.ts`, `PUT /skServer/restart`, and the queue in `src/interfaces/appstore.js`.
+- **What happens:** the server restarts two seconds after it is asked, without looking at what it is installing. An install can also begin in those two seconds. Either is cut off.
+- **Evidence:** read in 2.38.2, not yet reproduced.
+- **In this UI:** the phone apps read the store just before they ask, and don't ask while something is being installed. One that begins after that answer is still cut off. The web asks without reading it again, so an install it hasn't heard of is cut off too.
+- **What would need to change:** refuse a restart while something is being installed, or wait for it, and begin no install once a restart was accepted.
 - **Status:** not reported upstream.
 
 ## A search of the network gets in the way of itself and of new connections
@@ -608,3 +644,12 @@ These would help other clients the most:
 - **Evidence:** the 401 for a visitor was tried on 2.38.2. The rest is from reading the code.
 - **In this UI:** someone who can't write has no answers. They can turn sound off for their own device.
 - **Status:** asked for in [#2528](https://github.com/SignalK/signalk-server/issues/2528).
+
+## A unit preset can be listed and then refused
+
+- **Where:** `src/interfaces/unitpreferences-api.js`. `GET /signalk/v1/unitpreferences/presets` names every `.json` file in the folder of custom presets. Reading, saving and deleting one take only letters, digits, `_` and `-` in its name.
+- **What happens:** a file put there by hand as `my boat.json` is in the list, and `GET /signalk/v1/unitpreferences/presets/my%20boat` answers 400 with "Invalid preset name". It can't be read, changed or deleted through the server.
+- **Evidence:** read in 2.38.2. The refusal was reproduced on a running 2.38.2 server, and the list was not.
+- **In this UI:** the preset is in the list under Units, and its page says what the server said. Nothing more is built for it, since only a file put there by hand gets such a name.
+- **What would need to change:** the list would leave out what can't be read, or say that it can't.
+- **Status:** not reported upstream.

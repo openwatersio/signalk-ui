@@ -7,6 +7,9 @@ export class ServerError extends Error {
   }
 }
 
+/** What a read says when the answer is something other than what was asked for. */
+export const NOT_AN_ANSWER = 'Signal K answered with something else.'
+
 interface Options {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
   body?: unknown
@@ -33,6 +36,10 @@ export async function request<T>(path: string, { method = 'GET', body, signal }:
     // Some endpoints answer in plain text.
   }
   if (!response.ok) throw new ServerError(response.status, plainly(messageFrom(data) || response.statusText))
+  // Signal K answers every read with JSON. Anything else came from something in between, such as a proxy with its
+  // sign-in page. A save can't be told apart this way: Signal K answers some in plain text (docs/server-issues.md).
+  if (method === 'GET' && !response.headers.get('Content-Type')?.includes('json'))
+    throw new ServerError(response.status, NOT_AN_ANSWER)
   return data as T
 }
 

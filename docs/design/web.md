@@ -8,9 +8,9 @@ What a screen has to get right in the web UI, on top of the [design guidelines](
 
 ## The page bar
 
-- **The bar at the top of a page holds Back, the page's actions, the bell and a "…" menu** for everything less common. It stays put while the page scrolls under it, and shows a small title once the large one is gone.
+- **The bar at the top of a page holds Back, the page's actions and a "…" menu** for everything less common. It stays put while the page scrolls under it, and shows a small title once the large one is gone.
 - **The menu holds only what belongs to that page.** A page with nothing to put in it has no menu. Actions for the whole server or app go in Settings, on the boat's page, and aren't worth a menu on a page just to repeat them. When something needs doing, Notifications offers it. The one exception is Settings, where every page's menu also has [the ways out of the UI](README.md#moving-around): Help and, for admins, the standard admin UI.
-- **An open app has a slim bar in its place,** with Back, the app's name, the bell and a "…" menu. "Reload" and "Open in new tab" are in that menu.
+- **An open app has a slim bar in its place,** with Back, the app's name and a "…" menu. "Reload" and "Open in new tab" are in that menu.
 
 ## The browser's tab
 

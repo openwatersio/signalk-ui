@@ -140,7 +140,7 @@ export const inOrder = (notifications: Iterable<BoatNotification>) =>
       inCodeOrder(a.key, b.key)
   )
 
-/** The most urgent one nobody has acknowledged, which is what the bell shows. */
+/** The most urgent one nobody has acknowledged, which gives Notifications its color in the menu. */
 export const mostUrgent = (notifications: readonly BoatNotification[]) =>
   inOrder(notifications).find((n) => !n.isAcknowledged)
 

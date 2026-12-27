@@ -10,9 +10,9 @@ Apps and widgets share one grid, headed by the boat's name and what it is doing.
 
 <img src="../screenshots/home.png" alt="Home in dark colors, with widgets for an engine, a battery, solar, tanks, speed, wind, depth and course, beside two apps" width="800">
 
-<img src="../screenshots/app.png" alt="Freeboard-SK open under a bar with Back, its name, the bell and the More menu" width="800">
+<img src="../screenshots/app.png" alt="Freeboard-SK open under a bar with Back, its name and the More menu" width="800">
 
-The bar over an open app has Back, the bell, and a menu with Reload and Open in new tab.
+The bar over an open app has Back, the app's name, and a menu with Reload and Open in new tab.
 
 To change it, hold an app or a widget, or choose Edit Home from the More menu. On a tablet or a laptop, things go wherever you drag them on the grid, and you make widgets and panes larger or smaller by their edges. An outline shows where something will land, and what is in the way moves aside. Empty space stays empty. When the screen is wet, touch something and use the arrows in its menu instead. Each person has their own Home, kept on the server so it follows them between devices. For someone who can only read, it stays in the browser. An admin can also save theirs for everyone, as the one people start from.
 

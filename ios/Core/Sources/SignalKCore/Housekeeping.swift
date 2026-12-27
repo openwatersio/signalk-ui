@@ -122,6 +122,7 @@ public struct Housekeeping: Sendable, Equatable {
         return failures + [serverUpdate, updates, lostHistory].compactMap(\.self)
     }
 
+    /// Where release 0.2.0 of the web UI has it. Later ones send this on to where it is.
     private static let serverPage = "/settings?setting=version"
     private static let serverPackage = "signalk-server"
 

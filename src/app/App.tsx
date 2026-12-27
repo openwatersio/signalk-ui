@@ -61,7 +61,7 @@ const checkSignIn = (error: Error) => {
 client.getQueryCache().config.onError = checkSignIn
 client.getMutationCache().config.onError = checkSignIn
 
-/** An error on a page, in the frame of one, so the bell is still there. */
+/** An error on a page, in the frame of one, so it starts where a page does and toasts stay below its title. */
 const IN_PAGE = (
   <Page>
     <ErrorPage />

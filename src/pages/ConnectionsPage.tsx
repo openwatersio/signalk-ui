@@ -12,7 +12,7 @@ import { Page, Section } from '@/components/Page'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Switch } from '@/components/ui/switch'
 import { useConnectionState } from '@/server/connection'
-import { queries, useDeleteConnection, useDiscover, useSaveConnection } from '@/server/queries'
+import { queries, useDeleteConnection, useDiscover, useEnableConnection, useSaveConnection } from '@/server/queries'
 import type { Connection } from '@/server/types'
 import {
   connectionSchema,
@@ -78,7 +78,7 @@ export function ConnectionsPage() {
 }
 
 function ConnectionRow({ connection: c }: { connection: Connection }) {
-  const save = useSaveConnection()
+  const save = useEnableConnection()
   const health = useHealth(c)
   return (
     <Row
@@ -93,7 +93,7 @@ function ConnectionRow({ connection: c }: { connection: Connection }) {
             disabled={save.isPending}
             onCheckedChange={(enabled) =>
               save.mutate(
-                { ...c, enabled, originalId: c.id },
+                { id: c.id, enabled },
                 { onError: (problem) => toast.error('Couldn’t change it', { description: problem.message }) }
               )
             }

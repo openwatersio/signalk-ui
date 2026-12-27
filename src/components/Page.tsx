@@ -3,7 +3,6 @@ import { cn } from 'cn'
 import { ChevronLeft } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { MoreMenu } from '@/app/MoreMenu'
-import { Notifications } from '@/app/Notifications'
 import { useTitle } from '@/app/title'
 import { usePublishedHeight } from '@/components/usePublishedHeight'
 import { Button } from '@/components/ui/button'
@@ -11,7 +10,7 @@ import { Button } from '@/components/ui/button'
 interface PageProps {
   /** The page's heading, which also names it in the browser's tab and history. */
   title?: string
-  /** The page's name for the tab and history, where that isn't the title: Home's tabs name a dashboard, and Data's columns the value that was opened. */
+  /** The page's name for the tab and history, where the title alone doesn't say which page it is. */
   name?: string
   /** Shown in place of the large title. It needs an `h1`. */
   heading?: ReactNode
@@ -111,7 +110,6 @@ export function Page({
         {center && <div className="flex min-w-0 justify-center">{center}</div>}
         <div className="flex flex-none items-center justify-end gap-2">
           {actions}
-          {!isBusy && <Notifications />}
           {!isBusy && <MoreMenu>{menu}</MoreMenu>}
         </div>
       </div>

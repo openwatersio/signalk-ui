@@ -1,8 +1,8 @@
 # The main menu
 
-**Status: [Settings](#settings), [the bell](#the-bell) and [the bar over an open app](#an-open-app) are built on the web, and the rest isn't.** The web's menu today is Home, Data, Plugins and Settings, with the dashboards as tabs or dots inside Home. The [build order](../ROADMAP.md#the-main-menu-in-order) is in the roadmap.
+**Status: [Settings](#settings), [Notifications](#notifications) and [the bar over an open app](#an-open-app) are built on the web, and the rest isn't.** The web's menu today is Home, Data, Plugins, Notifications and Settings, with the dashboards as tabs or dots inside Home. The [build order](../ROADMAP.md#the-main-menu-in-order) is in the roadmap.
 
-The menu holds the places someone goes: the dashboards, then Data, Plugins and Settings. Notifications is a bell on every page, and what a person and a device need is in Settings. It is the same on the web, iPhone, iPad and Android, except that the phone apps have no Plugins until [it is built there](../native/PLAN.md#stages).
+The menu holds the places someone goes: the dashboards, then Data, Plugins, Notifications and Settings. What a person and a device need is in Settings. It is the same on the web, iPhone, iPad and Android, except that the phone apps have no Plugins until [it is built there](../native/PLAN.md#stages).
 
 Drawings of every part, on each kind of screen, are in the [navigation proposal](../proposals/navigation.md). What a dashboard is and how it is arranged is in [home.md](home.md#dashboards), and what each section holds is in [structure.md](../structure.md).
 
@@ -11,9 +11,10 @@ Drawings of every part, on each kind of screen, are in the [navigation proposal]
 1. **Each dashboard,** in the order someone put them, with its own icon and name. The first is Home.
 2. **Data**
 3. **Plugins,** on the web, for admins
-4. **Settings,** for everyone
+4. **Notifications,** for everyone, with a count of what is waiting
+5. **Settings,** for everyone
 
-A line parts the dashboards from the rest where there is room for one. In a menu down the side of the web, Settings is at the foot.
+A line parts the dashboards from the rest where there is room for one. In a menu down the side of the web, Notifications and Settings are at the foot.
 
 A dashboard has one way in on every screen, which is its place in the menu. There are no tabs, dots or swiping between them. On the web, Back returns to the page before, as it does from any place in the menu. The phone apps follow each system: on [Android](../design/android.md#moving-around) Back leads to Home, and an iPhone has no Back between tabs.
 
@@ -34,15 +35,16 @@ A side menu or a rail with more places than the screen has height for scrolls.
 
 ### Five places on a phone
 
-A phone's bar has room for five. With five places or fewer, all of them show. With more, the first four show and the fifth is "…", called More, which lists what is left in the same order.
+A phone's bar has room for five. With five places or fewer, all of them show. With more, the last two are always Notifications and "…", called More. The first three places fill the rest, and More lists what is left in the menu's order. So Settings and Plugins go into More first, then Data, then the dashboards from the end. Notifications never does, since an alarm has to be in sight.
 
 | Dashboards | In the bar, for an admin on the web | In More |
 | --- | --- | --- |
-| **One** | Home, Data, Plugins, Settings | |
-| **Three** | Home, Sailing, Electrical, Data, More | Plugins, Settings |
-| **Seven** | Home, Sailing, Electrical, Tanks, More | Engines, Anchor, Passage, then Data, Plugins, Settings |
+| **One** | Home, Data, Plugins, Notifications, Settings | |
+| **Two** | Home, Sailing, Data, Notifications, More | Plugins, Settings |
+| **Three** | Home, Sailing, Electrical, Notifications, More | Data, Plugins, Settings |
+| **Seven** | Home, Sailing, Electrical, Notifications, More | Tanks, Engines, Anchor, Passage, then Data, Plugins, Settings |
 
-From four dashboards up, Data is in More. The dashboards a [preset](home.md#presets) makes can fill the bar on a phone nobody has set up, and Data is in More there too. In the phone apps, three dashboards, Data and Settings fill the bar without More.
+From three dashboards up, Data is in More. The dashboards a [preset](home.md#presets) makes can fill the bar on a phone nobody has set up, and Data is in More there too. In the phone apps, two dashboards, Data, Notifications and Settings fill the bar without More.
 
 On the web, More opens a menu above the bar. On an iPhone it is the system's own page. On Android it is a sheet, which is ours to build.
 
@@ -66,13 +68,13 @@ On the web, a button at the head of the side menu folds it to icons with small n
 - **The menu stays in view and follows each change.** On a phone the list stands on the bar, and beside a side menu it leaves the menu clear.
 - **Nothing is saved until Done.** Cancel leaves the dashboards as they were. For an admin, Done asks [whom it is for](home.md#saving), as it does after editing a dashboard.
 - **This is the only place for it.** A dashboard's heading and its place in the menu are never fields, and the page bar has no button that removes a dashboard.
-- **The phone apps have the same list.** An iPhone's own bar can be reordered, from Edit in its More page when there are more than five places, but it can't name, add or remove one. If that Edit is offered as well, it saves the same order and keeps Home first and Data and Settings last.
+- **The phone apps have the same list.** An iPhone's own bar can be reordered, from Edit in its More page when there are more than five places, but it can't name, add or remove one. If that Edit is offered as well, it saves the same order, keeps Home first, and keeps Notifications in the bar.
 
-## The bell
+## Notifications
 
-Notifications is a bell beside each page's buttons, in the same corner on every page and every size of screen. It opens Notifications, whose address stays `/notifications`. It counts what is waiting and takes the color of the most urgent.
+Notifications is a place in the menu, just before Settings, at every size of screen. Its address stays `/notifications`. A number counts what is waiting, in the color of the most urgent, on its icon where the menu is a phone's bar or icons, and at the end of its row in the full side menu.
 
-While Home is being arranged, the bar has only the buttons for that, and alarms still show over the page. It has no place in the menu, so a menu full of dashboards never pushes it out of sight.
+That is its one place on every page. A message over the page can lead there too. The menu stays while an app is open, and Notifications with it, so the bar over the app has none. On a phone its tab [always shows](#five-places-on-a-phone).
 
 ## An open app
 
@@ -80,7 +82,6 @@ An app opens under a slim bar of ours. It holds, from the left:
 
 - **Back**
 - **The app's name**
-- **The bell**
 - **"…",** a menu with "Reload", and "Open in new tab" on the web
 
 Back leads to the page before the app, whatever was done inside it, or to Home when the app was opened from a link. Safari before 26.2 and Firefox before 147 can't tell the app's own steps apart, so there it always leads Home. Reload keeps the page of the app that is open. The bar is there while an app loads, when it fails, and when it is gone. An app shown on a dashboard has no bar.

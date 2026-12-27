@@ -7,10 +7,14 @@ import android.content.pm.ProviderInfo
 import android.net.Uri
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.provider.DocumentsProvider
 import android.provider.MediaStore
 import android.webkit.WebChromeClient.FileChooserParams
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import io.openwaters.signalk.pages.WebAppFiles
 import io.openwaters.signalk.pages.camerasFor
@@ -18,6 +22,8 @@ import io.openwaters.signalk.pages.chooserFor
 import io.openwaters.signalk.pages.discardEmpty
 import io.openwaters.signalk.pages.fill
 import io.openwaters.signalk.pages.nameFor
+import io.openwaters.signalk.pages.mayLeave
+import io.openwaters.signalk.pages.rememberWebAppFiles
 import io.openwaters.signalk.pages.saverFor
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -25,10 +31,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
 import java.io.IOException
@@ -37,6 +45,45 @@ import java.io.InputStream
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [36])
 class WebAppFilesTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun onlySomeoneCanStartAMessageOrACall() {
+        for (scheme in listOf("mailto", "tel")) {
+            assertTrue(mayLeave(scheme, isTouched = true))
+            assertFalse(mayLeave(scheme, isTouched = false))
+        }
+        assertTrue(mayLeave("https", isTouched = false))
+        for (scheme in listOf("intent", "file", "content", null)) assertFalse(mayLeave(scheme, isTouched = true))
+    }
+
+    /** The page would load again if the boat only seemed to be gone. */
+    @Test fun anAppALinkLedToIsInFrontUntilSomeoneComesBack() {
+        lateinit var files: WebAppFiles
+        compose.setContent { files = rememberWebAppFiles("http://boat") {} }
+        val mail = Intent(Intent.ACTION_VIEW, Uri.parse("mailto:skipper@example.com"))
+        shadowOf(ApplicationProvider.getApplicationContext<Application>()).checkActivities(true)
+        files.showElsewhere(mail)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        assertFalse(files.isOut)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+
+        shadowOf(ApplicationProvider.getApplicationContext<Application>()).checkActivities(false)
+        files.showElsewhere(mail)
+        files.showElsewhere(mail)
+        // In a window beside this one, nobody has left, and leaving later has nothing to do with it.
+        assertFalse(files.isOut)
+        SystemClock.setCurrentTimeMillis(SystemClock.uptimeMillis() + 60_000)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        assertFalse(files.isOut)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+
+        files.showElsewhere(mail)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        assertTrue(files.isOut)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        assertFalse(files.isOut)
+    }
+
     @Test fun offersOnlyWhatThePageTakes() {
         assertEquals("*/*", chooserFor(emptyList(), isForSeveral = false).type)
         assertEquals("*/*", chooserFor(listOf(""), isForSeveral = false).type)
