@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState } from 'react'
 import { QueryClient, QueryClientContext, useQuery } from '@tanstack/react-query'
 import { Gathered, remember, seenOf } from '@/data/seen'
-import { request } from '@/server/http'
+import { request, ServerError } from '@/server/http'
 import { queries } from '@/server/queries'
 import type { Method } from './types'
 
@@ -11,6 +11,8 @@ export const POINTS = 120
 const NOTE_EVERY = 10_000
 /** The least time between two questions to the server about one graph. */
 const ASK_EVERY = 60_000
+/** What a server answers that has no History API, or no provider behind it. */
+const NO_HISTORY = [404, 501]
 
 export interface Line {
   path: string
@@ -40,7 +42,7 @@ const expressionOf = ({ path, method, source }: Line) => `${path}:${method}${sou
 
 /**
  * The History API's rows as the stretches of each line. The answer has a column for each thing asked, in the order
- * asked, and names each. A line whose column isn't the one it asked for has nothing.
+ * asked, and names each. A line whose column isn't the one it asked for has nothing, so no line draws another's.
  */
 function answered(
   answer: Answer | undefined,
@@ -58,8 +60,7 @@ function answered(
       // A provider that says whose reading a column is must say the one asked for.
       (each.$source === undefined || each.$source === line.source)
     const place = asked.indexOf(expressionOf(line))
-    // By its place, and by its name where a provider answers in another order.
-    const column = isOwn(named[place]) ? place : named.length === asked.length ? -1 : named.findIndex(isOwn)
+    const column = isOwn(named[place]) ? place : -1
     const stretches = Array.from({ length: POINTS }, () => new Gathered())
     if (column >= 0)
       for (const row of rows) {
@@ -138,8 +139,9 @@ export function useGraph(lines: readonly Line[], span: number): Graphed {
         ),
       // A server that has said it has no provider isn't asked. One that hasn't said is, and says so in its answer.
       enabled: !!client && asked.length > 0 && (!providers || !!providers.defaultId),
-      // What this page has seen stands in for an answer that doesn't come, and the question isn't put again.
-      refetchInterval: (query) => (query.state.status === 'error' ? false : Math.max(ASK_EVERY, step)),
+      // A server that answers that it keeps no history isn't asked again. Any other failure can pass.
+      refetchInterval: ({ state: { error } }) =>
+        error instanceof ServerError && NO_HISTORY.includes(error.status) ? false : Math.max(ASK_EVERY, step),
       staleTime: ASK_EVERY,
       retry: false
     },

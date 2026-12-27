@@ -503,6 +503,12 @@ export interface Reading {
 const unitAt = ({ byPath }: Context, path: string) =>
   byPath.has(path) ? (byPath.get(path)!.meta?.units ?? '') : undefined
 
+/** Whether two values can be drawn on one axis. One the boat doesn't report can: its unit isn't known to differ. */
+export function sharesUnit(context: Context, path: string, other: string) {
+  const [one, two] = [unitAt(context, path), unitAt(context, other)]
+  return one === undefined || two === undefined || one === two
+}
+
 export function readWidget(item: WidgetItem, type: WidgetType | undefined, context: Context): Reading {
   const options = optionsOf(item)
   const slots: Reading['slots'] = {}
@@ -524,11 +530,7 @@ export function readWidget(item: WidgetItem, type: WidgetType | undefined, conte
     })
     slots[name] = data
     // A line in another unit than the axis has no place on it.
-    const isOffAxis =
-      !!first &&
-      !!own &&
-      unitAt(context, own.path) !== undefined &&
-      unitAt(context, own.path) !== unitAt(context, first.path)
+    const isOffAxis = !!first && !!own && !sharesUnit(context, own.path, first.path)
     if ((!slot.required && !data.isKnown) || isOffAxis) absent.add(name)
     else if (choice && !main) main = { ...data, choice }
   }

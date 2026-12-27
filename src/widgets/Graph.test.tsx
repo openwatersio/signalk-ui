@@ -130,6 +130,28 @@ describe('where the past comes from', () => {
     expect(points(lines()[0])).toBe(2)
   })
 
+  it('asks again a minute after a failure that can pass, and draws the answer', async () => {
+    answer = () => json({ error: 'Bad gateway' }, 502)
+    const { lines } = draw(graph({ value: { path: WIND } }), contextOf(item(WIND, 9.5)), ['influx'])
+    await waitFor(() => expect(asked).toHaveLength(1))
+    answer = () => json({ values: [{ path: WIND, method: 'average' }], data: [row(30, 4), row(20, 6)] })
+    await act(() => vi.advanceTimersByTimeAsync(61_000))
+    expect(asked).toHaveLength(2)
+    // The two stretches of the answer, beside the three this page has seen in that minute.
+    await waitFor(() => expect(points(lines()[0])).toBe(5))
+  })
+
+  it('draws nothing for a source whose column the provider left out, and not the other source’s', async () => {
+    answer = () => json({ values: [{ path: WIND, method: 'average' }], data: [row(30, 2), row(20, 2)] })
+    const { lines } = draw(
+      graph({ value: { path: WIND, source: 'n2k.110' }, value2: { path: WIND, source: 'n2k.115' } }),
+      contextOf(item(WIND, null, { values: { 'n2k.110': { value: null }, 'n2k.115': { value: null } } })),
+      ['influx']
+    )
+    await waitFor(() => expect(points(lines()[0])).toBe(2))
+    expect(points(lines()[1])).toBe(0)
+  })
+
   it('asks a server that hasn’t said what it has, as it never tells someone who isn’t an admin, and asks once when it has none', async () => {
     const { lines } = draw(graph({ value: { path: WIND } }), contextOf(item(WIND, 9.5)), 'not said')
     await waitFor(() => expect(asked).toHaveLength(1))
@@ -305,6 +327,12 @@ describe('telling lines apart', () => {
       contextOf(item(WIND, 9), depth)
     )
     expect(lines()).toHaveLength(1)
+  })
+
+  it('keeps a line whose unit is known when the first value isn’t reported', () => {
+    const depth = item('environment.depth.belowKeel', 4, { meta: { units: 'm' } })
+    const { lines } = draw(graph({ value: { path: WIND }, value2: { path: depth.path } }), contextOf(depth))
+    expect(lines()).toHaveLength(2)
   })
 
   it('writes a line’s number and the ends of the axis as the value is written', () => {

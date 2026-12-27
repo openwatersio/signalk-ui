@@ -46,19 +46,13 @@ function useBox() {
   return { box: setBox, ...size }
 }
 
-/**
- * A line as an SVG path, broken wherever nothing is known. One stretch with nothing between two that have something
- * is passed over: a provider's stretches don't start where the graph's do, so one of them can fall between two.
- */
+/** A line as an SVG path, broken wherever nothing is known. A stretch alone between two gaps is a dot. */
 function pathOf(values: readonly (number | undefined)[], x: (index: number) => number, y: (value: number) => number) {
   let path = ''
   let isOpen = false
   values.forEach((value, index) => {
-    if (value === undefined) {
-      if (values[index + 1] === undefined) isOpen = false
-      return
-    }
-    const isAlone = !isOpen && values[index + 1] === undefined && values[index + 2] === undefined
+    if (value === undefined) return void (isOpen = false)
+    const isAlone = !isOpen && values[index + 1] === undefined
     path += `${isOpen ? 'L' : 'M'}${x(index).toFixed(1)} ${y(value).toFixed(1)}${isAlone ? 'h0.01' : ''}`
     isOpen = true
   })

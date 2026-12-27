@@ -29,6 +29,7 @@ import {
   optionsOf,
   rootOf,
   sampleOf,
+  sharesUnit,
   sizeOf,
   slotData,
   unitsFor,
@@ -225,12 +226,10 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
           // What is saved for the other slots stays as it is, whatever it holds.
           // Which aggregate a line draws is about the line, and stays.
           const { method } = choiceOf(draft, choosing) ?? {}
-          const unit = context.byPath.get(path)?.meta?.units
           // A graph's further lines are on its own value's axis, and one in another unit has no place on it.
-          const kept = Object.entries(draft.paths ?? {}).filter(([name, choice]) => {
-            if (type.slots[name]?.with !== choosing) return true
-            const other = context.byPath.get(choiceOf(draft, name)?.path ?? (choice as SlotChoice).path)
-            return !other || other.meta?.units === unit
+          const kept = Object.entries(draft.paths ?? {}).filter(([name]) => {
+            const other = type.slots[name]?.with === choosing ? choiceOf(draft, name)?.path : undefined
+            return !other || sharesUnit(context, other, path)
           })
           const next = {
             ...draft,
