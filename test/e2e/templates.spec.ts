@@ -63,8 +63,8 @@ test('offers the templates that have something to show, and makes an ordinary pa
   const templates = adding(page).getByRole('region', { name: 'Templates' })
   await expect(templates.getByRole('button', { name: /^Electrical.*4 found$/ })).toBeVisible()
   await expect(templates.getByRole('button', { name: /^Empty dashboard/ })).toHaveCount(0)
-  await expect(adding(page).getByRole('button', { name: /^Tanks.*3 found$/ })).toBeVisible()
-  await expect(adding(page).getByRole('button', { name: /^Engines.*1 found$/ })).toBeVisible()
+  await expect(templates.getByRole('button', { name: /^Tanks.*3 found$/ })).toBeVisible()
+  await expect(templates.getByRole('button', { name: /^Engines.*1 found$/ })).toBeVisible()
   await adding(page)
     .getByRole('button', { name: /^Electrical/ })
     .click()
@@ -90,6 +90,16 @@ test('offers the templates that have something to show, and makes an ordinary pa
   ])
   await page.getByRole('link', { name: /^House bank: 82%, 12\.8 V, -4\.2 A/ }).click()
   await expect(page).toHaveURL(/#\/data\/electrical\/batteries\/house\/capacity\/stateOfCharge$/)
+})
+
+test('has no templates on a boat with nothing for them', async ({ page }) => {
+  await page.route('**/webapps', (route) => route.fulfill({ json: [] }))
+  await page.route('**/signalk/v1/api/vessels/self?*', (route) => route.fulfill({ json: {} }))
+  await page.routeWebSocket('**/signalk/v1/stream**', () => {})
+  await page.goto('./')
+  await offer(page)
+  await expect(adding(page).getByRole('button', { name: /^Empty dashboard/ })).toBeVisible()
+  await expect(adding(page).getByRole('heading', { name: 'Templates' })).toHaveCount(0)
 })
 
 test('renames a page made from a template that was just added', async ({ page }) => {

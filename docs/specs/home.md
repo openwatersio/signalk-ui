@@ -348,7 +348,7 @@ A template makes a dashboard. It is code that looks at what the boat reports, pi
 - **Names come from the boat.** A device is called by the `name` it reports, and failing that by where it is: `electrical.batteries.house` is "House battery". A numbered one is called by its kind, with a number only when there is more than one: "Fuel tank", "Fresh water tank 2".
 - **More than a dashboard holds** goes on a second.
 
-What is built differs in four ways. Adding a dashboard gives each template's name, what it shows and how much of it was found, without drawing it. Items have no places, so they are packed in the template's order. Nothing goes on a second, and a full one scrolls. Underway's chart is one of Freeboard-SK, Binnacle and Caveman, since Signal K has no way to tell which apps are a chart.
+What is built differs in six ways. Home comes with the first dashboard and isn't offered again. Electrical has nothing for an inverter, which has no widget. Adding a dashboard gives each template's name, what it shows and how much of it was found, without drawing it. Items have no places, so they are packed in the template's order. Nothing goes on a second, and a full one scrolls. Underway's chart is one of Freeboard-SK, Binnacle and Caveman, since Signal K has no way to tell which apps are a chart.
 
 Versions 0.1 and 0.2 saved a dashboard made from a template by the template's id in a field called `preset`, with what someone hid, moved, resized or added. Such a dashboard is still worked out from what the boat reports each time it opens. It is saved as an ordinary dashboard the first time someone changes what is on it. Naming it, moving it or changing another dashboard leaves it alone, so the engines of a boat at the dock aren't lost from it.
 
