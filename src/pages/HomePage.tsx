@@ -645,9 +645,9 @@ export function HomePage() {
                     setIsAddingPage(false)
                     setIsAdding(true)
                   }}
-                  // Its name is what comes next, and typing replaces it.
+                  // Its name is what comes next, and typing replaces it, unless someone is typing there already.
                   naming={() => {
-                    naming.current?.select()
+                    if (document.activeElement !== naming.current) naming.current?.select()
                     return naming.current
                   }}
                 />
