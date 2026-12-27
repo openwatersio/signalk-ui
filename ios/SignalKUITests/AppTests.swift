@@ -776,6 +776,162 @@ final class AppTests: XCTestCase {
         see(page.staticTexts["Let go"])
     }
 
+    /// A file is offered once nothing more important shows, wherever its page is by then, and to nobody else.
+    @MainActor func testFilesOfAWebAppWait() async throws {
+        let way = try await Way(to: servers[0])
+        way.pages = [
+            "/@signalk/freeboard-sk/": ("text/html", """
+                <meta name="viewport" content="width=device-width">
+                <body style="margin: 80px; font-size: 24px; background: white">
+                <a href="/track.csv">Track</a><br><br>
+                <a href="/slow.csv">Slow</a><br><br>
+                <a href="/gone.csv" download>Gone</a><br><br>
+                <a href="/more" target="_blank">More</a><br><br>
+                <button onclick="document.body.requestFullscreen()">Fill</button>
+                <button onclick="document.exitFullscreen()">Leave</button>
+                <p id="got">Small</p><br><br>
+                <a href="/track.csv" download>Low</a>
+                <script>document.onfullscreenchange = () => got.textContent = document.fullscreenElement ? 'Filled' : 'Small'</script>
+                """),
+            "/more": ("text/html", "<meta name=viewport content='width=device-width'><body style='margin: 80px'><a href='/slow.csv'>Take</a>"),
+            "/track.csv": ("text/csv\r\nContent-Disposition: attachment; filename=track.csv", "boat"),
+            "/gone.csv": ("", ""),
+            "/slow.csv": ("text/csv\r\nContent-Disposition: attachment; filename=slow.csv", String(repeating: "boat\n", count: 1000))
+        ]
+        way.slow = ["/slow.csv": 6]
+        launch()
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        see(app.staticTexts["Freeboard-SK"]).tap()
+        let page = app.webViews.firstMatch
+        let sheet = app.otherElements["ActivityListView"]
+        let failure = app.alerts.staticTexts["Couldn’t save the file"]
+        let line = labeled("Aurora: Man overboard")
+        // XCTest takes a page for covered once another has shared its process, though touches reach it. It can still be sliding.
+        func touch(_ element: XCUIElement) async throws {
+            see(element)
+            try await Task.sleep(for: .seconds(1))
+            element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
+        func close() {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+            XCTAssertTrue(sheet.waitForNonExistence(timeout: 10 * patience), "The sheet is still there")
+        }
+
+        // An alarm keeps a file and word of one that failed waiting, and takes away a sheet that is open.
+        try await raise("mob", "emergency", "")
+        see(line)
+        try await touch(page.links["Track"])
+        try await touch(page.links["Gone"])
+        let isEarly = sheet.waitForExistence(timeout: 4) || failure.exists
+        try await raise("mob", "normal", "")
+        let isLate = sheet.waitForExistence(timeout: 10 * patience)
+        picture("1 After the alarm", after: 1)
+        try await raise("mob", "emergency", "")
+        let isGone = sheet.waitForNonExistence(timeout: 10 * patience) && line.waitForExistence(timeout: 10 * patience) && line.isHittable
+        picture("2 The alarm", after: 1)
+        try await raise("mob", "normal", "")
+        XCTAssertTrue(!isEarly && isLate && isGone, "A file covers the alarm: \(isEarly) \(isLate) \(isGone)")
+        see(sheet)
+
+        // So does what someone chose on it.
+        see(app.cells.matching(NSPredicate(format: "label == 'Save to Files'")).firstMatch).tap()
+        let save = see(app.navigationBars.buttons["Save"])
+        try await raise("mob", "emergency", "")
+        let isClosed = save.waitForNonExistence(timeout: 10 * patience) && line.waitForExistence(timeout: 10 * patience) && line.isHittable
+        try await raise("mob", "normal", "")
+        XCTAssertTrue(isClosed, "Saving covers the alarm")
+        see(sheet)
+        XCTAssertFalse(failure.exists, "Two at once")
+        close()
+        see(failure)
+        app.alerts.buttons["OK"].tap()
+        XCTAssertFalse(sheet.waitForExistence(timeout: 3), "A file someone was done with came back")
+
+        // A file outlasts the tab it came from, also while it is on its way.
+        try await touch(page.links["More"])
+        try await touch(app.webViews.links["Take"])
+        try await Task.sleep(for: .seconds(2))
+        goBack()
+        XCTAssertTrue(sheet.waitForExistence(timeout: 20 * patience), "The file went with its tab")
+        close()
+
+        // It is offered over the full screen, which stays. A link without `download` ends it.
+        try await touch(page.buttons["Fill"])
+        see(page.staticTexts["Filled"])
+        try await touch(page.links["Low"])
+        see(sheet)
+        picture("3 Over the full screen", after: 1)
+        close()
+        see(page.staticTexts["Filled"])
+        try await touch(page.buttons["Leave"])
+        see(page.staticTexts["Small"])
+
+        // Someone who left has it the next time.
+        try await touch(page.links["Slow"])
+        try await Task.sleep(for: .seconds(2))
+        goBack()
+        see(app.staticTexts["Freeboard-SK"])
+        XCTAssertFalse(sheet.waitForExistence(timeout: 8), "A file is offered outside the web apps")
+        app.staticTexts["Freeboard-SK"].tap()
+        see(sheet)
+        close()
+
+        // Nobody else has it.
+        try await touch(page.links["Slow"])
+        try await Task.sleep(for: .seconds(2))
+        goBack()
+        try await Task.sleep(for: .seconds(6))
+        go(to: "Account")
+        see(app.buttons["Sign out"]).tap()
+        see(app.alerts.buttons["Sign out"]).tap()
+        go(to: "Home")
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        see(app.staticTexts["Freeboard-SK"]).tap()
+        see(page.links["Track"])
+        XCTAssertFalse(sheet.waitForExistence(timeout: 5), "Someone else has the file")
+    }
+
+    /// Signing in changes who looks, without anyone signing out.
+    @MainActor func testFilesOfAWebAppBelongToASignIn() async throws {
+        try await letAnyoneRead(true)
+        let way = try await Way(to: servers[1])
+        way.pages = [
+            "/@signalk/freeboard-sk/": ("text/html", "<meta name=viewport content='width=device-width'><body style='margin: 80px'><a href='/slow.csv'>Slow</a>"),
+            "/slow.csv": ("text/csv\r\nContent-Disposition: attachment; filename=slow.csv", "boat")
+        ]
+        way.slow = ["/slow.csv": 4]
+        launch()
+        connect(to: way.address)
+        see(app.buttons["Continue without signing in"]).tap()
+        see(app.staticTexts["Freeboard-SK"]).tap()
+        let page = app.webViews.firstMatch
+        see(page.links["Slow"]).tap()
+        try await Task.sleep(for: .seconds(2))
+        goBack()
+        try await Task.sleep(for: .seconds(4))
+        // It is there for whoever fetched it, and an alarm keeps it waiting.
+        see(app.staticTexts["Freeboard-SK"]).tap()
+        let sheet = app.otherElements["ActivityListView"]
+        see(sheet)
+        try await raise("mob", "emergency", "", on: 1)
+        let isGone = sheet.waitForNonExistence(timeout: 10 * patience)
+        if isGone { goBack() }
+        try await raise("mob", "normal", "", on: 1)
+        XCTAssertTrue(isGone, "The file covers the alarm")
+        go(to: "Account")
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        go(to: "Home")
+        see(app.staticTexts["Freeboard-SK"]).tap()
+        see(page.links["Slow"])
+        XCTAssertFalse(sheet.waitForExistence(timeout: 5), "It has a file from before the sign-in")
+        page.links["Slow"].tap()
+        see(sheet)
+    }
+
     /// A form that a web app's own page sends goes once, whatever happens to it, and Reload leads back to where it was.
     @MainActor func testFormsOfAWebAppAreSentOnce() async throws {
         let way = try await Way(to: servers[0])
@@ -1216,6 +1372,8 @@ private final class Way: @unchecked Sendable {
     /// What it answers by itself, by address or method and address: the type, with any more headers, and the text. Without a
     /// type it hangs up, and with "never" it says nothing.
     var pages: [String: (String, String)] = [:]
+    /// How many seconds the end of an answer takes, by address.
+    var slow: [String: Double] = [:]
     /// What it answered by itself, as method and address.
     private var answered: [String] = []
     func count(_ request: String) -> Int { queue.sync { answered.filter { $0 == request }.count } }
@@ -1287,7 +1445,11 @@ private final class Way: @unchecked Sendable {
             if type.isEmpty { return connection.cancel() }
             if type == "never" { return }
             let answer = "HTTP/1.1 200 OK\r\nContent-Type: \(type)\r\nContent-Length: \(text.utf8.count)\r\nConnection: close\r\n\r\n\(text)"
-            connection.send(content: Data(answer.utf8), contentContext: .finalMessage, isComplete: true, completion: .idempotent)
+            let end = Data(answer.utf8.suffix(1))
+            connection.send(content: Data(answer.utf8.dropLast()), completion: .idempotent)
+            queue.asyncAfter(deadline: .now() + (slow[String(words[1])] ?? 0)) {
+                connection.send(content: end, contentContext: .finalMessage, isComplete: true, completion: .idempotent)
+            }
         }
     }
 

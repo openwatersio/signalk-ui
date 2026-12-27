@@ -9,6 +9,10 @@ updates:
         update-types: ['minor', 'patch']
         patterns: ['*']
   - package-ecosystem: npm
+    directory: /demo
+    schedule:
+      interval: monthly
+  - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly

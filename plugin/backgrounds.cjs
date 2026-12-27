@@ -1,10 +1,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
-const PHOTOS = require('./backgrounds.json')
+const photos = require('./photos.cjs')
 
-// Full is wide enough for a laptop or a tablet at twice the density, and a few hundred kilobytes. Small is for
-// choosing among many at once.
-const WIDTHS = { full: 2400, small: 480 }
 // A boat's link can be slow and thin, so only a few photos come down it at once, and none is waited on forever.
 const AT_ONCE = 4
 const TIMEOUT_MS = 60_000
@@ -46,7 +43,7 @@ module.exports = function backgrounds(app) {
   }
 
   async function download(photo, size, file) {
-    const response = await fetch(`${photo.src}?auto=compress&cs=tinysrgb&w=${WIDTHS[size]}`, {
+    const response = await fetch(photos.sourceOf(photo, size), {
       signal: AbortSignal.timeout(TIMEOUT_MS)
     })
     // Pexels no longer has it. Any other answer may be a passing trouble.
@@ -98,15 +95,12 @@ module.exports = function backgrounds(app) {
         if (!dir) return res.json({ photos: [] })
         // `kept` says the boat already has the photo, so it shows without the internet.
         const kept = new Set(fs.readdirSync(dir))
-        return res.json({
-          photos: PHOTOS.map(({ src: _src, ...photo }) => ({ ...photo, kept: kept.has(`${photo.id}.jpg`) }))
-        })
+        return res.json({ photos: photos.list((photo) => kept.has(`${photo.id}.jpg`)) })
       }
-      const [, id, small] = /^\/backgrounds\/(\d+)(\.small)?\.jpg$/.exec(req.path) ?? []
-      const photo = PHOTOS.find((each) => String(each.id) === id)
-      if (!photo) return next()
+      const asked = photos.at(req.path)
+      if (!asked) return next()
+      const { photo, size } = asked
       if (!dir) return res.sendStatus(503)
-      const size = small ? 'small' : 'full'
       if (isGone(photo.id)) return res.sendStatus(404)
       // Asking about a photo doesn't fetch it: the answer says whether the boat has it.
       if (req.method === 'HEAD' && !fs.existsSync(fileOf(photo.id, size))) return res.sendStatus(503)

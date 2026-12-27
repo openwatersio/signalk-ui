@@ -91,7 +91,7 @@ export default defineConfig(({ command, mode }) => {
       }
     },
     test: {
-      include: ['{src,gallery}/**/*.test.{ts,tsx}', 'scripts/**/*.test.mjs', 'test/**/*.test.mjs'],
+      include: ['{src,gallery}/**/*.test.{ts,tsx}', '{scripts,test,demo}/**/*.test.mjs'],
       environment: 'jsdom',
       setupFiles: ['src/test/setup.ts']
     }

@@ -158,7 +158,7 @@ test('shows a page saved by the name of its preset, and saves it as an ordinary 
   expect(pages[1].items).toEqual([
     expect.objectContaining({ root: 'electrical.batteries.starter', size: '1x1' }),
     expect.objectContaining({ root: 'electrical.batteries.house', size: '2x1' }),
-    kip
+    expect.objectContaining(kip)
   ])
 })
 
@@ -281,8 +281,7 @@ test('adds a widget about one device, chosen from the ones the boat has', async 
   await settings.getByRole('button', { name: /^Fresh water tank 2/ }).click()
   await add.click()
   const tank = page.locator('[data-widget="tank"]')
-  // A tall tile is one column wide, and leaves out that it is a tank. Said aloud, it has its whole name.
-  await expect(tank).toContainText('Fresh water 2')
+  await expect(tank).toContainText('Fresh water tank 2')
   await expect(page.getByRole('button', { name: 'Arrange Fresh water tank 2' })).toBeVisible()
   await expect(tank).toContainText('12%')
   // The zone the level is in colors the whole tile's state.

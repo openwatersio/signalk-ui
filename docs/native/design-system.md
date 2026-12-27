@@ -231,7 +231,7 @@ iOS has no menu on a large title, and one drawn by hand is missing from VoiceOve
 
 | | iOS | Android |
 | --- | --- | --- |
-| Saving one | The share sheet, once the file has arrived. It saves to Files or hands the file to another app | The system's screen for choosing a place. The file goes there once all of it has arrived |
+| Saving one | The share sheet, once the file has arrived. It saves to Files or Photos, or hands the file to another app | The system's screen for choosing a place. The file goes there once all of it has arrived |
 | While it's on its way | A spinner beside Reload | The line under the title, as for a page |
 | Once it's there | The sheet shows it | "Saved" and the name someone gave it |
 | When it fails | "Couldn’t save the file" in an alert | The same in a snackbar. Half of a new file is deleted where the place allows it, and one it was to replace is left alone until all of the new one is here |
@@ -247,7 +247,9 @@ iOS has no menu on a large title, and one drawn by hand is missing from VoiceOve
 
 **What leads elsewhere opens there,** in the browser, or in the app for an email address or a phone number. On Android a page can't start a message or a call without a touch, and iOS doesn't tell a touch from a link the page follows itself. Coming back finds the page as it was, on Android in the same way as after choosing a file.
 
-**A page's questions are the system's dialogs,** with the page's words and OK and Cancel. On iOS no question covers an alarm, so a new one closes the question, and a page can ask nothing until the alarm is answered or its line is closed, or while a tab covers it. Either counts as Cancel. The share sheet for a file still can cover one.
+**A file waits for an alarm on iOS.** The share sheet opens once the alarm is answered or its line is closed. An alarm closes a sheet that is open, with whatever someone chose on it, and the sheet comes back afterwards. A file also outlasts its page: one that arrives after someone left is offered in the next web app they open on that boat, until the app is closed. It belongs to the sign-in that fetched it, and goes when that changes. On an iPad it opens in the window that asked, or in another one with a web app of that boat when that window isn't in front.
+
+**A page's questions are the system's dialogs,** with the page's words and OK and Cancel. On iOS no question covers an alarm, so a new one closes the question, and a page can ask nothing until the alarm is answered or its line is closed, or while a tab covers it. Either counts as Cancel.
 
 **A page that wasn't made for a phone is shown whole,** as a browser shows it, and two fingers zoom in.
 
