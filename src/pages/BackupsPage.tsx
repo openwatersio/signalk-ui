@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Switch } from '@/components/ui/switch'
 import { queries, useCheckBackup, useRestore } from '@/server/queries'
+import { BOAT_ADDRESS } from '@/settings/pages'
 
 const describe = (name: string) => CONTENTS[name.replace(/\/$/, '')]
 
@@ -35,7 +36,7 @@ const CONTENTS: Record<string, string> = {
 export function BackupsPage() {
   const [withPlugins, setWithPlugins] = useState(false)
   return (
-    <Page title="Backups" back="/settings">
+    <Page title="Backups" back={BOAT_ADDRESS}>
       <Section title="Back up" description="Keep it somewhere other than the computer Signal K runs on.">
         <Card>
           <Row

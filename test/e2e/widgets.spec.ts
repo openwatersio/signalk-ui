@@ -1,3 +1,4 @@
+import type { WebSocketRoute } from '@playwright/test'
 import { expect, SIGNED_IN, stubPhotos, test, type APIRequestContext, type Locator, type Page } from '../fixtures'
 import { report } from './boat'
 
@@ -508,6 +509,72 @@ test.describe('a tile’s menu that is still fading out', () => {
   })
 })
 
+test('marks a value in an alarm zone, and its number stays as it was', async ({ page }) => {
+  // One name after another gets too long for its line, so one of them fits only without a mark beside it.
+  const NAMES = Array.from({ length: 12 }, (_, index) => `Bilge ${'level '.repeat(6).slice(0, 2 * index + 1)}m`)
+  const boat = (state: string) => ({
+    bilge: Object.fromEntries(
+      NAMES.map((displayName, index) => [
+        `at${index}`,
+        {
+          value: 12.5,
+          $source: 'test',
+          timestamp: new Date().toISOString(),
+          meta: { units: 'm', displayName, zones: [{ lower: 10, state, message: 'High' }] }
+        }
+      ])
+    )
+  })
+  await page.routeWebSocket('**/signalk/v1/stream**', () => {})
+  await seed('user', [
+    ...NAMES.map((_, index) => ({
+      type: 'widget',
+      id: `full${index}`,
+      widget: 'number',
+      size: '1x1',
+      options: { name: 'full' },
+      paths: { value: { path: `bilge.at${index}` } }
+    })),
+    ...['number', 'bar', 'gauge'].map((widget) => ({
+      type: 'widget',
+      id: widget,
+      widget,
+      size: '1x1',
+      options: { range: { lower: 0, upper: 20 } },
+      paths: { value: { path: 'bilge.at11' } }
+    }))
+  ])
+  const numbers = () =>
+    page.locator('[data-widget] .tabular-nums').evaluateAll((all) =>
+      all.map((number) => {
+        const { x, y, width, height } = number.getBoundingClientRect()
+        return [x, y, width, height]
+      })
+    )
+  await report(page, boat('normal'))
+  await page.goto('./')
+  await expect(page.locator('[data-widget] .tabular-nums')).toHaveCount(15)
+  await page.evaluate(() => document.fonts.ready)
+  await expect(page.locator('[data-mark]')).toHaveCount(0)
+  const before = await numbers()
+
+  for (const state of ['warn', 'alarm']) {
+    await report(page, boat(state))
+    await page.reload()
+    await expect(page.locator(`[data-mark=${state}]`)).toHaveCount(15)
+    await page.evaluate(() => document.fonts.ready)
+    expect(await numbers()).toEqual(before)
+  }
+  // The mark is all inside its tile.
+  const inside = await page.locator('[data-mark]').evaluateAll((marks) =>
+    marks.map((mark) => {
+      const [own, tile] = [mark.getBoundingClientRect(), mark.closest('[data-widget]')!.getBoundingClientRect()]
+      return own.width >= 14 && own.top >= tile.top && own.right <= tile.right
+    })
+  )
+  expect(inside).not.toContain(false)
+})
+
 test('shows an angle with its sign when someone turns port and starboard off', async ({ page }) => {
   await report(page, {
     steering: {
@@ -793,3 +860,82 @@ for (const width of [320, 390, 412, 430])
       expect(isCut, `${text}`).toBe(false)
     }
   })
+
+test('a number that gets longer is smaller at once, stays so when it is short again, and eases back after the hold', async ({
+  page
+}) => {
+  const AMPS = 'electrical.batteries.house.current'
+  const amps = (value: number) => ({
+    value,
+    $source: 'test',
+    timestamp: new Date().toISOString(),
+    meta: { units: 'A', displayUnits: { targetUnit: 'A', symbol: 'A', displayFormat: '0.0', override: {} } }
+  })
+  await report(page, { electrical: { batteries: { house: { current: amps(-8.2) } } } })
+  // The boat's stream is this test's, so the value changes when the test says.
+  let stream: WebSocketRoute | undefined
+  await page.routeWebSocket('**/signalk/v1/stream**', (socket) => {
+    stream = socket
+  })
+  const send = (value: number) =>
+    stream!.send(
+      JSON.stringify({
+        context: 'vessels.self',
+        updates: [{ $source: 'test', timestamp: new Date().toISOString(), values: [{ path: AMPS, value }] }]
+      })
+    )
+  await seed('user', [{ type: 'widget', id: 'w1', widget: 'number', size: '1x1', paths: { value: { path: AMPS } } }])
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  // The hold is half a minute, which the test passes at once.
+  await page.clock.install()
+  await page.goto('./')
+  const number = tileOf(page, 'number').locator('.tabular-nums')
+  await expect(number).toHaveText('-8.2')
+  const size = () => number.evaluate((element) => parseFloat(getComputedStyle(element).fontSize))
+  const short = await size()
+  // Every easing of the number's size, kept from the start. The browser reports one however few frames it drew, so
+  // this doesn't depend on looking at the right moment.
+  await number.evaluate((element) => {
+    const eased: number[] = ((window as unknown as { eased: number[] }).eased = [])
+    element.addEventListener('transitionend', (given) => {
+      const event = given as TransitionEvent
+      if (event.propertyName === '--figure-room') eased.push(event.elapsedTime)
+    })
+  })
+  const eased = () => page.evaluate(() => (window as unknown as { eased: number[] }).eased)
+
+  /** Every size the number has from when it reads `text` until it has kept one for a while. */
+  const sizesUntil = (text: string) =>
+    number.evaluate(async (element, text) => {
+      const sizes: number[] = []
+      let since = 0
+      const start = performance.now()
+      while (performance.now() - start < 5000) {
+        await new Promise(requestAnimationFrame)
+        if (element.textContent !== text) continue
+        const size = parseFloat(getComputedStyle(element).fontSize)
+        if (size !== sizes.at(-1)) since = performance.now()
+        sizes.push(size)
+        if (performance.now() - since > 600) break
+      }
+      return sizes
+    }, text)
+
+  const shrinking = sizesUntil('-112.4')
+  send(-112.4)
+  const sizes = await shrinking
+  const long = sizes.at(-1)!
+  expect(long).toBeLessThan(short - 2)
+  // Never at a size in between, where it would be wider than its tile.
+  expect(new Set(sizes)).toEqual(new Set([long]))
+
+  const staying = sizesUntil('-8.2')
+  send(-8.2)
+  expect(new Set(await staying)).toEqual(new Set([long]))
+  expect(await eased()).toEqual([])
+
+  await page.clock.fastForward(30_000)
+  await expect.poll(size).toBe(short)
+  // It got there by easing, not at once.
+  await expect.poll(eased).toEqual([0.3])
+})

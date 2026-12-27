@@ -17,7 +17,7 @@ struct WebAppView: View {
             Color(.systemBackground).ignoresSafeArea()
             if let failure = page.failure {
                 ContentUnavailableView {
-                    Label("Couldn’t open \(app.name)", systemImage: "exclamationmark.triangle")
+                    MessageLabel("Couldn’t open \(app.name)", systemImage: "exclamationmark.triangle")
                 } description: { Text(failure) } actions: {
                     Button("Try again", action: reload).mainButton()
                 }

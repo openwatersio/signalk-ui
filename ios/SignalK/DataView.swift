@@ -40,7 +40,7 @@ private struct LiveData<Content: View>: View {
             case .waiting: ProgressView()
             case .failed(let why):
                 ContentUnavailableView {
-                    Label("Couldn’t load the boat’s data", systemImage: "exclamationmark.triangle")
+                    MessageLabel("Couldn’t load the boat’s data", systemImage: "exclamationmark.triangle")
                 } description: { Text(why) } actions: { Button("Try again") { session.reloadData() } }
             case .loaded(let data) where data.items.isEmpty:
                 ContentUnavailableView(

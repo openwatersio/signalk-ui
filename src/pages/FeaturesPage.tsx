@@ -2,9 +2,10 @@ import { Lead } from '@/components/Lead'
 import { Page } from '@/components/Page'
 import { features, lossesFrom } from '@/settings/server'
 import { ServerSettingsForm } from '@/settings/ServerSettingsForm'
+import { BOAT_ADDRESS } from '@/settings/pages'
 
 export const FeaturesPage = () => (
-  <Page title="Server features" back="/settings">
+  <Page title="Server features" back={BOAT_ADDRESS}>
     <Lead>Disabling one can stop apps and plugins that use it. Changes take effect when Signal K restarts.</Lead>
     <ServerSettingsForm
       form={features}

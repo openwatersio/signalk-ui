@@ -24,7 +24,7 @@ Where Home sits among the other sections is in [structure.md](../structure.md), 
 
 - **The app list.** `/skServer/webapps` returns every enabled app with its name, icon and address. Anyone who can read the boat's data can read it, and it needs no internet.
 - **Apps can be shown in a frame.** The server sends nothing that stops it, and a frame on the same address shares the sign-in.
-- **Somewhere to keep a layout.** The server's application data has a copy for each user and a copy for the whole boat. Users who can write can save their own, and only admins can save the boat's. It doesn't exist when security is off, and people who can only read, or who aren't signed in, can't save.
+- **Somewhere to keep a layout.** The server's application data has a copy for each user and a copy for the whole boat. Users who can write can save their own, and only admins can save the boat's. It doesn't exist when security is disabled, and people who can only read, or who aren't signed in, can't save.
 - **Nothing about when an app was last used.** We keep track of that ourselves.
 
 ## Milestone 1: Apps
@@ -43,7 +43,7 @@ The list comes from the server's app list alone, so it loads for people who aren
 
 ### Opening an app
 
-An app opens inside this UI, under a slim bar of ours with Back, the app's name, the bell and a menu that holds "Open in new tab". The main menu stays: folded to its icons beside the app, or as the tabs under it on a phone. [The menu's spec](navigation.md#an-open-app) has the details. The bar is not built. Until it is, the main menu is the way back, and touching Home again returns to the app list.
+An app opens inside this UI, under a slim bar of ours with Back, the app's name, the bell and a menu that holds "Reload" and "Open in new tab". The main menu stays: folded to its icons beside the app, or as the tabs under it on a phone. [The menu's spec](navigation.md#an-open-app) has the details.
 
 Apps made to live inside the stock admin UI open the same way, showing their page there.
 
@@ -96,7 +96,7 @@ A search button on Home, and a keyboard shortcut, open the launcher. It lists ev
 | A user who can write | Their own layout, on the server, so it follows them between devices |
 | An admin | Their own, or with "Save for everyone" the boat's layout, which everyone starts from |
 | Someone who can only read, or isn't signed in | In the browser |
-| Anyone, with security off | In the browser |
+| Anyone, with security disabled | In the browser |
 
 When an app was last used is kept with the layout.
 
@@ -131,7 +131,7 @@ Foul weather on its way wins over a fair sky now. The photos that fit best take 
 
 ### Choosing
 
-"Home background" on the Preferences page offers Automatic, None, or one photo from the list, which can be narrowed to a kind of scene. A choice takes effect at once. An admin can make theirs the background for everyone, and a person's own choice wins over the boat's. The choice is kept with the layout, in the same places and for the same people as in [Saving](#saving).
+"Home background" on the first page of Settings offers Automatic, None, or one photo from the list, which can be narrowed to a kind of scene. A choice takes effect at once. An admin can make theirs the background for everyone, and a person's own choice wins over the boat's. The choice is kept with the layout, in the same places and for the same people as in [Saving](#saving).
 
 ### Where photos come from
 
@@ -155,7 +155,7 @@ The format, the types and the order they are built in are in [widgets.md](widget
 - **Settings.** The top of the settings shows the widget at every size it comes in, with the chosen one marked, and each follows the other settings as they change. Each widget has a value. Under "Advanced" are its name, its value's source, unit and range, whether an angle shows port and starboard and where its zero is, whether its alarm zones show, and decimal places. Left alone, a widget's name stays on one line. It is the value's whole name where the tile has room, such as "Apparent wind speed", the short name an instrument would use where it doesn't, such as AWS, and cut off only when there is neither. The name can also be set to always short, to always whole, which may take a second line, or written by hand. A level or gauge needs a range to draw against: the value's own, 0 to 100% for a ratio, the usual one for a common value such as an engine's revolutions, a full turn for an angle on a gauge, or one set in the widget. Where there is none, the settings open at Range and say so. Anything left alone follows the value's own settings in Data, so a unit or zone changed there changes the widget too.
 - **Sizes.** An app's icon is one cell of the grid. A widget is one cell, two wide, two tall or two by two, from the sizes its type has. Rows are one height, and later items move up into the gaps a large widget leaves, so what shows can be in a different order from the list that "Move earlier" and the keyboard follow.
 - **Touching one** opens its value in Data. While editing it opens a menu with Settings, the sizes, and the same moves an app has.
-- **States.** A value in an alarm zone is drawn in the zone's color. One the server has stopped hearing shows a dimmed dash, since the server sends no value for it. A path the boat doesn't report shows a dash, and keeps its place for when it comes back.
+- **States.** A value in an alarm zone is drawn in the zone's color, and its widget has the zone's mark in the top right corner: the shape Notifications has for that level. A widget with several values has one mark, for the most serious. The closed panel on a phone has the mark before the value's name. A mark takes its room from the name, so no number shrinks or moves to make way for it. A screen reader says the level and what the zone says. One the server has stopped hearing shows a dimmed dash, since the server sends no value for it. A path the boat doesn't report shows a dash, and keeps its place for when it comes back.
 
 Widgets are saved in the layout as items of type `widget`, holding only what the person chose. [widgets.md](widgets.md#a-widget-on-a-dashboard) has the fields.
 
@@ -246,7 +246,7 @@ The first is what everyone gets, and the second is there when it isn't enough.
 
 ### This screen
 
-"This screen" on the Preferences page holds what belongs to a display and not to a person. All of it is kept on the device.
+"This screen" on the first page of Settings holds what belongs to a display and not to a person. All of it is kept on the device.
 
 | Setting | Does |
 | --- | --- |
@@ -335,7 +335,7 @@ A preset makes a dashboard. It is code that looks at what the boat reports, pick
 - **Names come from the boat.** A device is called by the `name` it reports, and failing that by where it is: `electrical.batteries.house` is "House battery". A numbered one is called by its kind, with a number only when there is more than one: "Fuel tank", "Fresh water tank 2".
 - **More than a dashboard holds** goes on a second.
 
-What is built differs in three ways. Adding a dashboard gives each preset's name, what it shows and how much of it was found, without drawing it. Items have no places, so they are packed in the preset's order. Nothing goes on a second, and a full one scrolls.
+What is built differs in four ways. Adding a dashboard gives each preset's name, what it shows and how much of it was found, without drawing it. Items have no places, so they are packed in the preset's order. Nothing goes on a second, and a full one scrolls. Underway's chart is one of Freeboard-SK, Binnacle and Caveman, since Signal K has no way to tell which apps are a chart.
 
 Versions 0.1 and 0.2 saved a dashboard made from a preset by the preset's name, with what someone hid, moved, resized or added. Such a dashboard is still worked out from what the boat reports each time it opens. It is saved as an ordinary dashboard the first time someone changes it, and changing another dashboard leaves it alone, so the engines of a boat at the dock aren't lost from it.
 
@@ -358,6 +358,6 @@ In the order they'd likely be built:
 | How many frames keep running | Those of the last two dashboards shown. Not measured on an old tablet |
 | How much space is between things on a dashboard | Not settled. The gaps suit widgets and look wide between apps. Either every dashboard is tighter, or a dashboard has a setting for it |
 | Whether a plugin can ship a preset | Not yet. A preset is code, and plugins ship data |
-| A layout for the whole boat when security is off | Leave it in the browser until someone asks. Keeping it on the server means this UI's plugin stores it |
+| A layout for the whole boat when security is disabled | Leave it in the browser until someone asks. Keeping it on the server means this UI's plugin stores it |
 | What admins land on | Home, like everyone else |
 | Chart plotters with old browsers, such as Navico's | Not planned. They can't run the current build |

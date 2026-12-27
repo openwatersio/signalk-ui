@@ -252,6 +252,8 @@ for (const isAnswering of [false, true])
     isAway = true
     hangUp()
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' }).click()
+    // Plugins has a More button too, and stays a moment.
+    await expect(page.getByRole('heading', { level: 1, name: 'Plugins' })).toHaveCount(0)
     await page.getByRole('button', { name: 'More' }).click()
     if (isAnswering) return expect(change).toBeEnabled()
     // Longer than it takes to try the connection again, and to give up on reading.

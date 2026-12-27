@@ -10,6 +10,9 @@ import { expect, test, type Page } from '../server'
  * same connection in both and compares them. When a new server saves something else, these fail.
  */
 
+// The standard admin UI scrolls to its form, and a click on a form that is still moving can land beside its switch.
+test.use({ contextOptions: { reducedMotion: 'reduce' } })
+
 /** What the form asks for, with the name of the same field in the standard admin UI. */
 const FIELDS = [
   { label: /^Port/, name: 'device', value: '/dev/ttyUSB0' },
@@ -98,6 +101,7 @@ async function addThere(page: Page, id: string, type: string, chosen: [string, s
   await page.locator('select[name="type"]').selectOption(type)
   await page.locator('[name="id"]').fill(id)
   await page.locator('label:has([name="enabled"])').click()
+  await expect(page.locator('[name="enabled"]')).not.toBeChecked()
   await page.locator(`select[name="options.${chosen[0]}"]`).selectOption(chosen[1])
   for (const { name, value } of fields) await page.locator(`input[name="options.${name}"]`).fill(value)
   const format = page.locator('select[name="options.format"]')

@@ -20,6 +20,20 @@ public enum Answer: String, Sendable, CaseIterable {
     case silence
 }
 
+/// How a restart that someone asked for is going.
+public enum Restart: Sendable, Equatable {
+    case asking
+    case waiting
+    /// It isn't back, long after it should be.
+    case slow
+    /// Signal K only restarts itself with security on.
+    case refused
+    case failed(String)
+
+    /// Whether it may still come back by itself.
+    public var isUnderWay: Bool { [.asking, .waiting, .slow].contains(self) }
+}
+
 /// Everything about one server: the connection, who is signed in, and what the boat says. Screens read it and never
 /// handle a message.
 @MainActor @Observable
@@ -76,7 +90,17 @@ public final class Session: Identifiable {
     /// The apps on the server, and how someone arranged them on Home.
     public private(set) var home: Loading<Home> = .waiting
     /// Where an admin changes the boat's settings, once it is known which page has them.
-    public private(set) var settings: WebApp?
+    public var settings: WebApp? { hasWebUI.map(WebApp.settings) }
+    /// Whether the web UI is on, once an admin's device has asked.
+    public private(set) var hasWebUI: Bool?
+    /// What Signal K itself needs an admin for. Kept current while someone can see it, and what it last said stays after that.
+    public private(set) var housekeeping = Housekeeping()
+    /// Why the server couldn't say what is installed.
+    public private(set) var housekeepingError: String?
+    /// Why each notice that someone dismissed is still there, by its ID.
+    public private(set) var undismissed: [String: String] = [:]
+    /// How the restart someone asked for is going, until Signal K is back.
+    public private(set) var serverRestart: Restart?
     /// Everyone and everything asking for access. Only an admin of a boat with security on hears of any.
     public private(set) var requests: Loading<[AccessRequest]> = .waiting
     /// Where the boat is now, for what else has to reach it, such as a web app.
@@ -110,6 +134,21 @@ public final class Session: Identifiable {
     @ObservationIgnored private var unitReads = 0
     @ObservationIgnored private var sampleReads = 0
     @ObservationIgnored private var readingUnits: Task<Void, Never>?
+    /// The same for what was dismissed, which dismissing changes too.
+    @ObservationIgnored private var dismissalReads = 0
+    /// Counts the times each list was asked for, since only the last answer is current.
+    @ObservationIgnored private var listReads = 0
+    @ObservationIgnored private var storeReads = 0
+    /// What the server said about its store on its own, which can overtake an answer.
+    @ObservationIgnored private var storeEvents = 0
+    /// Whether what is installed has been read since the connection opened, and since the server last said it changed.
+    @ObservationIgnored private var areListsCurrent = false
+    /// Whether the store has been read since the connection opened, with nothing newer said meanwhile.
+    @ObservationIgnored private var isStoreCurrent = false
+    @ObservationIgnored private var isReadingStore = false
+    @ObservationIgnored private var listsProblem: ServerError?
+    @ObservationIgnored private var storeProblem: ServerError?
+    @ObservationIgnored private var waitingForReturn: Task<Void, Never>?
 
     private static let allNotified = "all-notified"
     /// How long an alert waits to learn how to say what it is about.
@@ -125,6 +164,12 @@ public final class Session: Identifiable {
     private static let ownUnitsPath = "/signalk/v1/applicationData/user/unitpreferences/1.0.0"
     /// The server drops a request after an hour, and doesn't say so.
     private static let rereadRequests = Duration.seconds(5 * 60)
+    /// The name is from 0.1.0 of the web UI, so it stays.
+    private static let dismissedPath = "/signalk/v1/applicationData/global/signalk-ui-failing-addons/1.0.0"
+    /// How often to look at the clock while plugins say the same thing.
+    private static let lookEvery = Duration.seconds(5)
+    private static let looksPerReread = 12
+    private static let slowAfter = Duration.seconds(90)
 
     /// - Parameter onSignOut: What else has to forget the sign-in. Whether it forgets all that was kept too: when someone
     ///   chose to, or when another server may be there now, but not when the server only refused it.
@@ -285,7 +330,8 @@ public final class Session: Identifiable {
         units = nil
         unitSamples = [:]
         home = .waiting
-        settings = nil
+        hasWebUI = nil
+        forgetHousekeeping()
         requests = .waiting
         conditions = nil
         raised = BoatNotifications()
@@ -325,6 +371,8 @@ public final class Session: Identifiable {
             try await Task.sleep(for: .seconds(Connection.patience))
             hearAll()
         }
+        hasRestarted()
+        if access?.isAdmin != true { forgetHousekeeping() }
         state = .open
         lostAt = nil
         send(subscribing: ["notifications.*"])
@@ -741,7 +789,7 @@ public final class Session: Identifiable {
         } catch let error as ServerError where error.status != nil {
             hasWebUI = false
         } catch { return }
-        if !Task.isCancelled, self.link === link { settings = .settings(hasWebUI: hasWebUI) }
+        if !Task.isCancelled, self.link === link { self.hasWebUI = hasWebUI }
     }
 
     private func arrangeHome(_ link: Connection, _ access: Access) async {
@@ -821,6 +869,248 @@ public final class Session: Identifiable {
             // Before the tree has come there is only part of the boat to show.
             if data.value != nil { data = .loaded(feed.data) }
         }
+    }
+
+    // MARK: - What Signal K itself needs
+
+    /// Keeps what an admin has to deal with current until the task is cancelled, or the connection ends.
+    ///
+    /// Plugins say how they are only on a stream of its own kind, which also has the server's statistics several times a minute.
+    /// So it is open only while someone can see what it says, and never wakes a device that waits for alarms.
+    public func keepHousekeeping() async {
+        guard let link, access?.isAdmin == true else { return }
+        while !Task.isCancelled, self.link === link {
+            // The boat's own connection says whether Signal K is there.
+            try? await hearHousekeeping(link)
+            try? await Task.sleep(for: Self.retry)
+        }
+    }
+
+    private func hearHousekeeping(_ link: Connection) async throws {
+        let socket = try link.stream("sendCachedValues=false&serverevents=all")
+        socket.resume()
+        // Much can have been installed since it was last read.
+        (areListsCurrent, isStoreCurrent, isReadingStore) = (false, false, false)
+        (listsProblem, storeProblem) = (nil, nil)
+        keepHouse(link) { $0.resume(at: Self.now) }
+        let reading = Task { await readHousekeeping(link) }
+        let recalling = Task { await readDismissed(link) }
+        let checking = Task { try await keepAlive(socket) }
+        let looking = Task { try await look(link) }
+        defer {
+            for task in [reading, recalling] { task.cancel() }
+            for task in [checking, looking] { task.cancel() }
+            socket.cancel(with: .goingAway, reason: nil)
+        }
+        try await withTaskCancellationHandler {
+            while self.link === link, !Task.isCancelled {
+                guard let message = try await socket.next() else { continue }
+                if message["type"]?.string == "PLUGINS_CHANGED" {
+                    Task { await readLists(link) }
+                } else {
+                    if message["type"]?.string == "APP_STORE_CHANGED" { storeEvents += 1 }
+                    keepHouse(link) { $0.hear(event: message) }
+                }
+            }
+        } onCancel: { socket.cancel(with: .goingAway, reason: nil) }
+    }
+
+    private func look(_ link: Connection) async throws {
+        var looks = 0
+        while true {
+            try await Task.sleep(for: Self.lookEvery)
+            looks += 1
+            keepHouse(link) { _ in }
+            let ids = Set(housekeeping.notices.map(\.id))
+            // The next time it happens, nobody has tried to dismiss it yet.
+            if undismissed.keys.contains(where: { !ids.contains($0) }) { undismissed = undismissed.filter { ids.contains($0.key) } }
+            if listsProblem != nil { await readLists(link) }
+            // An event that was missed would leave a change on its way forever.
+            if housekeeping.isChanging || !isStoreCurrent, !isReadingStore { await readStore(link) }
+            // The server doesn't tell anyone that another admin dismissed one.
+            if looks.isMultiple(of: Self.looksPerReread), housekeeping.hasFailures { await readDismissed(link) }
+            // A plugin missing from an old list, or from one that couldn't be read, hasn't been uninstalled.
+            let over = areListsCurrent && isStoreCurrent && housekeepingError == nil ? housekeeping.over(at: Self.now) : []
+            // So that a problem that comes back is news again. Nobody asked for this, and it is tried again at the next look.
+            if !over.isEmpty { try? await saveDismissed(over, false, on: link) }
+        }
+    }
+
+    /// In seconds. It only goes forward, whatever someone does to the device's clock.
+    private static var now: Double { Double(DispatchTime.now().uptimeNanoseconds) / 1e9 }
+
+    /// Every change is also a look at which plugins fail.
+    private func keepHouse(_ link: Connection, _ change: (inout Housekeeping) -> Void) {
+        guard self.link === link else { return }
+        var next = housekeeping
+        change(&next)
+        next.look(at: Self.now)
+        if next != housekeeping { housekeeping = next }
+    }
+
+    private func forgetHousekeeping() {
+        dismissalReads += 1
+        waitingForReturn?.cancel()
+        housekeeping = Housekeeping()
+        (listReads, storeReads) = (listReads + 1, storeReads + 1)
+        (areListsCurrent, isStoreCurrent, listsProblem, storeProblem) = (false, false, nil, nil)
+        housekeepingError = nil
+        undismissed = [:]
+        serverRestart = nil
+    }
+
+    /// Asks again what is installed, such as after it couldn't be read.
+    public func reloadHousekeeping() async { if let link { await readHousekeeping(link) } }
+
+    private func readHousekeeping(_ link: Connection) async {
+        async let lists: Void = readLists(link)
+        async let store: Void = readStore(link)
+        _ = await (lists, store)
+    }
+
+    /// Reads which plugins and web apps are installed.
+    private func readLists(_ link: Connection) async {
+        listReads += 1
+        let read = listReads
+        areListsCurrent = false
+        var problem: ServerError?
+        do {
+            async let plugins = list("/skServer/plugins", link)
+            async let webapps = list("/skServer/webapps", link)
+            let answers = try await (plugins, webapps)
+            guard read == listReads, self.link === link else { return }
+            keepHouse(link) {
+                $0.hear(plugins: answers.0)
+                $0.hear(webapps: answers.1)
+            }
+            areListsCurrent = true
+        } catch { problem = error as? ServerError ?? Self.noAnswer }
+        guard read == listReads, self.link === link, !Task.isCancelled else { return }
+        listsProblem = problem
+        housekeepingError = (listsProblem ?? storeProblem)?.message
+    }
+
+    /// Something else can answer in the server's place, such as a proxy with a page about an error.
+    private func list(_ path: String, _ link: Connection) async throws -> JSON {
+        let answer = try await link.json(path)
+        guard answer.array != nil else { throw Self.noAnswer }
+        return answer
+    }
+
+    private static let noAnswer = ServerError(status: nil, message: "It didn’t answer.")
+
+    private func readStore(_ link: Connection) async {
+        storeReads += 1
+        let (read, heard) = (storeReads, storeEvents)
+        isReadingStore = true
+        var (store, problem): (JSON?, ServerError?)
+        do {
+            let answer = try await link.json("/skServer/appstore/available/")
+            guard answer["installing"]?.array != nil else { throw Self.noAnswer }
+            store = answer
+        } catch { problem = error as? ServerError ?? Self.noAnswer }
+        guard read == storeReads, self.link === link, !Task.isCancelled else { return }
+        isReadingStore = false
+        // An answer that an event overtook can be older than the event, so it is asked for again at the next look.
+        isStoreCurrent = problem == nil && heard == storeEvents
+        if problem?.status == 404 {
+            // One with its store turned off has nothing to say, and what it said before no longer counts.
+            (isStoreCurrent, problem) = (true, nil)
+            store = .object(["installing": .array([]), "storeAvailable": .bool(false)])
+        }
+        if isStoreCurrent || problem != nil { keepHouse(link) { $0.hear(store: store) } }
+        storeProblem = problem
+        housekeepingError = (listsProblem ?? storeProblem)?.message
+    }
+
+    /// On the server they count for every admin on every device. With security off it keeps nothing for apps, so this device does.
+    private func readDismissed(_ link: Connection) async {
+        if access?.isOpen == true { return keepHouse(link) { $0.hear(dismissed: server.dismissed) } }
+        dismissalReads += 1
+        let read = dismissalReads
+        let answer = try? await link.json(Self.dismissedPath)
+        guard read == dismissalReads, !Task.isCancelled else { return }
+        // One that was dismissed is better shown again than one that wasn't left out.
+        keepHouse(link) { $0.hear(dismissed: answer.map { Set($0.object?.keys ?? []) } ?? $0.dismissed ?? []) }
+    }
+
+    /// Takes a problem out of sight, for every admin on every device.
+    ///
+    /// Its row is gone until the server refuses, so why it came back is kept here.
+    public func dismiss(_ notice: Housekeeping.Notice) async throws {
+        undismissed[notice.id] = nil
+        let link = link
+        do { try await saveDismissed([notice.id], true, on: reachable()) } catch {
+            if self.link === link { undismissed[notice.id] = (error as? ServerError)?.message ?? "Can’t reach the server." }
+            throw error
+        }
+    }
+
+    private func saveDismissed(_ names: Set<String>, _ isDismissed: Bool, on link: Connection) async throws {
+        func show(_ isDismissed: Bool) { keepHouse(link) { for name in names { $0.setDismissed(name, isDismissed) } } }
+        dismissalReads += 1
+        show(isDismissed)
+        if access?.isOpen == true {
+            server.dismissed = isDismissed ? server.dismissed.union(names) : server.dismissed.subtracting(names)
+            return
+        }
+        let patch = names.flatMap { name -> [JSON] in
+            let path = JSON.string("/" + name.replacing("~", with: "~0").replacing("/", with: "~1"))
+            let add = JSON.object(["op": "add", "path": path, "value": .object(["at": .string(Date.now.formatted(.iso8601))])])
+            // Removing one that another admin's screen has just removed fails the whole patch, so it is put there first.
+            return isDismissed ? [add] : [add, .object(["op": "remove", "path": path])]
+        }
+        do { _ = try await link.json(Self.dismissedPath, method: "POST", body: .array(patch)) } catch {
+            show(!isDismissed)
+            throw error
+        }
+        await readDismissed(link)
+    }
+
+    // MARK: - Restarting Signal K
+
+    /// Asks Signal K to restart, and says how that goes until it is back.
+    public func restartServer() async {
+        guard serverRestart?.isUnderWay != true else { return }
+        let link = link
+        serverRestart = .asking
+        do {
+            guard let link else { throw ServerError(status: nil, message: "") }
+            // Just connected, the device can still show what was waiting before someone else began an install.
+            if !isStoreCurrent, housekeeping.waitingForRestart != nil {
+                await readStore(link)
+                guard serverRestart == .asking else { return }
+                if housekeeping.waitingForRestart == nil { return serverRestart = nil }
+                // Without an answer, that install could be under way.
+                if !isStoreCurrent { return serverRestart = .failed(storeProblem?.message ?? "It didn’t answer.") }
+            }
+            _ = try await link.json("/skServer/restart", method: "PUT", within: 10)
+        } catch {
+            guard serverRestart == .asking else { return }
+            let error = error as? ServerError
+            // Losing the connection is what a restart looks like, whether or not the answer got here first.
+            if error?.status != nil || link == nil || self.link === link {
+                serverRestart = error?.status == 401 ? .refused : .failed(error?.status == nil ? "It didn’t answer." : error!.message)
+                return
+            }
+        }
+        guard serverRestart == .asking else { return }
+        serverRestart = .waiting
+        waitingForReturn = Task {
+            do { try await Task.sleep(for: Self.slowAfter) } catch { return }
+            if serverRestart == .waiting { serverRestart = .slow }
+        }
+    }
+
+    /// Someone has read how the restart is going.
+    public func forgetRestart() { serverRestart = nil }
+
+    /// Being connected again ends the wait, also when someone restarted it by hand.
+    private func hasRestarted() {
+        guard let restart = serverRestart else { return }
+        waitingForReturn?.cancel()
+        serverRestart = nil
+        if restart.isUnderWay { housekeeping.restarted() }
     }
 
     // MARK: - Signing in

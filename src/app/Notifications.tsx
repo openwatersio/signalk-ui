@@ -1,62 +1,59 @@
+import { createContext, use, type ReactNode } from 'react'
 import { cn } from 'cn'
 import { Bell } from 'lucide-react'
-import { Link, useLocation } from 'react-router'
+import { useLocation } from 'react-router'
+import { ButtonLink } from '@/components/ButtonLink'
 import { useAccessRequests } from '@/notifications/AccessRequest'
 import { useHousekeeping } from '@/notifications/housekeeping'
 import { useBoatNotifications } from '@/server/connection'
 import { useIsAdmin } from '@/server/queries'
-import { menuIcon, menuItem } from './navigation'
 
 const DOT = { alert: 'bg-primary', warn: 'bg-warning', alarm: 'bg-destructive', emergency: 'bg-destructive' }
 
-/** The bell in the main menu, for everyone. It counts what is waiting and takes the color of the most urgent. */
-export function Notifications({ isWide }: { isWide: boolean }) {
-  return useIsAdmin() ? <ForAdmins isWide={isWide} /> : <BellLink isWide={isWide} />
+/** How many of those only an admin can deal with are waiting. */
+const ForAdmins = createContext(0)
+
+/**
+ * Counts them once for every page, since asking again with each page's bell would have the server list its plugins
+ * whenever someone goes to another page.
+ */
+export function WaitingForAdmins({ children }: { children: ReactNode }) {
+  return useIsAdmin() ? <Counted>{children}</Counted> : children
 }
 
-/** Admins also wait on access requests and what Signal K itself needs, which only they can ask the server for. */
-function ForAdmins({ isWide }: { isWide: boolean }) {
+function Counted({ children }: { children: ReactNode }) {
   const { requests, failed } = useAccessRequests()
   // Requests that can't be loaded count as one, since the page then has something to say.
-  return <BellLink isWide={isWide} forAdmins={requests.length + (failed ? 1 : 0) + useHousekeeping().length} />
+  return <ForAdmins value={requests.length + (failed ? 1 : 0) + useHousekeeping().length}>{children}</ForAdmins>
 }
 
-function BellLink({ isWide, forAdmins = 0 }: { isWide: boolean; forAdmins?: number }) {
+/** The bell beside every page's buttons, for everyone. It counts what is waiting and takes the color of the most urgent. */
+export function Notifications() {
   const { pathname } = useLocation()
   // One that was acknowledged stays listed while it lasts, and no longer waits on anyone.
   const waiting = useBoatNotifications().filter((n) => !n.isAcknowledged)
-  const count = waiting.length + forAdmins
-  const dot = waiting[0] ? DOT[waiting[0].level] : 'bg-primary'
+  const count = waiting.length + use(ForAdmins)
+  const isCurrent = pathname === '/notifications'
   return (
-    <Link
+    <ButtonLink
       to="/notifications"
-      aria-current={pathname === '/notifications' ? 'page' : undefined}
+      variant="raised"
+      size="icon"
+      aria-current={isCurrent ? 'page' : undefined}
       aria-label={count ? `Notifications, ${count} waiting` : 'Notifications'}
-      className={menuItem(isWide)}
+      className={cn('relative', isCurrent && 'text-primary')}
     >
-      <span className="relative flex-none">
-        <Bell className={menuIcon(isWide)} />
-        {count > 0 && (
-          <span
-            className={cn(
-              'absolute -top-0.5 -right-0.5 size-2.5 rounded-full ring-2 ring-card',
-              dot,
-              isWide && 'lg:hidden'
-            )}
-          />
-        )}
-      </span>
-      <span className="max-w-full truncate">Notifications</span>
-      {count > 0 && isWide && (
+      <Bell />
+      {count > 0 && (
         <span
           className={cn(
-            'ml-auto hidden min-w-6 rounded-full px-2 text-center text-sm font-medium text-primary-foreground lg:block',
-            dot
+            'absolute -top-1 -right-1 min-w-5 rounded-full px-1.5 text-center text-xs leading-5 font-medium text-primary-foreground ring-2 ring-background',
+            waiting[0] ? DOT[waiting[0].level] : 'bg-primary'
           )}
         >
           {count}
         </span>
       )}
-    </Link>
+    </ButtonLink>
   )
 }

@@ -26,7 +26,7 @@ A rule marked **ours** is our own choice where Apple gives none.
 - No tab is ever hidden or disabled. One with nothing in it opens, and says why. [HIG](https://developer.apple.com/design/human-interface-guidelines/tab-bars#Best-practices)
 - Five tabs fit on an iPhone. With more places than that, the fifth is the system's own More, which lists the rest. [HIG](https://developer.apple.com/design/human-interface-guidelines/tab-bars) **Ours:** the tabs are the dashboards, then Data and Settings, as [the main menu](../specs/navigation.md) says.
 - On iPad the tab bar can turn into a sidebar, and the person chooses with the system's own button. [HIG](https://developer.apple.com/design/human-interface-guidelines/tab-bars#iPadOS)
-- **Ours:** Swiping never moves between tabs, and a dashboard is a tab.
+- **Ours:** Swiping never moves between tabs, and a dashboard is a tab. The app has no dashboards besides Home yet.
 - The system's back button always shows, and swiping back always works. A page that can't be left by swiping should have been a sheet. [HIG](https://developer.apple.com/design/human-interface-guidelines/gestures#Custom-gestures)
 - A badge on a tab means something needs attention. **Ours:** Notifications has no tab, so its count is on the bell. The badge on the app's icon counts unread notifications and nothing else. [HIG](https://developer.apple.com/design/human-interface-guidelines/notifications#Badging)
 
@@ -44,6 +44,7 @@ A rule marked **ours** is our own choice where Apple gives none.
 - A chevron means the row opens a page. An info button means more about the row itself. [HIG](https://developer.apple.com/design/human-interface-guidelines/lists-and-tables#iOS-iPadOS-visionOS)
 - Settings people rarely change go on a settings page in the app. An option that affects one page goes on that page. [HIG](https://developer.apple.com/design/human-interface-guidelines/settings#General-settings)
 - Don't ask for what can be found out, and choose defaults that suit most people. [HIG](https://developer.apple.com/design/human-interface-guidelines/settings#Best-practices)
+- A swiped row slides aside as a whole, which the system does and an app can't change. So the start of a title goes out of sight, and the end stays. **Ours:** no more than two buttons, so enough of it is left to tell which row it is.
 - Swiping a row and holding it offer the same few actions, with the destructive one last. Both are shortcuts to something the page also shows. [HIG](https://developer.apple.com/design/human-interface-guidelines/context-menus#Best-practices)
 
 ## Forms

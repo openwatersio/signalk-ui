@@ -6,6 +6,7 @@ import { Page } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { queries, useSaveVessel } from '@/server/queries'
 import { boatSchema, explainErrors, toForm, toServer } from '@/settings/boat'
+import { BOAT_ADDRESS } from '@/settings/pages'
 
 const SettingsForm = lazy(() => import('@/settings/SettingsForm'))
 
@@ -13,7 +14,7 @@ export function BoatPage() {
   const { data: vessel, error, refetch } = useQuery(queries.vessel)
   const save = useSaveVessel()
   return (
-    <Page title="Boat" back="/settings">
+    <Page title="Boat" back={BOAT_ADDRESS}>
       {vessel ? (
         <Suspense fallback={<Loading />}>
           <SettingsForm

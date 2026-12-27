@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -12,6 +13,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import androidx.test.core.app.ApplicationProvider
 import io.openwaters.signalk.alerts.Alerts
 import io.openwaters.signalk.core.Look
@@ -33,11 +37,14 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Answering an alarm and a request for access, from the pages of the app. */
 @RunWith(RobolectricTestRunner::class)
@@ -52,6 +59,11 @@ class AnsweringTest {
     @Volatile private var isAcknowledged = false
     @Volatile private var isSilenced = false
     @Volatile private var level = "emergency"
+    @Volatile private var plugins: String? = null
+    @Volatile private var installing = "[]"
+    @Volatile private var dismissed = "{}"
+    @Volatile private var dismissing = 200
+    @Volatile private var hasAlarm = true
     private val sockets = CopyOnWriteArrayList<WebSocket>()
 
     @After fun close() {
@@ -72,14 +84,24 @@ class AnsweringTest {
             path == "/signalk/v1/stream" -> MockResponse.Builder().webSocketUpgrade(object : WebSocketListener() {
                 override fun onOpen(webSocket: WebSocket, response: okhttp3.Response) {
                     webSocket.send("""{"name":"signalk-server","self":"vessels.urn:wren"}""")
+                    if (request.url.queryParameter("serverevents") == "all") webSocket.send("""{"type":"PROVIDERSTATUS","data":[]}""")
                 }
                 override fun onMessage(webSocket: WebSocket, text: String) {
                     if ("requestId" !in text) return
                     sockets += webSocket
-                    webSocket.send(mob())
+                    if (hasAlarm) webSocket.send(mob())
                     webSocket.send("""{"requestId":"all-notified","state":"COMPLETED","statusCode":404}""")
                 }
             }).build()
+            path == "/skServer/plugins" && plugins != null -> json(plugins!!)
+            path == "/skServer/webapps" -> json("[]")
+            path == "/skServer/appstore/available/" -> json("""{"available":[],"installed":[],"updates":[],"installing":$installing,"storeAvailable":true}""")
+            path == "/signalk/v1/applicationData/global/signalk-ui-failing-addons/1.0.0" -> {
+                if (request.method != "GET" && dismissing != 200) return json("""{"message":"Disk full"}""", dismissing)
+                if (request.method != "GET") dismissed = """{"cantRun wasm":{"at":"2026-06-01T10:00:00Z"}}"""
+                json(dismissed)
+            }
+            path == "/skServer/restart" -> json("\"Restarting...\"")
             path == "/skServer/loginStatus" -> json(login)
             path == "/signalk/v2/api/notifications/7/acknowledge" -> {
                 isAcknowledged = acknowledging == 200
@@ -98,7 +120,7 @@ class AnsweringTest {
         }
     }
 
-    private fun arrive(login: String = """{"status":"loggedIn","authenticationRequired":true,"userLevel":"admin","username":"skipper"}""") {
+    private fun arrive(login: String = """{"status":"loggedIn","authenticationRequired":true,"userLevel":"admin","username":"skipper"}""", first: String = "Man overboard") {
         boat.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest) = answer(request, login)
         }
@@ -112,7 +134,7 @@ class AnsweringTest {
         val alerts = Alerts(ApplicationProvider.getApplicationContext()) {}
         compose.setContent { SignalKTheme(Look.LIGHT) { MainScreen(servers, alerts, rememberNavigator(), Appearance.LIGHT) {} } }
         compose.onNodeWithText("Notifications").performClick()
-        see("Man overboard")
+        see(first)
     }
 
     private fun isThere(words: String) = compose.onAllNodes(hasText(words, substring = true)).fetchSemanticsNodes().isNotEmpty()
@@ -145,6 +167,35 @@ class AnsweringTest {
         see("Acknowledge")
     }
 
+    @Config(qualifiers = "w320dp-h640dp-port")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun aSmallScreenWithLargeTextPutsBothAnswersUnderTheTitle() {
+        RuntimeEnvironment.setFontScale(1.5f)
+        level = "alarm"
+        arrive()
+        val before = compose.onNode(hasText("Man overboard"), useUnmergedTree = true).getBoundsInRoot()
+        compose.onNodeWithText("Man overboard").performTouchInput { swipeLeft() }
+        see("Silence")
+        compose.waitForIdle()
+        val title = compose.onNode(hasText("Man overboard"), useUnmergedTree = true).getBoundsInRoot()
+        val (silence, acknowledge) = listOf("Silence", "Acknowledge").map { compose.onNode(hasText(it) and hasClickAction()).getBoundsInRoot() }
+        assertEquals(before, title)
+        assertTrue("$silence under $title", title.bottom <= silence.top && silence.right <= acknowledge.left)
+        assertTrue("$silence, $acknowledge", listOf(silence, acknowledge).all { it.height >= 47.dp && it.width > 100.dp })
+    }
+
+    @Test fun aFailedDismissalSaysWhy() {
+        needMuch()
+        dismissing = 500
+        hasAlarm = false
+        requests = "[]"
+        arrive(first = "$longName can’t run")
+        compose.onNodeWithText("$longName can’t run").performTouchInput { swipeLeft() }
+        see("Dismiss")
+        compose.onNode(hasText("Dismiss") and hasClickAction()).performClick()
+        see("Couldn’t dismiss it. Disk full")
+    }
+
     @Test fun anAlarmsPageSaysWhyAnAnswerDidNotCount() {
         acknowledging = 404
         arrive()
@@ -172,6 +223,87 @@ class AnsweringTest {
         compose.onNodeWithText("Approve").performClick()
         compose.waitUntil(5_000) { !isThere("Galley tablet") && isThere("Man overboard") }
         assertEquals(listOf("""/skServer/security/access/requests/abc/approved {"permissions":"readonly","expiration":"NEVER"}"""), answers.toList())
+    }
+
+    private val longName = "Weather Forecast Plus"
+    private fun needMuch() {
+        plugins = """[{"id":"wasm","packageName":"wasm","name":"$longName","version":"1.0.0","type":"wasm","state":"disabled","data":{}}]"""
+        installing = """[{"name":"wind","displayName":"Wind"}]"""
+    }
+
+    @Test fun whatSignalKNeedsComesAfterTheBoatAndRequests() {
+        needMuch()
+        arrive()
+        see("Restart Signal K to finish")
+        listOf("Boat", "Access requests", "Signal K").forEach { compose.onNodeWithText(it).assertExists() }
+        compose.onNodeWithContentDescription("4 need attention").assertExists()
+    }
+
+    @Test fun oneKindNeedsNoHeading() {
+        needMuch()
+        hasAlarm = false
+        requests = "[]"
+        arrive(first = "Restart Signal K to finish")
+        see("$longName can’t run")
+        compose.onAllNodes(hasText("Signal K")).assertCountEquals(0)
+    }
+
+    // Only this mode knows how wide words are.
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun aSwipedTitleStaysWholeBesideDismiss() {
+        needMuch()
+        hasAlarm = false
+        requests = "[]"
+        arrive(first = "$longName can’t run")
+        val title = compose.onNode(hasText("$longName can’t run"), useUnmergedTree = true)
+        val before = title.getBoundsInRoot()
+        compose.onNodeWithText("$longName can’t run").performTouchInput { swipeLeft() }
+        see("Dismiss")
+        compose.waitForIdle()
+        val after = title.getBoundsInRoot()
+        assertEquals(before.left, after.left)
+        assertTrue("$before to $after", after.height > before.height)
+        assertTrue(after.right <= compose.onNode(hasText("Dismiss") and hasClickAction()).getBoundsInRoot().left)
+        assertEquals(emptyList<String>(), answers.toList())
+        compose.onNode(hasText("Dismiss") and hasClickAction()).performClick()
+        compose.waitUntil(5_000) { !isThere("can’t run") }
+        assertTrue(answers.single().startsWith("/signalk/v1/applicationData/global/signalk-ui-failing-addons/1.0.0"))
+    }
+
+    @Test fun aNoticesPageDismissesWithoutASwipe() {
+        needMuch()
+        dismissing = 500
+        arrive()
+        see("$longName can’t run")
+        compose.onNodeWithText("$longName can’t run").performClick()
+        see("WebAssembly is disabled")
+        compose.onNode(hasText("Plugins") and hasClickAction()).assertExists()
+        compose.onNode(hasText("Dismiss") and hasClickAction()).performClick()
+        see("Couldn’t dismiss it. Disk full")
+        dismissing = 200
+        compose.onNode(hasText("Dismiss") and hasClickAction()).performClick()
+        see("Man overboard")
+        assertEquals(false, isThere("can’t run"))
+    }
+
+    @Test fun aRestartAsksFirst() {
+        needMuch()
+        arrive()
+        see("Restart Signal K to finish")
+        compose.onNodeWithText("Restart Signal K to finish").performClick()
+        see("Restart Signal K?")
+        assertEquals(emptyList<String>(), answers.toList())
+        compose.onNode(hasText("Restart") and hasClickAction()).performClick()
+        see("Restarting Signal K…")
+        assertEquals("/skServer/restart", answers.single())
+    }
+
+    @Test fun nothingRestartsWhileAnotherInstalls() {
+        needMuch()
+        installing = """[{"name":"wind","displayName":"Wind"},{"name":"moon","displayName":"Moon","isInstalling":true}]"""
+        arrive()
+        see("can’t run")
+        assertEquals(false, isThere("Restart Signal K"))
     }
 
     @Test fun aVisitorHasNothingToAnswer() {

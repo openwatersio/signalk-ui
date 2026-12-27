@@ -23,15 +23,21 @@ export interface SettingsGroup {
   /** Starts with Signal K's version and its update. */
   hasVersion?: boolean
   pages: SettingsPage[]
+  /** What search finds in it that isn't a page. */
+  found?: SettingsPage[]
 }
 
 /** Without settings that don't show until another is turned on, unless it is. */
 const searchable = (schema: RJSFSchema, isOn: boolean): RJSFSchema =>
   isOn ? schema : { ...schema, dependencies: undefined }
 
-/** What the version's row is called in an address, as a setting is. */
+/** The boat's page, with who is signed in and the list of the boat's settings. */
+export const BOAT_ADDRESS = '/settings/server'
+
+/** What the rows for the version and for restarting are called in an address, as a setting is. */
 export const VERSION = 'version'
-export const VERSION_ADDRESS = settingAddress('/settings', [VERSION])
+export const VERSION_ADDRESS = settingAddress(BOAT_ADDRESS, [VERSION])
+export const RESTART = 'restart'
 
 /** Pages about the server itself. Their settings are only known once it has answered. */
 const serverPages = (server?: ServerSettings): SettingsPage[] => [
@@ -70,7 +76,16 @@ const serverPages = (server?: ServerSettings): SettingsPage[] => [
   }
 ]
 
-/** What search finds besides the pages Settings lists. */
+/** What the parts of the first page are called in an address. */
+export const OWN = { colors: 'colors', units: 'units', sound: 'sound', background: 'background' }
+
+const own = (id: string, title: string, line: string, keywords: string): SettingsPage => ({
+  to: settingAddress('/settings', [id]),
+  title,
+  line,
+  keywords
+})
+
 const FOUND_ONLY: SettingsPage[] = [
   {
     to: VERSION_ADDRESS,
@@ -78,26 +93,39 @@ const FOUND_ONLY: SettingsPage[] = [
     line: 'Which one is running, and its update',
     keywords: 'server upgrade'
   },
-  {
-    // It opens from the account menu too, where there's nothing to go back to.
-    to: '/preferences?from=settings',
-    title: 'Preferences',
-    line: 'Colors, units, and what is behind Home',
-    keywords:
-      'appearance theme automatic light dark night mode red background photo picture metric imperial nautical knots feet meters fahrenheit celsius'
-  }
+  own(
+    OWN.colors,
+    'Colors',
+    'The colors on this device',
+    'preferences appearance theme automatic light dark night mode red'
+  ),
+  own(
+    OWN.units,
+    'Preferred units',
+    'How values are shown to you',
+    'preferences metric imperial nautical knots feet meters fahrenheit celsius'
+  ),
+  own(OWN.sound, 'Sound', 'Chimes and alarms on this device', 'preferences volume mute test alarm')
 ]
 
 interface Situation {
   isSecure: boolean
   canChooseHistory: boolean
+  /** Whether there are photos to put behind Home. Without any, the first page has no choice of one. */
+  hasPhotos: boolean
   /** Not known until the server has answered. */
   security?: SecurityConfig
   server?: ServerSettings
 }
 
 /** What Settings lists, which depends on how the server is set up. */
-export function settingsGroups({ isSecure, canChooseHistory, security, server }: Situation): SettingsGroup[] {
+export function settingsGroups({
+  isSecure,
+  canChooseHistory,
+  hasPhotos,
+  security,
+  server
+}: Situation): SettingsGroup[] {
   return [
     {
       pages: [
@@ -109,7 +137,10 @@ export function settingsGroups({ isSecure, canChooseHistory, security, server }:
           keywords: 'gnss position offset bow centerline',
           schema: antennaSchema([])
         }
-      ]
+      ],
+      found: hasPhotos
+        ? [own(OWN.background, 'Home background', 'What shows behind Home', 'preferences photo picture')]
+        : []
     },
     {
       title: 'People and devices',
@@ -185,7 +216,15 @@ export function settingsGroups({ isSecure, canChooseHistory, security, server }:
           : [])
       ]
     },
-    { title: 'Server', hasVersion: true, pages: serverPages(server) }
+    {
+      title: 'Server',
+      hasVersion: true,
+      pages: serverPages(server),
+      // Signal K only restarts itself while security is enabled.
+      found: isSecure
+        ? [{ to: settingAddress(BOAT_ADDRESS, [RESTART]), title: 'Restart Signal K', line: 'Server' }]
+        : []
+    }
   ]
 }
 
@@ -200,7 +239,7 @@ interface Found {
 
 /** Finds pages, and single settings on them. */
 export function createSettingsSearch(groups: SettingsGroup[]) {
-  const pages = [...groups.flatMap((g) => g.pages), ...FOUND_ONLY]
+  const pages = [...groups.flatMap((g) => [...g.pages, ...(g.found ?? [])]), ...FOUND_ONLY]
   const all: Found[] = [...pages, ...pages.flatMap((page) => (page.schema ? settingsIn(page, page.schema) : []))]
   return createSearch(all, ({ title, line, keywords, page }) =>
     page ? { name: title, other: keywords, context: page } : { name: title, line, other: keywords }

@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Confirm } from '@/components/Confirm'
 import { Spinner } from '@/components/Message'
 import { listNames } from '@/plugins/PluginList'
-import { SERVER_PACKAGE, type Plugin } from '@/plugins/model'
+import { isBusy, shortList, waitingForRestart } from '@/plugins/restart'
 import { usePlugins } from '@/plugins/usePlugins'
 import { connection } from '@/server/connection'
 import { ServerError } from '@/server/http'
@@ -123,33 +123,35 @@ export function RestartProvider({ children }: { children: ReactNode }) {
   )
 }
 
-const isBusy = ({ change }: Plugin) => change?.step === 'working' || change?.step === 'waiting'
-
 /** Only admins can restart Signal K, and it refuses everyone when security is off. */
 export function useCanRestart() {
   const { data: login } = useLogin()
   return !!login?.authenticationRequired && login.userLevel === 'admin'
 }
 
-const isDone = ({ change }: Plugin) => change?.step === 'done'
-const nameOf = ({ id, name }: Plugin) => ({ name: id === SERVER_PACKAGE ? 'Signal K' : name })
-const MOST_NAMES = 4
+/** Whether a restart would cut off something on its way: a plugin or Signal K being installed, updated or uninstalled. */
+export function useIsInstalling() {
+  const { changed } = usePlugins()
+  // The server looks each one up before it says that it's on its way.
+  const isAsking = useIsMutating({ mutationKey: USES_NPM }) > 0
+  return isAsking || changed.some(isBusy)
+}
 
 /**
  * At most two lines. A long list ends in how many more there are, and its names are cut short before that is.
  */
 function Names({ of: things }: { of: { name: string }[] }) {
-  const isLong = things.length > MOST_NAMES
+  const { shown, more } = shortList(things)
   return (
-    <p className={cn('min-w-0 break-words text-muted-foreground lg:flex-1', !isLong && 'line-clamp-2')}>
-      {isLong ? (
+    <p className={cn('min-w-0 break-words text-muted-foreground lg:flex-1', !more && 'line-clamp-2')}>
+      {more ? (
         <>
-          {things.slice(0, MOST_NAMES - 1).map(({ name }, i) => (
+          {shown.map(({ name }, i) => (
             <Fragment key={i}>
               <span className="inline-block max-w-[45%] truncate align-bottom">{name}</span>,{' '}
             </Fragment>
           ))}
-          and {things.length - MOST_NAMES + 1} more
+          and {more} more
         </>
       ) : (
         listNames(things)
@@ -164,15 +166,13 @@ function Names({ of: things }: { of: { name: string }[] }) {
  */
 export function RestartBar() {
   const { changed, catalog } = usePlugins()
-  // The server looks each one up before it says that it's on its way.
-  const isAsking = useIsMutating({ mutationKey: USES_NPM }) > 0
+  const isInstalling = useIsInstalling()
   const settings = useWaiting()
   const { ask } = useRestart()
   const canRestart = useCanRestart()
-  // A restart would cut off a change on its way, so nothing asks for one until all of them are over.
-  // Until the store has answered, nothing says whether there are any.
-  const isHeld = catalog.isPending || isAsking || changed.some(isBusy)
-  const waiting = isHeld ? [] : [...changed.filter(isDone).map(nameOf), ...settings]
+  // Until the store has answered, nothing says whether anything is.
+  const plugins = catalog.isPending || isInstalling ? undefined : waitingForRestart(changed)
+  const waiting = plugins ? [...plugins, ...settings] : []
   return (
     // Always there, since a screen reader only says what joins a live region it already knows.
     <div role="status" className="flex-none">

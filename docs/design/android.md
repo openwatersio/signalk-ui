@@ -31,7 +31,7 @@ A rule marked **ours** is our own choice where Google gives none.
 - Home is the start. Back from another place returns there, and Back on Home leaves the app. [Android](https://developer.android.com/guide/navigation/principles#fixed_start_destination)
 - Inside the app, the arrow in the bar and the Back gesture lead to the same page. Only Back can leave the app, so Home has no arrow. [Android](https://developer.android.com/guide/navigation/principles) **Ours:** in an open web app, Back goes through its own pages first, and the arrow closes it.
 - Each place keeps its own history. [Android](https://developer.android.com/guide/navigation/backstack/multi-back-stacks)
-- Swiping never moves between places in the menu, and a dashboard is one. [Material](https://m3.material.io/components/navigation-bar/guidelines)
+- Swiping never moves between places in the menu, and a dashboard is one. The app has no dashboards besides Home yet. [Material](https://m3.material.io/components/navigation-bar/guidelines)
 - **Ours:** The menu stays under an open web app on a phone.
 - An arrow goes back to the page before. An X closes something that opened over the page. [Material](https://m3.material.io/components/dialogs/guidelines)
 
@@ -52,6 +52,7 @@ A rule marked **ours** is our own choice where Google gives none.
 - A settings page has 15 rows at most. More become pages of their own, named after the row that opens them. [Android](https://developer.android.com/design/ui/mobile/guides/patterns/settings#containment)
 - A page that turns one feature on has the large switch at the top. Turning it off disables everything under it. [Android](https://source.android.com/docs/core/settings/settings-guidelines#main_setting)
 - An explanation is plain text at the bottom. It doesn't look like a row to touch. [Android](https://source.android.com/docs/core/settings/settings-guidelines#footer)
+- **Ours:** a swiped row gets narrower beside its buttons and its words wrap, so all of it can be read while someone decides. Where that leaves too little room for them, the buttons go under the row.
 - What a swipe does also has a button. [Android](https://developer.android.com/design/ui/mobile/guides/foundations/accessibility#design-motor)
 
 ## Forms

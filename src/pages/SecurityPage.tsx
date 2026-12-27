@@ -26,6 +26,7 @@ import {
 } from '@/server/queries'
 import { explainErrors, securitySchema, securityToForm, securityToServer } from '@/settings/security'
 import { TurningOff } from './UsersPage'
+import { BOAT_ADDRESS } from '@/settings/pages'
 
 const SettingsForm = lazy(() => import('@/settings/SettingsForm'))
 
@@ -33,7 +34,7 @@ export function SecurityPage() {
   const { data: login } = useLogin()
   if (!login?.authenticationRequired) return <SecurityOff />
   return (
-    <Page title="Security" back="/settings">
+    <Page title="Security" back={BOAT_ADDRESS}>
       <SecuritySettings />
     </Page>
   )
@@ -48,7 +49,7 @@ function SecurityOff() {
   const [isStartingOver, setIsStartingOver] = useState(false)
   if (login?.securityWasEnabled || admin)
     return (
-      <Page title="Security" back="/settings">
+      <Page title="Security" back={BOAT_ADDRESS}>
         <Message title="Security will be enabled when Signal K restarts">
           Signal K can’t restart itself until security is enabled, so restart it the way you normally do. Then sign in
           {admin && ` as ${admin}`}.
@@ -67,7 +68,7 @@ function SecurityOff() {
     setIsStartingOver(startOver)
   }
   return (
-    <Page title={backup.data ? 'Security is disabled' : 'Security'} back="/settings">
+    <Page title={backup.data ? 'Security is disabled' : 'Security'} back={BOAT_ADDRESS}>
       <Loaded query={backup} what="the security settings">
         {(hasBackup) =>
           hasBackup && !isStartingOver ? (

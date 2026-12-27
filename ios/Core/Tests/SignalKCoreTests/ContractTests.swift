@@ -12,6 +12,7 @@ import Testing
         "ladder": ["levels", "clock"],
         "notifications": ["read", "apply", "order", "names", "limits"],
         "home": ["apps", "shown", "starters", "grid", "widgets"],
+        "housekeeping": ["failing", "over", "notices", "restart"],
         "servers": ["addresses", "access"]
     ]
 
@@ -351,5 +352,60 @@ import Testing
             let answer = try JSON.parse(Data(text.utf8))
             #expect(!Access.isAnswer(answer))
         }
+    }
+}
+
+@Suite struct HousekeepingContract {
+    private func housekeeping(_ c: Case) -> Housekeeping {
+        var housekeeping = Housekeeping()
+        housekeeping.hear(plugins: c["plugins"]!)
+        housekeeping.hear(webapps: c["webapps"] ?? .array([]))
+        housekeeping.hear(store: c["store"])
+        if let statuses = c["statuses"] { housekeeping.hear(event: object(["type": "PROVIDERSTATUS", "data": statuses])) }
+        if let history = c["history"] { housekeeping.hear(event: object(["type": "HISTORYPROVIDERS", "data": history])) }
+        housekeeping.hear(dismissed: strings(c["dismissed"]))
+        return housekeeping
+    }
+
+    private func strings(_ list: JSON?) -> Set<String> { Set((list?.array ?? []).compactMap(\.string)) }
+
+    @Test(arguments: Case.all("housekeeping", "failing")) func failing(_ c: Case) {
+        var now = 0.0
+        func statuses(_ json: JSON?) -> [Housekeeping.Status] { (json?.array ?? []).compactMap(Housekeeping.Status.init) }
+        var watch = FailureWatch(after: nil, statuses: statuses(c["start"]), isOn: { _ in true }, now: now)
+        for span in c["spans"]!.array! {
+            let end = now + span["seconds"]!.number!
+            if span["isLost"]?.bool == true {
+                now = end
+                watch.resume(at: now)
+            }
+            let off = strings(span["off"])
+            while now < end {
+                now += 5
+                watch = FailureWatch(after: watch, statuses: statuses(span["says"]), isOn: { !off.contains($0) }, now: now)
+            }
+        }
+        #expect(watch.failing == strings(c["failing"]))
+        #expect(watch.undecided == strings(c["undecided"]))
+        #expect(watch.recovered(at: now) == strings(c["recovered"]))
+    }
+
+    @Test(arguments: Case.all("housekeeping", "over")) func over(_ c: Case) {
+        let isOver = housekeeping(c).isOver(c.string("dismissed"), recovered: strings(c["recovered"]), hasStore: c["hasStore"]!.bool!)
+        #expect(isOver == c.expected.bool)
+    }
+
+    @Test(arguments: Case.all("housekeeping", "notices")) func notices(_ c: Case) {
+        let notices = housekeeping(c).notices(reported: strings(c["failing"])).map { notice in
+            object([
+                "id": .string(notice.id), "kind": .string(notice.kind.rawValue), "title": .string(notice.title),
+                "line": notice.line.map(JSON.string) ?? .null, "to": .string(notice.page)
+            ])
+        }
+        #expect(JSON.array(notices) == c.expected)
+    }
+
+    @Test(arguments: Case.all("housekeeping", "restart")) func restart(_ c: Case) {
+        #expect(housekeeping(c).waitingForRestart == c.expected.string)
     }
 }
