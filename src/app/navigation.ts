@@ -30,7 +30,7 @@ export const menuItem = (isWide: boolean) =>
     'flex h-14 min-w-0 flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset',
     'aria-[current=page]:text-primary md:h-16 md:flex-none md:rounded-xl md:hover:bg-muted/60 md:aria-[current=page]:bg-muted md:data-[popup-open]:bg-muted md:[@media(max-height:28rem)]:h-12',
     isWide &&
-      'lg:h-11 lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-base lg:font-normal lg:text-foreground lg:aria-[current=page]:text-primary'
+      'lg:h-11 lg:[@media(max-height:28rem)]:h-11 lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-base lg:font-normal lg:text-foreground lg:aria-[current=page]:text-primary'
   )
 
 export const menuIcon = (isWide: boolean) => cn('size-6 flex-none', isWide && 'lg:size-5')

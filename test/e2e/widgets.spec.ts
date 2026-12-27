@@ -893,6 +893,16 @@ test('a number that gets longer is smaller at once, stays so when it is short ag
   await expect(number).toHaveText('-8.2')
   const size = () => number.evaluate((element) => parseFloat(getComputedStyle(element).fontSize))
   const short = await size()
+  // Every easing of the number's size, kept from the start. The browser reports one however few frames it drew, so
+  // this doesn't depend on looking at the right moment.
+  await number.evaluate((element) => {
+    const eased: number[] = ((window as unknown as { eased: number[] }).eased = [])
+    element.addEventListener('transitionend', (given) => {
+      const event = given as TransitionEvent
+      if (event.propertyName === '--figure-room') eased.push(event.elapsedTime)
+    })
+  })
+  const eased = () => page.evaluate(() => (window as unknown as { eased: number[] }).eased)
 
   /** Every size the number has from when it reads `text` until it has kept one for a while. */
   const sizesUntil = (text: string) =>
@@ -922,10 +932,10 @@ test('a number that gets longer is smaller at once, stays so when it is short ag
   const staying = sizesUntil('-8.2')
   send(-8.2)
   expect(new Set(await staying)).toEqual(new Set([long]))
+  expect(await eased()).toEqual([])
 
   await page.clock.fastForward(30_000)
-  const growing = await sizesUntil('-8.2')
-  expect(growing.at(-1)).toBe(short)
-  // It passes through sizes between the two.
-  expect(growing.some((each) => each > long + 1 && each < short - 1)).toBe(true)
+  await expect.poll(size).toBe(short)
+  // It got there by easing, not at once.
+  await expect.poll(eased).toEqual([0.3])
 })

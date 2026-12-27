@@ -24,7 +24,7 @@ Where Home sits among the other sections is in [structure.md](../structure.md), 
 
 - **The app list.** `/skServer/webapps` returns every enabled app with its name, icon and address. Anyone who can read the boat's data can read it, and it needs no internet.
 - **Apps can be shown in a frame.** The server sends nothing that stops it, and a frame on the same address shares the sign-in.
-- **Somewhere to keep a layout.** The server's application data has a copy for each user and a copy for the whole boat. Users who can write can save their own, and only admins can save the boat's. It doesn't exist when security is off, and people who can only read, or who aren't signed in, can't save.
+- **Somewhere to keep a layout.** The server's application data has a copy for each user and a copy for the whole boat. Users who can write can save their own, and only admins can save the boat's. It doesn't exist when security is disabled, and people who can only read, or who aren't signed in, can't save.
 - **Nothing about when an app was last used.** We keep track of that ourselves.
 
 ## Milestone 1: Apps
@@ -96,7 +96,7 @@ A search button on Home, and a keyboard shortcut, open the launcher. It lists ev
 | A user who can write | Their own layout, on the server, so it follows them between devices |
 | An admin | Their own, or with "Save for everyone" the boat's layout, which everyone starts from |
 | Someone who can only read, or isn't signed in | In the browser |
-| Anyone, with security off | In the browser |
+| Anyone, with security disabled | In the browser |
 
 When an app was last used is kept with the layout.
 
@@ -335,7 +335,7 @@ A preset makes a dashboard. It is code that looks at what the boat reports, pick
 - **Names come from the boat.** A device is called by the `name` it reports, and failing that by where it is: `electrical.batteries.house` is "House battery". A numbered one is called by its kind, with a number only when there is more than one: "Fuel tank", "Fresh water tank 2".
 - **More than a dashboard holds** goes on a second.
 
-What is built differs in three ways. Adding a dashboard gives each preset's name, what it shows and how much of it was found, without drawing it. Items have no places, so they are packed in the preset's order. Nothing goes on a second, and a full one scrolls.
+What is built differs in four ways. Adding a dashboard gives each preset's name, what it shows and how much of it was found, without drawing it. Items have no places, so they are packed in the preset's order. Nothing goes on a second, and a full one scrolls. Underway's chart is one of Freeboard-SK, Binnacle and Caveman, since Signal K has no way to tell which apps are a chart.
 
 Versions 0.1 and 0.2 saved a dashboard made from a preset by the preset's name, with what someone hid, moved, resized or added. Such a dashboard is still worked out from what the boat reports each time it opens. It is saved as an ordinary dashboard the first time someone changes it, and changing another dashboard leaves it alone, so the engines of a boat at the dock aren't lost from it.
 
@@ -359,6 +359,6 @@ In the order they'd likely be built:
 | How a phone shows a dashboard with several frames and none that leads it | Not settled. In reading order, each would be a web page to scroll past |
 | How much space is between things on a dashboard | Not settled. The gaps suit widgets and look wide between apps. Either every dashboard is tighter, or a dashboard has a setting for it |
 | Whether a plugin can ship a preset | Not yet. A preset is code, and plugins ship data |
-| A layout for the whole boat when security is off | Leave it in the browser until someone asks. Keeping it on the server means this UI's plugin stores it |
+| A layout for the whole boat when security is disabled | Leave it in the browser until someone asks. Keeping it on the server means this UI's plugin stores it |
 | What admins land on | Home, like everyone else |
 | Chart plotters with old browsers, such as Navico's | Not planned. They can't run the current build |

@@ -9,12 +9,12 @@ What a screen has to get right in the web UI, on top of the [design guidelines](
 ## The page bar
 
 - **The bar at the top of a page holds Back, the page's actions and a "…" menu** for everything less common. It stays put while the page scrolls under it, and shows a small title once the large one is gone.
-- **The menu holds only what belongs to that page.** A page with nothing to put in it has no menu. Actions for the whole server or app go in Settings, on the boat's page, and aren't worth a menu on a page just to repeat them. When something needs doing, Notifications offers it.
+- **The menu holds only what belongs to that page.** A page with nothing to put in it has no menu. Actions for the whole server or app go in Settings, on the boat's page, and aren't worth a menu on a page just to repeat them. When something needs doing, Notifications offers it. The one exception is Settings, where every page's menu also has [the ways out of the UI](README.md#moving-around): Help and, for admins, the standard admin UI.
 - **An open app has a slim bar in its place,** with Back, the app's name and a "…" menu. "Reload" and "Open in new tab" are in that menu.
 
 ## The browser's tab
 
-- **Every page names the tab, with its own name first.** The browser's history, tabs and bookmarks then tell pages apart: "Connections · Signal K", or "Freeboard-SK · Signal K" for an open app. The name is the page's heading, and nothing is worded for the tab alone. Where the heading stands for several things at once, the tab has the name of the one that was opened: a dashboard as its tab in Home names it, and a value as its column in Data does. A page with nothing to name yet, such as one that is loading or wasn't found, leaves the tab as "Signal K". The frame every page is drawn in sets the name from the heading, and [a test](../../test/titles.ts) opens each address to check.
+- **Every page names the tab, with its own name first.** The browser's history, tabs and bookmarks then tell pages apart: "Connections · Signal K", or "Freeboard-SK · Signal K" for an open app. The name is the page's heading, and nothing is worded for the tab alone. Where the heading stands for several things at once, the tab has the name of the one that was opened: a dashboard as its tab in Home names it, and a value as its column in Data does. Where many things each have a page with the same heading, the name of the one it belongs to follows the heading, each as its own page shows it, so history tells them apart: "Versions · UDP NMEA0183 Sender · Signal K". A page with nothing to name yet, such as one that is loading or wasn't found, leaves the tab as "Signal K". The frame every page is drawn in sets the name from the heading, and [a test](../../test/titles.ts) opens each address to check.
 
 ## Rows and forms
 
