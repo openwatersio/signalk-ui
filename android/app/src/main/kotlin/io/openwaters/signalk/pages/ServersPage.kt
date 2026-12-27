@@ -33,7 +33,7 @@ fun ServersPage(servers: Servers, onBack: () -> Unit, onAdd: () -> Unit, onOpen:
     val context = LocalContext.current
     var renaming by remember { mutableStateOf<Session?>(null) }
     var removing by remember { mutableStateOf<Session?>(null) }
-    ListPage("Servers", onBack, floatingButton = {
+    ListPage("Boats", onBack, floatingButton = {
         ExtendedFloatingActionButton(
             // A screen reader is told the icon's words, and never the label's.
             { Text("Add a boat") }, { Icon(painterResource(R.drawable.ic_add), contentDescription = "Add a boat") }, onAdd,

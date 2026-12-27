@@ -49,7 +49,7 @@ A rule marked **ours** is our own choice where Google gives none.
 - In settings, a row's second line is its current value, and its title has no "Set" or "Change". [Android](https://source.android.com/docs/core/settings/settings-guidelines#use_a_clear_title_and_status) **Ours:** a live reading sits at the end of the row, so numbers line up.
 - A group in cards is held together by gaps, not lines. [Material](https://m3.material.io/components/lists/guidelines)
 - A row does one thing when touched, and has one switch, box or circle at most. Anything more is a button at its end. [Material](https://m3.material.io/components/lists/guidelines)
-- A settings page has 15 rows at most. More become pages of their own, named after the row that opens them. [Android](https://developer.android.com/design/ui/mobile/guides/patterns/settings#containment)
+- A settings page has 15 rows at most. More become pages of their own, named after the row that opens them. [Android](https://developer.android.com/design/ui/mobile/guides/patterns/settings#containment) **Ours:** a boat's page is longer for an admin. It lists every one of the boat's settings, in the web's groups.
 - A page that turns one feature on has the large switch at the top. Turning it off disables everything under it. [Android](https://source.android.com/docs/core/settings/settings-guidelines#main_setting)
 - An explanation is plain text at the bottom. It doesn't look like a row to touch. [Android](https://source.android.com/docs/core/settings/settings-guidelines#footer)
 - **Ours:** a swiped row gets narrower beside its buttons and its words wrap, so all of it can be read while someone decides. Where that leaves too little room for them, the buttons go under the row.

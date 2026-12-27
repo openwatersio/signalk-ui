@@ -1,0 +1,125 @@
+package io.openwaters.signalk.pages
+
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.openwaters.signalk.ListPage
+import io.openwaters.signalk.R
+import io.openwaters.signalk.Row
+import io.openwaters.signalk.Screen
+import io.openwaters.signalk.core.BoatSettings
+import io.openwaters.signalk.deviceName
+import io.openwaters.signalk.group
+import io.openwaters.signalk.server.Connection
+import io.openwaters.signalk.server.HousekeepingState
+import io.openwaters.signalk.server.SavedServer
+import io.openwaters.signalk.server.Session
+import io.openwaters.signalk.server.SessionState
+import io.openwaters.signalk.single
+import kotlinx.coroutines.launch
+import java.util.UUID
+
+/** How someone stands with a boat, and what they can do about it. */
+internal class SignIn(saved: SavedServer, state: SessionState) {
+    private val access = state.access
+    /** The boat has a sign-in that was never used at this address, and so isn't sent there. */
+    private val isStrange = state.url != null && saved.tokenFor(state.url) == null
+    private val signIn = saved.signIns[state.url ?: saved.addresses.first()] ?: saved.signIns.values.firstOrNull()
+    val canSignIn = (signIn == null || isStrange) && (access?.canSignIn == true || state.connection == Connection.LOCKED)
+    val hasSession = signIn != null && !isStrange
+    val isWaiting = canSignIn && saved.request != null
+    val canAsk = canSignIn && !isWaiting && access?.canAsk == true
+    val who = when {
+        hasSession -> signedInAs(access?.name ?: signIn!!.user)
+        isWaiting -> "Waiting for approval"
+        canSignIn -> "Not signed in"
+        access != null -> "Security is disabled, so nobody signs in"
+        else -> "Not connected"
+    }
+}
+
+/** An approved device is known to the server by an ID, which says nothing to anyone. */
+internal fun signedInAs(name: String) = if (runCatching { UUID.fromString(name) }.isSuccess) "Approved by an admin" else "Signed in as $name"
+
+private class Way(val title: String, val icon: Int, val onClick: () -> Unit)
+
+/** Who is signed in to the boat, the units its values are shown in and, for an admin, its settings. */
+@Composable
+fun BoatPage(session: Session, onBack: () -> Unit, onOpen: (Screen) -> Unit) {
+    val saved by session.saved.collectAsStateWithLifecycle()
+    val state by session.state.collectAsStateWithLifecycle()
+    val home by session.home.collectAsStateWithLifecycle()
+    val house by session.housekeeping.collectAsStateWithLifecycle()
+    val units by session.units.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    // The boat asked about stays the same if another opens meanwhile.
+    var signingOut by remember { mutableStateOf<Session?>(null) }
+    LaunchedEffect(session, state.url) { session.loadUnits() }
+    val signIn = SignIn(saved, state)
+    val ways = listOfNotNull(
+        if (signIn.isWaiting) Way("See the request", R.drawable.ic_person_add) { onOpen(Screen.Join(Joining.CLOSED)) } else null,
+        if (signIn.canAsk) Way("Request access", R.drawable.ic_person_add) { onOpen(Screen.Join(Joining.ASKED)) } else null,
+        if (signIn.canSignIn && !signIn.isWaiting) Way(WITH_PASSWORD, R.drawable.ic_key) { onOpen(Screen.SignIn) } else null,
+        if (signIn.hasSession) Way("Sign out", R.drawable.ic_sign_out) { signingOut = session } else null,
+    )
+    ListPage(saved.name, onBack) {
+        group(listOf(null) + ways) { way, index ->
+            if (way == null) Row(signIn.who, index, ways.size + 1, icon = R.drawable.ic_account)
+            else Row(way.title, index, ways.size + 1, way.onClick, way.icon)
+        }
+        units.choice?.currentName?.let { current ->
+            single { Row("Preferred units", onClick = { onOpen(Screen.Units) }.takeIf { units.choice?.canChange == true }, icon = R.drawable.ic_units, line = { Text(current) }) }
+        }
+        if (state.access?.isAdmin == true) when (home.hasWebUI) {
+            true -> settings(session, state, home.serverVersion, house, onOpen)
+            false -> single { Row("Standard admin UI", onClick = { onOpen(Screen.StandardAdmin) }) }
+            null -> Unit
+        }
+    }
+    signingOut?.let { leaving ->
+        val name = leaving.saved.collectAsStateWithLifecycle().value.name
+        AlertDialog(
+            onDismissRequest = { signingOut = null },
+            title = { Text("Sign out of $name?") },
+            text = { Text("The boat stays in your list. What its web apps saved on this ${LocalConfiguration.current.deviceName} goes too.") },
+            confirmButton = {
+                TextButton({
+                    signingOut = null
+                    scope.launch { leaving.signOut() }
+                }) { Text("Sign out", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton({ signingOut = null }) { Text("Cancel") } },
+        )
+    }
+}
+
+private fun LazyListScope.settings(session: Session, state: SessionState, version: String?, house: HousekeepingState, onOpen: (Screen) -> Unit) {
+    val isSecure = state.access?.isOpen != true
+    for (settings in BoatSettings.groups(isSecure, version)) {
+        val first = if (settings.hasVersion) listOfNotNull(VERSION, RESTART.takeIf { isSecure }) else emptyList()
+        val rows = first + settings.pages
+        group(rows, settings.title) { page, index ->
+            val open = { onOpen(Screen.Web(page.address)) }
+            when (page) {
+                VERSION -> Row(listOfNotNull(page.title, version).joinToString(" "), index, rows.size, open, line = house.housekeeping.serverLine?.let { { Text(it) } })
+                RESTART -> RestartSignalK(session, page.title, house, isConnected = state.url != null, index, rows.size)
+                else -> Row(page.title, index, rows.size, open)
+            }
+        }
+    }
+}
+
+private val VERSION = BoatSettings.Page("Signal K", BoatSettings.VERSION_PAGE)
+/** Has no page. */
+private val RESTART = BoatSettings.Page("Restart Signal K", "")
