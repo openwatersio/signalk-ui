@@ -36,6 +36,16 @@ const arrange = async (page: Page, app: string, action: string) => {
   await expect(page.locator('[role=menu]')).toHaveCount(0)
 }
 
+/** Moves an app a step from its menu, which stays open for the next one. */
+const step = async (page: Page, app: string, name: string) => {
+  await page.getByRole('button', { name: `Arrange ${app}` }).click()
+  const menu = page.getByRole('menu', { name: `Arrange ${app}` })
+  await menu.getByRole('menuitem', { name }).click()
+  await expect(menu).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[role=menu]')).toHaveCount(0)
+}
+
 /** Done asks an admin who the change is for. */
 const done = async (page: Page) => {
   await page.getByRole('button', { name: 'Done' }).click()
@@ -51,7 +61,7 @@ test('arranges Home without dragging, and keeps it', async ({ page }) => {
   await page.goto('./')
   await expect.poll(() => order(page)).toEqual(KNOWN)
   await edit(page)
-  await arrange(page, 'KIP', 'Move earlier')
+  await step(page, 'KIP', 'Move left')
   await expect.poll(() => order(page)).toEqual(['Freeboard-SK', 'KIP', 'Instrument Panel'])
   await arrange(page, 'Freeboard-SK', 'Remove from Home')
   await done(page)
@@ -69,7 +79,7 @@ test('arranges Home without dragging, and keeps it', async ({ page }) => {
   await expect.poll(() => order(page)).toEqual(KNOWN)
 })
 
-test('drags an app to a new place', async ({ page }) => {
+test('drags an app onto another, and they trade places', async ({ page }) => {
   await page.goto('./')
   await edit(page)
   const from = (await page.getByRole('button', { name: 'Arrange KIP' }).boundingBox())!
@@ -78,7 +88,7 @@ test('drags an app to a new place', async ({ page }) => {
   await page.mouse.down()
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 })
   await page.mouse.up()
-  await expect.poll(() => order(page)).toEqual(['KIP', 'Freeboard-SK', 'Instrument Panel'])
+  await expect.poll(() => order(page)).toEqual(['KIP', 'Instrument Panel', 'Freeboard-SK'])
   // Letting go doesn't open the menu of the app underneath.
   await expect(page.getByRole('menu')).toHaveCount(0)
 
@@ -149,7 +159,8 @@ test('an admin sets what everyone starts from, and someone who can’t save keep
   await expect.poll(() => order(crew)).toEqual(['Freeboard-SK', 'KIP'])
 
   await edit(crew)
-  await arrange(crew, 'KIP', 'Move earlier')
+  // It starts the second row, so it can only go up.
+  await step(crew, 'KIP', 'Move up')
   await crew.getByRole('button', { name: 'Done' }).click()
   await crew.reload()
   await expect.poll(() => order(crew)).toEqual(['KIP', 'Freeboard-SK'])
@@ -184,7 +195,7 @@ test('an edit isn’t lost to Escape or to leaving the page', async ({ page }) =
 test('undoes an arrangement that another device already undid', async ({ page }) => {
   await page.goto('./')
   await edit(page)
-  await arrange(page, 'KIP', 'Move earlier')
+  await step(page, 'KIP', 'Move left')
   await done(page)
   await expect.poll(() => order(page)).toEqual(['Freeboard-SK', 'KIP', 'Instrument Panel'])
   await admin.post(`${APP_DATA}/user/signalk-ui/1.0.0/home`, { data: {} })

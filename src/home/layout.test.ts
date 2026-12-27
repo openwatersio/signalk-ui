@@ -19,8 +19,7 @@ import {
   remove,
   removePage,
   replace,
-  shownOn,
-  swapFrame
+  shownOn
 } from './layout'
 import { buildApps, type AppItem, type LayoutPage } from './model'
 
@@ -236,16 +235,6 @@ describe('an app on Home', () => {
     // One that is there can still become another app.
     const last = framesOn(shown)[3]!
     expect(framesOn(putApp(shown, 0, pane('b'), last)).map(({ app }) => app)).toEqual(['a', 'b', 'c', 'b'])
-  })
-
-  it('trades places with the one before or after it, and nothing else moves', () => {
-    let shown = pages
-    for (const app of ['a', 'b', 'c']) shown = putApp(shown, 0, pane(app))
-    const [a, b, c] = framesOn(shown).map(({ id }) => id) as [string, string, string]
-    expect(ids(swapFrame(shown, 0, c, -1))).toEqual([[a, 'a', 'b', c, b], ['c']])
-    expect(ids(swapFrame(shown, 0, a, 1))).toEqual([[b, 'a', 'b', a, c], ['c']])
-    expect(swapFrame(shown, 0, a, -1)).toBe(shown)
-    expect(swapFrame(shown, 0, 'a', 1)).toBe(shown)
   })
 
   it('is before everything else on a page it is carried to, unless one runs there already', () => {

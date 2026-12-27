@@ -254,7 +254,21 @@ test('Home: several apps beside widgets', async ({ page }) => {
   await page.setViewportSize({ width: 1180, height: 820 })
   const [chart, ...readings] = UNDERWAY_PAGE.items
   const more = ['@mxtommy/kip', '@signalk/instrumentpanel'].map((app) => ({ type: 'frame', id: `pane:${app}`, app }))
-  await underway(page, 'dark', [chart!, ...more, ...readings])
+  // Arranged by hand: a large chart, two smaller apps down the side, and the readings along the bottom.
+  const places = [
+    [0, 0, 15, 12],
+    [15, 0, 9, 8],
+    [15, 8, 9, 8],
+    [0, 12, 4, 4],
+    [4, 12, 4, 4],
+    [8, 12, 4, 4],
+    [12, 12, 3, 4]
+  ]
+  await underway(
+    page,
+    'dark',
+    [chart!, ...more, ...readings].map((item, index) => ({ ...item, place: places[index] }))
+  )
   // It opens with what is new in it.
   await page.frameLocator('iframe[title="Instrument Panel"]').getByRole('button', { name: 'Close' }).first().click()
   await page.waitForTimeout(1000)

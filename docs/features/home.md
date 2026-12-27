@@ -14,7 +14,7 @@ Apps and widgets share one grid, headed by the boat's name and what it is doing.
 
 The bar over an open app has Back, the bell, and a menu with Reload and Open in new tab.
 
-To change it, hold an app or a widget, or choose Edit Home from the More menu. Things can be dragged, or moved and removed from a menu when the screen is wet. Each person has their own Home, kept on the server so it follows them between devices. For someone who can only read, it stays in the browser. An admin can also save theirs for everyone, as the one people start from.
+To change it, hold an app or a widget, or choose Edit Home from the More menu. On a tablet or a laptop, things go wherever you drag them on the grid, and you make them larger or smaller by their edges. An outline shows where something will land, and what is in the way moves aside. Empty space stays empty. When the screen is wet, touch something and use the arrows in its menu instead. Each person has their own Home, kept on the server so it follows them between devices. For someone who can only read, it stays in the browser. An admin can also save theirs for everyone, as the one people start from.
 
 ## Choosing a widget
 
@@ -42,15 +42,17 @@ Underway starts with speed, depth, wind and course beside a chart. The chart is 
 
 Any app can be shown on any dashboard this way. Choose Edit Home from the More menu, then Add, then App, and choose the app and Pane. For an app whose icon is on the dashboard already, touch the icon and choose Pane. Touch a pane while editing to turn it into its icon, remove it, or open its settings, where another app can take its place. A dashboard has up to four panes.
 
-Two panes are side by side, and a third goes across the bottom. Touch one while editing and choose Move earlier or Move later to trade its place with another. With widgets on the dashboard too, the panes have two thirds of it on a tablet held sideways, and a little over half when it is upright. A phone, or any screen as short as a phone on its side, has room for the first pane only, and shows the others as icons among the widgets.
+A pane is moved and resized like anything else, so two can be side by side with a third across the bottom, or one can fill the dashboard. Growing one takes space from what is beside it. Something you add goes in the largest empty space. When there is none, it goes on a new dashboard, and a message says so.
 
-<img src="../screenshots/home-panes.png" alt="A dashboard on a tablet with a chart and an instrument app side by side, a third app across the bottom, and widgets to the right" width="800">
+A phone, or any screen as short as a phone on its side, doesn't have room for the layout. It shows the first pane, with the widgets and the icons of the other panes beside it or in a panel. There, Move earlier and Move later in the menu change the order, which leaves larger screens as they were.
+
+<img src="../screenshots/home-panes.png" alt="A dashboard on a tablet with a large chart, two smaller apps down the right side, and four readings along the bottom" width="800">
 
 Each reading starts as the first of a few values the boat reports for it. Depth is below the transducer, or else below the keel or the surface. Until you first change Home, the dashboard follows the boat: when a sensor goes quiet, the next one that still reports takes its place, and the chart changes when you open another chart app. After that each widget shows the value it was saved with, which you can change in its settings.
 
 <img src="../screenshots/home-underway.png" alt="The Underway dashboard on a tablet, with a chart over two thirds of it and speed, depth, wind and course beside it" width="800">
 
-On a tablet held upright the readings are under the chart. On a phone the chart fills the dashboard, and a panel at the bottom shows the four readings in small. A reading in an alarm zone has the same mark there, before its name. Pull the panel up, or touch it, to see the widgets.
+A tablet held upright shows the same layout, taller and narrower. On a phone the chart fills the dashboard, and a panel at the bottom shows the four readings in small. A reading in an alarm zone has the same mark there, before its name. Pull the panel up, or touch it, to see the widgets.
 
 <img src="../screenshots/home-underway-phone.png" alt="The Underway dashboard on a phone, with the chart above a closed panel that shows speed, depth, wind and course" width="300">
 
@@ -58,7 +60,7 @@ The maps in these pictures are © [OpenStreetMap](https://www.openstreetmap.org/
 
 A finger on the chart moves the chart. To go to another dashboard, touch its tab or dot, or swipe across the widgets. The button beside the search opens the chart app on its own, or lists the apps when there are several.
 
-The widgets beside the chart can be moved, resized and removed, and more can be added. Panes can't be resized.
+The chart and the widgets can all be moved, resized and removed, and more can be added.
 
 ## Background
 

@@ -29,6 +29,8 @@ interface PageProps {
   isBusy?: boolean
   /** Fills the screen without scrolling, for children that scroll on their own. */
   fill?: boolean
+  /** Is at least as tall as the screen, for children that grow to fill it and scroll with the page when they are taller. */
+  tall?: boolean
   /**
    * Puts the heading in the bar and gives the children all the room under it, for a page whose content needs the
    * height. Give it as true or false on a page that changes between the two: the children then stay the same
@@ -58,6 +60,7 @@ export function Page({
   menu,
   isBusy,
   fill: isFilled,
+  tall,
   compact,
   center,
   wide,
@@ -72,7 +75,12 @@ export function Page({
   const isScrolledAway = useIsUnder(bar, large, title, compact)
   const fill = isFilled || compact
   return (
-    <div className={cn('@container px-4 md:px-8', fill ? 'flex h-full flex-col' : 'pb-8')}>
+    <div
+      className={cn(
+        '@container px-4 md:px-8',
+        fill ? 'flex h-full flex-col' : tall ? 'flex flex-1 flex-col pb-4' : 'pb-8'
+      )}
+    >
       <div
         ref={bar}
         className={cn(
@@ -119,7 +127,11 @@ export function Page({
             {aside}
           </div>
         )}
-        {fill || compact !== undefined ? <div className={cn(fill && 'min-h-0 flex-1')}>{children}</div> : children}
+        {fill || compact !== undefined ? (
+          <div className={cn(fill ? 'min-h-0 flex-1' : tall && 'flex flex-1 flex-col')}>{children}</div>
+        ) : (
+          children
+        )}
       </div>
     </div>
   )

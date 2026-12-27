@@ -109,7 +109,7 @@ test('a Home nobody has arranged starts with a few widgets for what the boat rep
   await page.goto('./')
   // Ahead of the apps, and changed as any widget is.
   await expect.poll(() => order(page)).toEqual(['widget', 'widget', 'widget', 'widget', ...KNOWN])
-  await expect(tileOf(page, 'number').first()).toContainText('SOG')
+  await expect(tileOf(page, 'number').first()).toContainText('Speed over ground')
   await edit(page)
   await tileOf(page, 'number')
     .first()
@@ -205,7 +205,10 @@ test('changes a widget’s settings and size', async ({ page }) => {
   await expect(tile).toHaveCount(1)
 
   const large = (await tile.boundingBox())!
-  await pick(page, tile, 'Small')
+  // The size is chosen by name in the settings, and a cell at a time in the menu.
+  await pick(page, tile, 'Settings')
+  await settings(page).getByRole('group', { name: 'Size' }).getByRole('button', { name: 'Small' }).click()
+  await settings(page).getByRole('button', { name: 'Save', exact: true }).click()
   await expect.poll(async () => (await tile.boundingBox())!.width).toBeLessThan(large.width * 0.75)
   expect((await tile.boundingBox())!.height).toBeLessThan(large.height * 0.75)
   await doneAndReload(page)
@@ -283,17 +286,30 @@ test('moves and removes a widget with its menu', async ({ page }) => {
   await settings(page).getByRole('button', { name: 'Add', exact: true }).click()
   await expect.poll(() => order(page)).toEqual([...KNOWN, 'widget'])
 
-  await pick(page, tileOf(page, 'number'), 'Move earlier')
-  const moved = ['Freeboard-SK', 'Instrument Panel', 'widget', 'KIP']
-  await expect.poll(() => order(page)).toEqual(moved)
+  // Added in the largest space there is, under the apps.
+  const tile = tileOf(page, 'number')
+  const before = (await tile.boundingBox())!
+  await tile.getByRole('button', { name: /^Arrange / }).click()
+  await expect(page.getByRole('menuitem', { name: 'Move left' })).toBeDisabled()
+  for (const name of ['Move right', 'Move right', 'Wider', 'Move up'])
+    await page.getByRole('menuitem', { name }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[role=menu]')).toHaveCount(0)
+  const after = (await tile.boundingBox())!
+  expect(after.x).toBeGreaterThan(before.x)
+  expect(after.y).toBeLessThan(before.y)
+  expect(after.width).toBeGreaterThan(before.width)
   await doneAndReload(page)
-  await expect.poll(() => order(page)).toEqual(moved)
+  await expect.poll(async () => (await tile.boundingBox())!.x).toBeCloseTo(after.x, 0)
+  expect((await tile.boundingBox())!.width).toBeCloseTo(after.width, 0)
 
   await edit(page)
-  await pick(page, tileOf(page, 'number'), 'Remove from Home')
-  await expect.poll(() => order(page)).toEqual(KNOWN)
+  await pick(page, tile, 'Remove from Home')
+  // The apps that made way for it are still there.
+  const left = async () => (await order(page)).sort()
+  await expect.poll(left).toEqual(KNOWN)
   await doneAndReload(page)
-  await expect.poll(() => order(page)).toEqual(KNOWN)
+  await expect.poll(left).toEqual(KNOWN)
 })
 
 test('shows a dash for a path the boat doesn’t report', async ({ page }) => {
@@ -330,7 +346,7 @@ test('shows a widget of a kind it doesn’t know, and keeps it', async ({ page }
   await page.getByRole('button', { name: 'Remove KIP' }).click()
   await doneAndReload(page)
   await expect(tile.getByText('“ext:somewhere/thing” isn’t available here.')).toBeVisible()
-  expect((await stored('user')).pages[0].items).toContainEqual(unknown)
+  expect((await stored('user')).pages[0].items).toContainEqual({ ...unknown, place: expect.any(Array) })
   expect(errors).toEqual([])
 })
 

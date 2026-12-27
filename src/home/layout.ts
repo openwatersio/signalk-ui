@@ -176,22 +176,6 @@ export function move(pages: LayoutPage[], from: number, to: number, on = 0): Lay
   })
 }
 
-/** Puts an app frame where the one before or after it is, and that one in its place. Nothing else on the page moves. */
-export function swapFrame(pages: LayoutPage[], on: number, id: string, by: 1 | -1): LayoutPage[] {
-  const frames = framesOn(pages, on)
-  const one = frames.findIndex((frame) => frame.id === id)
-  const other = frames[one + by]
-  if (one < 0 || !other) return pages
-  const swapped = new Map([
-    [id, other],
-    [other.id, frames[one]!]
-  ])
-  return onPage(pages, on, (page) => ({
-    ...page,
-    items: page.items.map((item) => (item.type === 'frame' && swapped.get(item.id)) || item)
-  }))
-}
-
 /** Takes something off a page. */
 export const remove = (pages: LayoutPage[], id: string, on: number): LayoutPage[] =>
   pages.map((page, index) => (index === on ? { ...page, items: page.items.filter((item) => item.id !== id) } : page))
@@ -206,8 +190,10 @@ export const addItem = (pages: LayoutPage[], item: LayoutItem, on = 0): LayoutPa
  * room for it.
  */
 export function moveTo(pages: LayoutPage[], id: string, to: number, from: number): LayoutPage[] {
-  const item = pages[from]?.items.find((each) => each.id === id)
-  if (!item || !pages[to] || to === from) return pages
+  const found = pages[from]?.items.find((each) => each.id === id)
+  if (!found || !pages[to] || to === from) return pages
+  // Its place was on the page it leaves.
+  const { place: _, ...item } = found
   if (item.type === 'frame' && (!canShow(pages, to, { isPane: true }) || isOn(pages, id, to))) return pages
   const rest = remove(pages, id, from)
   if (isOn(rest, id, to)) return rest

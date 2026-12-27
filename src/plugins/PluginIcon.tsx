@@ -29,11 +29,17 @@ export const CATEGORY_ICONS: LucideIcon[] = [
   Cable
 ]
 
+interface PluginIconProps {
+  plugin: Pick<Plugin, 'icon' | 'category'>
+  /** In pixels, or any length CSS knows. */
+  size?: number | string
+}
+
 /** The plugin's own icon, or its category's when it has none or it won't load. */
-export function PluginIcon({ plugin, size = 44 }: { plugin: Pick<Plugin, 'icon' | 'category'>; size?: number }) {
+export function PluginIcon({ plugin, size = 44 }: PluginIconProps) {
   const [failed, setFailed] = useState<string>()
   const [needsTile, setNeedsTile] = useState(false)
-  const box = { width: size, height: size, borderRadius: size * 0.22 }
+  const box = { width: size, height: size, borderRadius: '22%' }
   if (plugin.icon && failed !== plugin.icon)
     return (
       <img
@@ -49,7 +55,7 @@ export function PluginIcon({ plugin, size = 44 }: { plugin: Pick<Plugin, 'icon' 
   const Icon = (plugin.category !== undefined && CATEGORY_ICONS[plugin.category]) || Puzzle
   return (
     <span style={box} className="flex flex-none items-center justify-center bg-muted text-muted-foreground">
-      <Icon style={{ width: size / 2, height: size / 2 }} strokeWidth={1.75} />
+      <Icon style={{ width: '50%', height: '50%' }} strokeWidth={1.75} />
     </span>
   )
 }

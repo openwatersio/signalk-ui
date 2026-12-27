@@ -153,8 +153,8 @@ The format, the types and the order they are built in are in [widgets.md](widget
 - **Adding one.** Add opens a list with a picture of each type, drawn with sample values at one shared size. The one that is chosen is then given a value from a list of what the boat reports, which can be searched. It joins Home when its settings are saved.
 - **An app is a widget too,** to the people who use it: the first in the list, and also found there by its own name. Its settings choose the app, and Icon or Pane in place of a size. A pane is an [app frame](#app-frames). To whoever writes widgets it is not one, since it runs code. It is saved as an item of its own kind, and no plugin can define one.
 - **Settings.** The top of the settings shows the widget at every size it comes in, with the chosen one marked, and each follows the other settings as they change. Each widget has a value. Under "Advanced" are its name, its value's source, unit and range, whether an angle shows port and starboard and where its zero is, whether its alarm zones show, and decimal places. Left alone, a widget's name stays on one line. It is the value's whole name where the tile has room, such as "Apparent wind speed", the short name an instrument would use where it doesn't, such as AWS, and cut off only when there is neither. The name can also be set to always short, to always whole, which may take a second line, or written by hand. A level or gauge needs a range to draw against: the value's own, 0 to 100% for a ratio, the usual one for a common value such as an engine's revolutions, a full turn for an angle on a gauge, or one set in the widget. Where there is none, the settings open at Range and say so. Anything left alone follows the value's own settings in Data, so a unit or zone changed there changes the widget too.
-- **Sizes.** An app's icon is one cell of the grid. A widget is one cell, two wide, two tall or two by two, from the sizes its type has. Rows are one height, and later items move up into the gaps a large widget leaves, so what shows can be in a different order from the list that "Move earlier" and the keyboard follow.
-- **Touching one** opens its value in Data. While editing it opens a menu with Settings, the sizes, and the same moves an app has.
+- **Sizes.** On a phone an app's icon is one cell of the grid, and a widget is one cell, two wide, two tall or two by two, from the sizes its type has. Rows are one height, and later items move up into the gaps a large widget leaves, so what shows can be in a different order from the list that "Move earlier" and the keyboard follow. Larger screens have [a finer grid](#the-grid), where a widget is any size.
+- **Touching one** opens its value in Data. While editing it opens a menu with Settings, and the same moves an app has.
 - **States.** A value in an alarm zone is drawn in the zone's color, and its widget has the zone's mark in the top right corner: the shape Notifications has for that level. A widget with several values has one mark, for the most serious. The closed panel on a phone has the mark before the value's name. A mark takes its room from the name, so no number shrinks or moves to make way for it. A screen reader says the level and what the zone says. One the server has stopped hearing shows a dimmed dash, since the server sends no value for it. A path the boat doesn't report shows a dash, and keeps its place for when it comes back.
 
 Widgets are saved in the layout as items of type `widget`, holding only what the person chose. [widgets.md](widgets.md#a-widget-on-a-dashboard) has the fields.
@@ -182,24 +182,24 @@ Underway, on a tablet
 +---------------------------------+---------------+
 ```
 
-Having several, and adding, naming and ordering them, are built inside Home. They become places in the main menu, arranged in [one list](navigation.md#editing-the-dashboards). Items on a dashboard are in one list, packed together from the top. Any app can be shown in place on any dashboard, up to four on each. On a wide screen they share two thirds of it, or all of it when nothing else is there: two side by side, a third across the bottom, and four in two rows. They can trade places, and can't be resized. Everything else is beside them, under them or in the panel, as in [On other screens](#on-other-screens). The button that opens an app full screen is in the page bar, because on a phone Freeboard-SK's own buttons, man overboard among them, reach the corners of the frame. The rest of this section is not built.
+Having several, and adding, naming and ordering them, are built inside Home. They become places in the main menu, arranged in [one list](navigation.md#editing-the-dashboards). The grid is built, with everything on it placed and resized by whoever uses it, and so are app frames, up to four on each dashboard. The button that opens an app full screen is in the page bar, because on a phone Freeboard-SK's own buttons, man overboard among them, reach the corners of the frame. Layouts for each screen, and what "This screen" holds, are not built.
 
 ### The grid
 
-- **A dashboard is 12 columns by 8 rows, and fills the screen without scrolling** on a tablet in landscape, a laptop or a helm display. The cells stretch to fit, so a bigger screen shows the same dashboard larger, and it can be read from further away.
-- **Things go anywhere,** and empty cells stay empty. Dropping one thing on another makes the other move out of the way.
-- **Sizes are whole cells.** An app's icon is one cell. A widget is any rectangle [large enough for what it shows](widgets.md#layout-belongs-to-the-host), and an app frame any of at least four by four. A corner is dragged to change either.
-- **When a dashboard is full,** what is added goes on a new one after it.
-- **Everything a drag does can be done from a menu,** for a wet screen: up, down, left, right, wider, narrower, taller and shorter.
+- **A dashboard is 24 columns by 16 rows, and fills the screen without scrolling** on a tablet, a laptop or a helm display. The cells stretch to fit, so a bigger screen shows the same dashboard larger, and it can be read from further away. A screen too short for readable rows scrolls, and so does a dashboard that was made before there were places and has more on it than fits.
+- **Things go anywhere,** and empty cells stay empty. While something is dragged the grid shows, with an outline where it will land.
+- **Dropping one thing on another** moves the other to the nearest space it fits, which is usually where the first came from, so two trade places. When there is no space, the other gets smaller to make way. Something that can't fit anywhere lands where it last could.
+- **Sizes are whole cells.** An app's icon starts at four by four, or three by three where everything wouldn't fit otherwise. A widget is any rectangle [large enough for what it shows](widgets.md#layout-belongs-to-the-host), and an app frame any of at least six by five. Any edge or corner is dragged to change a size.
+- **Growing something** pushes what is ahead of it while there is space, and otherwise takes from it, so the edge between two things moves for both.
+- **What is added** goes in the largest space, as large as it is by default, and an app frame takes all of it. Nothing else moves. When a dashboard is full, it goes on a new one after it.
+- **Everything a drag does can be done from a menu,** for a wet screen: up, down, left, right, wider, narrower, taller and shorter. The menu stays open for the next step. A step into something trades places with it.
 
 ### App frames
 
-[Dashboards](#dashboards) says how much of this is built: frames are arranged by themselves for now, and the button that opens the app is in the page bar.
-
 An app can be shown in place on a dashboard, running, beside widgets: a chart, a radar, a camera. People add it as a [widget](#milestone-3-widgets) that shows an app, and choose Pane. Its menu and its settings turn it into its icon and back.
 
-- **It has no bar of ours.** A button on its corner opens the app full screen, and Home leads back.
-- **Several fit on a dashboard,** as many as the grid has room for, such as two side by side with a third across the bottom. Each is a whole web page, so an old tablet may struggle with more than two.
+- **It has no bar of ours.** A button in the page bar opens the app full screen, and Home leads back.
+- **Up to four fit on a dashboard,** such as two side by side with a third across the bottom. Each is a whole web page, so an old tablet may struggle with more than two.
 - **The same app can be on a dashboard twice,** such as a chart zoomed in and one zoomed out. Whether each keeps its own settings is up to the app.
 - **A frame loads when its dashboard is first shown,** and keeps running while Home is open, so coming back to a chart is instant.
 - **It is trusted as an open app is.** See [Opening an app](#opening-an-app).
@@ -212,13 +212,13 @@ The same dashboard can be opened on a laptop, a phone and a helm display. It is 
 
 | Screen | A dashboard with an app frame | Any other dashboard |
 | --- | --- | --- |
-| **Landscape:** tablet, laptop, helm | As arranged | As arranged |
-| **Portrait tablet** | The frame across the top, everything else in a grid under it | Eight columns, in reading order, scrolling |
+| **Tablet,** held either way, laptop, helm | As arranged | As arranged |
 | **Phone** | The frame fills the screen. Everything else is in a panel at the bottom | Four columns, or three where the screen is under 408 points wide, in reading order, scrolling |
 
-- **Several frames** are arranged on an upright tablet as they are on one held sideways. A phone has room for the first alone, held either way, and so has any screen under 480 points tall. The others are icons among the widgets, and a touch opens one full screen. Moving one of those never makes it the first. One that was already running when the screen was turned keeps running.
+- **An upright tablet** shows the same arrangement with taller, narrower cells. Someone who wants another there gives it a [layout of its own](#a-layout-for-each-screen).
+- **Several frames:** a phone has room for the first alone, held either way, and so has any screen under 480 points tall. On its side it has everything else beside the frame. The other frames are icons among the widgets, and a touch opens one full screen. Moving one of those never makes it the first. One that was already running when the screen was turned keeps running.
 - **The panel** shows the main value of the first few widgets while it is closed, so speed and depth stay in sight over the chart. Pulling it up shows every widget. It never covers the whole chart unless pulled all the way.
-- **Reading order** is by row, then from left to right. Widgets keep their sizes, and one wider than the screen is made as wide as the screen.
+- **Reading order** is by row, then from left to right. A phone draws a widget at the size nearest to its place: one or two units each way.
 - **A phone's order can differ.** Moving something on a phone changes the order on every phone that shows the layout, and leaves the arrangement on larger screens alone.
 
 A dashboard that has to be different on one screen goes in a [layout of its own](#a-layout-for-each-screen).
@@ -297,8 +297,8 @@ A layout has an `id`, a `name` and a list of dashboards. The list is called `pag
   "name": "Underway",
   "icon": "sailboat",
   "items": [
-    { "type": "frame", "id": "c41d09ab", "app": "@signalk/freeboard-sk", "at": [0, 0], "size": "8x8" },
-    { "type": "widget", "id": "9ff7ae6b", "widget": "number", "at": [8, 0], "size": "4x2",
+    { "type": "frame", "id": "c41d09ab", "app": "@signalk/freeboard-sk", "place": [0, 0, 16, 16] },
+    { "type": "widget", "id": "9ff7ae6b", "widget": "number", "place": [16, 0, 8, 4], "size": "2x1",
       "paths": { "value": { "path": "navigation.speedOverGround" } } }
   ]
 }
@@ -310,9 +310,10 @@ A layout has an `id`, a `name` and a list of dashboards. The list is called `pag
 | `items` | What is on it. A [widget](widgets.md#a-widget-on-a-dashboard), an app's icon as `app`, or an [app frame](#app-frames) as `frame` |
 | `id` of an item | Its own, for a widget or a frame, so one app can have several frames. An icon has the app's, since it is on a dashboard once. Versions 0.1 and 0.2 keep only the first of an icon that is on several dashboards |
 | `app` | The app a frame shows |
-| `at` | An item's top left cell, as column and row from 0. One without it goes in the first space that fits, which is how a dashboard saved without places is laid out |
-| `size` | Columns by rows |
-| `order` | The items' ids in the order phones show them, when someone changed it on one. Larger screens ignore it |
+| `place` | An item's top left column and row, counted from 0, then its columns and rows. One without it goes in the first space that fits, which is how a dashboard saved without places is laid out. One in the place of another does too |
+| `size` | A widget's size on a phone, in units of the phone's grid, and what it starts from before it has a place. Released versions and the iOS and Android apps read only this |
+
+The list is the order a phone shows. It follows the reading order when things are moved on a larger screen, until someone changes it on a phone.
 
 ## Presets
 
@@ -353,7 +354,7 @@ In the order they'd likely be built:
 
 | Decision | Proposal |
 | --- | --- |
-| Whether 12 by 8 is the right grid | On an 11 inch tablet with the menu beside it, a cell is about 65 by 85 px. That is too narrow for an app's icon or a number, so the smallest useful thing is two by two. Not tried on a small tablet or a helm display |
+| Whether 24 by 16 is the right grid | On an 11 inch tablet with the menu beside it, a cell is about 37 by 45 px, so the smallest widget is three by three. Not tried on a real tablet or helm display |
 | Where the header goes on a dashboard that fills the screen | On Home only. A dashboard with a frame needs the height |
 | How many frames keep running | Those of the last two dashboards shown. Not measured on an old tablet |
 | How much space is between things on a dashboard | Not settled. The gaps suit widgets and look wide between apps. Either every dashboard is tighter, or a dashboard has a setting for it |

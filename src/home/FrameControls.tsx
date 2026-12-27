@@ -1,9 +1,19 @@
-import { useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, CircleMinus, CornerUpRight, Minus, Settings2 } from 'lucide-react'
+import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
+import type { useDraggable } from '@dnd-kit/core'
+import { CircleMinus, CornerUpRight, Minus, Settings2 } from 'lucide-react'
 import { cn } from 'cn'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { AppSizes } from './AppSizes'
 import { isFocusTaken } from './menuFocus'
+
+/** What the controls of a frame that has a place get from the frame they are over. */
+export interface FrameSpot {
+  listeners?: ReturnType<typeof useDraggable>['listeners']
+  isDragging: boolean
+  moves: ReactNode
+  handles: ReactNode
+}
+export const FrameSpotContext = createContext<FrameSpot | undefined>(undefined)
 
 interface FrameControlsProps {
   name: string
@@ -13,27 +23,15 @@ interface FrameControlsProps {
   onSettings: () => void
   /** Missing when the app's icon is already on this page. */
   onIcon?: () => void
-  /** Missing for the first and the last. A page's only pane has neither. */
-  onEarlier?: () => void
-  onLater?: () => void
   /** The other pages it could go to. */
   others: { index: number; name: string }[]
   onCarry: (to: number) => void
 }
 
 /** What lies over an app frame while Home is edited: a touch offers what can be done with it, as on any tile. */
-export function FrameControls({
-  name,
-  isToEdge,
-  onRemove,
-  onSettings,
-  onIcon,
-  onEarlier,
-  onLater,
-  others,
-  onCarry
-}: FrameControlsProps) {
+export function FrameControls({ name, isToEdge, onRemove, onSettings, onIcon, others, onCarry }: FrameControlsProps) {
   const [isOpen, setIsOpen] = useState(false)
+  const spot = useContext(FrameSpotContext)
   const cover = useRef<HTMLButtonElement>(null)
   // The frame is too large for a menu to open beside, so it opens at the corner.
   const corner = useRef<HTMLButtonElement>(null)
@@ -47,16 +45,22 @@ export function FrameControls({
         aria-haspopup="menu"
         aria-expanded={isOpen}
         onClick={() => setIsOpen(true)}
-        className="absolute inset-0 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+        {...spot?.listeners}
+        className={cn(
+          'absolute inset-0 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset',
+          spot && 'cursor-grab touch-none',
+          spot?.isDragging && 'cursor-grabbing'
+        )}
       />
+      {!spot?.isDragging && spot?.handles}
       <button
         ref={corner}
         type="button"
         aria-label={`Remove ${name}`}
         onClick={onRemove}
         className={cn(
-          'absolute flex size-7 items-center justify-center rounded-full bg-muted text-foreground shadow-sm ring-1 ring-border outline-none focus-visible:ring-3 focus-visible:ring-ring/50 in-data-photo:bg-black/55 in-data-photo:backdrop-blur-md',
-          isToEdge ? 'top-2 left-2' : '-top-2.5 -left-2.5'
+          'absolute z-20 flex size-7 items-center justify-center rounded-full bg-muted text-foreground shadow-sm ring-1 ring-border outline-none focus-visible:ring-3 focus-visible:ring-ring/50 in-data-photo:bg-black/55 in-data-photo:backdrop-blur-md',
+          isToEdge ? 'top-2 left-2' : '-top-1.5 -left-1.5'
         )}
       >
         <Minus className="size-4" strokeWidth={3} />
@@ -73,16 +77,7 @@ export function FrameControls({
             <Settings2 /> Settings
           </DropdownMenuItem>
           <AppSizes isPane onIcon={onIcon} />
-          {(onEarlier || onLater) && (
-            <>
-              <DropdownMenuItem disabled={!onEarlier} onClick={onEarlier}>
-                <ArrowLeft /> Move earlier
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={!onLater} onClick={onLater}>
-                <ArrowRight /> Move later
-              </DropdownMenuItem>
-            </>
-          )}
+          {spot?.moves}
           {others.map((other) => (
             <DropdownMenuItem key={other.index} onClick={() => onCarry(other.index)}>
               <CornerUpRight /> Move to {other.name}

@@ -1,51 +1,45 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { cn } from 'cn'
 import type { Context } from '@/widgets/slots'
 import type { WidgetItem } from './model'
+import { Board, ResizeHandles, Steps, useSpot, type Arranging } from './Board'
+import { FrameSpotContext } from './FrameControls'
 import { Panel } from './Panel'
 
 /**
- * How a page with app frames is fitted to the screen: `side` has the widgets beside the frames, `stacked` has them under
- * them, and `panel` has them in a panel that is pulled up over the first frame.
+ * How a dashboard is fitted to the screen. `placed` shows it as it was arranged. A phone has no room for that: it shows
+ * the first app frame, with everything else beside it as `side`, or in a panel that is pulled up over it as `panel`.
  */
-export type Arrangement = 'side' | 'stacked' | 'panel'
+export type Arrangement = 'placed' | 'side' | 'panel'
 
-/** The arrangement for a screen with this much room for a page. */
+/** The arrangement for a screen with this much room for a dashboard. */
 export function arrangementFor(width: number, height: number): Arrangement {
   // Narrower than this, a third of it is too little for a widget, as on a phone whose keyboard is open.
-  if (width > height && width >= 560) return 'side'
-  // Down to the smallest tablets held upright, beside the menu.
-  return width >= 600 ? 'stacked' : 'panel'
+  const isWide = width > height && width >= 560
+  // A phone on its side is shorter. The smallest tablets held upright, beside the menu, are this wide.
+  if (height >= 480 && (isWide || width >= 600)) return 'placed'
+  return isWide ? 'side' : 'panel'
 }
 
-/** Whether a screen has room for only the first of several frames: a phone, held either way. */
-export const hasOneFrameIn = (width: number, height: number) =>
-  height < 480 || arrangementFor(width, height) === 'panel'
-
-/** The arrangement for the room beside the menu, which `box` is in, and whether it has room for only one frame. */
+/** The arrangement for the room beside the menu, which `box` is in. */
 export function useArrangement(box: RefObject<HTMLElement | null>) {
   const [arrangement, setArrangement] = useState(() => arrangementFor(innerWidth, innerHeight))
-  const [hasOneFrame, setHasOneFrame] = useState(() => hasOneFrameIn(innerWidth, innerHeight))
   useLayoutEffect(() => {
     const main = box.current?.closest('main')
     if (!main) return
-    const measure = () => {
-      setArrangement(arrangementFor(main.clientWidth, main.clientHeight))
-      setHasOneFrame(hasOneFrameIn(main.clientWidth, main.clientHeight))
-    }
+    const measure = () => setArrangement(arrangementFor(main.clientWidth, main.clientHeight))
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(main)
     return () => observer.disconnect()
   }, [box])
-  return { arrangement, hasOneFrame }
+  return arrangement
 }
 
-/** The grid of what is beside the frames. Sizes count here as on any page. */
-export const BESIDE: Record<Arrangement, string> = {
+/** The grid of what is beside the frame on a phone. */
+export const BESIDE: Record<Exclude<Arrangement, 'placed'>, string> = {
   // In quarters even while there are fewer, so another that is added changes the size of none until there are more.
   side: 'grid min-h-full grid-flow-dense auto-rows-[minmax(7rem,calc((100cqh-0.75rem)/4))] grid-cols-2 gap-1',
-  stacked: 'grid grid-flow-dense auto-rows-[9rem] grid-cols-8 gap-1',
   panel: 'grid grid-flow-dense auto-rows-[7.75rem] grid-cols-4 gap-1'
 }
 
@@ -63,9 +57,9 @@ interface FramePageProps {
   isShown: boolean
   /** In the order they are arranged in. */
   frames: FrameShown[]
-  /** There is room for only the first. */
-  hasOneFrame: boolean
   arrangement: Arrangement
+  /** Where everything is, on a screen that shows it as it was arranged. */
+  arranging?: Arranging
   /** Which side the page comes in from. */
   enter?: string
   /** Shown over the frames, such as the field that names the page. */
@@ -76,7 +70,7 @@ interface FramePageProps {
   isEditing: boolean
   /** What stays under the panel, open or closed, and under frames with nothing beside it. */
   foot?: ReactNode
-  /** Everything beside the frames. With nothing, they have the whole page. */
+  /** Everything but the frames. */
   children?: ReactNode
 }
 
@@ -85,20 +79,23 @@ interface FramePageProps {
  * chart does in another place.
  */
 function Frame({
+  id,
   isShown,
+  isPlaced,
   isSetIn,
-  style,
   children,
   controls
 }: {
+  id: string
   isShown: boolean
+  isPlaced: boolean
   isSetIn: boolean
-  style?: CSSProperties
   children: ReactNode
   controls?: ReactNode
 }) {
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState<{ width: number; height: number }>()
+  const { setNodeRef, style, className, listeners, isDragging } = useSpot(id)
   useLayoutEffect(() => {
     if (!isShown) return
     const element = box.current!
@@ -108,23 +105,26 @@ function Frame({
   }, [isShown])
   return (
     <div
-      ref={box}
+      ref={(element) => {
+        box.current = element
+        setNodeRef(element)
+      }}
       style={isShown ? style : size}
-      className={cn('min-h-0 min-w-0', isShown ? 'relative' : 'invisible absolute')}
+      className={cn(isPlaced && 'p-1', isShown ? (isPlaced ? className : 'absolute inset-0') : 'invisible absolute')}
     >
       <div className={cn('size-full', isSetIn && 'overflow-hidden rounded-xl shadow-card')}>{children}</div>
-      {controls}
+      <FrameSpotContext
+        value={
+          isPlaced ? { listeners, isDragging, moves: <Steps id={id} />, handles: <ResizeHandles id={id} /> } : undefined
+        }
+      >
+        {controls}
+      </FrameSpotContext>
     </div>
   )
 }
 
 const keyOf = ({ id, app }: FrameShown) => `${id} ${app}`
-
-/** Two to a row. The last of an odd number has a row to itself, so three are two side by side and one across the bottom. */
-const placeOf = (index: number, count: number): CSSProperties => ({
-  order: index,
-  gridColumn: count % 2 && index === count - 1 ? 'span 2' : undefined
-})
 
 /**
  * A page with app frames, in an arrangement that suits the screen. A frame that is moved in the document starts over, so
@@ -133,8 +133,8 @@ const placeOf = (index: number, count: number): CSSProperties => ({
 export function FramePage({
   isShown,
   frames,
-  hasOneFrame,
   arrangement,
+  arranging,
   enter,
   above,
   summary,
@@ -144,8 +144,9 @@ export function FramePage({
   children
 }: FramePageProps) {
   const isPanel = arrangement === 'panel'
+  const isPlaced = arrangement === 'placed'
   const box = useRef<HTMLDivElement>(null)
-  const fitting = hasOneFrame ? frames.slice(0, 1) : frames
+  const fitting = isPlaced ? frames : frames.slice(0, 1)
   // One that has been shown keeps running when the screen is turned and has no room for it.
   const [started, setStarted] = useState<string[]>([])
   const fresh = isShown ? fitting.map(keyOf).filter((key) => !started.includes(key)) : []
@@ -164,40 +165,44 @@ export function FramePage({
       <div
         className={cn(
           'flex min-h-0 flex-1',
-          arrangement !== 'side' && 'flex-col',
-          !isPanel && 'gap-2 pb-4 md:pb-6',
-          isPanel && '-mx-4 md:-mx-8'
+          // Room around everything for what hangs over its corners while editing. It scrolls only on a screen too short for it.
+          isPlaced && '-mx-2 -mt-2 flex-col overflow-x-hidden overflow-y-auto p-2',
+          arrangement === 'side' && 'gap-2 pb-4 md:pb-6',
+          isPanel && '-mx-4 flex-col md:-mx-8'
         )}
       >
-        <div
-          ref={box}
+        <Board
+          box={box}
+          arranging={isShown ? arranging : undefined}
+          least={1.75}
           className={cn(
-            // Read and tabbed through as they are placed, in browsers that can.
-            'relative grid min-h-0 min-w-0 auto-rows-fr grid-cols-2 [reading-flow:grid-order]',
-            // Twelve columns, of which the frames have eight.
-            arrangement === 'side' ? 'flex-[2]' : 'flex-1',
-            // Set in as far as the widgets are in their places, so their edges line up.
-            !isPanel && 'm-1 gap-3'
+            'min-w-0',
+            isPlaced && 'flex-1 shrink-0',
+            // Twelve columns, of which the frame has eight.
+            arrangement === 'side' && 'm-1 min-h-0 flex-[2]',
+            isPanel && 'min-h-0 flex-1'
           )}
         >
           {running.map((one) => {
-            const { frame, controls } = one
-            const index = fitting.indexOf(one)
-            const isFitted = isShown && index >= 0
+            const { id, frame, controls } = one
+            const isFitted = isShown && fitting.includes(one)
             return (
               <Frame
                 key={keyOf(one)}
+                id={id}
                 isShown={isFitted}
+                isPlaced={isPlaced}
                 isSetIn={!isPanel}
-                style={placeOf(index, fitting.length)}
                 controls={isFitted && controls}
               >
                 {frame}
               </Frame>
             )
           })}
-        </div>
+          {isShown && isPlaced && children}
+        </Board>
         {isShown &&
+          !isPlaced &&
           !!children &&
           (isPanel ? (
             <Panel over={box} summary={summary} context={context} isEditing={isEditing} foot={foot}>
@@ -207,15 +212,14 @@ export function FramePage({
             <div
               className={cn(
                 // Room around the widgets for what hangs over their corners while editing.
-                '-m-2 flex min-w-0 flex-col overflow-y-auto p-2',
-                arrangement === 'side' ? '[container-type:size] flex-1' : 'max-h-[45%] flex-none'
+                '[container-type:size] -m-2 flex min-w-0 flex-1 flex-col overflow-y-auto p-2'
               )}
             >
               {children}
             </div>
           ))}
       </div>
-      {isShown && !children && <div className="flex flex-none flex-col items-center">{foot}</div>}
+      {isShown && (isPlaced || !children) && <div className="flex flex-none flex-col items-center">{foot}</div>}
     </div>
   )
 }
