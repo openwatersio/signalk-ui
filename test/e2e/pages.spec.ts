@@ -259,6 +259,30 @@ test('arranging the dashboards leaves the one behind them where it was scrolled'
   expect(await top()).toBe(at)
 })
 
+test('Back isn’t undone by a save for everyone that is answered after it', async ({ page }) => {
+  await seed(TWO)
+  let answer = () => {}
+  const answered = new Promise<void>((resolve) => (answer = resolve))
+  await page.route(`**${APP_DATA}/global/**`, async (route) => {
+    if (route.request().method() === 'POST') await answered
+    await route.continue()
+  })
+  await page.goto('./')
+  await place(page, 'Sailing').click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Sailing' })).toBeVisible()
+  await openList(page)
+  await addEmpty(page)
+  await page.getByRole('button', { name: 'Done' }).click()
+  await page.getByRole('menuitem', { name: 'Save for everyone' }).click()
+  await page.goBack()
+  await expect(page).not.toHaveURL(/page=/)
+  answer()
+  await expect(list(page)).toHaveCount(0)
+  await page.waitForTimeout(300)
+  await expect(page).not.toHaveURL(/page=/)
+  await expect(tile(page, 'Freeboard-SK')).toBeVisible()
+})
+
 test('only the one everybody starts with has a house of its own accord', async ({ page }) => {
   await seed([
     { id: 'home', name: 'Deck', items: [] },

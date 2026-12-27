@@ -94,6 +94,9 @@ export function HomePage() {
   const current = Math.max(0, pageIds(pages).indexOf(params.get('page') ?? ''))
   const pageId = pageIds(pages)[current]
   const navigate = useNavigate()
+  // Back can lead to another dashboard before a save is answered.
+  const address = useRef(params)
+  useLayoutEffect(() => void (address.current = params), [params])
   /** Goes to a dashboard of `among`, which is the dashboards as they are about to be. */
   const show = (index: number, among: Pages[]) => void navigate(dashboardPath(pageIds(among)[index]!, index, params))
   // The menu has the dashboards on every page. While this one is open it shows them as they are being changed.
@@ -166,8 +169,12 @@ export function HomePage() {
   }
   /** The address of the dashboard that is showing, once `among` are the dashboards. */
   const settle = (among: Pages[]) => {
-    const at = Math.max(0, pageIds(among).indexOf(params.get('page') ?? pageId ?? ''))
-    void navigate(dashboardPath(pageIds(among)[at] ?? '', at, params), { replace: true })
+    const now = address.current
+    const found = pageIds(among).indexOf(now.get('page') ?? pageIds(among)[0] ?? '')
+    const at = Math.max(0, found)
+    void navigate(dashboardPath(pageIds(among)[at] ?? '', at, now), { replace: true })
+    // The one that was showing is gone, and another starts at its top.
+    if (found < 0) box.current?.closest('main')?.scrollTo({ top: 0 })
   }
   const stop = () => {
     setDraft(undefined)
@@ -182,7 +189,7 @@ export function HomePage() {
     const [ids, before] = [pageIds(made), pageIds(from.pages)]
     const added = ids.findLastIndex((id) => !before.includes(id))
     settle(made)
-    if (added >= 0) show(added, made)
+    if (added >= 0 && address.current === params) show(added, made)
   }
   const toSave = (next: Pages[]) => (from ? pagesToSave(next, from.pages, from.saved) : next)
   const saveForMe = () => {
