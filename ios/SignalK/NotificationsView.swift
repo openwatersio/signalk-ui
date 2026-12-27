@@ -58,7 +58,6 @@ struct NotificationsView: View {
                 }
             }
         }
-        .restartDialogs(session)
         // An open page would go on talking to whoever is at the address now.
         .onChange(of: session.state) {
             switch session.state {

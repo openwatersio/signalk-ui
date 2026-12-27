@@ -43,6 +43,8 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         try await session.signIn(name: "admin", password: "admin")
         await until("connects") { session.state == .open }
         #expect(session.access?.isAdmin == true)
+        await until("learns what the boat's settings need") { session.hasWebUI != nil }
+        #expect(session.serverVersion?.wholeMatch(of: /\d+\.\d+\..+/) != nil)
         await until("learns the boat's name") { session.server.name == "Aurora" }
         await until("lists the apps") { session.home.value?.installed.contains { $0.id == "@signalk/freeboard-sk" } == true }
         await until("asks about day and night") { session.conditions != nil }
