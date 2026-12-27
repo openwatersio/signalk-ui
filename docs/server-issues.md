@@ -251,7 +251,7 @@ These would help other clients the most:
 - **Evidence:** read in the presets of 2.38.2, and seen on a boat running 2.37.0.
 - **In this UI:** values are shown as the preset says. A course, heading or bearing is the exception, in whole degrees, as the next entry says.
 - **What would need to change:** whole watts, amps to one decimal, watt-hours, and whole degrees, liters, kilograms and degrees Fahrenheit. Time needs one of the duration formats, which the stock admin UI's Data Browser can't draw and `convertToDisplayUnits()` can't convert for a plugin, so both would have to learn them first.
-- **Status:** [#3503](https://github.com/SignalK/signalk-server/pull/3503), which is open, fixes all of it but time.
+- **Status:** [#3503](https://github.com/SignalK/signalk-server/pull/3503), which is open, would fix all of it but time.
 
 ## Standard angles have no decimals of their own
 
