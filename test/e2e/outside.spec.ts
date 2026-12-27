@@ -27,9 +27,9 @@ for (const [name, press] of Object.entries(presses)) {
       test(`the ${field} select in a sheet closes only the select`, async ({ page }) => {
         await page.goto('./')
         await page.locator('main').getByRole('button', { name: 'More' }).click()
-        await page.getByRole('menuitem', { name: /^Edit (?!dashboards)/ }).click()
+        await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
         await page.getByRole('button', { name: 'Add', exact: true }).click()
-        const gallery = page.getByRole('dialog', { name: 'Add a widget' })
+        const gallery = page.getByRole('dialog', { name: 'Add', exact: true })
         await gallery.getByRole('button', { name: /^Number/ }).click()
         const sheet = page.getByRole('dialog', { name: 'Widget settings' })
         await sheet.getByRole('button', { name: /^Value/ }).click()

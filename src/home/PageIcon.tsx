@@ -104,7 +104,7 @@ export function IconChoice({
     <Popover open={isChoosing} onOpenChange={setIsChoosing}>
       <PopoverTrigger
         aria-label={icon ? `Icon: ${ICON_NAMES[icon]}` : 'Choose an icon'}
-        className="flex size-11 flex-none items-center justify-center rounded-xl bg-muted outline-none hover:bg-foreground/10 focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="flex size-10 flex-none items-center justify-center rounded-xl bg-muted outline-none hover:bg-foreground/10 focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <PageIcon page={page} index={index} className="size-6" />
       </PopoverTrigger>

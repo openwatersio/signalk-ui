@@ -69,8 +69,12 @@ const menu = (page: Page) => page.getByRole('navigation', { name: 'Main' })
 /** Adds a dashboard from the ones offered, and saves it, which shows it. */
 const add = async (page: Page, name: RegExp) => {
   await page.locator('main').getByRole('button', { name: 'More' }).click()
-  await page.getByRole('menuitem', { name: 'Edit dashboards' }).click()
-  await page.getByRole('dialog', { name: 'Edit dashboards' }).getByRole('button', { name: 'Add a dashboard' }).click()
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
+  await page.locator('main').getByRole('button', { name: 'Add', exact: true }).first().click()
+  await page
+    .getByRole('dialog', { name: 'Add', exact: true })
+    .getByRole('button', { name: 'Dashboard', exact: true })
+    .click()
   await page.getByRole('dialog', { name: 'Add a dashboard' }).getByRole('button', { name }).click()
   await save(page)
 }
@@ -106,7 +110,7 @@ const drag = async (page: Page, from: Point, to: Point) => {
   await touch('touchEnd')
   await detach()
 }
-const gallery = (page: Page) => page.getByRole('dialog', { name: 'Add a widget' })
+const gallery = (page: Page) => page.getByRole('dialog', { name: 'Add', exact: true })
 const settings = (page: Page) => page.getByRole('dialog', { name: 'Widget settings' })
 const size = (page: Page, name: 'Icon' | 'Pane') =>
   settings(page).getByRole('group', { name: 'Size' }).getByRole('button', { name })
@@ -116,7 +120,7 @@ const chooseApp = async (page: Page, name: string) => {
 }
 const editHome = async (page: Page) => {
   await page.locator('main').getByRole('button', { name: 'More' }).click()
-  await page.getByRole('menuitem', { name: /^Edit (?!dashboards)/ }).click()
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
 }
 const save = async (page: Page) => {
   const saved = page.waitForResponse(
@@ -928,17 +932,16 @@ test.describe('on a phone', () => {
     }
   })
 
-  test('its name changes in the list, and the chart keeps running', async ({ page }) => {
+  test('its name changes where it shows, and the chart keeps running', async ({ page }) => {
     await seed(TWO)
     await standIn(page)
     await openPage(page)
     await mark(page)
     await page.locator('main').getByRole('button', { name: 'More' }).click()
-    await page.getByRole('menuitem', { name: 'Edit dashboards' }).click()
-    const list = page.getByRole('dialog', { name: 'Edit dashboards' })
-    await list.getByRole('textbox', { name: 'Dashboard name' }).last().fill('Passage')
+    await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
+    await page.getByRole('textbox', { name: 'Dashboard name' }).fill('Passage')
     await expect(page.locator('nav[aria-label="Main"] a', { hasText: 'Passage' })).toBeVisible()
-    await list.getByRole('button', { name: 'Cancel' }).click()
+    await page.getByRole('button', { name: 'Cancel' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Underway' })).toBeVisible()
     expect(await isMarked(page)).toBe(true)
   })

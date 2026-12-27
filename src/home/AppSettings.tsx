@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AppWindow, ChevronLeft } from 'lucide-react'
+import { AppWindow, ChevronLeft, LayoutDashboard, type LucideIcon } from 'lucide-react'
 import { PluginIcon } from '@/plugins/PluginIcon'
 import { nameOf } from '@/plugins/model'
 import { Card, Row } from '@/components/Card'
@@ -14,18 +14,29 @@ import type { App, AppItem, FrameItem, LayoutPage } from './model'
 /** An app on Home is its icon, or the app itself running in its place. */
 export const APP_SIZES = { icon: 'Icon', pane: 'Pane' }
 
+const PlainIcon = ({ Icon }: { Icon: LucideIcon }) => (
+  <span
+    style={{ width: 64, height: 64, borderRadius: 14 }}
+    className="flex items-center justify-center bg-primary text-primary-foreground"
+  >
+    <Icon className="size-8" />
+  </span>
+)
+
+/** A dashboard, drawn as a kind of app is where one of them is chosen. */
+export const DashboardPreview = ({ scale = 1 }: { scale?: number }) => (
+  <span
+    aria-hidden
+    className="pointer-events-none flex flex-none items-center justify-center"
+    style={{ width: 112, height: 124, zoom: scale }}
+  >
+    <PlainIcon Icon={LayoutDashboard} />
+  </span>
+)
+
 /** An app at one of its sizes, as a picture: its icon, or a page with the app as its largest pane. The app isn't run for it. */
 export function AppPreview({ app, isPane, scale = 1 }: { app?: App; isPane?: boolean; scale?: number }) {
-  const icon = app ? (
-    <PluginIcon plugin={app} size={64} />
-  ) : (
-    <span
-      style={{ width: 64, height: 64, borderRadius: 14 }}
-      className="flex items-center justify-center bg-primary text-primary-foreground"
-    >
-      <AppWindow className="size-8" />
-    </span>
-  )
+  const icon = app ? <PluginIcon plugin={app} size={64} /> : <PlainIcon Icon={AppWindow} />
   const named = (
     <>
       {icon}

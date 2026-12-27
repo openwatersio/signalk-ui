@@ -79,7 +79,7 @@ The grid is built from a list of dashboards, each a list of items. An item is an
 
 ### Editing
 
-Holding an app picks it up and starts editing in the same press, so it can be dragged straight to its new place. "Edit" in the dashboard's menu starts editing too. The apps wiggle, unless the device asks for less motion, and the page bar shows only Add and Done, and Cancel once something has changed. While editing, an app follows a finger as soon as it moves, and it all scrolls from the space around the apps or when an app is dragged to the edge. A button on the corner of each icon removes it. Everything a drag does can also be done without one (move earlier, move later, remove), because drags fail on a wet screen.
+Holding an app picks it up and starts editing in the same press, so it can be dragged straight to its new place. "Edit" in the dashboard's menu starts editing too. The apps wiggle, unless the device asks for less motion, and the page bar has Add, Done and the "…" menu, and Cancel once something has changed. While editing, an app follows a finger as soon as it moves, and it all scrolls from the space around the apps or when an app is dragged to the edge. A button on the corner of each icon removes it. Everything a drag does can also be done without one (move earlier, move later, remove), because drags fail on a wet screen.
 
 Nothing is saved until Done, and Cancel leaves Home as it was. Leaving the page with changes asks first. Editing waits until the saved layout has loaded. For an admin, Done asks whether to save for them or for everyone.
 
@@ -182,7 +182,7 @@ Underway, on a tablet
 +---------------------------------+---------------+
 ```
 
-Having several is built, as places in the main menu, arranged in [one list](navigation.md#editing-the-dashboards). The grid is built, with everything on it placed and resized by whoever uses it, and so are app frames, up to four on each dashboard. The button that opens an app full screen is in the page bar, because on a phone Freeboard-SK's own buttons, man overboard among them, reach the corners of the frame. Layouts for each screen, and what "This screen" holds, are not built.
+Having several is built, as places in the main menu, [arranged there](navigation.md#editing-the-dashboards). The grid is built, with everything on it placed and resized by whoever uses it, and so are app frames, up to four on each dashboard. The button that opens an app full screen is in the page bar, because on a phone Freeboard-SK's own buttons, man overboard among them, reach the corners of the frame. Layouts for each screen, and what "This screen" holds, are not built.
 
 ### The grid
 
@@ -275,8 +275,8 @@ The first is what everyone gets, and the second is there when it isn't enough.
 
 ### Arranging dashboards
 
-- **Adding, naming, ordering and removing a dashboard are in one list,** which ["Edit dashboards"](navigation.md#editing-the-dashboards) in the "…" menu opens.
-- **A new dashboard** goes after the last, and is shown once the list is done.
+- **Adding, naming, ordering and removing a dashboard are part of [editing](#editing) one.** [The menu's spec](navigation.md#editing-the-dashboards) has how each is done.
+- **A new dashboard** goes after the last, and is shown at once.
 - **Removing a dashboard** that has things added to it asks first, and one that doesn't goes at once. Home can be removed like any other, and the last one left can't.
 - **An app or widget is carried to another dashboard** from its menu while editing: "Move to" and the dashboard's name. It goes at the end of that dashboard. The menu still leads to the other dashboards while editing.
 - **An app added from the launcher** goes on the dashboard that is showing. An app's icon can be on each dashboard once, and its [frame](#app-frames) on several.

@@ -54,7 +54,7 @@ const done = async (page: Page) => {
 
 const edit = async (page: Page) => {
   await page.locator('main').getByRole('button', { name: 'More' }).click()
-  await page.getByRole('menuitem', { name: /^Edit (?!dashboards)/ }).click()
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
 }
 
 test('arranges Home without dragging, and keeps it', async ({ page }) => {
@@ -185,9 +185,9 @@ test('an edit isn’t lost to Escape or to leaving the page', async ({ page }) =
   await edit(page)
   await arrange(page, 'KIP', 'Remove from this dashboard')
   await page.getByRole('button', { name: 'Add', exact: true }).click()
-  await expect(page.getByRole('dialog', { name: 'Add a widget' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Add', exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('dialog', { name: 'Add a widget' })).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: 'Add', exact: true })).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect.poll(() => order(page)).toEqual(['Freeboard-SK', 'Instrument Panel'])
 
@@ -224,7 +224,7 @@ test('can’t be edited before what was saved has loaded', async ({ page }) => {
   })
   await page.goto('./')
   await page.locator('main').getByRole('button', { name: 'More' }).click()
-  await expect(page.getByRole('menuitem', { name: 'Edit Home' })).toBeDisabled()
+  await expect(page.getByRole('menuitem', { name: 'Edit', exact: true })).toBeDisabled()
   await page.keyboard.press('Escape')
   release()
   await expect.poll(() => order(page)).toEqual(KNOWN)
@@ -238,7 +238,7 @@ test('shows every app when the boat’s layout can’t be read', async ({ page }
   await expect.poll(() => order(page)).toEqual(KNOWN)
   // Saving what shows would replace a layout nobody could see.
   await page.locator('main').getByRole('button', { name: 'More' }).click()
-  await expect(page.getByRole('menuitem', { name: 'Edit Home' })).toBeDisabled()
+  await expect(page.getByRole('menuitem', { name: 'Edit', exact: true })).toBeDisabled()
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Find an app' }).click()
   await expect(page.getByRole('link', { name: 'KIP' })).toBeVisible()

@@ -4,7 +4,7 @@ import { Message } from '@/components/Message'
 import { SearchField } from '@/components/SearchField'
 import { Sheet, SheetClose } from '@/components/Sheet'
 import { Button } from '@/components/ui/button'
-import { AppPreview } from '@/home/AppSettings'
+import { AppPreview, DashboardPreview } from '@/home/AppSettings'
 import { findApps } from '@/home/layout'
 import type { App } from '@/home/model'
 import { TYPES } from './catalog'
@@ -20,6 +20,8 @@ interface AddWidgetProps {
   onType: (type: WidgetType) => void
   /** Sets up a widget that shows an app: the one found by its name, or one still to be chosen. */
   onApp: (app?: string) => void
+  /** Goes on to the dashboards there are to add. */
+  onDashboard: () => void
 }
 
 interface Choice {
@@ -30,8 +32,11 @@ interface Choice {
   onChoose: () => void
 }
 
-/** The kinds of widget there are, to pick one to set up. An app is one of them, and is also found by its own name. */
-export function AddWidget({ open, onOpenChange, apps, onType, onApp }: AddWidgetProps) {
+/**
+ * The kinds of widget there are, to pick one to set up. An app is one of them, and is also found by its own name.
+ * A new dashboard is added here too.
+ */
+export function AddWidget({ open, onOpenChange, apps, onType, onApp, onDashboard }: AddWidgetProps) {
   const [query, setQuery] = useState('')
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   const matches = (text: string) => words.every((word) => text.toLowerCase().includes(word))
@@ -42,8 +47,15 @@ export function AddWidget({ open, onOpenChange, apps, onType, onApp }: AddWidget
     picture: <AppPreview scale={0.8} />,
     onChoose: () => onApp()
   }
+  const dashboard: Choice = {
+    key: 'dashboard',
+    name: 'Dashboard',
+    picture: <DashboardPreview scale={0.8} />,
+    onChoose: onDashboard
+  }
   const found: Choice[] = [
     ...(matches(`${app.name} ${app.line}`) ? [app] : []),
+    ...(matches(dashboard.name) ? [dashboard] : []),
     ...TYPES.filter((type) => matches(`${type.name} ${type.description} ${type.category}`)).map((type) => ({
       key: type.id,
       name: type.name,
@@ -62,7 +74,7 @@ export function AddWidget({ open, onOpenChange, apps, onType, onApp }: AddWidget
   ]
   return (
     <Sheet
-      label="Add a widget"
+      label="Add"
       open={open}
       onOpenChange={(next) => {
         onOpenChange(next)
@@ -93,7 +105,7 @@ export function AddWidget({ open, onOpenChange, apps, onType, onApp }: AddWidget
                   {picture}
                   <span className="min-w-0 flex-1">
                     <span className="block text-base font-medium">{name}</span>
-                    <span className="mt-0.5 block text-sm text-pretty text-muted-foreground">{line}</span>
+                    {line && <span className="mt-0.5 block text-sm text-pretty text-muted-foreground">{line}</span>}
                   </span>
                 </button>
               </li>

@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { BackgroundProvider, photoFailed, useBackground } from '@/home/backgrounds'
 import { DashboardsProvider, FindDashboards, useDashboardPlaces, useSharedDashboards } from '@/home/dashboards'
+import { ArrangeMenu, useArranged, useIsBar, useMoreSpot } from '@/home/ArrangeMenu'
 import { PageIcon } from '@/home/PageIcon'
 import { Logo } from './Logo'
 import { countInBar, menuIcon, menuItem, NAVIGATION, SETTINGS } from './navigation'
@@ -39,7 +40,6 @@ export function Shell() {
 function Frame() {
   const main = useScrollMemory()
   const { pathname } = useLocation()
-  const { setRoom } = useSharedDashboards()
   const isWide = !pathname.startsWith('/apps/')
   const photo = useBackground(pathname === '/')
   return (
@@ -47,7 +47,7 @@ function Frame() {
       {photo && <Backdrop photo={photo} />}
       <Menu isWide={isWide} />
       {/* Pages keep clear of a status bar the page runs under. Only the photo goes behind it. */}
-      <div ref={setRoom} className="relative flex min-h-0 min-w-0 flex-1 flex-col pt-[env(safe-area-inset-top)]">
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col pt-[env(safe-area-inset-top)]">
         <Bars />
         <main ref={main} className="min-h-0 flex-1 scroll-pt-24 overflow-y-auto">
           <BackgroundProvider value={photo}>
@@ -62,19 +62,21 @@ function Frame() {
 function Menu({ isWide }: { isWide: boolean }) {
   const isAdmin = useIsAdmin()
   const { pathname } = useLocation()
+  const [isMoreOpen, setIsMoreOpen] = useState(false)
+  const isBar = useIsBar()
   const { places, current, isMissing } = useDashboardPlaces()
   const isAt = (to: string) => pathname === to || pathname.startsWith(`${to}/`)
-  const dashboards = places.map(({ id, name, icon, to }, index) => ({
-    key: id,
+  const dashboards: Place[] = places.map(({ id, name, icon, to }, index) => ({
+    id,
     to,
     label: name,
     picture: (className: string) => <PageIcon page={{ id, icon }} index={index} className={className} />,
     isCurrent: id === current,
     isDashboard: true
   }))
-  const rest = [...NAVIGATION.filter(({ admins }) => isAdmin || !admins), SETTINGS].map(
+  const rest: Place[] = [...NAVIGATION.filter(({ admins }) => isAdmin || !admins), SETTINGS].map(
     ({ label, icon: Icon, to }) => ({
-      key: to,
+      id: to,
       to,
       label,
       picture: (className: string) => <Icon className={className} />,
@@ -87,64 +89,118 @@ function Menu({ isWide }: { isWide: boolean }) {
   const shown = countInBar(before.length)
   // What a phone's bar has no room for. Settings is one of them whenever there are any.
   const hidden = shown < before.length ? [...before.slice(shown), settings] : []
-  const item = (place: (typeof before)[number]) => (
-    <Destination {...place} key={place.key} isWide={isWide} isInMore={hidden.includes(place)} />
-  )
+  const item = (place: Place) => {
+    const isInMore = hidden.includes(place)
+    // Each is in one place at a time, to be dragged from and dropped on, and on a phone More has those the bar hasn't.
+    const Item = place.isDashboard && !(isBar && isInMore) ? ArrangedDestination : Destination
+    return <Item {...place} key={place.id} isWide={isWide} isInMore={isInMore} />
+  }
+  const draw = (id: string) => {
+    const place = dashboards.find((each) => each.id === id)
+    if (!place) return null
+    return isBar && hidden.includes(place) ? (
+      <span className="flex items-center gap-2 px-2">
+        {place.picture('size-5 flex-none')}
+        <span className="truncate">{place.label}</span>
+      </span>
+    ) : (
+      <span className={menuItem(isWide)}>
+        {place.picture(menuIcon(isWide))}
+        <span className="max-w-full truncate">{place.label}</span>
+      </span>
+    )
+  }
   return (
-    <nav
-      aria-label="Main"
-      className={cn(
-        'grid flex-none auto-cols-fr grid-flow-col border-t bg-card pb-[env(safe-area-inset-bottom)] md:flex md:w-24 md:flex-col md:gap-1 md:overflow-y-auto md:border-t-0 md:border-r md:p-3 md:pt-[calc(0.75rem+env(safe-area-inset-top))]',
-        isWide && 'lg:w-60'
-      )}
-    >
-      {isMissing && <FindDashboards />}
-      <p
+    <ArrangeMenu ids={dashboards.map(({ id }) => id)} onMore={() => setIsMoreOpen(true)} draw={draw}>
+      <nav
+        aria-label="Main"
         className={cn(
-          'hidden flex-none justify-center px-2 pt-3 pb-4 md:flex md:[@media(max-height:28rem)]:hidden',
-          isWide && 'lg:justify-start'
+          'grid flex-none auto-cols-fr grid-flow-col border-t bg-card pb-[env(safe-area-inset-bottom)] md:flex md:w-24 md:flex-col md:gap-1 md:overflow-y-auto md:border-t-0 md:border-r md:p-3 md:pt-[calc(0.75rem+env(safe-area-inset-top))]',
+          isWide && 'lg:w-60'
         )}
       >
-        <Logo className={cn('h-8', isWide && 'lg:hidden')} />
-        {isWide && <Logo name className="hidden h-8 lg:block" />}
-      </p>
-      {dashboards.map(item)}
-      <hr className="mx-3 my-2 hidden flex-none md:block md:[@media(max-height:28rem)]:my-0" />
-      {rest.map(item)}
-      {/* One row with the rest on a phone, and pushed to the foot of the side menu. */}
-      <div className="contents md:mt-auto md:flex md:flex-none md:flex-col md:gap-1">
-        <Notifications isWide={isWide} />
-        {item(settings)}
-      </div>
-      {hidden.length > 0 && (
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            aria-current={hidden.some(({ isCurrent }) => isCurrent) ? 'page' : undefined}
-            className={cn(menuItem(false), 'md:hidden')}
-          >
-            <Ellipsis className={menuIcon(false)} />
-            More
-          </DropdownMenuTrigger>
-          <DropdownMenuContent side="top" align="end" aria-label="More">
-            {/* It opens upward, so what comes next in the menu is nearest to the button. */}
-            {hidden.toReversed().map(({ key, to, label, picture, isCurrent, isDashboard }, index, all) => (
-              <Fragment key={key}>
-                {all[index - 1]?.isDashboard === false && isDashboard && <DropdownMenuSeparator />}
-                <DropdownMenuItem
-                  render={<Link to={to} aria-current={isCurrent ? 'page' : undefined} />}
-                  className="aria-[current=page]:text-primary"
-                >
-                  {picture('size-5 flex-none')}
-                  <span className="truncate">{label}</span>
-                </DropdownMenuItem>
-              </Fragment>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
-    </nav>
+        {isMissing && <FindDashboards />}
+        <p
+          className={cn(
+            'hidden flex-none justify-center px-2 pt-3 pb-4 md:flex md:[@media(max-height:28rem)]:hidden',
+            isWide && 'lg:justify-start'
+          )}
+        >
+          <Logo className={cn('h-8', isWide && 'lg:hidden')} />
+          {isWide && <Logo name className="hidden h-8 lg:block" />}
+        </p>
+        {dashboards.map(item)}
+        <hr className="mx-3 my-2 hidden flex-none md:block md:[@media(max-height:28rem)]:my-0" />
+        {rest.map(item)}
+        {/* One row with the rest on a phone, and pushed to the foot of the side menu. */}
+        <div className="contents md:mt-auto md:flex md:flex-none md:flex-col md:gap-1">
+          <Notifications isWide={isWide} />
+          {item(settings)}
+        </div>
+        {hidden.length > 0 && <More hidden={hidden} open={isMoreOpen} onOpenChange={setIsMoreOpen} />}
+      </nav>
+    </ArrangeMenu>
   )
 }
+
+interface Place {
+  id: string
+  to: string
+  label: string
+  picture: (className: string) => ReactNode
+  isCurrent: boolean
+  isDashboard: boolean
+}
+
+interface MoreProps {
+  /** In the menu's order. */
+  hidden: Place[]
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}
+
+/** What a phone's bar has no room for. */
+function More({ hidden, open, onOpenChange }: MoreProps) {
+  const { arrange } = useSharedDashboards()
+  const spot = useMoreSpot()
+  return (
+    // While dashboards are dragged, one can go from here to the bar.
+    <DropdownMenu open={open} onOpenChange={onOpenChange} modal={!arrange}>
+      <DropdownMenuTrigger
+        ref={spot}
+        aria-current={hidden.some(({ isCurrent }) => isCurrent) ? 'page' : undefined}
+        className={cn(menuItem(false), 'md:hidden')}
+      >
+        <Ellipsis className={menuIcon(false)} />
+        More
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side="top" align="end" aria-label="More">
+        {/* It opens upward, so what comes next in the menu is nearest to the button. */}
+        {hidden.toReversed().map((place, index, all) => (
+          <Fragment key={place.id}>
+            {all[index - 1]?.isDashboard === false && place.isDashboard && <DropdownMenuSeparator />}
+            {place.isDashboard ? <ArrangedMoreItem {...place} /> : <MoreItem {...place} />}
+          </Fragment>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+function MoreItem({ to, label, picture, isCurrent, drag }: Place & { drag?: ReturnType<typeof useArranged> }) {
+  return (
+    <DropdownMenuItem
+      {...drag}
+      render={<Link to={to} aria-current={isCurrent ? 'page' : undefined} />}
+      className={cn('aria-[current=page]:text-primary', drag?.className)}
+    >
+      {picture('size-5 flex-none')}
+      <span className="truncate">{label}</span>
+    </DropdownMenuItem>
+  )
+}
+
+const ArrangedMoreItem = (place: Place) => <MoreItem {...place} drag={useArranged(place.id)} />
 
 const FADE_MS = 1000
 // How much black the backdrop lays over the very top of a photo. It matches the gradient's `from-black/45`.
@@ -262,30 +318,30 @@ function useWindowColor(color: Rgb) {
   useEffect(() => () => setWindowColor(), [])
 }
 
-interface DestinationProps {
-  to: string
-  label: string
-  picture: (className: string) => ReactNode
-  isCurrent: boolean
+interface DestinationProps extends Place {
   isWide: boolean
   /** A phone has it behind More, and not in its bar. */
   isInMore: boolean
+  drag?: ReturnType<typeof useArranged>
 }
 
-function Destination({ to, label, picture, isCurrent, isWide, isInMore }: DestinationProps) {
+function Destination({ to, label, picture, isCurrent, isWide, isInMore, drag }: DestinationProps) {
   return (
     <Link
+      {...drag}
       to={to}
       aria-current={isCurrent ? 'page' : undefined}
       // Names that someone chose can be longer than there is room for.
       title={label}
-      className={cn(menuItem(isWide), isInMore && 'max-md:hidden')}
+      className={cn(menuItem(isWide), isInMore && 'max-md:hidden', drag?.className)}
     >
       {picture(menuIcon(isWide))}
       <span className="max-w-full truncate">{label}</span>
     </Link>
   )
 }
+
+const ArrangedDestination = (props: DestinationProps) => <Destination {...props} drag={useArranged(props.id)} />
 
 /** Going to a page starts at its top. Going back returns to where you were. */
 function useScrollMemory() {

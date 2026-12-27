@@ -24,8 +24,6 @@ interface PageProps {
   actions?: ReactNode
   /** The items in the More menu, which isn't there without any. A component that renders nothing still counts as one. */
   menu?: ReactNode
-  /** Leaves only the actions in the bar, while the page is busy with one thing such as editing. */
-  isBusy?: boolean
   /** Fills the screen without scrolling, for children that scroll on their own. */
   fill?: boolean
   /** Is at least as tall as the screen, for children that grow to fill it and scroll with the page when they are taller. */
@@ -42,8 +40,7 @@ interface PageProps {
 }
 
 /**
- * The frame of every page. The bar at the top always stays: Back, actions and any More menu, or the actions alone while
- * the page is busy. The large title scrolls away with the page, and then the bar shows a small one. Children can use
+ * The frame of every page. The bar at the top always stays: Back, actions and any More menu. The large title scrolls away with the page, and then the bar shows a small one. Children can use
  * container queries such as `@3xl:`.
  */
 export function Page({
@@ -55,7 +52,6 @@ export function Page({
   backGoesUp,
   actions,
   menu,
-  isBusy,
   fill: isFilled,
   tall,
   compact,
@@ -68,7 +64,7 @@ export function Page({
   // Toasts go below both, and stay there while the page scrolls. See toasts.css.
   usePublishedHeight(bar, '--page-bar')
   usePublishedHeight(large, '--page-title', !compact)
-  const isScrolledAway = useIsUnder(bar, large, title, compact)
+  const isScrolledAway = useIsUnder(bar, large, compact)
   const fill = isFilled || compact
   return (
     <div
@@ -104,7 +100,7 @@ export function Page({
         </div>
         <div className="flex flex-none items-center justify-end gap-2">
           {actions}
-          {!isBusy && <MoreMenu>{menu}</MoreMenu>}
+          <MoreMenu>{menu}</MoreMenu>
         </div>
       </div>
       <div className={fill || wide ? 'contents' : '@3xl:px-[8cqw]'}>
@@ -130,24 +126,19 @@ export function Page({
 }
 
 /** Whether the heading has scrolled out of sight behind the bar. */
-function useIsUnder(
-  bar: RefObject<HTMLElement | null>,
-  large: RefObject<HTMLElement | null>,
-  title?: string,
-  compact?: boolean
-) {
+function useIsUnder(bar: RefObject<HTMLElement | null>, large: RefObject<HTMLElement | null>, compact?: boolean) {
   const [isUnder, setIsUnder] = useState(false)
   useEffect(() => {
-    const heading = large.current?.querySelector('h1')
-    if (!heading || !bar.current) return
+    // The part the heading is in, since the heading can be another element while it is edited.
+    if (!large.current || !bar.current) return
     const observer = new IntersectionObserver(([entry]) => setIsUnder(!entry!.isIntersecting), {
       root: bar.current.closest('main'),
-      // Reaches far below, so only leaving at the top counts.
-      rootMargin: `-${bar.current.offsetHeight}px 0px 10000px`
+      // Reaches far below, so only leaving at the top counts. The space under the heading doesn't.
+      rootMargin: `-${bar.current.offsetHeight + 16}px 0px 10000px`
     })
-    observer.observe(heading)
+    observer.observe(large.current)
     return () => observer.disconnect()
-  }, [bar, large, title, compact])
+  }, [bar, large, compact])
   return isUnder
 }
 

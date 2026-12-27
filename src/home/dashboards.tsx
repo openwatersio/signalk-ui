@@ -40,6 +40,8 @@ export function dashboardPlaces(pages: LayoutPage[]): DashboardPlace[] {
   }))
 }
 
+type Arrange = (id: string, to: string) => void
+
 interface Shared {
   /** What Home shows while it is open, with changes that aren't saved yet. */
   shown?: DashboardPlace[]
@@ -47,16 +49,15 @@ interface Shared {
   found?: DashboardPlace[]
   setShown: (pages?: LayoutPage[]) => void
   setFound: (pages: LayoutPage[]) => void
-  /** The part of the screen beside the menu, for what leaves the menu in view. */
-  room: HTMLElement | null
-  setRoom: (room: HTMLElement | null) => void
+  /** Moves one to where another is, while they are being edited. */
+  arrange?: Arrange
+  setArrange: (arrange?: Arrange) => void
 }
 
 const DashboardsContext = createContext<Shared>({
   setShown: () => {},
   setFound: () => {},
-  room: null,
-  setRoom: () => {}
+  setArrange: () => {}
 })
 export const useSharedDashboards = () => useContext(DashboardsContext)
 
@@ -65,7 +66,8 @@ const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(
 export function DashboardsProvider({ children }: { children: ReactNode }) {
   const [shown, keepShown] = useState<DashboardPlace[]>()
   const [found, keepFound] = useState<DashboardPlace[]>()
-  const [room, setRoom] = useState<HTMLElement | null>(null)
+  const [arrange, keepArrange] = useState<Arrange>()
+  const setArrange = useCallback((next?: Arrange) => keepArrange(() => next), [])
   // Home works its dashboards out again with every value the boat sends, and mostly to the same names.
   const setShown = useCallback((pages?: LayoutPage[]) => {
     const next = pages && dashboardPlaces(pages)
@@ -76,8 +78,8 @@ export function DashboardsProvider({ children }: { children: ReactNode }) {
     keepFound((now) => (isSame(now, next) ? now : next))
   }, [])
   const value = useMemo(
-    () => ({ shown, found, setShown, setFound, room, setRoom }),
-    [shown, found, setShown, setFound, room]
+    () => ({ shown, found, setShown, setFound, arrange, setArrange }),
+    [shown, found, setShown, setFound, arrange, setArrange]
   )
   return <DashboardsContext value={value}>{children}</DashboardsContext>
 }

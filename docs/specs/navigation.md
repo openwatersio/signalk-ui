@@ -54,21 +54,23 @@ On the web, a button at the head of the side menu folds it to icons with small n
 
 ## Editing the dashboards
 
-"Edit dashboards" is in the "…" menu of every dashboard, after the item that edits the one showing, which has its name, as in "Edit Tanks". It opens one list of all the dashboards, in the menu's order, and is the same on every screen. The [drawings](../proposals/navigation.md#editing-the-dashboards) show it on each.
+"Edit" in the "…" menu of a dashboard starts editing, as holding something on it does. Everything about the dashboards is then changed where it shows, and there is no screen that lists them. It is the same on every size of screen.
 
-| To | In the list |
+| To | While editing |
 | --- | --- |
-| **Name one** | Its name is a field |
-| **Change its icon** | Touch the icon, which opens the icons to choose from |
-| **Order them** | Drag the handle at the end of the row. Touching the handle offers "Move up" and "Move down", for a wet screen or a keyboard |
-| **Remove one** | The trash button in its row. A dashboard with something on it asks first. The last one left can't be removed |
-| **Add one** | "Add a dashboard", the last row. It offers what [a preset](home.md#presets) can make, and an empty one. The one that is added opens behind the list, and its name is ready to be typed |
+| **Name it** | Its heading is a field. The first dashboard, which is headed by the boat's name, shows its own name there |
+| **Change its icon** | Touch the icon beside the name, which opens the icons to choose from |
+| **Add one** | "Dashboard", among the widgets that the "+" button lists. It goes on to what [a preset](home.md#presets) can make, and an empty one. The new one shows at once, with its name selected to be typed over |
+| **Order them** | Drag one to its place in the menu. "Move earlier" and "Move later" in the "…" menu do the same without a drag, for a wet screen or a keyboard |
+| **Remove it** | "Remove dashboard" in the "…" menu. A dashboard with something on it asks first. The last one left can't be removed |
+| **Change another one** | Touch it in the menu. It opens, still being edited, and takes the changes along |
 
+- **On a phone a dashboard is dragged within the bar, and between the bar and More.** One held over More opens it. The place it will have is marked, since the bar and More run in different directions. In a side menu the others make way.
+- **Outside editing nothing in the menu can be dragged,** so a touch that slips still opens the place it was on.
 - **Home is a dashboard like any other.** It can be named, given another icon, moved and removed. It is called Home, with a house, until someone changes that, and it keeps both when another is put before it. Whichever dashboard is first is the one that `/` opens.
-- **The menu stays in view and follows each change.** On a phone the list stands on the bar, and beside a side menu it leaves the menu clear. What opens from it is in the same place.
-- **Nothing is saved until Done.** Cancel leaves the dashboards as they were, and goes back to the one that was open. For an admin, Done asks [whom it is for](home.md#saving), as it does after editing a dashboard.
-- **This is the only place for it.** A dashboard's heading and its place in the menu are never fields, and the page bar has no button that removes a dashboard.
-- **The phone apps have the same list.** An iPhone's own bar can be reordered, from Edit in its More page when there are more than five places, but it can't name, add or remove one. If that Edit is offered as well, it saves the same order, and keeps Notifications in the bar.
+- **The menu follows each change,** and the dashboard that is showing stays the one that shows wherever it is moved.
+- **Nothing is saved until Done.** Cancel leaves the dashboards as they were, and goes back to the one that was open. For an admin, Done asks [whom it is for](home.md#saving).
+- **The phone apps follow this.** An iPhone's own bar can be reordered, from Edit in its More page when there are more than five places. If that is offered as well, it saves the same order, and keeps Notifications in the bar.
 
 ## Notifications
 

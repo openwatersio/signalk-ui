@@ -145,7 +145,7 @@ test('keeps Notifications and Settings in the menu on every page, at every size'
 test('restarting is on the boat’s page, not in each page’s menu', async ({ page }) => {
   await page.goto('./')
   await page.locator('main').getByRole('button', { name: 'More' }).click()
-  await expect(page.getByRole('menuitem', { name: 'Edit Home' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Edit', exact: true })).toBeVisible()
   await expect(page.getByRole('menuitem', { name: 'Restart Signal K' })).toHaveCount(0)
   await page.keyboard.press('Escape')
   await askToRestart(page)
@@ -203,7 +203,7 @@ test.describe('for people who aren’t admins', () => {
     await expect(crew.getByRole('main').getByText(/update|access/i)).toHaveCount(0)
     await crew.getByRole('link', { name: 'Home' }).click()
     await crew.locator('main').getByRole('button', { name: 'More' }).click()
-    await expect(crew.getByRole('menuitem', { name: 'Edit Home' })).toBeVisible()
+    await expect(crew.getByRole('menuitem', { name: 'Edit', exact: true })).toBeVisible()
     await crew.keyboard.press('Escape')
     // Settings is theirs too, without what belongs to admins.
     await crew.getByRole('link', { name: 'Settings', exact: true }).click()

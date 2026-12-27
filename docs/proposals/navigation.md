@@ -120,7 +120,15 @@ A tablet has a rail at the side:
 
 ## Editing the dashboards
 
-"Edit dashboards" in a dashboard's "…" menu opens one list, where each dashboard is named, given an icon, ordered and removed, and another is added. The menu follows each change.
+"Edit" in a dashboard's "…" menu changes everything where it shows. The heading is a field with the icon beside it, "+" has a dashboard among the widgets, and a dashboard is dragged to its place in the menu. On a phone one can be dragged out of More.
+
+| Naming, on a phone | Dragging out of More | Without a drag | Full side menu |
+| --- | --- | --- | --- |
+| <img src="navigation/edit-phone.png" alt="Sailing being edited on a phone, with its icon and name as fields" width="200"> | <img src="navigation/edit-phone-drag.png" alt="Tanks held over Sailing in the bar, with More open" width="200"> | <img src="navigation/edit-phone-menu.png" alt="The menu while editing: Move earlier, Move later and Remove dashboard" width="200"> | <img src="navigation/edit-full.png" alt="Tanks held between Home and Sailing in the full side menu" width="330"> |
+
+### Not chosen: one list
+
+A list of all the dashboards, over the page, has every name, icon, order and removal. It edits them away from where they are, and is one more screen to learn.
 
 | The way in | The list | Moving without a drag |
 | --- | --- | --- |
@@ -220,7 +228,7 @@ The person's name is at the foot of the side menu, and is a round button beside 
 
 ## What it changes beyond the menu
 
-- **[The Home spec](../specs/home.md#moving-between-dashboards).** Tabs, dots and swiping between dashboards go away, since neither phone swipes between places in its menu. Adding, naming, ordering and removing a dashboard are in [one list](#editing-the-dashboards). The first dashboard is still headed by the boat's name and called Home.
+- **[The Home spec](../specs/home.md#moving-between-dashboards).** Tabs, dots and swiping between dashboards go away, since neither phone swipes between places in its menu. Adding, naming, ordering and removing a dashboard are [part of editing one](#editing-the-dashboards). The first dashboard is still headed by the boat's name and called Home.
 - **Addresses.** `/settings` is the new first page, for everyone, and its search still finds the boat's settings. The list of the boat's settings, with who is signed in, is at `/settings/server`. It is the page `/settings` is today, and it takes the same `?search=`-style addresses a search result on it has today. Every other address stays: the pages under Settings, a dashboard as `?page=` and its id, `/preferences` and `/notifications`.
 - **Five places on a phone.** [iOS](../design/ios.md#moving-around) and [Android](../design/android.md#moving-around) both stop at five, so "…" is the fifth when there are more. Android's "…" is ours to build. On an iPhone it is the system's.
 - **Every place always shows.** Settings is there for everyone on all three, where today it is for admins.
@@ -243,7 +251,7 @@ The person's name is at the foot of the side menu, and is a round button beside 
 - **No address stops working.** The one new address is `/settings/server`, the list of the boat's settings.
 - **Account's content goes into Settings,** with the boat's settings under the boat's row.
 - **A phone keeps its tabs under an open app,** to begin with.
-- **Dashboards are named, ordered, added and removed in one list,** which "Edit dashboards" opens. Home is one of them, and can be named, moved and removed too.
+- **Dashboards are named, ordered, added and removed where they show,** while one is edited. Home is one of them, and can be named, moved and removed too.
 - **Dashboards replace Home's tabs, dots and swiping.** A dashboard has one way in on every screen.
 - **Data has no tab of its own on a phone once there are three dashboards.** The first three places show, and Data is behind "…".
 - **Notifications is in the menu, and its tab always shows on a phone.**

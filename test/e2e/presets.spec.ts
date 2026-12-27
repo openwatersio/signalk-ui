@@ -27,10 +27,6 @@ test.afterEach(async () => {
 // Tiles wiggle while editing, and a click waits for its target to hold still.
 test.use({ contextOptions: { reducedMotion: 'reduce' } })
 
-const edit = async (page: Page) => {
-  await page.locator('main').getByRole('button', { name: 'More' }).click()
-  await page.getByRole('menuitem', { name: /^Edit (?!dashboards)/ }).click()
-}
 const done = async (page: Page) => {
   const saved = page.waitForResponse(
     (response) => response.request().method() === 'POST' && response.url().includes(`${HOME}/pages`)
@@ -41,10 +37,18 @@ const done = async (page: Page) => {
   await page.getByRole('menuitem', { name: 'Save for me' }).click()
   expect((await saved).ok()).toBe(true)
 }
-const list = (page: Page) => page.getByRole('dialog', { name: 'Edit dashboards' })
-const openList = async (page: Page) => {
+const edit = async (page: Page) => {
   await page.locator('main').getByRole('button', { name: 'More' }).click()
-  await page.getByRole('menuitem', { name: 'Edit dashboards' }).click()
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
+}
+/** The dashboards there are to add. */
+const offer = async (page: Page) => {
+  await edit(page)
+  await page.locator('main').getByRole('button', { name: 'Add', exact: true }).first().click()
+  await page
+    .getByRole('dialog', { name: 'Add', exact: true })
+    .getByRole('button', { name: 'Dashboard', exact: true })
+    .click()
 }
 const adding = (page: Page) => page.getByRole('dialog', { name: 'Add a dashboard' })
 const tiles = (page: Page, widget: string) => page.locator(`[data-widget="${widget}"]`)
@@ -55,8 +59,7 @@ test('offers the presets that have something to show, and makes an ordinary page
   await seed([{ items: [FREEBOARD] }])
   await report(page)
   await page.goto('./')
-  await openList(page)
-  await list(page).getByRole('button', { name: 'Add a dashboard' }).click()
+  await offer(page)
   await expect(adding(page).getByRole('button', { name: /^Electrical.*4 found$/ })).toBeVisible()
   await expect(adding(page).getByRole('button', { name: /^Tanks.*3 found$/ })).toBeVisible()
   await expect(adding(page).getByRole('button', { name: /^Engines.*1 found$/ })).toBeVisible()
@@ -89,12 +92,11 @@ test('offers the presets that have something to show, and makes an ordinary page
 
 test('renames a page made from a preset that was just added', async ({ page }) => {
   await page.goto('./')
-  await openList(page)
-  await list(page).getByRole('button', { name: 'Add a dashboard' }).click()
+  await offer(page)
   await adding(page)
     .getByRole('button', { name: /Sailing/ })
     .click()
-  const naming = list(page).getByRole('textbox', { name: 'Dashboard name' }).last()
+  const naming = page.getByRole('textbox', { name: 'Dashboard name' })
   await expect(naming).toHaveValue('Sailing')
   // A space is kept as it is typed, though a saved name has none at its ends.
   await naming.fill('')
@@ -104,7 +106,7 @@ test('renames a page made from a preset that was just added', async ({ page }) =
   expect((await stored()).pages.at(-1)).toMatchObject({ name: 'Under way' })
   // And again once it is saved, from a fresh load.
   await page.reload()
-  await openList(page)
+  await edit(page)
   await naming.fill('Sail')
   await done(page)
   await expect(page.getByRole('heading', { level: 1, name: 'Sail', exact: true })).toBeVisible()
@@ -118,8 +120,7 @@ test('doesn’t offer a page with nothing to show, and offers one again that was
     electrical: { batteries: { house: { voltage: { value: 12.8, meta: { units: 'V' } } } } }
   })
   await page.goto('./')
-  await openList(page)
-  await list(page).getByRole('button', { name: 'Add a dashboard' }).click()
+  await offer(page)
   await expect(adding(page).getByRole('button', { name: /^Tanks.*1 found$/ })).toBeVisible()
   await expect(adding(page).getByRole('button', { name: /^Empty dashboard/ })).toBeVisible()
   await expect(adding(page).getByRole('button', { name: /^Engines/ })).toHaveCount(0)
@@ -182,8 +183,9 @@ test('starts with a page for each kind of equipment, which can be changed and re
   expect((await stored()).pages).toBeUndefined()
   await menu.getByRole('link', { name: 'Tanks' }).click()
   await expect(tiles(page, 'tank')).toHaveCount(3)
-  await openList(page)
-  await list(page).getByRole('button', { name: 'Remove Tanks' }).click()
+  await edit(page)
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: 'Remove dashboard' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove dashboard' }).click()
   await done(page)
   await expect(menu.getByRole('link', { name: 'Tanks' })).toHaveCount(0)
@@ -242,7 +244,7 @@ test('can’t be changed while what the boat has couldn’t be read', async ({ p
   await expect(page.getByRole('link', { name: 'Freeboard-SK' })).toBeVisible()
   await page.locator('main').getByRole('button', { name: 'More' }).click()
   await page.waitForTimeout(500)
-  await expect(page.getByRole('menuitem', { name: 'Edit Home' })).toBeDisabled()
+  await expect(page.getByRole('menuitem', { name: 'Edit', exact: true })).toBeDisabled()
 })
 
 test('can’t be changed with what the boat had on the last visit, until it has been read again', async ({ page }) => {
@@ -260,7 +262,7 @@ test('can’t be changed with what the boat had on the last visit, until it has 
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' }).click()
   await asked
   await page.locator('main').getByRole('button', { name: 'More' }).click()
-  const change = page.getByRole('menuitem', { name: 'Edit Home' })
+  const change = page.getByRole('menuitem', { name: 'Edit', exact: true })
   await expect(change).toBeDisabled()
   answer()
   await expect(change).toBeEnabled()
@@ -281,7 +283,7 @@ for (const isAnswering of [false, true])
       isAway && !isAnswering ? route.abort() : route.fallback()
     )
     await page.goto('./')
-    const change = page.getByRole('menuitem', { name: 'Edit Home' })
+    const change = page.getByRole('menuitem', { name: 'Edit', exact: true })
     await page.locator('main').getByRole('button', { name: 'More' }).click()
     await expect(change).toBeEnabled()
     await page.keyboard.press('Escape')
@@ -309,7 +311,7 @@ test('adds a widget about one device, chosen from the ones the boat has', async 
   await page.goto('./')
   await edit(page)
   await page.getByRole('button', { name: 'Add', exact: true }).click()
-  const gallery = page.getByRole('dialog', { name: 'Add a widget' })
+  const gallery = page.getByRole('dialog', { name: 'Add', exact: true })
   await gallery.getByRole('list', { name: 'Widgets' }).getByRole('button', { name: /^Tank/ }).click()
   const settings = page.getByRole('dialog', { name: 'Widget settings' })
   const add = settings.getByRole('button', { name: 'Add', exact: true })

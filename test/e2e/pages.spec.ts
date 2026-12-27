@@ -1,4 +1,4 @@
-import { expect, SIGNED_IN, test, type APIRequestContext, type Page } from '../fixtures'
+import { expect, SIGNED_IN, test, type APIRequestContext, type Locator, type Page } from '../fixtures'
 
 const APP_DATA = '/signalk/v1/applicationData'
 const HOME = 'signalk-ui/1.0.0/home'
@@ -35,7 +35,7 @@ const TWO = [{ items: [FREEBOARD, PANEL] }, { id: 'sail', name: 'Sailing', icon:
 
 const edit = async (page: Page) => {
   await page.locator('main').getByRole('button', { name: 'More' }).click()
-  await page.getByRole('menuitem', { name: /^Edit (?!dashboards)/ }).click()
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
 }
 const done = async (page: Page) => {
   const saved = page.waitForResponse(
@@ -48,34 +48,40 @@ const done = async (page: Page) => {
 const menu = (page: Page) => page.getByRole('navigation', { name: 'Main' })
 /** A dashboard's place in the menu, which is the one way to it. */
 const place = (page: Page, name: string) => menu(page).getByRole('link', { name, exact: true })
-/** The same while the list is open, which keeps the menu in sight and out of reach. */
-const placeBehind = (page: Page, name: string) =>
-  page.locator('nav[aria-label="Main"] a:visible').filter({ hasText: new RegExp(`^${name}$`) })
 /** Every place in the menu that shows, in order. */
 const places = (page: Page) => menu(page).locator('a:visible, button:visible')
-const list = (page: Page) => page.getByRole('dialog', { name: 'Edit dashboards' })
-const names = (page: Page) =>
-  list(page)
-    .getByRole('textbox', { name: 'Dashboard name' })
-    .evaluateAll((all) => all.map((each) => (each as HTMLInputElement).value || (each as HTMLInputElement).placeholder))
-const openList = async (page: Page) => {
+const naming = (page: Page) => page.locator('main').getByRole('textbox', { name: 'Dashboard name' })
+/** The dashboards, in the menu's order. */
+const dashboards = (page: Page) =>
+  menu(page)
+    .locator('a')
+    .evaluateAll((all) =>
+      all.filter((each) => /#\/(\?|$)/.test((each as HTMLAnchorElement).href)).map((each) => each.textContent)
+    )
+const choose = async (page: Page, name: string) => {
   await page.locator('main').getByRole('button', { name: 'More' }).click()
-  await page.getByRole('menuitem', { name: 'Edit dashboards' }).click()
-  await expect(list(page)).toBeVisible()
-}
-const moveUp = async (page: Page, name: string) => {
-  await list(page)
-    .getByRole('button', { name: `Move ${name}`, exact: true })
-    .click()
-  await page.getByRole('menuitem', { name: 'Move up' }).click()
+  await page.getByRole('menuitem', { name }).click()
   await expect(page.locator('[role=menu]')).toHaveCount(0)
 }
 const addEmpty = async (page: Page) => {
-  await list(page).getByRole('button', { name: 'Add a dashboard' }).click()
+  await page.locator('main').getByRole('button', { name: 'Add', exact: true }).first().click()
+  await page
+    .getByRole('dialog', { name: 'Add', exact: true })
+    .getByRole('button', { name: 'Dashboard', exact: true })
+    .click()
   await page
     .getByRole('dialog', { name: 'Add a dashboard' })
     .getByRole('button', { name: /^Empty dashboard/ })
     .click()
+  await expect(naming(page)).toBeFocused()
+}
+/** Drags one thing onto another, and leaves it held. */
+const carry = async (page: Page, from: Locator, to: Locator) => {
+  const [a, b] = [(await from.boundingBox())!, (await to.boundingBox())!]
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(a.x + a.width / 2 + 8, a.y + a.height / 2 + 8, { steps: 3 })
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 12 })
 }
 const tile = (page: Page, name: string) => page.locator('main ul > li').filter({ hasText: name })
 
@@ -184,9 +190,11 @@ test('the menu is there though what was saved has no dashboards', async ({ page 
     await page.goto('./')
     await page.reload()
     await expect(place(page, 'Home')).toHaveAttribute('aria-current', 'page')
-    await openList(page)
-    await expect.poll(() => names(page)).toEqual(['Home'])
-    await expect(list(page).getByRole('button', { name: 'Remove Home' })).toBeDisabled()
+    await edit(page)
+    await expect(naming(page)).toHaveAttribute('placeholder', 'Home')
+    // One is always left.
+    await page.locator('main').getByRole('button', { name: 'More' }).click()
+    await expect(page.getByRole('menuitem', { name: 'Remove dashboard' })).toHaveAttribute('aria-disabled', 'true')
   }
 })
 
@@ -195,8 +203,10 @@ test('going to a dashboard and arranging them keep the rest of the address', asy
   await page.goto('./#/?sky=storm')
   await place(page, 'Sailing').click()
   await expect(page).toHaveURL(/#\/\?sky=storm&page=sail$/)
-  await openList(page)
-  await list(page).getByRole('button', { name: 'Cancel' }).click()
+  await edit(page)
+  await choose(page, 'Move earlier')
+  await expect(page).toHaveURL(/#\/\?sky=storm&page=sail$/)
+  await page.getByRole('button', { name: 'Cancel' }).click()
   await expect(page).toHaveURL(/#\/\?sky=storm&page=sail$/)
   await place(page, 'Home').click()
   await expect(page).toHaveURL(/#\/\?sky=storm$/)
@@ -227,8 +237,8 @@ test('what is changed while saving for everyone is still answering stays', async
     await route.continue()
   })
   await page.goto('./')
-  await openList(page)
-  const last = list(page).getByRole('textbox', { name: 'Dashboard name' }).last()
+  await edit(page)
+  const last = naming(page)
   await last.fill('Passage')
   const saved = page.waitForResponse(
     (response) => response.request().method() === 'POST' && response.url().includes('/global/')
@@ -242,28 +252,6 @@ test('what is changed while saving for everyone is still answering stays', async
   await expect(last).toHaveValue('Offshore')
 })
 
-test('arranging the dashboards leaves the one behind them where it was scrolled', async ({ page }) => {
-  await seed(TWO)
-  await page.setViewportSize({ width: 1180, height: 300 })
-  await page.goto('./')
-  await expect(tile(page, 'Freeboard-SK')).toBeVisible()
-  const main = page.locator('main')
-  const top = () => main.evaluate((element) => element.scrollTop)
-  await main.getByRole('button', { name: 'More' }).click()
-  const choice = page.getByRole('menuitem', { name: 'Edit dashboards' })
-  await expect(choice).toBeEnabled()
-  // The test's own click on More scrolls the page to reach it.
-  await main.evaluate((element) => element.scrollTo({ top: 30 }))
-  const at = await top()
-  expect(at).toBeGreaterThan(0)
-  await choice.click()
-  await expect(list(page)).toBeVisible()
-  expect(await top()).toBe(at)
-  await list(page).getByRole('button', { name: 'Cancel' }).click()
-  await expect(list(page)).toHaveCount(0)
-  expect(await top()).toBe(at)
-})
-
 test('Back isn’t undone by a save for everyone that is answered after it', async ({ page }) => {
   await seed(TWO)
   let answer = () => {}
@@ -275,14 +263,14 @@ test('Back isn’t undone by a save for everyone that is answered after it', asy
   await page.goto('./')
   await place(page, 'Sailing').click()
   await expect(page.getByRole('heading', { level: 1, name: 'Sailing' })).toBeVisible()
-  await openList(page)
+  await edit(page)
   await addEmpty(page)
   await page.getByRole('button', { name: 'Done' }).click()
   await page.getByRole('menuitem', { name: 'Save for everyone' }).click()
   await page.goBack()
   await expect(page).not.toHaveURL(/page=/)
   answer()
-  await expect(list(page)).toHaveCount(0)
+  await expect(naming(page)).toHaveCount(0)
   await page.waitForTimeout(300)
   await expect(page).not.toHaveURL(/page=/)
   await expect(tile(page, 'Freeboard-SK')).toBeVisible()
@@ -294,10 +282,12 @@ test('only the one everybody starts with has a house of its own accord', async (
     { id: 'x', name: 'Engine room', items: [] }
   ])
   await page.goto('./')
-  await openList(page)
-  await moveUp(page, 'Engine room')
-  await expect(list(page).getByRole('listitem').first().getByRole('button', { name: 'Choose an icon' })).toBeVisible()
-  await expect(list(page).getByRole('listitem').last().getByRole('button', { name: 'Icon: House' })).toBeVisible()
+  await edit(page)
+  await choose(page, 'Move later')
+  await expect.poll(() => dashboards(page)).toEqual(['Engine room', 'Deck'])
+  await expect(page.getByRole('button', { name: 'Icon: House' })).toBeVisible()
+  await place(page, 'Engine room').click()
+  await expect(page.getByRole('button', { name: 'Choose an icon' })).toBeVisible()
 })
 
 test('neither a swipe nor an arrow key leaves a dashboard', async ({ page }) => {
@@ -344,18 +334,18 @@ test('an address for a dashboard that is gone shows the first', async ({ page })
   await expect(tile(page, 'Freeboard-SK')).toBeVisible()
 })
 
-test('adds a dashboard, names it, and shows it once the list is done', async ({ page }) => {
+test('adds a dashboard, names it where its name shows, and keeps it once it is done', async ({ page }) => {
   await seed([{ items: [FREEBOARD, PANEL] }])
   await page.goto('./')
-  await openList(page)
+  await edit(page)
   await addEmpty(page)
-  // The menu follows each change, and nothing is saved until Done.
-  await expect(placeBehind(page, 'Dashboard 2')).toBeVisible()
-  await list(page).getByRole('textbox', { name: 'Dashboard name' }).last().fill('Engine room')
-  await list(page).getByRole('button', { name: 'Choose an icon' }).click()
+  // It opens at once and the menu follows each change, but nothing is saved until Done.
+  await expect(place(page, 'Dashboard 2')).toHaveAttribute('aria-current', 'page')
+  await page.keyboard.type('Engine room')
+  await page.getByRole('button', { name: 'Choose an icon' }).click()
   await page.getByRole('dialog', { name: 'Icon' }).getByRole('button', { name: 'Engine' }).click()
-  await expect(list(page).getByRole('button', { name: 'Icon: Engine' })).toBeVisible()
-  await expect(placeBehind(page, 'Engine room')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Icon: Engine' })).toBeVisible()
+  await expect(place(page, 'Engine room')).toHaveAttribute('aria-current', 'page')
   expect((await stored()).pages).toHaveLength(1)
   await done(page)
   await expect(page.getByRole('heading', { level: 1, name: 'Engine room' })).toBeVisible()
@@ -382,13 +372,12 @@ test('adds a dashboard, names it, and shows it once the list is done', async ({ 
 test('Home is renamed, moved and removed like any other, and saved links still lead to it', async ({ page }) => {
   await seed(TWO)
   await page.goto('./')
-  await openList(page)
-  await expect.poll(() => names(page)).toEqual(['Home', 'Sailing'])
-  await moveUp(page, 'Sailing')
-  await expect.poll(() => names(page)).toEqual(['Sailing', 'Home'])
-  await expect(page.locator('nav[aria-label="Main"] a').first()).toHaveText('Sailing')
+  await expect.poll(() => dashboards(page)).toEqual(['Home', 'Sailing'])
+  await edit(page)
+  await choose(page, 'Move later')
+  await expect.poll(() => dashboards(page)).toEqual(['Sailing', 'Home'])
   // The one that was showing still is.
-  await expect(placeBehind(page, 'Home')).toHaveAttribute('aria-current', 'page')
+  await expect(place(page, 'Home')).toHaveAttribute('aria-current', 'page')
   await done(page)
   await expect(page).toHaveURL(/#\/\?page=home$/)
   await expect(tile(page, 'Freeboard-SK')).toBeVisible()
@@ -397,25 +386,27 @@ test('Home is renamed, moved and removed like any other, and saved links still l
     { id: 'home', name: 'Home', icon: 'home' }
   ])
 
-  await openList(page)
-  await list(page).getByRole('textbox', { name: 'Dashboard name' }).last().fill('Saloon')
+  await edit(page)
+  await naming(page).fill('Saloon')
   await done(page)
   await expect(place(page, 'Saloon')).toHaveAttribute('aria-current', 'page')
   // A link that was saved goes by neither its name nor where it is.
   for (const [id, app] of [
-    ['home', 'Freeboard-SK'],
-    ['sail', 'KIP']
+    ['sail', 'KIP'],
+    ['home', 'Freeboard-SK']
   ] as const) {
     await page.goto(`./#/?page=${id}`)
     await expect(tile(page, app)).toBeVisible()
   }
 
-  await openList(page)
-  await list(page).getByRole('button', { name: 'Remove Saloon' }).click()
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove dashboard' }).click()
-  await expect.poll(() => names(page)).toEqual(['Sailing'])
-  // One is always left.
-  await expect(list(page).getByRole('button', { name: 'Remove Sailing' })).toBeDisabled()
+  await edit(page)
+  await choose(page, 'Remove dashboard')
+  await page
+    .getByRole('alertdialog', { name: 'Remove Saloon?' })
+    .getByRole('button', { name: 'Remove dashboard' })
+    .click()
+  await expect.poll(() => dashboards(page)).toEqual(['Sailing'])
+  await expect(tile(page, 'KIP')).toBeVisible()
   await done(page)
   expect((await stored()).pages).toHaveLength(1)
 })
@@ -425,89 +416,107 @@ test('a name saved for the first dashboard shows in the menu, and clearing it gi
   await page.goto('./#/data')
   await place(page, 'Saloon').click()
   await expect(tile(page, 'Freeboard-SK')).toBeVisible()
-  await openList(page)
-  await list(page).getByRole('textbox', { name: 'Dashboard name' }).first().fill('')
-  await expect(placeBehind(page, 'Home')).toBeVisible()
+  await edit(page)
+  await naming(page).fill('')
+  await expect(place(page, 'Home')).toBeVisible()
   await done(page)
   expect((await stored()).pages[0]).not.toHaveProperty('name')
 })
 
-test('a dashboard is dragged by its handle', async ({ page }) => {
+test('a dashboard is dragged to its place in the menu, only while editing', async ({ page }) => {
   await seed(TWO)
   await page.goto('./')
-  await openList(page)
-  const at = async (name: string) =>
-    (await list(page)
-      .getByRole('button', { name: `Move ${name}`, exact: true })
-      .boundingBox())!
-  const [from, to] = [await at('Sailing'), await at('Home')]
-  await page.mouse.move(from.x + 20, from.y + 20)
-  await page.mouse.down()
-  await page.mouse.move(to.x + 20, to.y + 10, { steps: 12 })
+  await expect(tile(page, 'Freeboard-SK')).toBeVisible()
+  await carry(page, place(page, 'Sailing'), place(page, 'Home'))
   await page.mouse.up()
-  await expect.poll(() => names(page)).toEqual(['Sailing', 'Home'])
-  // Letting go of a handle isn't a touch on it, which would open its menu.
+  expect(await dashboards(page)).toEqual(['Home', 'Sailing'])
+  await page.goto('./')
+  await edit(page)
+  await carry(page, place(page, 'Sailing'), place(page, 'Home'))
+  await page.mouse.up()
+  await expect.poll(() => dashboards(page)).toEqual(['Sailing', 'Home'])
+  // Letting go of it isn't a touch on it, which would open it.
+  await expect(place(page, 'Home')).toHaveAttribute('aria-current', 'page')
+  // Touching one opens it, still being edited.
+  await place(page, 'Sailing').click()
+  await expect(naming(page)).toHaveValue('Sailing')
+  await done(page)
+  expect((await stored()).pages.map(({ id }: { id: string }) => id)).toEqual(['sail', 'home'])
+})
+
+test('on a phone a dashboard is dragged from More to the bar, and back', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 })
+  const extra = (name: string) => ({ id: name.toLowerCase(), name, items: [] })
+  await seed([...TWO, extra('Electrical'), extra('Tanks'), extra('Anchor')])
+  await page.goto('./')
+  await edit(page)
+  const more = menu(page).getByRole('button', { name: 'More' })
+  const inMore = (name: string) => page.getByRole('menuitem', { name, exact: true })
+  await more.click()
+  await carry(page, inMore('Tanks'), place(page, 'Sailing'))
+  await page.mouse.up()
+  await expect(places(page)).toHaveText(['Home', 'Tanks', 'Sailing', 'Notifications', 'More'])
+  await expect(page.getByRole('menuitem')).toHaveText(['Settings', 'Plugins', 'Data', 'Anchor', 'Electrical'])
+
+  // Held over More, it opens.
+  await page.keyboard.press('Escape')
   await expect(page.locator('[role=menu]')).toHaveCount(0)
+  await carry(page, place(page, 'Tanks'), more)
+  await expect(inMore('Anchor')).toBeVisible()
+  // It has finished opening.
+  await page.waitForTimeout(300)
+  const to = (await inMore('Anchor').boundingBox())!
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 })
+  await page.mouse.up()
+  await expect(places(page)).toHaveText(['Home', 'Sailing', 'Electrical', 'Notifications', 'More'])
+  await expect(page.getByRole('menuitem')).toHaveText(['Settings', 'Plugins', 'Data', 'Tanks', 'Anchor'])
+  await done(page)
+  expect((await stored()).pages.map(({ id }: { id: string }) => id)).toEqual([
+    'home',
+    'sail',
+    'electrical',
+    'anchor',
+    'tanks'
+  ])
 })
 
 test('Cancel leaves the dashboards as they were, and Escape loses nothing that was changed', async ({ page }) => {
   await seed(TWO)
   await page.goto('./#/?page=sail')
-  await openList(page)
+  await edit(page)
   await page.keyboard.press('Escape')
-  await expect(list(page)).toHaveCount(0)
-  await openList(page)
-  await list(page).getByRole('button', { name: 'Remove Sailing' }).click()
+  await expect(naming(page)).toHaveCount(0)
+  await edit(page)
   const asking = page.getByRole('alertdialog', { name: 'Remove Sailing?' })
+  await choose(page, 'Remove dashboard')
   await asking.getByRole('button', { name: 'Cancel' }).click()
-  await expect.poll(() => names(page)).toEqual(['Home', 'Sailing'])
-  await list(page).getByRole('button', { name: 'Remove Sailing' }).click()
+  await expect(place(page, 'Sailing')).toBeVisible()
+  await choose(page, 'Remove dashboard')
   await asking.getByRole('button', { name: 'Remove dashboard' }).click()
-  await expect(placeBehind(page, 'Sailing')).toHaveCount(0)
+  await expect(asking).toHaveCount(0)
+  await expect(place(page, 'Sailing')).toHaveCount(0)
   await page.keyboard.press('Escape')
-  await expect.poll(() => names(page)).toEqual(['Home'])
-  await list(page).getByRole('button', { name: 'Cancel' }).click()
+  await expect(naming(page)).toBeVisible()
+  await page.getByRole('button', { name: 'Cancel' }).click()
   await expect(place(page, 'Sailing')).toHaveAttribute('aria-current', 'page')
   await expect(tile(page, 'KIP')).toBeVisible()
   expect((await stored()).pages).toEqual(TWO)
 })
 
-test('closing the dashboards to add leaves the list open', async ({ page }) => {
-  await seed(TWO)
-  await page.goto('./')
-  await openList(page)
-  await list(page).getByRole('button', { name: 'Add a dashboard' }).click()
-  await expect(page.getByRole('dialog', { name: 'Add a dashboard' })).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('dialog', { name: 'Add a dashboard' })).toHaveCount(0)
-  await expect(list(page)).toBeVisible()
-})
-
-test('a dashboard that is added opens behind the list, ready to be named', async ({ page }) => {
+test('one that was added and isn’t kept leads back to where it started', async ({ page }) => {
   await seed(TWO)
   await page.goto('./#/?page=sail')
+  await edit(page)
+  await addEmpty(page)
+  await choose(page, 'Remove dashboard')
   await expect(place(page, 'Sailing')).toHaveAttribute('aria-current', 'page')
-  await openList(page)
   await addEmpty(page)
-  const naming = list(page).getByRole('textbox', { name: 'Dashboard name' }).last()
-  await expect(naming).toBeFocused()
-  await expect(placeBehind(page, 'Dashboard 3')).toHaveAttribute('aria-current', 'page')
-  await page.keyboard.type('Anchor')
-  await expect(placeBehind(page, 'Anchor')).toHaveAttribute('aria-current', 'page')
-  await expect(page.locator('main h1')).toHaveText('Anchor')
-
-  // One that is removed again, or not kept, leads back to where it started.
-  await list(page).getByRole('button', { name: 'Remove Anchor' }).click()
-  await expect(placeBehind(page, 'Sailing')).toHaveAttribute('aria-current', 'page')
-  await addEmpty(page)
-  await expect(placeBehind(page, 'Dashboard 3')).toHaveAttribute('aria-current', 'page')
-  await list(page).getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('button', { name: 'Cancel' }).click()
   await expect(place(page, 'Sailing')).toHaveAttribute('aria-current', 'page')
   expect((await stored()).pages).toEqual(TWO)
 
-  await openList(page)
+  await edit(page)
   await addEmpty(page)
-  await expect(naming).toBeFocused()
   await page.keyboard.type('Anchor')
   await done(page)
   await expect(place(page, 'Anchor')).toHaveAttribute('aria-current', 'page')
@@ -515,45 +524,37 @@ test('a dashboard that is added opens behind the list, ready to be named', async
   await expect(place(page, 'Sailing')).toHaveAttribute('aria-current', 'page')
 })
 
-test('the dashboards to add are where the list is', async ({ page }) => {
-  await seed(TWO)
-  for (const [width, height] of [
-    [390, 760],
-    [820, 1180],
-    [1280, 800]
-  ] as const) {
-    await page.setViewportSize({ width, height })
-    await page.goto('./')
-    await openList(page)
-    await list(page).getByRole('button', { name: 'Add a dashboard' }).click()
-    const adding = page.getByRole('dialog', { name: 'Add a dashboard' })
-    await expect(adding).toBeVisible()
-    const under = (await page.locator('[role=dialog][aria-label="Edit dashboards"]').boundingBox())!
-    const over = (await adding.boundingBox())!
-    expect([over.x, over.width]).toEqual([under.x, under.width])
-    // On a phone both stand on the bar.
-    if (width < 768) expect(over.y + over.height).toBeCloseTo(under.y + under.height, 0)
-    else expect(over.y).toBeCloseTo(under.y, 0)
-  }
+test('adding one from an empty dashboard starts editing', async ({ page }) => {
+  await seed([{ items: [FREEBOARD] }, { id: 'e', name: 'Empty', items: [] }])
+  await page.goto('./#/?page=e')
+  await addEmpty(page)
+  await expect(naming(page)).toHaveValue('Dashboard 3')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(place(page, 'Empty')).toHaveAttribute('aria-current', 'page')
+  expect((await stored()).pages).toHaveLength(2)
 })
 
-test('the list stands on a phone’s bar and leaves the menu clear', async ({ page }) => {
-  await seed(TWO)
+test('the name has room at every size, and the page under it doesn’t move', async ({ page }) => {
+  await seed([{ items: [FREEBOARD] }, { id: 'sail', name: 'Sailing', items: [FREEBOARD] }])
   for (const [width, height] of [
+    [320, 600],
     [390, 760],
     [820, 1180],
     [1280, 800]
   ] as const) {
     await page.setViewportSize({ width, height })
-    await page.goto('./')
-    await openList(page)
-    const [box, nav] = [
-      (await list(page).boundingBox())!,
-      (await page.locator('nav[aria-label="Main"]').boundingBox())!
-    ]
-    if (width < 768) expect(Math.abs(box.y + box.height - nav.y)).toBeLessThanOrEqual(1)
-    else expect(box.x).toBeGreaterThan(nav.x + nav.width)
-    await list(page).getByRole('button', { name: 'Cancel' }).click()
+    for (const address of ['./#/', './#/?page=sail']) {
+      await page.goto(address)
+      const icon = tile(page, 'Freeboard-SK').locator('img, svg').first()
+      // What the boat is doing shows under its name once its data has come.
+      if (address === './#/') await expect(page.locator('main h1 + p')).toContainText(' · ')
+      const before = (await icon.boundingBox())!
+      await edit(page)
+      expect((await naming(page).boundingBox())!.width).toBeGreaterThan(200)
+      expect(Math.abs((await icon.boundingBox())!.y - before.y)).toBeLessThan(2)
+      expect(await page.locator('main').evaluate((main) => main.scrollWidth - main.clientWidth)).toBe(0)
+      await page.keyboard.press('Escape')
+    }
   }
 })
 
