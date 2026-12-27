@@ -226,7 +226,7 @@ export function HomePage() {
     setIsAddingPage(false)
     // From an empty dashboard it can be added without editing first.
     const now = draft ?? edit()
-    if (!now) return
+    if (!now) return cannotSave('Home can’t be changed right now.')
     const next = [...now, newPage(now, made)]
     setDraft(next)
     open(next.length - 1, next)

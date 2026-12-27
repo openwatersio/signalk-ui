@@ -128,17 +128,26 @@ export function Page({
 /** Whether the heading has scrolled out of sight behind the bar. */
 function useIsUnder(bar: RefObject<HTMLElement | null>, large: RefObject<HTMLElement | null>, compact?: boolean) {
   const [isUnder, setIsUnder] = useState(false)
+  const observer = useRef<IntersectionObserver>(undefined)
+  const watched = useRef<HTMLElement>(undefined)
   useEffect(() => {
-    // The part the heading is in, since the heading can be another element while it is edited.
-    if (!large.current || !bar.current) return
-    const observer = new IntersectionObserver(([entry]) => setIsUnder(!entry!.isIntersecting), {
+    if (!bar.current) return
+    observer.current = new IntersectionObserver(([entry]) => setIsUnder(!entry!.isIntersecting), {
       root: bar.current.closest('main'),
-      // Reaches far below, so only leaving at the top counts. The space under the heading doesn't.
-      rootMargin: `-${bar.current.offsetHeight + 16}px 0px 10000px`
+      // Reaches far below, so only leaving at the top counts.
+      rootMargin: `-${bar.current.offsetHeight}px 0px 10000px`
     })
-    observer.observe(large.current)
-    return () => observer.disconnect()
-  }, [bar, large, compact])
+    watched.current = undefined
+    return () => observer.current?.disconnect()
+  }, [bar, compact])
+  // The heading is another element while it is edited.
+  useEffect(() => {
+    const heading = large.current?.querySelector('h1') ?? undefined
+    if (heading === watched.current) return
+    observer.current?.disconnect()
+    if (heading) observer.current?.observe(heading)
+    watched.current = heading
+  })
   return isUnder
 }
 

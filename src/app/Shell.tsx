@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { BackgroundProvider, photoFailed, useBackground } from '@/home/backgrounds'
 import { DashboardsProvider, FindDashboards, useDashboardPlaces, useSharedDashboards } from '@/home/dashboards'
-import { ArrangeMenu, useArranged, useIsBar, useMoreSpot } from '@/home/ArrangeMenu'
+import { ArrangeMenu, Handle, useArranged, useIsBar, useMoreSpot } from '@/home/ArrangeMenu'
 import { PageIcon } from '@/home/PageIcon'
 import { Logo } from './Logo'
 import { countInBar, menuIcon, menuItem, NAVIGATION, SETTINGS } from './navigation'
@@ -137,7 +137,8 @@ function Menu({ isWide }: { isWide: boolean }) {
           <Notifications isWide={isWide} />
           {item(settings)}
         </div>
-        {hidden.length > 0 && <More hidden={hidden} open={isMoreOpen} onOpenChange={setIsMoreOpen} />}
+        {/* In a side menu it would be a place out of sight that something dragged could be over. */}
+        {isBar && hidden.length > 0 && <More hidden={hidden} open={isMoreOpen} onOpenChange={setIsMoreOpen} />}
       </nav>
     </ArrangeMenu>
   )
@@ -190,12 +191,13 @@ function More({ hidden, open, onOpenChange }: MoreProps) {
 function MoreItem({ to, label, picture, isCurrent, drag }: Place & { drag?: ReturnType<typeof useArranged> }) {
   return (
     <DropdownMenuItem
-      {...drag}
+      {...drag?.spot}
       render={<Link to={to} aria-current={isCurrent ? 'page' : undefined} />}
-      className={cn('aria-[current=page]:text-primary', drag?.className)}
+      className={cn('aria-[current=page]:text-primary', drag?.spot.className)}
     >
       {picture('size-5 flex-none')}
       <span className="truncate">{label}</span>
+      {drag?.hasHandle && <Handle className="ml-auto size-5" />}
     </DropdownMenuItem>
   )
 }
@@ -328,15 +330,18 @@ interface DestinationProps extends Place {
 function Destination({ to, label, picture, isCurrent, isWide, isInMore, drag }: DestinationProps) {
   return (
     <Link
-      {...drag}
+      {...drag?.spot}
       to={to}
       aria-current={isCurrent ? 'page' : undefined}
       // Names that someone chose can be longer than there is room for.
       title={label}
-      className={cn(menuItem(isWide), isInMore && 'max-md:hidden', drag?.className)}
+      className={cn(menuItem(isWide), 'relative', isInMore && 'max-md:hidden', drag?.spot.className)}
     >
       {picture(menuIcon(isWide))}
       <span className="max-w-full truncate">{label}</span>
+      {drag?.hasHandle && (
+        <Handle className={cn('absolute top-1.5 right-0.5 size-4', isWide && 'lg:static lg:ml-auto lg:size-5')} />
+      )}
     </Link>
   )
 }

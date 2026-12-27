@@ -55,7 +55,6 @@ export function AddWidget({ open, onOpenChange, apps, onType, onApp, onDashboard
   }
   const found: Choice[] = [
     ...(matches(`${app.name} ${app.line}`) ? [app] : []),
-    ...(matches(dashboard.name) ? [dashboard] : []),
     ...TYPES.filter((type) => matches(`${type.name} ${type.description} ${type.category}`)).map((type) => ({
       key: type.id,
       name: type.name,
@@ -70,7 +69,8 @@ export function AddWidget({ open, onOpenChange, apps, onType, onApp, onDashboard
       line: 'App',
       picture: <AppPreview app={each} scale={0.8} />,
       onChoose: () => onApp(each.id)
-    }))
+    })),
+    ...(matches(dashboard.name) ? [dashboard] : [])
   ]
   return (
     <Sheet

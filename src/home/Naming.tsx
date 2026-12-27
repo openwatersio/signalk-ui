@@ -24,6 +24,7 @@ export function Naming({ page, index, onChange, field, isInBar }: NamingProps) {
   return (
     // As tall as the heading it stands in for, which the field is taller than, so nothing under it moves.
     <h1
+      aria-label={pageName(page, index)}
       className={cn(
         'flex min-w-0 flex-1 items-center gap-2',
         !isInBar && 'h-[1.25em] text-[26px] font-bold tracking-tight @2xl:text-3xl'

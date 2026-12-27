@@ -60,8 +60,8 @@ On the web, a button at the head of the side menu folds it to icons with small n
 | --- | --- |
 | **Name it** | Its heading is a field. The first dashboard, which is headed by the boat's name, shows its own name there |
 | **Change its icon** | Touch the icon beside the name, which opens the icons to choose from |
-| **Add one** | "Dashboard", among the widgets that the "+" button lists. It goes on to what [a preset](home.md#presets) can make, and an empty one. The new one shows at once, with its name selected to be typed over |
-| **Order them** | Drag one to its place in the menu. "Move earlier" and "Move later" in the "…" menu do the same without a drag, for a wet screen or a keyboard |
+| **Add one** | "Dashboard", the last of what the "+" button lists. It goes on to what [a preset](home.md#presets) can make, and an empty one. The new one shows at once, with its name selected to be typed over |
+| **Order them** | Drag one to its place in the menu, where each has a handle. All of it can be dragged, not only the handle. "Move earlier" and "Move later" in the "…" menu do the same without a drag, for a wet screen or a keyboard |
 | **Remove it** | "Remove dashboard" in the "…" menu. A dashboard with something on it asks first. The last one left can't be removed |
 | **Change another one** | Touch it in the menu. It opens, still being edited, and takes the changes along |
 
@@ -69,7 +69,7 @@ On the web, a button at the head of the side menu folds it to icons with small n
 - **Outside editing nothing in the menu can be dragged,** so a touch that slips still opens the place it was on.
 - **Home is a dashboard like any other.** It can be named, given another icon, moved and removed. It is called Home, with a house, until someone changes that, and it keeps both when another is put before it. Whichever dashboard is first is the one that `/` opens.
 - **The menu follows each change,** and the dashboard that is showing stays the one that shows wherever it is moved.
-- **Nothing is saved until Done.** Cancel leaves the dashboards as they were, and goes back to the one that was open. For an admin, Done asks [whom it is for](home.md#saving).
+- **Nothing is saved until Done.** Cancel leaves the dashboards as they were. When the one that is showing was added, or the one the editing started on was removed, it goes back to where the editing started. For an admin, Done asks [whom it is for](home.md#saving).
 - **The phone apps follow this.** An iPhone's own bar can be reordered, from Edit in its More page when there are more than five places. If that is offered as well, it saves the same order, and keeps Notifications in the bar.
 
 ## Notifications

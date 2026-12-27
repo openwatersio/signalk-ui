@@ -444,6 +444,33 @@ test('a dashboard is dragged to its place in the menu, only while editing', asyn
   expect((await stored()).pages.map(({ id }: { id: string }) => id)).toEqual(['sail', 'home'])
 })
 
+test('each dashboard shows a handle while editing, when there is more than one', async ({ page }) => {
+  await seed(TWO)
+  await page.goto('./')
+  const handles = page.locator('nav [data-handle]')
+  await expect(place(page, 'Sailing')).toBeVisible()
+  await expect(handles).toHaveCount(0)
+  await edit(page)
+  await expect(handles).toHaveCount(2)
+  await choose(page, 'Remove dashboard')
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove dashboard' }).click()
+  await expect(handles).toHaveCount(0)
+})
+
+test('dragging past the first on an upright tablet puts it first', async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1180 })
+  const extra = (name: string) => ({ id: name.toLowerCase(), name, items: [] })
+  await seed([...TWO, extra('Tanks'), extra('Anchor')])
+  await page.goto('./')
+  await edit(page)
+  await carry(page, place(page, 'Sailing'), place(page, 'Home'))
+  await page.mouse.move(10, 5, { steps: 6 })
+  await page.waitForTimeout(200)
+  await page.mouse.up()
+  await expect.poll(() => dashboards(page)).toEqual(['Sailing', 'Home', 'Tanks', 'Anchor'])
+  await expect(page.locator('[role=menu]')).toHaveCount(0)
+})
+
 test('on a phone a dashboard is dragged from More to the bar, and back', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 760 })
   const extra = (name: string) => ({ id: name.toLowerCase(), name, items: [] })
@@ -534,6 +561,21 @@ test('adding one from an empty dashboard starts editing', async ({ page }) => {
   expect((await stored()).pages).toHaveLength(2)
 })
 
+test('the bar takes over the name once it scrolls away, while editing too', async ({ page }) => {
+  await seed(TWO)
+  await page.setViewportSize({ width: 1180, height: 260 })
+  await page.goto('./#/?page=sail')
+  await expect(tile(page, 'KIP')).toBeVisible()
+  const small = page.locator('[data-slot="bar-title"]')
+  const main = page.locator('main')
+  await expect(small).toHaveCSS('opacity', '0')
+  await edit(page)
+  await main.evaluate((element) => element.scrollTo({ top: 0 }))
+  await expect(small).toHaveCSS('opacity', '0')
+  await main.evaluate((element) => element.scrollTo({ top: 200 }))
+  await expect(small).toHaveCSS('opacity', '1')
+})
+
 test('the name has room at every size, and the page under it doesn’t move', async ({ page }) => {
   await seed([{ items: [FREEBOARD] }, { id: 'sail', name: 'Sailing', items: [FREEBOARD] }])
   for (const [width, height] of [
@@ -548,6 +590,7 @@ test('the name has room at every size, and the page under it doesn’t move', as
       const icon = tile(page, 'Freeboard-SK').locator('img, svg').first()
       // What the boat is doing shows under its name once its data has come.
       if (address === './#/') await expect(page.locator('main h1 + p')).toContainText(' · ')
+      else await expect(page.getByRole('heading', { level: 1, name: 'Sailing' })).toBeVisible()
       const before = (await icon.boundingBox())!
       await edit(page)
       expect((await naming(page).boundingBox())!.width).toBeGreaterThan(200)

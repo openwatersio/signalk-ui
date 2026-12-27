@@ -3,6 +3,7 @@ import { closestCenter, DndContext, DragOverlay, MeasuringStrategy, pointerWithi
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { cn } from 'cn'
+import { GripVertical } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { useSharedDashboards } from './dashboards'
 import { useHold } from './drag'
@@ -79,11 +80,11 @@ export function ArrangeMenu({ ids, onMore, draw, children }: ArrangeMenuProps) {
 export function useArranged(id: string) {
   const isBar = useIsBar()
   const { arrange } = useSharedDashboards()
-  const { setNodeRef, listeners, transform, transition, isDragging, isOver } = useSortable({ id })
-  return {
+  const { setNodeRef, listeners, transform, transition, isDragging, isOver, items } = useSortable({ id })
+  const spot = {
     ref: setNodeRef,
     // The browser's own drag of a link would take the press.
-    draggable: false,
+    draggable: arrange ? false : undefined,
     ...listeners,
     style: isBar ? undefined : { transform: CSS.Translate.toString(transform), transition },
     className: cn(
@@ -92,7 +93,13 @@ export function useArranged(id: string) {
       isBar && isOver && !isDragging && 'rounded-xl bg-primary/15 ring-2 ring-primary ring-inset'
     )
   }
+  return { spot, hasHandle: !!arrange && items.length > 1 }
 }
+
+/** Says that a dashboard can be dragged. All of it can, since a phone's bar has no room for a handle to aim at. */
+export const Handle = ({ className }: { className?: string }) => (
+  <GripVertical aria-hidden data-handle className={cn('flex-none text-muted-foreground', className)} />
+)
 
 /** For the button that opens More. */
 export const useMoreSpot = () => useDroppable({ id: MORE }).setNodeRef
