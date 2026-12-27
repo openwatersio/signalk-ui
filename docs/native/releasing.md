@@ -132,7 +132,7 @@ The distribution certificate and the App Store Connect key belong to the Open Wa
 
 ### The alerts video
 
-[alerts-video.mjs](../../scripts/alerts-video.mjs) records it on an emulator. Record it again when a release changes how a phone finds a boat, pairs with it, or shows an alarm, then put the new link in the declaration.
+[alerts-video.mjs](../../scripts/alerts-video.mjs) records it on an emulator. Record it again when a release changes how a phone finds a boat, pairs with it, shows an alarm, or turns alerts off, then put the new link in the declaration.
 
 On a Mac, start the server and the emulator from Terminal. macOS can keep programs that other apps start off the local network, and then the phone finds no boats.
 

@@ -11,6 +11,12 @@ export function titleOf(name?: string) {
   return name === APP_NAME || name.endsWith(` ${APP_NAME}`) ? name : `${name} · ${APP_NAME}`
 }
 
+/**
+ * The name of a page that many things each have one of, such as a plugin's versions: its heading, then whose it is, so
+ * history tells one plugin's from another's. Until that is known it is the heading alone.
+ */
+export const nameUnder = (heading: string, of?: string) => (of ? `${heading} · ${of}` : heading)
+
 // Everything on screen that names the tab, the latest last. A sign-in page can cover a page that stays where it was.
 const shown: { name?: string }[] = []
 const show = () => {

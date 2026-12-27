@@ -16,9 +16,18 @@ export const TITLES: Record<string, { address: string; name?: string; title?: st
     'plugins/updates': { address: '#/plugins/updates', name: 'Updates' },
     'plugins/:id': { address: '#/plugins/%40signalk%2Fudp-nmea-plugin', name: 'UDP NMEA0183 Sender' },
     'plugins/:id/about': { address: '#/plugins/%40signalk%2Fudp-nmea-plugin/about', name: 'UDP NMEA0183 Sender' },
-    'plugins/:id/versions': { address: '#/plugins/%40signalk%2Fudp-nmea-plugin/versions', name: 'Versions' },
-    'plugins/:id/changes': { address: '#/plugins/%40signalk%2Fudp-nmea-plugin/changes', name: 'What’s new' },
-    'plugins/:id/checks': { address: '#/plugins/%40signalk%2Fudp-nmea-plugin/checks', name: 'Checks' },
+    'plugins/:id/versions': {
+      address: '#/plugins/%40signalk%2Fudp-nmea-plugin/versions',
+      name: 'Versions · UDP NMEA0183 Sender'
+    },
+    'plugins/:id/changes': {
+      address: '#/plugins/%40signalk%2Fudp-nmea-plugin/changes',
+      name: 'What’s new · UDP NMEA0183 Sender'
+    },
+    'plugins/:id/checks': {
+      address: '#/plugins/%40signalk%2Fudp-nmea-plugin/checks',
+      name: 'Checks · UDP NMEA0183 Sender'
+    },
     'plugins/:id/log': { address: '#/plugins/%40signalk%2Fudp-nmea-plugin/log', name: 'UDP NMEA0183 Sender log' },
     'data/*': { address: '#/data/navigation/speedOverGround', name: 'Speed over ground' },
     settings: { address: '#/settings', name: 'Settings' },

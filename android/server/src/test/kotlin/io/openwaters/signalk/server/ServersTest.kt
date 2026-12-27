@@ -210,6 +210,55 @@ class ServersTest {
         again.cancel()
     }
 
+    @Test fun aRestartIsNotSentBeforeAnyoneSaidThatAnInstallBegan() = runBlocking<Unit> {
+        val boat = busyBoat()
+        val session = add(boat.url).signedIn()
+        val looking = launch { session.housekeeping.collect {} }
+        session.untilHouse { it.waitingForRestart != null }
+        looking.cancel()
+        until { boat.eventSocket == null }
+        boat.instead["/skServer/appstore/available/"] = {
+            boat.json("""{"available":[],"installed":[],"updates":[],"installing":[{"name":"wind"},{"name":"moon","isInstalling":true}]}""")
+        }
+        assertEquals("Wind", session.housekeeping.value.waitingForRestart)
+        session.restartServer()
+        assertEquals(emptyList<String>(), boat.answers.toList())
+        assertNull(session.housekeeping.value.restart)
+    }
+
+    /** Every one of its answers is on the way during a look. */
+    @Test fun aSlowStoreStillAnswersForARestart() = runBlocking<Unit> {
+        val boat = busyBoat()
+        val good = boat.instead["/skServer/appstore/available/"]!!
+        val session = add(boat.url).signedIn()
+        val looking = launch { session.housekeeping.collect {} }
+        session.untilHouse { it.waitingForRestart != null }
+        boat.instead["/skServer/appstore/available/"] = { good().newBuilder().headersDelay(4, TimeUnit.SECONDS).build() }
+        // The first look is a second away.
+        delay(4.seconds)
+        session.restartServer()
+        assertEquals(Restart.Waiting, session.housekeeping.value.restart)
+        assertEquals("PUT /skServer/restart", boat.answers.single())
+        looking.cancel()
+    }
+
+    @Test fun aConnectionLostBeforeARestartIsSentIsNoRestart() = runBlocking<Unit> {
+        val boat = busyBoat()
+        val good = boat.instead["/skServer/appstore/available/"]!!
+        val session = add(boat.url).signedIn()
+        val looking = launch { session.housekeeping.collect {} }
+        session.untilHouse { it.waitingForRestart != null }
+        boat.instead["/skServer/appstore/available/"] = { good().newBuilder().headersDelay(3, TimeUnit.SECONDS).build() }
+        val restarting = launch { session.restartServer() }
+        session.untilHouse { it.restart == Restart.Asking }
+        // It can't be found again either.
+        boat.instead["/skServer/loginStatus"] = { boat.json("{}", 503) }
+        boat.socket!!.close(1001, null)
+        restarting.join()
+        assertEquals(Restart.Failed("It didn’t answer."), session.housekeeping.value.restart)
+        looking.cancel()
+    }
+
     @Test fun aRestartIsNotSentWhenTheStoreCannotSayWhatIsUnderWay() = runBlocking<Unit> {
         val boat = busyBoat()
         val good = boat.instead["/skServer/appstore/available/"]!!

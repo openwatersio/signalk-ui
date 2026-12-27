@@ -948,8 +948,10 @@ class Session(
                     val ids = state.notices.mapTo(mutableSetOf()) { it.id }
                     if (_housekeeping.value.undismissed.keys.any { it !in ids }) _housekeeping.update { it.copy(undismissed = it.undismissed.filterKeys(ids::contains)) }
                     if (listsProblem != null && !listing.isActive) listing = launch { readLists(http) }
-                    // An event that was missed would leave a change on its way forever.
-                    if ((state.isChanging || !isStoreCurrent) && !storing.isActive) storing = launch { readStore(http) }
+                    // An event that was missed would leave a change on its way forever. A restart reads for itself, and this
+                    // would make its answer an old one.
+                    val isRestarting = _housekeeping.value.restart == Restart.Asking
+                    if ((state.isChanging || !isStoreCurrent) && !storing.isActive && !isRestarting) storing = launch { readStore(http) }
                     // The server doesn't tell anyone that another admin dismissed one.
                     if (state.hasFailures && looks % LOOKS_PER_REREAD == 0) launch { readDismissed(http) }
                     forgetWhatIsOver(http)
@@ -1124,24 +1126,33 @@ class Session(
             val stream = stream
             // It is back already when it has connected again since.
             fun isGone() = this@Session.stream !== stream
+            var isSent = false
             say(Restart.Asking)
             val problem = try {
-                // Just connected, the phone can still show what was waiting before someone else began an install.
-                if (!isStoreCurrent && _housekeeping.value.waitingForRestart != null) {
+                // Someone else can have begun an install since the store was last read, and news of it is lost with the connection.
+                val isWaiting = _housekeeping.value.waitingForRestart != null
+                isStoreCurrent = false
+                storeProblem = null
+                // Something can change while it answers.
+                for (attempt in 1..3) {
                     readStore(reachable())
                     if (_housekeeping.value.restart != Restart.Asking) return@async
-                    if (_housekeeping.value.waitingForRestart == null) return@async say(null)
-                    // Without an answer, that install could be under way.
-                    if (!isStoreCurrent) return@async say(Restart.Failed(storeProblem ?: "It didn’t answer."))
+                    if (isStoreCurrent || storeProblem != null) break
                 }
-                withTimeoutOrNull(RESTART_LIMIT_MS.milliseconds) { reachable().ask("/skServer/restart", method = "PUT") } ?: throw IOException()
+                // Without an answer, that install could be under way.
+                if (!isStoreCurrent) return@async say(Restart.Failed(storeProblem ?: "It didn’t answer."))
+                val now = _housekeeping.value
+                if (now.housekeeping.isChanging || (isWaiting && now.waitingForRestart == null)) return@async say(null)
+                val boat = reachable()
+                isSent = true
+                withTimeoutOrNull(RESTART_LIMIT_MS.milliseconds) { boat.ask("/skServer/restart", method = "PUT") } ?: throw IOException()
                 null
             } catch (error: IOException) {
                 when {
                     error is ServerError && error.status == 401 -> Restart.Refused
                     error is ServerError -> Restart.Failed(error.message!!)
                     // Losing the connection is what a restart looks like, whether or not the answer got here first.
-                    isGone() && stream != null -> null
+                    isSent && isGone() && stream != null -> null
                     else -> Restart.Failed("It didn’t answer.")
                 }
             }

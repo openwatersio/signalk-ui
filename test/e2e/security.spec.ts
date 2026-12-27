@@ -265,6 +265,8 @@ test('offers no change until it’s known whether security is turning off', asyn
   answer()
   await expect(add).toBeVisible()
   await page.goto('#/settings/devices/helm')
+  // Users has a More button too, and stays a moment.
+  await expect(heading(page, 'Helm display')).toBeVisible()
   await more.click()
   await expect(remove).toBeVisible()
 })
