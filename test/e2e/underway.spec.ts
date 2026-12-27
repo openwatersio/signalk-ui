@@ -250,6 +250,7 @@ test.describe('on a tablet', () => {
     await seed([TWO[0]!, { ...UNDERWAY, items: [{ ...FRAME, app: 'signalk-gone' }, ...READINGS] }])
     await page.goto('./#/?page=underway')
     await expect(page.getByText(/isn’t here$/)).toBeVisible()
+    await expect(page.getByText('It may have been disabled or uninstalled.')).toBeVisible()
     await expect(widgets(page)).toHaveCount(4)
     await editHome(page)
     await page.getByRole('button', { name: /^Remove .*gone/i }).click()
