@@ -641,7 +641,7 @@ test('opens the connection whose name has %2F in it, and not the one with a slas
   }
 })
 
-test('turns off the connection as it is by now, not as the list last read it', async ({ page }) => {
+test('disables the connection as it is by now, not as the list last read it', async ({ page }) => {
   const helm = (host: string) => ({
     id: 'helm',
     enabled: true,
@@ -661,6 +661,13 @@ test('turns off the connection as it is by now, not as the list last read it', a
     const saved = (await connections(page)).find((c) => c.id === 'helm') as unknown as ReturnType<typeof helm>
     expect(saved.enabled).toBe(false)
     expect(saved.options.host).toBe('plotter-new')
+    // One that was deleted elsewhere is not saved again.
+    await page.goto('#/settings/connections')
+    await expect(enabled).toBeVisible()
+    await page.request.delete('/skServer/providers/helm')
+    await enabled.click()
+    await expect(page.getByText('The connection has changed.')).toBeVisible()
+    expect((await connections(page)).some((c) => c.id === 'helm')).toBe(false)
   } finally {
     await page.request.delete('/skServer/providers/helm')
   }

@@ -827,21 +827,25 @@ export function useSaveConnection() {
 }
 
 /**
- * Enables or disables a connection as it is by now. Signal K takes the whole connection with it, and the list on screen
- * can be older than a change made on another screen, which sending the list's copy would undo.
+ * Enables or disables a connection as it is when asked. Signal K takes the whole connection with it, and the list on
+ * screen can be older than a change made on another screen, which sending the list's copy would undo. A change that
+ * lands between this read and the save is still lost: Signal K doesn't check what a save was based on
+ * (docs/server-issues.md).
  */
 export function useEnableConnection() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: async ({ id, enabled }: { id: string; enabled: boolean }) => {
-      const now = (await client.fetchQuery({ ...queries.connections, staleTime: 0 })).find((c) => c.id === id)
-      if (!now) throw new Error('The connection has changed.')
+      // Asked for here, and not through the list's query, which would hand over a read that was already on its way.
+      const now = (await request<Connection[]>('/skServer/providers')).find((c) => c.id === id)
+      // One that was given a pipeline of its own since has nothing here to send back.
+      if (!now || now.editable === false) throw new Error('The connection has changed.')
       await request(`/skServer/providers/${encodeURIComponent(id)}`, {
         method: 'PUT',
         body: { ...now, enabled, originalId: id }
       })
     },
-    onSuccess: () => client.invalidateQueries({ queryKey: queries.connections.queryKey })
+    onSettled: () => client.invalidateQueries({ queryKey: queries.connections.queryKey })
   })
 }
 
