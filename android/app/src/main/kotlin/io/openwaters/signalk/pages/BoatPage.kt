@@ -66,7 +66,6 @@ fun BoatPage(session: Session, onBack: () -> Unit, onOpen: (Screen) -> Unit) {
     // The boat asked about stays the same if another opens meanwhile.
     var signingOut by remember { mutableStateOf<Session?>(null) }
     LaunchedEffect(session, state.url) { session.loadUnits() }
-    RestartDialogs(session, house.restart)
     val signIn = SignIn(saved, state)
     val ways = listOfNotNull(
         if (signIn.isWaiting) Way("See the request", R.drawable.ic_person_add) { onOpen(Screen.Join(Joining.CLOSED)) } else null,

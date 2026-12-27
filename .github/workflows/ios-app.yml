@@ -62,6 +62,9 @@ jobs:
         with:
           node-version-file: mise.toml
 
+      # The servers serve the web UI from this checkout, and an admin's settings open there.
+      - run: npm ci --ignore-scripts && npm run build
+
       - name: Start two Signal K servers
         run: |
           for boat in 3710:Aurora 3720:Wren; do

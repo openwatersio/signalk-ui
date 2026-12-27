@@ -165,7 +165,9 @@ public struct Housekeeping: Sendable, Equatable {
         case .waiting, .working: "Updating…"
         case .done: "Version \(next) is installed. Restart Signal K to use it."
         case .failed: "Version \(next) didn’t install. The server log says why."
-        case nil: "Version \(next) is available"
+        case nil where store.canUpdateServer: "Version \(next) is available"
+        case nil where store.isInDocker: "Version \(next) is available. Update the Docker image to get it."
+        case nil: "Version \(next) is available. Update it the way it was installed."
         }
     }
 
@@ -310,6 +312,9 @@ public struct Housekeeping: Sendable, Equatable {
         let updates: Set<String>
         var changing: [String: Change]
         let serverUpdate: String?
+        /// Whether Signal K can install that itself.
+        let canUpdateServer: Bool
+        let isInDocker: Bool
         /// Without the internet it can leave out what is installing.
         let isOffline: Bool
 
@@ -331,6 +336,8 @@ public struct Housekeeping: Sendable, Equatable {
                 }
             ) { $1 }
             serverUpdate = store["serverUpdate"]?.string.flatMap { $0.isEmpty ? nil : $0 }
+            canUpdateServer = store["canUpdateServer"]?.bool == true
+            isInDocker = store["isInDocker"]?.bool == true
             self.isOffline = isOffline ?? (store["storeAvailable"]?.bool == false)
         }
     }

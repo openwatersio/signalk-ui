@@ -26,6 +26,7 @@ import io.openwaters.signalk.server.SavedServer
 import io.openwaters.signalk.server.ServerStore
 import io.openwaters.signalk.server.Servers
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -67,6 +68,7 @@ class AnsweringTest {
     @Volatile private var dismissing = 200
     @Volatile private var hasAlarm = true
     @Volatile private var hasWebUI = true
+    @Volatile private var canRestart = true
     private val sockets = CopyOnWriteArrayList<WebSocket>()
 
     @After fun close() {
@@ -105,6 +107,7 @@ class AnsweringTest {
                 if (request.method != "GET") dismissed = """{"cantRun wasm":{"at":"2026-06-01T10:00:00Z"}}"""
                 json(dismissed)
             }
+            path == "/skServer/restart" && !canRestart -> json("""{"message":"Disk full"}""", 500).newBuilder().headersDelay(2, TimeUnit.SECONDS).build()
             path == "/skServer/restart" -> json("\"Restarting...\"")
             path == "/skServer/loginStatus" -> json(login)
             path == "/signalk/v2/api/notifications/7/acknowledge" -> {
@@ -320,6 +323,17 @@ class AnsweringTest {
         compose.onNode(hasText("Restart") and hasClickAction()).performClick()
         see("Restarting Signal K…")
         assertEquals("/skServer/restart", answers.single())
+    }
+
+    @Test fun aRestartThatFailsSaysSoOnAnyPage() {
+        canRestart = false
+        arrive()
+        openBoat()
+        scrollTo("Restart Signal K")
+        compose.onNodeWithText("Restart Signal K").performClick()
+        compose.onNode(hasText("Restart") and hasClickAction()).performClick()
+        compose.onNode(hasText("Data") and hasClickAction()).performClick()
+        see("Couldn’t restart Signal K")
     }
 
     @Test fun withSecurityDisabledNobodySignsInAndSignalKCantRestartItself() {

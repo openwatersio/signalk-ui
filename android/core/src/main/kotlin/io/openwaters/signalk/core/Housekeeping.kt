@@ -129,7 +129,11 @@ data class Housekeeping private constructor(
             Step.WAITING, Step.WORKING -> "Updating…"
             Step.DONE -> "Version $next is installed. Restart Signal K to use it."
             Step.FAILED -> "Version $next didn’t install. The server log says why."
-            null -> "Version $next is available"
+            null -> "Version $next is available" + when {
+                store.canUpdateServer -> ""
+                store.isInDocker -> ". Update the Docker image to get it."
+                else -> ". Update it the way it was installed."
+            }
         }
     }
 
@@ -233,6 +237,9 @@ data class Housekeeping private constructor(
         val updates: Set<String>,
         val changing: Map<String, Changing>,
         val serverUpdate: String?,
+        /** Whether Signal K can install that itself. */
+        val canUpdateServer: Boolean,
+        val isInDocker: Boolean,
         /** Without the internet it can leave out what is installing. */
         val isOffline: Boolean,
     ) {
@@ -258,6 +265,8 @@ data class Housekeeping private constructor(
                         )
                     },
                     serverUpdate = store["serverUpdate"].string?.ifEmpty { null },
+                    canUpdateServer = store["canUpdateServer"].bool == true,
+                    isInDocker = store["isInDocker"].bool == true,
                     isOffline = isOffline,
                 )
             }

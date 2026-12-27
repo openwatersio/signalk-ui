@@ -11,7 +11,9 @@ import Testing
 
     @Test(arguments: [
         (#"{"installing":[]}"#, "Up to date"),
-        (#"{"installing":[],"serverUpdate":"2.40.0"}"#, "Version 2.40.0 is available"),
+        (#"{"installing":[],"serverUpdate":"2.40.0","canUpdateServer":true}"#, "Version 2.40.0 is available"),
+        (#"{"installing":[],"serverUpdate":"2.40.0","canUpdateServer":false,"isInDocker":true}"#, "Version 2.40.0 is available. Update the Docker image to get it."),
+        (#"{"installing":[],"serverUpdate":"2.40.0","canUpdateServer":false}"#, "Version 2.40.0 is available. Update it the way it was installed."),
         (#"{"installing":[{"name":"signalk-server","isInstalling":true}],"serverUpdate":"2.40.0"}"#, "Updating…"),
         (#"{"installing":[{"name":"signalk-server"}],"serverUpdate":"2.40.0"}"#, "Version 2.40.0 is installed. Restart Signal K to use it."),
         (#"{"installing":[{"name":"signalk-server","installFailed":true}],"serverUpdate":"2.40.0"}"#, "Version 2.40.0 didn’t install. The server log says why."),

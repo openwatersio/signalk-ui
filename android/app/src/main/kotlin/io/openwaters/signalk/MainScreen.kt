@@ -51,6 +51,7 @@ import io.openwaters.signalk.pages.NotificationsPage
 import io.openwaters.signalk.pages.NoticePage
 import io.openwaters.signalk.pages.RequestPage
 import io.openwaters.signalk.pages.webPlace
+import io.openwaters.signalk.pages.RestartDialogs
 import io.openwaters.signalk.pages.ServersPage
 import io.openwaters.signalk.pages.SettingsPage
 import io.openwaters.signalk.pages.JoinPage
@@ -76,6 +77,7 @@ fun MainScreen(servers: Servers, alerts: Alerts, navigator: Navigator, appearanc
     val waiting = state.notifications.ordered.count { !it.isAcknowledged } + (state.requests?.size ?: if (state.requestsError == null) 0 else 1) + housekeeping.count
     val context = LocalContext.current
     val pictures = remember(open) { picturesOf(open, context) }
+    RestartDialogs(open, housekeeping.restart)
     LaunchedEffect(open) { open.closings.collect { navigator.closeApps() } }
     // An open page is only made again when it moves, so it has to read this instead of being handed it.
     val chosen by rememberUpdatedState(appearance)

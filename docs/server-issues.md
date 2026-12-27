@@ -416,6 +416,24 @@ These would help other clients the most:
 - **In this UI:** the bar that asks for a restart goes, and Settings says that Signal K is up to date, though it hasn't restarted. While the update installs, the bar can ask for a restart that other changes wait for, and that would cut the update off.
 - **Status:** not reported upstream.
 
+## The store names the latest version for an update that installed another
+
+- **Where:** `src/interfaces/appstore.js`, `getAllModuleInfo`.
+- **What happens:** once the server has installed its own update, or failed to, the store lists that install with whichever version npm says is the latest now. Someone who installs 2.39.0 and hasn't restarted when 2.40.0 comes out is told that 2.40.0 is installed. The version it did install is in `/skServer/appstore/installLog/signalk-server`.
+- **Evidence:** read in 2.38.2, not yet reproduced.
+- **In this UI:** Settings, on the web and in the phone apps, names the wrong version until the restart.
+- **What would need to change:** list the install with the version it was asked for.
+- **Status:** not reported upstream.
+
+## The store doesn't say that nobody looked for a newer Signal K
+
+- **Where:** `src/interfaces/appstore.js`, `getAllModuleInfo`.
+- **What happens:** a server that was installed in a way it doesn't recognize, or that runs with `SIGNALK_DISABLE_SERVER_UPDATES`, never compares its version with the latest. Its store then has no `serverUpdate`, the same as one that is up to date.
+- **Evidence:** read in 2.38.2, not yet reproduced.
+- **In this UI:** Settings says "Up to date", on the web and in the phone apps.
+- **What would need to change:** send the latest version whenever it is known, with `canUpdateServer` saying whether the server can install it.
+- **Status:** not reported upstream.
+
 ## A restart cuts off an install
 
 - **Where:** `src/serverroutes.ts`, `PUT /skServer/restart`, and the queue in `src/interfaces/appstore.js`.

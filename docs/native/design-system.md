@@ -196,7 +196,7 @@ Its title is the boat's name. It holds what belongs to the boat, in the order of
 
 **An admin has the boat's settings under that,** in the groups and with the names the web has. Each row opens that page of the web UI inside the app, already signed in, since someone who was approved as a device has no password to give a browser. A page of the apps' own takes over its row when it exists. The list is in [the contract](../../test/contract/settings.json), so an app that follows a newer web UI fails its tests until its list is the same.
 
-**Signal K's version and Restart Signal K are the first rows under Server.** The version says whether there is an update, and opens the page that installs it. Restart asks first, with the same question as in Notifications. It can't be touched while something installs or the boat is out of reach. With security disabled it isn't there, because Signal K can't restart itself then.
+**Signal K's version and Restart Signal K are the first rows under Server.** The version says whether there is an update, and opens the page that installs it. Restart asks first, with the same question as in Notifications. It can't be touched while Signal K says something is being installed, or while the boat is out of reach. With security disabled it isn't there, because Signal K can't restart itself then.
 
 **Without the web UI,** or with it disabled, one row opens the standard admin UI in place of the groups.
 
