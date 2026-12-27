@@ -130,6 +130,14 @@ describe('where the past comes from', () => {
     expect(points(lines()[0])).toBe(2)
   })
 
+  it('doesn’t keep asking a server that has no History API', async () => {
+    answer = () => json({ error: 'Not found' }, 404)
+    draw(graph({ value: { path: WIND } }), contextOf(item(WIND, 9.5)), 'not said')
+    await waitFor(() => expect(asked).toHaveLength(1))
+    await act(() => vi.advanceTimersByTimeAsync(300_000))
+    expect(asked).toHaveLength(1)
+  })
+
   it('asks again a minute after a failure that can pass, and draws the answer', async () => {
     answer = () => json({ error: 'Bad gateway' }, 502)
     const { lines } = draw(graph({ value: { path: WIND } }), contextOf(item(WIND, 9.5)), ['influx'])
