@@ -5,10 +5,8 @@ import { toast } from 'sonner'
 import type { Item } from '@/data/model'
 import { queries } from '@/server/queries'
 import type { LoginStatus } from '@/server/types'
-import { Switch } from './Control'
-import { layOut } from './fields'
-import { slotData } from './slots'
-import { describe as say, Widget } from './Widget'
+import { REPORT_WAIT_MS } from './Control'
+import { describe as say, Preview, Widget } from './Widget'
 
 const PATH = 'electrical.switches.anchorLight.state'
 const ADMIN = { status: 'loggedIn', authenticationRequired: true, userLevel: 'admin' }
@@ -26,8 +24,9 @@ let answer: () => Promise<Response>
 beforeEach(() => {
   writes = []
   answer = async () => done()
-  vi.stubGlobal('fetch', (_url: string, init: RequestInit) => {
-    writes.push((JSON.parse(init.body as string) as { value: unknown }).value)
+  vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
+    const { value, source } = JSON.parse(init.body as string) as { value: unknown; source?: string }
+    writes.push(source ? [url, value, source] : value)
     return answer()
   })
   vi.spyOn(toast, 'error').mockImplementation(() => '')
@@ -38,9 +37,8 @@ afterEach(() => {
 })
 
 /** A switch on a tile, as someone signed in sees it. Its value is changed as the boat would. */
-function draw(item: Partial<Item>, login: object | undefined = ADMIN) {
-  const client = new QueryClient()
-  if (login) client.setQueryData(queries.login.queryKey, login as LoginStatus)
+function draw(item: Partial<Item>, login: object = ADMIN) {
+  const client = signedIn(login)
   const tile = (now: Partial<Item>) => (
     <QueryClientProvider client={client}>
       <Widget item={WIDGET} context={contextOf(now)} />
@@ -48,6 +46,11 @@ function draw(item: Partial<Item>, login: object | undefined = ADMIN) {
   )
   const { rerender } = render(tile(item))
   return { control: screen.getByRole('switch'), report: (now: Partial<Item>) => rerender(tile(now)) }
+}
+function signedIn(login: object = ADMIN) {
+  const client = new QueryClient()
+  client.setQueryData(queries.login.queryKey, login as LoginStatus)
+  return client
 }
 const press = (control: HTMLElement) => act(async () => void fireEvent.click(control))
 
@@ -61,7 +64,7 @@ describe('a switch', () => {
     screen.getByText('Off')
   })
 
-  it('is said as its name and how it stands', () => {
+  it('is said as how it stands, and opens its value', () => {
     expect(say(WIDGET, contextOf({ value: true }))).toMatchObject({ text: 'On', opens: { path: PATH } })
     expect(say(WIDGET, contextOf({ value: false })).text).toBe('Off')
   })
@@ -76,11 +79,10 @@ describe('a switch', () => {
     expect(toast.error).not.toHaveBeenCalled()
   })
 
-  it('shows what the boat reports until the value changes, and takes no second touch', async () => {
-    let finish = (_: Response) => {}
-    answer = () => new Promise((resolve) => (finish = resolve))
+  it('waits for the boat to report what was asked, and takes no second touch until then', async () => {
     const { control, report } = draw({ value: false })
     await press(control)
+    // The write worked, and the report of it hasn't reached the page.
     expect(control.getAttribute('aria-busy')).toBe('true')
     expect(control.getAttribute('aria-checked')).toBe('false')
     await press(control)
@@ -88,14 +90,21 @@ describe('a switch', () => {
     report({ value: true })
     expect(control.getAttribute('aria-busy')).toBeNull()
     expect(control.getAttribute('aria-checked')).toBe('true')
-    await act(async () => finish(done()))
   })
 
-  it('stops waiting when the write is over, whatever the boat then reports', async () => {
-    const { control } = draw({ value: false })
-    await press(control)
-    expect(control.getAttribute('aria-busy')).toBeNull()
-    expect(control.getAttribute('aria-checked')).toBe('false')
+  it('stops waiting for something that never reports the change', async () => {
+    vi.useFakeTimers()
+    try {
+      const { control } = draw({ value: false })
+      await press(control)
+      await act(() => vi.advanceTimersByTimeAsync(REPORT_WAIT_MS - 1))
+      expect(control.getAttribute('aria-busy')).toBe('true')
+      await act(() => vi.advanceTimersByTimeAsync(1))
+      expect(control.getAttribute('aria-busy')).toBeNull()
+      expect(control.getAttribute('aria-checked')).toBe('false')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('says why a write failed, in Signal K’s words', async () => {
@@ -108,8 +117,62 @@ describe('a switch', () => {
     expect(control.getAttribute('aria-checked')).toBe('false')
   })
 
+  it('says that a write failed after the server stopped hearing the value', async () => {
+    let finish = (_: Response) => {}
+    answer = () => new Promise((resolve) => (finish = resolve))
+    const { control, report } = draw({ value: true })
+    await press(control)
+    report({ value: null, timedOut: true, lastValue: true })
+    // A value going quiet is no answer to what was asked.
+    expect(control.getAttribute('aria-busy')).toBe('true')
+    await press(control)
+    expect(writes).toEqual([false])
+    await act(async () =>
+      finish(new Response(JSON.stringify({ message: 'The relay did not answer' }), { status: 502 }))
+    )
+    expect(toast.error).toHaveBeenCalledWith('Couldn’t change it', { description: 'The relay did not answer' })
+  })
+
+  it('writes to the source someone chose for it', async () => {
+    const item = { ...WIDGET, paths: { value: { path: PATH, source: 'relayB' } } }
+    const context = contextOf({ value: true, values: { relayA: { value: true }, relayB: { value: false } } })
+    render(
+      <QueryClientProvider client={signedIn()}>
+        <Widget item={item} context={context} />
+      </QueryClientProvider>
+    )
+    const control = screen.getByRole('switch')
+    expect(control.getAttribute('aria-checked')).toBe('false')
+    await press(control)
+    expect(writes).toEqual([[expect.stringContaining('/anchorLight/state'), true, 'relayB']])
+  })
+
   it('can’t be used by someone who may only read', async () => {
     const { control } = draw({ value: false }, { ...ADMIN, userLevel: 'readonly' })
+    expect(control.getAttribute('aria-disabled')).toBe('true')
+    await press(control)
+    expect(writes).toEqual([])
+  })
+
+  it.each([
+    ['nothing takes a write to it any more', { value: false, meta: { supportsPut: false } }],
+    ['Signal K never said anything takes a write to it', { value: false, meta: {} }],
+    ['it reports something that is neither on nor off', { value: 3 }],
+    ['it reports no value', { value: null }]
+  ])('can’t be used when %s', async (_, item) => {
+    const { control } = draw(item)
+    expect(control.getAttribute('aria-disabled')).toBe('true')
+    await press(control)
+    expect(writes).toEqual([])
+  })
+
+  it('can’t be used before the boat reports its path', async () => {
+    render(
+      <QueryClientProvider client={signedIn()}>
+        <Widget item={WIDGET} context={{ byPath: new Map() }} />
+      </QueryClientProvider>
+    )
+    const control = screen.getByRole('switch')
     expect(control.getAttribute('aria-disabled')).toBe('true')
     await press(control)
     expect(writes).toEqual([])
@@ -123,12 +186,19 @@ describe('a switch', () => {
     expect(writes).toEqual([])
   })
 
+  it('can’t be reached in a picture of the widget, by a key either', () => {
+    const { container } = render(
+      <QueryClientProvider client={signedIn()}>
+        <Preview item={WIDGET} context={contextOf({ value: false })} size="2x1" />
+      </QueryClientProvider>
+    )
+    expect(container.querySelector('button')!.closest('[inert]')).not.toBeNull()
+  })
+
   it('keeps a touch from the tile around it, which opens the value', async () => {
-    const client = new QueryClient()
-    client.setQueryData(queries.login.queryKey, ADMIN as LoginStatus)
     const opened = vi.fn()
     render(
-      <QueryClientProvider client={client}>
+      <QueryClientProvider client={signedIn()}>
         <a href="#" onClick={opened}>
           <Widget item={WIDGET} context={contextOf({ value: false })} />
         </a>
@@ -140,11 +210,9 @@ describe('a switch', () => {
   })
 
   it('leaves a touch to the tile while tiles are arranged', async () => {
-    const client = new QueryClient()
-    client.setQueryData(queries.login.queryKey, ADMIN as LoginStatus)
     const arranged = vi.fn()
     render(
-      <QueryClientProvider client={client}>
+      <QueryClientProvider client={signedIn()}>
         <a href="#" role="button" aria-haspopup="menu" onClick={arranged}>
           <Widget item={WIDGET} context={contextOf({ value: false })} />
         </a>
@@ -156,47 +224,44 @@ describe('a switch', () => {
   })
 
   describe('whose value the server stopped hearing', () => {
-    it('says so, stays where it last was, and writes the other value', async () => {
-      const { control, report } = draw({ value: true })
-      report({ value: null, timedOut: true })
-      screen.getByText('Not heard lately')
+    it('says so, stays where the server says it last was, and writes the other value', async () => {
+      const { control } = draw({ value: null, timedOut: true, lastValue: true })
+      expect(screen.getByText('Not heard lately').id).toBe(control.getAttribute('aria-describedby'))
       expect(control.getAttribute('aria-checked')).toBe('true')
       await press(control)
       expect(writes).toEqual([false])
     })
 
-    it('is neither on nor off when it was never heard here, and turns off', async () => {
+    it('turns off when the server doesn’t say what it last was', async () => {
       const { control } = draw({ value: null, timedOut: true })
-      expect(control.getAttribute('aria-checked')).toBe('mixed')
+      expect(control.getAttribute('aria-disabled')).toBeNull()
       await press(control)
       expect(writes).toEqual([false])
     })
   })
 
-  it('writes the two values its field names', async () => {
-    const client = new QueryClient()
-    client.setQueryData(queries.login.queryKey, ADMIN as LoginStatus)
-    const part = layOut([{ id: 'value', show: 'switch', values: [0, 1] }], '2x1', new Set())!
-    const draw = (value: number) => (
+  it('forgets what it asked of one path when it is set to another', async () => {
+    const other = 'electrical.switches.windlass.state'
+    const client = signedIn()
+    const tile = (path: string) => (
       <QueryClientProvider client={client}>
-        <Switch
-          part={(part.children as never[])[0]!}
-          drawing={{
-            slots: { value: slotData({ path: PATH }, contextOf({ value })) },
-            options: {},
-            size: '2x1',
-            absent: new Set()
+        <Widget
+          item={{ ...WIDGET, paths: { value: { path } } }}
+          context={{
+            byPath: new Map(
+              [PATH, other].map((each) => [
+                each,
+                { path: each, value: false, values: {}, meta: { supportsPut: true } } as Item
+              ])
+            )
           }}
         />
       </QueryClientProvider>
     )
-    const { rerender } = render(draw(0))
-    const control = screen.getByRole('switch')
-    expect(control.getAttribute('aria-checked')).toBe('false')
-    await press(control)
-    rerender(draw(1))
-    expect(control.getAttribute('aria-checked')).toBe('true')
-    await press(control)
-    expect(writes).toEqual([1, 0])
+    const { rerender } = render(tile(PATH))
+    await press(screen.getByRole('switch'))
+    expect(screen.getByRole('switch').getAttribute('aria-busy')).toBe('true')
+    rerender(tile(other))
+    expect(screen.getByRole('switch').getAttribute('aria-busy')).toBeNull()
   })
 })

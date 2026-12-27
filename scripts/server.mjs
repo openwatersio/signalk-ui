@@ -58,7 +58,10 @@ function link(name = 'signalk-ui', folder = root) {
     if (fs.readlinkSync(plugin) === folder) return
     fs.unlinkSync(plugin)
   }
-  if (!fs.existsSync(plugin)) fs.symlinkSync(folder, plugin, 'dir')
+  if (fs.existsSync(plugin)) return
+  // A scoped package is a folder down.
+  fs.mkdirSync(path.dirname(plugin), { recursive: true })
+  fs.symlinkSync(folder, plugin, 'dir')
 }
 
 /** Plugins the browser tests bring for their own servers, each a folder named after its package. */

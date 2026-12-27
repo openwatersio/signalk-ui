@@ -35,8 +35,6 @@ export interface Field {
   required?: boolean
   /** The one thing to see at a glance. Without one, numbers matter alike, and any other widget leads with its first. */
   main?: boolean
-  /** For a switch, what it writes when it is off and when it is on. Left out, they are `false` and `true`. */
-  values?: [off: unknown, on: unknown]
 }
 
 /**
@@ -100,9 +98,9 @@ const readings = (fields: readonly Field[], align: Align, grow = 1, columns = 1)
 })
 
 /** The main field: a dial, a number over its bar, or a number over its word and unit. */
-function lead({ id, show, label, of, values }: Field, align: Align, grow = 1): Part[] {
+function lead({ id, show, label, of }: Field, align: Align, grow = 1): Part[] {
   if (show === 'gauge') return [{ is: 'gauge', value: id, grow }]
-  if (show === 'switch') return [{ is: 'switch', value: id, grow, ...(values && { values }) }]
+  if (show === 'switch') return [{ is: 'switch', value: id, grow }]
   if (show === 'number') return [{ is: 'value', value: id, grow, ...(label && { label }), ...(of && { of }) }]
   return [
     { is: 'value', value: id, unit: 'inline', align, grow },

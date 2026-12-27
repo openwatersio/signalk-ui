@@ -137,7 +137,8 @@ interface PreviewProps {
 export function Preview({ item, context, size, scale = 1 }: PreviewProps) {
   const [width, height] = BOXES[size]
   return (
-    <span aria-hidden className="pointer-events-none block flex-none" style={{ width, height, zoom: scale }}>
+    // Inert, so a control in it can't be reached by a key either: a picture of a switch must never be the switch.
+    <span aria-hidden inert className="pointer-events-none block flex-none" style={{ width, height, zoom: scale }}>
       <Widget item={{ ...item, size }} context={context} />
     </span>
   )

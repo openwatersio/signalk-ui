@@ -501,7 +501,8 @@ describe('types', () => {
         expect(type.slots).toHaveProperty(slot)
         const data = slotData(choiceOf(item, slot), context)
         expect(data).toMatchObject({ isKnown: true, state: 'normal' })
-        expect(data.raw).toBeTypeOf(typeof type.preview[slot]!.value)
+        if (type.slots[slot]!.kind === 'boolean') expect(data.raw).toBeTypeOf('boolean')
+        else expect(data.value).toBeTypeOf('number')
       }
       expect(sizeOf(sampleOf(type, type.sizes[0]).item, type)).toBe(type.sizes[0])
     }

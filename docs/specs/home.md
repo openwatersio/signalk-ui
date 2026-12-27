@@ -1,6 +1,6 @@
 # Home
 
-**Status: partly built.** Apps, arranging, the header, the background, several dashboards, an app shown in place on a dashboard, presets and nine kinds of widget are built. [Dashboards](#dashboards) and [Presets](#presets) say how each differs from what is built.
+**Status: partly built.** Apps, arranging, the header, the background, several dashboards, an app shown in place on a dashboard, presets and ten kinds of widget are built. [Dashboards](#dashboards) and [Presets](#presets) say how each differs from what is built.
 
 Home is the landing page for everyday users. Eventually it's the interface to a boat and its data: from it you open apps and see how the boat's systems are doing.
 

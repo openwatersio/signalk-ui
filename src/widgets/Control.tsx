@@ -1,23 +1,20 @@
-import { useContext, useEffect, useRef, useState, type MouseEvent } from 'react'
+import { useContext, useEffect, useId, useRef, useState, type MouseEvent } from 'react'
 import { QueryClient, QueryClientContext, useQuery } from '@tanstack/react-query'
 import { cn } from 'cn'
 import { toast } from 'sonner'
 import { putValue } from '@/server/put'
 import { queries } from '@/server/queries'
 import type { Drawing } from './Body'
+import type { SlotData } from './slots'
 import type { Part } from './tree'
-
-/** What a switch writes when it is off and when it is on. */
-const valuesOf = (part: Part): [off: unknown, on: unknown] =>
-  Array.isArray(part.values) && part.values.length === 2 ? (part.values as [unknown, unknown]) : [false, true]
 
 const NOWHERE = new QueryClient()
 
 /**
- * Whether the server lets this person change anything on the boat. A widget is also drawn as a picture of itself,
- * away from any server, and there the question has no answer.
+ * Whether the server lets this person change anything on the boat, as `useCanWrite` says it. A widget is also drawn
+ * away from any server, in the gallery, and there the question has no answer.
  */
-function useCanWrite() {
+function useMayWrite() {
   const client = useContext(QueryClientContext)
   const { data: login } = useQuery({ ...queries.login, enabled: !!client }, client ?? NOWHERE)
   if (!client) return undefined
@@ -27,53 +24,78 @@ function useCanWrite() {
 /** While tiles are being arranged, the tile itself is the button, and a press on it is the start of a drag. */
 const isArranging = (element: Element) => !!element.closest('[aria-haspopup="menu"]')
 
+/** How long a write that worked waits for the boat to report it. Updates reach the page in batches. */
+export const REPORT_WAIT_MS = 3000
+
 /**
  * A switch that sets a value on the boat, with the word for how it stands. It shows what the boat reports and never
- * what was last pressed: after a touch it is drawn between the two until the value changes or the write is over. See
- * "Controls" in docs/specs/widgets.md.
+ * what was last pressed: after a touch it is drawn between the two until the boat reports what was asked for or the
+ * write fails. See "Controls" in docs/specs/widgets.md.
  */
 export function Switch({ part, drawing }: { part: Part; drawing: Drawing }) {
   const slot = typeof part.value === 'string' ? drawing.slots[part.value] : undefined
-  const canWrite = useCanWrite()
-  const [off, on] = valuesOf(part)
-  const raw = slot?.raw
-  // Signal K sends nothing in place of a value it stopped hearing, so what it last was is only known from before.
-  const last = useRef<unknown>(undefined)
-  if (raw === on || raw === off) last.current = raw
-  const known = raw === on || raw === off ? raw : slot?.isStale ? last.current : undefined
-  const isOn = known === on
-  const isUnknown = known === undefined
-  // What the boat reported when the write was asked for. Anything else since is the answer.
-  const [asked, setAsked] = useState<{ from: unknown }>()
+  if (!slot?.path) return null
+  // What was asked of one path, or seen of it, says nothing about another.
+  return (
+    <Control key={`${slot.path} ${slot.source ?? ''}`} slot={slot} path={slot.path} part={part} drawing={drawing} />
+  )
+}
+
+interface ControlProps {
+  slot: SlotData
+  path: string
+  part: Part
+  drawing: Drawing
+}
+
+function Control({ slot, path, part, drawing }: ControlProps) {
+  const mayWrite = useMayWrite()
+  const word = useId()
+  const { raw } = slot
+  const isOn = raw === true
+  // A value the server stopped hearing can come without what it last was.
+  const isUnknown = typeof raw !== 'boolean'
+  // What was asked for. The boat reporting it is the answer, and nothing else is.
+  const [asked, setAsked] = useState<{ to: boolean }>()
   const going = useRef<AbortController>(undefined)
-  const isWaiting = !!asked && asked.from === raw
+  const giveUp = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const isWaiting = !!asked && asked.to !== raw
   if (asked && !isWaiting) setAsked(undefined)
   // Nobody is left to tell how it went.
-  useEffect(() => () => going.current?.abort(), [])
-  useEffect(() => {
-    if (!isWaiting) going.current?.abort()
-  }, [isWaiting])
-  if (!slot?.path) return null
-  const { path } = slot
+  useEffect(
+    () => () => {
+      going.current?.abort()
+      clearTimeout(giveUp.current)
+    },
+    []
+  )
+  // Something has to take the write, and a value that is neither on nor off can only be one the server lost.
+  const isUsable = mayWrite !== false && slot.isWritable && (!isUnknown || slot.isStale)
 
   const press = (event: MouseEvent<HTMLButtonElement>) => {
     if (isArranging(event.currentTarget)) return
     // The tile around it opens the value in Data, which a touch meant for the switch never does.
     event.preventDefault()
     event.stopPropagation()
-    if (!canWrite || isWaiting) return
+    if (!mayWrite || !isUsable || isWaiting) return
     // With nothing known of it, off is the one that can be needed: a pump may have to stop when its sensor goes quiet.
+    const to = !(isOn || isUnknown)
     const control = new AbortController()
     going.current = control
-    setAsked({ from: raw })
-    putValue(path, isOn || isUnknown ? off : on, control.signal)
-      .catch((problem: Error) => {
+    clearTimeout(giveUp.current)
+    setAsked({ to })
+    const isLatest = () => going.current === control
+    putValue(path, to, slot.source, control.signal).then(
+      () => {
+        // It worked, and the report of it is on its way. Something that never reports isn't waited on for good.
+        if (isLatest()) giveUp.current = setTimeout(() => isLatest() && setAsked(undefined), REPORT_WAIT_MS)
+      },
+      (problem: Error) => {
         if (control.signal.aborted) return
         toast.error('Couldn’t change it', { description: problem.message || undefined })
-      })
-      .finally(() => {
-        if (going.current === control) setAsked(undefined)
-      })
+        if (isLatest()) setAsked(undefined)
+      }
+    )
   }
 
   const isWide = drawing.size === '2x1'
@@ -87,11 +109,11 @@ export function Switch({ part, drawing }: { part: Part; drawing: Drawing }) {
       )}
     >
       <span
-        aria-hidden
+        id={word}
         className={cn(
           'min-w-0 leading-tight font-semibold',
           isSmall ? 'text-lg' : 'text-3xl',
-          // Its last position is all that is known of it.
+          // The words are longer than the one they stand in for.
           slot.isStale && (isSmall ? 'text-sm' : isWide ? 'text-lg' : 'text-xl'),
           isWaiting && 'opacity-55'
         )}
@@ -101,11 +123,12 @@ export function Switch({ part, drawing }: { part: Part; drawing: Drawing }) {
       <button
         type="button"
         role="switch"
-        aria-checked={isUnknown ? 'mixed' : isOn}
+        aria-checked={isOn}
         aria-label={slot.name}
+        // A switch is on or off to a screen reader, so the word beside it says when it is neither.
+        aria-describedby={word}
         aria-busy={isWaiting || undefined}
-        aria-disabled={canWrite === false || undefined}
-        data-waiting={isWaiting || undefined}
+        aria-disabled={!isUsable || undefined}
         onClick={press}
         className={cn(
           // Wider and taller to a finger than it is drawn, so a touch near it is not a touch on the tile.
@@ -114,7 +137,7 @@ export function Switch({ part, drawing }: { part: Part; drawing: Drawing }) {
           isSmall ? 'h-7 w-12' : 'h-10 w-[4.5rem]',
           isOn && !isWaiting ? 'bg-primary' : 'bg-muted-foreground/35',
           isWaiting && 'outline-2 outline-offset-2 outline-muted-foreground outline-dashed',
-          canWrite === false && 'cursor-not-allowed opacity-50'
+          !isUsable && 'cursor-not-allowed opacity-50'
         )}
       >
         <span
