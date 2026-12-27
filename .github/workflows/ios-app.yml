@@ -62,8 +62,7 @@ jobs:
         with:
           node-version-file: mise.toml
 
-      # Before anything else keeps the Mac busy.
-      - name: Start the simulator
+      - name: Say when the tests have to be done
         run: |
           # Our Macs take this file from main, whatever the commit they test.
           if [ ! -e scripts/start-simulator.sh ]; then
@@ -72,8 +71,6 @@ jobs:
           fi
           # Leaves the job a few minutes to upload the logs of tests that hang.
           echo "TEST_LOGS_UNTIL=$(($(date +%s) + 52 * 60))" >> "$GITHUB_ENV"
-          id=$(scripts/start-simulator.sh 'iPhone 18 Pro')
-          echo "SIMULATOR=$id" >> "$GITHUB_ENV"
 
       - name: Start two Signal K servers
         run: |
@@ -88,6 +85,13 @@ jobs:
             cat "$RUNNER_TEMP/$port.log"
             exit 1
           done
+
+      # After the servers, because a simulator that is starting slows down their installation, and before the builds, which
+      # slow down the simulator.
+      - name: Start the simulator
+        run: |
+          id=$(scripts/start-simulator.sh 'iPhone 18 Pro')
+          echo "SIMULATOR=$id" >> "$GITHUB_ENV"
 
       # Tests that find no servers are skipped, which would pass without testing anything.
       - shell: bash
