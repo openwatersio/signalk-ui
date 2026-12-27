@@ -50,7 +50,7 @@ These would help other clients the most:
 
 ## A connection can only be saved whole
 
-- **Where:** `src/interfaces/providers.js`, `PUT /skServer/providers/:id`. It applies every setting it is sent to the connection, and doesn't check what the sender last read.
+- **Where:** `src/interfaces/providers.ts`, `PUT /skServer/providers/:id`. It applies every setting it is sent to the connection, and doesn't check what the sender last read.
 - **What happens:** enabling or disabling a connection means sending all of it. A client that sends an older copy puts back whatever has changed since, such as an address someone corrected on another screen. Nothing tells a client that a connection changed, so a list left open is older than it looks.
 - **Evidence:** reproduced on the 2.38.2 server the browser tests run against: a connection's address was changed, and disabling it from a list read before that put the old address back.
 - **In this UI:** the switch on Connections reads the connection again and sends that copy with only "enabled" changed. A change that lands between that read and the save is still lost.
