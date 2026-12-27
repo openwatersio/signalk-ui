@@ -298,11 +298,19 @@ test('Home: an open app', async ({ page }) => {
 test('Home: choosing a widget', async ({ page }) => {
   await open(page, 'light', './')
   await page.getByRole('button', { name: 'More' }).click()
-  await page.getByRole('menuitem', { name: 'Edit Home' }).click()
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
   await page.getByRole('button', { name: 'Add', exact: true }).click()
-  const gallery = page.getByRole('dialog', { name: 'Add a widget' })
+  const gallery = page.getByRole('dialog', { name: 'Add', exact: true })
   await expect(gallery.getByRole('list', { name: 'Widgets' })).toBeVisible()
   await shoot(page, 'home-widgets')
+})
+
+test('Home: arranging the dashboards', async ({ page }) => {
+  await open(page, 'light', './')
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
+  await expect(page.getByRole('textbox', { name: 'Dashboard name' })).toBeVisible()
+  await shoot(page, 'home-dashboards')
 })
 
 test('Data: a value', async ({ page }) => {

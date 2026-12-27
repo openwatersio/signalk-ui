@@ -11,6 +11,7 @@ What the web UI and the native apps have to agree on, as inputs and expected res
 | `ladder.json`        | [src/notifications/ladder.ts](../../src/notifications/ladder.ts)                                        | `Attempt` and `Climbs` |
 | `home.json`          | [src/home](../../src/home)                                                                              | `Home`                 |
 | `housekeeping.json`  | [src/notifications/notices.ts](../../src/notifications/notices.ts) and [src/plugins](../../src/plugins) | `Housekeeping`         |
+| `settings.json`      | [src/settings/pages.ts](../../src/settings/pages.ts)                                                    | `BoatSettings`         |
 | `servers.json`       | None. The web UI belongs to one server                                                                  | `Address`, `Access`    |
 
 Change a rule by changing its case here first. The web's tests run these files as they are, except `servers.json`, which only the apps have a use for. Each app runs the copy in its `contract/` folder, which holds the cases from the web commit the app matches, so a new case here doesn't break an app that hasn't caught up. The short names in [src/data/abbreviations.json](../../src/data/abbreviations.json) go with them.

@@ -6,6 +6,7 @@ const { defaultBrowserType: _, ...pixel } = devices['Pixel 7']
 /** Takes pictures of any screens at three widths, on the same servers and build as the browser tests. See scripts/screens.mjs. */
 export default defineConfig({
   ...base,
+  reporter: 'list',
   testDir: 'scripts',
   testMatch: 'screens.spec.ts',
   // Playwright empties this folder first, so it isn't the one that holds the browser tests' results.

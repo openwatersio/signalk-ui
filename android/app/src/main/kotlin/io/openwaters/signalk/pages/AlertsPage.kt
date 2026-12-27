@@ -59,7 +59,7 @@ fun AlertsPage(alerts: Alerts, onBack: () -> Unit) {
         if (on && !alerts.isAllowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
         else alerts.turn(on)
     }
-    ListPage("Alerts on this $device", onBack) {
+    ListPage("Alerts", onBack) {
         single(
             footer = "The $device stays connected to your boats while it’s locked, and sounds an alarm when one of them does. It uses more battery.",
         ) {

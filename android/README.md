@@ -16,7 +16,7 @@ You need Java 21 and an Android SDK, with `ANDROID_HOME` set. From this folder:
 
 Try it against a Signal K server on your network, or on this computer at `10.0.2.2` from an emulator. Give the phone a second server to see how it keeps boats apart.
 
-To try alerts, turn on Account › Alerts on this phone, touch Send a test, and lock the phone. `adb shell dumpsys deviceidle force-idle` puts it to sleep the way a night on the table does, and `adb shell dumpsys deviceidle unforce` wakes it.
+To try alerts, turn on Settings › Alerts, touch Send a test, and lock the phone. `adb shell dumpsys deviceidle force-idle` puts it to sleep the way a night on the table does, and `adb shell dumpsys deviceidle unforce` wakes it.
 
 CI runs these checks on a pull request that can affect the app:
 

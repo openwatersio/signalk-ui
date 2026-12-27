@@ -432,7 +432,7 @@ test('stays paused through a lost connection', async ({ page }) => {
   await expect(row).toContainText('11')
   // Nothing new can come, so there is nothing to pause.
   await page.getByRole('button', { name: 'Resume' }).click()
-  await page.getByRole('button', { name: 'More' }).click()
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
   await expect(page.getByRole('menuitem', { name: 'Pause' })).toHaveAttribute('aria-disabled', 'true')
   await page.keyboard.press('Escape')
 
