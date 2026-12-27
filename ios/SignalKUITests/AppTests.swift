@@ -894,13 +894,21 @@ final class AppTests: XCTestCase {
         try await Task.sleep(for: .seconds(2))
         goBack()
         try await Task.sleep(for: .seconds(4))
+        // It is there for whoever fetched it, and an alarm keeps it waiting.
+        see(app.staticTexts["Freeboard-SK"]).tap()
+        let sheet = app.otherElements["ActivityListView"]
+        see(sheet)
+        try await raise("mob", "emergency", "", on: 1)
+        let isGone = sheet.waitForNonExistence(timeout: 10 * patience)
+        if isGone { goBack() }
+        try await raise("mob", "normal", "", on: 1)
+        XCTAssertTrue(isGone, "The file covers the alarm")
         go(to: "Account")
         see(app.buttons["Sign in with a password"]).tap()
         signIn()
         go(to: "Home")
         see(app.staticTexts["Freeboard-SK"]).tap()
         see(page.links["Slow"])
-        let sheet = app.otherElements["ActivityListView"]
         XCTAssertFalse(sheet.waitForExistence(timeout: 5), "It has a file from before the sign-in")
         page.links["Slow"].tap()
         see(sheet)

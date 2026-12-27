@@ -20,7 +20,7 @@ final class WebAppFiles: NSObject {
         let saved: Saved
         let screen: UIViewController
         let place: UIViewController
-        /// Whether something more important takes it away, and not the person.
+        /// Whether the app takes it away, and not the person.
         var isPutAway = false
         /// The share sheet takes a moment to come, and until then nothing says that it will. This is when to stop expecting it.
         let expected = Date(timeIntervalSinceNow: 5)
@@ -173,13 +173,11 @@ final class WebAppFiles: NSObject {
         let screen = sheet ?? UIAlertController(title: nil, message: "Couldn’t save the file", preferredStyle: .alert)
         let offer = Offer(saved, screen, over: place)
         self.offer = offer
-        (screen as? UIAlertController)?.addAction(UIAlertAction(title: "OK", style: .default) { [weak self, weak offer] _ in
-            if let offer { self?.finish(offer) }
-        })
+        (screen as? UIAlertController)?.addAction(UIAlertAction(title: "OK", style: .default) { [weak self, weak offer] _ in self?.finish(saved, offer) })
         sheet?.completionWithItemsHandler = { [weak self, weak offer] activity, isCompleted, _, _ in
-            guard let offer else { return }
             // Giving up a choice leads back to the sheet, and taking the sheet or its window away isn't someone closing it.
-            if isCompleted || (activity == nil && !offer.isPutAway && offer.isInFront) { self?.finish(offer) } else { self?.look() }
+            let isClosed = activity == nil && offer.map { $0 === self?.offer && !$0.isPutAway && $0.isInFront } == true
+            if isCompleted || isClosed { self?.finish(saved, offer) } else { self?.look() }
         }
         // An iPad shows it beside what was touched, and a page doesn't say where that was.
         let middle: UIView = place.view
@@ -189,11 +187,16 @@ final class WebAppFiles: NSObject {
         place.present(screen, animated: true)
     }
 
-    private func finish(_ offer: Offer) {
-        // One that was taken back is offered again.
-        guard self.offer === offer else { return }
-        self.offer = nil
-        if let folder = offer.saved.folder { remove(folder) }
+    /// Someone is done with a file. Word of that can come after its sheet has gone, when the file already waits or is offered
+    /// again.
+    private func finish(_ saved: Saved, _ offer: Offer?) {
+        waiting.removeAll { $0 === saved }
+        if self.offer === offer {
+            self.offer = nil
+        } else if let again = self.offer, again.saved === saved {
+            (again.isForgotten, again.isPutAway) = (true, true)
+        }
+        if let folder = saved.folder { remove(folder) }
         look()
     }
 
