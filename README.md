@@ -8,6 +8,10 @@ Signal K connects a boat's instruments to each other. Signal K UI connects them 
 
 **[Docs](docs/README.md) | [Philosophy](docs/philosophy.md) | [Roadmap](docs/ROADMAP.md) | [Design](docs/design/README.md) | [Contributing](CONTRIBUTING.md)**
 
+## Try it
+
+[Open the demo](https://signalk-ui-demo.brandon-782.workers.dev) to use the web UI with live data from [Signal K's demo server](https://demo.signalk.org). No account is needed. Requests go to that server through Cloudflare, and Home's photos come from Pexels.
+
 ## Install
 
 - **Web**: Search "Signal K UI" in the app store.

@@ -47,6 +47,7 @@
     "screenshots": "playwright test --config playwright.screenshots.config.ts",
     "screens": "node scripts/screens.mjs",
     "gallery": "node scripts/gallery.mjs",
+    "demo": "npm run build && npm ci --prefix demo && npm run dev --prefix demo",
     "video:alerts": "node scripts/alerts-video.mjs",
     "prepublishOnly": "npm run check && npm test && npm run build"
   },

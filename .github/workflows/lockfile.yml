@@ -27,9 +27,14 @@ jobs:
 
       - name: Check the lockfile regenerates from package.json
         run: |
-          git ls-files --error-unmatch package-lock.json
+          git ls-files --error-unmatch package-lock.json demo/package-lock.json
           npm install --package-lock-only --ignore-scripts
-          git diff --exit-code -- package-lock.json
+          npm install --package-lock-only --ignore-scripts --prefix demo
+          git diff --exit-code -- package-lock.json demo/package-lock.json
 
       - name: Check every package resolves from the npm registry
-        run: npx -y lockfile-lint@5.0.1 --path package-lock.json --allowed-hosts npm --validate-https --validate-integrity --validate-package-names
+        # One file at a time: given both as {a,b}, lockfile-lint checks only the first and passes.
+        run: |
+          for file in package-lock.json demo/package-lock.json; do
+            npx -y lockfile-lint@5.0.1 --path "$file" --allowed-hosts npm --validate-https --validate-integrity --validate-package-names
+          done

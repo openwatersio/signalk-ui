@@ -41,6 +41,7 @@ If the server accepts what the specification forbids, add it to [docs/server-iss
 | [src/server](src/server)                     | The only code that talks to Signal K                                                                            |
 | [gallery](gallery)                           | A page for working on widgets, with each one drawn in every state. It isn't in the build                        |
 | [plugin](plugin)                             | The Signal K plugin                                                                                             |
+| [demo](demo)                                 | The Cloudflare Worker behind the [demo](#demo)                                                                  |
 | [design](design)                             | The colors and corners the web and native apps share                                                            |
 | [test/contract](test/contract)               | Test cases the web and native apps share                                                                        |
 | [ios](ios), [android](android)               | The native apps. Each README says how to build it and how it follows the web                                    |
@@ -108,7 +109,7 @@ The address holds what is shown: `?widget=battery&look=night` is one widget in t
 
 ## Checks
 
-CI runs `npm run check`, `npm test`, `npm run build` and `npm pack --dry-run` in one job, and `npm run test:e2e` in another. The [native apps' tests](.github/workflows/native.yml) run on a pull request or a push to `main` that can affect them, which [affects-native.sh](scripts/affects-native.sh) decides: an app's `parity.md` or README alone doesn't run them. On `main`, the iOS app isn't tested again [when the same files have passed](docs/native/ci-mac.md#what-runs-on-main). It also checks that `package-lock.json` matches `package.json` and only names packages from npm, that workflow actions match their lockfile, and runs Signal K's shared [plugin CI](.github/workflows/plugin-ci.yml), which installs, builds and tests the plugin on Linux x64 and arm64. A pull request that changes only the native apps, their tools or the docs skips the browser tests and the plugin CI. [affects-web.sh](scripts/affects-web.sh) decides. Everything for the web UI runs on every push to `main`.
+CI runs `npm run check`, `npm test`, `npm run build`, `npm pack --dry-run` and a dry run of the [demo's](#demo) deployment in one job, and `npm run test:e2e` in another. The [native apps' tests](.github/workflows/native.yml) run on a pull request or a push to `main` that can affect them, which [affects-native.sh](scripts/affects-native.sh) decides: an app's `parity.md` or README alone doesn't run them. On `main`, the iOS app isn't tested again [when the same files have passed](docs/native/ci-mac.md#what-runs-on-main). It also checks that `package-lock.json` and `demo/package-lock.json` match their `package.json` and only name packages from npm, that workflow actions match their lockfile, and runs Signal K's shared [plugin CI](.github/workflows/plugin-ci.yml), which installs, builds and tests the plugin on Linux x64 and arm64. A pull request that changes only the native apps, their tools, the demo or the docs skips the browser tests and the plugin CI. [affects-web.sh](scripts/affects-web.sh) decides. Everything for the web UI runs on every push to `main`.
 
 ## Previews
 
@@ -124,6 +125,18 @@ To try a pull request, put its number in place of `main`, such as `signalk-ui@12
 
 To go back to the released version, run `npm install signalk-ui@latest` in the same folder and restart.
 
+## Demo
+
+https://signalk-ui-demo.brandon-782.workers.dev is this UI in front of [Signal K's demo server](https://demo.signalk.org), so anyone can try it without a boat. The [Demo workflow](.github/workflows/demo.yml) deploys it on every push to `main`, then runs [demo/check.mjs](demo/check.mjs) against it.
+
+A Cloudflare Worker, [demo/worker.mjs](demo/worker.mjs), stands in for the plugin: Cloudflare serves the built UI at `/ui/`, the Worker lists Home's photos, and every other request goes on to the demo server.
+
+The Worker signs visitors in to that server's public account, `demo`, unless they have signed out. Everyone shares the account, so the Worker calls it read-only, and the UI keeps each visitor's dashboards and settings in their own browser. That is only what the Worker tells the UI: the server lets the account save, so what other apps save is shared. The account isn't an admin, so Plugins and most of Settings stay closed.
+
+`npm run demo` builds the UI and runs the Worker at http://localhost:8787, against the same demo server. Wrangler, Cloudflare's tool, has a [package of its own](demo/package.json), because it doesn't install on every computer that can run Signal K.
+
+The workflow needs a `CLOUDFLARE_API_TOKEN` secret that can edit Workers scripts, and the account's ID in a `CLOUDFLARE_ACCOUNT_ID` variable. Both go in the repository's `demo` environment, which should allow deployments from `main` only.
+
 ## Pull requests
 
 Run the tests for what you are changing, and say in the description what ran. CI runs the full suites on each pull request that can affect them, so you don't need to. After changing the tests' own setup or their servers, run the full suite it affects.
@@ -133,7 +146,7 @@ Run the tests for what you are changing, and say in the description what ran. CI
 
 A web change doesn't need the native tests, and a native change doesn't need the browser tests.
 
-- Commit `package-lock.json` with any dependency change, made with the npm that comes with the Node version in [mise.toml](mise.toml). CI regenerates the file with that npm and expects no difference.
+- Commit `package-lock.json`, or `demo/package-lock.json` for the demo, with any dependency change, made with the npm that comes with the Node version in [mise.toml](mise.toml). CI regenerates the file with that npm and expects no difference.
 - After adding a workflow or changing an action in one, run `gh actions-lock` and commit [actions.lock](.github/workflows/actions.lock) with it. Install it with `gh extension install github/gh-actions-lock`. If a Dependabot pull request fails the lockfile check, do the same on its branch.
 - The lockfile doesn't cover the reusable workflow in [plugin-ci.yml](.github/workflows/plugin-ci.yml). Review what changed in Signal K's copy before moving its commit.
 

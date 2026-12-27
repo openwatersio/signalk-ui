@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 jobs:
-  # A pull request that changes only the native apps, their tools or the docs skips the plugin CI. Pushes to main always run everything.
+  # A pull request that changes only the native apps, their tools, the demo or the docs skips the plugin CI. Pushes to main always run everything.
   changes:
     name: Can it affect the plugin?
     if: github.event_name == 'pull_request'
