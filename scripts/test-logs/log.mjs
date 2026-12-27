@@ -20,6 +20,9 @@ export const duration = (seconds) =>
 /** Text that a table on GitHub shows as it is. */
 const cell = (text) => text.replace(/[\\`*_[\]<>|&#@]/g, (character) => `&#${character.charCodeAt(0)};`)
 
+/** For a test that had the machine to itself, so all that was used while it ran was for it. */
+export const ALL = 'all'
+
 export class Log {
   #folder
   #run
@@ -77,14 +80,15 @@ export class Log {
     this.#looking = this.#looking.then(async () => {
       const time = Date.now()
       this.#usage.add(await processes())
-      for (const group of this.#usage.groups) {
-        const { cpu, memory } = this.#usage.of(group)
+      const all = machine()
+      for (const group of [ALL, ...this.#usage.groups]) {
+        const { cpu, memory } = this.#usage.of(group === ALL ? undefined : group)
         const looks = this.#looks.get(group) ?? []
-        looks.push({ time, cpu, memory: sum(memory) })
+        // A simulator's hundreds of processes share most of their memory, so only the machine knows how much that is.
+        looks.push({ time, cpu, memory: group === ALL ? all.memory : sum(memory) })
         this.#looks.set(group, looks)
       }
       const { cpu, memory } = this.#usage.of()
-      const all = machine()
       this.#peak.machine = Math.max(this.#peak.machine, all.memory)
       for (const [kind, bytes] of Object.entries(memory)) this.#peak[kind] = Math.max(this.#peak[kind] ?? 0, bytes)
       if (!write) return
@@ -128,7 +132,7 @@ export class Log {
    * that a worker starts before its first test.
    * @param {object} test
    * @param {Date} [began]
-   * @param {number} [group] The process that ran it, if only that one and what it started were for this test
+   * @param {number | typeof ALL} [group] The process that ran it, if only that one and what it started were for this test
    */
   test(test, began, group) {
     const ended = Date.now()
@@ -174,7 +178,7 @@ export class Log {
     return [
       `### ${title}: ${result} in ${duration(seconds)}`,
       '',
-      `${this.#tests.length} tests took ${duration(total)} in all, on ${on.processors} × ${cell(on.processor)}.`,
+      `${this.#tests.length} tests took ${duration(total)} in all, on ${on.processors ? `${on.processors} × ` : ''}${cell(on.processor)}.`,
       '',
       '| Process | Processor time | Most memory |',
       '| --- | ---: | ---: |',
