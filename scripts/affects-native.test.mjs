@@ -49,6 +49,7 @@ it('tests an app when what runs its tests changes', () => {
     expect(affects(file), file).toEqual(['ios'])
   for (const file of ['.github/workflows/native.yml', 'scripts/affects-native.sh'])
     expect(affects(file), file).toEqual(['ios', 'android'])
+  expect(affects('scripts/test-logs/gradle.mjs')).toEqual(['android'])
 })
 
 it('is not fooled by a similar name, or by an empty list', () => {

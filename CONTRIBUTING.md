@@ -99,6 +99,20 @@ No test server starts with an update waiting, whatever npm lists: [test/npm-sear
 
 Each checkout runs the browser tests on its own ports, so test runs in different worktrees can go at the same time without sharing servers. Two runs in one checkout can't: the second one deletes the first one's files. The first run in a checkout claims a free slot from 1 to 99 in `.git/e2e-port-slots/`, which all worktrees share, and keeps it. CI uses slot 0. To choose the slot yourself, set `E2E_PORT_SLOT`. [test/ports.ts](test/ports.ts) works out each worker's ports from the slot.
 
+### How long the tests take
+
+Every run of the browser tests and the Android tests writes what it took, in CI and on your computer. On GitHub, the run's page shows the total, the most memory and the slowest tests. The full logs are attached to the run as `test-logs-browser` and `test-logs-android`, whether it passed or not, and GitHub keeps them for 90 days. Yours are in `test-logs/`:
+
+- `run.json` has the result, the time, the machine, and the processor time and memory of each kind of process.
+- `tests.jsonl` has a line for each test. A browser test's line also has each of its steps, and what its worker's server, browser and test process used while it ran.
+- `resources.jsonl` has a line for each second, with what each kind of process used.
+
+`npm run test:compare` downloads the logs of the last 10 runs on `main` with `gh`, and shows which tests changed by more than a slower machine explains. Add `-- --branch my-change` to compare a branch's last run with them, `-- android` for the Android tests, or `-- --runs 30` to look further back.
+
+The `tests` process also serves the UI to the browser, so the two can't be told apart. Memory counts what processes share once for each, so the browser's looks larger than it is; the whole machine's is exact. On a Mac, the time of a process that starts and ends within a second can be missed.
+
+Anyone can read the logs of a run on GitHub. They hold the names of tests, steps and kinds of process. Keep commands, settings and the text of errors out of them.
+
 ### Widget gallery
 
 `npm run dev` also serves the widget gallery, at http://localhost:5173/ui/gallery.html. It draws every widget in every state, at each size it comes in, as large as Home draws it on a tablet and on a phone. The values are samples, so it needs no Signal K server. Use it to check a change to a widget instead of building a page for that.
