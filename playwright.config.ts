@@ -24,7 +24,8 @@ export default defineConfig({
     actionTimeout: 15_000,
     // Otherwise nothing sounds until a test touches the page.
     launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] },
-    trace: 'retain-on-failure',
+    // Without a film of the page, which slows every test. A trace still has the page around each action.
+    trace: { mode: 'retain-on-failure', screenshots: false },
     screenshot: 'only-on-failure'
   },
   projects: [
