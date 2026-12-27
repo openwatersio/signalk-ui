@@ -81,6 +81,15 @@ it('counts the time of processes that ended together once', () => {
   expect(usage.of().cpu).toEqual({ browser: 5 })
 })
 
+it('counts what another process used after one outlived its parent', () => {
+  const usage = new Usage({ kinds: KINDS, root: 1, otherwise: 'main' })
+  usage.add([one(1, 0, 'main', 0)])
+  usage.add([one(1, 0, 'main', 0), one(2, 1, 'worker', 1), one(3, 2, 'chrome', 9)])
+  usage.add([one(1, 0, 'main', 0, { ended: 1 }), one(3, 0, 'chrome', 9)])
+  usage.add([one(1, 0, 'main', 0, { ended: 6 }), one(3, 0, 'chrome', 9)])
+  expect(usage.of().cpu).toEqual({ main: 5, tests: 1, browser: 9 })
+})
+
 it('leaves out the memory of a copy that is starting, and keeps the kind of a process that is ending', () => {
   const usage = new Usage({ kinds: KINDS, otherwise: 'main' })
   usage.add([one(1, 0, 'node', 0)])

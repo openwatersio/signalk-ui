@@ -45,9 +45,9 @@ it('tests an app when a text file that its tests or its build read changes', () 
 })
 
 it('tests an app when what runs its tests changes', () => {
-  for (const file of ['scripts/server.mjs', 'scripts/ci-mac/find.sh', '.github/workflows/ios-app.yml', 'mise.toml'])
+  for (const file of ['scripts/server.mjs', 'scripts/ci-mac/find.sh', '.github/workflows/ios-app.yml'])
     expect(affects(file), file).toEqual(['ios'])
-  for (const file of ['.github/workflows/native.yml', 'scripts/affects-native.sh'])
+  for (const file of ['.github/workflows/native.yml', 'scripts/affects-native.sh', 'mise.toml'])
     expect(affects(file), file).toEqual(['ios', 'android'])
   expect(affects('scripts/test-logs/gradle.mjs')).toEqual(['android'])
 })

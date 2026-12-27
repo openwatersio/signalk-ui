@@ -139,7 +139,8 @@ export class Usage {
         // Its parent can have ended too, and then what started that one reports the time of both.
         let above = gone.parent
         while (!byPid.has(above) && lastByPid.has(above)) above = lastByPid.get(above).parent
-        const heir = byPid.get(above)?.id
+        // One that outlived its parent isn't among these processes anymore, but nobody reports it yet.
+        const heir = byPid.get(gone.pid)?.id !== id && byPid.get(above)?.id
         if (heir) this.#counted.set(heir, (this.#counted.get(heir) ?? 0) + known)
       }
     this.#memory = new Map([[undefined, {}]])
