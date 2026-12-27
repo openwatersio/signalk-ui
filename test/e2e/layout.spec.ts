@@ -72,6 +72,29 @@ for (const [name, address] of Object.entries(PAGES)) {
   })
 }
 
+test('every place in the menu shows, with its whole name, on a narrow phone and on one held sideways', async ({
+  page
+}) => {
+  for (const [address, width, height] of [
+    ['#/data', 320, 640],
+    ['#/data', 844, 300],
+    ['#/apps/%40mxtommy%2Fkip', 844, 300],
+    ['#/data', 1100, 300]
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await page.goto(address)
+    const places = page.getByRole('navigation', { name: 'Main' }).getByRole('link')
+    await expect(places).toHaveCount(5)
+    for (const place of await places.all()) {
+      await expect(place).toBeInViewport({ ratio: 1 })
+      const cut = await place.evaluate((link) =>
+        [...link.querySelectorAll('.truncate')].some((e) => e.scrollWidth > e.clientWidth)
+      )
+      expect(cut, `${await place.textContent()} at ${width}`).toBe(false)
+    }
+  }
+})
+
 test('the bar is as tall without a menu as with one, so titles stay in place', async ({ page }) => {
   const heightOn = async (address: string, title: string, menus: number) => {
     await page.goto(address)

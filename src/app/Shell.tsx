@@ -30,11 +30,16 @@ export function Shell() {
       <nav
         aria-label="Main"
         className={cn(
-          'grid flex-none auto-cols-fr grid-flow-col border-t bg-card pb-[env(safe-area-inset-bottom)] md:flex md:w-24 md:flex-col md:gap-1 md:border-t-0 md:border-r md:p-3 md:pt-[calc(0.75rem+env(safe-area-inset-top))]',
+          'grid flex-none auto-cols-fr grid-flow-col border-t bg-card pb-[env(safe-area-inset-bottom)] md:flex md:w-24 md:flex-col md:gap-1 md:overflow-y-auto md:border-t-0 md:border-r md:p-3 md:pt-[calc(0.75rem+env(safe-area-inset-top))]',
           isWide && 'lg:w-60'
         )}
       >
-        <p className={cn('hidden justify-center px-2 pt-3 pb-4 md:flex', isWide && 'lg:justify-start')}>
+        <p
+          className={cn(
+            'hidden justify-center px-2 pt-3 pb-4 md:flex md:[@media(max-height:28rem)]:hidden',
+            isWide && 'lg:justify-start'
+          )}
+        >
           <Logo className={cn('h-8', isWide && 'lg:hidden')} />
           {isWide && <Logo name className="hidden h-8 lg:block" />}
         </p>

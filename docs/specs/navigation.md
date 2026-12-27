@@ -74,7 +74,7 @@ On the web, a button at the head of the side menu folds it to icons with small n
 
 Notifications is a place in the menu, just before Settings, at every size of screen. Its address stays `/notifications`. A number counts what is waiting, in the color of the most urgent, on its icon where the menu is a phone's bar or icons, and at the end of its row in the full side menu.
 
-It is the only way in, so it is in one place on every page. The menu stays while an app is open, and Notifications with it, so the bar over the app has none. On a phone its tab [always shows](#five-places-on-a-phone).
+That is its one place on every page. A message over the page can lead there too. The menu stays while an app is open, and Notifications with it, so the bar over the app has none. On a phone its tab [always shows](#five-places-on-a-phone).
 
 ## An open app
 

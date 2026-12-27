@@ -24,7 +24,7 @@ A rule marked **ours** is our own choice where Google gives none.
 
 ## Moving around
 
-- Three to five places in the main menu, each with one or two words. [Material](https://m3.material.io/components/navigation-bar/guidelines) **Ours:** they are the dashboards, then Data and Settings, as [the main menu](../specs/navigation.md) says. With more than five, the fifth on a phone is More, which opens a sheet with the rest.
+- Three to five places in the main menu, each with one or two words. [Material](https://m3.material.io/components/navigation-bar/guidelines) **Ours:** they are the dashboards, then Data, Notifications and Settings, as [the main menu](../specs/navigation.md) says. With more than five, the fourth is Notifications and the fifth on a phone is More, which opens a sheet with the rest.
 - The menu is a bar at the bottom of a phone and a rail at the side of a tablet, never both. [Material](https://m3.material.io/components/navigation-rail/guidelines)
 - The open place has a filled icon, and the others are outlined. [Material](https://m3.material.io/components/navigation-bar/guidelines)
 - Touching the open place again scrolls to the top. [Material](https://m3.material.io/components/navigation-bar/guidelines) **Ours:** it also goes back to that place's first page.

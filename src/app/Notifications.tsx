@@ -3,6 +3,7 @@ import { Bell } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
 import { useAccessRequests } from '@/notifications/AccessRequest'
 import { useHousekeeping } from '@/notifications/housekeeping'
+import { mostUrgent } from '@/notifications/model'
 import { useBoatNotifications } from '@/server/connection'
 import { useIsAdmin } from '@/server/queries'
 import { menuIcon, menuItem } from './navigation'
@@ -24,9 +25,10 @@ function ForAdmins({ isWide }: { isWide: boolean }) {
 function BellLink({ isWide, forAdmins = 0 }: { isWide: boolean; forAdmins?: number }) {
   const { pathname } = useLocation()
   // One that was acknowledged stays listed while it lasts, and no longer waits on anyone.
-  const waiting = useBoatNotifications().filter((n) => !n.isAcknowledged)
-  const count = waiting.length + forAdmins
-  const color = waiting[0] ? COLOR[waiting[0].level] : 'bg-primary'
+  const notifications = useBoatNotifications()
+  const count = notifications.filter((n) => !n.isAcknowledged).length + forAdmins
+  const urgent = mostUrgent(notifications)
+  const color = urgent ? COLOR[urgent.level] : 'bg-primary'
   return (
     <Link
       to="/notifications"
@@ -48,7 +50,8 @@ function BellLink({ isWide, forAdmins = 0 }: { isWide: boolean; forAdmins?: numb
           </span>
         )}
       </span>
-      <span className="max-w-full truncate">Notifications</span>
+      {/* The longest name in the menu, which is just wider than its place on the narrowest phones. */}
+      <span className="max-w-full truncate max-[22rem]:tracking-tight">Notifications</span>
       {count > 0 && isWide && (
         <span
           className={cn(
