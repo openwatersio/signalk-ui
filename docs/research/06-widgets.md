@@ -9,7 +9,7 @@ The apps themselves, their audiences and the wider extension mechanisms are in [
 ## Summary
 
 - **No Signal K app has a published widget format.** KIP and Skip share a private shape, `{type, uuid, config}` with named path slots, wrapped in a grid library's node. Both save defaults merged into every widget and mix form flags into the data. KIP's wrapper changes in version 5.
-- **The one third-party widget contract that has shipped is Plotter Extensions**, hosted by Freeboard-SK and two other chartplotters. It is an iframe per widget and a message bus.
+- **The one third-party widget contract that has shipped is Plotter Extensions**, hosted by two chartplotters, Freeboard-SK and [Winga](https://github.com/daniel-freiermuth/winga-chart-plotter). Binnacle hosted it for a few days in June 2026 and [removed it](https://github.com/NearlCrews/signalk-binnacle/blob/main/CHANGELOG.md), because what plugins added didn't match its design. It is an iframe per widget and a message bus.
 - **No open standard covers live instrument tiles.** The nearest are card formats (Adaptive Cards), server-driven UI (DivKit) and agent UI (A2UI). None has a gauge.
 - **Declarative definitions survive a move to native; code does not.** Home Assistant merged a SwiftUI dashboard renderer into its iOS app on 2026-12-22. It draws the same dashboard configuration and drops custom cards, which are JavaScript.
 - **The phone operating systems already define widgets as data plus a declared settings schema**, drawn by the system with no widget code running. Wear OS goes furthest, with typed expressions the renderer evaluates against live values.
@@ -318,7 +318,7 @@ All inference.
 - Whether KIP 5's format changes again before release.
 - Whether the server maintainers would welcome a Plotter Extensions host that isn't a chartplotter. The API's author does, and says so in [issue 91](https://github.com/openwatersio/signalk-ui/issues/91).
 - The cost of iframes or of twenty live SVG tiles on an old tablet. Nothing was measured.
-- Binnacle's Plotter Extensions host, and the 28 extension packages one by one.
+- The 28 Plotter Extensions packages one by one.
 - How complete each card is in Home Assistant's iOS native renderer, which is for TestFlight only and doesn't draw custom cards. Its Android app shows dashboards in a web view, and no native renderer for it was found ([widget platforms](12-widget-platforms.md#native-clients)).
 - The text of ISA-101 and of NMEA OneNet, neither of which is public.
 - Per-element SVG bindings in Ignition Perspective.

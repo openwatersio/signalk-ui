@@ -3,7 +3,6 @@ import { cn } from 'cn'
 import { ChevronLeft } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { MoreMenu } from '@/app/MoreMenu'
-import { Notifications } from '@/app/Notifications'
 import { useTitle } from '@/app/title'
 import { usePublishedHeight } from '@/components/usePublishedHeight'
 import { Button } from '@/components/ui/button'
@@ -103,7 +102,6 @@ export function Page({
         {center && <div className="flex min-w-0 justify-center">{center}</div>}
         <div className="flex flex-none items-center justify-end gap-2">
           {actions}
-          {!isBusy && <Notifications />}
           {!isBusy && <MoreMenu>{menu}</MoreMenu>}
         </div>
       </div>

@@ -48,6 +48,15 @@ These would help other clients the most:
 - **In this UI:** it reads and writes back, and stops if the read fails. Each person's own preset is saved as a JSON Patch on application data, which the server applies under a file lock.
 - **Custom presets too:** `PUT /presets/custom/:name` replaces the whole preset with no version check, so two admins editing one preset at once lose whichever save lands first.
 
+## A connection can only be saved whole
+
+- **Where:** `src/interfaces/providers.ts`, `PUT /skServer/providers/:id`. It applies every setting it is sent to the connection, and doesn't check what the sender last read.
+- **What happens:** enabling or disabling a connection means sending all of it. A client that sends an older copy puts back whatever has changed since, such as an address someone corrected on another screen. Nothing tells a client that a connection changed, so a list left open is older than it looks.
+- **Evidence:** reproduced on the 2.38.2 server the browser tests run against: a connection's address was changed, and disabling it from a list read before that put the old address back.
+- **In this UI:** the switch on Connections reads the connection again and sends that copy with only "enabled" changed. A change that lands between that read and the save is still lost.
+- **What would need to change:** a way to enable or disable a connection alone, or a save that is refused when the connection has changed since it was read.
+- **Status:** not reported upstream.
+
 ## Only the REST tree says which source is in use
 
 - **Where:** the stream (`sourcePolicy=preferred` or `all`) and `/skServer/livePreferredSources`.
@@ -405,6 +414,15 @@ These would help other clients the most:
 - **What happens:** when npm can't say which server version is the latest, the server takes it to be `0.0.0`. It lists its own update as installing only when the latest version is newer than the one running, so its update drops out of the list, both while it installs and once it waits for a restart.
 - **Evidence:** read in 2.38.0, not yet reproduced.
 - **In this UI:** the bar that asks for a restart goes, and Settings says that Signal K is up to date, though it hasn't restarted. While the update installs, the bar can ask for a restart that other changes wait for, and that would cut the update off.
+- **Status:** not reported upstream.
+
+## A restart cuts off an install
+
+- **Where:** `src/serverroutes.ts`, `PUT /skServer/restart`, and the queue in `src/interfaces/appstore.js`.
+- **What happens:** the server restarts two seconds after it is asked, without looking at what it is installing. An install can also begin in those two seconds. Either is cut off.
+- **Evidence:** read in 2.38.2, not yet reproduced.
+- **In this UI:** the phone apps read the store just before they ask, and don't ask while something is being installed. One that begins after that answer is still cut off. The web asks without reading it again, so an install it hasn't heard of is cut off too.
+- **What would need to change:** refuse a restart while something is being installed, or wait for it, and begin no install once a restart was accepted.
 - **Status:** not reported upstream.
 
 ## A search of the network gets in the way of itself and of new connections
