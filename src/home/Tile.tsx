@@ -13,20 +13,37 @@ import { SIZE_NAMES } from '@/widgets/WidgetSettings'
 import { AppSizes } from './AppSizes'
 import type { Shown } from './layout'
 import { isFocusTaken } from './menuFocus'
+import { AT_CORNER, LINES } from './spacing'
 import { appPath, type App, type AppItem, type FrameItem, type Size, type WidgetItem } from './model'
 
 const ICON =
   'flex h-full w-full flex-col items-center gap-2 rounded-xl px-1 pt-3 pb-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
 
+const iconSize = (isScaled: boolean) => (isScaled ? 'clamp(28px, min(52cqh, 64cqw), 128px)' : 64)
+const SCALED = '[container-type:size] justify-center py-1'
+const NAME = 'line-clamp-2 w-full px-1 text-center text-[13px] leading-tight font-medium break-words'
+
+/** Puts something on the corner of an icon, laid out as the icon and its name are, without being in their link. */
+function OnIcon({ app, isScaled, children }: { app: App; isScaled: boolean; children: ReactNode }) {
+  const size = iconSize(isScaled)
+  return (
+    <div className={cn('pointer-events-none absolute inset-0 z-20', ICON, isScaled && SCALED)}>
+      <span className="relative flex-none" style={{ width: size, height: size }}>
+        {children}
+      </span>
+      {/* Not text of its own, which would be there twice. */}
+      <span data-name={app.name} className={cn(NAME, 'invisible before:content-[attr(data-name)]')} />
+    </div>
+  )
+}
+
 function Icon({ app, isScaled }: { app: App; isScaled: boolean }) {
   return (
     <>
       <span className="rounded-[14px] shadow-sm transition group-hover:scale-105 group-active:scale-95 motion-reduce:transition-none">
-        <PluginIcon plugin={app} size={isScaled ? 'clamp(28px, min(52cqh, 64cqw), 128px)' : 64} />
+        <PluginIcon plugin={app} size={iconSize(isScaled)} />
       </span>
-      <span className="line-clamp-2 w-full px-1 text-center text-[13px] leading-tight font-medium break-words">
-        {app.name}
-      </span>
+      <span className={NAME}>{app.name}</span>
     </>
   )
 }
@@ -112,12 +129,26 @@ export function Tile({
   // A widget opens the value it shows. One with nothing chosen opens its settings.
   const choice = said?.opens
   const path = choice?.path
+  const removal = (at: string) => (
+    <button
+      type="button"
+      aria-label={`Remove ${name}`}
+      onClick={onRemove}
+      className={cn(
+        'absolute flex size-7 items-center justify-center rounded-full bg-muted text-foreground shadow-sm ring-1 ring-border outline-none focus-visible:ring-3 focus-visible:ring-ring/50 in-data-photo:bg-black/55 in-data-photo:backdrop-blur-md',
+        at
+      )}
+    >
+      <Minus className="size-4" strokeWidth={3} />
+    </button>
+  )
   return (
     <li ref={setNodeRef} style={style} className={cn('flex min-w-0', className)}>
       <div
         style={isEditing ? wiggle(item.id, widget ? 0.4 : 1) : undefined}
         className={cn(
           'relative flex w-full motion-reduce:animate-none',
+          widget && LINES,
           isEditing && !isDragging && !isOpen && 'animate-wiggle'
         )}
       >
@@ -155,9 +186,14 @@ export function Tile({
           className={cn(
             'transition-transform select-none [-webkit-touch-callout:none] [-webkit-user-drag:none] motion-reduce:transition-none',
             widget
-              ? 'block h-full w-full rounded-xl p-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
+              ? cn(
+                  'block h-full w-full rounded-xl p-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                  'in-data-[spacing=none]:rounded-none in-data-[spacing=none]:p-0 in-data-[spacing=none]:focus-visible:ring-inset',
+                  // It goes over others, and has no surface of its own to hide them.
+                  isDragging && 'in-data-[spacing=none]:bg-(--solid)'
+                )
               : ICON,
-            app && given && '[container-type:size] justify-center py-1',
+            app && given && SCALED,
             // While editing, a finger moving on a tile is a drag, not a scroll.
             // The icon answers a pointer only where a touch opens the app.
             isEditing ? 'cursor-grab touch-none' : 'group touch-manipulation',
@@ -170,19 +206,15 @@ export function Tile({
             widget && <Widget item={given ? { ...widget, size: given } : widget} context={context} />
           )}
         </Link>
-        {isEditing && !isDragging && (
-          <button
-            type="button"
-            aria-label={`Remove ${name}`}
-            onClick={onRemove}
-            className={cn(
-              'absolute flex size-7 items-center justify-center rounded-full bg-muted text-foreground shadow-sm ring-1 ring-border outline-none focus-visible:ring-3 focus-visible:ring-ring/50 in-data-photo:bg-black/55 in-data-photo:backdrop-blur-md',
-              widget || given ? '-top-1.5 -left-1.5 z-20' : 'top-0.5 left-1/2 -ml-[42px]'
-            )}
-          >
-            <Minus className="size-4" strokeWidth={3} />
-          </button>
-        )}
+        {isEditing &&
+          !isDragging &&
+          (app ? (
+            <OnIcon app={app} isScaled={!!given}>
+              {removal('pointer-events-auto -top-2.5 -left-2.5')}
+            </OnIcon>
+          ) : (
+            removal(cn('z-20', AT_CORNER))
+          ))}
         {!isDragging && handles}
       </div>
       <DropdownMenu open={isEditing && isOpen} onOpenChange={setIsOpen}>

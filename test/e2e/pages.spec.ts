@@ -594,7 +594,8 @@ test('the name has room at every size, and the page under it doesn’t move', as
       const before = (await icon.boundingBox())!
       await edit(page)
       expect((await naming(page).boundingBox())!.width).toBeGreaterThan(200)
-      expect(Math.abs((await icon.boundingBox())!.y - before.y)).toBeLessThan(2)
+      // A window that was just resized can still be changing how the dashboard is laid out.
+      await expect.poll(async () => Math.abs(((await icon.boundingBox())?.y ?? Infinity) - before.y)).toBeLessThan(2)
       expect(await page.locator('main').evaluate((main) => main.scrollWidth - main.clientWidth)).toBe(0)
       await page.keyboard.press('Escape')
     }

@@ -151,9 +151,9 @@ export function Board({ arranging, box: given, least = 2.25, className, children
               aria-hidden
               data-landing
               style={percent(landing, rows)}
-              className="pointer-events-none z-10 p-1 transition-[left,top] duration-150 motion-reduce:transition-none"
+              className="pointer-events-none z-10 p-1 transition-[left,top] duration-150 in-data-[spacing=none]:p-0 motion-reduce:transition-none"
             >
-              <div className="size-full rounded-xl bg-primary/15 ring-2 ring-primary ring-inset" />
+              <div className="size-full rounded-xl bg-primary/15 ring-2 ring-primary ring-inset in-data-[spacing=none]:rounded-none" />
             </div>
           )}
         </div>

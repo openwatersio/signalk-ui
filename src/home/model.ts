@@ -93,6 +93,8 @@ export interface LayoutPage {
   name?: string
   /** One of the names in `PAGE_ICONS`. */
   icon?: string
+  /** One of `SPACINGS`. Read it through `spacingOf` in home/spacing. */
+  spacing?: string
   items: LayoutItem[]
   /**
    * How 0.1 and 0.2 saved a page made from a preset: by the preset's name, with `items` holding only what was added to it. The

@@ -35,7 +35,7 @@ function Measure({ onMeasure }: { onMeasure: (boxes: Boxes) => void }) {
     <div ref={root} aria-hidden className="invisible absolute h-0 w-0 overflow-hidden">
       {SCREEN_IDS.map((screen) => (
         <div key={screen} className="@container" style={{ width: SCREENS[screen].grid }}>
-          <ul className={GRID}>
+          <ul className={GRID.loose}>
             {(Object.keys(SPANS) as Size[]).map((size) => (
               // Home leaves the same space around a widget, for its focus ring.
               <li key={size} className={cn('flex min-w-0 p-1', SPANS[size])}>

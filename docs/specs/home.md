@@ -303,6 +303,7 @@ A layout has an `id`, a `name` and a list of dashboards. The list is called `pag
 | Field | Meaning |
 | --- | --- |
 | `id`, `name`, `icon` | The dashboard. `icon` is one of a set of names this UI has pictures for |
+| `spacing` | `none`, `tight` or `loose`. Without one, or with one a version doesn't know, it is `tight`. The iOS and Android apps don't read it |
 | `items` | What is on it. A [widget](widgets.md#a-widget-on-a-dashboard), an app's icon as `app`, or an [app frame](#app-frames) as `frame` |
 | `id` of an item | Its own, for a widget or a frame, so one app can have several frames. An icon has the app's, since it is on a dashboard once. Versions 0.1 and 0.2 keep only the first of an icon that is on several dashboards |
 | `app` | The app a frame shows |
@@ -310,6 +311,21 @@ A layout has an `id`, a `name` and a list of dashboards. The list is called `pag
 | `size` | A widget's size on a phone, in units of the phone's grid, and what it starts from before it has a place. Released versions and the iOS and Android apps read only this |
 
 The list is the order a phone shows. It follows the reading order when things are moved on a larger screen, until someone changes it on a phone. So the frame a phone runs is the one that is read first. Older versions only change the list, so something moved with one stays where it was on a larger screen.
+
+## Spacing
+
+Each dashboard has its own spacing, chosen in its "…" menu while editing. The dashboard shows a choice as it is made, and Cancel puts it back.
+
+| Spacing | What it does |
+| --- | --- |
+| **None** | Panes and widgets touch each other and the edges of the page, with a thin line between them. They have no rounded corners, and widgets no surface of their own, except over a photo, where their glass keeps them readable |
+| **Tight** | 8 px between panes and widgets, and between them and the edges of the page. It is what a dashboard has until someone chooses |
+| **Loose** | 8 px between them on a tablet and larger, and more on a phone, inside the page's usual margins |
+
+- **App icons keep the room around them** at every spacing, since they have no edge of their own to line up.
+- **Nothing changes place.** On a tablet and larger the grid has the same cells, only larger or smaller. On a phone, none and tight fit four in a row where loose fits three, so things can be in another row.
+- **An app that runs isn't started over** when the spacing changes.
+- **On a phone** a pane reaches the edges of the screen at every spacing, and the widgets in the panel over it follow the dashboard's.
 
 ## Presets
 
@@ -353,7 +369,6 @@ In the order they'd likely be built:
 | Whether 24 by 16 is the right grid | On an 11 inch tablet with the menu beside it, a cell is about 37 by 45 px, so the smallest widget is three by three. Not tried on a real tablet or helm display |
 | Where the header goes on a dashboard that fills the screen | On Home only. A dashboard with a frame needs the height |
 | How many frames keep running | Those of the last two dashboards shown. Not measured on an old tablet |
-| How much space is between things on a dashboard | Not settled. The gaps suit widgets and look wide between apps. Either every dashboard is tighter, or a dashboard has a setting for it |
 | Whether a plugin can ship a preset | Not yet. A preset is code, and plugins ship data |
 | A layout for the whole boat when security is disabled | Leave it in the browser until someone asks. Keeping it on the server means this UI's plugin stores it |
 | What admins land on | Home, like everyone else |
