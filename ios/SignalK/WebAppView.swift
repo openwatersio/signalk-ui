@@ -140,6 +140,8 @@ final class WebAppPage: NSObject {
     @ObservationIgnored private var isNextForForm = false
     /// The same of what WebKit asked about last, which can be a place on the page that shows.
     @ObservationIgnored private var isAskedForForm = false
+    /// Where the last form was sent from.
+    @ObservationIgnored private var form: URL?
     /// What the page is asking, until someone has answered.
     @ObservationIgnored private var questions: [UUID: (UIAlertController, CheckedContinuation<Bool, Never>)] = [:]
     @ObservationIgnored private var link: Connection?
@@ -205,7 +207,7 @@ final class WebAppPage: NSObject {
         Self.all.add(self)
         start = url
         hasArrived = false
-            isForForm = false
+        isForForm = false
         reload()
     }
 
@@ -317,7 +319,14 @@ final class WebAppPage: NSObject {
     func reload() {
         if isForForm, isTab { return leave() }
         startWaiting()
-        if hasArrived, !isForForm { view?.reload() } else if let start { view?.load(URLRequest(url: start)) }
+        if hasArrived, !isForForm {
+            view?.reload()
+            return
+        }
+        guard var page = isForForm ? form ?? start : start else { return }
+        // WebKit loads nothing when only the part after # differs, as when a form's answer has the address of the form.
+        if isForForm, page.withoutFragment == view?.url?.withoutFragment { page = page.withoutFragment }
+        view?.load(URLRequest(url: page))
     }
 
     /// Says why nothing is there. A boat that comes back still opens the page.
@@ -366,6 +375,7 @@ extension WebAppPage: WKNavigationDelegate, WKUIDelegate {
         guard let url = action.request.url, action.targetFrame?.isMainFrame != false else { return .allow }
         if isOurs(url) || url.scheme == "about" || url.scheme == "blob" {
             isAskedForForm = action.request.httpMethod != "GET"
+            if isAskedForForm, !isForForm { form = webView.url }
             return .allow
         }
         // Only something someone touched may leave the app. A page can't send them away on its own.
@@ -534,4 +544,12 @@ extension WebAppPage: WKDownloadDelegate {
     }
 
     private func remove(_ folder: URL) { try? FileManager.default.removeItem(at: folder) }
+}
+
+extension URL {
+    fileprivate var withoutFragment: URL {
+        var parts = URLComponents(url: self, resolvingAgainstBaseURL: true)
+        parts?.fragment = nil
+        return parts?.url ?? self
+    }
 }
