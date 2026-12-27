@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -222,13 +223,22 @@ it('passes on how a command ended, and each line it wrote', async () => {
   expect(await follow('./no-such-command', [], { minutes: 1 })).toEqual({ code: 1, result: 'failed' })
 })
 
-it('stops a command that takes too long, even when what it started keeps its output open', async () => {
-  vi.stubEnv('CI', 'true')
-  const code = `require('node:child_process').spawn('sleep', ['20'], { stdio: 'inherit' }); setInterval(() => {}, 1000)`
+it('stops a command that takes too long, and ends even when what it started keeps its output open', () => {
+  const inner = `require('node:child_process').spawn('sleep', ['30'], { stdio: ['ignore', 'inherit', 'ignore'] }); setInterval(() => {}, 1000)`
+  const outer = `import { follow } from './scripts/test-logs/follow.mjs'
+    const { result } = await follow(process.execPath, ['-e', ${JSON.stringify(inner)}], { minutes: 0.5 / 60, onLine() {} })
+    console.error(result)`
   const began = Date.now()
-  const ended = await follow(process.execPath, ['-e', code], { minutes: 0.5 / 60, onLine: () => {} })
-  expect(ended).toEqual({ code: 1, result: 'timedout' })
-  expect(Date.now() - began).toBeLessThan(10_000)
+  const env = { ...process.env, CI: 'true' }
+  // The one that stays has the output of this one too, so only the time and the errors are looked at.
+  const { stderr } = spawnSync(process.execPath, ['--input-type=module', '-e', outer], {
+    env,
+    stdio: ['ignore', 'ignore', 'pipe'],
+    encoding: 'utf8',
+    timeout: 14_000
+  })
+  expect(stderr).toBe('timedout\n')
+  expect(Date.now() - began).toBeLessThan(12_000)
 }, 15_000)
 
 it('leaves out what a machine is when told to', () => {

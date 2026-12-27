@@ -28,7 +28,9 @@ export async function follow(command, args, { cwd, minutes, onLine }) {
     })
   )
   // The last of its output can come after it has ended. What it started can also outlive it and keep the output open.
-  if (onLine) await Promise.race([closed, setTimeout(5000, undefined, { ref: false })])
+  if (onLine) await Promise.race([closed, setTimeout(5000)])
+  // Otherwise this program would stay for as long as that does.
+  started.stdout?.destroy()
   clearTimeout(limit)
   return { code: code ?? 1, result: code === 0 ? 'passed' : isLate ? 'timedout' : 'failed' }
 }
