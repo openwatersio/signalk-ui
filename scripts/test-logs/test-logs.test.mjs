@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { changes } from './compare.mjs'
 import { testsIn } from './gradle.mjs'
 import { Log } from './log.mjs'
+import Reporter from './playwright.mjs'
 import { processes, seconds, Usage } from './usage.mjs'
 
 const MB = 1024 ** 2
@@ -51,10 +52,9 @@ it('counts a process by its command, or as what started it, and leaves out what 
     one(5, 1, 'worker', 7),
     one(9, 0, 'chrome', 90)
   ])
-  // The tab could still be a copy of its parent, so its memory counts from the next look.
   expect(usage.of()).toEqual({
     cpu: { Playwright: 1, tests: 8, browser: 5 },
-    memory: { Playwright: 10 * MB, tests: 20 * MB, browser: 10 * MB }
+    memory: { Playwright: 10 * MB, tests: 20 * MB, browser: 20 * MB }
   })
   expect(usage.of(2).cpu).toEqual({ tests: 1, browser: 5 })
   expect(usage.groups).toEqual([2, 5])
@@ -71,6 +71,70 @@ it('counts the time of a process that ended once, even when its parent reports i
   // And one that nothing saw while it ran.
   usage.add([one(1, 0, 'chrome', 1, { ended: 6.5 })])
   expect(usage.of().cpu).toEqual({ browser: 7.5 })
+})
+
+it('counts the time of processes that ended together once', () => {
+  const usage = new Usage({ kinds: KINDS })
+  usage.add([one(1, 0, 'chrome', 0)])
+  usage.add([one(1, 0, 'chrome', 0), one(2, 1, 'sh', 1), one(3, 2, 'npm', 4)])
+  usage.add([one(1, 0, 'chrome', 0, { ended: 5 })])
+  expect(usage.of().cpu).toEqual({ browser: 5 })
+})
+
+it('leaves out the memory of a copy that is starting, and keeps the kind of a process that is ending', () => {
+  const usage = new Usage({ kinds: KINDS, otherwise: 'main' })
+  usage.add([one(1, 0, 'node', 0)])
+  usage.add([one(1, 0, 'node', 0), one(2, 1, 'node', 0), one(3, 1, '(node)', 0), one(4, 1, 'worker', 0)])
+  expect(usage.of().memory).toEqual({ main: 10 * MB, tests: 10 * MB })
+  usage.add([one(1, 0, 'node', 0), one(4, 1, '(node)', 2)])
+  expect(usage.of()).toEqual({ cpu: { main: 0, tests: 2 }, memory: { main: 10 * MB, tests: 10 * MB } })
+})
+
+it('leaves out what a browser test typed or opened', async () => {
+  const folder = mkdtempSync(path.join(tmpdir(), 'test-logs-'))
+  const before = process.cwd()
+  process.chdir(folder)
+  try {
+    const reporter = new Reporter()
+    reporter.onBegin({ workers: 1 })
+    const step = (category, title) => ({ category, title, duration: 1, steps: [] })
+    reporter.onTestEnd(
+      { titlePath: () => ['', 'tablet', 'a.spec.ts', 'signs in'], location: { file: 'a.spec.ts', line: 1 } },
+      {
+        status: 'passed',
+        duration: 5,
+        startTime: new Date(),
+        annotations: [],
+        steps: [
+          step('pw:api', 'Fill "crew-password"'),
+          step('pw:api', 'Navigate to "/?token=x"'),
+          step('expect', 'Expect "toBe"')
+        ]
+      }
+    )
+    await reporter.onEnd({ status: 'passed' })
+  } finally {
+    process.chdir(before)
+  }
+  const [test] = readFileSync(path.join(folder, 'test-logs/browser/tests.jsonl'), 'utf8')
+    .split('\n')
+    .map((line) => line && JSON.parse(line))
+  expect(test.steps.map(({ title }) => title)).toEqual(['Fill', 'Navigate to', 'Expect "toBe"'])
+})
+
+it('leaves a log when the run failed before its first test', async () => {
+  const folder = mkdtempSync(path.join(tmpdir(), 'test-logs-'))
+  const before = process.cwd()
+  process.chdir(folder)
+  try {
+    await new Reporter().onEnd({ status: 'timedout' })
+  } finally {
+    process.chdir(before)
+  }
+  expect(JSON.parse(readFileSync(path.join(folder, 'test-logs/browser/run.json'), 'utf8'))).toMatchObject({
+    result: 'timedout',
+    tests: 0
+  })
 })
 
 it('writes a line for each test and each second, with nothing about what ran', async () => {
@@ -102,7 +166,7 @@ it('writes a line for each test and each second, with nothing about what ran', a
 
 it('reads the tests in a report from Gradle', () => {
   const report = `<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="io.a.SidesTest" tests="4" timestamp="2026-12-26T22:03:02.000Z" hostname="secret" time="4">
+<testsuite name="io.a.SidesTest" tests="3" timestamp="2026-12-26T22:03:02.000Z" hostname="secret" time="4">
   <testcase name="is &quot;a&quot; &lt; b" classname="io.a.SidesTest" time="1.5"/>
   <testcase name="breaks" classname="io.a.SidesTest" time="2"><failure message="no">at io.a</failure></testcase>
   <testcase name="waits" classname="io.a.SidesTest" time="0"><skipped/></testcase>
@@ -133,4 +197,6 @@ it('finds the tests that became slower by more than a slow machine explains', ()
   expect(slower.map(({ name }) => name)).toEqual(['t3'])
   expect(faster.map(({ name }) => name)).toEqual(['t4'])
   expect(added).toEqual([{ name: 'extra', seconds: 2 }])
+  expect(changes(run({ a: 3 }), [run({ a: 0 })])).toBeUndefined()
+  expect(changes(run({}), [run(usual)])).toBeUndefined()
 })

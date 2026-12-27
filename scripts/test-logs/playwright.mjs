@@ -15,7 +15,8 @@ const round = (milliseconds) => Math.round(milliseconds) / 1000
 const flat = (steps, depth = 0) =>
   steps.flatMap(({ title, category, duration, location, steps: inside }) => [
     {
-      title: title.slice(0, 120),
+      // Without what a test typed or opened.
+      title: category === 'pw:api' ? title.replace(/\s*["'`].*$/s, '') : title.slice(0, 120),
       category,
       seconds: round(duration),
       depth,
@@ -28,9 +29,13 @@ const flat = (steps, depth = 0) =>
 export default class {
   #log = new Log('browser', { root: process.pid, group: 'tests', otherwise: 'Playwright', kinds: KINDS })
 
+  // Naming the tests isn't a run.
+  #isRun = !process.argv.includes('--list')
+
   printsToStdio = () => false
 
   onBegin(config) {
+    if (!this.#isRun) return
     // Building the UI and preparing the servers came first.
     this.#log.start({ workers: config.workers, setup: Math.round(process.uptime()) })
   }
@@ -56,5 +61,5 @@ export default class {
     )
   }
 
-  onEnd = ({ status }) => this.#log.end(status, 'Browser tests')
+  onEnd = ({ status }) => (this.#isRun ? this.#log.end(status, 'Browser tests') : undefined)
 }

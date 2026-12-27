@@ -112,6 +112,8 @@ export class Usage {
     const { kinds, group, root, otherwise = 'other' } = this.#options
     const byPid = new Map(found.map((one) => [one.pid, one]))
     const placed = new Map()
+    // One that is ending no longer shows its command: nothing on Linux, and its name in brackets on a Mac.
+    const commandOf = (one) => (/^(\(.*\))?\s*$/.test(one.command) && this.#last.get(one.id)?.command) || one.command
     const place = (one) => {
       if (placed.has(one.pid)) return placed.get(one.pid)
       // Stops at a process that is its own parent.
@@ -119,7 +121,7 @@ export class Usage {
       const parent = byPid.get(one.parent)
       const above = one.pid !== root && parent ? place(parent) : undefined
       if (root && one.pid !== root && !above) return undefined
-      const kind = kinds.find(([, pattern]) => pattern.test(one.command))?.[0] ?? above?.kind ?? otherwise
+      const kind = kinds.find(([, pattern]) => pattern.test(commandOf(one)))?.[0] ?? above?.kind ?? otherwise
       const where = { kind, group: kind === group ? one.pid : above?.group }
       placed.set(one.pid, where)
       return where
@@ -127,13 +129,18 @@ export class Usage {
     const now = new Map()
     for (const one of found) {
       const where = place(one)
-      if (where) now.set(one.id, { ...one, ...where })
+      if (where) now.set(one.id, { ...one, command: commandOf(one), ...where })
     }
+    const lastByPid = new Map([...this.#last.values()].map((one) => [one.pid, one]))
     for (const [id, gone] of this.#last)
       if (!now.has(id)) {
-        const parent = byPid.get(gone.parent)?.id
-        if (parent) this.#counted.set(parent, (this.#counted.get(parent) ?? 0) + gone.own + gone.ended)
+        const known = gone.own + gone.ended + (this.#counted.get(id) ?? 0)
         this.#counted.delete(id)
+        // Its parent can have ended too, and then what started that one reports the time of both.
+        let above = gone.parent
+        while (!byPid.has(above) && lastByPid.has(above)) above = lastByPid.get(above).parent
+        const heir = byPid.get(above)?.id
+        if (heir) this.#counted.set(heir, (this.#counted.get(heir) ?? 0) + known)
       }
     this.#memory = new Map([[undefined, {}]])
     for (const [id, one] of now) {
@@ -142,7 +149,7 @@ export class Usage {
       const known = Math.min(ended, this.#counted.get(id) ?? 0)
       if (known) this.#counted.set(id, this.#counted.get(id) - known)
       // A process that is just starting is still a copy of its parent, whose memory would count twice.
-      const isStarting = !before && !kinds.some(([, pattern]) => pattern.test(one.command))
+      const isStarting = !before && [byPid.get(one.parent)?.command, ''].includes(one.command.replace(/^\(.*\)$/, ''))
       const used = Math.max(0, one.own - (before?.own ?? 0)) + ended - known
       for (const key of new Set([undefined, one.group])) {
         const total = this.#totals.get(key) ?? {}

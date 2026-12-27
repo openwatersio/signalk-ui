@@ -5,6 +5,7 @@
 //   npm run test:compare -- --branch my-change    a branch's last run, against main's
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { duration } from './log.mjs'
 import { sum } from './usage.mjs'
@@ -33,7 +34,9 @@ export function changes(last, earlier) {
   const both = [...now]
     .filter(([name]) => before.has(name))
     .map(([name, seconds]) => ({ name, seconds, usual: median(before.get(name)) }))
-  const ratio = sum(both.map(({ seconds }) => seconds)) / sum(both.map(({ usual }) => usual)) || 1
+  const usually = sum(both.map(({ usual }) => usual))
+  if (!usually) return undefined
+  const ratio = sum(both.map(({ seconds }) => seconds)) / usually
   const changed = both
     .map((test) => ({ ...test, more: test.seconds - test.usual * ratio }))
     .filter(({ more, seconds, usual }) => Math.abs(more) > 1 && Math.abs(more) > Math.min(seconds, usual * ratio) / 2)
@@ -70,7 +73,8 @@ function runs(suite, branch, count) {
     return {
       ...JSON.parse(readFileSync(`${folder}/run.json`, 'utf8')),
       id: run.id,
-      commit: run.head_sha,
+      // The log has the commit that was tested, which for a pull request is its merge into main.
+      head: run.head_sha,
       tests: lines
         .split('\n')
         .filter(Boolean)
@@ -94,12 +98,13 @@ function main() {
   const [suite = 'browser'] = positionals
   const count = Number(values.runs)
   const onMain = runs(suite, 'main', count)
-  const compared = values.branch === 'main' ? onMain : [...runs(suite, values.branch, 1), ...onMain]
-  if (!compared.length) return console.log(`No run on ${values.branch} has logs of the ${suite} tests.`)
+  const own = values.branch === 'main' ? onMain : runs(suite, values.branch, 1)
+  if (!own.length) return console.log(`No run on ${values.branch} has logs of the ${suite} tests.`)
+  const compared = own === onMain ? onMain : [...own, ...onMain]
   console.table(
     compared.map((run) => ({
       Began: run.began.slice(0, 16).replace('T', ' '),
-      Commit: run.commit.slice(0, 8),
+      Commit: run.head.slice(0, 8),
       Run: run.id,
       Result: run.result,
       Took: run.seconds ? duration(run.seconds) : '',
@@ -113,7 +118,9 @@ function main() {
   const [last, ...others] = compared
   const earlier = others.filter(({ result }) => result === 'passed')
   if (!earlier.length) return console.log('There is no earlier run that passed to compare the first one with.')
-  const { ratio, slower, faster, added } = changes(last, earlier)
+  const found = changes(last, earlier)
+  if (!found) return console.log('The first run passed no test that the others have a time for.')
+  const { ratio, slower, faster, added } = found
   console.log(
     `The first run's tests took ${ratio.toFixed(2)} times what they usually take in the ${earlier.length} others that passed.`
   )
@@ -123,4 +130,4 @@ function main() {
   list('New:', added, ({ seconds }) => duration(seconds))
 }
 
-if (import.meta.main) main()
+if (process.argv[1] === fileURLToPath(import.meta.url)) main()

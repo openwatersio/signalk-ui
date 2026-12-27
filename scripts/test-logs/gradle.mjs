@@ -9,9 +9,11 @@ import { Log } from './log.mjs'
 
 /** Gradle works in a process that outlives the command, so everything on the machine is measured. */
 const KINDS = [
-  ['tests', /Gradle Test Executor|GradleWorkerMain/],
+  ['tests', /Gradle Test Executor/],
   ['Gradle', /GradleDaemon|GradleWrapperMain|gradle-wrapper\.jar/]
 ]
+/** Below the job's limit in CI, so a build that hangs still leaves its logs. In minutes. */
+const LIMIT = 20
 const NAMES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
 
 const text = (escaped) =>
@@ -47,15 +49,18 @@ async function run(tasks) {
   log.start()
   const gradle = spawn('./gradlew', tasks, { cwd: android, stdio: 'inherit' })
   for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => gradle.kill(signal))
+  let isLate = false
+  const limit = process.env.CI && setTimeout(() => (isLate = gradle.kill()), LIMIT * 60_000)
   const code = await new Promise((resolve, reject) => gradle.once('error', reject).once('exit', resolve))
+  clearTimeout(limit)
   for (const report of globSync('android/*/build/test-results/*/TEST-*.xml').toSorted())
     for (const { test, start } of testsIn(readFileSync(report, 'utf8'))) {
       // Gradle keeps the reports of tests it had no reason to run again.
-      if (start.getTime() < began) continue
+      if (!(start.getTime() >= began)) continue
       log.test({ ...test, file: report.split(path.sep)[1] }, start)
     }
-  await log.end(code === 0 ? 'passed' : 'failed', 'Android tests and build')
+  await log.end(code === 0 ? 'passed' : isLate ? 'timed out' : 'failed', 'Android tests and build')
   process.exitCode = code ?? 1
 }
 
-if (import.meta.main) await run(process.argv.slice(2))
+if (process.argv[1] === fileURLToPath(import.meta.url)) await run(process.argv.slice(2))

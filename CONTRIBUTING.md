@@ -101,7 +101,7 @@ Each checkout runs the browser tests on its own ports, so test runs in different
 
 ### How long the tests take
 
-Every run of the browser tests and the Android tests writes what it took, in CI and on your computer. On GitHub, the run's page shows the total, the most memory and the slowest tests. The full logs are attached to the run as `test-logs-browser` and `test-logs-android`, whether it passed or not, and GitHub keeps them for 90 days. Yours are in `test-logs/`:
+CI writes what each run of the browser tests and the Android tests took. So does `npm run test:e2e` on your computer, and Gradle when you start it with `node scripts/test-logs/gradle.mjs` and the tasks to run. On GitHub, the run's page shows the total, the most memory and the slowest tests. The full logs are attached to the run as `test-logs-browser` and `test-logs-android`, whether it passed or not, and GitHub keeps them for 90 days. Yours are in `test-logs/`:
 
 - `run.json` has the result, the time, the machine, and the processor time and memory of each kind of process.
 - `tests.jsonl` has a line for each test. A browser test's line also has each of its steps, and what its worker's server, browser and test process used while it ran.
@@ -109,7 +109,7 @@ Every run of the browser tests and the Android tests writes what it took, in CI 
 
 `npm run test:compare` downloads the logs of the last 10 runs on `main` with `gh`, and shows which tests changed by more than a slower machine explains. Add `-- --branch my-change` to compare a branch's last run with them, `-- android` for the Android tests, or `-- --runs 30` to look further back.
 
-The `tests` process also serves the UI to the browser, so the two can't be told apart. Memory counts what processes share once for each, so the browser's looks larger than it is; the whole machine's is exact. On a Mac, the time of a process that starts and ends within a second can be missed.
+The `tests` process also serves the UI to the browser, so the two can't be told apart. Memory counts what processes share once for each, so the browser's looks larger than it is. The whole machine's doesn't have that problem, but on a Mac it includes what macOS only keeps to be quicker. Also on a Mac, the time of a process that starts and ends within a second can be missed.
 
 Anyone can read the logs of a run on GitHub. They hold the names of tests, steps and kinds of process. Keep commands, settings and the text of errors out of them.
 

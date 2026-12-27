@@ -32,6 +32,7 @@ export class Log {
   #looks = new Map()
   #looking = Promise.resolve()
   #timer
+  #problem
 
   /**
    * @param {string} suite The folder's name
@@ -63,6 +64,14 @@ export class Log {
   #save = () => writeFileSync(`${this.#folder}/run.json`, `${JSON.stringify(this.#run, null, 2)}\n`)
   #append = (file, value) => appendFileSync(`${this.#folder}/${file}.jsonl`, `${JSON.stringify(value)}\n`)
 
+  /** A run never fails because its logs did. */
+  #queue() {
+    this.#looking = this.#looking.catch((error) => {
+      this.#problem ??= error
+    })
+    return this.#looking
+  }
+
   /** Measures now, and writes a line about it if asked to. */
   look(write = false) {
     this.#looking = this.#looking.then(async () => {
@@ -87,7 +96,7 @@ export class Log {
       })
       this.#line = { ...this.#line, cpu, machine: all.cpu }
     })
-    return this.#looking
+    return this.#queue()
   }
 
   /** What a group used between two times, in milliseconds since 1970. */
@@ -115,29 +124,35 @@ export class Log {
   }
 
   /**
-   * Adds a test that has just ended.
+   * Adds a test that has just ended. What it used is counted from its end back, because its time leaves out the server
+   * that a worker starts before its first test.
    * @param {object} test
    * @param {Date} [began]
    * @param {number} [group] The process that ran it, if only that one and what it started were for this test
    */
   test(test, began, group) {
+    const ended = Date.now()
     const line = () => {
       const { steps, ...about } = test
       const start = began && round((began.getTime() - this.#began) / 1000)
-      const used = group && this.#used(group, began.getTime(), began.getTime() + test.seconds * 1000)
+      const used = group && this.#used(group, ended - test.seconds * 1000, ended)
       this.#tests.push(about)
       this.#append('tests', { ...about, start, ...used, steps })
     }
     if (!group) return line()
     this.look()
     this.#looking = this.#looking.then(line)
+    this.#queue()
   }
 
   /** Finishes the files, and shows the run on its page on GitHub. */
   async end(result, title) {
+    // Whatever comes before the tests can fail too.
+    if (!this.#line) this.start()
     clearInterval(this.#timer)
     const time = (Date.now() - this.#began) / 1000
     await this.look(true)
+    if (this.#problem) console.warn(`The test logs are incomplete: ${this.#problem.message}`)
     const { cpu } = this.#usage.of()
     const { machine: used, ...peak } = this.#peak
     Object.assign(this.#run, {
