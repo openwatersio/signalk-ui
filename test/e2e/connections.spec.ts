@@ -177,7 +177,7 @@ for (const [title, { type, kinds }] of Object.entries(KINDS)) {
         const { options, ...rest } = comparable(there!)
         // It leaves this on every new connection, and only NMEA 2000 reads it.
         if (type !== 'NMEA2000') delete options.useCanName
-        expect(comparable(here!)).toEqual({ ...rest, options })
+        expect.soft(comparable(here!), kind).toEqual({ ...rest, options })
       }
     )
   })

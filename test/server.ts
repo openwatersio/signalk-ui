@@ -1,3 +1,4 @@
+import { stripVTControlCharacters } from 'node:util'
 import { expect, request, test as base } from '@playwright/test'
 import { preview } from 'vite'
 import { SERVER_URL, UI_PORT } from './ports'
@@ -20,7 +21,7 @@ export async function tryEach<T>(all: readonly T[], nameOf: (one: T) => string, 
     const name = nameOf(one)
     await base
       .step(name, () => attempt(one))
-      .catch((error: unknown) => expect.soft(String(error), name).toBe('no error'))
+      .catch((error: unknown) => expect.soft(stripVTControlCharacters(String(error)), name).toBe('no error'))
     if (errors.length > before && ++failed === 5) return
   }
 }
