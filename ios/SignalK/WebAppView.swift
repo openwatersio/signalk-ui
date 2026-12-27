@@ -200,6 +200,7 @@ final class WebAppPage: NSObject {
         self.link = link
         if view != nil, token != session.token { close() }
         token = session.token
+        WebAppFiles.of(session.id).belong(to: token)
         defer { isDue = false }
         if view != nil, !hasMoved {
             // A form that failed says so until someone has read it.

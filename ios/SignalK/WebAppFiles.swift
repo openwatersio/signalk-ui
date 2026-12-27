@@ -32,6 +32,8 @@ final class WebAppFiles: NSObject {
             (self.saved, self.screen, self.place) = (saved, screen, place)
         }
 
+        /// Whether someone can see it. A window behind another keeps its sheet.
+        var isInFront: Bool { place.viewIfLoaded?.window?.windowScene?.activationState == .foregroundActive }
         var isThere: Bool { place.viewIfLoaded?.window != nil && screen.presentingViewController != nil }
         /// What shows of it: the sheet, or on an iPad what someone chose there, which takes the sheet's place.
         var top: UIViewController? { place.viewIfLoaded?.window == nil ? nil : place.presentedViewController }
@@ -57,6 +59,8 @@ final class WebAppFiles: NSObject {
     @ObservationIgnored private let folder: URL
     /// Who the files were fetched as. They hold what that person could see, so nobody else is offered them.
     @ObservationIgnored private var token: String?
+    /// Whether that is known. From when a sign-in ends until a web app opens again, no file is taken.
+    @ObservationIgnored private var hasOwner = false
 
     static func of(_ server: UUID) -> WebAppFiles {
         if let files = all[server] { return files }
@@ -76,7 +80,11 @@ final class WebAppFiles: NSObject {
     }
 
     /// Removes a server's, as when someone signs out.
-    static func forget(_ server: UUID) { all[server]?.clear() }
+    static func forget(_ server: UUID) {
+        guard let files = all[server] else { return }
+        files.clear()
+        (files.token, files.hasOwner) = (nil, false)
+    }
 
     /// Removes what was left when the app last ran.
     static func forgetEarlier() { try? FileManager.default.removeItem(at: kept) }
@@ -84,7 +92,7 @@ final class WebAppFiles: NSObject {
     /// Forgets what another person's web apps saved, before this one's open.
     func belong(to token: String?) {
         if token != self.token { clear() }
-        self.token = token
+        (self.token, hasOwner) = (token, true)
     }
 
     private func clear() {
@@ -101,7 +109,7 @@ final class WebAppFiles: NSObject {
 
     /// Takes over a file that a page asked for.
     func keep(_ download: WKDownload, from link: Connection?, as token: String?, in window: UIWindowScene?) {
-        guard token == self.token else { return download.cancel { _ in } }
+        guard hasOwner, token == self.token else { return download.cancel { _ in } }
         // A folder for each, so that two can have the same name.
         let folder = folder.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         downloads[download] = Download(folder: folder, link: link, window: window)
@@ -132,7 +140,8 @@ final class WebAppFiles: NSObject {
     /// Does what can be done now, and says whether that was all.
     private func isSettled() -> Bool {
         if let offer {
-            if Self.hasAlarm() { offer.isPutAway = true }
+            let hasMoved = !offer.isInFront && WebAppPage.place(on: server, as: token, preferring: nil) != nil
+            if Self.hasAlarm() || hasMoved { offer.isPutAway = true }
             guard let top = offer.top else {
                 if !offer.hasCome, offer.place.viewIfLoaded?.window != nil, Date() < offer.expected { return false }
                 // Nobody chose anything, or its window went.
@@ -142,7 +151,7 @@ final class WebAppFiles: NSObject {
             }
             offer.hasCome = true
             guard offer.isPutAway else { return offer.isThere }
-            if !top.isBeingPresented, !top.isBeingDismissed { offer.place.dismiss(animated: true) }
+            if !top.isBeingPresented, !top.isBeingDismissed { offer.place.dismiss(animated: offer.isInFront) }
             return false
         }
         guard !Self.hasAlarm() else { return true }
@@ -164,10 +173,13 @@ final class WebAppFiles: NSObject {
         let screen = sheet ?? UIAlertController(title: nil, message: "Couldn’t save the file", preferredStyle: .alert)
         let offer = Offer(saved, screen, over: place)
         self.offer = offer
-        (screen as? UIAlertController)?.addAction(UIAlertAction(title: "OK", style: .default) { [weak self] _ in self?.finish(offer) })
-        sheet?.completionWithItemsHandler = { [weak self] activity, isCompleted, _, _ in
-            // Giving up a choice leads back to the sheet, and taking the sheet away isn't someone closing it.
-            if isCompleted || (activity == nil && !offer.isPutAway) { self?.finish(offer) } else { self?.look() }
+        (screen as? UIAlertController)?.addAction(UIAlertAction(title: "OK", style: .default) { [weak self, weak offer] _ in
+            if let offer { self?.finish(offer) }
+        })
+        sheet?.completionWithItemsHandler = { [weak self, weak offer] activity, isCompleted, _, _ in
+            guard let offer else { return }
+            // Giving up a choice leads back to the sheet, and taking the sheet or its window away isn't someone closing it.
+            if isCompleted || (activity == nil && !offer.isPutAway && offer.isInFront) { self?.finish(offer) } else { self?.look() }
         }
         // An iPad shows it beside what was touched, and a page doesn't say where that was.
         let middle: UIView = place.view
@@ -178,8 +190,9 @@ final class WebAppFiles: NSObject {
     }
 
     private func finish(_ offer: Offer) {
-        if self.offer === offer { self.offer = nil }
-        waiting.removeAll { $0 === offer.saved }
+        // One that was taken back is offered again.
+        guard self.offer === offer else { return }
+        self.offer = nil
         if let folder = offer.saved.folder { remove(folder) }
         look()
     }

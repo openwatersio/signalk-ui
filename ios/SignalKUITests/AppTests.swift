@@ -777,6 +777,7 @@ final class AppTests: XCTestCase {
                 """),
             "/more": ("text/html", "<meta name=viewport content='width=device-width'><body style='margin: 80px'><a href='/slow.csv'>Take</a>"),
             "/track.csv": ("text/csv\r\nContent-Disposition: attachment; filename=track.csv", "boat"),
+            "/gone.csv": ("", ""),
             "/slow.csv": ("text/csv\r\nContent-Disposition: attachment; filename=slow.csv", String(repeating: "boat\n", count: 1000))
         ]
         way.slow = ["/slow.csv": 6]
@@ -873,6 +874,36 @@ final class AppTests: XCTestCase {
         see(app.staticTexts["Freeboard-SK"]).tap()
         see(page.links["Track"])
         XCTAssertFalse(sheet.waitForExistence(timeout: 5), "Someone else has the file")
+    }
+
+    /// Signing in changes who looks, without anyone signing out.
+    @MainActor func testFilesOfAWebAppBelongToASignIn() async throws {
+        try await letAnyoneRead(true)
+        let way = try await Way(to: servers[1])
+        way.pages = [
+            "/@signalk/freeboard-sk/": ("text/html", "<meta name=viewport content='width=device-width'><body style='margin: 80px'><a href='/slow.csv'>Slow</a>"),
+            "/slow.csv": ("text/csv\r\nContent-Disposition: attachment; filename=slow.csv", "boat")
+        ]
+        way.slow = ["/slow.csv": 4]
+        launch()
+        connect(to: way.address)
+        see(app.buttons["Continue without signing in"]).tap()
+        see(app.staticTexts["Freeboard-SK"]).tap()
+        let page = app.webViews.firstMatch
+        see(page.links["Slow"]).tap()
+        try await Task.sleep(for: .seconds(2))
+        goBack()
+        try await Task.sleep(for: .seconds(4))
+        go(to: "Account")
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        go(to: "Home")
+        see(app.staticTexts["Freeboard-SK"]).tap()
+        see(page.links["Slow"])
+        let sheet = app.otherElements["ActivityListView"]
+        XCTAssertFalse(sheet.waitForExistence(timeout: 5), "It has a file from before the sign-in")
+        page.links["Slow"].tap()
+        see(sheet)
     }
 
     @MainActor func testWebAppFillsTheScreen() async throws {

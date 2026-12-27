@@ -25,6 +25,8 @@ On an iPhone or iPad, a web app can ask for your location. It gets it only if yo
 
 A web app can also ask you for a file. It gets only the files you choose, and the pictures and videos you take for it. On an iPhone or iPad you allow the camera and microphone first. On Android your camera app takes them. They go to the web app, not to us.
 
+A web app can give you a file too, and you choose where it goes. On an iPhone or iPad, saving a picture to Photos asks for permission to add to them, and doesn't let the app see the ones you have. The app keeps a file only until you have chosen, signed out or closed the app. We don't receive it.
+
 ## Information on your device
 
 The apps keep your list of servers, your sign-in to each one, your settings, and what web apps store. The sign-ins are in the iPhone and iPad keychain, or encrypted on Android, and aren't included in backups. Removing a server from the app removes its sign-in and what its web apps stored.
