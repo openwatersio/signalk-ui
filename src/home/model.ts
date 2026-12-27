@@ -15,7 +15,15 @@ export interface App {
   open: string
 }
 
-export interface AppItem {
+interface Placed {
+  /**
+   * Its top left column and row, and its width and height, in the cells of home/places. Missing until its dashboard is
+   * arranged on a screen that shows it as it was arranged. Read it through `readPlace`.
+   */
+  place?: unknown
+}
+
+export interface AppItem extends Placed {
   type: 'app'
   /** Package name. */
   id: string
@@ -45,12 +53,13 @@ export type Size = '1x1' | '2x1' | '1x2' | '2x2'
  * It is read from storage as it was saved, so any field can hold something else: a newer version's, or nonsense. Read
  * them through `choiceOf`, `sizeOf` and `optionsOf` in widgets/slots.
  */
-export interface WidgetItem {
+export interface WidgetItem extends Placed {
   type: 'widget'
   /** Unique on the boat. */
   id: string
   /** The widget type's id. */
   widget: string
+  /** How large it is on a phone, and before it has a place. */
   size?: Size
   /** The device a widget is about, as the path every slot's own path is under: `electrical.batteries.house`. */
   root?: string
@@ -59,7 +68,7 @@ export interface WidgetItem {
 }
 
 /** An app running in its place on a page. */
-export interface FrameItem {
+export interface FrameItem extends Placed {
   type: 'frame'
   /** Unique on the boat, so one app can have several frames. */
   id: string
