@@ -143,14 +143,17 @@ function Control({ slot, path, part, drawing }: ControlProps) {
       >
         <span
           className={cn(
-            'pointer-events-none absolute top-0.5 left-0.5 block rounded-full bg-background transition-transform motion-reduce:transition-none dark:bg-foreground',
+            'pointer-events-none absolute top-0.5 left-0.5 block rounded-full transition-transform motion-reduce:transition-none',
             isSmall ? 'size-6' : 'size-9',
             isWaiting || isUnknown
               ? isSmall
                 ? 'translate-x-2.5'
                 : 'translate-x-4'
-              : isOn &&
-                  (isSmall ? 'translate-x-5 dark:bg-primary-foreground' : 'translate-x-8 dark:bg-primary-foreground')
+              : isOn && (isSmall ? 'translate-x-5' : 'translate-x-8'),
+            // Over Home's photo the page's own color is clear, in the light look too, so the thumb takes the words' color there.
+            isOn && !isWaiting
+              ? 'bg-primary-foreground'
+              : 'bg-background in-data-photo:bg-foreground dark:bg-foreground'
           )}
         />
       </button>

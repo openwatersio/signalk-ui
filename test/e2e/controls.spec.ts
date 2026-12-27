@@ -72,6 +72,28 @@ test('has room for a finger at every size', async ({ page }) => {
   }
 })
 
+for (const look of ['light', 'dark'] as const)
+  test.describe(`in the ${look} look, over Home’s photo`, () => {
+    test.use({ colorScheme: look })
+
+    test('has a thumb that can be seen, on and off', async ({ page }) => {
+      const control = await open(page, LIGHT, '2x1')
+      const colors = () =>
+        control.evaluate((element) =>
+          [element, element.firstElementChild!].map((each) => getComputedStyle(each).backgroundColor)
+        )
+      for (const checked of ['false', 'true']) {
+        await expect(control).toHaveAttribute('aria-checked', checked)
+        await expect(control).not.toHaveAttribute('aria-busy', 'true')
+        const [track, thumb] = await colors()
+        // A color with nothing in it, or the track's own, is a thumb nobody sees.
+        expect(thumb, checked).not.toMatch(/, 0\)$|^transparent$/)
+        expect(thumb, checked).not.toBe(track)
+        await control.click()
+      }
+    })
+  })
+
 test('shows what the boat reports while a write is on its way, and takes no second touch', async ({ page }) => {
   let writes = 0
   await page.route(`**${SELF}/electrical/switches/windlass/state`, (route) => {
