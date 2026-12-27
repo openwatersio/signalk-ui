@@ -112,7 +112,7 @@ Every page in the stock UI. What is under **Settings** here is on the boat's pag
 | Data > Metadata | Folds into Data. Admins set metadata and alerts on the piece of data itself. Every alert is also listed under **Settings > Data > Alerts** |
 | Data > Connections | **Settings > Connections** |
 | Data > NMEA Discovery | **Settings > Connections**, with the devices behind each NMEA 2000 connection |
-| Data > Priorities | On the piece of data itself, and also under **Settings > Data > Priority** |
+| Data > Priorities | On the piece of data itself, and also under **Settings > Source priority** |
 | Data > Preferences: sensor offsets | **Settings > Boat**. Also visible in Data on each piece of data they affect, with a context menu link for admins to the settings page |
 | Data > Preferences: units | **Settings** for each person's own choice, a dropdown whose options show each preset's sample units. **Settings > Data > Units** for the default and for changing, importing, exporting and deleting presets, where changing a built-in preset saves a new one |
 | Data > Fiddler | **Settings > Developer tools**. Maybe also in a context menu on the Data page |
@@ -127,7 +127,7 @@ Every page in the stock UI. What is under **Settings** here is on the boat's pag
 | Server > Settings: interfaces | **Settings > Server > Server features**, explained in plain words. It asks before disabling one this UI needs, and says how to get back |
 | Server > Settings: Bluetooth | **Settings > Connections** |
 | Server > Settings: data logs | **Settings > Server > Data logs**, with the files |
-| Server > Settings: data timeouts, pruning other boats | **Settings > Data timeouts**, next to Priority |
+| Server > Settings: data timeouts, pruning other boats | **Settings > Data timeouts**, next to Source priority |
 | Server > Server Logs | **Settings > Server > Server log**, with search and filters, and the data logs alongside. Plugins and connections link to the log filtered to their own messages |
 | Server > Update | **Settings > Server**: the current version, and a button that installs its update. The [restart bar](features/settings.md#restarting) then finishes it. If the install can't update from here, it says to update the Docker image, or to update it the way it was installed. Notifications tells admins when an update is available. Plugin updates stay in Plugins |
 | Server > Backup/Restore | **Settings > Server > Backups**. The [restart bar](features/settings.md#restarting) finishes a restore. Automatic backups come later, and shouldn't only be saved on the boat's computer |
@@ -135,7 +135,7 @@ Every page in the stock UI. What is under **Settings** here is on the boat's pag
 | Security > Users | **Settings > Users** |
 | Security > Devices | **Settings > Devices**, with clear names instead of IDs |
 | Security > Access Requests | **Notifications**, where an admin chooses the permission and, for a device, when it expires, and approves or denies. They have no page of their own |
-| Documentation | A **Help** link on the first page of Settings. Pages also link to the part of the docs that explains them |
+| Documentation | **Help**, in the More menu of every page of Settings. Pages also link to the part of the docs that explains them |
 | Path Reference | **Settings > Developer tools**. Might be built into Data at some point later, low priority |
 | OpenApi, AsyncApi | **Settings > Developer tools** |
 | Login, Register | On the boat's page in Settings. See [Signing in](#signing-in) |
@@ -150,7 +150,7 @@ A check on the outline. Each should have one obvious answer.
 | Add my NMEA 2000 gateway | Settings > Connections |
 | See what one device sends | Data, filtered to that source. Also its page in Settings > Connections |
 | Find out why there's no wind | Data |
-| Choose which GPS to use | Data, on position. Also Settings > Data > Priority |
+| Choose which GPS to use | Data, on position. Also Settings > Source priority |
 | Set a low battery alarm | Data, on the battery. Also Settings > Data > Alerts |
 | See depth in feet | Settings |
 | Turn on dark or night colors | Settings |

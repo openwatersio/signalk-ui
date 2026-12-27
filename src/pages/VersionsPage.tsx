@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useParams } from 'react-router'
+import { nameUnder } from '@/app/title'
 import { Card, Row } from '@/components/Card'
 import { Confirm } from '@/components/Confirm'
 import { Loading, Message } from '@/components/Message'
@@ -19,7 +20,7 @@ export function VersionsPage() {
   const id = useParams().id!
   const { plugin, isPending, catalog } = usePlugin(id)
   return (
-    <Page title="Versions" back={addressOf({ id })}>
+    <Page title="Versions" name={nameUnder('Versions', plugin?.name)} back={addressOf({ id })}>
       {isPending || catalog.isPending ? (
         // The catalog says whether the server holds this one back, and what else it needs.
         <Loading />
