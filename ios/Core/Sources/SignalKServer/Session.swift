@@ -89,10 +89,10 @@ public final class Session: Identifiable {
     public private(set) var unitSamples: [String: String] = [:]
     /// The apps on the server, and how someone arranged them on Home.
     public private(set) var home: Loading<Home> = .waiting
-    /// Where an admin changes the boat's settings, once it is known which page has them.
-    public var settings: WebApp? { hasWebUI.map(WebApp.settings) }
     /// Whether the web UI is on, once an admin's device has asked.
     public private(set) var hasWebUI: Bool?
+    /// Which Signal K the boat runs, once an admin's device has asked.
+    public private(set) var serverVersion: String?
     /// What Signal K itself needs an admin for. Kept current while someone can see it, and what it last said stays after that.
     public private(set) var housekeeping = Housekeeping()
     /// Why the server couldn't say what is installed.
@@ -331,6 +331,7 @@ public final class Session: Identifiable {
         unitSamples = [:]
         home = .waiting
         hasWebUI = nil
+        serverVersion = nil
         forgetHousekeeping()
         requests = .waiting
         conditions = nil
@@ -782,6 +783,8 @@ public final class Session: Identifiable {
     /// The server lists the web UI even while it is off, so only its own address can tell.
     private func findSettings(_ link: Connection, _ access: Access) async {
         guard access.isAdmin else { return }
+        // The settings are listed without it too.
+        let version = (try? await link.json("/signalk"))?["server"]?["version"]?.string
         let hasWebUI: Bool
         do {
             _ = try await link.data(WebApp.webUI)
@@ -789,7 +792,7 @@ public final class Session: Identifiable {
         } catch let error as ServerError where error.status != nil {
             hasWebUI = false
         } catch { return }
-        if !Task.isCancelled, self.link === link { self.hasWebUI = hasWebUI }
+        if !Task.isCancelled, self.link === link { (self.serverVersion, self.hasWebUI) = (version, hasWebUI) }
     }
 
     private func arrangeHome(_ link: Connection, _ access: Access) async {

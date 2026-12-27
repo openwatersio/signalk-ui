@@ -18,14 +18,14 @@ public struct WebApp: Sendable, Equatable, Identifiable, Hashable {
     /// One of the web UI's pages, for what the app has no page of its own for. Without the web UI, the stock one stands in.
     public static func page(_ address: String, named name: String, hasWebUI: Bool) -> WebApp {
         // Version 0.1.0 of the web UI has plugins under another address, which later ones send on to theirs.
-        let known = address.replacing(/^\/plugins(?=\/|$)/, with: "/addons")
+        // Version 0.2.0 has Signal K's version on the first page of Settings.
+        let known = address == BoatSettings.versionPage
+            ? "/settings?setting=version" : address.replacing(/^\/plugins(?=\/|$)/, with: "/addons")
         return WebApp(id: address, name: name, icon: nil, open: hasWebUI ? "\(webUI)#\(known)" : "/admin/")
     }
 
-    /// The web's Settings, which stand in until the app has its own. Without the web UI, they are in the stock one.
-    public static func settings(hasWebUI: Bool) -> WebApp {
-        WebApp(id: "settings", name: "Settings", icon: nil, open: hasWebUI ? webUI + "#/settings" : "/admin/")
-    }
+    /// Where the boat's settings are without the web UI.
+    public static let standardAdmin = WebApp(id: "admin", name: "Standard admin UI", icon: nil, open: "/admin/")
 
     private init(id: String, name: String, icon: String?, open: String) {
         self.id = id

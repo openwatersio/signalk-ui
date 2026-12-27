@@ -1,12 +1,26 @@
 package io.openwaters.signalk.core
 
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SettingsTest {
-    @Test fun openInTheWebUI() = assertEquals("/ui/#/settings", BoatApp.settings(hasWebUI = true).open)
+    /** Releases before the boat had a page of its own have the version on the first page, and later ones send it on. */
+    @Test fun opensTheVersionInAnyRelease() =
+        assertEquals("/ui/#/settings?setting=version", BoatApp.page(BoatSettings.VERSION_PAGE, "Settings", hasWebUI = true).open)
 
-    @Test fun openInTheStockUIWithoutIt() = assertEquals("/admin/", BoatApp.settings(hasWebUI = false).open)
+    @Test fun saysWhetherSignalKIsCurrent() {
+        fun line(store: String) = Housekeeping().withStore(Json.parseToJsonElement(store)).serverLine
+        assertNull(Housekeeping().serverLine)
+        assertNull(line("""{"installing":[],"storeAvailable":false}"""))
+        assertEquals("Up to date", line("""{"installing":[]}"""))
+        assertEquals("Version 2.40.0 is available", line("""{"installing":[],"serverUpdate":"2.40.0"}"""))
+        fun during(step: String) = line("""{"installing":[{"name":"signalk-server"$step}],"serverUpdate":"2.40.0"}""")
+        assertEquals("Updating…", during(""","isInstalling":true"""))
+        assertEquals("Version 2.40.0 is installed. Restart Signal K to use it.", during(""))
+        assertEquals("Version 2.40.0 didn’t install. The server log says why.", during(""","installFailed":true"""))
+    }
 
     @Test fun opensOnePageOfTheWebUI() {
         assertEquals("/ui/#/settings/history", BoatApp.page("/settings/history", "Settings", hasWebUI = true).open)

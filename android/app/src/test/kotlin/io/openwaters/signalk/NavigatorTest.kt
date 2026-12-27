@@ -3,6 +3,7 @@ package io.openwaters.signalk
 import androidx.compose.runtime.saveable.SaverScope
 import io.openwaters.signalk.pages.Joining
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class NavigatorTest {
@@ -32,7 +33,7 @@ class NavigatorTest {
     }
 
     @Test fun aPlaceKeepsItsPagesUntilItIsTouchedAgain() {
-        inData.go(Place.ACCOUNT)
+        inData.go(Place.SETTINGS)
         inData.go(Place.DATA)
         assertEquals(Screen.Data("navigation.speedOverGround"), inData.current)
         inData.go(Place.DATA)
@@ -42,20 +43,27 @@ class NavigatorTest {
     @Test fun signingOutLeavesTheOpenApp() {
         inData.go(Place.HOME)
         inData.open(Screen.App("@signalk/freeboard-sk"))
-        inData.go(Place.ACCOUNT)
+        inData.go(Place.SETTINGS)
         inData.closeApps()
-        assertEquals(Screen.Account, inData.current)
+        assertEquals(Screen.Settings, inData.current)
         inData.go(Place.HOME)
         assertEquals(Screen.Home, inData.current)
     }
 
-    @Test fun signingOutLeavesSettings() {
-        inData.go(Place.ACCOUNT)
-        inData.open(Screen.Settings)
+    @Test fun signingOutLeavesThePagesOfTheBoatsSettings() {
+        inData.go(Place.SETTINGS)
+        inData.open(Screen.Boat)
+        inData.open(Screen.Web("/settings/network"))
         val restored = Navigator.Saver.restore(with(Navigator.Saver) { SaverScope { true }.save(inData) }!!)!!
-        assertEquals(Screen.Settings, restored.current)
+        assertEquals(Screen.Web("/settings/network"), restored.current)
         restored.closeApps()
-        assertEquals(Screen.Account, restored.current)
+        assertEquals(Screen.Boat, restored.current)
+    }
+
+    /** An update can come while the app is away. */
+    @Test fun startsAtHomeAfterARelease() {
+        val kept = listOf("ACCOUNT", "aurora ", "HOME home", "DATA data ", "NOTIFICATIONS notifications", "ACCOUNT account", "ACCOUNT settings")
+        assertNull(Navigator.Saver.restore(kept))
     }
 
     @Test fun anotherBoatStartsOver() {
@@ -63,16 +71,16 @@ class NavigatorTest {
         val restored = Navigator.Saver.restore(kept!!)!!
         restored.show("aurora")
         assertEquals(Screen.Data("navigation.speedOverGround"), restored.current)
-        restored.go(Place.ACCOUNT)
+        restored.go(Place.SETTINGS)
         restored.open(Screen.Servers)
         restored.show("wren")
-        assertEquals(Screen.Account, restored.current)
+        assertEquals(Screen.Settings, restored.current)
         restored.go(Place.DATA)
         assertEquals(Screen.Data(""), restored.current)
     }
 
     @Test fun aBoatThatWasAddedAsksHowToGoOn() {
-        val navigator = Navigator().apply { show("aurora"); go(Place.ACCOUNT); open(Screen.Servers); open(Screen.AddServer) }
+        val navigator = Navigator().apply { show("aurora"); go(Place.SETTINGS); open(Screen.Servers); open(Screen.AddServer) }
         navigator.arrive("wren", last = "aurora", asks = true)
         assertEquals(listOf(Screen.Home, Screen.Join(Joining.ADDED)), navigator.behind)
         val kept = with(Navigator.Saver) { SaverScope { true }.save(navigator) }
@@ -84,10 +92,10 @@ class NavigatorTest {
     }
 
     @Test fun leavingTheWaysInClosesThem() {
-        val navigator = Navigator().apply { show("aurora"); go(Place.ACCOUNT); open(Screen.Join(Joining.ASKED)) }
+        val navigator = Navigator().apply { show("aurora"); go(Place.SETTINGS); open(Screen.Join(Joining.ASKED)) }
         navigator.go(Place.HOME)
-        navigator.go(Place.ACCOUNT)
-        assertEquals(Screen.Account, navigator.current)
+        navigator.go(Place.SETTINGS)
+        assertEquals(Screen.Settings, navigator.current)
     }
 
     /** The alert can be another boat's, and its pages start over when it opens. */

@@ -3,7 +3,7 @@ import SignalKServer
 import SwiftUI
 
 enum Place: String {
-    case home, data, notifications, account
+    case home, data, notifications, settings
 }
 
 /// The main menu: a glass bar on a phone, and a bar or a sidebar on a tablet. Until a boat is open there is only one thing
@@ -52,7 +52,7 @@ struct MainView: View {
             Tab("Data", systemImage: "cylinder.split.1x2", value: Place.data) { DataView().id(session.id) }
             Tab("Notifications", systemImage: "bell", value: Place.notifications) { NotificationsView().id(session.id) }
                 .badge(session.waitingCount)
-            Tab("Account", systemImage: "person.crop.circle", value: Place.account) { AccountView() }
+            Tab("Settings", systemImage: "gearshape", value: Place.settings) { SettingsView() }
         }
         .tabViewStyle(.sidebarAdaptable)
         // The badge counts it on every page. The boat's own connection says when to begin again.
@@ -60,6 +60,7 @@ struct MainView: View {
             if session.state == .open, scenePhase != .background { await session.keepHousekeeping() }
         }
         .modifier(StatusAccessory(session: session))
+        .restartDialogs(session)
         .onChange(of: servers.destination, initial: true) {
             guard let destination = servers.destination else { return }
             place = destination

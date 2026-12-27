@@ -172,7 +172,7 @@ With Reduce Transparency on, iOS makes the glass solid. The apps check that Home
 
 ### The main menu
 
-This section describes the menu the apps have today. The one they are built toward, with the dashboards in it, Notifications always in sight and Settings in place of Account, is in [the main menu's spec](../specs/navigation.md).
+This section describes the menu the apps have today. The one they are built toward, with the dashboards in it, is in [the main menu's spec](../specs/navigation.md).
 
 | | Phone | Tablet |
 | --- | --- | --- |
@@ -182,19 +182,29 @@ This section describes the menu the apps have today. The one they are built towa
 
 **A phone on its side has little height.** On Android the menu moves to the side there, as a rail, and titles are small. While someone types, the title bar goes too, so the field stays in view above the keyboard.
 
-The items today are Home, Data, Plugins, Notifications and Account. The web has [Settings for everyone](../specs/navigation.md#settings) in place of Account, and the apps follow. Notifications shows a badge and is for everyone, since it holds the boat's alarms. Plugins is for admins, and joins when it's built, [last](PLAN.md#stages).
+The items today are Home, Data, Notifications and Settings, for everyone. Notifications holds the boat's alarms, so its tab is always in sight, with a badge. Plugins is for admins, and joins when it's built, [last](PLAN.md#stages).
 
-**Account is a screen in the apps today.** It lists the server that is open and who is signed in, a way to [switch](#servers), Units, Appearance, Settings, Help, Sign out and, last, the privacy policy. That row leaves the app, so it opens in the browser. On a tablet, Settings has its own place in the menu, as on the web.
+**Settings starts with the boat, then this device.** The first row is the boat that is open, with who is signed in under its name, and it leads to [the boat's page](#the-boats-page). Boats is the list of them. Appearance and Alerts are under "This iPhone" or "This phone", which names a tablet the same way. The privacy policy is last. It leaves the app, so it opens in the browser.
 
-**What the web has on the first page of Settings are rows of Account.** Units sits with the boat, because the boat keeps the choice and every device follows it. Appearance and alerts are this device's own. The Units row says which units someone sees, and leads to a page with each choice and a few of its units under it. For someone who can't choose, the row still says which units they see and leads nowhere. That is how both systems show something that is only there to read, so there is no line that explains it.
+### The boat's page
 
-**Settings in Account opens the first page of the web UI's Settings, for now.** The boat's settings are one touch further, in its first row. Only admins see the row, and only while the boat is connected. The page opens inside the app, already signed in, since someone who was approved as a device has no password to give a browser. Where the web UI is missing or disabled, it opens the stock admin UI. The apps' own Settings pages take over the same row when they exist.
+Its title is the boat's name. It holds what belongs to the boat, in the order of [the spec](../specs/navigation.md#the-boats-page).
+
+**Who is signed in comes first,** with Sign out. Someone who isn't signed in has Request access and Sign in with a password there, or See the request while one is waiting.
+
+**Preferred units sits with the boat,** because the boat keeps the choice and every device follows it. The row says which units someone sees, and leads to a page with each choice and a few of its units under it. For someone who can't choose, the row still says which units they see and leads nowhere. That is how both systems show something that is only there to read, so there is no line that explains it.
+
+**An admin has the boat's settings under that,** in the groups and with the names the web has. Each row opens that page of the web UI inside the app, already signed in, since someone who was approved as a device has no password to give a browser. A page of the apps' own takes over its row when it exists. The list is in [the contract](../../test/contract/settings.json), so an app that follows a newer web UI fails its tests until its list is the same.
+
+**Signal K's version and Restart Signal K are the first rows under Server.** The version says whether there is an update, and opens the page that installs it. Restart asks first, with the same question as in Notifications. It can't be touched while something installs or the boat is out of reach. With security disabled it isn't there, because Signal K can't restart itself then.
+
+**Without the web UI,** or with it disabled, one row opens the standard admin UI in place of the groups.
 
 **A page from the boat is told whether the app is light or dark.** The app can be set apart from the device, and a page that asks gets the app's answer. Night counts as dark.
 
 An open web app hides the menu, on a tablet too. There is always a visible way back, and an alarm shows in a line, at the bottom on iOS and at the top on Android.
 
-When search across the whole app arrives, iOS gives it the separate search tab beside the bar, as [structure.md](../structure.md#search) describes. That makes six items on a phone, so one has to move first.
+When search across the whole app arrives, iOS gives it the separate search tab beside the bar, as [structure.md](../structure.md#search) describes. With Plugins that makes six items on a phone, so one has to move first.
 
 ### Servers
 
@@ -203,7 +213,7 @@ The web UI belongs to one server. The apps hold several, so this part has no web
 | | iOS | Android |
 | --- | --- | --- |
 | Which boat is open | Its name, as the title of Home | The same |
-| Switching | A button beside the title, or the first row of Account. A `Menu` with the servers and "Edit servers" | Touch the title, or the first row of Account. A bottom sheet with the same |
+| Switching | A button beside the title of Home, with a `Menu` of the boats and "Boats", or Boats in Settings | Touch the title of Home, for a bottom sheet with the same, or Boats in Settings |
 | The list | A `List` with the name and one line of status, and the address when two have the same name. Rename and remove are in a menu at the end of the row, and behind a swipe | `ListItem`s, with remove in a menu |
 | Adding one | A sheet with the names of the boats nearby, and a link to enter an address | A full screen, the same |
 | Getting in | Request access and Sign in with a password as equals, and a link to continue without signing in, on one page after adding. Back forgets the boat just added | The same |
@@ -357,7 +367,7 @@ Icons match by meaning, not by shape. iOS uses SF Symbols, which scale with text
 | Data | `Database` | `cylinder.split.1x2` | `database` |
 | Plugins | `Puzzle` | `puzzlepiece.extension` | `extension` |
 | Notifications | `Bell` | `bell` | `notifications` |
-| Account | `User` | `person.crop.circle` | `account_circle` |
+| Who is signed in | `User` | None | `account_circle` |
 | Settings | `Settings` | `gearshape` | `settings` |
 | More | `Ellipsis` | `ellipsis` | `more_vert` |
 | Add | `Plus` | `plus` | `add` |
