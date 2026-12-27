@@ -184,7 +184,8 @@
       "required": ["type", "title"],
       "properties": {
         "type": {
-          "enum": ["string", "integer", "boolean"]
+          "type": "string",
+          "minLength": 1
         },
         "title": {
           "type": "string",
@@ -207,8 +208,7 @@
           "minLength": 1
         },
         "value": {
-          "description": "In the unit it is stored in.",
-          "type": ["number", "boolean"]
+          "description": "In the unit it is stored in."
         },
         "meta": {
           "description": "The metadata a boat would give it.",
@@ -231,6 +231,28 @@
           "properties": {
             "show": {
               "enum": ["number", "level", "gauge", "switch"]
+            }
+          }
+        }
+      },
+      "options": {
+        "properties": {
+          "properties": {
+            "additionalProperties": {
+              "properties": {
+                "type": {
+                  "enum": ["string", "integer", "boolean"]
+                }
+              }
+            }
+          }
+        }
+      },
+      "preview": {
+        "additionalProperties": {
+          "properties": {
+            "value": {
+              "type": ["number", "boolean"]
             }
           }
         }

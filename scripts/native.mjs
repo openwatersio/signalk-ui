@@ -79,7 +79,7 @@ function problemsWith(app) {
   const folder = path.join(root, app, 'contract')
   const kept = readdirSync(folder, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
-    .map((entry) => path.relative(folder, path.join(entry.parentPath, entry.name)))
+    .map((entry) => path.relative(folder, path.join(entry.parentPath ?? entry.path, entry.name)))
   const stale = [...new Set([...shared.keys(), ...kept])].filter((name) => {
     try {
       return readFileSync(path.join(folder, name), 'utf8') !== shared.get(name)

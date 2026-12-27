@@ -5,12 +5,13 @@ import contract from '../../test/contract/widgets.json'
 import type { Size } from '@/home/model'
 import { TYPES } from '@/widgets/catalog'
 import order from '@/widgets/builtin/index.json'
-import { MAX_DECIMALS } from '@/widgets/types'
+import { MAX_DECIMALS, type Kind } from '@/widgets/types'
 import schema from '@/widgets/widget.schema.json'
 import { drawn, type FieldsCase } from './widgetFields'
 
 const FOLDER = 'src/widgets/builtin'
 /** Every size this UI lays a widget out at. A new one has to be added here to compile. */
+const KINDS: Record<Kind, true> = { number: true, ratio: true, boolean: true }
 const SIZES: Record<Size, true> = { '1x1': true, '2x1': true, '1x2': true, '2x2': true }
 const files = import.meta.glob<object>('@/widgets/builtin/*.json', { eager: true, import: 'default' })
 const definitions = Object.entries(files).filter(([file]) => !file.endsWith('/index.json'))
@@ -41,6 +42,8 @@ describe('the built-in widgets', () => {
       for (const size of type.sizes) expect(Object.keys(SIZES)).toContain(size)
       expect(type.fields!.filter(({ main }) => main).length).toBeLessThanOrEqual(1)
       expect(new Set(type.fields!.map(({ id }) => id)).size).toBe(type.fields!.length)
+      // The schema takes any kind, and this UI narrows the paths it offers by these.
+      for (const { kind } of type.fields!) if (kind) expect(Object.keys(KINDS)).toContain(kind)
       for (const slot of Object.keys(type.preview)) expect(Object.keys(type.slots)).toContain(slot)
       const { decimals } = type.options?.properties ?? {}
       if (decimals) expect(decimals.maximum).toBe(MAX_DECIMALS)
@@ -54,6 +57,9 @@ describe('the built-in widgets', () => {
   it('are held only to what every version has when written for a later one', () => {
     expect(validate({ ...TYPES[0], widgets: 2, fields: [{ id: 'value', show: 'hologram' }] })).toBe(true)
     expect(validate({ ...TYPES[0], widgets: 2, fields: [{ id: 'value' }] })).toBe(false)
+    const words = { fields: [{ id: 'next', show: 'text' }], preview: { next: { name: 'Next', value: 'High 18:10' } } }
+    expect(validate({ ...TYPES[0], widgets: 2, ...words })).toBe(true)
+    expect(validate({ ...TYPES[0], preview: words.preview })).toBe(false)
   })
 
   it('may say more than this version knows, which a host passes over', () => {
