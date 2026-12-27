@@ -230,6 +230,9 @@ try {
   shell('cmd statusbar expand-notifications')
   await sleep(3000)
   if (isListening()) throw new Error('The alerts service still runs after alerts were turned off')
+  const shown = await find(Boolean, 'Notifications')
+  if (shown.some((item) => item.text === 'Listening for alarms'))
+    throw new Error('The notification still shows after alerts were turned off')
   if (Date.now() - started > LIMIT * 1000)
     throw new Error('It took longer than the emulator records, so the end is missing')
   isDone = true
