@@ -16,7 +16,10 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 15_000 },
   forbidOnly: !!process.env.CI,
-  reporter: process.env.CI ? 'github' : 'list',
+  // Well below CI's limit for the job, so a run that is too slow still says so and leaves its logs.
+  globalTimeout: process.env.CI ? 22 * 60_000 : 0,
+  // The second writes how long each test took and what it used to test-logs/browser.
+  reporter: [[process.env.CI ? 'github' : 'list'], ['./scripts/test-logs/playwright.mjs']],
   use: {
     actionTimeout: 15_000,
     // Otherwise nothing sounds until a test touches the page.
