@@ -109,6 +109,8 @@ CI writes what each run of the browser tests and the Android tests took. So does
 
 `npm run test:compare` downloads the logs of the last 10 runs on `main` with `gh`, and shows which tests changed by more than a slower machine explains. Add `-- --branch my-change` to compare a branch's last run with them, `-- android` for the Android tests, or `-- --runs 30` to look further back.
 
+The Android log only has the tests that ran. Gradle skips those whose code hasn't changed since they last passed, so a run can have none.
+
 The `tests` process also serves the UI to the browser, so the two can't be told apart. Memory counts what processes share once for each, so the browser's looks larger than it is. The whole machine's doesn't have that problem, but on a Mac it includes what macOS only keeps to be quicker. Also on a Mac, the time of a process that starts and ends within a second can be missed.
 
 Anyone can read the logs of a run on GitHub. They hold the names of tests, steps and kinds of process. Keep commands, settings and the text of errors out of them.
