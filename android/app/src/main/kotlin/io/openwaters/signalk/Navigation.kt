@@ -25,7 +25,11 @@ sealed class Screen(val address: String) {
     data class Request(val id: String) : Screen("request $id")
     /** One of Signal K's own notices, by its ID. */
     data class Notice(val id: String) : Screen("notice $id")
-    data object Account : Screen("account")
+    /** The boat that is open, and what is set for this device. */
+    data object Settings : Screen("settings")
+    /** Who is signed in to the boat that is open, and its settings. */
+    data object Boat : Screen("boat")
+    data object Appearance : Screen("appearance")
     data object Servers : Screen("servers")
     data object AddServer : Screen("add")
     data object SignIn : Screen("sign-in")
@@ -33,14 +37,14 @@ sealed class Screen(val address: String) {
     data class Join(val how: Joining) : Screen("join ${how.name}")
     data object Alerts : Screen("alerts")
     data object Units : Screen("units")
-    /** The web's Settings, on the boat. */
-    data object Settings : Screen("settings")
+    /** Where the boat's settings are without the web UI. */
+    data object StandardAdmin : Screen("admin")
 
     /** A page of the web UI, by its address there, for what the app has no page of its own for. */
     data class Web(val page: String) : Screen("web $page")
 
     /** Whether it is a page from the boat. */
-    val isWeb get() = this is App || this is Web || this == Settings
+    val isWeb get() = this is App || this is Web || this == StandardAdmin
 
     /** Whether the main menu makes room for it. */
     val isFullScreen get() = isWeb || this == AddServer || this == Join(Joining.ADDED)
@@ -54,7 +58,7 @@ sealed class Screen(val address: String) {
             "notice" -> Notice(address.substringAfter(' '))
             "web" -> Web(address.substringAfter(' '))
             "join" -> Join(Joining.valueOf(address.substringAfter(' ')))
-            else -> listOf(Home, Notifications, Account, Servers, AddServer, SignIn, Alerts, Units, Settings).first { it.address == address }
+            else -> listOf(Home, Notifications, Settings, Boat, Servers, AddServer, SignIn, Appearance, Alerts, Units, StandardAdmin).first { it.address == address }
         }
     }
 }
@@ -64,7 +68,7 @@ enum class Place(val label: String, @param:DrawableRes val icon: Int, val start:
     HOME("Home", R.drawable.ic_home, Screen.Home),
     DATA("Data", R.drawable.ic_data, Screen.Data("")),
     NOTIFICATIONS("Notifications", R.drawable.ic_notifications, Screen.Notifications),
-    ACCOUNT("Account", R.drawable.ic_account, Screen.Account),
+    SETTINGS("Settings", R.drawable.ic_settings, Screen.Settings),
 }
 
 /** Where someone is in the app. Each place keeps its own way back, and Home is behind all of them. */
@@ -139,7 +143,7 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
         startOver()
         place = Place.HOME
         if (boat == null) return
-        place = Place.ACCOUNT
+        place = Place.SETTINGS
         open(Screen.Servers)
         open(Screen.AddServer)
     }
@@ -157,6 +161,8 @@ class Navigator private constructor(place: Place, stacks: Map<Place, List<Screen
                 listOf(navigator.place.name, "${navigator.boat.orEmpty()} ${navigator.last.orEmpty()}") + navigator.stacks.flatMap { (place, screens) -> screens.map { "${place.name} ${it.address}" } }
             },
             restore = { kept ->
+                // What a release with other places kept can be handed to this one, which then starts at Home.
+                if (kept.drop(2).mapTo(mutableSetOf()) { it.substringBefore(' ') } != Place.entries.mapTo(mutableSetOf()) { it.name }) return@listSaver null
                 val screens = kept.drop(2).groupBy({ Place.valueOf(it.substringBefore(' ')) }, { Screen.at(it.substringAfter(' ')) })
                 Navigator(Place.valueOf(kept.first()), screens, kept[1].substringBefore(' ').ifEmpty { null })
                     .apply { last = kept[1].substringAfter(' ', "").ifEmpty { null } }

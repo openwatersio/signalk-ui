@@ -223,7 +223,7 @@ export function Tile({
             </DropdownMenuItem>
           ))}
           <DropdownMenuItem onClick={onRemove}>
-            <CircleMinus /> Remove from Home
+            <CircleMinus /> Remove from this dashboard
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

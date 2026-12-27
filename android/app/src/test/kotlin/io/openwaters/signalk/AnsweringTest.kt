@@ -2,6 +2,8 @@ package io.openwaters.signalk
 
 import android.app.Application
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getBoundsInRoot
@@ -24,6 +26,7 @@ import io.openwaters.signalk.server.SavedServer
 import io.openwaters.signalk.server.ServerStore
 import io.openwaters.signalk.server.Servers
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -64,6 +67,8 @@ class AnsweringTest {
     @Volatile private var dismissed = "{}"
     @Volatile private var dismissing = 200
     @Volatile private var hasAlarm = true
+    @Volatile private var hasWebUI = true
+    @Volatile private var canRestart = true
     private val sockets = CopyOnWriteArrayList<WebSocket>()
 
     @After fun close() {
@@ -95,12 +100,14 @@ class AnsweringTest {
             }).build()
             path == "/skServer/plugins" && plugins != null -> json(plugins!!)
             path == "/skServer/webapps" -> json("[]")
+            path == "/ui/" && hasWebUI -> json("<!doctype html>")
             path == "/skServer/appstore/available/" -> json("""{"available":[],"installed":[],"updates":[],"installing":$installing,"storeAvailable":true}""")
             path == "/signalk/v1/applicationData/global/signalk-ui-failing-addons/1.0.0" -> {
                 if (request.method != "GET" && dismissing != 200) return json("""{"message":"Disk full"}""", dismissing)
                 if (request.method != "GET") dismissed = """{"cantRun wasm":{"at":"2026-06-01T10:00:00Z"}}"""
                 json(dismissed)
             }
+            path == "/skServer/restart" && !canRestart -> json("""{"message":"Disk full"}""", 500).newBuilder().headersDelay(2, TimeUnit.SECONDS).build()
             path == "/skServer/restart" -> json("\"Restarting...\"")
             path == "/skServer/loginStatus" -> json(login)
             path == "/signalk/v2/api/notifications/7/acknowledge" -> {
@@ -296,6 +303,61 @@ class AnsweringTest {
         compose.onNode(hasText("Restart") and hasClickAction()).performClick()
         see("Restarting Signal K…")
         assertEquals("/skServer/restart", answers.single())
+    }
+
+    private fun openBoat() {
+        compose.onNode(hasText("Settings") and hasClickAction()).performClick()
+        compose.onNode(hasText("Wren") and hasClickAction()).performClick()
+    }
+
+    private fun scrollTo(words: String) = compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(words))
+
+    @Test fun anAdminHasTheBoatsSettingsAndCanRestartIt() {
+        arrive()
+        openBoat()
+        see("GPS antennas")
+        scrollTo("Up to date")
+        scrollTo("Restart Signal K")
+        compose.onNodeWithText("Restart Signal K").performClick()
+        see("Restart Signal K?")
+        compose.onNode(hasText("Restart") and hasClickAction()).performClick()
+        see("Restarting Signal K…")
+        assertEquals("/skServer/restart", answers.single())
+    }
+
+    @Test fun aRestartThatFailsSaysSoOnAnyPage() {
+        canRestart = false
+        arrive()
+        openBoat()
+        scrollTo("Restart Signal K")
+        compose.onNodeWithText("Restart Signal K").performClick()
+        compose.onNode(hasText("Restart") and hasClickAction()).performClick()
+        compose.onNode(hasText("Data") and hasClickAction()).performClick()
+        see("Couldn’t restart Signal K")
+    }
+
+    @Test fun withSecurityDisabledNobodySignsInAndSignalKCantRestartItself() {
+        arrive("""{"status":"notLoggedIn","authenticationRequired":false}""")
+        openBoat()
+        see("Security is disabled, so nobody signs in")
+        see("GPS antennas")
+        scrollTo("Server features")
+        for (words in listOf("Users", "Restart Signal K", "Sign in")) assertEquals(false, isThere(words))
+    }
+
+    @Test fun withoutTheWebUITheSettingsAreInTheStandardOne() {
+        hasWebUI = false
+        arrive()
+        openBoat()
+        see("Standard admin UI")
+        assertEquals(false, isThere("GPS antennas"))
+    }
+
+    @Test fun someoneWhoIsNoAdminHasNoneOfTheBoatsSettings() {
+        arrive("""{"status":"loggedIn","authenticationRequired":true,"userLevel":"readwrite","username":"crew"}""")
+        openBoat()
+        compose.waitForIdle()
+        for (words in listOf("GPS antennas", "Standard admin UI")) assertEquals(false, isThere(words))
     }
 
     @Test fun nothingRestartsWhileAnotherInstalls() {

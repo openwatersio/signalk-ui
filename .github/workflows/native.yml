@@ -204,14 +204,28 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: mise.toml
+
       - uses: android-actions/setup-android@v4.0.4
         with:
           packages: platforms;android-37.2 build-tools;37.0.0
 
       - uses: gradle/actions/setup-gradle@v6.5.0
 
-      - run: ./gradlew :core:test :server:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:bundleRelease
-        working-directory: android
+      # Runs ./gradlew with these tasks.
+      - run: node scripts/test-logs/gradle.mjs :core:test :server:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:bundleRelease
+
+      # However the run ends, so that one stopped at its time limit can be looked into. Read them with npm run test:compare.
+      - if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: test-logs-android
+          path: test-logs/android/
+          if-no-files-found: ignore
+          retention-days: 90
+          overwrite: true
 
   # The one check to require. The jobs above can be skipped, and a required check
   # that never reports would block every pull request.

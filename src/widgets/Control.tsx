@@ -2,6 +2,7 @@ import { useContext, useEffect, useId, useRef, useState, type MouseEvent } from 
 import { QueryClient, QueryClientContext, useQuery } from '@tanstack/react-query'
 import { cn } from 'cn'
 import { toast } from 'sonner'
+import { Switch as Toggle } from '@/components/ui/switch'
 import { putValue } from '@/server/put'
 import { queries } from '@/server/queries'
 import type { Drawing } from './Body'
@@ -73,7 +74,9 @@ function Control({ slot, path, part, drawing }: ControlProps) {
   // Something has to take the write, and a value that is neither on nor off can only be one the server lost.
   const isUsable = mayWrite !== false && slot.isWritable && (!isUnknown || (slot.isStale && raw == null))
 
-  const press = (event: MouseEvent<HTMLButtonElement>) => {
+  const press = (event: MouseEvent<HTMLElement> & { preventBaseUIHandler?: () => void }) => {
+    // It is drawn as this says it is, and never moves by itself.
+    event.preventBaseUIHandler?.()
     if (isArranging(event.currentTarget)) return
     // The tile around it opens the value in Data, which a touch meant for the switch never does.
     event.preventDefault()
@@ -124,10 +127,9 @@ function Control({ slot, path, part, drawing }: ControlProps) {
       >
         {asked ? (asked.to ? 'On' : 'Off') : slot.isStale ? 'Not heard lately' : slot.text}
       </span>
-      <button
-        type="button"
-        role="switch"
-        // What the boat reports, whatever is drawn while a write is on its way.
+      <Toggle
+        // Drawn as asked while a write is on its way, and said to a screen reader as the boat reports it.
+        checked={isShownOn && !isBetween}
         aria-checked={isOn}
         aria-label={slot.name}
         // A switch is on or off to a screen reader, so the word beside it says when it is neither.
@@ -137,32 +139,11 @@ function Control({ slot, path, part, drawing }: ControlProps) {
         data-shows={isBetween ? undefined : isShownOn ? 'on' : 'off'}
         onClick={press}
         className={cn(
-          // Wider and taller to a finger than it is drawn, so a touch near it is not a touch on the tile.
-          'relative flex-none rounded-full outline-none after:absolute after:-inset-x-2 after:-inset-y-2.5 focus-visible:ring-3 focus-visible:ring-ring/50',
-          'transition-[background-color,opacity] motion-reduce:transition-none [[aria-haspopup=menu]_&]:pointer-events-none',
-          isSmall ? 'h-7 w-12' : 'h-10 w-[4.5rem]',
-          // Signal K's blue in every look. Over Home's photo the look's own blue is white, so the photo names one.
-          isShownOn && !isBetween ? 'bg-(--switch-on,var(--logo-ink))' : 'bg-muted-foreground/35',
+          'flex-none transition-[background-color,opacity] motion-reduce:transition-none [[aria-haspopup=menu]_&]:pointer-events-none',
           isWaiting && 'opacity-60',
           !isUsable && 'cursor-not-allowed opacity-50'
         )}
-      >
-        <span
-          className={cn(
-            'pointer-events-none absolute top-0.5 left-0.5 block rounded-full transition-transform motion-reduce:transition-none',
-            isSmall ? 'size-6' : 'size-9',
-            isBetween
-              ? isSmall
-                ? 'translate-x-2.5'
-                : 'translate-x-4'
-              : isShownOn && (isSmall ? 'translate-x-5' : 'translate-x-8'),
-            // Light in every look but Night, which has no light color: over Home's photo the page's own color is clear,
-            // so the thumb takes the words' color there.
-            'bg-background in-data-photo:bg-foreground dark:bg-foreground',
-            isShownOn && !isBetween && '[[data-theme=night]_&]:bg-primary-foreground'
-          )}
-        />
-      </button>
+      />
     </span>
   )
 }

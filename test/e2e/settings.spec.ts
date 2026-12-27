@@ -77,7 +77,7 @@ test('adds a user, changes them and removes them, but never the only admin', asy
   await expect(page.getByText('Not saved yet')).toHaveCount(0)
   await expect(page.getByLabel('New password')).toHaveValue('')
 
-  await page.getByRole('button', { name: 'More' }).click()
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
   await page.getByRole('menuitem', { name: 'Remove user' }).click()
   await page.getByRole('button', { name: 'Remove' }).click()
   await expect(page).toHaveURL(/#\/settings\/users$/)
@@ -85,7 +85,7 @@ test('adds a user, changes them and removes them, but never the only admin', asy
 
   await page.getByRole('link', { name: /^admin \(you\)/ }).click()
   await expect(page.getByText('This is you.')).toBeVisible()
-  await page.getByRole('button', { name: 'More' }).click()
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
   await expect(page.getByRole('menuitem', { name: 'Remove user' })).toBeDisabled()
 })
 
@@ -712,7 +712,7 @@ test('adds a connection, changes it, turns it off and removes it', async ({ page
   await page.getByRole('link', { name: /^plotter/ }).click()
   // The page before has a More button too, and stays a moment.
   await expect(page.getByRole('heading', { name: 'plotter', level: 1 })).toBeVisible()
-  await page.getByRole('button', { name: 'More' }).click()
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
   await page.getByRole('menuitem', { name: 'Remove connection' }).click()
   await page.getByRole('button', { name: 'Remove' }).click()
   await expect(page).toHaveURL(/#\/settings\/connections$/)
@@ -797,7 +797,7 @@ test('has Help and the standard admin UI in the menu of every page, after the pa
     await page.goto('#/notifications')
     await expect(page.getByRole('heading', { name: 'Notifications', level: 1 })).toBeVisible()
     await page.goto(`#/settings${address}`)
-    await page.getByRole('button', { name: 'More', exact: true }).click()
+    await page.locator('main').getByRole('button', { name: 'More', exact: true }).click()
     await expect(page.getByRole('menuitem')).toHaveText([...own, 'Help', 'Standard admin UI'])
     await expect(page.getByRole('menu').getByRole('separator')).toHaveCount(own.length)
     await page.keyboard.press('Escape')

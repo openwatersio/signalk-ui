@@ -122,8 +122,7 @@ public struct Housekeeping: Sendable, Equatable {
         return failures + [serverUpdate, updates, lostHistory].compactMap(\.self)
     }
 
-    /// Where release 0.2.0 of the web UI has it. Later ones send this on to where it is.
-    private static let serverPage = "/settings?setting=version"
+    private static let serverPage = BoatSettings.versionPage
     private static let serverPackage = "signalk-server"
 
     private func failures(reported: Set<String>) -> [Notice] {
@@ -155,6 +154,20 @@ public struct Housekeeping: Sendable, Equatable {
     private var serverUpdate: Notice? {
         store?.serverUpdate.map {
             Notice(id: "server", kind: .updates, title: "Signal K has an update", line: "Version \($0)", page: Self.serverPage)
+        }
+    }
+
+    /// Whether Signal K itself has an update, or how installing it goes. Missing until its store can say.
+    public var serverLine: String? {
+        guard let store, !store.isOffline else { return nil }
+        guard let next = store.serverUpdate else { return "Up to date" }
+        return switch packages.first(where: { $0.id == Self.serverPackage })?.change?.step {
+        case .waiting, .working: "Updating…"
+        case .done: "Version \(next) is installed. Restart Signal K to use it."
+        case .failed: "Version \(next) didn’t install. The server log says why."
+        case nil where store.canUpdateServer: "Version \(next) is available"
+        case nil where store.isInDocker: "Version \(next) is available. Update the Docker image to get it."
+        case nil: "Version \(next) is available. Update it the way it was installed."
         }
     }
 
@@ -299,6 +312,9 @@ public struct Housekeeping: Sendable, Equatable {
         let updates: Set<String>
         var changing: [String: Change]
         let serverUpdate: String?
+        /// Whether Signal K can install that itself.
+        let canUpdateServer: Bool
+        let isInDocker: Bool
         /// Without the internet it can leave out what is installing.
         let isOffline: Bool
 
@@ -320,6 +336,8 @@ public struct Housekeeping: Sendable, Equatable {
                 }
             ) { $1 }
             serverUpdate = store["serverUpdate"]?.string.flatMap { $0.isEmpty ? nil : $0 }
+            canUpdateServer = store["canUpdateServer"]?.bool == true
+            isInDocker = store["isInDocker"]?.bool == true
             self.isOffline = isOffline ?? (store["storeAvailable"]?.bool == false)
         }
     }

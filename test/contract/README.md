@@ -11,6 +11,7 @@ What the web UI and the native apps have to agree on, as inputs and expected res
 | `ladder.json`        | [src/notifications/ladder.ts](../../src/notifications/ladder.ts)                                                               | `Attempt` and `Climbs` |
 | `home.json`          | [src/home](../../src/home)                                                                                                     | `Home`                 |
 | `housekeeping.json`  | [src/notifications/notices.ts](../../src/notifications/notices.ts) and [src/plugins](../../src/plugins)                        | `Housekeeping`         |
+| `settings.json`      | [src/settings/pages.ts](../../src/settings/pages.ts)                                                                           | `BoatSettings`         |
 | `servers.json`       | None. The web UI belongs to one server                                                                                         | `Address`, `Access`    |
 | `widgets.json`       | [src/widgets/fields.ts](../../src/widgets/fields.ts), with the definitions in [src/widgets/builtin](../../src/widgets/builtin) | Not run yet            |
 

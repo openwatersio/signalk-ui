@@ -128,21 +128,23 @@ test('opens the value in Data from the rest of the tile', async ({ page }) => {
 
 test('writes nothing while Home is being arranged', async ({ page }) => {
   const control = await open(page, LIGHT)
-  await page.getByRole('button', { name: 'More' }).click()
-  await page.getByRole('menuitem', { name: 'Edit Home' }).click()
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
   const box = (await control.boundingBox())!
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
-  await expect(page.getByRole('menu')).toBeVisible()
+  // The tile's own menu, once the page's has closed.
+  await expect(page.getByRole('menu').filter({ has: page.getByRole('menuitem', { name: 'Settings' }) })).toBeVisible()
   expect(await reported(LIGHT)).toBe(false)
 })
 
 test('offers only what Signal K says can be written, and adds the one chosen', async ({ page }) => {
   await page.goto('./')
-  await page.getByRole('button', { name: 'More' }).click()
-  await page.getByRole('menuitem', { name: 'Edit Home' }).click()
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
   await page.getByRole('button', { name: 'Add', exact: true }).click()
   await page
-    .getByRole('dialog', { name: 'Add a widget' })
+    .getByRole('dialog', { name: 'Add', exact: true })
+    .getByRole('list', { name: 'Widgets' })
     .getByRole('button', { name: /^Switch/ })
     .click()
   const settings = page.getByRole('dialog', { name: 'Widget settings' })

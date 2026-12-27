@@ -73,7 +73,7 @@ jobs:
     # Runs unless the check above says it doesn't need to. A skipped job counts as passed.
     if: ${{ !cancelled() && needs.changes.outputs.web != 'false' }}
     runs-on: ubuntu-latest
-    # The job takes 11 to 19 minutes, depending on GitHub's machine, and a slow download of Chromium can add 5.
+    # The job takes 9 to 14 minutes, depending on GitHub's machine, and a slow download of Chromium can add 5.
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7.0.1
@@ -98,3 +98,13 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+      # However the run ends, so that one stopped at its time limit can be looked into. Read them with npm run test:compare.
+      - if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: test-logs-browser
+          path: test-logs/browser/
+          if-no-files-found: ignore
+          retention-days: 90
+          overwrite: true
