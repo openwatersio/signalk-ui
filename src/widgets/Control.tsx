@@ -59,7 +59,8 @@ function Control({ slot, path, part, drawing }: ControlProps) {
   const [asked, setAsked] = useState<{ to: boolean }>()
   const going = useRef<AbortController>(undefined)
   const giveUp = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const isWaiting = !!asked && asked.to !== raw
+  // What a value last was is no report of it.
+  const isWaiting = !!asked && (slot.isStale || asked.to !== raw)
   if (asked && !isWaiting) setAsked(undefined)
   // Nobody is left to tell how it went.
   useEffect(

@@ -234,6 +234,15 @@ describe('a switch', () => {
       expect(writes).toEqual([false])
     })
 
+    it('goes on waiting when what it last was is what was asked', async () => {
+      const { control, report } = draw({ value: true })
+      await press(control)
+      report({ value: null, timedOut: true, lastValue: false })
+      expect(control.getAttribute('aria-busy')).toBe('true')
+      report({ value: false })
+      expect(control.getAttribute('aria-busy')).toBeNull()
+    })
+
     it('is said as not heard, whatever it last was', () => {
       expect(say(WIDGET, contextOf({ value: null, timedOut: true, lastValue: true })).text).toBe('Not heard lately')
     })
