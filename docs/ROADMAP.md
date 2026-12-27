@@ -57,7 +57,7 @@ The design is in [navigation.md](specs/navigation.md). The web comes first, then
 | --- | --- | --- |
 | **1. Web: Settings for everyone, built** | Settings with the boat's row and each person's own choices, Help and the standard admin UI in its More menu, the boat's page at `/settings/server`, and no Account | |
 | **2. Web: the bar over an open app, built** | Back, the app's name and a menu with "Reload" and "Open in new tab" over an open app | |
-| **3. Web: dashboards in the menu** | Each dashboard as a place, More on a phone, where Notifications keeps its tab, and adding, naming, ordering and removing them in [one list](specs/navigation.md#editing-the-dashboards). Home's tabs, dots and swiping go, and the app's labels say "dashboard" | Step 1, which makes room in a phone's bar |
+| **3. Web: dashboards in the menu, built** | Each dashboard as a place, More on a phone, where Notifications keeps its tab, and adding, naming, ordering and removing them in [one list](specs/navigation.md#editing-the-dashboards). | Step 1, which makes room in a phone's bar |
 | **4. Web: folding the side menu** | A button at its head, and a screen that remembers | |
 | **5. iOS and Android: Settings in place of Account** | The boat's row and page, Boats, and Appearance and Alerts under "This iPhone" or "This phone" | Step 1 |
 | **6. iOS and Android: the bar over an open app** | The same as the web's, with the tabs under an open app on a phone | Step 2 |

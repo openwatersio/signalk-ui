@@ -1,5 +1,6 @@
 import { expect, SIGNED_IN, stubPhotos, test, type APIRequestContext, type Browser, type Page } from '../fixtures'
 import { askToRestart } from '../account'
+import { forgetDashboards, haveOneDashboard } from '../home'
 
 // Notifications may have a count beside its name.
 const MENU = ['Home', 'Data', 'Plugins', /Notifications/, 'Settings']
@@ -10,6 +11,16 @@ const stranger = async (browser: Browser) => {
   await stubPhotos(context)
   return context
 }
+
+for (const [when, change] of [
+  [test.beforeEach, haveOneDashboard],
+  [test.afterEach, forgetDashboards]
+] as const)
+  when(async ({ playwright, baseURL }) => {
+    const admin = await playwright.request.newContext({ baseURL, storageState: SIGNED_IN })
+    await change(admin)
+    await admin.dispose()
+  })
 
 test('opens an app beside the menu, and Home leads back', async ({ page }) => {
   await page.goto('./')
@@ -133,7 +144,7 @@ test('keeps Notifications and Settings in the menu on every page, at every size'
 
 test('restarting is on the boat’s page, not in each page’s menu', async ({ page }) => {
   await page.goto('./')
-  await page.getByRole('button', { name: 'More' }).click()
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
   await expect(page.getByRole('menuitem', { name: 'Edit Home' })).toBeVisible()
   await expect(page.getByRole('menuitem', { name: 'Restart Signal K' })).toHaveCount(0)
   await page.keyboard.press('Escape')
@@ -144,7 +155,7 @@ test('restarting is on the boat’s page, not in each page’s menu', async ({ p
   // A page with nothing of its own to offer has no menu.
   await page.goto('#/notifications')
   await expect(page.getByRole('heading', { name: 'Notifications', level: 1 })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'More' })).toHaveCount(0)
+  await expect(page.locator('main').getByRole('button', { name: 'More' })).toHaveCount(0)
 })
 
 test('says so when an app isn’t there', async ({ page }) => {
@@ -191,7 +202,7 @@ test.describe('for people who aren’t admins', () => {
     await expect(crew.getByRole('heading', { name: 'Notifications', level: 1 })).toBeVisible()
     await expect(crew.getByRole('main').getByText(/update|access/i)).toHaveCount(0)
     await crew.getByRole('link', { name: 'Home' }).click()
-    await crew.getByRole('button', { name: 'More' }).click()
+    await crew.locator('main').getByRole('button', { name: 'More' }).click()
     await expect(crew.getByRole('menuitem', { name: 'Edit Home' })).toBeVisible()
     await crew.keyboard.press('Escape')
     // Settings is theirs too, without what belongs to admins.
@@ -275,7 +286,7 @@ test.describe('the bar over an app', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'KIP' })).toBeVisible()
     await inside(page).getByRole('link', { name: 'Charts' }).click()
     const before = await inside(page).getByText(/^Load/).textContent()
-    await page.getByRole('button', { name: 'More' }).click()
+    await page.locator('main').getByRole('button', { name: 'More' }).click()
     await expect(page.getByRole('menuitem')).toHaveText(['Reload', 'Open in new tab'])
     await expect(page.getByRole('menuitem', { name: 'Open in new tab' })).toHaveAttribute('target', '_blank')
     await page.getByRole('menuitem', { name: 'Reload' }).click()
@@ -313,7 +324,7 @@ test.describe('the bar over an app', () => {
   test('stays when the app isn’t there', async ({ page }) => {
     await page.goto('./#/apps/not-installed')
     await expect(page.getByText('This app isn’t here')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'More' })).toHaveCount(0)
+    await expect(page.locator('main').getByRole('button', { name: 'More' })).toHaveCount(0)
     await page.getByRole('button', { name: 'Back' }).click()
     await expect(page).toHaveURL(/#\/$/)
   })

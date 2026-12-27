@@ -65,7 +65,15 @@ const chart = (page: Page) => page.locator('iframe[title="Freeboard-SK"]')
 const inside = async (page: Page) => (await (await chart(page).elementHandle())!.contentFrame())!
 const mark = async (page: Page) => (await inside(page)).evaluate(() => void Object.assign(window, { isMarked: true }))
 const isMarked = async (page: Page) => (await inside(page)).evaluate(() => 'isMarked' in window)
-const pages = (page: Page) => page.getByRole('navigation', { name: 'Pages' })
+const menu = (page: Page) => page.getByRole('navigation', { name: 'Main' })
+/** Adds a dashboard from the ones offered, and saves it, which shows it. */
+const add = async (page: Page, name: RegExp) => {
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: 'Edit dashboards' }).click()
+  await page.getByRole('dialog', { name: 'Edit dashboards' }).getByRole('button', { name: 'Add a dashboard' }).click()
+  await page.getByRole('dialog', { name: 'Add a dashboard' }).getByRole('button', { name }).click()
+  await save(page)
+}
 const handle = (page: Page) => page.getByRole('button', { name: 'All widgets' })
 const summary = (page: Page) => page.getByRole('list', { name: 'Main values' })
 const widgets = (page: Page) => page.locator('[data-widget="number"]')
@@ -107,8 +115,8 @@ const chooseApp = async (page: Page, name: string) => {
   await settings(page).getByRole('list', { name: 'Apps' }).getByRole('button', { name }).click()
 }
 const editHome = async (page: Page) => {
-  await page.getByRole('button', { name: 'More' }).click()
-  await page.getByRole('menuitem', { name: 'Edit Home' }).click()
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: /^Edit (?!dashboards)/ }).click()
 }
 const save = async (page: Page) => {
   const saved = page.waitForResponse(
@@ -132,14 +140,10 @@ test.describe('on a tablet', () => {
     await seed([{ items: [FREEBOARD] }])
     await standIn(page)
     await page.goto('./')
-    await editHome(page)
-    await pages(page).getByRole('button', { name: 'Add page' }).click()
-    await page
-      .getByRole('dialog', { name: 'Add a page' })
-      .getByRole('button', { name: /^Underway.*5 found$/ })
-      .click()
-    await expect(page.getByRole('heading', { level: 1, name: 'Underway' })).toBeAttached()
+    await add(page, /^Underway.*5 found$/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Underway' })).toBeVisible()
     await expect(chart(page)).toBeVisible()
+    await editHome(page)
     await page.getByRole('button', { name: /^Remove .*wind speed/i }).click()
     await expect(widgets(page)).toHaveCount(3)
     // A widget has all it has elsewhere.
@@ -410,7 +414,7 @@ test.describe('on a tablet', () => {
     await page.setViewportSize(PHONE)
     await expect(handle(page)).toHaveCount(0)
     await expect.poll(async () => (await chart(page).boundingBox())!.width).toBe(PHONE.width)
-    await expect(pages(page)).toBeInViewport({ ratio: 1 })
+    await expect(menu(page)).toBeInViewport({ ratio: 1 })
   })
 
   test('shows the chart over two thirds with the widgets beside it, and nothing scrolls', async ({ page }) => {
@@ -434,7 +438,9 @@ test.describe('on a tablet', () => {
     await expect(page).toHaveURL(/#\/apps\/%40signalk%2Ffreeboard-sk$/)
   })
 
-  test('keeps the chart running while values change, pages turn and the tablet is turned', async ({ page }) => {
+  test('keeps the chart running while values change, another dashboard shows and the tablet is turned', async ({
+    page
+  }) => {
     await seed(TWO)
     await standIn(page)
     await openPage(page)
@@ -446,16 +452,16 @@ test.describe('on a tablet', () => {
 
     const width = () => inside(page).then((frame) => frame.evaluate(() => innerWidth))
     const shown = await width()
-    await pages(page).getByRole('button', { name: 'Home' }).click()
+    await menu(page).getByRole('link', { name: 'Home' }).click()
     await expect(chart(page)).toBeHidden()
     // A chart that is squeezed to nothing meanwhile comes back showing another place.
     expect(await width()).toBe(shown)
     expect(await page.locator('main').evaluate((main) => main.scrollHeight - main.clientHeight)).toBe(0)
-    await pages(page).getByRole('button', { name: 'Underway' }).click()
+    await menu(page).getByRole('link', { name: 'Underway' }).click()
     await expect(chart(page)).toBeVisible()
     expect(await isMarked(page)).toBe(true)
 
-    // The smaller ones have no room for tabs, and still have everything where it was put.
+    // The smaller ones still have everything where it was put.
     for (const width of [820, 768, 744]) {
       await page.setViewportSize({ width, height: 1024 })
       // The page follows the new size a moment after it has it.
@@ -467,14 +473,14 @@ test.describe('on a tablet', () => {
         .toBeGreaterThan(0)
       await expect(handle(page)).toHaveCount(0)
       await expect(widgets(page).last()).toBeInViewport({ ratio: 1 })
-      await expect(pages(page).getByRole('button', { name: 'Home' })).toBeVisible()
+      await expect(menu(page).getByRole('link', { name: 'Home' })).toBeVisible()
     }
     await page.setViewportSize(PHONE)
     await expect(handle(page)).toBeVisible()
     expect(await isMarked(page)).toBe(true)
   })
 
-  test('a finger on the chart moves the chart, and one on a widget turns the page', async ({ page }) => {
+  test('a finger on the chart moves the chart, and one on a widget stays on the dashboard', async ({ page }) => {
     await seed(TWO)
     await standIn(page)
     await openPage(page)
@@ -484,8 +490,8 @@ test.describe('on a tablet', () => {
     await expect(page).toHaveURL(/page=underway/)
     const [across, down] = await middle(widgets(page).nth(1))
     await drag(page, [across - 90, down], [across + 90, down])
-    await expect(chart(page)).toBeHidden()
-    await expect(page).not.toHaveURL(/page=/)
+    await expect(chart(page)).toBeVisible()
+    await expect(page).toHaveURL(/page=underway/)
   })
 
   for (const [turned, viewport] of [
@@ -533,12 +539,7 @@ test.describe('on a tablet', () => {
     await seed([{ items: [FREEBOARD] }])
     await page.route('**/skServer/webapps', (route) => route.fulfill({ json: [{ name: '@mxtommy/kip' }] }))
     await page.goto('./')
-    await editHome(page)
-    await pages(page).getByRole('button', { name: 'Add page' }).click()
-    await page
-      .getByRole('dialog', { name: 'Add a page' })
-      .getByRole('button', { name: /^Underway.*4 found$/ })
-      .click()
+    await add(page, /^Underway.*4 found$/)
     await expect(widgets(page)).toHaveCount(4)
     await expect(page.locator('iframe')).toHaveCount(0)
   })
@@ -592,59 +593,22 @@ test.describe('on a tablet', () => {
     await expect(page.getByText('Freeboard-SK didn’t load')).toHaveCount(0)
   })
 
-  test('turns from page to page without anything else moving', async ({ page }) => {
+  test('an app keeps running while another dashboard shows', async ({ page }) => {
     const KIP_PAGE = { id: 'kip', name: 'KIP', items: [{ type: 'frame', id: 'kip-frame', app: KIP.id }] }
     await seed([...TWO, KIP_PAGE])
     await standIn(page)
     await page.route('**/@mxtommy/kip/', (route) => route.fulfill({ contentType: 'text/html', body: 'Instruments' }))
-    await page.emulateMedia({ reducedMotion: 'no-preference' })
-    // Narrow enough that the buttons beside the tabs decide where the tabs are.
-    await page.setViewportSize({ width: 820, height: 1180 })
     await openPage(page)
-    const tab = (name: string) =>
-      page.getByRole('navigation', { name: 'Pages' }).getByRole('button', { name, exact: true })
-    /** Everywhere the tabs and the page being left were while `name` came in, and how far the page reached outside. */
-    const turnTo = async (name: string, leaving?: string) => {
-      const seen = page.evaluate(async (leaving) => {
-        const main = document.querySelector('main')!
-        const tabs = new Set<number>()
-        const left = new Set<number>()
-        const came = new Set<number>()
-        let outside = 0
-        const start = performance.now()
-        while (performance.now() - start < 800) {
-          await new Promise(requestAnimationFrame)
-          tabs.add(Math.round(document.querySelector('nav[aria-label="Pages"]')!.getBoundingClientRect().x))
-          const frame = leaving && document.querySelector(`iframe[title="${leaving}"]`)
-          if (frame && getComputedStyle(frame).visibility === 'visible')
-            left.add(Math.round(frame.getBoundingClientRect().x))
-          const shown = [...document.querySelectorAll('iframe')].find(
-            (each) => getComputedStyle(each).visibility === 'visible'
-          )
-          if (shown && shown !== frame) came.add(Math.round(shown.getBoundingClientRect().x))
-          outside = Math.max(outside, main.scrollWidth - main.clientWidth)
-        }
-        return { tabs: tabs.size, left: left.size, outside, slid: came.size > 1 }
-      }, leaving)
-      await tab(name).click()
-      return seen
-    }
-    const still = { tabs: 1, left: 1, outside: 0, slid: true }
-    expect(await turnTo('KIP', 'Freeboard-SK')).toEqual(still)
-    expect(await turnTo('Underway', 'KIP')).toEqual(still)
-    expect(await turnTo('KIP', 'Freeboard-SK')).toEqual(still)
-    expect(await turnTo('Home', 'KIP')).toEqual({ ...still, slid: false })
-    expect(await turnTo('Underway')).toEqual({ ...still, left: 0 })
-    // A page that is moved among the others is the one that was showing already.
-    await editHome(page)
-    await page.evaluate(() =>
-      addEventListener('animationstart', ({ animationName }) => {
-        if (animationName.startsWith('page-')) document.documentElement.dataset.slid = 'yes'
-      })
-    )
-    await page.getByRole('button', { name: 'Move page later' }).click()
-    await page.waitForTimeout(400)
-    await expect(page.locator('html')).not.toHaveAttribute('data-slid')
+    await mark(page)
+    const place = (name: string) => menu(page).getByRole('link', { name, exact: true })
+    await place('KIP').click()
+    await expect(page.locator('iframe[title="KIP"]')).toBeVisible()
+    await expect(chart(page)).toBeHidden()
+    await place('Home').click()
+    await expect(page.locator('iframe[title="KIP"]')).toBeHidden()
+    await place('Underway').click()
+    await expect(chart(page)).toBeVisible()
+    expect(await isMarked(page)).toBe(true)
   })
 
   test('leaves the chart be when it leads to another site', async ({ page, baseURL }) => {
@@ -685,12 +649,7 @@ test.describe('on a tablet', () => {
       route.fulfill({ json: [{ name: '@signalk/freeboard-sk' }, { name: 'signalk-binnacle' }] })
     )
     await page.goto('./')
-    await editHome(page)
-    await pages(page).getByRole('button', { name: 'Add page' }).click()
-    await page
-      .getByRole('dialog', { name: 'Add a page' })
-      .getByRole('button', { name: /^Underway/ })
-      .click()
+    await add(page, /^Underway/)
     await expect(page.locator('iframe[title="Binnacle"]')).toBeAttached()
     await expect(chart(page)).toHaveCount(0)
   })
@@ -776,7 +735,7 @@ test.describe('on a phone', () => {
     await expect(page).toHaveURL(/apps\/%40mxtommy%2Fkip/)
   })
 
-  test('the panel is pulled up and down, and a pull turns no page', async ({ page }) => {
+  test('the panel is pulled up and down, and stays as it is when pulled sideways', async ({ page }) => {
     await seed(TWO)
     await standIn(page)
     await openPage(page)
@@ -798,9 +757,10 @@ test.describe('on a phone', () => {
     await expect(handle(page)).toHaveAttribute('aria-expanded', 'true')
     await handle(page).click()
     await expect(handle(page)).toHaveAttribute('aria-expanded', 'false')
-    // Sideways it is a swipe, which leaves the panel as it is.
+    // Sideways leaves the panel as it is.
     await drag(page, [x - 90, y], [x + 90, y])
-    await expect(chart(page)).toBeHidden()
+    await expect(handle(page)).toHaveAttribute('aria-expanded', 'false')
+    await expect(chart(page)).toBeVisible()
   })
 
   test('a second finger leaves the panel to the first', async ({ page }) => {
@@ -832,7 +792,7 @@ test.describe('on a phone', () => {
     await standIn(page)
     await openPage(page)
     await editHome(page)
-    await expect(page.getByRole('textbox', { name: 'Page name' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Done' })).toBeVisible()
     await handle(page).click()
     await expect(handle(page)).toHaveAttribute('aria-expanded', 'true')
     const [frame, grip] = [(await chart(page).boundingBox())!, (await handle(page).boundingBox())!]
@@ -840,18 +800,6 @@ test.describe('on a phone', () => {
     // A click lands on what is in front.
     await handle(page).click()
     await expect(handle(page)).toHaveAttribute('aria-expanded', 'false')
-  })
-
-  test('on its side, the field that names the page is over the chart', async ({ page }) => {
-    await seed(TWO)
-    await page.setViewportSize({ width: 667, height: 375 })
-    await standIn(page)
-    await openPage(page)
-    await editHome(page)
-    const field = (await page.getByRole('textbox', { name: 'Page name' }).boundingBox())!
-    const frame = (await chart(page).boundingBox())!
-    expect(field.y + field.height).toBeLessThanOrEqual(frame.y)
-    expect(frame.width).toBeGreaterThan(380)
   })
 
   test('the closed panel colors what is wrong, and uses the name someone chose', async ({ page }) => {
@@ -980,15 +928,17 @@ test.describe('on a phone', () => {
     }
   })
 
-  test('its name and icon change while editing, and the chart keeps running', async ({ page }) => {
+  test('its name changes in the list, and the chart keeps running', async ({ page }) => {
     await seed(TWO)
     await standIn(page)
     await openPage(page)
     await mark(page)
-    await editHome(page)
-    await page.getByRole('textbox', { name: 'Page name' }).fill('Passage')
-    await expect(page.getByRole('heading', { level: 1, name: 'Passage' })).toBeAttached()
-    await page.getByRole('button', { name: 'Cancel' }).click()
+    await page.locator('main').getByRole('button', { name: 'More' }).click()
+    await page.getByRole('menuitem', { name: 'Edit dashboards' }).click()
+    const list = page.getByRole('dialog', { name: 'Edit dashboards' })
+    await list.getByRole('textbox', { name: 'Dashboard name' }).last().fill('Passage')
+    await expect(page.locator('nav[aria-label="Main"] a', { hasText: 'Passage' })).toBeVisible()
+    await list.getByRole('button', { name: 'Cancel' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Underway' })).toBeVisible()
     expect(await isMarked(page)).toBe(true)
   })

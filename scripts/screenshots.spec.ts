@@ -305,6 +305,14 @@ test('Home: choosing a widget', async ({ page }) => {
   await shoot(page, 'home-widgets')
 })
 
+test('Home: the list of dashboards', async ({ page }) => {
+  await open(page, 'light', './')
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: 'Edit dashboards' }).click()
+  await expect(page.getByRole('dialog', { name: 'Edit dashboards' })).toBeVisible()
+  await shoot(page, 'home-dashboards')
+})
+
 test('Data: a value', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 800 })
   await open(page, 'dark', './#/data/environment/wind/speedApparent')

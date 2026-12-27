@@ -1,4 +1,5 @@
-import { expect, test } from '../fixtures'
+import { expect, SIGNED_IN, test } from '../fixtures'
+import { forgetDashboards, haveOneDashboard } from '../home'
 
 /** Whether or not anything is waiting. */
 const NOTIFICATIONS = /^Notifications(, \d+ waiting)?$/
@@ -50,6 +51,16 @@ const PAGES = {
   'unit preset': '#/settings/units/nautical-metric'
 }
 
+for (const [when, change] of [
+  [test.beforeEach, haveOneDashboard],
+  [test.afterEach, forgetDashboards]
+] as const)
+  when(async ({ playwright, baseURL }) => {
+    const admin = await playwright.request.newContext({ baseURL, storageState: SIGNED_IN })
+    await change(admin)
+    await admin.dispose()
+  })
+
 for (const [name, address] of Object.entries(PAGES)) {
   test(`${name}: nothing breaks or runs off the side`, async ({ page }) => {
     const problems: string[] = []
@@ -99,7 +110,7 @@ test('the bar is as tall without a menu as with one, so titles stay in place', a
   const heightOn = async (address: string, title: string, menus: number) => {
     await page.goto(address)
     await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'More' })).toHaveCount(menus)
+    await expect(page.locator('main').getByRole('button', { name: 'More' })).toHaveCount(menus)
     return page.locator('.page-bar').evaluate((bar) => bar.getBoundingClientRect().height)
   }
   // Neither has Back, which would hold the bar open by itself.

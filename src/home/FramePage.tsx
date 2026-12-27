@@ -64,10 +64,6 @@ interface FramePageProps {
   arrangement: Arrangement
   /** Where everything is, on a screen that shows it as it was arranged. */
   arranging?: Arranging
-  /** Which side the page comes in from. */
-  enter?: string
-  /** Shown over the frames, such as the field that names the page. */
-  above?: ReactNode
   /** The widgets whose main values show while the panel is closed. */
   summary: WidgetItem[]
   context: Context
@@ -139,8 +135,6 @@ export function FramePage({
   frames,
   arrangement,
   arranging,
-  enter,
-  above,
   summary,
   context,
   isEditing,
@@ -158,14 +152,7 @@ export function FramePage({
   // In the order they started, which stays the same in the document whatever order they are shown in later.
   const running = started.flatMap((key) => frames.find((each) => keyOf(each) === key) ?? [])
   return (
-    <div
-      className={cn(
-        'flex flex-col motion-reduce:animate-none',
-        isShown ? 'h-full' : 'invisible h-0 overflow-hidden',
-        isShown && enter
-      )}
-    >
-      {above}
+    <div className={cn('flex flex-col', isShown ? 'h-full' : 'invisible h-0 overflow-hidden')}>
       <div
         className={cn(
           'flex min-h-0 flex-1',

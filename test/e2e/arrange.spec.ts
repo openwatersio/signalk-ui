@@ -53,8 +53,8 @@ const done = async (page: Page) => {
 }
 
 const edit = async (page: Page) => {
-  await page.getByRole('button', { name: 'More' }).click()
-  await page.getByRole('menuitem', { name: 'Edit Home' }).click()
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: /^Edit (?!dashboards)/ }).click()
 }
 
 test('arranges Home without dragging, and keeps it', async ({ page }) => {
@@ -81,7 +81,7 @@ test('arranges Home without dragging, and keeps it', async ({ page }) => {
   await expect(page.locator('iframe[title="Freeboard-SK"]')).toBeVisible()
 
   await page.goto('./')
-  await page.getByRole('button', { name: 'More' }).click()
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
   await page.getByRole('menuitem', { name: 'Undo my changes' }).click()
   await expect.poll(() => order(page)).toEqual(KNOWN)
 })
@@ -123,7 +123,7 @@ test('the launcher finds every app, puts one back, and lists the last used first
   const launcher = page.getByRole('dialog', { name: 'Apps' })
   await launcher.getByLabel('Search apps').fill('ki')
   await expect(launcher.getByRole('link')).toHaveText(['KIP'])
-  const onHome = launcher.getByRole('button', { name: 'KIP on this page' })
+  const onHome = launcher.getByRole('button', { name: 'KIP on this dashboard' })
   await expect(onHome).toHaveAttribute('aria-pressed', 'false')
   await onHome.click()
   await expect(onHome).toHaveAttribute('aria-pressed', 'true')
@@ -149,7 +149,7 @@ test('an admin sets what everyone starts from, and someone who can’t save keep
   await page.getByRole('menuitem', { name: 'Save for everyone' }).click()
   await expect(page.getByRole('button', { name: 'Done' })).toHaveCount(0)
   // The admin follows the boat's layout too, with nothing of their own over it.
-  await page.getByRole('button', { name: 'More' }).click()
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
   await expect(page.getByRole('menuitem', { name: 'Undo my changes' })).toHaveCount(0)
   await page.keyboard.press('Escape')
 
@@ -207,7 +207,7 @@ test('undoes an arrangement that another device already undid', async ({ page })
   await expect.poll(() => order(page)).toEqual(['Freeboard-SK', 'KIP', 'Instrument Panel'])
   await admin.post(`${APP_DATA}/user/signalk-ui/1.0.0/home`, { data: {} })
 
-  await page.getByRole('button', { name: 'More' }).click()
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
   await page.getByRole('menuitem', { name: 'Undo my changes' }).click()
   await expect.poll(() => order(page)).toEqual(KNOWN)
   await expect(page.getByText('Couldn’t save Home')).toHaveCount(0)
@@ -223,7 +223,7 @@ test('can’t be edited before what was saved has loaded', async ({ page }) => {
     await route.continue()
   })
   await page.goto('./')
-  await page.getByRole('button', { name: 'More' }).click()
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
   await expect(page.getByRole('menuitem', { name: 'Edit Home' })).toBeDisabled()
   await page.keyboard.press('Escape')
   release()
@@ -237,12 +237,12 @@ test('shows every app when the boat’s layout can’t be read', async ({ page }
   await page.goto('./')
   await expect.poll(() => order(page)).toEqual(KNOWN)
   // Saving what shows would replace a layout nobody could see.
-  await page.getByRole('button', { name: 'More' }).click()
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
   await expect(page.getByRole('menuitem', { name: 'Edit Home' })).toBeDisabled()
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Find an app' }).click()
   await expect(page.getByRole('link', { name: 'KIP' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'KIP on this page' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'KIP on this dashboard' })).toHaveCount(0)
 })
 
 test('says so when someone’s own layout can’t be read', async ({ page }) => {

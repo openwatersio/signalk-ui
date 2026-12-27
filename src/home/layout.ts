@@ -225,33 +225,49 @@ export function pageIds(pages: LayoutPage[]): string[] {
 
 /** What a page is called. The first is Home until someone names it. */
 export const pageName = (page: LayoutPage | undefined, index: number) =>
-  text(page?.name) ?? (index === 0 ? 'Home' : `Page ${index + 1}`)
+  text(page?.name) ?? (index === 0 ? 'Home' : `Dashboard ${index + 1}`)
 
 /** A page with nothing on it, ready to go after the others. */
 export function newPage(pages: LayoutPage[], more: Partial<LayoutPage> = {}): LayoutPage {
   const taken = new Set(pages.map(pageName))
   // The next number no page is called by, so adding one after another was removed doesn't repeat a name.
   let number = pages.length + 1
-  while (taken.has(`Page ${number}`)) number++
+  while (taken.has(`Dashboard ${number}`)) number++
   return {
     // A boat is mostly reached over plain HTTP, where the browser has no randomUUID.
     id: Array.from(crypto.getRandomValues(new Uint8Array(4)), (byte) => byte.toString(16).padStart(2, '0')).join(''),
-    name: `Page ${number}`,
+    name: `Dashboard ${number}`,
     items: [],
     ...more
   }
 }
 
-/** Home keeps its first page, so the last one left can't be taken away. */
+/**
+ * `next` with the name and icon a page had by its place written on any that is in another place, so moving one doesn't
+ * change what it is called.
+ */
+const keepNames = (pages: LayoutPage[], next: LayoutPage[]): LayoutPage[] =>
+  next.map((page, index) => {
+    const was = pages.indexOf(page)
+    if (was === index || (text(page.name) && (was > 0 || text(page.icon)))) return page
+    return { ...page, name: pageName(page, was), ...(was === 0 && !text(page.icon) && { icon: 'home' }) }
+  })
+
+/** There is always one page, so the last one left can't be taken away. */
 export const removePage = (pages: LayoutPage[], at: number): LayoutPage[] =>
-  pages.length > 1 ? pages.filter((_, index) => index !== at) : pages
+  pages.length > 1
+    ? keepNames(
+        pages,
+        pages.filter((_, index) => index !== at)
+      )
+    : pages
 
 export function movePage(pages: LayoutPage[], from: number, to: number): LayoutPage[] {
   if (!pages[from] || !pages[to] || from === to) return pages
   const next = [...pages]
   const [moved] = next.splice(from, 1)
   next.splice(to, 0, moved!)
-  return next
+  return keepNames(pages, next)
 }
 
 /**

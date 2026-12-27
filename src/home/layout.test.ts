@@ -160,8 +160,8 @@ describe('pages', () => {
   })
 
   it('names a page that has no name by its place', () => {
-    expect(pages.map(pageName)).toEqual(['Home', 'Sailing', 'Page 3'])
-    expect(pageName({ ...page(), name: '  ' }, 1)).toBe('Page 2')
+    expect(pages.map(pageName)).toEqual(['Home', 'Sailing', 'Dashboard 3'])
+    expect(pageName({ ...page(), name: '  ' }, 1)).toBe('Dashboard 2')
   })
 
   it('arranges one page without touching the others', () => {
@@ -182,7 +182,7 @@ describe('pages', () => {
 
   it('adds, moves, renames and removes pages', () => {
     const added = [...pages, newPage(pages)]
-    expect(added[3]).toMatchObject({ name: 'Page 4', items: [] })
+    expect(added[3]).toMatchObject({ name: 'Dashboard 4', items: [] })
     expect(added[3]!.id).toMatch(/^[0-9a-f]{8}$/)
     expect(ids(movePage(pages, 1, 0))).toEqual([['c'], ['a', 'b'], []])
     expect(movePage(pages, 0, 9)).toBe(pages)
@@ -197,9 +197,21 @@ describe('pages', () => {
     const newer = [{ ...page(), name: 'Deck', icon: 'kayak' }]
     expect(changePage(newer, 0, { name: 'Foredeck' })[0]).toEqual({ items: [], name: 'Foredeck', icon: 'kayak' })
     // A new page takes the next number no page is called by.
-    expect(newPage([page(), { ...page(), name: 'Page 3' }]).name).toBe('Page 4')
+    expect(newPage([page(), { ...page(), name: 'Dashboard 3' }]).name).toBe('Dashboard 4')
     expect(ids(removePage(pages, 0))).toEqual([['c'], []])
     expect(removePage([page('a')], 0)).toHaveLength(1)
+  })
+
+  it('keeps what a page is called when it or another is moved or removed', () => {
+    const moved = movePage(pages, 1, 0)
+    expect(moved.map(pageName)).toEqual(['Sailing', 'Home', 'Dashboard 3'])
+    expect(moved[1]).toMatchObject({ name: 'Home', icon: 'home' })
+    // Those that stay where they are stay the same objects, which is how one nobody changed is told apart.
+    expect(moved[2]).toBe(pages[2])
+    expect(moved[0]).toBe(pages[1])
+    expect(removePage(pages, 1).map(pageName)).toEqual(['Home', 'Dashboard 3'])
+    // A first one that was named keeps its name, and gets the house it has shown.
+    expect(movePage([{ ...page(), name: 'Deck' }, page()], 0, 1)[1]).toMatchObject({ name: 'Deck', icon: 'home' })
   })
 
   it('keeps a page’s own fields, and ones it doesn’t know, when read from storage', () => {

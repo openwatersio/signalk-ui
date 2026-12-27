@@ -36,8 +36,6 @@ interface PageProps {
    * elements, so an app running in one of them isn't started over.
    */
   compact?: boolean
-  /** Shown in the middle of the bar, such as tabs between the parts of the page. */
-  center?: ReactNode
   /** Uses the whole width, for grids and columns. Without it, a wide screen gets wider margins around the rows. */
   wide?: boolean
   children: ReactNode
@@ -61,7 +59,6 @@ export function Page({
   fill: isFilled,
   tall,
   compact,
-  center,
   wide,
   children
 }: PageProps) {
@@ -83,11 +80,9 @@ export function Page({
       <div
         ref={bar}
         className={cn(
-          'sticky top-0 z-20 -mx-4 min-h-16 items-center gap-3 px-4 pt-4 md:-mx-8 md:px-8',
+          'sticky top-0 z-20 -mx-4 flex min-h-16 items-center gap-3 px-4 pt-4 md:-mx-8 md:px-8',
           // Nothing scrolls under a compact page's bar, so it has no fade, which would cover the top of what is there.
-          compact ? 'pb-3' : 'page-bar pb-1',
-          // The middle stays in the middle while there is room, and takes the title's room before the buttons'.
-          center ? 'grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(max-content,1fr)]' : 'flex'
+          compact ? 'pb-3' : 'page-bar pb-1'
         )}
       >
         <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -107,7 +102,6 @@ export function Page({
             </div>
           )}
         </div>
-        {center && <div className="flex min-w-0 justify-center">{center}</div>}
         <div className="flex flex-none items-center justify-end gap-2">
           {actions}
           {!isBusy && <MoreMenu>{menu}</MoreMenu>}

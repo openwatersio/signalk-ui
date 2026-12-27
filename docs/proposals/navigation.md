@@ -243,7 +243,7 @@ The person's name is at the foot of the side menu, and is a round button beside 
 - **No address stops working.** The one new address is `/settings/server`, the list of the boat's settings.
 - **Account's content goes into Settings,** with the boat's settings under the boat's row.
 - **A phone keeps its tabs under an open app,** to begin with.
-- **Dashboards are named, ordered, added and removed in one list,** which "Edit dashboards" opens. Home stays first.
+- **Dashboards are named, ordered, added and removed in one list,** which "Edit dashboards" opens. Home is one of them, and can be named, moved and removed too.
 - **Dashboards replace Home's tabs, dots and swiping.** A dashboard has one way in on every screen.
 - **Data has no tab of its own on a phone once there are three dashboards.** The first three places show, and Data is behind "…".
 - **Notifications is in the menu, and its tab always shows on a phone.**

@@ -34,8 +34,8 @@ test.use({ contextOptions: { reducedMotion: 'reduce' } })
 const TWO = [{ items: [FREEBOARD, PANEL] }, { id: 'sail', name: 'Sailing', icon: 'wind', items: [KIP] }]
 
 const edit = async (page: Page) => {
-  await page.getByRole('button', { name: 'More' }).click()
-  await page.getByRole('menuitem', { name: 'Edit Home' }).click()
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: /^Edit (?!dashboards)/ }).click()
 }
 const done = async (page: Page) => {
   const saved = page.waitForResponse(
@@ -45,38 +45,77 @@ const done = async (page: Page) => {
   await page.getByRole('menuitem', { name: 'Save for me' }).click()
   expect((await saved).ok()).toBe(true)
 }
-const removePage = (page: Page) => page.getByRole('button', { name: 'Remove page', exact: true }).first()
-/** The pages to choose from: tabs in the bar where there is room, and dots under the page where there isn't. */
-const dots = (page: Page) => page.getByRole('navigation', { name: 'Pages' })
-/** While editing, touching the tab of the page that is showing makes it the field that names the page. */
-const naming = async (page: Page) => {
-  await dots(page).locator('button[aria-current]').click()
-  return page.getByRole('textbox', { name: 'Page name' })
+const menu = (page: Page) => page.getByRole('navigation', { name: 'Main' })
+/** A dashboard's place in the menu, which is the one way to it. */
+const place = (page: Page, name: string) => menu(page).getByRole('link', { name, exact: true })
+/** The same while the list is open, which keeps the menu in sight and out of reach. */
+const placeBehind = (page: Page, name: string) =>
+  page.locator('nav[aria-label="Main"] a:visible').filter({ hasText: new RegExp(`^${name}$`) })
+/** Every place in the menu that shows, in order. */
+const places = (page: Page) => menu(page).locator('a:visible, button:visible')
+const list = (page: Page) => page.getByRole('dialog', { name: 'Edit dashboards' })
+const names = (page: Page) =>
+  list(page)
+    .getByRole('textbox', { name: 'Dashboard name' })
+    .evaluateAll((all) => all.map((each) => (each as HTMLInputElement).value || (each as HTMLInputElement).placeholder))
+const openList = async (page: Page) => {
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: 'Edit dashboards' }).click()
+  await expect(list(page)).toBeVisible()
+}
+const moveUp = async (page: Page, name: string) => {
+  await list(page)
+    .getByRole('button', { name: `Move ${name}`, exact: true })
+    .click()
+  await page.getByRole('menuitem', { name: 'Move up' }).click()
+  await expect(page.locator('[role=menu]')).toHaveCount(0)
+}
+const addEmpty = async (page: Page) => {
+  await list(page).getByRole('button', { name: 'Add a dashboard' }).click()
+  await page
+    .getByRole('dialog', { name: 'Add a dashboard' })
+    .getByRole('button', { name: /^Empty dashboard/ })
+    .click()
 }
 const tile = (page: Page, name: string) => page.locator('main ul > li').filter({ hasText: name })
-/** A finger dragged across Home, which Playwright has no gesture for. */
-const swipe = (page: Page, from: number, to: number, down = 0) =>
-  page.locator('main').evaluate(
-    (main, [x0, x1, dy]) => {
-      const target = main.firstElementChild!
-      const touch = (x: number, y: number) => new Touch({ identifier: 1, target, clientX: x, clientY: y })
-      target.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [touch(x0!, 300)] }))
-      target.dispatchEvent(
-        new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [touch(x1!, 300 + dy!)] })
-      )
-    },
-    [from, to, down]
-  )
 
-test('one page has no dots, and its address is Home’s', async ({ page }) => {
+test('a phone shows five places, and keeps Notifications in its bar when there are more', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 })
+  const extra = (name: string) => ({ id: name.toLowerCase(), name, items: [] })
   await seed([{ items: [FREEBOARD] }])
   await page.goto('./')
-  await expect(tile(page, 'Freeboard-SK')).toBeVisible()
-  await expect(dots(page)).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Next page' })).toHaveCount(0)
+  await expect(places(page)).toHaveText(['Home', 'Data', 'Plugins', 'Notifications', 'Settings'])
+  await seed(TWO)
+  await page.reload()
+  await expect(places(page)).toHaveText(['Home', 'Sailing', 'Data', 'Notifications', 'More'])
+  await seed([...TWO, extra('Electrical'), extra('Tanks')])
+  await page.reload()
+  await expect(places(page)).toHaveText(['Home', 'Sailing', 'Electrical', 'Notifications', 'More'])
+
+  const more = menu(page).getByRole('button', { name: 'More' })
+  await more.click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Tanks', 'Data', 'Plugins', 'Settings'])
+  await page.getByRole('menuitem', { name: 'Tanks' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Tanks' })).toBeVisible()
+  await expect(more).toHaveAttribute('aria-current', 'page')
+  await expect(place(page, 'Home')).not.toHaveAttribute('aria-current')
+  // The narrowest phones have the same five, and nothing runs off the side.
+  await page.setViewportSize({ width: 320, height: 600 })
+  await expect(places(page)).toHaveCount(5)
+  expect(await menu(page).evaluate((nav) => nav.scrollWidth - nav.clientWidth)).toBe(0)
 })
 
-test('shows no pages until it knows which ones were saved', async ({ page }) => {
+test('a menu down the side scrolls when it has more than fits', async ({ page }) => {
+  const many = Array.from({ length: 14 }, (_, index) => ({ id: `d${index}`, name: `Deck ${index}`, items: [] }))
+  await seed([...TWO, ...many])
+  await page.goto('./#/data')
+  await place(page, 'Deck 13').click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Deck 13' })).toBeVisible()
+  await place(page, 'Settings').click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
+})
+
+test('shows only Home until it knows which dashboards were saved', async ({ page }) => {
   await seed(TWO)
   let answer = () => {}
   const answered = new Promise<void>((resolve) => (answer = resolve))
@@ -89,336 +128,268 @@ test('shows no pages until it knows which ones were saved', async ({ page }) => 
   await page.goto('./', { waitUntil: 'commit' })
   await (await boat).finished()
   await (await apps).finished()
-  // Long enough for what has come to be drawn. The pages of a new Home would show by now.
+  // Long enough for what has come to be drawn. The dashboards of a new Home would show by now.
   await page.waitForTimeout(500)
   await expect(page.getByRole('button', { name: 'Find an app' })).toBeVisible()
-  await expect(dots(page)).toHaveCount(0)
+  await expect(places(page)).toHaveText(['Home', 'Data', 'Plugins', 'Notifications', 'Settings'])
   answer()
-  await expect(dots(page).getByRole('button')).toHaveText(['Home', 'Sailing'])
+  await expect(places(page)).toHaveText(['Home', 'Sailing', 'Data', 'Plugins', 'Notifications', 'Settings'])
 })
 
-test('turns pages by tab, key and swipe, and the address follows', async ({ page }) => {
+test('each dashboard has an address to save, and Back returns to the one before', async ({ page }) => {
   await seed(TWO)
   await page.goto('./')
   await expect(tile(page, 'Freeboard-SK')).toBeVisible()
-  await expect(dots(page).getByRole('button')).toHaveText(['Home', 'Sailing'])
-  // The first page has a house until it is given another icon.
-  await expect(dots(page).getByRole('button', { name: 'Home' }).locator('svg')).toHaveCount(1)
-  await expect(dots(page).getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
+  await expect(place(page, 'Home')).toHaveAttribute('aria-current', 'page')
 
-  await dots(page).getByRole('button', { name: 'Sailing' }).click()
+  await place(page, 'Sailing').click()
   await expect(page.getByRole('heading', { level: 1, name: 'Sailing' })).toBeVisible()
   // The tab and history go by the same name.
   await expect(page).toHaveTitle('Sailing · Signal K')
   await expect(tile(page, 'KIP')).toBeVisible()
   await expect(tile(page, 'Freeboard-SK')).toHaveCount(0)
   await expect(page).toHaveURL(/#\/\?page=sail$/)
-  // The page is in the address, so it is where a reload or a bookmark opens.
+  await expect(place(page, 'Sailing')).toHaveAttribute('aria-current', 'page')
+  await expect(place(page, 'Home')).not.toHaveAttribute('aria-current')
   await page.reload()
   await expect(page.getByRole('heading', { level: 1, name: 'Sailing' })).toBeVisible()
 
-  await dots(page).getByRole('button', { name: 'Home' }).click()
+  await place(page, 'Data').click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Data' })).toBeVisible()
+  await expect(menu(page).locator('[aria-current]')).toHaveText('Data')
+  await place(page, 'Home').click()
   await expect(tile(page, 'Freeboard-SK')).toBeVisible()
   await expect(page).toHaveURL(/#\/$/)
-
-  await page.keyboard.press('ArrowRight')
+  await place(page, 'Sailing').click()
   await expect(tile(page, 'KIP')).toBeVisible()
-  // There is no page after the last.
-  await page.keyboard.press('ArrowRight')
-  await expect(tile(page, 'KIP')).toBeVisible()
-  await page.keyboard.press('ArrowLeft')
+  await page.goBack()
   await expect(tile(page, 'Freeboard-SK')).toBeVisible()
-
-  await swipe(page, 700, 400)
+  await page.goForward()
   await expect(tile(page, 'KIP')).toBeVisible()
-  // From the screen's edge a swipe is the browser's own, mostly up and down it is a scroll, and a short one is a
-  // slip of the finger.
-  await swipe(page, 5, 400)
-  await swipe(page, 400, 700, 300)
-  await swipe(page, 400, 430)
-  await expect(tile(page, 'KIP')).toBeVisible()
-  await swipe(page, 400, 700)
-  await expect(tile(page, 'Freeboard-SK')).toBeVisible()
 })
 
-test('a key or swipe right as a page appears turns from that page', async ({ page }) => {
+test('an app opened from a dashboard leaves that dashboard marked in the menu', async ({ page }) => {
+  await seed(TWO)
+  await page.goto('./#/?page=sail')
+  await tile(page, 'KIP').getByRole('link').click()
+  await expect(page).toHaveURL(/#\/apps\//)
+  await expect(menu(page).locator('[aria-current]')).toHaveText('Sailing')
+})
+
+test('neither a swipe nor an arrow key leaves a dashboard', async ({ page }) => {
   await seed(TWO)
   await page.goto('./')
-  for (const by of ['key', 'swipe']) {
-    await expect(tile(page, 'Freeboard-SK')).toBeVisible()
-    await page.evaluate(
-      (by) =>
-        new Promise<void>((resolve) => {
-          const main = document.querySelector('main')!
-          const send = (event: Event) => main.firstElementChild!.dispatchEvent(event)
-          const press = (key: string) => send(new KeyboardEvent('keydown', { key, bubbles: true }))
-          const touch = (clientX: number) =>
-            new Touch({ identifier: 1, target: main.firstElementChild!, clientX, clientY: 300 })
-          // Runs as soon as the page is in the document, before it is painted.
-          new MutationObserver((_, observer) => {
-            if (main.querySelector('h1')?.textContent !== 'Sailing') return
-            observer.disconnect()
-            if (by === 'key') press('ArrowLeft')
-            else {
-              send(new TouchEvent('touchstart', { bubbles: true, touches: [touch(400)] }))
-              send(new TouchEvent('touchend', { bubbles: true, changedTouches: [touch(700)] }))
-            }
-            resolve()
-          }).observe(main, { childList: true, subtree: true, characterData: true })
-          press('ArrowRight')
-        }),
-      by
-    )
-    await expect(tile(page, 'Freeboard-SK')).toBeVisible()
-  }
-})
-
-test('a swipe turns nothing while editing', async ({ page }) => {
-  await seed(TWO)
-  await page.goto('./')
-  await edit(page)
-  await swipe(page, 700, 400)
   await expect(tile(page, 'Freeboard-SK')).toBeVisible()
-  await expect(dots(page).getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
-})
-
-test('a sideways scroll turns one page, and scrolling up and down turns none', async ({ page }) => {
-  await seed([...TWO, { id: 'third', name: 'Third', items: [] }])
-  await page.goto('./')
-  await expect(dots(page)).toBeVisible()
-  const showing = (name: string) =>
-    expect(dots(page).getByRole('button', { name })).toHaveAttribute('aria-current', 'page')
-  // Sent from inside the page, all at once, as a trackpad sends them. Sent one at a time from here, a slow machine
-  // leaves gaps long enough to count as the scroll coming to rest.
-  const push = (across: number, down: number, steps: number) =>
-    page.evaluate(
-      ([across, down, steps]) => {
-        const under = document.elementFromPoint(600, 400)!
-        for (let step = 0; step < steps!; step++) {
-          under.dispatchEvent(
-            new WheelEvent('wheel', { deltaX: across, deltaY: down, bubbles: true, cancelable: true })
-          )
-        }
-      },
-      [across, down, steps]
-    )
+  await page.keyboard.press('ArrowRight')
   await page.mouse.move(600, 400)
-  await page.mouse.wheel(0, 300)
-  await showing('Home')
-  // One push across a trackpad arrives as many small scrolls, and coasts on after the fingers lift. It is one turn.
-  await push(30, 2, 12)
-  await showing('Sailing')
-  // Once it has come to rest, another turns the next.
+  await page.mouse.wheel(400, 0)
   await page.waitForTimeout(300)
-  await push(30, 0, 4)
-  await showing('Third')
-  await page.waitForTimeout(300)
-  await push(-30, 0, 4)
-  await showing('Sailing')
+  await expect(tile(page, 'Freeboard-SK')).toBeVisible()
+  await expect(page).not.toHaveURL(/page=/)
 })
 
-test('turning a page keeps the rest of the address and starts at the top', async ({ page }) => {
-  await seed([{ items: [] }, { id: 'sail', name: 'Sailing', items: [KIP] }])
-  await page.goto('./#/?sky=storm')
-  await expect(dots(page)).toBeVisible()
-  await page.setViewportSize({ width: 1180, height: 300 })
-  await page.locator('main').evaluate((main) => main.scrollTo({ top: 200 }))
-  expect(await page.locator('main').evaluate((main) => main.scrollTop)).toBeGreaterThan(0)
-  await page.keyboard.press('ArrowRight')
-  await expect(tile(page, 'KIP')).toBeVisible()
-  await expect(page).toHaveURL(/#\/\?sky=storm&page=sail$/)
-  expect(await page.locator('main').evaluate((main) => main.scrollTop)).toBe(0)
-  await page.keyboard.press('ArrowLeft')
-  await expect(page).toHaveURL(/#\/\?sky=storm$/)
-})
-
-test('coming back from an app returns to where a turned page was scrolled', async ({ page }) => {
+test('a dashboard starts at its top, and coming back returns to where it was scrolled', async ({ page }) => {
   await seed(TWO)
-  await page.goto('./')
-  await expect(dots(page)).toBeVisible()
-  await page.setViewportSize({ width: 1180, height: 220 })
-  // Turning replaces the address, and the page is then known by a new one.
-  await page.keyboard.press('ArrowRight')
+  await page.goto('./#/?page=sail')
   await expect(tile(page, 'KIP')).toBeVisible()
+  await page.setViewportSize({ width: 1180, height: 220 })
   const main = page.locator('main')
+  const top = () => main.evaluate((element) => element.scrollTop)
   await main.evaluate((element) => element.scrollTo({ top: 30 }))
   // A click scrolls its target clear of the bar first, so where the page stands is read once the tile is in place.
   const link = tile(page, 'KIP').getByRole('link')
   await link.scrollIntoViewIfNeeded()
-  const at = await main.evaluate((element) => element.scrollTop)
+  const at = await top()
   expect(at).toBeGreaterThan(0)
   await link.click()
   await expect(page).toHaveURL(/#\/apps\//)
   await page.goBack()
   await expect(tile(page, 'KIP')).toBeVisible()
-  await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBe(at)
+  await expect.poll(top).toBe(at)
+  await place(page, 'Home').click()
+  await expect(tile(page, 'Freeboard-SK')).toBeVisible()
+  expect(await top()).toBe(0)
+  await page.goBack()
+  await expect(tile(page, 'KIP')).toBeVisible()
+  await expect.poll(top).toBe(at)
 })
 
-test('an address for a page that is gone shows the first', async ({ page }) => {
+test('an address for a dashboard that is gone shows the first', async ({ page }) => {
   await seed(TWO)
   await page.goto('./#/?page=nope')
   await expect(tile(page, 'Freeboard-SK')).toBeVisible()
 })
 
-test('typing in the launcher doesn’t turn the page', async ({ page }) => {
-  await seed(TWO)
-  await page.goto('./')
-  await page.getByRole('button', { name: 'Find an app' }).click()
-  await page.getByRole('textbox', { name: 'Search apps' }).fill('kip')
-  await page.keyboard.press('ArrowRight')
-  await page.keyboard.press('Escape')
-  await expect(tile(page, 'Freeboard-SK')).toBeVisible()
-})
-
-test('adds a page, carries an app to it, and names it', async ({ page }) => {
+test('adds a dashboard, names it, and shows it once the list is done', async ({ page }) => {
   await seed([{ items: [FREEBOARD, PANEL] }])
   await page.goto('./')
-  await edit(page)
-  await dots(page).getByRole('button', { name: 'Add page' }).click()
-  await page
-    .getByRole('dialog', { name: 'Add a page' })
-    .getByRole('button', { name: /^Empty page/ })
-    .click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Page 2' })).toBeVisible()
-  await expect(page.getByText('Nothing on this page')).toBeVisible()
+  await openList(page)
+  await addEmpty(page)
+  // The menu follows each change, and nothing is saved until Done.
+  await expect(placeBehind(page, 'Dashboard 2')).toBeVisible()
+  await list(page).getByRole('textbox', { name: 'Dashboard name' }).last().fill('Engine room')
+  await list(page).getByRole('button', { name: 'Choose an icon' }).click()
+  await page.getByRole('dialog', { name: 'Icon' }).getByRole('button', { name: 'Engine' }).click()
+  await expect(list(page).getByRole('button', { name: 'Icon: Engine' })).toBeVisible()
+  await expect(placeBehind(page, 'Engine room')).toBeVisible()
+  expect((await stored()).pages).toHaveLength(1)
+  await done(page)
+  await expect(page.getByRole('heading', { level: 1, name: 'Engine room' })).toBeVisible()
+  await expect(page.getByText('Nothing on this dashboard')).toBeVisible()
+  const { pages } = await stored()
+  expect(pages[0]).toMatchObject({ id: 'home', items: [FREEBOARD, PANEL] })
+  expect(pages[1]).toMatchObject({ name: 'Engine room', icon: 'engine', items: [] })
+  await expect(page).toHaveURL(new RegExp(`page=${pages[1].id}$`))
 
-  await dots(page).getByRole('button', { name: 'Home' }).click()
+  // Something is carried to it, and the menu still leads to it while Home is being edited.
+  await place(page, 'Home').click()
+  await edit(page)
   await tile(page, 'Instrument Panel')
     .getByRole('button', { name: /^Arrange / })
     .click()
-  await page.getByRole('menuitem', { name: 'Move to Page 2' }).click()
+  await page.getByRole('menuitem', { name: 'Move to Engine room' }).click()
   await expect(tile(page, 'Instrument Panel')).toHaveCount(0)
-
-  await dots(page).getByRole('button', { name: 'Page 2' }).click()
+  await place(page, 'Engine room').click()
   await expect(tile(page, 'Instrument Panel')).toBeVisible()
-  // While editing, the tab of the page that is showing names it, and its icon opens the icons to choose from.
-  await (await naming(page)).fill('Engine room')
-  await page.getByRole('button', { name: 'Choose an icon' }).click()
-  await page.getByRole('dialog', { name: 'Icon' }).getByRole('button', { name: 'Engine' }).click()
-  await expect(page.getByRole('button', { name: 'Icon: Engine' })).toBeVisible()
-  await expect(page.getByRole('heading', { level: 1, name: 'Engine room' })).toBeVisible()
-
   await done(page)
-  const { pages } = await stored()
-  expect(pages).toHaveLength(2)
-  expect(pages[0]).toMatchObject({ id: 'home', items: [FREEBOARD] })
-  expect(pages[1]).toMatchObject({ name: 'Engine room', icon: 'engine', items: [PANEL] })
-  // Still on the page that was being arranged, and it is still there after a reload.
-  await page.reload()
-  await expect(page.getByRole('heading', { level: 1, name: 'Engine room' })).toBeVisible()
-  await expect(tile(page, 'Instrument Panel')).toBeVisible()
+  expect((await stored()).pages.map(({ items }: { items: object[] }) => items)).toMatchObject([[FREEBOARD], [PANEL]])
 })
 
-test('the plus beside the dots adds a page while editing', async ({ page }) => {
-  await seed([{ items: [FREEBOARD] }])
+test('Home is renamed, moved and removed like any other, and saved links still lead to it', async ({ page }) => {
+  await seed(TWO)
   await page.goto('./')
-  await edit(page)
-  await dots(page).getByRole('button', { name: 'Add page' }).click()
-  await page
-    .getByRole('dialog', { name: 'Add a page' })
-    .getByRole('button', { name: /^Empty page/ })
-    .click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Page 2' })).toBeVisible()
-  await expect(dots(page).getByRole('button', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page')
-})
-
-test('going to another page ends naming, and coming back shows the tab', async ({ page }) => {
-  await seed(TWO)
-  await page.goto('./#/?page=sail')
-  await edit(page)
-  await naming(page)
-  await dots(page).getByRole('button', { name: 'Home' }).click()
-  await dots(page).getByRole('button', { name: 'Sailing' }).click()
-  await expect(dots(page).locator('button[aria-current]')).toHaveText('Sailing')
-  await expect(page.getByRole('textbox', { name: 'Page name' })).toHaveCount(0)
-})
-
-test('the arrows beside the tabs move the page that is showing without a drag', async ({ page }) => {
-  await seed(TWO)
-  await page.goto('./#/?page=sail')
-  await edit(page)
-  await expect(dots(page).getByRole('button', { name: 'Move page later' })).toBeDisabled()
-  await dots(page).getByRole('button', { name: 'Move page earlier' }).click()
-  await expect(
-    dots(page)
-      .getByRole('button', { name: /Sailing|Home/ })
-      .first()
-  ).toHaveText('Sailing')
-  await expect(dots(page).getByRole('button', { name: 'Move page earlier' })).toBeDisabled()
-  await expect(tile(page, 'KIP')).toBeVisible()
-})
-
-test('moves a page earlier, and it keeps its address', async ({ page }) => {
-  await seed(TWO)
-  await page.goto('./#/?page=sail')
-  await edit(page)
-  // A tab is dragged to where its page should go.
-  const from = (await dots(page).getByRole('button', { name: 'Sailing' }).boundingBox())!
-  const to = (await dots(page).getByRole('button', { name: 'Home' }).boundingBox())!
-  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
-  await page.mouse.down()
-  await page.mouse.move(to.x + to.width / 4, to.y + to.height / 2, { steps: 12 })
-  await page.mouse.up()
-  await expect(
-    dots(page)
-      .getByRole('button', { name: /Sailing|Home/ })
-      .first()
-  ).toHaveText('Sailing')
-  // Letting go of a tab isn't a touch on it, which would start naming the page.
-  await expect(page.getByRole('textbox', { name: 'Page name' })).toHaveCount(0)
-  await expect(tile(page, 'KIP')).toBeVisible()
+  await openList(page)
+  await expect.poll(() => names(page)).toEqual(['Home', 'Sailing'])
+  await moveUp(page, 'Sailing')
+  await expect.poll(() => names(page)).toEqual(['Sailing', 'Home'])
+  await expect(page.locator('nav[aria-label="Main"] a').first()).toHaveText('Sailing')
+  // The one that was showing still is.
+  await expect(placeBehind(page, 'Home')).toHaveAttribute('aria-current', 'page')
   await done(page)
-  const { pages } = await stored()
-  expect(pages.map((each: { id: string }) => each.id)).toEqual(['sail', 'home'])
-})
-
-test('a narrow screen has dots for the pages, with arrows that move one', async ({ page }) => {
-  await page.setViewportSize({ width: 600, height: 820 })
-  await seed(TWO)
-  await page.goto('./#/?page=sail')
-  // No room for names, so the page is headed by its own.
-  await expect(page.getByRole('heading', { level: 1, name: 'Sailing' })).toBeVisible()
-  await expect(dots(page).getByRole('button')).toHaveText(['', ''])
-  await edit(page)
-  await expect(page.getByRole('textbox', { name: 'Page name' })).toHaveValue('Sailing')
-  await expect(dots(page).getByRole('button', { name: 'Move page later' })).toBeDisabled()
-  await dots(page).getByRole('button', { name: 'Move page earlier' }).click()
-  await expect(dots(page).getByRole('button', { name: 'Move page earlier' })).toBeDisabled()
-  await done(page)
-  const { pages } = await stored()
-  expect(pages.map((each: { id: string }) => each.id)).toEqual(['sail', 'home'])
-})
-
-test('asks before removing a page with something on it', async ({ page }) => {
-  await seed(TWO)
-  await page.goto('./#/?page=sail')
-  await edit(page)
-  await removePage(page).click()
-  const asking = page.getByRole('alertdialog', { name: 'Remove Sailing?' })
-  await asking.getByRole('button', { name: 'Cancel' }).click()
-  await expect(tile(page, 'KIP')).toBeVisible()
-
-  await removePage(page).click()
-  await asking.getByRole('button', { name: 'Remove page' }).click()
+  await expect(page).toHaveURL(/#\/\?page=home$/)
   await expect(tile(page, 'Freeboard-SK')).toBeVisible()
-  await expect(dots(page).getByRole('button', { name: 'Sailing' })).toHaveCount(0)
-  // Home keeps its last page, which has nothing to remove it.
-  await expect(page.getByRole('button', { name: 'Remove page' })).toHaveCount(0)
+  expect((await stored()).pages).toMatchObject([
+    { id: 'sail', name: 'Sailing' },
+    { id: 'home', name: 'Home', icon: 'home' }
+  ])
+
+  await openList(page)
+  await list(page).getByRole('textbox', { name: 'Dashboard name' }).last().fill('Saloon')
+  await done(page)
+  await expect(place(page, 'Saloon')).toHaveAttribute('aria-current', 'page')
+  // A link that was saved goes by neither its name nor where it is.
+  for (const [id, app] of [
+    ['home', 'Freeboard-SK'],
+    ['sail', 'KIP']
+  ] as const) {
+    await page.goto(`./#/?page=${id}`)
+    await expect(tile(page, app)).toBeVisible()
+  }
+
+  await openList(page)
+  await list(page).getByRole('button', { name: 'Remove Saloon' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove dashboard' }).click()
+  await expect.poll(() => names(page)).toEqual(['Sailing'])
+  // One is always left.
+  await expect(list(page).getByRole('button', { name: 'Remove Sailing' })).toBeDisabled()
   await done(page)
   expect((await stored()).pages).toHaveLength(1)
 })
 
-test('an app added from the launcher goes on the page that is showing', async ({ page }) => {
+test('a name saved for the first dashboard shows in the menu, and clearing it gives Home back', async ({ page }) => {
+  await seed([{ id: 'home', name: 'Saloon', icon: 'fish', items: [FREEBOARD] }, TWO[1]!])
+  await page.goto('./#/data')
+  await place(page, 'Saloon').click()
+  await expect(tile(page, 'Freeboard-SK')).toBeVisible()
+  await openList(page)
+  await list(page).getByRole('textbox', { name: 'Dashboard name' }).first().fill('')
+  await expect(placeBehind(page, 'Home')).toBeVisible()
+  await done(page)
+  expect((await stored()).pages[0]).not.toHaveProperty('name')
+})
+
+test('a dashboard is dragged by its handle', async ({ page }) => {
+  await seed(TWO)
+  await page.goto('./')
+  await openList(page)
+  const at = async (name: string) =>
+    (await list(page)
+      .getByRole('button', { name: `Move ${name}`, exact: true })
+      .boundingBox())!
+  const [from, to] = [await at('Sailing'), await at('Home')]
+  await page.mouse.move(from.x + 20, from.y + 20)
+  await page.mouse.down()
+  await page.mouse.move(to.x + 20, to.y + 10, { steps: 12 })
+  await page.mouse.up()
+  await expect.poll(() => names(page)).toEqual(['Sailing', 'Home'])
+  // Letting go of a handle isn't a touch on it, which would open its menu.
+  await expect(page.locator('[role=menu]')).toHaveCount(0)
+})
+
+test('Cancel leaves the dashboards as they were, and Escape loses nothing that was changed', async ({ page }) => {
+  await seed(TWO)
+  await page.goto('./#/?page=sail')
+  await openList(page)
+  await page.keyboard.press('Escape')
+  await expect(list(page)).toHaveCount(0)
+  await openList(page)
+  await list(page).getByRole('button', { name: 'Remove Sailing' }).click()
+  const asking = page.getByRole('alertdialog', { name: 'Remove Sailing?' })
+  await asking.getByRole('button', { name: 'Cancel' }).click()
+  await expect.poll(() => names(page)).toEqual(['Home', 'Sailing'])
+  await list(page).getByRole('button', { name: 'Remove Sailing' }).click()
+  await asking.getByRole('button', { name: 'Remove dashboard' }).click()
+  await expect(placeBehind(page, 'Sailing')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect.poll(() => names(page)).toEqual(['Home'])
+  await list(page).getByRole('button', { name: 'Cancel' }).click()
+  await expect(place(page, 'Sailing')).toHaveAttribute('aria-current', 'page')
+  await expect(tile(page, 'KIP')).toBeVisible()
+  expect((await stored()).pages).toEqual(TWO)
+})
+
+test('closing the dashboards to add leaves the list open', async ({ page }) => {
+  await seed(TWO)
+  await page.goto('./')
+  await openList(page)
+  await list(page).getByRole('button', { name: 'Add a dashboard' }).click()
+  await expect(page.getByRole('dialog', { name: 'Add a dashboard' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog', { name: 'Add a dashboard' })).toHaveCount(0)
+  await expect(list(page)).toBeVisible()
+})
+
+test('the list stands on a phone’s bar and leaves the menu clear', async ({ page }) => {
+  await seed(TWO)
+  for (const [width, height] of [
+    [390, 760],
+    [820, 1180],
+    [1280, 800]
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await page.goto('./')
+    await openList(page)
+    const [box, nav] = [
+      (await list(page).boundingBox())!,
+      (await page.locator('nav[aria-label="Main"]').boundingBox())!
+    ]
+    if (width < 768) expect(Math.abs(box.y + box.height - nav.y)).toBeLessThanOrEqual(1)
+    else expect(box.x).toBeGreaterThan(nav.x + nav.width)
+    await list(page).getByRole('button', { name: 'Cancel' }).click()
+  }
+})
+
+test('an app added from the launcher goes on the dashboard that is showing', async ({ page }) => {
   await seed([{ items: [FREEBOARD] }, { id: 'two', name: 'Second', items: [] }])
   await page.goto('./#/?page=two')
   await page.getByRole('button', { name: 'Find an app' }).click()
-  await page.getByRole('button', { name: 'KIP on this page' }).click()
+  await page.getByRole('button', { name: 'KIP on this dashboard' }).click()
   await page.keyboard.press('Escape')
   await expect(tile(page, 'KIP')).toBeVisible()
   await expect.poll(async () => (await stored()).pages?.[1]?.items).toMatchObject([KIP])
   // Another page has its own icon of it, and taking that off leaves this one.
-  await dots(page).getByRole('button', { name: 'Home' }).click()
-  const onPage = page.getByRole('button', { name: 'KIP on this page' })
+  await place(page, 'Home').click()
+  const onPage = page.getByRole('button', { name: 'KIP on this dashboard' })
   await page.getByRole('button', { name: 'Find an app' }).click()
   await onPage.click()
   await expect.poll(async () => (await stored()).pages?.[0]?.items).toMatchObject([FREEBOARD, KIP])

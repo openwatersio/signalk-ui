@@ -38,7 +38,7 @@ export function AddWidget({ open, onOpenChange, apps, onType, onApp }: AddWidget
   const app: Choice = {
     key: 'app',
     name: 'App',
-    line: 'An app on the boat, as its icon or running on the page.',
+    line: 'An app on the boat, as its icon or running on the dashboard.',
     picture: <AppPreview scale={0.8} />,
     onChoose: () => onApp()
   }

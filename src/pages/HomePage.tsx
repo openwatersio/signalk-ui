@@ -1,11 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { cn } from 'cn'
-import { Maximize2, Pencil, Plus, RotateCcw, Search, SkipForward, Trash2, User, Users } from 'lucide-react'
-import { Link, useSearchParams } from 'react-router'
+import { Maximize2, Pencil, Plus, PanelsTopLeft, RotateCcw, Search, SkipForward, User, Users } from 'lucide-react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { ButtonLink } from '@/components/ButtonLink'
-import { Confirm } from '@/components/Confirm'
 import { Loaded, Loading, Message } from '@/components/Message'
 import { LeaveGuard } from '@/components/LeaveGuard'
 import { Page } from '@/components/Page'
@@ -20,22 +19,22 @@ import { Launcher } from '@/home/Launcher'
 import {
   addItem,
   canShow,
-  changePage,
   framesOn,
   isOn,
-  movePage,
   moveTo,
   newPage,
   pageIds,
   pageName,
   putApp,
   remove,
-  removePage,
   replace,
   shownOn
 } from '@/home/layout'
 import { appPath, starterPaths, type LayoutPage as Pages, type WidgetItem } from '@/home/model'
-import { AddPage, PageDots, PageField, PageIcon, PageTabs, useIsWide, useSwipe } from '@/home/Pages'
+import { AddDashboard } from '@/home/AddDashboard'
+import { dashboardPath, useSharedDashboards } from '@/home/dashboards'
+import { EditDashboards } from '@/home/EditDashboards'
+import { PageIcon } from '@/home/PageIcon'
 import { chartFor } from '@/home/chart'
 import { AppFrame, InPlace } from '@/home/AppFrame'
 import { FrameControls } from '@/home/FrameControls'
@@ -65,7 +64,10 @@ export function HomePage() {
   const starters = starterPaths(new Map(items.map((item) => [item.path, item]))).join(' ')
   const layout = useLayout(apps.data, starters)
   // What's being arranged. Nothing is saved until Done, so an admin can say who it's for.
-  const [draft, setDraft] = useState<Pages[]>()
+  const [edited, setDraft] = useState<Pages[]>()
+  // Whether it is the dashboards themselves that are being arranged, in their list, and not what is on one of them.
+  const [isListing, setIsListing] = useState(false)
+  const draft = isListing ? undefined : edited
   const [isFinding, setIsFinding] = useState(false)
   const [isAdding, setIsAdding] = useState(false)
   // The widget whose settings are open. A new one joins Home when its settings are saved.
@@ -86,50 +88,29 @@ export function HomePage() {
         : layout.pages.map((page, index) => asOrdinary(page, items, pageIds(layout.pages)[index])),
     [layout.pages, layout.isDefault, items, chart]
   )
-  const pages = draft ?? saved
+  const pages = edited ?? saved
   // The address holds the page that is showing, so it can be bookmarked. Without one it is the first.
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
   const current = Math.max(0, pageIds(pages).indexOf(params.get('page') ?? ''))
   const pageId = pageIds(pages)[current]
-  // Which page was turned to last, and which way, so it comes in from that side. The one before it can show a moment longer.
-  const [turned, setTurned] = useState<{ to: string; way: 1 | -1 }>()
-  /** Shows a page of `among`, which is the pages as they are about to be when a change moves them around. */
-  const show = (index: number, among = pages) => {
-    const to = Math.max(0, Math.min(index, among.length - 1))
-    if (among === pages && to === current) return
-    const id = pageIds(among)[to]!
-    // One that only moved among the others is showing already.
-    setTurned(id === pageId ? undefined : { to: id, way: to < current ? -1 : 1 })
-    // Turning pages isn't going somewhere new, so Back still leaves Home. Whatever else the address holds stays.
-    setParams(
-      (now) => {
-        const next = new URLSearchParams(now)
-        if (to === 0) next.delete('page')
-        else next.set('page', id)
-        return next
-      },
-      { replace: true }
-    )
-  }
+  const navigate = useNavigate()
+  /** Goes to a dashboard of `among`, which is the dashboards as they are about to be. */
+  const show = (index: number, among: Pages[]) => void navigate(dashboardPath(pageIds(among)[index]!, index))
+  // The menu has the dashboards on every page. While this one is open it shows them as they are being changed.
+  const { setShown, setFound } = useSharedDashboards()
+  const isListed = !layout.isPending && !layout.error && !!apps.data && (!layout.isDefault || isRead)
+  useLayoutEffect(() => setShown(isListed ? pages : undefined), [setShown, isListed, pages])
+  useLayoutEffect(() => () => setShown(undefined), [setShown])
+  useEffect(() => {
+    if (isListed && layout.isDefault) setFound(saved)
+  }, [setFound, isListed, layout.isDefault, saved])
   const [isAddingPage, setIsAddingPage] = useState(false)
-  const [removing, setRemoving] = useState(false)
   const box = useRef<HTMLDivElement>(null)
-  // A page starts at its top, wherever the last one was scrolled to.
-  useLayoutEffect(() => void box.current?.closest('main')?.scrollTo({ top: 0 }), [pageId])
-  useSwipe(box, (by) => show(current + by), !!draft, pages.length < 2)
-  // With room for them, the pages are tabs in the bar. Without, they are dots under the page.
-  const isWide = useIsWide(box)
   const arrangement = useArrangement(box)
   const isPlaced = arrangement === 'placed'
-  // The keys are listened for once, and turn from whichever page is showing when one is pressed.
-  // That is set before a page is painted, so a key pressed right then doesn't count from the page before.
-  const turn = useRef<(by: 1 | -1) => void>(() => {})
-  useLayoutEffect(() => {
-    turn.current = (by) => show(current + by)
-  })
   // Compared with what editing started from. What's saved can change underneath, from another device.
   const [from, setFrom] = useState<{ pages: Pages[]; saved: Pages[] }>()
-  const isChanged = !!draft && draft !== from?.pages
+  const isChanged = !!edited && edited !== from?.pages
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey)) {
@@ -138,26 +119,14 @@ export function HomePage() {
       }
       // Escape also closes menus and the launcher, so it only leaves editing when there is nothing to lose. With a
       // widget's settings open it is for them, and leaving editing underneath would save the widget without Done.
-      const hasSheet = !!setting || !!appSetting || isAdding || isAddingPage || removing
+      const hasSheet = !!setting || !!appSetting || isAdding || isListing
       // So it is with a popup open over the page, which Escape closes.
       const inPopup = event.target instanceof Element && !!event.target.closest('[role="dialog"]')
       if (event.key === 'Escape' && !isChanged && !hasSheet && !inPopup) setDraft(undefined)
-      // The arrow keys turn pages, unless something that uses them itself has the keyboard.
-      const isTurn = event.key === 'ArrowLeft' || event.key === 'ArrowRight'
-      const isBusy = isFinding || isAdding || !!setting || !!appSetting || removing
-      const isTaken =
-        event.target instanceof Element &&
-        !!event.target.closest(
-          'input, textarea, select, [contenteditable], [role="menu"], [role="dialog"], [role="alertdialog"], [role="slider"], [role="tablist"], [role="listbox"], [role="radiogroup"]'
-        )
-      const isPlain = !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey
-      // A held key turns one page, and a key something else has already used turns none.
-      if (isTurn && !isBusy && !isTaken && isPlain && !event.repeat && !event.defaultPrevented)
-        turn.current(event.key === 'ArrowLeft' ? -1 : 1)
     }
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
-  }, [isChanged, setting, appSetting, isAdding, isAddingPage, isFinding, removing])
+  }, [isChanged, setting, appSetting, isAdding, isListing])
   // Editing what hasn't loaded would save an empty layout over the real one. A Home nobody has arranged starts with
   // widgets for what the boat reports, so it waits for the boat's data too.
   // So are the pages a new Home has, and one saved by the name of its preset. Without that data they would be saved
@@ -174,42 +143,66 @@ export function HomePage() {
     setFrom({ pages: identified, saved: layout.pages })
     setDraft(identified)
   }
-  const addPage = (made?: Partial<Pages>) => {
-    setIsAddingPage(false)
-    if (!draft) return
-    const next = [...draft, newPage(draft, made)]
-    setDraft(next)
-    show(next.length - 1, next)
+  const editDashboards = () => {
+    if (!isReady) return
+    edit()
+    setIsListing(true)
+    // Named in the address even when it is the first, so it stays the one that shows wherever it is moved.
+    void navigate(`/?${new URLSearchParams({ page: pageId! })}`, { replace: true })
   }
-  const carryPage = (from: number, to: number) => {
-    if (!draft) return
-    const next = movePage(draft, from, to)
-    setDraft(next)
-    // The page that is showing stays, wherever the move left it.
-    show(pageIds(next).indexOf(pageIds(draft)[current]!), next)
+  /** The address of the dashboard that is showing, once `among` are the dashboards. */
+  const settle = (among: Pages[]) => {
+    const at = Math.max(0, pageIds(among).indexOf(params.get('page') ?? pageId ?? ''))
+    void navigate(dashboardPath(pageIds(among)[at]!, at), { replace: true })
   }
-  const dropPage = () => {
-    if (!draft) return
-    const next = removePage(draft, current)
-    setDraft(next)
-    show(Math.min(current, next.length - 1), next)
+  const stop = () => {
+    setDraft(undefined)
+    setIsListing(false)
+    if (isListing) settle(saved)
+  }
+  /** Ends the editing with these saved. A dashboard that was added is shown, and one that was removed is left. */
+  const finish = (made: Pages[]) => {
+    setDraft(undefined)
+    setIsListing(false)
+    if (!isListing || !from) return
+    const [ids, before] = [pageIds(made), pageIds(from.pages)]
+    const added = ids.findLastIndex((id) => !before.includes(id))
+    settle(made)
+    if (added >= 0) show(added, made)
   }
   const toSave = (next: Pages[]) => (from ? pagesToSave(next, from.pages, from.saved) : next)
   const saveForMe = () => {
-    if (isChanged) layout.setPages(toSave(draft))
-    setDraft(undefined)
+    if (!edited) return
+    if (isChanged) layout.setPages(toSave(edited))
+    finish(edited)
   }
   const saveForEveryone = () => {
-    if (!draft || !saveForBoat) return
-    saveForBoat(toSave(draft)).then(
+    if (!edited || !saveForBoat) return
+    saveForBoat(toSave(edited)).then(
       () => {
         // An arrangement of my own would hide the one I just gave everyone.
         if (layout.isArranged) layout.reset()
-        setDraft(undefined)
+        finish(edited)
       },
       (error: Error) => toast.error('Couldn’t save it for everyone', { description: error.message })
     )
   }
+  const doneButton =
+    isChanged && saveForBoat ? (
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button />}>Done</DropdownMenuTrigger>
+        <DropdownMenuContent align="end" aria-label="Save this layout">
+          <DropdownMenuItem onClick={saveForMe}>
+            <User /> Save for me
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={saveForEveryone}>
+            <Users /> Save for everyone
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    ) : (
+      <Button onClick={saveForMe}>Done</Button>
+    )
   const page = pages[current]
   const name = pageName(page, current)
   const here = useMemo(() => arrangementOf(page, apps.data ?? []), [page, apps.data])
@@ -224,67 +217,28 @@ export function HomePage() {
   // Pages with app frames that have been shown, in that order. Each keeps its app running while Home is open.
   const [framed, setFramed] = useState<string[]>([])
   if (isFramed && pageId && !framed.includes(pageId)) setFramed([...framed, pageId])
-  const way = turned?.to === pageId ? turned?.way : undefined
-  const enter = cn(way === 1 && 'animate-page-next', way === -1 && 'animate-page-previous')
-  const heading = (
-    <PageHeading
-      page={page}
-      name={name}
-      index={current}
-      onChange={draft ? (change) => setDraft(changePage(draft, current, change)) : undefined}
-    />
-  )
-  const dots = (pages.length > 1 || draft) && (
-    <PageDots
-      pages={pages}
-      current={current}
-      onGo={show}
-      onAdd={draft ? () => setIsAddingPage(true) : undefined}
-      onEarlier={draft && current > 0 ? () => carryPage(current, current - 1) : undefined}
-      onLater={draft && current < pages.length - 1 ? () => carryPage(current, current + 1) : undefined}
-      isArranging={!!draft && pages.length > 1}
-    />
-  )
   return (
-    // Clipped, since a page that comes in from the side starts partly outside.
-    <div ref={box} className={cn('relative flex flex-col overflow-x-clip', isFramed ? 'h-full' : 'min-h-full')}>
+    <div ref={box} className={cn('relative flex flex-col', isFramed ? 'h-full' : 'min-h-full')}>
       <Page
         wide
         compact={isFramed}
         tall={isPlaced}
-        // The first page is the boat's own. The others are known by their names, which their tabs already show.
-        title={current === 0 ? (boat ?? 'Home') : isWide ? undefined : name}
+        // The first is headed by the boat, and the others by their own names.
+        title={current === 0 ? (boat ?? 'Home') : name}
         name={current === 0 && !isFramed ? (boat ?? 'Home') : name}
-        center={
-          isWide ? (
-            <PageTabs
-              pages={pages}
-              current={current}
-              onGo={show}
-              onAdd={draft ? () => setIsAddingPage(true) : undefined}
-              onMove={draft ? carryPage : undefined}
-              onChange={draft ? (change) => setDraft(changePage(draft, current, change)) : undefined}
-            />
-          ) : (
-            // Without a panel to stand on, the bar is the one place on a page led by an app that has room for them.
-            isFramed && arrangement !== 'panel' && dots
-          )
-        }
         heading={
-          current === 0 && !isFramed ? (
+          isFramed ? (
+            <h1 className="flex min-w-0 items-center gap-2 px-1 text-lg font-semibold">
+              <PageIcon page={page} index={current} className="size-5 flex-none text-muted-foreground" />
+              <span className="truncate">{name}</span>
+            </h1>
+          ) : current === 0 ? (
             <Header />
-          ) : isWide ? (
-            <h1 className="sr-only">{name}</h1>
-          ) : isFramed ? (
-            // While editing the bar is full of buttons, and the field that names the page is under it.
-            !draft && (
-              <h1 className="flex min-w-0 items-center gap-2 px-1 text-lg font-semibold">
-                <PageIcon page={page} index={current} className="size-5 flex-none text-muted-foreground" />
-                <span className="truncate">{name}</span>
-              </h1>
-            )
           ) : (
-            heading
+            <h1 className="flex min-w-0 flex-1 items-center gap-2.5 px-1 text-[26px] leading-tight font-bold tracking-tight break-words @2xl:text-3xl">
+              <PageIcon page={page} index={current} className="size-7 flex-none text-muted-foreground" />
+              <span className="min-w-0">{name}</span>
+            </h1>
           )
         }
         isBusy={!!draft}
@@ -300,38 +254,12 @@ export function HomePage() {
               >
                 <Plus />
               </Button>
-              {pages.length > 1 && (
-                <Button
-                  variant="raised"
-                  size="icon"
-                  aria-label="Remove page"
-                  title={`Remove ${name}`}
-                  // An empty page has nothing to lose.
-                  onClick={() => (page?.items.length ? setRemoving(true) : dropPage())}
-                >
-                  <Trash2 />
-                </Button>
-              )}
               {isChanged && (
-                <Button variant="raised" onClick={() => setDraft(undefined)}>
+                <Button variant="raised" onClick={stop}>
                   Cancel
                 </Button>
               )}
-              {isChanged && saveForBoat ? (
-                <DropdownMenu>
-                  <DropdownMenuTrigger render={<Button />}>Done</DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" aria-label="Save this layout">
-                    <DropdownMenuItem onClick={saveForMe}>
-                      <User /> Save for me
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={saveForEveryone}>
-                      <Users /> Save for everyone
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              ) : (
-                <Button onClick={saveForMe}>Done</Button>
-              )}
+              {doneButton}
             </>
           ) : (
             <>
@@ -351,20 +279,18 @@ export function HomePage() {
                     ))}
                   </DropdownMenuContent>
                 </DropdownMenu>
-              ) : frameApp ? (
-                <ButtonLink
-                  to={appPath(frameApp.id)}
-                  variant="raised"
-                  size="icon"
-                  aria-label={`Open ${frameApp.name}`}
-                  title={`Open ${frameApp.name}`}
-                >
-                  <Maximize2 />
-                </ButtonLink>
               ) : (
-                // Its room is kept on the other pages, so the tabs stay where they are.
-                (isWide || isFramed) &&
-                pages.some((_, index) => framesOn(pages, index).length) && <span aria-hidden className="size-11" />
+                frameApp && (
+                  <ButtonLink
+                    to={appPath(frameApp.id)}
+                    variant="raised"
+                    size="icon"
+                    aria-label={`Open ${frameApp.name}`}
+                    title={`Open ${frameApp.name}`}
+                  >
+                    <Maximize2 />
+                  </ButtonLink>
+                )
               )}
               <Button variant="raised" size="icon" aria-label="Find an app" onClick={() => setIsFinding(true)}>
                 <Search />
@@ -375,7 +301,10 @@ export function HomePage() {
         menu={
           <>
             <DropdownMenuItem disabled={!isReady} onClick={edit}>
-              <Pencil /> Edit Home
+              <Pencil /> Edit {name}
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={!isReady} onClick={editDashboards}>
+              <PanelsTopLeft /> Edit dashboards
             </DropdownMenuItem>
             {layout.isArranged && (
               <DropdownMenuItem onClick={layout.reset}>
@@ -395,9 +324,9 @@ export function HomePage() {
                 </Message>
               )
             const shown = shownOn(pages, found, current, !isPlaced)
-            if (!found.length && !shown.length && !draft && !isFramed && pages.length < 2) return <NoApps />
+            if (!found.length && !shown.length && !edited && !isFramed && pages.length < 2) return <NoApps />
             // Outside editing a change is saved as it is made.
-            const set = draft
+            const set = edited
               ? setDraft
               : isReady
                 ? (next: Pages[]) => layout.setPages(pagesToSave(next, saved, layout.pages))
@@ -425,7 +354,7 @@ export function HomePage() {
                   onChange: (places) => setDraft((now) => now && setPlaces(now, current, places, found))
                 }
               : undefined
-            const nothing = pages.length > 1 ? 'Nothing on this page' : 'Nothing on Home'
+            const nothing = pages.length > 1 ? 'Nothing on this dashboard' : 'Nothing on Home'
             const tiles = {
               shown,
               pages,
@@ -494,17 +423,10 @@ export function HomePage() {
                         }
                       })}
                       arrangement={arrangement}
-                      enter={enter}
-                      above={isShown && draft && !isWide && <div className="flex-none pb-3">{heading}</div>}
                       summary={isShown ? shown.flatMap(({ item }) => (item.type === 'widget' ? [item] : [])) : []}
                       context={context}
                       isEditing={!!draft}
-                      foot={
-                        <>
-                          {arrangement === 'panel' && dots}
-                          {credit}
-                        </>
-                      }
+                      foot={credit}
                     >
                       {isShown && hasMore && (
                         <>
@@ -516,11 +438,8 @@ export function HomePage() {
                   )
                 })}
                 {!isFramed && (
-                  <div
-                    // Made anew for each page, so each comes in from the side it was turned to from.
-                    key={pageId}
-                    className={cn('motion-reduce:animate-none', isPlaced && 'flex flex-1 flex-col', enter)}
-                  >
+                  // Made anew for each dashboard.
+                  <div key={pageId} className={cn(isPlaced && 'flex flex-1 flex-col')}>
                     {isPlaced && shown.length ? (
                       <Board arranging={arranging} className="flex-1">
                         {content}
@@ -530,9 +449,9 @@ export function HomePage() {
                     )}
                   </div>
                 )}
-                {/* Turning a page of Home takes the changes along. */}
+                {/* Going to another dashboard takes the changes along. */}
                 <LeaveGuard when={isChanged} stays={(next) => next.pathname === '/'}>
-                  Your changes to Home will be lost.
+                  Your changes to the dashboards will be lost.
                 </LeaveGuard>
                 <Launcher
                   open={isFinding}
@@ -591,39 +510,36 @@ export function HomePage() {
                     setSetting(undefined)
                   }}
                 />
-                <AddPage
-                  open={isAddingPage}
-                  onOpenChange={setIsAddingPage}
-                  items={items}
-                  chart={chart}
-                  onAdd={addPage}
-                />
-                <Confirm
-                  open={removing}
-                  title={`Remove ${name}?`}
-                  action="Remove page"
-                  destructive
-                  onConfirm={dropPage}
-                  onClose={() => setRemoving(false)}
+                <EditDashboards
+                  open={isListing}
+                  pages={pages}
+                  isChanged={isChanged}
+                  onChange={setDraft}
+                  onAdd={() => setIsAddingPage(true)}
+                  onCancel={stop}
+                  done={doneButton}
                 >
-                  Everything on it leaves Home with it. Apps stay installed, and can be found by searching.
-                </Confirm>
+                  <AddDashboard
+                    open={isListing && isAddingPage}
+                    onOpenChange={setIsAddingPage}
+                    items={items}
+                    chart={chart}
+                    onAdd={(made) => {
+                      setIsAddingPage(false)
+                      setDraft((now) => now && [...now, newPage(now, made)])
+                    }}
+                  />
+                </EditDashboards>
               </>
             )
           }}
         </Loaded>
       </Page>
-      {/* A page led by an app has the dots and the photo's credit among its widgets, so the app gets the height. */}
-      {!isFramed && (
-        <>
-          {/* Above whatever the page scrolls under them, and at the bottom of a page too short to scroll. */}
-          {/* Keeps the photo's credit at the bottom of a page too short to scroll, as the dots do. */}
-          {isWide && <div className="mt-auto" />}
-          {!isWide && (
-            <div className="pointer-events-none sticky bottom-3 z-10 mt-auto flex justify-center pt-3">{dots}</div>
-          )}
-          {background && <Credit photo={background} />}
-        </>
+      {/* At the bottom of a dashboard too short to scroll. One led by an app has it among its widgets. */}
+      {!isFramed && background && (
+        <div className="mt-auto">
+          <Credit photo={background} />
+        </div>
       )}
     </div>
   )
@@ -631,35 +547,6 @@ export function HomePage() {
 
 /** Says why a widget's settings weren't saved. They stay open, since closing them would lose what was just set up. */
 const cannotSave = (why: string) => void toast.error('Couldn’t save', { description: why })
-
-interface PageHeadingProps {
-  page?: Pages
-  name: string
-  index: number
-  /** Given while Home is edited, when the heading is the field that changes the page's name and icon. */
-  onChange?: (change: { name?: string; icon?: string }) => void
-}
-
-/** What a page after the first is headed by: its icon and its name. */
-function PageHeading({ page, name, index, onChange }: PageHeadingProps) {
-  return (
-    // One element whether or not it is being edited, which the bar above watches to know when it has scrolled away.
-    <h1
-      aria-label={name}
-      className="flex min-w-0 flex-1 items-center gap-2.5 px-1 text-[26px] leading-tight font-bold tracking-tight break-words @2xl:text-3xl"
-    >
-      {onChange && page ? (
-        // Made anew for each page, so it starts from that page's name.
-        <PageField key={index} page={page} index={index} onChange={onChange} />
-      ) : (
-        <>
-          <PageIcon page={page} className="size-7 flex-none text-muted-foreground" />
-          {name}
-        </>
-      )}
-    </h1>
-  )
-}
 
 /** Who took the photo behind Home, which Pexels asks to be shown with it. */
 function Credit({

@@ -34,8 +34,8 @@ test.afterEach(async () => {
 test.use({ contextOptions: { reducedMotion: 'reduce' } })
 
 const edit = async (page: Page) => {
-  await page.getByRole('button', { name: 'More' }).click()
-  await page.getByRole('menuitem', { name: 'Edit Home' }).click()
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: /^Edit (?!dashboards)/ }).click()
 }
 
 /** Done asks an admin who the change is for. */

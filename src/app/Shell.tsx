@@ -1,13 +1,17 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { cn } from 'cn'
-import { Link, Outlet, useLocation, useNavigationType } from 'react-router'
+import { Ellipsis } from 'lucide-react'
+import { Link, Outlet, useLocation, useNavigationType, useSearchParams } from 'react-router'
 import { useConnectionState } from '@/server/connection'
 import { useIsAdmin } from '@/server/queries'
 import { Spinner } from '@/components/Message'
 import { usePublishedHeight } from '@/components/usePublishedHeight'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { BackgroundProvider, photoFailed, useBackground } from '@/home/backgrounds'
+import { DashboardsProvider, FindDashboards, useDashboardPlaces, useSharedDashboards } from '@/home/dashboards'
+import { PageIcon } from '@/home/PageIcon'
 import { Logo } from './Logo'
-import { menuIcon, menuItem, NAVIGATION, SETTINGS } from './navigation'
+import { countInBar, menuIcon, menuItem, NAVIGATION, SETTINGS } from './navigation'
 import { Notifications } from './Notifications'
 import { RestartBar } from './Restart'
 import { setWindowColor } from './theme'
@@ -15,45 +19,29 @@ import { mix, parse, scrimFor, shade, toHex, topOf, type Rgb, type Top } from '.
 
 /**
  * The menu around every page: a bar at the bottom on a phone, icons down the side on a small tablet, a full list on
- * anything wider. An open app gets the room, so the list stays as icons. Notifications and Settings sit at
- * its foot, so they are there whatever the page is.
+ * anything wider. An open app gets the room, so the list stays as icons. The dashboards are first, and Notifications
+ * and Settings sit at its foot, so they are there whatever the page is.
  */
 export function Shell() {
+  return (
+    <DashboardsProvider>
+      <Frame />
+    </DashboardsProvider>
+  )
+}
+
+function Frame() {
   const main = useScrollMemory()
   const { pathname } = useLocation()
-  const isAdmin = useIsAdmin()
+  const { setRoom } = useSharedDashboards()
   const isWide = !pathname.startsWith('/apps/')
   const photo = useBackground(pathname === '/')
   return (
     <div className="relative isolate flex h-full flex-col-reverse md:flex-row">
       {photo && <Backdrop photo={photo} />}
-      <nav
-        aria-label="Main"
-        className={cn(
-          'grid flex-none auto-cols-fr grid-flow-col border-t bg-card pb-[env(safe-area-inset-bottom)] md:flex md:w-24 md:flex-col md:gap-1 md:overflow-y-auto md:border-t-0 md:border-r md:p-3 md:pt-[calc(0.75rem+env(safe-area-inset-top))]',
-          isWide && 'lg:w-60'
-        )}
-      >
-        <p
-          className={cn(
-            'hidden justify-center px-2 pt-3 pb-4 md:flex md:[@media(max-height:28rem)]:hidden',
-            isWide && 'lg:justify-start'
-          )}
-        >
-          <Logo className={cn('h-8', isWide && 'lg:hidden')} />
-          {isWide && <Logo name className="hidden h-8 lg:block" />}
-        </p>
-        {NAVIGATION.filter((destination) => isAdmin || !destination.admins).map((destination) => (
-          <Destination key={destination.to} {...destination} isWide={isWide} />
-        ))}
-        {/* One row with the rest on a phone, and pushed to the foot of the side menu. */}
-        <div className="contents md:mt-auto md:flex md:flex-col md:gap-1">
-          <Notifications isWide={isWide} />
-          <Destination {...SETTINGS} isWide={isWide} />
-        </div>
-      </nav>
+      <Menu isWide={isWide} />
       {/* Pages keep clear of a status bar the page runs under. Only the photo goes behind it. */}
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col pt-[env(safe-area-inset-top)]">
+      <div ref={setRoom} className="relative flex min-h-0 min-w-0 flex-1 flex-col pt-[env(safe-area-inset-top)]">
         <Bars />
         <main ref={main} className="min-h-0 flex-1 scroll-pt-24 overflow-y-auto">
           <BackgroundProvider value={photo}>
@@ -62,6 +50,88 @@ export function Shell() {
         </main>
       </div>
     </div>
+  )
+}
+
+function Menu({ isWide }: { isWide: boolean }) {
+  const isAdmin = useIsAdmin()
+  const { pathname } = useLocation()
+  const { places, current, isMissing } = useDashboardPlaces()
+  const isAt = (to: string) => pathname === to || pathname.startsWith(`${to}/`)
+  const dashboards = places.map(({ id, name, icon, to }, index) => ({
+    key: id,
+    to,
+    label: name,
+    picture: (className: string) => <PageIcon page={{ icon }} index={index} className={className} />,
+    isCurrent: id === current
+  }))
+  const rest = [...NAVIGATION.filter(({ admins }) => isAdmin || !admins), SETTINGS].map(
+    ({ label, icon: Icon, to }) => ({
+      key: to,
+      to,
+      label,
+      picture: (className: string) => <Icon className={className} />,
+      isCurrent: isAt(to)
+    })
+  )
+  const settings = rest.pop()!
+  const before = [...dashboards, ...rest]
+  const shown = countInBar(before.length)
+  // What a phone's bar has no room for, in the menu's order. Settings is one of them whenever there are any.
+  const hidden = shown < before.length ? [...before.slice(shown), settings] : []
+  const item = (place: (typeof before)[number]) => (
+    <Destination {...place} key={place.key} isWide={isWide} isInMore={hidden.includes(place)} />
+  )
+  return (
+    <nav
+      aria-label="Main"
+      className={cn(
+        'grid flex-none auto-cols-fr grid-flow-col border-t bg-card pb-[env(safe-area-inset-bottom)] md:flex md:w-24 md:flex-col md:gap-1 md:overflow-y-auto md:border-t-0 md:border-r md:p-3 md:pt-[calc(0.75rem+env(safe-area-inset-top))]',
+        isWide && 'lg:w-60'
+      )}
+    >
+      {isMissing && <FindDashboards />}
+      <p
+        className={cn(
+          'hidden flex-none justify-center px-2 pt-3 pb-4 md:flex md:[@media(max-height:28rem)]:hidden',
+          isWide && 'lg:justify-start'
+        )}
+      >
+        <Logo className={cn('h-8', isWide && 'lg:hidden')} />
+        {isWide && <Logo name className="hidden h-8 lg:block" />}
+      </p>
+      {dashboards.map(item)}
+      <hr className="mx-3 my-2 hidden flex-none md:block md:[@media(max-height:28rem)]:my-0" />
+      {rest.map(item)}
+      {/* One row with the rest on a phone, and pushed to the foot of the side menu. */}
+      <div className="contents md:mt-auto md:flex md:flex-none md:flex-col md:gap-1">
+        <Notifications isWide={isWide} />
+        {item(settings)}
+      </div>
+      {hidden.length > 0 && (
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            aria-current={hidden.some(({ isCurrent }) => isCurrent) ? 'page' : undefined}
+            className={cn(menuItem(false), 'md:hidden')}
+          >
+            <Ellipsis className={menuIcon(false)} />
+            More
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="top" align="end" aria-label="More">
+            {hidden.map(({ key, to, label, picture, isCurrent }) => (
+              <DropdownMenuItem
+                key={key}
+                render={<Link to={to} aria-current={isCurrent ? 'page' : undefined} />}
+                className="aria-[current=page]:text-primary"
+              >
+                {picture('size-5 flex-none')}
+                <span className="truncate">{label}</span>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </nav>
   )
 }
 
@@ -181,17 +251,27 @@ function useWindowColor(color: Rgb) {
   useEffect(() => () => setWindowColor(), [])
 }
 
-function Destination({ label, icon: Icon, to, also, isWide }: (typeof NAVIGATION)[number] & { isWide: boolean }) {
-  const { pathname } = useLocation()
-  const isCurrent = to === '/' ? pathname === '/' : pathname === to || pathname.startsWith(`${to}/`)
+interface DestinationProps {
+  to: string
+  label: string
+  picture: (className: string) => ReactNode
+  isCurrent: boolean
+  isWide: boolean
+  /** A phone has it behind More, and not in its bar. */
+  isInMore: boolean
+}
+
+function Destination({ to, label, picture, isCurrent, isWide, isInMore }: DestinationProps) {
   return (
     <Link
       to={to}
-      aria-current={isCurrent || (also && pathname.startsWith(also)) ? 'page' : undefined}
-      className={menuItem(isWide)}
+      aria-current={isCurrent ? 'page' : undefined}
+      // Names that someone chose can be longer than there is room for.
+      title={label}
+      className={cn(menuItem(isWide), isInMore && 'max-md:hidden')}
     >
-      <Icon className={menuIcon(isWide)} />
-      {label}
+      {picture(menuIcon(isWide))}
+      <span className="max-w-full truncate">{label}</span>
     </Link>
   )
 }
@@ -201,8 +281,11 @@ function useScrollMemory() {
   const main = useRef<HTMLElement>(null)
   const positions = useRef(new Map<string, number>())
   const { key, pathname } = useLocation()
+  const [params] = useSearchParams()
+  // Each dashboard is a page of its own, though they share a path.
+  const page = pathname === '/' ? `/${params.get('page') ?? ''}` : pathname
   const isBack = useNavigationType() === 'POP'
-  // A page can replace its own address, as Home does when its pages are turned, and is then known by a new key.
+  // A page can replace its own address, as a search does, and is then known by a new key.
   const latest = useRef(key)
   useLayoutEffect(() => {
     latest.current = key
@@ -216,7 +299,7 @@ function useScrollMemory() {
     return () => element.removeEventListener('scroll', remember)
     // Typing in a search box changes the key but not the page, and shouldn't scroll.
     // oxlint-disable-next-line react/exhaustive-deps
-  }, [pathname, isBack])
+  }, [page, isBack])
   return main
 }
 

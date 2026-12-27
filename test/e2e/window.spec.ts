@@ -79,7 +79,11 @@ test('pages keep clear of a status bar they run under', async ({ page }) => {
     'black-translucent'
   )
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-  const top = () => page.getByRole('button', { name: 'More' }).evaluate((button) => button.getBoundingClientRect().top)
+  const top = () =>
+    page
+      .locator('main')
+      .getByRole('button', { name: 'More' })
+      .evaluate((button) => button.getBoundingClientRect().top)
   const before = await top()
   // Chromium has no status bar to run under, so the inset the device would report is set by hand.
   await page.addStyleTag({ content: '.pt-\\[env\\(safe-area-inset-top\\)\\] { padding-top: 50px }' })

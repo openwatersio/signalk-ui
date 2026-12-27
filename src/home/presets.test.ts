@@ -3,7 +3,7 @@ import type { Item } from '@/data/model'
 import type { LayoutPage, WidgetItem } from './model'
 import { TYPES, typeOf } from '@/widgets/catalog'
 import { asOrdinary, changesOf, itemsFor, pagesToSave, presetOf, PRESETS, startPages, widgetsFor } from './presets'
-import { PAGE_ICONS } from './Pages'
+import { PAGE_ICONS } from './PageIcon'
 
 const item = (path: string, value: unknown = 1): Item => ({ path, value, values: {} })
 const BOAT = [

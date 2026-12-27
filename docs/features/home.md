@@ -32,7 +32,11 @@ The widgets are the ones that come with the UI. A plugin can't add its own yet. 
 
 ## Dashboards
 
-Home is the first dashboard, and there can be more, to swipe between or choose by name. The app calls them "pages" for now. A boat starts with one called Underway, and with Electrical, Tanks and Engines when it reports them. They are dashboards like any other: rename them, change or remove anything on them, or remove the whole one. A dashboard you add can be empty, or start from what the boat reports, as Underway, Electrical, Tanks, Engines or Sailing. Until you first change Home, the dashboards follow what the boat has, so they can't be changed until the boat's data has been read. After that they stay as you left them, and you add new equipment yourself. A dashboard you added in version 0.1 or 0.2 follows the boat until you change that dashboard.
+Each dashboard is a place in the menu, with its own icon and name. Everyone starts with Home, and a boat also starts with one called Underway, and with Electrical, Tanks and Engines when it reports them. To add, name, order or remove dashboards, choose Edit dashboards from the More menu. Home can be changed like the rest, as long as one dashboard is left. Each has an address of its own, so you can save a link to it or open a helm display on it.
+
+A dashboard you add can be empty, or start from what the boat reports, as Underway, Electrical, Tanks, Engines or Sailing. Until you first change Home, the dashboards follow what the boat has, so they can't be changed until the boat's data has been read. After that they stay as you left them, and you add new equipment yourself. A dashboard you added in version 0.1 or 0.2 follows the boat until you change that dashboard.
+
+<img src="../screenshots/home-dashboards.png" alt="The list of dashboards beside the menu, each with an icon, its name, a button that removes it and a handle" width="800">
 
 <img src="../screenshots/home-electrical.png" alt="The Electrical dashboard, with batteries, solar and a charger" width="800">
 
@@ -58,7 +62,7 @@ A tablet held upright shows the same layout, taller and narrower. On a phone the
 
 The maps in these pictures are © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, with sea marks from [OpenSeaMap](https://www.openseamap.org), [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/).
 
-A finger on the chart moves the chart. To go to another dashboard, touch its tab or dot, or swipe across the widgets. The button beside the search opens the chart app on its own, or lists the apps when there are several.
+A finger on the chart moves the chart. To go to another dashboard, touch its name in the menu. The button beside the search opens the chart app on its own, or lists the apps when there are several.
 
 The chart and the widgets can all be moved, resized and removed, and more can be added.
 
