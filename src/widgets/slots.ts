@@ -73,6 +73,10 @@ export interface SlotData {
   message?: string
   /** The server stopped hearing it. */
   isStale: boolean
+  /** It is what the boat reports now: heard by the server, over a connection that is up. */
+  isNow: boolean
+  /** Another number in the stored unit, written as the value is, without its unit. */
+  textFor: (value: number) => string
   /** A number in the stored unit, as it reads in the shown one. */
   shown: (value: number) => string
   /** The value as people read it with another number of decimal places, for a part of a widget that asks for its own. */
@@ -198,6 +202,8 @@ export function zoneShares({ scale, zero, zones }: Drawn) {
 
 export interface Context {
   byPath: ReadonlyMap<string, Item>
+  /** False while what the boat reports isn't arriving, or hasn't all arrived yet. Left out, it is. */
+  isCurrent?: boolean
   /** A made-up past for a value, oldest first, by path or by `path:method`. A picture of a graph is drawn with it. */
   past?: ReadonlyMap<string, readonly number[]>
   definitions?: Record<string, UnitDefinition>
@@ -205,7 +211,7 @@ export interface Context {
 
 export function slotData(
   choice: SlotChoice | undefined,
-  { byPath, definitions, past }: Context,
+  { byPath, definitions, past, isCurrent }: Context,
   {
     label,
     decimals,
@@ -279,6 +285,8 @@ export function slotData(
     zones,
     ...zoneOf(value, zones),
     isStale: !!reading?.timedOut,
+    isNow: isCurrent !== false && !reading?.timedOut,
+    textFor: (n) => parts(n).text,
     shown: (n) => {
       const converted = display?.formula ? convert(n, display.formula) : undefined
       return String(Number((converted ?? n).toPrecision(3)))
@@ -491,6 +499,10 @@ export interface Reading {
   isStale: boolean
 }
 
+/** The unit a path's value is stored in, when the boat reports the path. */
+const unitAt = ({ byPath }: Context, path: string) =>
+  byPath.has(path) ? (byPath.get(path)!.meta?.units ?? '') : undefined
+
 export function readWidget(item: WidgetItem, type: WidgetType | undefined, context: Context): Reading {
   const options = optionsOf(item)
   const slots: Reading['slots'] = {}
@@ -498,8 +510,9 @@ export function readWidget(item: WidgetItem, type: WidgetType | undefined, conte
   let main: Reading['main']
   for (const [name, slot] of Object.entries(type?.slots ?? {})) {
     const own = choiceFor(item, type, name)
-    // A graph's further lines are on the first one's axis, so they are shown in its unit.
-    const choice = own && slot.with ? { ...own, unit: choiceFor(item, type, slot.with)?.unit } : own
+    // A graph's further lines are on the first one's axis, so they are shown in its unit, with or without zones as it is.
+    const first = slot.with ? choiceFor(item, type, slot.with) : undefined
+    const choice = own && first ? { ...own, unit: first.unit, ignoreZones: first.ignoreZones } : own
     // A name someone wrote is the widget's, and each slot of a device keeps its own.
     const data = slotData(choice, context, {
       decimals: options.decimals,
@@ -510,7 +523,13 @@ export function readWidget(item: WidgetItem, type: WidgetType | undefined, conte
       label: type?.device || slot.with ? undefined : options.label
     })
     slots[name] = data
-    if (!slot.required && !data.isKnown) absent.add(name)
+    // A line in another unit than the axis has no place on it.
+    const isOffAxis =
+      !!first &&
+      !!own &&
+      unitAt(context, own.path) !== undefined &&
+      unitAt(context, own.path) !== unitAt(context, first.path)
+    if ((!slot.required && !data.isKnown) || isOffAxis) absent.add(name)
     else if (choice && !main) main = { ...data, choice }
   }
   const shown = Object.entries(slots).flatMap(([name, slot]) => (absent.has(name) ? [] : [slot]))

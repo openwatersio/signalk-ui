@@ -58,7 +58,7 @@ export function HomePage() {
   const apps = useApps()
   const background = useShownBackground()
   const boat = useBoatName()
-  const { items, isRead, isFresh, error: unread, refetch } = useBoatData()
+  const { items, isRead, isFresh, isCurrent, error: unread, refetch } = useBoatData()
   // What the last visit left can be old, and it is only read again by itself while live updates are coming.
   useEffect(() => void refetch({ cancelRefetch: false }), [refetch])
   // As one string, so the layout is worked out again only when what the boat reports of these changes.
@@ -74,8 +74,8 @@ export function HomePage() {
   const [appSetting, setAppSetting] = useState<AppSetting>()
   const definitions = useQuery(queries.unitDefinitions).data
   const context = useMemo<Context>(
-    () => ({ byPath: new Map(items.map((item) => [item.path, item])), definitions }),
-    [items, definitions]
+    () => ({ byPath: new Map(items.map((item) => [item.path, item])), definitions, isCurrent }),
+    [items, definitions, isCurrent]
   )
   const { saveForBoat } = layout
   const chart = useMemo(() => chartFor(apps.data ?? [], layout.lastUsed), [apps.data, layout.lastUsed])

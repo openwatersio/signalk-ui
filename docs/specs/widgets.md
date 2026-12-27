@@ -144,7 +144,9 @@ A graph of a path shows its past. `span` is how far back, in seconds, and an hou
 - **A line's style is the aggregate it draws:** `method` is `average`, `min` or `max` of each stretch of time, in the History API's words, and `average` when left out. The same path as its `average` and its `max` is the wind and its gusts. The person can choose it for each line.
 - **How a line looks is the host's.** Every line has dashes or a weight of its own, so none is told by its color: the first is solid and heaviest. A key beside the number shows a piece of each further line with its newest value, named for its aggregate when it is a line of the graph's own path and for its value when it isn't. A definition can't ask for a look, and a [color](#a-widgets-color) is the person's to choose.
 - **The past comes from the server's History API** where a provider is installed: one question for all the lines, as `GET /signalk/v2/api/history/values?paths=<path>:<method>,…&duration=<span>&resolution=<span / 120>`, asked when the widget comes on screen and again no more than once a minute. A line of one `source` asks for `<path>:<method>|<source>`.
-- **Without a provider it is what this session has seen** since the page was opened, and so it is for a stretch of time the provider has nothing for, and when the provider fails. Nothing says so on the tile: the line starts where it starts.
+- **Without a provider it is what this page has seen** while the graph was on screen, and so it is for a stretch of time the provider has nothing for, and when the provider fails. It is kept for a week at most, and forgotten when the page is closed or someone else signs in. Nothing is noted while the connection is down or for a value the server stopped hearing. Nothing says so on the tile: the line starts where it starts.
+- **The server tells only an admin which providers it has.** Anyone else's page asks the History API once, and doesn't ask again when the answer is that there is none.
+- **An angle's average is its mean direction,** as the History API has it, so 359° and 1° come to 0°.
 - **The newest stretch always has what the boat reports now,** so the line is never behind the number.
 
 A graph of something else, such as a tide to come, gets its values from [content](#content-from-a-plugin). Either way the host draws it: the lines, the axis, the units and the alarm zones. In a small tile it is the lines with no axis. At `2x2` it has the most and the least it holds, the times it runs between, and the first line's alarm zones as bands.
@@ -449,7 +451,7 @@ A node is `{ "is": "<primitive>", … }`, and a layout can be a list of alternat
 | `graph` | A slot's past as a line, with other slots' on the same axis | `value`, `lines`, `span` |
 | `keys` | A piece of each further line of a graph, with what it is and its newest value | `value`, `lines`, `span` |
 
-In a stack, a `stack`, `value`, `readings`, `equals`, `bar` or `gauge` shares the room there is, and words and marks take what they need. `grow` sets a node's share. A node whose slot the boat doesn't report isn't drawn, and neither is a stack with nothing left in it but words.
+In a stack, a `stack`, `value`, `readings`, `equals`, `bar`, `gauge`, `switch` or `graph` shares the room there is, and words and marks take what they need. `grow` sets a node's share. A node whose slot the boat doesn't report isn't drawn, and neither is a stack with nothing left in it but words.
 
 ### Operations
 

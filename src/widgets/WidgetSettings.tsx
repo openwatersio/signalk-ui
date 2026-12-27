@@ -170,8 +170,11 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
   // in the middle of typing it. The range is looked at on every draw, since a value's own can arrive after the form.
   const [hadReason, setHadReason] = useState(
     () =>
-      Object.values(optionsOf(item)).some((value) => value !== undefined) ||
-      Object.keys(typeOf(item.widget)?.slots ?? {}).some((name) => Object.keys(choiceOf(item, name) ?? {}).length > 1)
+      // How far back a graph goes and what its lines draw are set above Advanced.
+      Object.entries(optionsOf(item)).some(([name, value]) => name !== 'span' && value !== undefined) ||
+      Object.keys(typeOf(item.widget)?.slots ?? {}).some((name) =>
+        Object.keys(choiceOf(item, name) ?? {}).some((key) => key !== 'path' && key !== 'method')
+      )
   )
   const needsRange = lacksRange(draft, context)
   if (needsRange && !hadReason) setHadReason(true)
@@ -220,7 +223,19 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
         onChoose={(path) => {
           // A unit, range or source chosen for one path means nothing for another.
           // What is saved for the other slots stays as it is, whatever it holds.
-          const next = { ...draft, paths: { ...draft.paths, [choosing]: { path } } }
+          // Which aggregate a line draws is about the line, and stays.
+          const { method } = choiceOf(draft, choosing) ?? {}
+          const unit = context.byPath.get(path)?.meta?.units
+          // A graph's further lines are on its own value's axis, and one in another unit has no place on it.
+          const kept = Object.entries(draft.paths ?? {}).filter(([name, choice]) => {
+            if (type.slots[name]?.with !== choosing) return true
+            const other = context.byPath.get(choiceOf(draft, name)?.path ?? (choice as SlotChoice).path)
+            return !other || other.meta?.units === unit
+          })
+          const next = {
+            ...draft,
+            paths: { ...Object.fromEntries(kept), [choosing]: { path, ...(method && { method }) } }
+          }
           setDraft(next)
           // A new value with nothing to draw against opens Advanced again, even after it was closed.
           if (lacksRange(next, context)) setAsked(undefined)

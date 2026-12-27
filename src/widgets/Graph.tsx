@@ -46,13 +46,19 @@ function useBox() {
   return { box: setBox, ...size }
 }
 
-/** A line as an SVG path, broken wherever nothing is known. One stretch alone is a dot. */
+/**
+ * A line as an SVG path, broken wherever nothing is known. One stretch with nothing between two that have something
+ * is passed over: a provider's stretches don't start where the graph's do, so one of them can fall between two.
+ */
 function pathOf(values: readonly (number | undefined)[], x: (index: number) => number, y: (value: number) => number) {
   let path = ''
   let isOpen = false
   values.forEach((value, index) => {
-    if (value === undefined) return void (isOpen = false)
-    const isAlone = !isOpen && values[index + 1] === undefined
+    if (value === undefined) {
+      if (values[index + 1] === undefined) isOpen = false
+      return
+    }
+    const isAlone = !isOpen && values[index + 1] === undefined && values[index + 2] === undefined
     path += `${isOpen ? 'L' : 'M'}${x(index).toFixed(1)} ${y(value).toFixed(1)}${isAlone ? 'h0.01' : ''}`
     isOpen = true
   })
@@ -115,7 +121,8 @@ interface GraphProps {
 
 /** What a graph is asked to draw, as the lines to find the past of and how far back. */
 function useLines({ slots, span: own, options }: GraphProps) {
-  const span = optionsOf({ options } as Parameters<typeof optionsOf>[0]).span ?? (own > 0 ? own : SPANS[0])
+  const span =
+    optionsOf({ options } as Parameters<typeof optionsOf>[0]).span ?? (Number.isFinite(own) && own > 0 ? own : SPANS[0])
   const lines = slots.flatMap((slot) =>
     slot.path
       ? [
@@ -123,7 +130,9 @@ function useLines({ slots, span: own, options }: GraphProps) {
             path: slot.path,
             source: slot.source,
             method: slot.method ?? 'average',
-            value: slot.isStale ? undefined : slot.value,
+            isAngle: slot.zero !== undefined,
+            // What was last heard isn't a reading of now.
+            value: slot.isNow ? slot.value : undefined,
             past: slot.past
           }
         ]
@@ -145,7 +154,8 @@ export function Graph(props: GraphProps) {
       {hasAxis && (
         <span className="flex flex-none justify-between text-[11px] leading-tight text-muted-foreground tabular-nums">
           <span>{clock(graphed.from, span)}</span>
-          <span>{clock(graphed.from + span * 1000, span)}</span>
+          {/* The newest stretch is still going, and it ends at now. */}
+          <span>{clock(Math.min(graphed.from + span * 1000, graphed.now), span)}</span>
         </span>
       )}
     </span>
@@ -173,7 +183,9 @@ export function Keys(props: GraphProps) {
                 {slot.path === first?.path ? METHOD_NAMES[slot.method ?? 'average'] : (slot.short ?? slot.name)}
               </span>
             )}
-            <span className="font-semibold tabular-nums">{newest === undefined ? slot.text : slot.shown(newest)}</span>
+            <span className="font-semibold tabular-nums">
+              {newest === undefined ? slot.text : slot.textFor(newest)}
+            </span>
           </span>
         )
       })}
@@ -227,10 +239,10 @@ function Plot({ graphed, first, hasAxis }: { graphed: Graphed; first?: SlotData;
           </svg>
         )}
       </span>
-      {hasAxis && first && first.shown(most) !== first.shown(least) && (
+      {hasAxis && first && first.textFor(most) !== first.textFor(least) && (
         <span className="flex flex-none flex-col justify-between text-right text-[11px] leading-none text-muted-foreground tabular-nums">
-          <span>{first.shown(most)}</span>
-          <span>{first.shown(least)}</span>
+          <span>{first.textFor(most)}</span>
+          <span>{first.textFor(least)}</span>
         </span>
       )}
     </span>

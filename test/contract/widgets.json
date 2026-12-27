@@ -206,7 +206,7 @@
       "shows": ["voltage", "current"]
     },
     {
-      "name": "Number whose value the boat doesn\u2019t report still draws it, with nothing in it",
+      "name": "Number whose value the boat doesn’t report still draws it, with nothing in it",
       "widget": "number",
       "size": "1x1",
       "reported": [],
@@ -214,7 +214,7 @@
       "main": "value"
     },
     {
-      "name": "Switch whose value the boat doesn\u2019t report still draws it, and it can\u2019t be used",
+      "name": "Switch whose value the boat doesn’t report still draws it, and it can’t be used",
       "widget": "switch",
       "size": "1x1",
       "reported": [],

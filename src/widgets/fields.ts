@@ -201,7 +201,11 @@ export function layOut(
 
   const others = reported.filter(
     // One cell has no room for a line of words as well as a number and its bar, unless something is wrong.
-    (field) => field !== main && !(size === '1x1' && portions.has(field.id) && !severityOf(field))
+    (field) =>
+      field !== main &&
+      // A graph is drawn only where it leads.
+      field.show !== 'graph' &&
+      !(size === '1x1' && portions.has(field.id) && !severityOf(field))
   )
   const rest = mostSerious(others, ROOM[size])
   const numbers = rest.filter(({ id }) => !portions.has(id))

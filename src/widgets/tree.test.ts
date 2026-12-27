@@ -11,6 +11,8 @@ const slot = (more: Partial<SlotData>): SlotData => ({
   zones: [],
   state: 'normal',
   isStale: false,
+  isNow: true,
+  textFor: String,
   shown: String,
   read: () => ({ text: '—' }),
   ...more

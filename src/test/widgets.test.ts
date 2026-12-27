@@ -41,7 +41,9 @@ describe('the built-in widgets', () => {
       // The schema takes any size, and this UI has a layout for these.
       for (const size of type.sizes) expect(Object.keys(SIZES)).toContain(size)
       expect(type.fields!.filter(({ main }) => main).length).toBeLessThanOrEqual(1)
-      expect(new Set(type.fields!.map(({ id }) => id)).size).toBe(type.fields!.length)
+      // A graph's lines are slots beside the fields, so their ids are among the fields' own.
+      const ids = type.fields!.flatMap(({ id, lines = [] }) => [id, ...lines.map((line) => line.id)])
+      expect(new Set(ids).size).toBe(ids.length)
       // The schema takes any kind, and this UI narrows the paths it offers by these.
       for (const { kind } of type.fields!) if (kind) expect(Object.keys(KINDS)).toContain(kind)
       for (const slot of Object.keys(type.preview)) expect(Object.keys(type.slots)).toContain(slot)
