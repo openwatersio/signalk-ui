@@ -188,12 +188,12 @@ Having several, and adding, naming and ordering them, are built inside Home. The
 
 - **A dashboard is 24 columns by 16 rows, and fills the screen without scrolling** on a tablet, a laptop or a helm display. The cells stretch to fit, so a bigger screen shows the same dashboard larger, and it can be read from further away. A screen too short for readable rows scrolls, and so does a dashboard with more on it than fits, such as a full one that something was added to on a phone.
 - **Things go anywhere,** and empty cells stay empty. While something is dragged the grid shows, with an outline where it will land.
-- **Dropping one thing on another** moves the other to the nearest space it fits, which is usually where the first came from, so two trade places. When there is no space, the other gets smaller to make way. Something that can't fit anywhere lands where it last could.
-- **Sizes are whole cells.** An app's icon starts at four by four, or three by three where everything wouldn't fit otherwise. A widget is any rectangle [large enough for what it shows](widgets.md#layout-belongs-to-the-host), and an app frame any of at least six by five. Any edge or corner is dragged to change a size.
+- **Dropping one thing on another** moves the other to the nearest space it fits, which is usually where the first came from, so two trade places. When there is no space, a widget or a frame gets smaller to make way. Something that can't fit anywhere lands where it last could.
+- **Sizes are whole cells.** An app's icon is four by four, or as little as three by three where everything wouldn't fit otherwise. It can't be resized, and nothing that grows makes it smaller. A widget is any rectangle [large enough for what it shows](widgets.md#layout-belongs-to-the-host), and an app frame any of at least six by five. Any edge or corner of those is dragged to change a size.
 - **Growing something** pushes what is ahead of it while there is space, and otherwise takes from it, so the edge between two things moves for both.
-- **What is added** goes in the largest space, as large as it is by default, and an app frame takes all of it. Nothing else moves. When a dashboard is full, it goes on a new one after it. Only an icon that becomes a frame on a full dashboard makes the others smaller.
+- **What is added** goes in the largest space, as large as it is by default, and an app frame takes all of it. Nothing else moves. When a dashboard is full, it goes on a new one after it. Only an icon that becomes a frame on a full dashboard makes the others smaller, and when icons leave no room even so, the frame goes on a new one too.
 - **A size chosen in a widget's settings** is a change of size like any other. When there is no room for it, the widget keeps the size it had and a message says so.
-- **Everything a drag does can be done from a menu,** for a wet screen: up, down, left, right, wider, narrower, taller and shorter. The menu stays open for the next step. A step into something trades places with it.
+- **Everything a drag does can be done from a menu,** for a wet screen: up, down, left, right, and, for all but icons, wider, narrower, taller and shorter. The menu stays open for the next step. A step into something trades places with it.
 
 ### App frames
 

@@ -206,7 +206,7 @@ const HANDLES: { edges: Edges; className: string }[] = [
 const CORNER: Edges = { right: true, bottom: true }
 
 /** The edges and corners of something that is being arranged, to drag it to another size. The corner that shows says so. */
-export function ResizeHandles({ id, hasEdges = true }: { id: string; hasEdges?: boolean }) {
+export function ResizeHandles({ id }: { id: string }) {
   const board = useContext(BoardContext)
   const start = useRef<{ x: number; y: number; pointer: number; places: Places; edges: Edges }>(undefined)
   if (!board?.isEditing || (board.doing && board.doing.id !== id) || board.doing?.isDrag) return null
@@ -243,10 +243,9 @@ export function ResizeHandles({ id, hasEdges = true }: { id: string; hasEdges?: 
   })
   return (
     <>
-      {hasEdges &&
-        HANDLES.map(({ edges, className }) => (
-          <span key={className} {...on(edges)} className={cn('absolute z-10 touch-none', className)} />
-        ))}
+      {HANDLES.map(({ edges, className }) => (
+        <span key={className} {...on(edges)} className={cn('absolute z-10 touch-none', className)} />
+      ))}
       <span
         {...on(CORNER)}
         data-resize
@@ -272,7 +271,7 @@ const STRETCHES: { how: Stretch; label: string; Icon: LucideIcon }[] = [
 ]
 
 /** What a drag does, in steps, for a menu. The menu stays open, since it often takes several. */
-export function Steps({ id }: { id: string }) {
+export function Steps({ id, hasSizes = true }: { id: string; hasSizes?: boolean }) {
   const board = useContext(BoardContext)
   if (!board) return null
   const { places, mins, onChange } = board
@@ -295,9 +294,11 @@ export function Steps({ id }: { id: string }) {
       <div role="presentation" className="flex">
         {MOVES.map(({ way, label, Icon }) => item(label, Icon, step(places, id, way)))}
       </div>
-      <div role="presentation" className="flex">
-        {STRETCHES.map(({ how, label, Icon }) => item(label, Icon, stretch(places, id, how, mins)))}
-      </div>
+      {hasSizes && (
+        <div role="presentation" className="flex">
+          {STRETCHES.map(({ how, label, Icon }) => item(label, Icon, stretch(places, id, how, mins)))}
+        </div>
+      )}
       <DropdownMenuSeparator />
     </>
   )

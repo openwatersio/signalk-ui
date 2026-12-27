@@ -18,6 +18,8 @@ export interface Thing {
   units: readonly [width: number, height: number]
   /** An app that runs takes a share of the screen, and not a number of units. */
   isFrame?: boolean
+  /** Stays the size it is, so nothing makes it smaller to make way. */
+  isFixed?: boolean
 }
 
 // How many cells make one unit each way. The larger is used while everything fits the screen in it.
@@ -102,7 +104,13 @@ export const readingOrder = (places: Places): string[] =>
   [...places].sort(([, a], [, b]) => a[1] - b[1] || a[0] - b[0]).map(([id]) => id)
 
 type Mins = ReadonlyMap<string, readonly [number, number]>
-export const minsOf = (things: readonly Thing[]): Mins => new Map(things.map(({ id, min }) => [id, min]))
+export const minsOf = (things: readonly Thing[], places: Places): Mins =>
+  new Map(
+    things.map(({ id, min, isFixed }) => {
+      const place = isFixed && places.get(id)
+      return [id, place ? [place[2], place[3]] : min]
+    })
+  )
 
 /** The nearest place to where something is that it fits in, when there is one. `weights` say which way is further. */
 function nearest(

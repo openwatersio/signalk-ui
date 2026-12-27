@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { arrangementOf, keepOrder, keepPlaces, setPlaces } from './arrange'
 import { addItem, move, moveTo, putApp, remove, replace } from './layout'
 import type { App, LayoutItem, LayoutPage, WidgetItem } from './model'
-import type { Place } from './places'
+import { resize, type Place } from './places'
 
 const apps = ['a', 'b', 'c', 'd'].map((id): App => ({ id, name: id, open: `/${id}/` }))
 const icon = (id: string, place?: Place): LayoutItem => ({ type: 'app', id, ...(place && { place }) })
@@ -71,6 +71,15 @@ describe('adding, removing and changing', () => {
     expect(frame.place).toEqual([0, 4, 24, 12])
     const back = keepPlaces(made, putApp(made, 0, { app: 'a', isPane: false }, frame as never), apps).pages
     expect(placeOf(back, 'a')).toEqual([0, 4, 4, 4])
+  })
+
+  it('keeps an icon the size it is when something else needs its space', () => {
+    const page = { items: [icon('b', [20, 0, 4, 4]), number('x', { place: [0, 0, 20, 16] })] }
+    const { places, mins } = arrangementOf(page, apps)
+    // It is pushed to where there is space, and with none it holds its ground.
+    expect(resize(places, 'x', [0, 0, 21, 16], mins)).toBeUndefined()
+    const moved = resize(places, 'x', [0, 0, 24, 12], mins)
+    expect(moved?.get('b')).toEqual([20, 12, 4, 4])
   })
 
   it('makes room for an icon that becomes the app on a full dashboard', () => {

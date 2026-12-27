@@ -187,7 +187,10 @@ it('never puts two things in one place, whatever is dragged where', () => {
   let places = placesOf(
     Array.from({ length: 14 }, (_, index) => thing(String(index), [1 + (index % 2), 1 + (index % 3 ? 0 : 1)]))
   )
-  const least = minsOf([...places.keys()].map((id) => thing(id)))
+  const least = minsOf(
+    [...places.keys()].map((id) => thing(id)),
+    places
+  )
   for (let turn = 0; turn < 150; turn++) {
     const id = String(pick(14))
     const [column, row] = places.get(id)!

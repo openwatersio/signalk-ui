@@ -61,6 +61,13 @@ test('arranges Home without dragging, and keeps it', async ({ page }) => {
   await page.goto('./')
   await expect.poll(() => order(page)).toEqual(KNOWN)
   await edit(page)
+  // An icon has one size, so nothing offers another.
+  await expect(page.getByRole('listitem').filter({ hasText: 'KIP' }).locator('[data-resize]')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Arrange KIP' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Move left' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Wider' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[role=menu]')).toHaveCount(0)
   await step(page, 'KIP', 'Move left')
   await expect.poll(() => order(page)).toEqual(['Freeboard-SK', 'KIP', 'Instrument Panel'])
   await arrange(page, 'Freeboard-SK', 'Remove from Home')

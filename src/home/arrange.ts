@@ -23,7 +23,8 @@ import {
 
 /* What is on a dashboard and where, on a screen that shows it as it was arranged. */
 
-const ICON_MIN = [2, 2] as const
+/** The least an icon starts at. */
+const ICON_MIN = [3, 3] as const
 /** An app needs this much to be used. */
 const FRAME_MIN = [6, 5] as const
 
@@ -40,7 +41,8 @@ function thingOf(item: LayoutItem, apps: readonly App[]): Thing | undefined {
     return { id, place, min: leastOf(sizesOf(item)), units: unitsOf(sizeOf(item, typeOf(item.widget))) }
   if (item.type === 'frame')
     return typeof item.app === 'string' ? { id, place, min: FRAME_MIN, units: [2, 2], isFrame: true } : undefined
-  if (item.type === 'app' && apps.some((app) => app.id === id)) return { id, place, min: ICON_MIN, units: [1, 1] }
+  if (item.type === 'app' && apps.some((app) => app.id === id))
+    return { id, place, min: ICON_MIN, units: [1, 1], isFixed: true }
   return undefined
 }
 
@@ -50,7 +52,8 @@ const thingsOn = (page: LayoutPage | undefined, apps: readonly App[]) =>
 /** Where everything that shows on a dashboard is, and the smallest each can be. */
 export function arrangementOf(page: LayoutPage | undefined, apps: readonly App[]) {
   const things = thingsOn(page, apps)
-  return { places: placesOf(things), mins: minsOf(things) }
+  const places = placesOf(things)
+  return { places, mins: minsOf(things, places) }
 }
 
 const isSame = (a: Place | undefined, b: Place) => !!a && a.every((each, index) => each === b[index])
@@ -130,7 +133,7 @@ export function keepPlaces(
     const before = arrangementOf(old, apps).places
     const was = new Map(old.items.map((item) => [item.id, item]))
     const things = thingsOn(page, apps)
-    const mins = minsOf(things)
+    const mins = minsOf(things, before)
     let places: Places = new Map(things.flatMap(({ id }) => (before.has(id) ? [[id, before.get(id)!] as const] : [])))
     const isLong = rowsOf(before) > ROWS
     const left = old.items.filter((item) => before.has(item.id) && !isIn(page.items, item.id))
@@ -186,7 +189,7 @@ export function keepPlaces(
           width,
           height
         ]
-        const settled = resize(new Map(places).set(thing.id, vacated), thing.id, at, mins)
+        const settled = resize(new Map(places).set(thing.id, vacated), thing.id, at, minsOf(things, places))
         if (settled) places = settled
         else homeless.push(item)
       } else if (isLong) {

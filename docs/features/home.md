@@ -14,7 +14,7 @@ Apps and widgets share one grid, headed by the boat's name and what it is doing.
 
 The bar over an open app has Back, the bell, and a menu with Reload and Open in new tab.
 
-To change it, hold an app or a widget, or choose Edit Home from the More menu. On a tablet or a laptop, things go wherever you drag them on the grid, and you make them larger or smaller by their edges. An outline shows where something will land, and what is in the way moves aside. Empty space stays empty. When the screen is wet, touch something and use the arrows in its menu instead. Each person has their own Home, kept on the server so it follows them between devices. For someone who can only read, it stays in the browser. An admin can also save theirs for everyone, as the one people start from.
+To change it, hold an app or a widget, or choose Edit Home from the More menu. On a tablet or a laptop, things go wherever you drag them on the grid, and you make widgets and panes larger or smaller by their edges. An outline shows where something will land, and what is in the way moves aside. Empty space stays empty. When the screen is wet, touch something and use the arrows in its menu instead. Each person has their own Home, kept on the server so it follows them between devices. For someone who can only read, it stays in the browser. An admin can also save theirs for everyone, as the one people start from.
 
 ## Choosing a widget
 
@@ -42,7 +42,7 @@ Underway starts with speed, depth, wind and course beside a chart. The chart is 
 
 Any app can be shown on any dashboard this way. Choose Edit Home from the More menu, then Add, then App, and choose the app and Pane. For an app whose icon is on the dashboard already, touch the icon and choose Pane. Touch a pane while editing to turn it into its icon, remove it, or open its settings, where another app can take its place. A dashboard has up to four panes.
 
-A pane is moved and resized like anything else, so two can be side by side with a third across the bottom, or one can fill the dashboard. Growing one takes space from what is beside it. Something you add goes in the largest empty space. When there is none, it goes on a new dashboard, and a message says so.
+A pane is moved and resized like a widget, so two can be side by side with a third across the bottom, or one can fill the dashboard. Growing one takes space from what is beside it. Something you add goes in the largest empty space. When there is none, it goes on a new dashboard, and a message says so.
 
 A phone, or any screen as short as a phone on its side, doesn't have room for the layout. It shows the first pane, with the widgets and the icons of the other panes beside it or in a panel. There, Move earlier and Move later in the menu change the order, which leaves larger screens as they were.
 

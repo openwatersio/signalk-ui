@@ -170,8 +170,8 @@ function PlacedTile(props: Omit<ComponentProps<typeof Tile>, 'drag' | 'moves'>) 
       style={style}
       className={className}
       size={place && (item.type === 'widget' ? drawnAt(place, sizesOf(item)) : '1x1')}
-      moves={<Steps id={item.id} />}
-      handles={<ResizeHandles id={item.id} hasEdges={item.type === 'widget'} />}
+      moves={<Steps id={item.id} hasSizes={item.type === 'widget'} />}
+      handles={item.type === 'widget' && <ResizeHandles id={item.id} />}
     />
   )
 }
