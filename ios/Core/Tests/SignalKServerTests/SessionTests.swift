@@ -434,6 +434,17 @@ private func admin(_ index: Int = 0) async throws -> Connection {
         first.cancel()
         await first.value
 
+        // Nothing has told it yet that anything changed.
+        way.answer(Self.store, with: Self.installing(#"{"name":"wind"},{"name":"moon","isInstalling":true}"#))
+        await session.restartServer()
+        #expect(session.serverRestart == nil)
+        #expect(!way.asked.contains("PUT /skServer/restart"))
+        way.answer(Self.store, with: Self.installing(#"{"name":"wind","displayName":"Wind"}"#))
+        let between = Task { await session.keepHousekeeping() }
+        await until("has forgotten the install") { session.housekeeping.waitingForRestart == "Wind" }
+        between.cancel()
+        await between.value
+
         way.answer(Self.dismissals, with: #"{"cantRun moon":{},"change moon":{}}"#)
         way.answer("/skServer/plugins", with: #"[{"id":"moon","packageName":"moon","name":"Moon","version":"1.0.0","type":"wasm","state":"disabled","data":{}}]"#, after: 40)
         way.answer(Self.store, with: Self.installing(#"{"name":"wind"},{"name":"moon","isInstalling":true}"#), after: 2)

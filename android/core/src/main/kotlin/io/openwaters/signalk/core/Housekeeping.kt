@@ -284,6 +284,8 @@ data class Housekeeping private constructor(
 
     private companion object {
         const val SERVER_PACKAGE = "signalk-server"
+
+        /** Where release 0.2.0 of the web UI has it. Later ones send this on to where it is. */
         const val SERVER_PAGE = "/settings?setting=version"
         const val MOST_NAMES = 4
 
