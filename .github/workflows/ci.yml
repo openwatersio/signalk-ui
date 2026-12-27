@@ -39,7 +39,12 @@ jobs:
 
       - run: npm pack --dry-run
 
-  # A pull request that changes only the native apps, their tools or the docs skips the browser tests. Pushes to main always run everything.
+      - name: Check that the demo can be deployed
+        run: |
+          npm ci --ignore-scripts --prefix demo
+          npm run deploy --prefix demo -- --dry-run
+
+  # A pull request that changes only the native apps, their tools, the demo or the docs skips the browser tests. Pushes to main always run everything.
   changes:
     name: Can it affect the web UI?
     if: github.event_name == 'pull_request'

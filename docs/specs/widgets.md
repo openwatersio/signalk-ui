@@ -365,7 +365,7 @@ What is made is a definition in the format above. A battery built by hand is the
 {
   "type": "widget",
   "id": "9ff7ae6b",
-  "at": [8, 0],
+  "place": [16, 0, 8, 8],
   "size": "2x2",
   "widget": "battery",
   "root": "electrical.batteries.house",
@@ -377,7 +377,7 @@ What is made is a definition in the format above. A battery built by hand is the
 | Field | Meaning |
 | --- | --- |
 | `id` | Unique on the boat |
-| `at`, `size` | Where it is on the dashboard. See [the grid](home.md#the-grid) |
+| `place`, `size` | Where it is on the dashboard, and how large it is on a phone. See [what is saved](home.md#what-is-saved) |
 | `widget` | The definition's id, for one built in or a plugin's |
 | `definition` | The definition itself, for one made by hand, in place of `widget` |
 | `root` | The device it is about |

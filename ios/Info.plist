@@ -55,6 +55,8 @@
 	<string>Apps on your boat, such as charts, can show where you are.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Apps on your boat, such as a logbook, can add videos you record, with sound.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Apps on your boat, such as charts, can save pictures to your photos.</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>Barlow-Medium.ttf</string>

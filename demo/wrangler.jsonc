@@ -1,0 +1,10 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "signalk-ui-demo",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-01",
+  // The demo server's web apps run on this address too, so it stays off any domain that people sign in to.
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": { "directory": "../dist", "base_path": "/ui" }
+}
