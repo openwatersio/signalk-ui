@@ -16,13 +16,14 @@ const UI = `http://localhost:${UI_PORT}/ui/`
 export async function tryEach<T>(all: readonly T[], nameOf: (one: T) => string, attempt: (one: T) => Promise<void>) {
   const { errors } = base.info()
   let failed = 0
-  for (const one of all) {
+  for (const [index, one] of all.entries()) {
     const before = errors.length
     const name = nameOf(one)
     await base
       .step(name, () => attempt(one))
       .catch((error: unknown) => expect.soft(stripVTControlCharacters(String(error)), name).toBe('no error'))
-    if (errors.length > before && ++failed === 5) return
+    if (errors.length > before && ++failed === 5)
+      return expect.soft(all.slice(index + 1).map(nameOf), 'Not tried after five failures').toEqual([])
   }
 }
 

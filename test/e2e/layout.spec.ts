@@ -48,10 +48,10 @@ test('names the tab after each page, and nothing breaks or runs off the side', a
         name: address,
         address,
         expected,
-        // What these are called comes from the server, so they are opened as a bookmark is, with nothing loaded yet.
+        // What these show comes from the server, so they are opened as a bookmark is, with nothing loaded yet.
         isBookmark: /[:*]/.test(route)
       })),
-    ...Object.entries(PAGES).map(([name, address]) => ({ name, address, expected: {} }))
+    ...Object.entries(PAGES).map(([name, address]) => ({ name, address, expected: {}, isBookmark: true }))
   ]
   await tryEach(
     pages,
@@ -59,6 +59,7 @@ test('names the tab after each page, and nothing breaks or runs off the side', a
     async ({ name, address, expected, isBookmark }) => {
       // Otherwise the page before it stays until this one is ready, so it is one whose title tells the two apart.
       const between = address === '#/notifications' ? TITLES['plugins']! : TITLES['notifications']!
+      at = `before ${name}`
       if (isBookmark) await page.goto('about:blank')
       else {
         await page.goto(between.address)
