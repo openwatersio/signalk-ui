@@ -14,15 +14,16 @@ const FLAT = { state: 'alert', message: 'The bow battery is low', method: [] }
 const CONFIG = '/skServer/security/config'
 const OVER = { state: 'normal', message: '', method: [] }
 
-/** What stands over the page. The list and the bell say the same things. */
+/** What stands over the page. The list and the menu say the same things. */
 const toasts = (page: Page) => page.getByRole('region', { name: 'New notifications' })
 
-const bell = (page: Page) => page.getByRole('main').locator('a[href="#/notifications"]')
+const inMenu = (page: Page) =>
+  page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Notifications/ })
 
 /** Opens a page, and waits until it takes whatever comes next as new. */
 async function open(page: Page, address = './#/data') {
   await page.goto(address)
-  await expect(bell(page)).toBeVisible()
+  await expect(inMenu(page)).toBeVisible()
   // What each list already held loads behind the page, and nothing shows when it has. On a busy computer the store takes
   // seconds, and the page a while longer to take it in. What comes over the WebSocket has only the fixed time.
   await Promise.all([page.waitForLoadState('networkidle'), page.waitForTimeout(1500)])
@@ -57,11 +58,11 @@ test('an alarm stays until someone answers it on any screen', async ({ page, con
   const other = await context.newPage()
   await open(other)
   await expect(toasts(other).getByRole('group', { name: 'The anchor is dragging' })).toBeVisible()
-  await bell(other).click()
+  await inMenu(other).click()
   await expect(toasts(other).getByRole('group')).toHaveCount(0)
   await other.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Data', exact: true }).click()
   await expect(toasts(other).getByRole('group', { name: 'The anchor is dragging' })).toBeVisible()
-  await bell(other).click()
+  await inMenu(other).click()
   await other.getByRole('main').getByRole('listitem').getByRole('button', { name: 'Acknowledge' }).click()
   await expect(toast).toHaveCount(0)
 })
@@ -165,7 +166,7 @@ test('says that an answer was refused, though its toast has gone', async ({ page
     await route.fulfill({ status: 403, json: {} })
   })
   await toasts(page).getByRole('button', { name: 'Silence' }).click()
-  await bell(page).click()
+  await inMenu(page).click()
   await expect(toasts(page).getByRole('group')).toHaveCount(0)
   refuse()
   await expect(page.getByText('Couldn’t silence it')).toBeVisible()
@@ -217,7 +218,7 @@ test('a warning leaves by itself, and stays in Notifications', async ({ page }) 
   await says({ [LOW]: LOW_FUEL })
   await expect(toasts(page).getByText('Fuel is under a quarter')).toBeVisible()
   await expect(toasts(page).getByRole('group')).toHaveCount(0)
-  await bell(page).click()
+  await inMenu(page).click()
   await expect(page.getByRole('main').getByText('Fuel is under a quarter')).toBeVisible()
 
   // Everything is in view there.
@@ -582,7 +583,7 @@ test.describe('a failing plugin', () => {
     says({ installFailed: true })
     const toast = toasts(page).getByRole('link', { name: 'Couldn’t install Needy' })
     await expect(toast).toBeVisible()
-    await bell(page).click()
+    await inMenu(page).click()
     const listed = page.getByRole('main').getByRole('link', { name: /Couldn’t install Needy/ })
     await expect(listed).toBeVisible()
     await page.getByRole('main').getByRole('button', { name: 'Dismiss' }).click()
@@ -613,15 +614,10 @@ for (const [device, size] of Object.entries({
     ]) {
       await page.goto(address)
       await expect(toast).toBeVisible()
-      await expect(bell(page)).toBeVisible()
       // It moves as it arrives, and the page's title comes once it is known.
       await expect(async () => {
         const { y } = (await toast.boundingBox())!
-        const above = [
-          page.getByRole('heading', { level: 1 }),
-          bell(page),
-          page.getByRole('button', { name: 'More', exact: true })
-        ]
+        const above = [page.getByRole('heading', { level: 1 }), page.getByRole('button', { name: 'More', exact: true })]
         for (const each of above) {
           const box = (await each.boundingBox())!
           expect(box.y + box.height).toBeLessThanOrEqual(y)

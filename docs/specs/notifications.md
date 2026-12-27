@@ -118,7 +118,7 @@ A level means the same thing everywhere. What it looks and sounds like depends o
 
 | Level | In a browser | Installed web app | Native app |
 | --- | --- | --- | --- |
-| **Listed** | In Notifications, a count on the bell, color on the value | The same, and a count on its icon | Only in the app |
+| **Listed** | In Notifications, a count in the menu, color on the value | The same, and a count on its icon | Only in the app |
 | **Shown** | A banner along one edge of every page, and one soft chime | The same, and a notification when it isn't in front | A notification |
 | **Asking** | The banner stays, and the chime repeats, closer together | The same | A notification that breaks through Focus |
 | **Sounding** | The banner grows to hold the notification's actions, with an alarm sound that builds | The same while it's open | A critical alert, with sound in the background |
@@ -170,7 +170,7 @@ Softer sound doesn't fix a notification that shouldn't have fired.
 
 ## On screen
 
-- **The bell is for everyone.** It takes the color of the most urgent unanswered notification and counts what waits.
+- **Notifications is in the main menu for everyone.** It takes the color of the most urgent unanswered notification and counts what waits.
 - **The banner belongs to the shell.** It sits over any open app and any open dialog, at the top edge, and doesn't take focus or block touches beside it. Its first version is a [toast](#toasts).
 - **The value shows it too.** In Data, and later in widgets, a value with a notification takes its color and an icon.
 - **Taking over the screen is for emergencies and alarms nobody answered.** It has the message, the time and two or three large actions.
@@ -223,7 +223,7 @@ An error is listed once it has lasted a minute, so starting up and a dropped con
 
 ### The list
 
-Notifications is a page of its own. A bell beside each page's buttons opens it, as [the main menu's spec](navigation.md#the-bell) says. In the phone apps it is still a tab. It has an address, so a banner or a phone's notification can lead straight to it, and Back returns to where you were. It has three sections.
+Notifications is a page of its own. It has a place in the main menu, which a phone always shows, as [the menu's spec](navigation.md#notifications) says. It has an address, so a banner or a phone's notification can lead straight to it, and Back returns to where you were. It has three sections.
 
 | Section | Holds | Who sees it |
 | --- | --- | --- |
@@ -308,7 +308,7 @@ For a plugin to rely on this, it has to do what theirs does today.
 
 | Stage | Delivers | State |
 | --- | --- | --- |
-| **1. See them** | The Notifications page with the boat's notifications for everyone, the bell showing the most urgent, a mark on values in Data and on the levels that lead to them, the notification on its value's page, and acknowledge. No sound | Built |
+| **1. See them** | The Notifications page with the boat's notifications for everyone, the menu showing how many wait and how urgent they are, a mark on values in Data and on the levels that lead to them, the notification on its value's page, and acknowledge. No sound | Built |
 | **2. The ladder** | [Toasts](#toasts), the banner's first version, are built. The ladder and its clock are written. The web and the native apps sound by them. Next are the toast that grows at Sounding, taking over the screen at Reaching out, and what ended since the page opened | Started |
 | **3. Asleep and away** | The wired sounder, then notifications from the installed web app and the native app | Not started |
 | **Later** | Raising man overboard from the shell, and the library, web component, actions and links for plugins | Not started |

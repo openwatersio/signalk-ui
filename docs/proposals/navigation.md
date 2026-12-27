@@ -1,6 +1,6 @@
 # Dashboards in the main menu
 
-Dashboards join the main menu, Notifications becomes a bell beside each page's buttons, and Account becomes part of Settings.
+Dashboards join the main menu, Notifications keeps a place there, and Account becomes part of Settings.
 
 Pictures under "Today" are screenshots. Every other picture is a drawing: real pages with a drawn menu around them, and made-up dashboards named Tanks, Engines, Anchor and Passage. The phone apps are drawn around the web's Home, which is what the [widgets proposal](https://github.com/openwatersio/signalk-ui/pull/107) gives them.
 
@@ -56,7 +56,7 @@ An app has no bar of ours. On the web the menu stays beside it or under it. In t
 
 Each dashboard is a place in the menu, first in the list. Home's own tabs and dots go away.
 
-In these drawings the bell is beside each page's buttons and Account is gone, as the two sections after this one describe.
+In these drawings a bell is beside each page's buttons, which was [not chosen](#not-chosen-a-bell-beside-each-pages-buttons): Notifications has a place in the menu, before Settings, and is the fourth of a phone's five places. Account is gone, as [its section](#account) describes.
 
 ### On a phone
 
@@ -140,11 +140,11 @@ While a dashboard is edited, touching its place in the menu again opens its name
 
 ## Notifications
 
-It is a bell beside each page's buttons. Two other places for it follow, and each is drawn with an alarm and a warning waiting.
+It has a place of its own in the menu. Two other places for it are here too, and each is drawn with an alarm and a warning waiting.
 
-### A bell beside each page's buttons
+### Not chosen: a bell beside each page's buttons
 
-It is in the same corner on every page and every size of screen. An open app gets a slim bar of ours, with Back, the bell and a menu.
+It is in the same corner on every page and every size of screen. An open app gets a slim bar of ours, with Back, the bell and a menu. The bar was chosen, without the bell.
 
 | Phone | Laptop | An open app | An open app on a phone |
 | --- | --- | --- | --- |
@@ -159,9 +159,9 @@ On a phone the tabs stay under the app to begin with.
 - **Without:** the app has about 57 px more height. Another dashboard is Back, then its tab.
 - **With:** another dashboard is one tap away. The bar and the tabs together take about 105 px from the app.
 
-### Not chosen: a tab of its own
+### A place in the menu
 
-It keeps a place in the menu whatever else is there, which costs a phone one dashboard. An open app stays as it is.
+It keeps its place whatever else is there, which costs a phone one dashboard. It is just before Settings on a side menu, where the drawings have it first.
 
 | Phone | Laptop | An open app | An open app on a phone |
 | --- | --- | --- | --- |
@@ -175,11 +175,11 @@ Nothing shows until something waits. Then a line with its answers sits above the
 | --- | --- | --- | --- |
 | <img src="navigation/bell-c-phone.png" alt="A phone with a red line above the tabs that says Shallow water and 1 more" width="180"> | <img src="navigation/bell-c-wide.png" alt="A laptop with a red line across the top of the page" width="330"> | <img src="navigation/bell-c-app-wide.jpg" alt="KIP on a laptop under the red line" width="330"> | <img src="navigation/bell-c-app-phone.jpg" alt="KIP on a phone above the red line and the tabs" width="180"> |
 
-**Why the bell.** Once dashboards fill a phone's tabs, Notifications is pushed behind "…". The bell keeps it in view on every page without taking a tab.
+**Why the menu.** It is where someone looks for the main parts of the app, and it doesn't move when the page changes, as a bell does beside buttons that differ from page to page. On a phone its tab always shows.
 
-What the bell changes for an open app:
+What the bar changes for an open app:
 
-- It has a way back and a bell on every screen. Today the phone apps show neither.
+- It has a way back on every screen. Today the phone apps show none.
 - "Open in new tab" has a menu to live in.
 - An alarm still shows over the app, and an app that went full screen still leaves it.
 
@@ -222,12 +222,12 @@ The person's name is at the foot of the side menu, and is a round button beside 
 
 - **[The Home spec](../specs/home.md#moving-between-dashboards).** Tabs, dots and swiping between dashboards go away, since neither phone swipes between places in its menu. Adding, naming, ordering and removing a dashboard are in [one list](#editing-the-dashboards). The first dashboard is still headed by the boat's name and called Home.
 - **Addresses.** `/settings` is the new first page, for everyone, and its search still finds the boat's settings. The list of the boat's settings, with who is signed in, is at `/settings/server`. It is the page `/settings` is today, and it takes the same `?search=`-style addresses a search result on it has today. Every other address stays: the pages under Settings, a dashboard as `?page=` and its id, `/preferences` and `/notifications`.
-- **Five places on a phone.** [iOS](../design/ios.md#moving-around) and [Android](../design/android.md#moving-around) both stop at five, so "…" is the fifth from five places up. Android's "…" is ours to build. On an iPhone it is the system's.
+- **Five places on a phone.** [iOS](../design/ios.md#moving-around) and [Android](../design/android.md#moving-around) both stop at five, so "…" is the fifth when there are more. Android's "…" is ours to build. On an iPhone it is the system's.
 - **Every place always shows.** Settings is there for everyone on all three, where today it is for admins.
 - **An open app.** It has a bar of ours, which settles two of the [open questions](../specs/home.md#opening-an-app): "Open in new tab" goes in its menu, and a phone keeps its tabs under the app.
 - **The Underway dashboard** in [pull request 112](https://github.com/openwatersio/signalk-ui/pull/112) becomes a place in the menu, reached by its name where a swipe over its chart would pan the chart.
 - **Widgets on the phones' Home** in [pull request 107](https://github.com/openwatersio/signalk-ui/pull/107) ends with dashboards swiped inside Home, as dots on an iPhone and tabs on Android. They would be places in each system's bar.
-- **Answering alarms on the phones** in [pull request 110](https://github.com/openwatersio/signalk-ui/pull/110) works in the Notifications tab. That page opens from the bell.
+- **Answering alarms on the phones** in [pull request 110](https://github.com/openwatersio/signalk-ui/pull/110) works in the Notifications tab. It keeps that tab.
 - **The design guidelines** say the account menu holds actions for the whole server, that Account keeps the other ways in, and that the tab bar shows on every page but an open app. Each line changes to match.
 
 ## Decided
@@ -235,8 +235,8 @@ The person's name is at the foot of the side menu, and is a round button beside 
 - **A tablet has its menu on the left.**
 - **An iPad has both,** because the system's bar does both and lets the person choose.
 - **An Android tablet has a rail,** since Material has no bar on top.
-- **The menu's order is the dashboards, then Data, Plugins and Settings.** A line parts the dashboards from the rest where there is room.
-- **A phone's bar shows the first four in that order,** then "…".
+- **The menu's order is the dashboards, then Data, Plugins, Notifications and Settings.** A line parts the dashboards from the rest where there is room.
+- **A phone's bar shows the first three in that order,** then Notifications and "…", when more than five compete.
 - **"…" lists what is left in the same order.** It is called More, as both systems call it.
 - **A dashboard's place has the dashboard's own icon and name.**
 - **The side menu folds with a button at its head,** to the icons it already has on an upright tablet. A screen remembers it.
@@ -245,6 +245,6 @@ The person's name is at the foot of the side menu, and is a round button beside 
 - **A phone keeps its tabs under an open app,** to begin with.
 - **Dashboards are named, ordered, added and removed in one list,** which "Edit dashboards" opens. Home stays first.
 - **Dashboards replace Home's tabs, dots and swiping.** A dashboard has one way in on every screen.
-- **Data has no tab of its own on a phone once there are four dashboards.** The first four places show, and Data is behind "…".
-- **Notifications is a bell beside each page's buttons.**
-- **An open app gets a slim bar of ours,** with Back, the bell and a menu.
+- **Data has no tab of its own on a phone once there are three dashboards.** The first three places show, and Data is behind "…".
+- **Notifications is in the menu, and its tab always shows on a phone.**
+- **An open app gets a slim bar of ours,** with Back, its name and a menu.

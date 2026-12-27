@@ -39,7 +39,7 @@ A rule marked **ours** is our own choice where Google gives none.
 
 - A large title is for a page that deserves the emphasis, since it takes a lot of height. [Android](https://developer.android.com/design/ui/mobile/guides/foundations/translate-designs#navbars-to-top-app-bars) **Ours:** the main pages have one, and pages inside them have the small bar.
 - A title is never cut short. In a large bar it can take two lines. [Material](https://m3.material.io/components/app-bars/guidelines)
-- One action in the bar, or two. [Material](https://m3.material.io/components/app-bars/guidelines) **Ours:** the bell is beside them on every page. An open web app has a slim bar with the arrow, its name, the bell and a "…" menu.
+- One action in the bar, or two. [Material](https://m3.material.io/components/app-bars/guidelines) **Ours:** an open web app has a slim bar with the arrow, its name and a "…" menu.
 - The bar has the page's color at rest, and another once something is under it. [Material](https://m3.material.io/components/app-bars/guidelines)
 - The app draws behind the status bar and the system's navigation, and keeps text and controls clear of both and of the camera. [Android](https://developer.android.com/design/ui/mobile/guides/layout-and-content/edge-to-edge)
 

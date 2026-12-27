@@ -18,7 +18,7 @@ export const NAVIGATION: Destination[] = [
   { label: 'Plugins', icon: Puzzle, to: '/plugins', admins: true }
 ]
 
-/** Last in the menu, for everyone. It sits at the foot of a side menu. */
+/** Last in the menu, for everyone. It sits at the foot of a side menu with Notifications. */
 export const SETTINGS: Destination = { label: 'Settings', icon: Settings, to: '/settings' }
 
 /** One item in the main menu, a link or a button. `isWide` is false while an app has the room. */

@@ -8,7 +8,7 @@ A rule marked **ours** is our own choice where Apple gives none.
 
 1. It works at the largest accessibility text size, in an iPad window of any width, and with VoiceOver.
 2. Everything a swipe, a hold or a drag does can also be done with a visible control.
-3. The tab bar and the bell are there on every page, an open web app included.
+3. The tab bar is there on every page, an open web app included.
 4. It uses the system's control, with the system's colors and no background of its own.
 5. It stays readable with Reduce Transparency and Increase Contrast on, and at Night.
 
@@ -28,7 +28,7 @@ A rule marked **ours** is our own choice where Apple gives none.
 - On iPad the tab bar can turn into a sidebar, and the person chooses with the system's own button. [HIG](https://developer.apple.com/design/human-interface-guidelines/tab-bars#iPadOS)
 - **Ours:** Swiping never moves between tabs, and a dashboard is a tab.
 - The system's back button always shows, and swiping back always works. A page that can't be left by swiping should have been a sheet. [HIG](https://developer.apple.com/design/human-interface-guidelines/gestures#Custom-gestures)
-- A badge on a tab means something needs attention. **Ours:** Notifications has no tab, so its count is on the bell. The badge on the app's icon counts unread notifications and nothing else. [HIG](https://developer.apple.com/design/human-interface-guidelines/notifications#Badging)
+- A badge on a tab means something needs attention. **Ours:** Notifications has the count of what is waiting on its tab. The badge on the app's icon counts unread notifications and nothing else. [HIG](https://developer.apple.com/design/human-interface-guidelines/notifications#Badging)
 
 ## Bars and titles
 
@@ -36,7 +36,7 @@ A rule marked **ours** is our own choice where Apple gives none.
 - Large titles help someone see where they are at the top of a section. [HIG](https://developer.apple.com/design/human-interface-guidelines/toolbars#iOS) **Ours:** the pages the tab bar opens and the levels of Data have them, and the rest use the small one.
 - One main action, at the trailing end. Three groups of buttons at most, as symbols where the symbol is well known. [HIG](https://developer.apple.com/design/human-interface-guidelines/toolbars#Actions)
 - Bars have no background of their own. The system blurs what scrolls under them. [HIG](https://developer.apple.com/design/human-interface-guidelines/toolbars#Best-practices)
-- **Ours:** The bell is in the toolbar of every page, beside the page's own buttons. An open web app has a slim bar with Back, its name, the bell and a "…" menu.
+- **Ours:** An open web app has a slim bar with Back, its name and a "…" menu.
 - An action people need often isn't hidden in a "…" menu. [HIG](https://developer.apple.com/design/human-interface-guidelines/pull-down-buttons#Best-practices)
 
 ## Lists and settings
