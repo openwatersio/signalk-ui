@@ -1,4 +1,5 @@
-// Keeps each native app's copy of the shared tokens, app names and contract cases at the web commit the app matches.
+// Keeps each native app's copy of the shared tokens, app names, built-in widgets and contract cases at the web commit
+// the app matches.
 //
 //   node scripts/native.mjs pin ios [commit]   Move an app to a web commit, HEAD unless one is given.
 //   node scripts/native.mjs check [ios]        Say whether each app's copy and parity list are right, or one app's.
@@ -9,6 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { routesIn } from './routes.mjs'
 
 const APPS = ['ios', 'android']
+const WIDGETS = 'src/widgets/builtin'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
 const lockOf = (app) => path.join(root, app, 'upstream.lock.json')
@@ -29,10 +31,16 @@ function sharedAt(commit) {
     ...cases
   ]
   if (files.includes('')) throw new Error(`${commit} has no names for plugins.`)
-  // An app keeps them all in one folder, so one would overwrite the other.
-  if (new Set(files.map((file) => path.basename(file))).size < files.length)
+  // The built-in widgets, which a commit from before they were files doesn't have.
+  const widgets = git('ls-tree', '--name-only', commit, `${WIDGETS}/`, 'src/widgets/widget.schema.json')
+    .split('\n')
+    .filter((file) => file.endsWith('.json'))
+  // An app keeps them all in one folder, so a widget's file says what it is, and no two may share a name.
+  const nameOf = (file) => (file.startsWith(`${WIDGETS}/`) ? `widget.${path.basename(file)}` : path.basename(file))
+  const shared = [...files, ...widgets]
+  if (new Set(shared.map(nameOf)).size < shared.length)
     throw new Error(`${commit} has two shared files with the same name.`)
-  return new Map(files.map((file) => [path.basename(file), git('show', `${commit}:${file}`)]))
+  return new Map(shared.map((file) => [nameOf(file), git('show', `${commit}:${file}`)]))
 }
 
 function pin(app, commit) {

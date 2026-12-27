@@ -1,0 +1,65 @@
+import Ajv from 'ajv/dist/2020'
+import { readdirSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import contract from '../../test/contract/widgets.json'
+import { TYPES } from '@/widgets/catalog'
+import order from '@/widgets/builtin/index.json'
+import { MAX_DECIMALS } from '@/widgets/types'
+import schema from '@/widgets/widget.schema.json'
+import { drawn, type FieldsCase } from './widgetFields'
+
+const FOLDER = 'src/widgets/builtin'
+const files = import.meta.glob<object>('@/widgets/builtin/*.json', { eager: true, import: 'default' })
+const definitions = Object.entries(files).filter(([file]) => !file.endsWith('/index.json'))
+const validate = new Ajv({ allErrors: true }).compile(schema)
+
+describe('the built-in widgets', () => {
+  it.each(definitions)('%s is a widget as the schema has one', (_file, definition) => {
+    validate(definition)
+    expect(validate.errors ?? []).toEqual([])
+  })
+
+  it('are each a file named for its id, and listed once in the order they are offered', () => {
+    const ids = definitions.map(([file, definition]) => {
+      const { id } = definition as { id: string }
+      expect(file.endsWith(`/${id}.json`)).toBe(true)
+      return id
+    })
+    expect([...order].sort()).toEqual(ids.sort())
+    expect(readdirSync(FOLDER).sort()).toEqual([...ids.map((id) => `${id}.json`), 'index.json'].sort())
+    expect(TYPES.map(({ id }) => id)).toEqual(order)
+  })
+
+  it.each(TYPES)(
+    '$id offers the size a new one has, has one main field at most, and a sample for what it draws',
+    (type) => {
+      expect(type.sizes).toContain(type.defaultSize)
+      expect(type.fields!.filter(({ main }) => main).length).toBeLessThanOrEqual(1)
+      expect(new Set(type.fields!.map(({ id }) => id)).size).toBe(type.fields!.length)
+      for (const slot of Object.keys(type.preview)) expect(Object.keys(type.slots)).toContain(slot)
+      const { decimals } = type.options?.properties ?? {}
+      if (decimals) expect(decimals.maximum).toBe(MAX_DECIMALS)
+    }
+  )
+
+  it('are refused by the schema when a field is shown in a way this version doesn’t have', () => {
+    expect(validate({ ...TYPES[0], fields: [{ id: 'value', show: 'hologram' }] })).toBe(false)
+  })
+
+  it('may say more than this version knows, which a host passes over', () => {
+    expect(
+      validate({ ...TYPES[0], widgets: 2, layout: 'stacked', fields: [{ id: 'value', show: 'number', lines: 2 }] })
+    ).toBe(true)
+  })
+})
+
+describe('which values a widget draws', () => {
+  it.each(contract.cases as FieldsCase[])('$name', ({ shows, main, ...given }) => {
+    expect(drawn(given)).toEqual({ shows, ...(main && { main }) })
+  })
+
+  it('has a case for every built-in widget at every size it is offered in', () => {
+    const covered = new Set(contract.cases.map(({ widget, size }) => `${widget} ${size}`))
+    for (const type of TYPES) for (const size of type.sizes) expect(covered).toContain(`${type.id} ${size}`)
+  })
+})
