@@ -672,3 +672,49 @@ test('disables the connection as it is by now, not as the list last read it', as
     await page.request.delete('/skServer/providers/helm')
   }
 })
+
+test('saves nothing when the connection can’t be read, or has a pipeline of its own by now', async ({ page }) => {
+  const helm = {
+    id: 'helm',
+    enabled: true,
+    logging: false,
+    type: 'NMEA0183',
+    options: { type: 'tcp', host: 'plotter', port: 10110 }
+  }
+  let saves = 0
+  let answer: 'fails' | 'custom' | undefined
+  try {
+    await add(page, helm)
+    await page.goto('#/settings/connections')
+    const enabled = page.getByRole('switch', { name: 'helm enabled' })
+    await expect(enabled).toBeChecked()
+    await page.route('**/skServer/providers/helm', (route) => {
+      if (route.request().method() === 'PUT') saves++
+      return route.continue()
+    })
+    await page.route('**/skServer/providers', async (route) => {
+      if (route.request().method() !== 'GET' || !answer) return route.continue()
+      if (answer === 'fails') {
+        // Only the switch's own read fails; the list's read after it goes through.
+        answer = undefined
+        return route.fulfill({ status: 500, body: 'Out of order' })
+      }
+      const list = (await (await route.fetch()).json()) as { id: string }[]
+      return route.fulfill({ json: list.map((c) => (c.id === 'helm' ? { ...c, editable: false } : c)) })
+    })
+    answer = 'fails'
+    await enabled.click()
+    await expect(page.getByText('Couldn’t change it')).toBeVisible()
+    await expect(enabled).toBeChecked()
+    answer = 'custom'
+    await enabled.click()
+    await expect(page.getByText('The connection has changed.')).toBeVisible()
+    // The list is read again, and one with a pipeline of its own has no switch.
+    await expect(enabled).toHaveCount(0)
+    expect(saves).toBe(0)
+    expect((await connections(page)).find((c) => c.id === 'helm')).toMatchObject({ enabled: true })
+  } finally {
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+    await page.request.delete('/skServer/providers/helm')
+  }
+})
