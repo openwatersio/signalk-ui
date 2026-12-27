@@ -3,11 +3,11 @@ import { createSocket } from 'node:dgram'
 import { networkInterfaces } from 'node:os'
 import { connect, createServer, type AddressInfo, type Server, type Socket } from 'node:net'
 import { NMEA0183_PORT, SERVER_PORT } from '../ports'
-import { expect, test, type Page } from '../server'
+import { expect, test, tryEach, type Page } from '../server'
 
 /*
- * A new connection is saved the way the standard admin UI saves it. That UI comes with the server, so each test adds the
- * same connection in both and compares them. When a new server saves something else, these fail.
+ * A new connection is saved the way the standard admin UI saves it. That UI comes with the server, so these tests
+ * add the same connection in both and compare them. When a new server saves something else, these fail.
  */
 
 // The standard admin UI scrolls to its form, and a click on a form that is still moving can land beside its switch.
@@ -65,7 +65,7 @@ const choose = async (page: Page, list: string, option: string) => {
 
 /** Both UIs offer what needs canboat only where the server finds it, and it isn't on the computer these run on. */
 const hasCanboat = (page: Page, has: boolean) =>
-  page.route('**/skServer/hasAnalyzer', (route) => route.fulfill({ json: has }))
+  page.context().route('**/skServer/hasAnalyzer', (route) => route.fulfill({ json: has }))
 
 const startHere = async (page: Page, type: string) => {
   await page.goto('#/settings/connections')
@@ -96,7 +96,7 @@ async function addHere(page: Page, id: string, type: string, kind?: string, form
 async function addThere(page: Page, id: string, type: string, chosen: [string, string], fields: typeof FIELDS) {
   await page.goto('/admin/#/data/connections/-')
   // It closes an open form when its list arrives.
-  await expect(page.getByRole('cell', { name: 'here', exact: true })).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'nmea0183-sample-data', exact: true }).first()).toBeVisible()
   await page.getByRole('button', { name: 'Add' }).click()
   await page.locator('select[name="type"]').selectOption(type)
   await page.locator('[name="id"]').fill(id)
@@ -108,6 +108,8 @@ async function addThere(page: Page, id: string, type: string, chosen: [string, s
   if (await format.count()) await format.selectOption('ydraw')
   await page.getByRole('button', { name: 'Apply' }).click()
   await expect(page.getByRole('button', { name: 'Apply' })).toHaveCount(0)
+  // Its list has arrived again, so it won't close the next form.
+  await expect(page.getByRole('cell', { name: id, exact: true }).first()).toBeVisible()
 }
 
 type Saved = { id: string; options: Record<string, unknown> }
@@ -115,9 +117,9 @@ type Saved = { id: string; options: Record<string, unknown> }
 const connections = async (page: Page) => (await (await page.request.get('/skServer/providers')).json()) as Saved[]
 
 /** How each of the two was saved. */
-async function readBoth(page: Page) {
+async function readBoth(page: Page, names = ['here', 'there']) {
   const list = await connections(page)
-  return ['here', 'there'].map((name) => {
+  return names.map((name) => {
     const { id: _, ...saved } = list.find(({ id }) => id === name)!
     return saved
   })
@@ -126,7 +128,7 @@ async function readBoth(page: Page) {
 // Also after a test that failed halfway, since the next one adds the same two.
 test.afterEach(async ({ page }) => {
   for (const { id } of await connections(page)) {
-    if (id !== 'here' && id !== 'there') continue
+    if (!/^t?here(-|$)/.test(id)) continue
     expect((await page.request.delete(`/skServer/providers/${id}`)).ok()).toBe(true)
   }
 })
@@ -151,23 +153,34 @@ for (const [title, { type, kinds }] of Object.entries(KINDS)) {
     await expect(page.getByRole('option')).toHaveText(Object.keys(kinds))
   })
 
-  for (const [kind, value] of Object.entries(kinds))
-    test(`saves ${title}, ${kind}, as the standard admin UI does`, async ({ page }) => {
-      await hasCanboat(page, true)
-      const fields = await addHere(
-        page,
-        'here',
-        title,
-        kind,
-        value === 'n2k-ip-gateway-canboatjs' ? 'Yacht Devices RAW' : undefined
-      )
-      await addThere(page, 'there', type, ['type', value], fields)
-      const [here, there] = await readBoth(page)
-      const { options, ...rest } = comparable(there!)
-      // It leaves this on every new connection, and only NMEA 2000 reads it.
-      if (type !== 'NMEA2000') delete options.useCanName
-      expect(comparable(here!)).toEqual({ ...rest, options })
-    })
+  // One test for all of them, with each UI left open in a tab of its own, because opening the standard one again takes
+  // longer than adding a connection in it.
+  test(`saves every way to connect to ${title} as the standard admin UI does`, async ({ page, context }) => {
+    test.slow()
+    await hasCanboat(page, true)
+    const standard = await context.newPage()
+    await tryEach(
+      Object.entries(kinds),
+      ([kind]) => kind,
+      async ([kind, value]) => {
+        const names = [`here-${value}`, `there-${value}`]
+        const format = value === 'n2k-ip-gateway-canboatjs' ? 'Yacht Devices RAW' : undefined
+        try {
+          const fields = await addHere(page, names[0]!, title, kind, format)
+          await addThere(standard, names[1]!, type, ['type', value], fields)
+        } catch (error) {
+          // Leaves no half-filled form to the next one.
+          for (const tab of [page, standard]) await tab.goto('about:blank')
+          throw error
+        }
+        const [here, there] = await readBoth(page, names)
+        const { options, ...rest } = comparable(there!)
+        // It leaves this on every new connection, and only NMEA 2000 reads it.
+        if (type !== 'NMEA2000') delete options.useCanName
+        expect.soft(comparable(here!), kind).toEqual({ ...rest, options })
+      }
+    )
+  })
 }
 
 for (const [format, value] of [

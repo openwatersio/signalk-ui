@@ -73,7 +73,7 @@ jobs:
     # Runs unless the check above says it doesn't need to. A skipped job counts as passed.
     if: ${{ !cancelled() && needs.changes.outputs.web != 'false' }}
     runs-on: ubuntu-latest
-    # The job takes 11 to 19 minutes, depending on GitHub's machine, and a slow download of Chromium can add 5.
+    # The job takes 9 to 14 minutes, depending on GitHub's machine, and a slow download of Chromium can add 5.
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7.0.1
