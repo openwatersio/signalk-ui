@@ -42,7 +42,7 @@ export function describe(item: WidgetItem, context: Context) {
     const line = type.slots[slot]?.with
     if (line) {
       // A line of the graph's own value says nothing more about now, and any other is a value of its own.
-      if (data.path === reading.slots[line]?.path) return []
+      if (data.path === reading.slots[line]?.path && data.source === reading.slots[line]?.source) return []
       return [`${data.name} ${saidOf(data)}`]
     }
     const field = type.fields?.find(({ id }) => id === slot)

@@ -147,7 +147,7 @@ A graph of a path shows its past. `span` is how far back, in seconds, and an hou
 - **Without a provider it is what this page has seen** while the graph was on screen, and so it is for a stretch of time the provider has nothing for, and when the provider fails. It is kept for a week at most, and forgotten when the page is closed or someone else signs in. Nothing is noted while the connection is down or for a value the server stopped hearing. Nothing says so on the tile: the line starts where it starts.
 - **The server tells only an admin which providers it has.** Anyone else's page asks the History API, and doesn't ask every minute of a server that answers that it has none.
 - **What this page has seen of an angle is averaged as a direction,** so 359° and 1° come to 0°. The History API defines the average of a path in radians the same way, and a provider's answer is drawn as it comes.
-- **The newest stretch always has what the boat reports now,** so the line is never behind the number.
+- **The newest stretch counts what the boat reports now** as soon as it is drawn. Where a provider has answered for that stretch, its average stands, and its most and least are put together with what the boat reports now.
 
 A graph of something else, such as a tide to come, gets its values from [content](#content-from-a-plugin). Either way the host draws it: the lines, the axis, the units and the alarm zones. In a small tile it is the lines with no axis. At `2x2` it has the most and the least it holds, the times it runs between, and the first line's alarm zones as bands.
 

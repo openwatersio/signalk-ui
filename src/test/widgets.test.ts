@@ -56,6 +56,13 @@ describe('the built-in widgets', () => {
     expect(validate({ ...TYPES[0], fields: [{ id: 'value', show: 'hologram' }] })).toBe(false)
   })
 
+  it('are refused by the schema with more lines on a graph than can be told apart', () => {
+    const graph = TYPES.find(({ id }) => id === 'graph')!
+    const lines = ['a', 'b', 'c', 'd'].map((id) => ({ id }))
+    expect(validate({ ...graph, fields: [{ ...graph.fields![0], lines: lines.slice(0, 3) }] })).toBe(true)
+    expect(validate({ ...graph, fields: [{ ...graph.fields![0], lines }] })).toBe(false)
+  })
+
   it('are held only to what every version has when written for a later one', () => {
     expect(validate({ ...TYPES[0], widgets: 2, fields: [{ id: 'value', show: 'hologram' }] })).toBe(true)
     expect(validate({ ...TYPES[0], widgets: 2, fields: [{ id: 'value' }] })).toBe(false)

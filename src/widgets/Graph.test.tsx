@@ -375,4 +375,11 @@ describe('in words', () => {
     const widget = graph({ value: { path: WIND }, value2: { path: WIND, method: 'max' }, value3: { path: APPARENT } })
     expect(say(widget, boat).text).toBe('9.5 m/s, Apparent 7 m/s')
   })
+
+  it('says another source’s reading of the same value', () => {
+    const values = { 'n2k.110': { value: 9.5 }, 'n2k.115': { value: 8 } }
+    const boat = contextOf(item(WIND, 9.5, { $source: 'n2k.110', values }))
+    const widget = graph({ value: { path: WIND }, value2: { path: WIND, source: 'n2k.115' } })
+    expect(say(widget, boat).text).toMatch(/^9\.5 m\/s, .*8 m\/s$/)
+  })
 })

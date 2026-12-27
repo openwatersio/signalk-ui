@@ -184,7 +184,7 @@
           "description": "For a graph, which of the History API's aggregates of each stretch of time its own line draws. `average` when left out."
         },
         "lines": {
-          "description": "For a graph, the lines it draws besides its own, on the same axis and in the same unit."
+          "description": "For a graph, the lines it draws besides its own, on the same axis and in the same unit. Three at most, so a graph has four lines."
         }
       }
     },
@@ -296,6 +296,7 @@
             },
             "lines": {
               "type": "array",
+              "maxItems": 3,
               "items": {
                 "$ref": "#/$defs/line"
               }
