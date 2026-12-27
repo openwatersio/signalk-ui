@@ -109,6 +109,11 @@ final class AppTests: XCTestCase {
 
     @MainActor private func goBack() { app.navigationBars.buttons.matching(NSPredicate(format: "label IN {'Back', 'BackButton'} OR identifier == 'BackButton'")).firstMatch.tap() }
 
+    @MainActor private func reload() {
+        see(app.navigationBars.buttons["More"]).tap()
+        see(app.buttons["Reload"]).tap()
+    }
+
     @MainActor private func go(to place: String) { see(app.buttons[place].firstMatch).tap() }
 
     /// Opens the boat's page from Settings, whose first row it is.
@@ -170,8 +175,17 @@ final class AppTests: XCTestCase {
         see(app.staticTexts["Freeboard-SK"]).tap()
         see(app.webViews.firstMatch)
         picture("4 Web app", after: 6)
-        XCTAssertTrue(tab.wait(for: \.isHittable, toEqual: false, timeout: 15 * patience), "The tabs are still there")
-        app.navigationBars.buttons.firstMatch.tap()
+        app.navigationBars.buttons["More"].tap()
+        see(app.buttons["Reload"])
+        XCTAssertFalse(app.buttons["Standard admin UI"].exists, "An app has the menu of Settings")
+        picture("4a Its menu", after: 1)
+        app.buttons["Reload"].tap()
+        // It is still open after looking at something else.
+        go(to: "Data")
+        see(app.navigationBars["Data"])
+        go(to: "Home")
+        see(app.navigationBars["Freeboard-SK"])
+        goBack()
 
         go(to: "Data")
         see(app.staticTexts["Navigation"])
@@ -186,7 +200,7 @@ final class AppTests: XCTestCase {
         picture("8 Notifications", after: 1)
         go(to: "Settings")
         see(app.navigationBars["Settings"])
-        for tab in ["Home", "Data", "Notifications", "Settings"] { XCTAssertTrue(app.tabBars.buttons[tab].exists, "\(tab) has no tab") }
+        for tab in ["Home", "Data", "Notifications", "Settings"] { XCTAssertTrue(app.buttons[tab].firstMatch.exists, "\(tab) has no tab") }
         picture("9 Settings", after: 1)
         openBoat()
         see(app.staticTexts["Signed in as admin"])
@@ -203,7 +217,32 @@ final class AppTests: XCTestCase {
         see(app.buttons[hasWebUI ? "GPS antennas" : "Standard admin UI"].firstMatch).tap()
         see(app.webViews.staticTexts[hasWebUI ? "GPS antennas" : "Connections activity"].firstMatch)
         picture("9c A page of its settings", after: 1)
-        goBack()
+        if hasWebUI {
+            XCTAssertFalse(app.webViews.links["Notifications"].exists, "The web UI has its own menu under it")
+            XCTAssertFalse(app.webViews.buttons["Back"].exists, "There are two ways back")
+            app.navigationBars.buttons["More"].tap()
+            see(app.buttons["Help"])
+            picture("9d Its menu", after: 1)
+            app.buttons["Standard admin UI"].tap()
+            see(app.navigationBars["Standard admin UI"])
+            goBack()
+            goBack()
+            // What isn't saved yet isn't lost by going back.
+            see(app.buttons["Source priority"].firstMatch).tap()
+            let delay = see(app.webViews.textFields.matching(NSPredicate(format: "label BEGINSWITH 'Delay (seconds)'")).firstMatch)
+            delay.tap()
+            delay.typeText("3")
+            picture("9e Unsaved", after: 1)
+            app.navigationBars.buttons["Back"].tap()
+            see(app.alerts.buttons["Keep editing"]).tap()
+            XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5 * patience) && delay.exists, "It left all the same")
+            app.navigationBars.buttons["Back"].tap()
+            see(app.alerts.buttons["Leave"]).tap()
+            see(app.navigationBars["Aurora"])
+            app.swipeDown()
+        } else {
+            goBack()
+        }
         see(app.staticTexts["Signed in as admin"])
         goBack()
         see(app.links["Privacy policy"].firstMatch).tap()
@@ -600,14 +639,14 @@ final class AppTests: XCTestCase {
         app.staticTexts["Freeboard-SK"].tap()
         XCTAssertTrue(appears(app.staticTexts["Couldn’t open Freeboard-SK"], within: 40), "Still waiting")
         picture("1 No answer")
-        app.navigationBars.buttons["Reload"].tap()
+        reload()
         XCTAssertTrue(app.staticTexts["Couldn’t open Freeboard-SK"].waitForNonExistence(timeout: 5), "Reload did nothing")
         way.isOpen = true
         see(app.webViews.firstMatch.buttons.firstMatch)
 
         // The page is there this time, and has to come back on its own.
         way.isOpen = false
-        app.navigationBars.buttons["Reload"].tap()
+        reload()
         XCTAssertTrue(appears(app.staticTexts["Couldn’t open Freeboard-SK"], within: 60), "Still waiting")
         way.isOpen = true
         see(app.webViews.firstMatch.buttons.firstMatch)
@@ -732,7 +771,7 @@ final class AppTests: XCTestCase {
         try await touch(page.buttons["Send"])
         see(app.staticTexts["It was sent"])
         // Reloading would send it again, so that leads back to the form.
-        app.navigationBars.buttons["Reload"].tap()
+        reload()
         see(page.staticTexts["Told"])
 
         // A form that got no answer isn't sent again without what was in it.
@@ -744,7 +783,7 @@ final class AppTests: XCTestCase {
         try await touch(page.buttons["Help"])
         try await touch(app.buttons["Post"])
         see(app.staticTexts["It was sent"])
-        app.navigationBars.buttons["Reload"].tap()
+        reload()
         see(page.staticTexts["Told"])
         XCTAssertTrue(app.staticTexts["It was sent"].waitForNonExistence(timeout: 5 * patience))
         XCTAssertEqual(way.count("POST /sent"), 2)
@@ -971,21 +1010,21 @@ final class AppTests: XCTestCase {
 
         page.buttons["Wait"].tap()
         try await Task.sleep(for: .seconds(2))
-        app.navigationBars.buttons["Reload"].tap()
+        reload()
         try await Task.sleep(for: .seconds(3))
         see(page.staticTexts["At #units"])
         XCTAssertEqual(way.count("POST /late"), 1)
 
         page.buttons["Send"].tap()
         see(page.staticTexts["It was sent"])
-        app.navigationBars.buttons["Reload"].tap()
+        reload()
         see(page.staticTexts["At #units"])
         XCTAssertEqual(way.count("POST /sent"), 1)
 
         // An answer at the form's own address leads back to the form too, though not to the same part of it.
         page.buttons["Save"].tap()
         see(page.staticTexts["It was saved"])
-        app.navigationBars.buttons["Reload"].tap()
+        reload()
         see(page.buttons["Units"])
         XCTAssertEqual(way.count("POST /@signalk/freeboard-sk/settings.html"), 1)
     }
@@ -1016,7 +1055,7 @@ final class AppTests: XCTestCase {
         picture("1 Filled", after: 2)
         page.buttons["Leave"].tap()
         see(page.staticTexts["Small"])
-        see(app.buttons["Reload"])
+        see(app.navigationBars.buttons["More"])
 
         // An alarm shows in a line that a full screen would cover.
         page.buttons["Fill"].tap()

@@ -3,6 +3,7 @@ import { cn } from 'cn'
 import { ChevronLeft } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { MoreMenu } from '@/app/MoreMenu'
+import { isInPhoneApp } from '@/app/phoneApp'
 import { useTitle } from '@/app/title'
 import { usePublishedHeight } from '@/components/usePublishedHeight'
 import { Button } from '@/components/ui/button'
@@ -73,6 +74,9 @@ export function Page({
   usePublishedHeight(large, '--page-title', !compact)
   const isScrolledAway = useIsUnder(bar, large, title, compact)
   const fill = isFilled || compact
+  // The phone apps have a way back from here, and a title.
+  const isOpenedByApp = isInPhoneApp() && isFirstPage()
+  const hasBar = !isOpenedByApp || actions || menu || center || compact
   return (
     <div
       className={cn(
@@ -87,11 +91,11 @@ export function Page({
           // Nothing scrolls under a compact page's bar, so it has no fade, which would cover the top of what is there.
           compact ? 'pb-3' : 'page-bar pb-1',
           // The middle stays in the middle while there is room, and takes the title's room before the buttons'.
-          center ? 'grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(max-content,1fr)]' : 'flex'
+          center ? 'grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(max-content,1fr)]' : hasBar ? 'flex' : 'hidden'
         )}
       >
         <div className="flex min-w-0 flex-1 items-center gap-3">
-          {back && <BackButton to={back} up={backGoesUp} />}
+          {back && !isOpenedByApp && <BackButton to={back} up={backGoesUp} />}
           {compact ? (
             <div className="min-w-0 flex-1">{heading}</div>
           ) : (
@@ -157,6 +161,9 @@ function useIsUnder(
   return isUnder
 }
 
+/** The router numbers the pages of a visit from 0 in the browser's history. */
+const isFirstPage = () => !(history.state as { idx?: number } | null)?.idx
+
 export function BackButton({ to, up }: { to: string; up?: boolean }) {
   const navigate = useNavigate()
   // The router numbers the pages of a visit from 0 in the browser's history. The first page keeps its number when a search
@@ -169,7 +176,6 @@ export function BackButton({ to, up }: { to: string; up?: boolean }) {
     // Another move that takes its place isn't an error, and neither is staying to save what was changed.
     for (const step of [committed, finished]) step.catch(() => {})
   }
-  const isFirstPage = () => !(history.state as { idx?: number } | null)?.idx
   return (
     <Button
       variant="raised"

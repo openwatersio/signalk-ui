@@ -202,7 +202,9 @@ Its title is the boat's name. It holds what belongs to the boat, in the order of
 
 **A page from the boat is told whether the app is light or dark.** The app can be set apart from the device, and a page that asks gets the app's answer. Night counts as dark.
 
-An open web app hides the menu, on a tablet too. There is always a visible way back, and an alarm shows in a line, at the bottom on iOS and at the top on Android.
+An open web app sits between a bar with Back, its name and a "…" menu, and the main menu, which stays on a phone and a tablet. [The menu's spec](../specs/navigation.md#an-open-app) has what is in the bar. The app ends where the menu begins, so nothing of it is covered, except that the keyboard covers the menu. An alarm shows in a line, at the bottom on iOS and at the top on Android. An app that fills the screen covers the menu until it leaves.
+
+**Going to another page and back** finds an open web app as it was on iOS. On Android it loads again, as it does on the web.
 
 When search across the whole app arrives, iOS gives it the separate search tab beside the bar, as [structure.md](../structure.md#search) describes. With Plugins that makes six items on a phone, so one has to move first.
 
@@ -225,14 +227,14 @@ iOS has no menu on a large title, and one drawn by hand is missing from VoiceOve
 
 **A boat that can't be shown says why, in place of its pages.** Signing in, a certificate to decide about, or another boat at the address take the place of Home, Data and Notifications. The menu stays, so another boat is never out of reach.
 
-**A web app whose boat is out of reach says so.** On iOS that is after 20 seconds without a connection, with a button to try again, and the app opens by itself once the boat is back. Reload and Try again look for the boat first while it's out of reach, so the sign-in never goes to another boat at the same address.
+**A web app whose boat is out of reach says so.** On iOS that is after 20 seconds without a connection, with a button to try again, and the app opens by itself once the boat is back. Reload and Try again look for the boat first while it's out of reach, on both, so the sign-in never goes to another boat at the same address. After a form was sent, Reload leads back to the form, so nothing is sent twice. While a page of the web UI has unsaved settings, Reload asks first.
 
 **A web app's files go through the system's own screens.** The apps have no list of downloads and no file browser of their own, and ask for no permission to read files.
 
 | | iOS | Android |
 | --- | --- | --- |
 | Saving one | The share sheet, once the file has arrived. It saves to Files or Photos, or hands the file to another app | The system's screen for choosing a place. The file goes there once all of it has arrived |
-| While it's on its way | A spinner beside Reload | The line under the title, as for a page |
+| While it's on its way | A spinner beside the "…" menu | The line under the title, as for a page |
 | Once it's there | The sheet shows it | "Saved" and the name someone gave it |
 | When it fails | "Couldn’t save the file" in an alert | The same in a snackbar. Half of a new file is deleted where the place allows it, and one it was to replace is left alone until all of the new one is here |
 | Choosing one | The system's menu: Photos, the camera or Files | The system's file chooser. For pictures or videos, the system's sheet offers the camera beside its photo picker, and a web app that asks for the camera itself opens it, unless it takes either |
@@ -249,7 +251,7 @@ iOS has no menu on a large title, and one drawn by hand is missing from VoiceOve
 
 **A file waits for an alarm on iOS.** The share sheet opens once the alarm is answered or its line is closed. An alarm closes a sheet that is open, with whatever someone chose on it, and the sheet comes back afterwards. A file also outlasts its page: one that arrives after someone left is offered in the next web app they open on that boat, until the app is closed. It belongs to the sign-in that fetched it, and goes when that changes. On an iPad it opens in the window that asked, or in another one with a web app of that boat when that window isn't in front.
 
-**A page's questions are the system's dialogs,** with the page's words and OK and Cancel. On iOS no question covers an alarm, so a new one closes the question, and a page can ask nothing until the alarm is answered or its line is closed, or while a tab covers it. Either counts as Cancel.
+**A page's questions are the system's dialogs,** with the page's words and OK and Cancel. On iOS no question covers an alarm, so a new one closes the question, and a page can ask nothing until the alarm is answered or its line is closed, while a tab covers it, or while another page of the app is open. Each counts as Cancel.
 
 **A page that wasn't made for a phone is shown whole,** as a browser shows it, and two fingers zoom in.
 

@@ -1,18 +1,24 @@
 package io.openwaters.signalk
 
 import android.app.Application
+import android.view.View
+import android.os.Looper
+import android.webkit.ValueCallback
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
@@ -21,6 +27,8 @@ import androidx.compose.ui.unit.width
 import androidx.test.core.app.ApplicationProvider
 import io.openwaters.signalk.alerts.Alerts
 import io.openwaters.signalk.core.Look
+import io.openwaters.signalk.pages.FullScreen
+import io.openwaters.signalk.pages.Leaving
 import io.openwaters.signalk.server.Clients
 import io.openwaters.signalk.server.SavedServer
 import io.openwaters.signalk.server.ServerStore
@@ -40,12 +48,14 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -69,6 +79,11 @@ class AnsweringTest {
     @Volatile private var hasAlarm = true
     @Volatile private var hasWebUI = true
     @Volatile private var canRestart = true
+    private val full = FullScreen()
+    private val leaving = Leaving()
+    /** The last question about the page that got an answer. */
+    private var answered: ValueCallback<String>? = null
+    private lateinit var back: OnBackPressedDispatcher
     private val sockets = CopyOnWriteArrayList<WebSocket>()
 
     @After fun close() {
@@ -139,7 +154,10 @@ class AnsweringTest {
             override var openId: String? = "0"
         }, Clients(), scope).apply { isRunning = true }
         val alerts = Alerts(ApplicationProvider.getApplicationContext()) {}
-        compose.setContent { SignalKTheme(Look.LIGHT) { MainScreen(servers, alerts, rememberNavigator(), Appearance.LIGHT) {} } }
+        compose.setContent {
+            back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+            SignalKTheme(Look.LIGHT) { MainScreen(servers, alerts, rememberNavigator(), Appearance.LIGHT, full = full, leaving = leaving) {} }
+        }
         compose.onNodeWithText("Notifications").performClick()
         see(first)
     }
@@ -378,5 +396,81 @@ class AnsweringTest {
         see("Emergency")
         assertEquals(false, isThere("Acknowledge"))
         assertEquals(false, isThere("Silence"))
+    }
+
+    @Test fun aPageOfTheBoatKeepsTheMainMenuAndHasOneOfItsOwn() {
+        arrive()
+        compose.onNodeWithText("Settings").performClick()
+        see("Wren")
+        compose.onNode(hasText("Wren") and hasClickAction()).performClick()
+        see("GPS antennas")
+        button("GPS antennas").performClick()
+        compose.onNodeWithContentDescription("More").performClick()
+        for (words in listOf("Reload", "Help", "Standard admin UI")) button(words).assertExists()
+        button("Standard admin UI").performClick()
+        sayWhetherUnsaved(false)
+        // It is no page of the web UI, and leads nowhere else.
+        compose.onNodeWithText("Standard admin UI").assertExists()
+        compose.onNodeWithContentDescription("More").performClick()
+        button("Reload").performClick()
+        assertFalse(isThere("Help"))
+        // An alarm shows over it, and the menu is under it.
+        see("Wren: Man overboard")
+        for (place in listOf("Home", "Data", "Notifications", "Settings")) compose.onAllNodes(hasText(place) and hasClickAction()).onFirst().assertExists()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.waitUntil(5_000) { leaving.page != null }
+        compose.onNodeWithContentDescription("Back").performClick()
+        sayWhetherUnsaved(false)
+        see("GPS antennas")
+    }
+
+    /** The page's answer. There is no browser here to run its scripts. */
+    private fun sayWhetherUnsaved(isUnsaved: Boolean) {
+        val asked = { leaving.page?.let { shadowOf(it).lastEvaluatedJavascriptCallback } }
+        compose.waitUntil(5_000) { asked().let { it != null && it != answered } }
+        compose.runOnIdle { asked()!!.also { answered = it }.onReceiveValue("$isUnsaved") }
+    }
+
+    @Test fun everyWayOutOfAPageOfTheBoatAsksFirstWhileItIsUnsaved() {
+        arrive()
+        compose.onNodeWithText("Settings").performClick()
+        see("Wren")
+        compose.onNode(hasText("Wren") and hasClickAction()).performClick()
+        see("GPS antennas")
+        button("GPS antennas").performClick()
+        compose.waitUntil(5_000) { leaving.page != null }
+        val page = leaving.page
+        val ways = listOf<() -> Unit>(
+            { compose.onNodeWithContentDescription("Back").performClick() },
+            { compose.runOnIdle { back.onBackPressed() } },
+            { compose.onNode(hasText("Data") and hasClickAction()).performClick() },
+            { compose.onNodeWithContentDescription("More").performClick(); button("Help").performClick() },
+            { compose.onNodeWithContentDescription("More").performClick(); button("Reload").performClick() },
+        )
+        for (leave in ways) {
+            leave()
+            sayWhetherUnsaved(true)
+            see("Leave without saving?")
+            button("Keep editing").performClick()
+            compose.waitUntil(5_000) { !isThere("Leave without saving?") }
+            assertEquals(page, leaving.page)
+        }
+        // A page that hangs says nothing, and one that was only busy says it too late.
+        compose.onNode(hasText("Data") and hasClickAction()).performClick()
+        compose.runOnIdle { shadowOf(Looper.getMainLooper()).idleFor(2, TimeUnit.SECONDS) }
+        see("Leave without saving?")
+        sayWhetherUnsaved(false)
+        assertEquals(page, leaving.page)
+        button("Leave").performClick()
+        compose.waitUntil(5_000) { leaving.page == null }
+        assertFalse(isThere("Leave without saving?"))
+    }
+
+    @Test fun anAppThatFillsTheScreenHidesTheMainMenu() {
+        arrive()
+        compose.runOnIdle { full.show(View(ApplicationProvider.getApplicationContext())) {} }
+        compose.waitUntil(5_000) { !isThere("Data") }
+        compose.runOnIdle { full.hide() }
+        see("Data")
     }
 }

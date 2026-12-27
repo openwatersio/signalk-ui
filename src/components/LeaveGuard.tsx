@@ -30,7 +30,12 @@ export function LeaveGuard({ when, isSaving = false, stays, children }: LeaveGua
     if (!asks) return
     const warn = (event: BeforeUnloadEvent) => event.preventDefault()
     addEventListener('beforeunload', warn)
-    return () => removeEventListener('beforeunload', warn)
+    // The phone apps read it, and ask before they leave the page.
+    document.documentElement.dataset.unsaved = ''
+    return () => {
+      removeEventListener('beforeunload', warn)
+      delete document.documentElement.dataset.unsaved
+    }
   }, [asks])
   return (
     <Confirm

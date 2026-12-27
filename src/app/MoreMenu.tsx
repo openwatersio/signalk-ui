@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { useIsAdmin } from '@/server/queries'
+import { isInPhoneApp } from './phoneApp'
 
 /** What every page of a section has in its More menu, after the page's own. */
 export const SectionMenu = createContext<ReactNode>(undefined)
@@ -32,7 +33,8 @@ export function SettingsMenu() {
 
 /** The less common things to do on a page. Not there when the page has none. */
 export function MoreMenu({ children }: { children?: ReactNode }) {
-  const shared = use(SectionMenu)
+  const section = use(SectionMenu)
+  const shared = isInPhoneApp() ? undefined : section
   if (!children && !shared) return null
   return (
     <DropdownMenu>

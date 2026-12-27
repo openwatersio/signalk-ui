@@ -9,6 +9,7 @@ import { BackgroundProvider, photoFailed, useBackground } from '@/home/backgroun
 import { Logo } from './Logo'
 import { menuIcon, menuItem, NAVIGATION, SETTINGS } from './navigation'
 import { Notifications } from './Notifications'
+import { isInPhoneApp } from './phoneApp'
 import { RestartBar } from './Restart'
 import { setWindowColor } from './theme'
 import { mix, parse, scrimFor, shade, toHex, topOf, type Rgb, type Top } from './windowColor'
@@ -27,31 +28,33 @@ export function Shell() {
   return (
     <div className="relative isolate flex h-full flex-col-reverse md:flex-row">
       {photo && <Backdrop photo={photo} />}
-      <nav
-        aria-label="Main"
-        className={cn(
-          'grid flex-none auto-cols-fr grid-flow-col border-t bg-card pb-[env(safe-area-inset-bottom)] md:flex md:w-24 md:flex-col md:gap-1 md:overflow-y-auto md:border-t-0 md:border-r md:p-3 md:pt-[calc(0.75rem+env(safe-area-inset-top))]',
-          isWide && 'lg:w-60'
-        )}
-      >
-        <p
+      {!isInPhoneApp() && (
+        <nav
+          aria-label="Main"
           className={cn(
-            'hidden justify-center px-2 pt-3 pb-4 md:flex md:[@media(max-height:28rem)]:hidden',
-            isWide && 'lg:justify-start'
+            'grid flex-none auto-cols-fr grid-flow-col border-t bg-card pb-[env(safe-area-inset-bottom)] md:flex md:w-24 md:flex-col md:gap-1 md:overflow-y-auto md:border-t-0 md:border-r md:p-3 md:pt-[calc(0.75rem+env(safe-area-inset-top))]',
+            isWide && 'lg:w-60'
           )}
         >
-          <Logo className={cn('h-8', isWide && 'lg:hidden')} />
-          {isWide && <Logo name className="hidden h-8 lg:block" />}
-        </p>
-        {NAVIGATION.filter((destination) => isAdmin || !destination.admins).map((destination) => (
-          <Destination key={destination.to} {...destination} isWide={isWide} />
-        ))}
-        {/* One row with the rest on a phone, and pushed to the foot of the side menu. */}
-        <div className="contents md:mt-auto md:flex md:flex-col md:gap-1">
-          <Notifications isWide={isWide} />
-          <Destination {...SETTINGS} isWide={isWide} />
-        </div>
-      </nav>
+          <p
+            className={cn(
+              'hidden justify-center px-2 pt-3 pb-4 md:flex md:[@media(max-height:28rem)]:hidden',
+              isWide && 'lg:justify-start'
+            )}
+          >
+            <Logo className={cn('h-8', isWide && 'lg:hidden')} />
+            {isWide && <Logo name className="hidden h-8 lg:block" />}
+          </p>
+          {NAVIGATION.filter((destination) => isAdmin || !destination.admins).map((destination) => (
+            <Destination key={destination.to} {...destination} isWide={isWide} />
+          ))}
+          {/* One row with the rest on a phone, and pushed to the foot of the side menu. */}
+          <div className="contents md:mt-auto md:flex md:flex-col md:gap-1">
+            <Notifications isWide={isWide} />
+            <Destination {...SETTINGS} isWide={isWide} />
+          </div>
+        </nav>
+      )}
       {/* Pages keep clear of a status bar the page runs under. Only the photo goes behind it. */}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col pt-[env(safe-area-inset-top)]">
         <Bars />

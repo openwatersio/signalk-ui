@@ -1,6 +1,6 @@
 # The main menu
 
-**Status: [Settings](#settings), [Notifications](#notifications) and [the bar over an open app](#an-open-app) are built on the web, Settings and Notifications in the phone apps too, and the rest isn't.** The web's menu today is Home, Data, Plugins, Notifications and Settings, with the dashboards as tabs or dots inside Home. The phone apps have Home, Data, Notifications and Settings. The [build order](../ROADMAP.md#the-main-menu-in-order) is in the roadmap.
+**Status: [Settings](#settings), [Notifications](#notifications) and [the bar over an open app](#an-open-app) are built on the web and in the phone apps, and the rest isn't.** The web's menu today is Home, Data, Plugins, Notifications and Settings, with the dashboards as tabs or dots inside Home. The phone apps have Home, Data, Notifications and Settings. The [build order](../ROADMAP.md#the-main-menu-in-order) is in the roadmap.
 
 The menu holds the places someone goes: the dashboards, then Data, Plugins, Notifications and Settings. What a person and a device need is in Settings. It is the same on the web, iPhone, iPad and Android, except that the phone apps have no Plugins until [it is built there](../native/PLAN.md#stages).
 
@@ -91,6 +91,10 @@ The rest of the screen is the app's:
 - **On a wide screen of the web,** the menu stays beside it, folded to icons.
 - **On a phone,** the tabs stay under it, on the web and in both phone apps. This is to begin with. The bar and the tabs together take about 105 px from the app, and leaving the tabs out would give back about 57 px.
 - **An alarm still shows over the app,** just under the bar, and an app that went full screen still leaves it. How each phone does that is in the [native design system](../native/design-system.md#servers).
+
+**A page of the web UI inside a phone app has the phone's own bar and tabs,** and draws neither itself. The boat's settings open this way. The apps mark such a page, and the web UI then leaves out its menu, Back on the page they opened, and what every page of Settings has in its "…" menu. The app's "…" menu has those after "Reload": "Help", and "Standard admin UI" for admins. Further in, the page keeps its own Back, and a page with something of its own to do keeps its "…" menu. The mark changes only what is drawn, so it opens nothing to anyone.
+
+**The app asks before it leaves unsaved settings,** in the words the web UI has for them. It marks its page while something isn't saved, and the apps read that before Back and Reload. On Android they do before Help, the standard admin UI and the tabs too, which close the page there. On iOS the page stays open under those. Touching an alarm never asks, so on Android it closes the page with its changes.
 
 ## Settings
 
