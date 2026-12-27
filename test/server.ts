@@ -9,7 +9,7 @@ export { SIGNED_IN }
 const UI = `http://localhost:${UI_PORT}/ui/`
 
 /** Playwright's `test`, signed in to a Signal K server of its worker's own, so tests can change or restart it. */
-export const test = base.extend<object, { server: void }>({
+export const test = base.extend<{ process: void }, { server: void }>({
   server: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright reads which fixtures this needs from the pattern.
     async ({}, runTests) => {
@@ -36,6 +36,15 @@ export const test = base.extend<object, { server: void }>({
       }
     },
     { scope: 'worker', auto: true, timeout: 60_000 }
+  ],
+  // Tells scripts/test-logs/playwright.mjs which process runs each test, so the logs can say what the test used.
+  process: [
+    // oxlint-disable-next-line no-empty-pattern -- As above.
+    async ({}, use, { annotations }) => {
+      annotations.push({ type: 'process', description: String(process.pid) })
+      await use()
+    },
+    { auto: true }
   ],
   baseURL: UI,
   storageState: SIGNED_IN
