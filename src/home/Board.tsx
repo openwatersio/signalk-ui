@@ -92,6 +92,8 @@ export function Board({ arranging, box: given, least = 2.25, className, children
   const own = useRef<HTMLDivElement>(null)
   const box = given ?? own
   const [doing, setDoing] = useState<Doing>()
+  // Escape can end editing with an edge still held, and its handle is gone before it is let go of.
+  if (doing && !doing.isDrag && !arranging?.isEditing) setDoing(undefined)
   const { sensors, pickUp, letGo } = useHold(!!arranging?.isEditing, arranging?.onEdit)
   const places = doing?.places ?? arranging?.places
   // It doesn't get shorter under something that is being dragged.

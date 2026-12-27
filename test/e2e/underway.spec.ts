@@ -260,6 +260,24 @@ test.describe('on a tablet', () => {
     expect(await isMarked(page)).toBe(true)
   })
 
+  test('Escape while an edge is held leaves everything as it was', async ({ page }) => {
+    await seed(TWO)
+    await standIn(page)
+    await openPage(page)
+    await editHome(page)
+    const width = async () => Math.round((await chart(page).boundingBox())!.width)
+    const was = (await chart(page).boundingBox())!
+    await page.mouse.move(was.x + was.width, was.y + 300)
+    await page.mouse.down()
+    await page.mouse.move(was.x + was.width - 150, was.y + 300, { steps: 5 })
+    await expect.poll(width).toBeLessThan(was.width - 100)
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('button', { name: 'Done' })).toHaveCount(0)
+    await expect.poll(width).toBe(Math.round(was.width))
+    await page.mouse.up()
+    expect(await width()).toBe(Math.round(was.width))
+  })
+
   test('things are dragged anywhere and resized by their edges, and the chart keeps running', async ({ page }) => {
     await seed(TWO)
     await standIn(page)

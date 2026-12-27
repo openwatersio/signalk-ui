@@ -108,17 +108,19 @@ function wantOf(
 }
 
 /**
- * `next` with a place for whatever it has that `pages` doesn't, and everything else where it was. What takes the place of
- * something, as an app its icon, goes where that was. The rest goes in the largest space there is. What finds none goes
- * on a new dashboard after the full one, which `overflow` says the place of.
+ * `next` with a place for whatever it has that `pages` doesn't, and everything else where it was. An icon that takes the
+ * place of its app goes where that was. The rest goes in the largest space there is. What finds none goes on a new
+ * dashboard after the full one, which `overflow` says the place of. A widget with no room for a size chosen for it keeps
+ * the one it had, and `cramped` is the dashboard it is on.
  */
 export function keepPlaces(
   pages: LayoutPage[],
   next: LayoutPage[],
   apps: readonly App[]
-): { pages: LayoutPage[]; overflow?: number } {
+): { pages: LayoutPage[]; overflow?: number; cramped?: number } {
   const made: LayoutPage[] = []
   let overflow: number | undefined
+  let cramped: number | undefined
   for (const [index, page] of next.entries()) {
     const old = pages[index]
     if (!old || old.items === page.items) {
@@ -133,6 +135,7 @@ export function keepPlaces(
     const isLong = rowsOf(before) > ROWS
     const left = old.items.filter((item) => before.has(item.id) && !isIn(page.items, item.id))
     const homeless: LayoutItem[] = []
+    const kept = new Map(page.items.map((item) => [item.id, item]))
     for (const thing of things) {
       const item = page.items.find(({ id }) => id === thing.id)!
       const place = before.get(thing.id)
@@ -140,16 +143,24 @@ export function keepPlaces(
       if (place) {
         const earlier = was.get(thing.id)
         // A size chosen by its name in the settings.
-        if (item.type !== 'widget' || earlier?.type !== 'widget' || item.size === earlier.size || !item.size) continue
+        if (item.type !== 'widget' || earlier?.type !== 'widget') continue
+        const size = sizeOf(item, typeOf(item.widget))
+        if (size === sizeOf(earlier, typeOf(earlier.widget))) continue
+        let isResized = false
         for (const unit of [4, 3]) {
-          const [width, height] = cellsOf(item.size, unit)
+          const [width, height] = cellsOf(size, unit)
           const column = Math.min(place[0], COLUMNS - width)
           const row = Math.min(place[1], Math.max(0, rowsOf(places) - height))
           const resized = resize(places, thing.id, [column, row, width, height], mins)
           if (resized && rowsOf(resized) <= rowsOf(places)) {
             places = resized
+            isResized = true
             break
           }
+        }
+        if (!isResized) {
+          kept.set(thing.id, { ...item, size: earlier.size })
+          cramped = made.length
         }
         continue
       }
@@ -183,15 +194,28 @@ export function keepPlaces(
         add([0, rowsOf(places), width, height])
       } else homeless.push(item)
     }
-    const kept = { ...page, items: page.items.filter((item) => !homeless.includes(item)) }
-    made.push(put(kept, before, places, isInOrder(old.items, before)))
+    const items = page.items.flatMap((item) => (homeless.includes(item) ? [] : kept.get(item.id)!))
+    made.push(put({ ...page, items }, before, places, isInOrder(old.items, before)))
     if (homeless.length) {
       const added = newPage(next, { items: homeless })
       overflow = made.length
       made.push(added)
     }
   }
-  return { pages: made, overflow }
+  return { pages: made, overflow, cramped }
 }
+
+/**
+ * `next` with the places things had on a dashboard whose list was only put in another order, as on a phone. A dashboard
+ * without places is laid out by its list, so another order would move everything on larger screens.
+ */
+export const keepOrder = (pages: LayoutPage[], next: LayoutPage[], apps: readonly App[]): LayoutPage[] =>
+  next.map((page, index) => {
+    const old = pages[index]
+    if (!old || old.items === page.items || old.items.length !== page.items.length) return page
+    if (!page.items.every((item) => old.items.includes(item))) return page
+    const { places } = arrangementOf(old, apps)
+    return put(page, places, places, false)
+  })
 
 const isIn = (items: readonly LayoutItem[], id: string) => items.some((item) => item.id === id)

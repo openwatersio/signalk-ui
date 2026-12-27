@@ -23,7 +23,11 @@ export function arrangementFor(width: number, height: number): Arrangement {
 
 /** The arrangement for the room beside the menu, which `box` is in. */
 export function useArrangement(box: RefObject<HTMLElement | null>) {
-  const [arrangement, setArrangement] = useState(() => arrangementFor(innerWidth, innerHeight))
+  // The first one counts, since every app it has room for starts. The menu can take enough of the window to change it.
+  const [arrangement, setArrangement] = useState(() => {
+    const main = document.querySelector('main')
+    return main ? arrangementFor(main.clientWidth, main.clientHeight) : arrangementFor(innerWidth, innerHeight)
+  })
   useLayoutEffect(() => {
     const main = box.current?.closest('main')
     if (!main) return
@@ -178,7 +182,7 @@ export function FramePage({
           className={cn(
             'min-w-0',
             isPlaced && 'flex-1 shrink-0',
-            // Twelve columns, of which the frame has eight.
+            // Two thirds, with the rest beside it.
             arrangement === 'side' && 'm-1 min-h-0 flex-[2]',
             isPanel && 'min-h-0 flex-1'
           )}

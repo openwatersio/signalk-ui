@@ -14,7 +14,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { nextPhoto, useShownBackground } from '@/home/backgrounds'
 import { Header, useBoatName } from '@/home/Header'
 import { AppSettings, type AppSetting } from '@/home/AppSettings'
-import { arrangementOf, keepPlaces, setPlaces } from '@/home/arrange'
+import { arrangementOf, keepOrder, keepPlaces, setPlaces } from '@/home/arrange'
 import { Board, type Arranging } from '@/home/Board'
 import { Launcher } from '@/home/Launcher'
 import {
@@ -406,9 +406,11 @@ export function HomePage() {
             const change =
               set &&
               ((next: Pages[]) => {
-                if (!isPlaced) return set(next)
-                const { pages: placed, overflow } = keepPlaces(pages, next, found)
+                if (!isPlaced) return set(keepOrder(pages, next, found))
+                const { pages: placed, overflow, cramped } = keepPlaces(pages, next, found)
                 set(placed)
+                if (cramped !== undefined)
+                  toast(`${pageName(placed[cramped], cramped)} is full`, { description: 'The widget keeps its size.' })
                 if (overflow === undefined) return
                 const made = pageName(placed[overflow], overflow)
                 toast(`${pageName(placed[overflow - 1], overflow - 1)} is full`, { description: `It is on ${made}.` })

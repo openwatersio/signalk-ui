@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { arrangementOf, keepPlaces, setPlaces } from './arrange'
-import { addItem, moveTo, putApp, remove, replace } from './layout'
+import { arrangementOf, keepOrder, keepPlaces, setPlaces } from './arrange'
+import { addItem, move, moveTo, putApp, remove, replace } from './layout'
 import type { App, LayoutItem, LayoutPage, WidgetItem } from './model'
 import type { Place } from './places'
 
@@ -105,5 +105,37 @@ describe('adding, removing and changing', () => {
     const { pages: next } = keepPlaces(pages, replace(pages, number('x', { size: '2x1' })), apps)
     expect(placeOf(next, 'x')).toEqual([0, 0, 8, 4])
     expect(placeOf(next, 'y')).toEqual([8, 0, 4, 4])
+    // The other page is as it was saved, or one saved by the name of its preset would lose that.
+    expect(next[1]).toBe(pages[1])
+  })
+
+  it('keeps the size a widget had when there is no room for the one chosen', () => {
+    const items = Array.from({ length: 40 }, (_, index) =>
+      number(`n${index}`, { place: [(index % 8) * 3, Math.floor(index / 8) * 3, 3, 3] })
+    )
+    const full: LayoutPage[] = [{ items: [...items, number('low', { place: [0, 15, 24, 1] })] }]
+    const { pages: next, cramped } = keepPlaces(
+      full,
+      replace(full, number('n0', { size: '2x1', place: [0, 0, 3, 3] })),
+      apps
+    )
+    expect(cramped).toBe(0)
+    expect(next[0]!.items[0]).toMatchObject({ size: '1x1', place: [0, 0, 3, 3] })
+  })
+})
+
+describe('another order on a phone', () => {
+  it('leaves larger screens as they were on a dashboard without places', () => {
+    const pages: LayoutPage[] = [{ items: [number('x'), number('y'), icon('gone')] }, { items: [icon('b')] }]
+    const before = arrangementOf(pages[0], apps).places
+    const next = keepOrder(pages, move(pages, 1, 0, 0), apps)
+    expect(ids(next[0])).toEqual(['y', 'x', 'gone'])
+    expect(new Map(arrangementOf(next[0], apps).places)).toEqual(new Map(before))
+    expect(next[1]).toBe(pages[1])
+  })
+
+  it('writes no places when something is added', () => {
+    const pages: LayoutPage[] = [{ items: [number('x')] }]
+    expect(placeOf(keepOrder(pages, addItem(pages, number('y'), 0), apps), 'x')).toBeUndefined()
   })
 })

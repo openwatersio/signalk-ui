@@ -272,7 +272,12 @@ export const changePage = (pages: LayoutPage[], at: number, change: { name?: str
 
 /** Puts a changed widget where the one with its id is. */
 export const replace = (pages: LayoutPage[], item: WidgetItem): LayoutPage[] =>
-  pages.map((page) => ({ ...page, items: page.items.map((each) => (each.id === item.id ? item : each)) }))
+  pages.map((page) =>
+    // The others stay the same objects, which is how a page nobody changed is told apart.
+    isIn(page, item.id) ? { ...page, items: page.items.map((each) => (each.id === item.id ? item : each)) } : page
+  )
+
+const isIn = (page: LayoutPage, id: string) => page.items.some((item) => item.id === id)
 
 /** Most recently opened first, then the ones never opened, by name. `apps` is already in name order. */
 export const byLastUsed = (apps: App[], lastUsed: Record<string, number> = {}) =>
