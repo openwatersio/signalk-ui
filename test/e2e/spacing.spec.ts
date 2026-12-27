@@ -129,6 +129,16 @@ for (const spacing of ['none', 'tight', 'loose'])
     await page.getByRole('button', { name: 'Arrange KIP' }).click({ trial: true })
   })
 
+test('on a phone held sideways the space around the pane and the widgets beside it is the same', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 })
+  await seed({ spacing: 'tight', items: [PANE, ...BOTH] })
+  await page.goto('./')
+  await expect.poll(() => gaps(page)).toEqual({ left: 8, between: [8, 8], right: 8, bottom: 8 })
+  await edit(page)
+  await choose(page, 'None')
+  await expect.poll(() => gaps(page)).toEqual({ left: 0, between: [0, 0], right: 0, bottom: 0 })
+})
+
 test('on a phone, tight is even too', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 760 })
   await seed({ spacing: 'tight', items: [...BOTH, widget('three', [0, 0, 4, 4]), widget('four', [0, 0, 4, 4])] })

@@ -77,7 +77,11 @@ import { newWidget, type Context } from '@/widgets/slots'
 import { WidgetSettings } from '@/widgets/WidgetSettings'
 
 /** How far a dashboard without panes goes into the page's margins. */
-const TO_EDGE = { none: '-mx-4 -mb-4', tight: '-mx-3 -mb-3', loose: '' }
+const TO_EDGE = {
+  none: '-mx-(--page-x) -mb-4',
+  tight: 'mx-[calc(0.25rem-var(--page-x))] -mb-3',
+  loose: ''
+}
 
 export function HomePage() {
   const apps = useApps()

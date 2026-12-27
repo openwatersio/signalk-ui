@@ -214,7 +214,7 @@ The same dashboard can be opened on a laptop, a phone and a helm display. It is 
 | Screen | A dashboard with an app frame | Any other dashboard |
 | --- | --- | --- |
 | **Tablet,** held either way, laptop, helm | As arranged | As arranged |
-| **Phone** | The frame fills the screen. Everything else is in a panel at the bottom | Four columns, or three where the screen is under 408 points wide, in reading order, scrolling |
+| **Phone** | The frame fills the screen. Everything else is in a panel at the bottom | Four columns, or three where the screen is under 360 points wide, in reading order, scrolling |
 
 - **An upright tablet** shows the same arrangement with taller, narrower cells. Someone who wants another there gives it a [layout of its own](#a-layout-for-each-screen).
 - **Several frames:** a phone has room for the first alone, held either way, and so has any screen under 480 points tall. On its side it has everything else beside the frame. The other frames are icons among the widgets, and a touch opens one full screen. Moving one of those never makes it the first. One that was already running when the screen was turned keeps running.
@@ -323,9 +323,9 @@ Each dashboard has its own spacing, chosen in its "…" menu while editing. The 
 | **Loose** | 8 px between them on a tablet and larger, and more on a phone, inside the page's usual margins |
 
 - **App icons keep the room around them** at every spacing, since they have no edge of their own to line up.
-- **Nothing changes place.** On a tablet and larger the grid has the same cells, only larger or smaller. On a phone, none and tight fit four in a row where loose fits three, so things can be in another row.
+- **Nothing changes place.** On a tablet and larger the grid has the same cells, only larger or smaller. On a phone, less space can fit another column, so things can be in another row: there are four from 352 points wide with none, 360 with tight and 408 with loose.
 - **An app that runs isn't started over** when the spacing changes.
-- **On a phone** a pane reaches the edges of the screen at every spacing, and the widgets in the panel over it follow the dashboard's.
+- **On a phone held upright** a pane reaches the edges of the screen at every spacing, and the widgets in the panel over it follow the dashboard's.
 
 ## Presets
 
