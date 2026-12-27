@@ -8,15 +8,15 @@ import { usePublishedHeight } from '@/components/usePublishedHeight'
 import { BackgroundProvider, photoFailed, useBackground } from '@/home/backgrounds'
 import { Logo } from './Logo'
 import { menuIcon, menuItem, NAVIGATION, SETTINGS } from './navigation'
-import { WaitingForAdmins } from './Notifications'
+import { Notifications } from './Notifications'
 import { RestartBar } from './Restart'
 import { setWindowColor } from './theme'
 import { mix, parse, scrimFor, shade, toHex, topOf, type Rgb, type Top } from './windowColor'
 
 /**
  * The menu around every page: a bar at the bottom on a phone, icons down the side on a small tablet, a full list on
- * anything wider. An open app gets the room, so the list stays as icons. Settings sits at its foot, so it is there
- * whatever the page is.
+ * anything wider. An open app gets the room, so the list stays as icons. Notifications and Settings sit at
+ * its foot, so they are there whatever the page is.
  */
 export function Shell() {
   const main = useScrollMemory()
@@ -30,11 +30,16 @@ export function Shell() {
       <nav
         aria-label="Main"
         className={cn(
-          'grid flex-none auto-cols-fr grid-flow-col border-t bg-card pb-[env(safe-area-inset-bottom)] md:flex md:w-24 md:flex-col md:gap-1 md:border-t-0 md:border-r md:p-3 md:pt-[calc(0.75rem+env(safe-area-inset-top))]',
+          'grid flex-none auto-cols-fr grid-flow-col border-t bg-card pb-[env(safe-area-inset-bottom)] md:flex md:w-24 md:flex-col md:gap-1 md:overflow-y-auto md:border-t-0 md:border-r md:p-3 md:pt-[calc(0.75rem+env(safe-area-inset-top))]',
           isWide && 'lg:w-60'
         )}
       >
-        <p className={cn('hidden justify-center px-2 pt-3 pb-4 md:flex', isWide && 'lg:justify-start')}>
+        <p
+          className={cn(
+            'hidden justify-center px-2 pt-3 pb-4 md:flex md:[@media(max-height:28rem)]:hidden',
+            isWide && 'lg:justify-start'
+          )}
+        >
           <Logo className={cn('h-8', isWide && 'lg:hidden')} />
           {isWide && <Logo name className="hidden h-8 lg:block" />}
         </p>
@@ -43,6 +48,7 @@ export function Shell() {
         ))}
         {/* One row with the rest on a phone, and pushed to the foot of the side menu. */}
         <div className="contents md:mt-auto md:flex md:flex-col md:gap-1">
+          <Notifications isWide={isWide} />
           <Destination {...SETTINGS} isWide={isWide} />
         </div>
       </nav>
@@ -51,9 +57,7 @@ export function Shell() {
         <Bars />
         <main ref={main} className="min-h-0 flex-1 scroll-pt-24 overflow-y-auto">
           <BackgroundProvider value={photo}>
-            <WaitingForAdmins>
-              <Outlet />
-            </WaitingForAdmins>
+            <Outlet />
           </BackgroundProvider>
         </main>
       </div>
