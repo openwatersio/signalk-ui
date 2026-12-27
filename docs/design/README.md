@@ -28,6 +28,7 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 
 ## Repeated things match
 
+- **The same control is the same everywhere.** A switch is one switch, with one size, shape and color, on a settings page and on a widget, and so is a button, a checkbox, a slider and a field. A place that needs one uses the one there is. Where that one falls short it is changed for every place, and a second one is never drawn beside it.
 - **Items in a grid or list are the same size.** Every cell holds the same shape, whatever it stands for. Where the things themselves differ in size, each is drawn at a size they all share.
 - **Text in the same place is the same length.** Descriptions, labels and names that repeat down a list or across a grid take the same number of lines. One that runs longer than its neighbors is rewritten, not wrapped.
 - **What is the same on every row is left out.** An icon earns its place in a list by telling the rows apart. One that every row would have, such as a boat beside each boat, takes room from what does.
