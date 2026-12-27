@@ -826,11 +826,37 @@ export function useSaveConnection() {
   })
 }
 
+/**
+ * Enables or disables a connection as it is when asked. Signal K takes the whole connection with it, and the list on
+ * screen can be older than a change made on another screen, which sending the list's copy would undo. A change that
+ * lands between this read and the save is still lost: Signal K doesn't check what a save was based on
+ * (docs/server-issues.md).
+ */
+export function useEnableConnection() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, enabled }: { id: string; enabled: boolean }) => {
+      // Asked for here, and not through the list's query, which would hand over a read that was already on its way.
+      const now = (await request<Connection[]>('/skServer/providers')).find((c) => c.id === id)
+      // One that was given a pipeline of its own since has nothing here to send back.
+      if (!now || now.editable === false) throw new Error('The connection has changed.')
+      await request(`/skServer/providers/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body: { ...now, enabled, originalId: id }
+      })
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: queries.connections.queryKey })
+  })
+}
+
 /** Adds the token another server gave to what the connection is by now, since that can be long after it was asked for. */
 export function useSaveToken() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: async ({ id, remote, token }: { id: string; remote: Remote; token: string }) => {
+      // A read that was already on its way could be older than the approval, so it is dropped and asked again. The
+      // list is read through its query, since the page shows what this finds.
+      await client.cancelQueries({ queryKey: queries.connections.queryKey })
       const now = (await client.fetchQuery({ ...queries.connections, staleTime: 0 })).find((c) => c.id === id)
       const there = now && remoteOf(toForm(now))
       if (!there || addressOf(there) !== addressOf(remote)) throw new Error('The connection has changed.')

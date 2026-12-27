@@ -207,6 +207,8 @@ test('keeps saying on the page that others may still see the old units', async (
     route.request().method() === 'PUT' ? route.fulfill({ status: 500, json: 'Broken' }) : route.fallback()
   )
   await page.getByRole('link', { name: /^First/ }).click()
+  // The page before has a More button too, and stays a moment.
+  await expect(page.getByRole('heading', { name: 'First', level: 1 })).toBeVisible()
   await page.getByRole('button', { name: 'More' }).click()
   await page.getByRole('menuitem', { name: 'Delete preset' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()

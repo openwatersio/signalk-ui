@@ -710,6 +710,8 @@ test('adds a connection, changes it, turns it off and removes it', async ({ page
   await expect(page.getByRole('link', { name: /^plotter\s*Disabled/ })).toBeVisible()
 
   await page.getByRole('link', { name: /^plotter/ }).click()
+  // The page before has a More button too, and stays a moment.
+  await expect(page.getByRole('heading', { name: 'plotter', level: 1 })).toBeVisible()
   await page.getByRole('button', { name: 'More' }).click()
   await page.getByRole('menuitem', { name: 'Remove connection' }).click()
   await page.getByRole('button', { name: 'Remove' }).click()
@@ -791,6 +793,9 @@ test('has Help and the standard admin UI in the menu of every page, after the pa
     ['/network', []],
     ['/server-log', ['Clear the log']]
   ] as const) {
+    // From a page without the menu, since the one before stays a moment.
+    await page.goto('#/notifications')
+    await expect(page.getByRole('heading', { name: 'Notifications', level: 1 })).toBeVisible()
     await page.goto(`#/settings${address}`)
     await page.getByRole('button', { name: 'More', exact: true }).click()
     await expect(page.getByRole('menuitem')).toHaveText([...own, 'Help', 'Standard admin UI'])

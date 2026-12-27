@@ -79,7 +79,7 @@ The times are starting points, to be tuned on a boat. On the web they are set in
 
 The five minutes come from IMO's rule for ship bridges, where a warning nobody acknowledges repeats or becomes an alarm within five minutes. The proposed Alerts API uses 300 seconds too.
 
-A notification whose level has sound turned off in the value's settings stops at Shown. That is how an admin says "never make a sound for this one" today, and it's a setting Signal K already holds. So does one whose level has no sound setting, since Signal K treats that as on screen only, and the limit's page says that it makes no sound. A limit added in this UI starts with sound on. An emergency takes no notice of any of this: it reaches out, with sound, until someone acknowledges it or it ends. The phone apps make [one exception](../native/design-system.md#alerts), for someone who isn't signed in.
+A notification whose level has its sound disabled in the value's settings stops at Shown. That is how an admin says "never make a sound for this one" today, and it's a setting Signal K already holds. So does one whose level has no sound setting, since Signal K treats that as on screen only, and the limit's page says that it makes no sound. A limit added in this UI starts with sound on. An emergency takes no notice of any of this: it reaches out, with sound, until someone acknowledges it or it ends. The phone apps make [one exception](../native/design-system.md#alerts), for someone who isn't signed in.
 
 ### What stops the climb
 
@@ -118,7 +118,7 @@ A level means the same thing everywhere. What it looks and sounds like depends o
 
 | Level | In a browser | Installed web app | Native app |
 | --- | --- | --- | --- |
-| **Listed** | In Notifications, a count on the bell, color on the value | The same, and a count on its icon | Only in the app |
+| **Listed** | In Notifications, a count in the menu, color on the value | The same, and a count on its icon | Only in the app |
 | **Shown** | A banner along one edge of every page, and one soft chime | The same, and a notification when it isn't in front | A notification |
 | **Asking** | The banner stays, and the chime repeats, closer together | The same | A notification that breaks through Focus |
 | **Sounding** | The banner grows to hold the notification's actions, with an alarm sound that builds | The same while it's open | A critical alert, with sound in the background |
@@ -139,7 +139,7 @@ Two answers, both for everyone.
 - **One at a time.** Both are for one notification, since an answer that covers everything hides the one that arrived a moment before the tap.
 - **An emergency has only Acknowledge,** because Signal K refuses to silence one.
 - **An alert has only Acknowledge,** because it chimes once. So does a notification that makes no sound, or is already silenced.
-- **Only someone who may write to Signal K can answer.** Anyone else has no buttons, and can turn all sound off for their own device in Settings.
+- **Only someone who may write to Signal K can answer.** Anyone else has no buttons, and can disable all sound for their own device in Settings.
 
 ## Fewer notifications
 
@@ -170,7 +170,7 @@ Softer sound doesn't fix a notification that shouldn't have fired.
 
 ## On screen
 
-- **The bell is for everyone.** It takes the color of the most urgent unanswered notification and counts what waits.
+- **Notifications is in the main menu for everyone.** It takes the color of the most urgent unanswered notification and counts what waits.
 - **The banner belongs to the shell.** It sits over any open app and any open dialog, at the top edge, and doesn't take focus or block touches beside it. Its first version is a [toast](#toasts).
 - **The value shows it too.** In Data, and later in widgets, a value with a notification takes its color and an icon.
 - **Taking over the screen is for emergencies and alarms nobody answered.** It has the message, the time and two or three large actions.
@@ -223,13 +223,13 @@ An error is listed once it has lasted a minute, so starting up and a dropped con
 
 ### The list
 
-Notifications is a page of its own. A bell beside each page's buttons opens it, as [the main menu's spec](navigation.md#the-bell) says. In the phone apps it is still a tab. It has an address, so a banner or a phone's notification can lead straight to it, and Back returns to where you were. It has three sections.
+Notifications is a page of its own. It has a place in the main menu, which a phone always shows, as [the menu's spec](navigation.md#notifications) says. It has an address, so a banner or a phone's notification can lead straight to it, and Back returns to where you were. It has three sections.
 
 | Section | Holds | Who sees it |
 | --- | --- | --- |
 | **Boat** | Data notifications, most urgent first | Everyone |
 | **Access requests** | People and devices requesting access, answered in place | Admins |
-| **Signal K** | Updates, failing plugins | Admins |
+| **Signal K** | Updates, failing plugins, and a history plugin that isn't keeping history | Admins |
 
 An access request is Shown until someone answers it, and everything under Signal K is Shown once when it arrives. None of them climbs. An update never chimes. This is a proposed answer to the open question in [structure.md](../structure.md#open-questions) about how a dragging anchor and an available update share one place.
 
@@ -308,7 +308,7 @@ For a plugin to rely on this, it has to do what theirs does today.
 
 | Stage | Delivers | State |
 | --- | --- | --- |
-| **1. See them** | The Notifications page with the boat's notifications for everyone, the bell showing the most urgent, a mark on values in Data and on the levels that lead to them, the notification on its value's page, and acknowledge. No sound | Built |
+| **1. See them** | The Notifications page with the boat's notifications for everyone, the menu showing how many wait and how urgent they are, a mark on values in Data and on the levels that lead to them, the notification on its value's page, and acknowledge. No sound | Built |
 | **2. The ladder** | [Toasts](#toasts), the banner's first version, are built. The ladder and its clock are written. The web and the native apps sound by them. Next are the toast that grows at Sounding, taking over the screen at Reaching out, and what ended since the page opened | Started |
 | **3. Asleep and away** | The wired sounder, then notifications from the installed web app and the native app | Not started |
 | **Later** | Raising man overboard from the shell, and the library, web component, actions and links for plugins | Not started |
@@ -342,17 +342,17 @@ Most of the list is in the Alerts API, for notifications raised through it. The 
 - **A boat's clock that is set while a device is connected** throws off the start of whatever is raised after, since the device only hears the server's time when it connects. If the clock was fast, it can start at its loudest.
 - **A boat's clock that is set after a notification was raised** can make its climb start early, at its loudest, or late. The notification carries the old time, and the server says its own only when the connection opens.
 - **A created time can make a climb start early** on a device that opens after the priority rose, since it says only when the notification was first raised.
-- **An alarm can arrive without sound after [a warning that was silenced or acknowledged](../server-issues.md#an-answered-warning-can-take-the-sound-off-the-alarm-after-it),** from a plugin that copies the method of the notification it replaces, as the Anchor Alarm plugin does. It looks the same as one an admin turned the sound off for, so it stops at Shown.
+- **An alarm can arrive without sound after [a warning that was silenced or acknowledged](../server-issues.md#an-answered-warning-can-take-the-sound-off-the-alarm-after-it),** from a plugin that copies the method of the notification it replaces, as the Anchor Alarm plugin does. It looks the same as one whose sound an admin disabled, so it stops at Shown.
 - **Silence has no end.** Until the server times it, a silenced notification stays quiet until it ends or gets more urgent, whether or not anyone acknowledges it.
 - **A value that hovers at its limit sounds again** each time it comes back, even just after someone silenced or acknowledged it, since Signal K takes it for a new notification.
-- **A device that can't answer can't stop one alarm.** Someone who isn't signed in, or can only view, can turn all sound off in Settings, emergencies included. Its toast can't be closed either. The sign-in page that covers unsaved changes doesn't lead there, so its sound lasts until someone signs in, leaves the page or answers elsewhere.
+- **A device that can't answer can't stop one alarm.** Someone who isn't signed in, or can only view, can disable all sound in Settings, emergencies included. Its toast can't be closed either. The sign-in page that covers unsaved changes doesn't lead there, so its sound lasts until someone signs in, leaves the page or answers elsewhere.
 - **A restart forgets every answer.** Notifications that were acknowledged sound again on every device.
 - **A browser can't be relied on to wake anyone.** A sleeping tablet or a phone on silent plays nothing. The wired sounder is the dependable route until push exists.
 - **Whether the sounds are heard over an engine, or wake anyone, is untested.** Both have to be tried on a boat.
 - **An acknowledge doesn't reach NMEA 2000 devices.** The chart plotter that raised a notification keeps sounding. The Alarm Silencer plugin sends it back today.
 - **A recovered plugin is only noticed while an admin has the UI open.** A dismissed failure can stay hidden through a recovery, or another failed install, that nobody saw. The 10 minutes start again when the connection drops.
 - **With security disabled, a dismissed plugin is hidden only where it was dismissed.**
-- **With the server's notification handling turned off**, notifications carry nothing to answer with, so they are listed without answers, and only turning sound off in Settings stops them. Saying so, with a link to the setting, is still to do.
+- **With the server's notification handling disabled**, notifications carry nothing to answer with, so they are listed without answers, and only disabling sound in Settings stops them. Saying so, with a link to the setting, is still to do.
 
 ## Open decisions
 

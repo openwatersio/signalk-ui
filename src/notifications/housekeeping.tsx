@@ -43,7 +43,7 @@ const isInUpdates = ({ installed, change }: Plugin) => !!installed && change?.ki
 
 /**
  * What an admin has to deal with in Signal K itself, each leading to the page where it is dealt with. Add new kinds
- * here, and the bell, the page and the toasts pick them up. Only an admin can ask the server for these.
+ * here, and the menu, the page and the toasts pick them up. Only an admin can ask the server for these.
  */
 export function useHousekeeping(): Housekeeping[] {
   const { available } = useUpdates()

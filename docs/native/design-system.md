@@ -172,7 +172,7 @@ With Reduce Transparency on, iOS makes the glass solid. The apps check that Home
 
 ### The main menu
 
-This section describes the menu the apps have today. The one they are built toward, with the dashboards in it, a bell for Notifications and Settings in place of Account, is in [the main menu's spec](../specs/navigation.md).
+This section describes the menu the apps have today. The one they are built toward, with the dashboards in it, Notifications always in sight and Settings in place of Account, is in [the main menu's spec](../specs/navigation.md).
 
 | | Phone | Tablet |
 | --- | --- | --- |
@@ -319,7 +319,7 @@ A Live Activity and a Live Update show the same three things: the state in a wor
 | Something that worked | No message. The page changes, with a haptic | No message. The page changes |
 | A toast that says it failed | In place, beside what failed. `.alert` when it can't wait | The same. `Snackbar` with an action when there is no such place |
 | `ConnectionNotice` | `tabViewBottomAccessory`, the slot above the tab bar | A bar above the content |
-| `RestartBar` | In the same place as `ConnectionNotice`, with its button | The same |
+| `RestartBar` | The first row of the Signal K section in Notifications, which counts on the badge | The same |
 | `PluginIcon` | An image clipped to a rounded square | The same |
 | `LogLines` | A monospaced list that follows the end | `LazyColumn`, the same |
 | `Readme` | A web view with scripts off | The same |

@@ -1,7 +1,8 @@
 import { expect, SIGNED_IN, stubPhotos, test, type APIRequestContext, type Browser, type Page } from '../fixtures'
 import { askToRestart } from '../account'
 
-const MENU = ['Home', 'Data', 'Plugins', 'Settings']
+// Notifications may have a count beside its name.
+const MENU = ['Home', 'Data', 'Plugins', /Notifications/, 'Settings']
 
 /** A visitor with no session, as on a tablet that has never signed in. */
 const stranger = async (browser: Browser) => {
@@ -101,14 +102,16 @@ test.describe('an app on its own', () => {
   })
 })
 
-test('keeps Settings in the menu and the bell on every page, at every size', async ({ page }) => {
+test('keeps Notifications and Settings in the menu on every page, at every size', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('./')
   const menu = page.getByRole('navigation', { name: 'Main' })
   await expect(menu.getByRole('link')).toHaveText(MENU)
-  const bell = page.getByRole('main').getByRole('link', { name: 'Notifications' })
-  await bell.click()
-  await expect(bell).toHaveAttribute('aria-current', 'page')
+  const notifications = menu.getByRole('link', { name: 'Notifications' })
+  // It is in one place, so nothing in a page's bar moves when it opens.
+  await expect(page.getByRole('link', { name: 'Notifications' })).toHaveCount(1)
+  await notifications.click()
+  await expect(notifications).toHaveAttribute('aria-current', 'page')
   await expect(page.getByRole('heading', { name: 'Notifications', level: 1 })).toBeVisible()
   await expect(page.getByText('Nothing needs your attention')).toBeVisible()
   await menu.getByRole('link', { name: 'Home' }).click()
@@ -116,12 +119,14 @@ test('keeps Settings in the menu and the bell on every page, at every size', asy
   // They stay while an app has the room.
   await page.getByRole('link', { name: 'KIP' }).click()
   await expect(page.locator('iframe[title="KIP"]')).toBeVisible()
-  await expect(bell).toBeInViewport({ ratio: 1 })
+  await expect(notifications).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('link', { name: 'Notifications' })).toHaveCount(1)
   await expect(menu.getByRole('link', { name: 'Settings' })).toBeVisible()
 
   await page.setViewportSize({ width: 390, height: 760 })
   await expect(menu.getByRole('link')).toHaveText(MENU)
-  await expect(bell).toBeInViewport({ ratio: 1 })
+  await expect(notifications).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('link', { name: 'Notifications' })).toHaveCount(1)
   await menu.getByRole('link', { name: 'Settings' }).click()
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
 })
@@ -178,6 +183,7 @@ test.describe('for people who aren’t admins', () => {
     await expect(crew.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText([
       'Home',
       'Data',
+      /Notifications/,
       'Settings'
     ])
     // Notifications is for everyone. What only an admin can deal with isn't in it.
@@ -200,12 +206,11 @@ test.describe('for people who aren’t admins', () => {
     await expect(main.getByRole('searchbox')).toHaveCount(0)
     await main.getByRole('link', { name: /Signed in as crew$/ }).click()
     await expect(main.getByRole('button', { name: 'Sign out' })).toBeVisible()
-    await expect(main.locator('a:not([href="#/notifications"])')).toHaveCount(0)
+    await expect(main.getByRole('link')).toHaveCount(0)
     await expect(main.getByText('Restart Signal K')).toHaveCount(0)
 
     await crew.goto('#/settings/users')
     await expect(crew.getByText('This part is for admins')).toBeVisible()
-    await expect(main.locator('a[href="#/notifications"]')).toBeVisible()
     const refused: string[] = []
     crew.on('response', (response) => response.status() === 401 && refused.push(response.url()))
     await crew.goto('#/data/environment/wind/speedApparent')
@@ -228,6 +233,7 @@ test.describe('for people who aren’t admins', () => {
     await expect(visitor.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText([
       'Home',
       'Data',
+      /Notifications/,
       'Settings'
     ])
 
