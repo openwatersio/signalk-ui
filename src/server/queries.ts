@@ -826,6 +826,25 @@ export function useSaveConnection() {
   })
 }
 
+/**
+ * Enables or disables a connection as it is by now. Signal K takes the whole connection with it, and the list on screen
+ * can be older than a change made on another screen, which sending the list's copy would undo.
+ */
+export function useEnableConnection() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, enabled }: { id: string; enabled: boolean }) => {
+      const now = (await client.fetchQuery({ ...queries.connections, staleTime: 0 })).find((c) => c.id === id)
+      if (!now) throw new Error('The connection has changed.')
+      await request(`/skServer/providers/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body: { ...now, enabled, originalId: id }
+      })
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: queries.connections.queryKey })
+  })
+}
+
 /** Adds the token another server gave to what the connection is by now, since that can be long after it was asked for. */
 export function useSaveToken() {
   const client = useQueryClient()

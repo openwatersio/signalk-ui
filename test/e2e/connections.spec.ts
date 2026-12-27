@@ -640,3 +640,28 @@ test('opens the connection whose name has %2F in it, and not the one with a slas
     }
   }
 })
+
+test('turns off the connection as it is by now, not as the list last read it', async ({ page }) => {
+  const helm = (host: string) => ({
+    id: 'helm',
+    enabled: true,
+    logging: false,
+    type: 'NMEA0183',
+    options: { type: 'tcp', host, port: 10110 }
+  })
+  try {
+    await add(page, helm('plotter-old'))
+    await page.goto('#/settings/connections')
+    const enabled = page.getByRole('switch', { name: 'helm enabled' })
+    await expect(enabled).toBeChecked()
+    // Its address is changed on another screen, and nothing tells this list.
+    expect((await page.request.put('/skServer/providers/helm', { data: helm('plotter-new') })).ok()).toBe(true)
+    await enabled.click()
+    await expect(enabled).not.toBeChecked()
+    const saved = (await connections(page)).find((c) => c.id === 'helm') as unknown as ReturnType<typeof helm>
+    expect(saved.enabled).toBe(false)
+    expect(saved.options.host).toBe('plotter-new')
+  } finally {
+    await page.request.delete('/skServer/providers/helm')
+  }
+})
