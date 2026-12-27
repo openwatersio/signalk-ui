@@ -854,6 +854,9 @@ export function useSaveToken() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: async ({ id, remote, token }: { id: string; remote: Remote; token: string }) => {
+      // A read that was already on its way could be older than the approval, so it is dropped and asked again. The
+      // list is read through its query, since the page shows what this finds.
+      await client.cancelQueries({ queryKey: queries.connections.queryKey })
       const now = (await client.fetchQuery({ ...queries.connections, staleTime: 0 })).find((c) => c.id === id)
       const there = now && remoteOf(toForm(now))
       if (!there || addressOf(there) !== addressOf(remote)) throw new Error('The connection has changed.')
