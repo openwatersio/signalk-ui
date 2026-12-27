@@ -18,3 +18,5 @@ docs/research/screenshots/platforms/
 
 # Worktrees that agents work in.
 .claude/worktrees/
+# What `npm run demo` keeps.
+.wrangler/
