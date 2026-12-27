@@ -243,8 +243,8 @@ describe('a switch', () => {
       expect(writes).toEqual([])
     })
 
-    it('turns off when the server doesn’t say what it last was', async () => {
-      const { control } = draw({ value: null, timedOut: true })
+    it.each([undefined, null])('turns off when the server says it last was %s', async (lastValue) => {
+      const { control } = draw({ value: null, timedOut: true, lastValue })
       expect(control.getAttribute('aria-disabled')).toBeNull()
       await press(control)
       expect(writes).toEqual([false])

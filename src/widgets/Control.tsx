@@ -70,7 +70,7 @@ function Control({ slot, path, part, drawing }: ControlProps) {
     []
   )
   // Something has to take the write, and a value that is neither on nor off can only be one the server lost.
-  const isUsable = mayWrite !== false && slot.isWritable && (!isUnknown || (slot.isStale && raw === undefined))
+  const isUsable = mayWrite !== false && slot.isWritable && (!isUnknown || (slot.isStale && raw == null))
 
   const press = (event: MouseEvent<HTMLButtonElement>) => {
     if (isArranging(event.currentTarget)) return

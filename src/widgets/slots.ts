@@ -217,7 +217,8 @@ export function slotData(
   const written = (places = decimals) => {
     if (value !== undefined) return parts(value, places)
     // Something that is on or off reads as the word for it, where a widget is about that.
-    if (isFlag && typeof raw === 'boolean') return { text: raw ? 'On' : 'Off', unit: undefined }
+    // What it last was isn't how it stands.
+    if (isFlag && typeof raw === 'boolean' && !reading?.timedOut) return { text: raw ? 'On' : 'Off', unit: undefined }
     // An angle with sides is in degrees when nothing else is asked for.
     const unit = unitOf(display, isSided ? DEGREES.symbol : stored)
     if (SIGNS.has(unit ?? '')) return { text: '—', unit: undefined }

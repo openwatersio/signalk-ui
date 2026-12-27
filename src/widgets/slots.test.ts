@@ -315,6 +315,26 @@ describe('slotData', () => {
   })
 })
 
+describe('something on or off', () => {
+  const read = (item: object) => {
+    const path = 'electrical.switches.anchorLight.state'
+    type Context = Parameters<typeof slotData>[1]
+    const byPath = new Map([[path, { path, values: {}, ...item }]]) as unknown as Context['byPath']
+    return slotData({ path }, { byPath }, { isFlag: true })
+  }
+
+  it('reads as the word for it', () => {
+    expect(read({ value: true }).text).toBe('On')
+    expect(read({ value: false }).text).toBe('Off')
+  })
+
+  it('has no word once the server stopped hearing it, and keeps what it last was', () => {
+    const data = read({ value: null, timedOut: true, lastValue: true })
+    expect(data.text).not.toBe('On')
+    expect(data.raw).toBe(true)
+  })
+})
+
 describe('zoneOf', () => {
   it('counts a zone from its lower bound through its upper', () => {
     const zones = [{ lower: 10, upper: 20, state: 'warn' }]
