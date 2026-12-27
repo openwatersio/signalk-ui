@@ -1,4 +1,4 @@
-import { expect, test } from '../fixtures'
+import { expect, test, tryEach } from '../fixtures'
 import { TITLES } from '../titles'
 
 /** Whether or not anything is waiting. */
@@ -31,8 +31,7 @@ type Title = Omit<(typeof TITLES)[string], 'address'>
 /** What a page's address gives its tab as a name. */
 const titled = ({ name, title }: Title) => title ?? (name ? `${name} · Signal K` : /.+ · Signal K$/)
 
-// One walk, because starting a test and loading the UI takes longer than looking at a page. Every page is looked at, whatever
-// was wrong with the ones before it.
+// One walk, because starting a test and loading the UI takes longer than looking at a page.
 test('names the tab after each page, and nothing breaks or runs off the side', async ({ page }) => {
   test.slow()
   const problems: string[] = []
@@ -41,19 +40,31 @@ test('names the tab after each page, and nothing breaks or runs off the side', a
   const wide = page.viewportSize()!.width
   const menu = page.getByRole('navigation', { name: 'Main' })
   const heading = page.getByRole('heading', { level: 1 })
-  const titles = Object.values(TITLES).filter(({ signedOut }) => !signedOut)
-  const pages: { page: string; address: string; expected: Title }[] = [
-    ...titles.map(({ address, ...expected }) => ({ page: address, address, expected })),
-    ...Object.entries(PAGES).map(([page, address]) => ({ page, address, expected: {} }))
+  const soon = expect.configure({ soft: true, timeout: 10_000 })
+  const pages: { name: string; address: string; expected: Title; isBookmark?: boolean }[] = [
+    ...Object.entries(TITLES)
+      .filter(([, { signedOut }]) => !signedOut)
+      .map(([route, { address, ...expected }]) => ({
+        name: address,
+        address,
+        expected,
+        // What these are called comes from the server, so they are opened as a bookmark is, with nothing loaded yet.
+        isBookmark: /[:*]/.test(route)
+      })),
+    ...Object.entries(PAGES).map(([name, address]) => ({ name, address, expected: {} }))
   ]
-  for (const { page: name, address, expected } of pages)
-    await test.step(name, async () => {
-      at = name
-      const soon = expect.configure({ soft: true })
-      // A page stays until the next one is ready, so each is opened from one whose title tells the two apart.
+  await tryEach(
+    pages,
+    ({ name }) => name,
+    async ({ name, address, expected, isBookmark }) => {
+      // Otherwise the page before it stays until this one is ready, so it is one whose title tells the two apart.
       const between = address === '#/notifications' ? TITLES['plugins']! : TITLES['notifications']!
-      await page.goto(between.address)
-      await expect(page).toHaveTitle(titled(between))
+      if (isBookmark) await page.goto('about:blank')
+      else {
+        await page.goto(between.address)
+        await expect(page).toHaveTitle(titled(between))
+      }
+      at = name
       await page.goto(address)
       await expect(page).not.toHaveTitle(titled(between))
       await soon(page, name).toHaveTitle(titled(expected))
@@ -72,7 +83,8 @@ test('names the tab after each page, and nothing breaks or runs off the side', a
         )
         soon(over, `${name}, at ${width}`).toEqual([0, 0])
       }
-    })
+    }
+  )
   expect(problems).toEqual([])
 })
 

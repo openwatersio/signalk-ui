@@ -3,7 +3,7 @@ import { createSocket } from 'node:dgram'
 import { networkInterfaces } from 'node:os'
 import { connect, createServer, type AddressInfo, type Server, type Socket } from 'node:net'
 import { NMEA0183_PORT, SERVER_PORT } from '../ports'
-import { expect, test, type Page } from '../server'
+import { expect, test, tryEach, type Page } from '../server'
 
 /*
  * A new connection is saved the way the standard admin UI saves it. That UI comes with the server, so these tests
@@ -108,6 +108,8 @@ async function addThere(page: Page, id: string, type: string, chosen: [string, s
   if (await format.count()) await format.selectOption('ydraw')
   await page.getByRole('button', { name: 'Apply' }).click()
   await expect(page.getByRole('button', { name: 'Apply' })).toHaveCount(0)
+  // Its list has arrived again, so it won't close the next form.
+  await expect(page.getByRole('cell', { name: id, exact: true }).first()).toBeVisible()
 }
 
 type Saved = { id: string; options: Record<string, unknown> }
@@ -152,23 +154,32 @@ for (const [title, { type, kinds }] of Object.entries(KINDS)) {
   })
 
   // One test for all of them, with each UI left open in a tab of its own, because opening the standard one again takes
-  // longer than adding a connection in it. Every kind is compared, whatever was wrong with the ones before it.
+  // longer than adding a connection in it.
   test(`saves every way to connect to ${title} as the standard admin UI does`, async ({ page, context }) => {
     test.slow()
     await hasCanboat(page, true)
     const standard = await context.newPage()
-    for (const [kind, value] of Object.entries(kinds))
-      await test.step(kind, async () => {
+    await tryEach(
+      Object.entries(kinds),
+      ([kind]) => kind,
+      async ([kind, value]) => {
         const names = [`here-${value}`, `there-${value}`]
         const format = value === 'n2k-ip-gateway-canboatjs' ? 'Yacht Devices RAW' : undefined
-        const fields = await addHere(page, names[0]!, title, kind, format)
-        await addThere(standard, names[1]!, type, ['type', value], fields)
+        try {
+          const fields = await addHere(page, names[0]!, title, kind, format)
+          await addThere(standard, names[1]!, type, ['type', value], fields)
+        } catch (error) {
+          // Leaves no half-filled form to the next one.
+          for (const tab of [page, standard]) await tab.goto('about:blank')
+          throw error
+        }
         const [here, there] = await readBoth(page, names)
         const { options, ...rest } = comparable(there!)
         // It leaves this on every new connection, and only NMEA 2000 reads it.
         if (type !== 'NMEA2000') delete options.useCanName
-        expect.soft(comparable(here!), kind).toEqual({ ...rest, options })
-      })
+        expect(comparable(here!)).toEqual({ ...rest, options })
+      }
+    )
   })
 }
 

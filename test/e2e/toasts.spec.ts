@@ -1,4 +1,4 @@
-import { expect, SIGNED_IN, test, type BrowserContext, type Locator, type Page, type WebSocket } from '../fixtures'
+import { expect, SIGNED_IN, test, type BrowserContext, type Locator, type Page } from '../fixtures'
 import { report } from '../report'
 import { SERVER_URL } from '../ports'
 import { askToRestart } from '../account'
@@ -22,21 +22,24 @@ const inMenu = (page: Page) =>
 
 /** Opens a page, and waits until it takes whatever comes next as new. */
 async function open(page: Page, address = './#/data') {
-  const sockets: Promise<unknown>[] = []
-  const listen = (socket: WebSocket) => {
+  let hasSocket = false
+  let hasBoat = false
+  page.on('websocket', (socket) => {
     if (!socket.url().includes('/signalk/v1/stream')) return
-    // Its answer to the question src/server/connection.ts asks last. The boat's own notifications come before it.
-    sockets.push(socket.waitForEvent('framereceived', ({ payload }) => String(payload).includes('"all-notified"')))
-  }
-  page.on('websocket', listen)
+    hasSocket = true
+    // The answer to a question src/server/connection.ts asks once the server has sent the notifications the boat has.
+    socket.on('framereceived', ({ payload }) => {
+      if (String(payload).includes('"all-notified"')) hasBoat = true
+    })
+  })
   await page.goto(address)
   await expect(inMenu(page)).toBeVisible()
   // What each list already held loads behind the page, and nothing shows when it has. On a busy computer the store takes
   // seconds, and the page a while longer to take it in.
   await page.waitForLoadState('networkidle')
-  // A socket that the test answers for itself isn't among these, so its page only gets a fixed time.
-  await (sockets.length ? Promise.all(sockets) : page.waitForTimeout(1500))
-  page.off('websocket', listen)
+  // A socket that the test answers for itself isn't seen here, so its page gets a fixed time.
+  if (hasSocket) await expect.poll(() => hasBoat, 'The boat’s notifications have come').toBe(true)
+  else await page.waitForTimeout(1500)
   await settle(page)
 }
 
@@ -500,7 +503,9 @@ test.describe('a failing plugin', () => {
   /** Turns a plugin on, and has the server say what `now` does of it. */
   async function pretend(page: Page, now: { type: string; message: string }) {
     const statuses = () => JSON.stringify({ type: 'PROVIDERSTATUS', data: [{ id: ID, statusType: 'plugin', ...now }] })
-    let tell = () => {}
+    let tell: () => void = () => {
+      throw new Error('The page has no connection yet')
+    }
     await page.clock.install()
     await page.route('**/skServer/plugins', async (route) => {
       const response = await route.fetch()
