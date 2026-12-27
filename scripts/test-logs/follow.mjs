@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
+import { setTimeout } from 'node:timers/promises'
 
 /**
  * Runs a command and waits for it, with its output passed on.
@@ -18,14 +19,16 @@ export async function follow(command, args, { cwd, minutes, onLine }) {
     createInterface({ input: started.stdout }).on('line', onLine)
   }
   let isLate = false
-  const limit = process.env.CI && setTimeout(() => (isLate = started.kill('SIGKILL')), minutes * 60_000)
+  const limit = process.env.CI && globalThis.setTimeout(() => (isLate = started.kill('SIGKILL')), minutes * 60_000)
+  const closed = new Promise((resolve) => started.once('close', resolve))
   const code = await new Promise((resolve) =>
-    // With its output read here, it is only over once all of that has come.
-    started.once(onLine ? 'close' : 'exit', resolve).once('error', (error) => {
+    started.once('exit', resolve).once('error', (error) => {
       console.error(error.message)
       resolve(1)
     })
   )
+  // The last of its output can come after it has ended. What it started can also outlive it and keep the output open.
+  if (onLine) await Promise.race([closed, setTimeout(5000, undefined, { ref: false })])
   clearTimeout(limit)
   return { code: code ?? 1, result: code === 0 ? 'passed' : isLate ? 'timedout' : 'failed' }
 }

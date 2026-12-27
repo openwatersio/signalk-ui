@@ -222,6 +222,15 @@ it('passes on how a command ended, and each line it wrote', async () => {
   expect(await follow('./no-such-command', [], { minutes: 1 })).toEqual({ code: 1, result: 'failed' })
 })
 
+it('stops a command that takes too long, even when what it started keeps its output open', async () => {
+  vi.stubEnv('CI', 'true')
+  const code = `require('node:child_process').spawn('sleep', ['20'], { stdio: 'inherit' }); setInterval(() => {}, 1000)`
+  const began = Date.now()
+  const ended = await follow(process.execPath, ['-e', code], { minutes: 0.5 / 60, onLine: () => {} })
+  expect(ended).toEqual({ code: 1, result: 'timedout' })
+  expect(Date.now() - began).toBeLessThan(10_000)
+}, 15_000)
+
 it('leaves out what a machine is when told to', () => {
   vi.stubEnv('TEST_LOGS_MACHINE', 'one of ours')
   expect(computer()).toEqual({ processor: 'one of ours' })

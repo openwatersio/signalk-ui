@@ -26,13 +26,18 @@ export function testIn(line) {
 async function run(args) {
   const log = new Log('ios', { kinds: KINDS })
   log.start()
+  let count = 0
   const onLine = (line) => {
     const test = testIn(line)
-    if (test) log.test(test, new Date(Date.now() - test.seconds * 1000), ALL)
+    if (test && ++count) log.test(test, new Date(Date.now() - test.seconds * 1000), ALL)
   }
-  const { code, result } = await follow('xcodebuild', args, { minutes: 45, onLine })
-  await log.end(result, 'iPhone tests and build')
-  process.exitCode = code
+  // The job says when it has to be done, because what comes before this can take long.
+  const minutes = process.env.TEST_LOGS_UNTIL ? (Number(process.env.TEST_LOGS_UNTIL) * 1000 - Date.now()) / 60_000 : 45
+  const { code, result } = await follow('xcodebuild', args, { minutes, onLine })
+  const isUnread = code === 0 && args[0] === 'test' && !count
+  if (isUnread) console.error("xcodebuild's output names no test that ended. Has it changed? See testIn in xcode.mjs.")
+  await log.end(isUnread ? 'failed' : result, 'iPhone tests')
+  process.exitCode = isUnread ? 1 : code
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await run(process.argv.slice(2))

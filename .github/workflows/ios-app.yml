@@ -65,6 +65,13 @@ jobs:
       # Before anything else keeps the Mac busy.
       - name: Start the simulator
         run: |
+          # Our Macs take this file from main, whatever the commit they test.
+          if [ ! -e scripts/start-simulator.sh ]; then
+            echo "::error::This commit is older than the job that tests it. Merge main into the branch, and into the one it is for."
+            exit 1
+          fi
+          # Leaves the job a few minutes to upload the logs of tests that hang.
+          echo "TEST_LOGS_UNTIL=$(($(date +%s) + 52 * 60))" >> "$GITHUB_ENV"
           id=$(scripts/start-simulator.sh 'iPhone 18 Pro')
           echo "SIMULATOR=$id" >> "$GITHUB_ENV"
 
@@ -94,7 +101,7 @@ jobs:
           TEST_RUNNER_SIGNALK_TEST_SERVERS: ${{ env.SIGNALK_TEST_SERVERS }}
           # GitHub's Macs are several times slower than one on a desk.
           TEST_RUNNER_SIGNALK_TEST_PATIENCE: 4
-          # Anyone can read the logs, and what our Mac is stays out of them.
+          # Anyone can read the logs, so they don't say what kind of Mac ours is.
           TEST_LOGS_MACHINE: ${{ inputs.ours && 'our Mac' || '' }}
 
       # However the tests end, so a run that was stopped at its time limit can be looked into. Read them with

@@ -17,7 +17,7 @@ If our Mac runs low on memory during a test job, the program stops the job, and 
 
 If memory runs low before the job has begun, the run stays in line, and our Mac takes it once more when there is room.
 
-The simulator on GitHub's Macs can take 20 minutes to be ready for notifications while other work keeps the Mac busy. [start-simulator.sh](../../scripts/start-simulator.sh) starts it first and waits for that, or the alarm tests fail with "Alerts are not on". GitHub's Macs still don't take over for ours when a test run finds none.
+The simulator on GitHub's Macs can take 20 minutes to be ready for notifications while other work keeps the Mac busy. [start-simulator.sh](../../scripts/start-simulator.sh) starts it first and waits for that, or the alarm tests fail with "Alerts are not on".
 
 A test that fails on ours fails the run. To try it again, run all jobs again, not only the failed ones.
 

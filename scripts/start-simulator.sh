@@ -10,12 +10,13 @@ id=$(xcrun simctl list devices available -j | jq -r --arg name "$1" '
   | select(.name == $name) | {udid, version: ($system.version | split("-") | map(tonumber? // 0))}]
   | max_by(.version).udid // empty')
 [ -n "$id" ] || { echo "There is no simulator called $1." >&2; exit 1; }
-xcrun simctl boot "$id"
+# Fails if it is on already.
+xcrun simctl boot "$id" || xcrun simctl list devices booted | grep -qF "$id"
 began=$SECONDS
-while [ $((SECONDS - began)) -lt 900 ]; do
-  # The system's own apps get their notifications set up first, and it says so.
+while [ $((SECONDS - began)) -lt 600 ]; do
+  # It answers apps from the moment it sets up those of the system, which it writes in its log.
   log=$(xcrun simctl spawn "$id" log show --last 2m --info --style compact \
-    --predicate 'process == "SpringBoard" AND category == "DataProviderFactory"' 2> /dev/null || true)
+    --predicate 'process == "SpringBoard" AND category == "DataProviderFactory"' 2>&1 || true)
   if [[ $log == *'create data provider'* ]]; then
     echo "It can show notifications after $((SECONDS - began)) seconds." >&2
     echo "$id"
@@ -23,5 +24,7 @@ while [ $((SECONDS - began)) -lt 900 ]; do
   fi
   sleep 5
 done
-echo "::warning::The simulator still can't show notifications after 15 minutes, so tests that need them will fail." >&2
+echo "::warning::The simulator still can't show notifications after 10 minutes, so tests that need them will fail." >&2
+# Says so if its log can't be read.
+echo "$log" | tail -3 >&2
 echo "$id"
