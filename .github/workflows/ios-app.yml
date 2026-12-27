@@ -78,6 +78,8 @@ jobs:
             cat "$RUNNER_TEMP/$port.log"
             exit 1
           done
+          # Without the web UI, the tests would open the standard admin UI and pass.
+          curl -fs --max-time 5 http://localhost:3710/ui/ > /dev/null
 
       # Tests that find no servers are skipped, which would pass without testing anything.
       - shell: bash
