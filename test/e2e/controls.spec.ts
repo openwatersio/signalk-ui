@@ -146,6 +146,17 @@ test('offers only what Signal K says can be written, and adds the one chosen', a
     .getByRole('button', { name: /^Switch/ })
     .click()
   const settings = page.getByRole('dialog', { name: 'Widget settings' })
+  // Four sizes are two to a row: the narrow ones over each other, and the wide ones beside them.
+  const boxOf = async (name: string) => (await settings.getByRole('button', { name, exact: true }).boundingBox())!
+  const small = await boxOf('Small')
+  const wide = await boxOf('Wide')
+  const tall = await boxOf('Tall')
+  const large = await boxOf('Large')
+  expect(tall.y).toBeGreaterThan(small.y + small.height - 1)
+  expect(tall.x + tall.width / 2).toBeCloseTo(small.x + small.width / 2, 0)
+  expect(large.x + large.width / 2).toBeCloseTo(wide.x + wide.width / 2, 0)
+  expect(wide.x).toBeGreaterThan(small.x + small.width - 1)
+  expect(large.y + large.height).toBeCloseTo(tall.y + tall.height, 0)
   await settings.getByRole('button', { name: /^Value/ }).click()
   const values = settings.getByRole('list', { name: 'Values' }).getByRole('button')
   // The sample boat reports plenty that is true or false, and no other of it takes a write.
