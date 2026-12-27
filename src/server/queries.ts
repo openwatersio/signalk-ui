@@ -854,8 +854,7 @@ export function useSaveToken() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: async ({ id, remote, token }: { id: string; remote: Remote; token: string }) => {
-      // Asked for here, as enabling one does, since the list's query can hand over a read that was already on its way.
-      const now = (await request<Connection[]>('/skServer/providers')).find((c) => c.id === id)
+      const now = (await client.fetchQuery({ ...queries.connections, staleTime: 0 })).find((c) => c.id === id)
       const there = now && remoteOf(toForm(now))
       if (!there || addressOf(there) !== addressOf(remote)) throw new Error('The connection has changed.')
       const body = { ...now, options: { ...now.options, token }, originalId: id }
