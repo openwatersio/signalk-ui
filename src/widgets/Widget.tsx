@@ -6,7 +6,17 @@ import { hasUnknownPart, isOff, PartView, StateMark } from './Body'
 import { typeOf } from './catalog'
 import { layOut } from './fields'
 import { useFitting } from './fit'
-import { choiceFor, optionsOf, readWidget, saidOf, severityOf, sizeOf, type Context, type Reading } from './slots'
+import {
+  choiceFor,
+  optionsOf,
+  readWidget,
+  saidOf,
+  severityOf,
+  sizeOf,
+  type Context,
+  type Reading,
+  type SlotData
+} from './slots'
 import { partFor, slotsIn } from './tree'
 import type { WidgetType } from './types'
 
@@ -24,7 +34,8 @@ export function describe(item: WidgetItem, context: Context) {
   const name = reading.name || type?.name || 'Widget'
   if (!type) return { name, text: 'Unknown widget' }
   if (!reading.isSet) return { name, text: 'Not set up' }
-  const has = (slot: string) => !reading.absent.has(slot) && reading.slots[slot]?.value !== undefined
+  const said = ({ value, raw }: SlotData) => value !== undefined || typeof raw === 'boolean'
+  const has = (slot: string) => !reading.absent.has(slot) && !!reading.slots[slot] && said(reading.slots[slot])
   const values = Object.entries(reading.slots).flatMap(([slot, data]) => {
     if (!has(slot)) return []
     const field = type.fields?.find(({ id }) => id === slot)
@@ -36,11 +47,11 @@ export function describe(item: WidgetItem, context: Context) {
   })
   // One in an alarm zone can take the first one's place, and a tap opens what is drawn.
   const first = slotsIn(bodyOf(item, type, reading)).find((slot) => !reading.absent.has(slot))
-  const said = values.length ? values.join(', ') : reading.isStale ? 'Not heard lately' : 'No value'
+  const text = values.length ? values.join(', ') : reading.isStale ? 'Not heard lately' : 'No value'
   const level = reading.state !== 'normal' && isOff(reading.state) && reading.state
   return {
     name,
-    text: [said, ...(level ? [LEVEL_NAMES[level], reading.message] : [])].filter(Boolean).join(', '),
+    text: [text, ...(level ? [LEVEL_NAMES[level], reading.message] : [])].filter(Boolean).join(', '),
     opens: (first && choiceFor(item, type, first)) || reading.main?.choice
   }
 }

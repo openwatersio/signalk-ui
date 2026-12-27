@@ -4,7 +4,7 @@ import type { Field } from './fields'
 import type { Body } from './tree'
 
 /** What a slot measures, which narrows the paths offered for it. */
-export type Kind = 'number' | 'ratio'
+export type Kind = 'number' | 'ratio' | 'boolean'
 
 export interface SlotDef {
   /** What the settings call it. */
@@ -73,6 +73,6 @@ export interface WidgetType {
 /** What a slot could hold: a value in the unit it is stored in, and the metadata a boat would give it. */
 export interface Sample {
   name: string
-  value: number
+  value: number | boolean
   meta?: Meta
 }

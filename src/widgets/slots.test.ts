@@ -377,6 +377,19 @@ describe('fraction', () => {
 })
 
 describe('candidates', () => {
+  it('offers a switch only what is on or off and takes a write', () => {
+    const item = (path: string, value: unknown, meta?: Item['meta']): Item => ({ path, value, meta, values: {} })
+    const items = [
+      item('a.on', true, { supportsPut: true }),
+      item('a.readOnly', true),
+      item('a.level', 0.4, { supportsPut: true }),
+      item('electrical.switches.bilge.state', false, { supportsPut: true }),
+      item('a.withdrawn', false, { supportsPut: false })
+    ]
+    const slot = { title: 'Value', kind: 'boolean', suggest: 'electrical.switches.*.state' } as const
+    expect(candidates(items, slot).map(({ path }) => path)).toEqual(['electrical.switches.bilge.state', 'a.on'])
+  })
+
   const items = [
     item('name', 'Cerulean'),
     item('navigation.position', { latitude: 1, longitude: 2 }),
@@ -488,7 +501,7 @@ describe('types', () => {
         expect(type.slots).toHaveProperty(slot)
         const data = slotData(choiceOf(item, slot), context)
         expect(data).toMatchObject({ isKnown: true, state: 'normal' })
-        expect(data.value).toBeTypeOf('number')
+        expect(data.raw).toBeTypeOf(typeof type.preview[slot]!.value)
       }
       expect(sizeOf(sampleOf(type, type.sizes[0]).item, type)).toBe(type.sizes[0])
     }

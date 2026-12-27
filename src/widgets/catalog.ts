@@ -16,6 +16,8 @@ const NUMBER: Field[] = [{ id: 'value', show: 'number', required: true }]
 
 const GAUGE: Field[] = [{ id: 'value', show: 'gauge', required: true }]
 
+const SWITCH: Field[] = [{ id: 'value', show: 'switch', required: true, suggest: 'electrical.switches.*.state' }]
+
 const BATTERY: Field[] = [
   { id: 'charge', show: 'level', path: 'capacity.stateOfCharge', title: 'Charge', kind: 'ratio', main: true },
   { id: 'voltage', show: 'number', path: 'voltage' },
@@ -123,6 +125,18 @@ export const TYPES: WidgetType[] = [
         }
       }
     }
+  },
+  {
+    widgets: 1,
+    id: 'switch',
+    name: 'Switch',
+    description: 'On or off.',
+    category: 'Basics',
+    sizes: ['1x1', '2x1', '1x2', '2x2'],
+    defaultSize: '1x1',
+    fields: SWITCH,
+    slots: slotsOf(SWITCH),
+    preview: { value: { name: 'Anchor light', value: true, meta: { supportsPut: true } } }
   },
   {
     widgets: 1,

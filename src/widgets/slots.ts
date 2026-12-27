@@ -30,6 +30,10 @@ export interface SlotData {
   isKnown: boolean
   /** In the unit it is stored in. Missing when there is no number to show. */
   value?: number
+  /** What the boat reports, as it is stored, for a control that sets it. */
+  raw?: unknown
+  /** Where a control writes. */
+  path?: string
   /** The value as people read it, without its unit. */
   text: string
   unit?: string
@@ -65,8 +69,11 @@ const STORED: Partial<Record<Kind, string>> = { ratio: 'ratio' }
 
 /** Whether a path can fill a slot. */
 export const fits = (item: Item, kind: Kind) =>
-  (typeof item.value === 'number' || (item.value == null && !!item.meta?.units)) &&
-  (!STORED[kind] || item.meta?.units === STORED[kind])
+  kind === 'boolean'
+    ? // Something to set: Signal K marks a path that takes a write.
+      typeof item.value === 'boolean' && item.meta?.supportsPut === true
+    : (typeof item.value === 'number' || (item.value == null && !!item.meta?.units)) &&
+      (!STORED[kind] || item.meta?.units === STORED[kind])
 
 const pattern = (suggestion: string) =>
   new RegExp(
@@ -205,6 +212,7 @@ export function slotData(
   const zones = choice?.ignoreZones ? [] : (item?.meta?.zones ?? [])
   const written = (places = decimals) => {
     if (value !== undefined) return parts(value, places)
+    if (typeof reading?.value === 'boolean') return { text: reading.value ? 'On' : 'Off', unit: undefined }
     // An angle with sides is in degrees when nothing else is asked for.
     const unit = unitOf(display, isSided ? DEGREES.symbol : stored)
     if (SIGNS.has(unit ?? '')) return { text: '—', unit: undefined }
@@ -225,6 +233,8 @@ export function slotData(
     isSet: !!choice?.path,
     isKnown: !!item,
     value,
+    raw: reading?.value,
+    path: choice?.path,
     ...read(),
     read,
     name: label || (named ? itemName(named) : ''),

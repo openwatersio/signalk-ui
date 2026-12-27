@@ -1,0 +1,11 @@
+{
+  "name": "signalk-test-switch",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Switches for the browser tests to turn on and off. It is installed only on their servers.",
+  "main": "index.cjs",
+  "keywords": [
+    "signalk-node-server-plugin"
+  ],
+  "signalk-plugin-enabled-by-default": true
+}

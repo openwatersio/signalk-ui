@@ -26,6 +26,8 @@ An angle to one side of the boat, such as the wind or the rudder, points to port
 
 A widget shows its value's whole name where there is room, and a short one such as AWS where there isn't. Under Advanced, Name can be set to always short or always whole, for a widget that shows a single value. To call any widget something else, type a name in the same field. Clear the field and the widget names itself again.
 
+A Switch turns something on the boat on or off, such as a light. It can be set to any value that is on or off and that Signal K says can be written, so a boat with no such value has nothing to choose. The switch shows what the boat reports. After a touch it stands between the two until the boat reports the change, and a write that fails says why. Touching the rest of the tile opens the value in Data. Someone signed in who may only read sees the switch and can't use it.
+
 <img src="../screenshots/home-widgets.png" alt="The list of widgets, with an app first, then a number, a level and a gauge drawn with sample values" width="800">
 
 The widgets are the ones that come with the UI. A plugin can't add its own yet. The [widget format](../specs/widgets.md) is the draft for that.
