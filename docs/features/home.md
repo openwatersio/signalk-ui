@@ -14,7 +14,7 @@ Apps and widgets share one grid, headed by the boat's name and what it is doing.
 
 The bar over an open app has Back, the app's name, and a menu with Reload and Open in new tab.
 
-To change it, hold an app or a widget, or choose Edit Home from the More menu. On a tablet or a laptop, things go wherever you drag them on the grid, and you make widgets and panes larger or smaller by their edges. An outline shows where something will land, and what is in the way moves aside. Empty space stays empty. When the screen is wet, touch something and use the arrows in its menu instead. Each person has their own Home, kept on the server so it follows them between devices. For someone who can only read, it stays in the browser. An admin can also save theirs for everyone, as the one people start from.
+To change it, hold an app or a widget, or choose Edit Home from the More menu, which has the name of the dashboard you are on. On a tablet or a laptop, things go wherever you drag them on the grid, and you make widgets and panes larger or smaller by their edges. An outline shows where something will land, and what is in the way moves aside. Empty space stays empty. When the screen is wet, touch something and use the arrows in its menu instead. Each person has their own Home, kept on the server so it follows them between devices. For someone who can only read, it stays in the browser. An admin can also save theirs for everyone, as the one people start from.
 
 ## Choosing a widget
 
@@ -34,7 +34,7 @@ The widgets are the ones that come with the UI. A plugin can't add its own yet. 
 
 Each dashboard is a place in the menu, with its own icon and name. Everyone starts with Home, and a boat also starts with one called Underway, and with Electrical, Tanks and Engines when it reports them. To add, name, order or remove dashboards, choose Edit dashboards from the More menu. Home can be changed like the rest, as long as one dashboard is left. Each has an address of its own, so you can save a link to it or open a helm display on it.
 
-A dashboard you add can be empty, or start from what the boat reports, as Underway, Electrical, Tanks, Engines or Sailing. Until you first change Home, the dashboards follow what the boat has, so they can't be changed until the boat's data has been read. After that they stay as you left them, and you add new equipment yourself. A dashboard you added in version 0.1 or 0.2 follows the boat until you change that dashboard.
+A dashboard you add can be empty, or start from what the boat reports, as Underway, Electrical, Tanks, Engines or Sailing. Until you first change Home, the dashboards follow what the boat has, so they can't be changed until the boat's data has been read. After that they stay as you left them, and you add new equipment yourself. A dashboard you added in version 0.1 or 0.2 follows the boat until you change what is on it.
 
 <img src="../screenshots/home-dashboards.png" alt="The list of dashboards beside the menu, each with an icon, its name, a button that removes it and a handle" width="800">
 
@@ -44,7 +44,7 @@ A dashboard you add can be empty, or start from what the boat reports, as Underw
 
 Underway starts with speed, depth, wind and course beside a chart. The chart is the one you opened last of Freeboard-SK, Binnacle and Caveman, or the first of them you have. Without any of them, the dashboard has no chart. It works as it does on its own, and it keeps running while you look at another dashboard.
 
-Any app can be shown on any dashboard this way. Choose Edit Home from the More menu, then Add, then App, and choose the app and Pane. For an app whose icon is on the dashboard already, touch the icon and choose Pane. Touch a pane while editing to turn it into its icon, remove it, or open its settings, where another app can take its place. A dashboard has up to four panes.
+Any app can be shown on any dashboard this way. While editing a dashboard, choose Add, then App, and choose the app and Pane. For an app whose icon is on the dashboard already, touch the icon and choose Pane. Touch a pane while editing to turn it into its icon, remove it, or open its settings, where another app can take its place. A dashboard has up to four panes.
 
 A pane is moved and resized like a widget, so two can be side by side with a third across the bottom, or one can fill the dashboard. Growing one takes space from what is beside it. Something you add goes in the largest empty space. When there is none, it goes on a new dashboard, and a message says so.
 

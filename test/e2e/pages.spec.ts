@@ -176,6 +176,101 @@ test('an app opened from a dashboard leaves that dashboard marked in the menu', 
   await expect(menu(page).locator('[aria-current]')).toHaveText('Sailing')
 })
 
+test('the menu is there though what was saved has no dashboards', async ({ page }) => {
+  for (const pages of [[], [null as unknown as object]]) {
+    await seed(pages)
+    await page.goto('./')
+    await page.reload()
+    await expect(place(page, 'Home')).toHaveAttribute('aria-current', 'page')
+  }
+})
+
+test('going to a dashboard and arranging them keep the rest of the address', async ({ page }) => {
+  await seed(TWO)
+  await page.goto('./#/?sky=storm')
+  await place(page, 'Sailing').click()
+  await expect(page).toHaveURL(/#\/\?sky=storm&page=sail$/)
+  await openList(page)
+  await list(page).getByRole('button', { name: 'Cancel' }).click()
+  await expect(page).toHaveURL(/#\/\?sky=storm&page=sail$/)
+  await place(page, 'Home').click()
+  await expect(page).toHaveURL(/#\/\?sky=storm$/)
+})
+
+test('Back closes settings that were open for the dashboard it leaves', async ({ page }) => {
+  await seed([{ items: [KIP] }, TWO[1]!])
+  await page.goto('./')
+  await place(page, 'Sailing').click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Sailing' })).toBeVisible()
+  await edit(page)
+  await tile(page, 'KIP')
+    .getByRole('button', { name: /^Arrange / })
+    .click()
+  await page.getByRole('menuitem', { name: 'Settings' }).click()
+  await expect(page.getByRole('dialog', { name: 'Widget settings' })).toBeVisible()
+  await page.goBack()
+  await expect(page.getByRole('dialog', { name: 'Widget settings' })).toHaveCount(0)
+  await expect(page).not.toHaveURL(/page=/)
+})
+
+test('what is changed while saving for everyone is still answering stays', async ({ page }) => {
+  await seed(TWO)
+  let answer = () => {}
+  const answered = new Promise<void>((resolve) => (answer = resolve))
+  await page.route(`**${APP_DATA}/global/**`, async (route) => {
+    if (route.request().method() === 'POST') await answered
+    await route.continue()
+  })
+  await page.goto('./')
+  await openList(page)
+  const last = list(page).getByRole('textbox', { name: 'Dashboard name' }).last()
+  await last.fill('Passage')
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === 'POST' && response.url().includes('/global/')
+  )
+  await page.getByRole('button', { name: 'Done' }).click()
+  await page.getByRole('menuitem', { name: 'Save for everyone' }).click()
+  await last.fill('Offshore')
+  answer()
+  await saved
+  await page.waitForTimeout(500)
+  await expect(last).toHaveValue('Offshore')
+})
+
+test('arranging the dashboards leaves the one behind them where it was scrolled', async ({ page }) => {
+  await seed(TWO)
+  await page.setViewportSize({ width: 1180, height: 300 })
+  await page.goto('./')
+  await expect(tile(page, 'Freeboard-SK')).toBeVisible()
+  const main = page.locator('main')
+  const top = () => main.evaluate((element) => element.scrollTop)
+  await main.getByRole('button', { name: 'More' }).click()
+  const choice = page.getByRole('menuitem', { name: 'Edit dashboards' })
+  await expect(choice).toBeEnabled()
+  // The test's own click on More scrolls the page to reach it.
+  await main.evaluate((element) => element.scrollTo({ top: 30 }))
+  const at = await top()
+  expect(at).toBeGreaterThan(0)
+  await choice.click()
+  await expect(list(page)).toBeVisible()
+  expect(await top()).toBe(at)
+  await list(page).getByRole('button', { name: 'Cancel' }).click()
+  await expect(list(page)).toHaveCount(0)
+  expect(await top()).toBe(at)
+})
+
+test('only the one everybody starts with has a house of its own accord', async ({ page }) => {
+  await seed([
+    { id: 'home', name: 'Deck', items: [] },
+    { id: 'x', name: 'Engine room', items: [] }
+  ])
+  await page.goto('./')
+  await openList(page)
+  await moveUp(page, 'Engine room')
+  await expect(list(page).getByRole('listitem').first().getByRole('button', { name: 'Choose an icon' })).toBeVisible()
+  await expect(list(page).getByRole('listitem').last().getByRole('button', { name: 'Icon: House' })).toBeVisible()
+})
+
 test('neither a swipe nor an arrow key leaves a dashboard', async ({ page }) => {
   await seed(TWO)
   await page.goto('./')
@@ -190,9 +285,9 @@ test('neither a swipe nor an arrow key leaves a dashboard', async ({ page }) => 
 
 test('a dashboard starts at its top, and coming back returns to where it was scrolled', async ({ page }) => {
   await seed(TWO)
+  await page.setViewportSize({ width: 1180, height: 220 })
   await page.goto('./#/?page=sail')
   await expect(tile(page, 'KIP')).toBeVisible()
-  await page.setViewportSize({ width: 1180, height: 220 })
   const main = page.locator('main')
   const top = () => main.evaluate((element) => element.scrollTop)
   await main.evaluate((element) => element.scrollTo({ top: 30 }))

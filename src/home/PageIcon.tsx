@@ -63,11 +63,15 @@ const ICON_NAMES: Record<string, string> = {
 }
 
 /**
- * The name of the icon saved with a dashboard, if it is one this version has. The first is Home until it is made something
- * else, so it has a house until it is given another.
+ * The name of the icon saved with a dashboard, if it is one this version has. The one everybody
+ * starts with has a house until it is given another, wherever it is moved. It has no id before it is first changed.
  */
-const iconOf = (page?: { icon?: unknown }, index?: number) =>
-  typeof page?.icon === 'string' && Object.hasOwn(PAGE_ICONS, page.icon) ? page.icon : index === 0 ? 'home' : undefined
+const iconOf = (page?: { id?: unknown; icon?: unknown }, index?: number) =>
+  typeof page?.icon === 'string' && Object.hasOwn(PAGE_ICONS, page.icon)
+    ? page.icon
+    : page?.id === 'home' || (index === 0 && !page?.id)
+      ? 'home'
+      : undefined
 
 /** A dashboard's icon, or a plain one. `index` is its place among the dashboards, where it has one. */
 export function PageIcon({
@@ -75,7 +79,7 @@ export function PageIcon({
   index,
   className
 }: {
-  page?: { icon?: unknown }
+  page?: { id?: unknown; icon?: unknown }
   index?: number
   className?: string
 }) {

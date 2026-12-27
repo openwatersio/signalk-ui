@@ -18,11 +18,23 @@ export interface DashboardPlace {
   to: string
 }
 
-/** The first dashboard is at Home's own address, and the others are named in it. */
-export const dashboardPath = (id: string, index: number) =>
-  index === 0 ? '/' : `/?${new URLSearchParams({ page: id }).toString()}`
+/** Home's address with a dashboard named in it, or with none. The rest of `params` stays, such as a scene to try out. */
+export function homePath(params: URLSearchParams, id?: string) {
+  const next = new URLSearchParams(params)
+  if (id === undefined) next.delete('page')
+  else next.set('page', id)
+  return next.size ? `/?${next.toString()}` : '/'
+}
 
-export function dashboardPlaces(pages: LayoutPage[]): DashboardPlace[] {
+/** The first dashboard is at Home's own address, and the others are named in it. */
+export const dashboardPath = (id: string, index: number, params = new URLSearchParams()) =>
+  homePath(params, index === 0 ? undefined : id)
+
+const EMPTY: LayoutPage[] = [{ items: [] }]
+
+export function dashboardPlaces(saved: LayoutPage[]): DashboardPlace[] {
+  // What was saved can have no dashboards at all, and the menu always leads to one.
+  const pages = saved.length ? saved : EMPTY
   const ids = pageIds(pages)
   return pages.map((page, index) => ({
     id: ids[index]!,
@@ -74,7 +86,7 @@ export function DashboardsProvider({ children }: { children: ReactNode }) {
   return <DashboardsContext value={value}>{children}</DashboardsContext>
 }
 
-const FIRST = dashboardPlaces([{ items: [] }])
+const FIRST = dashboardPlaces(EMPTY)
 
 /** The dashboards in the menu, and which of them is open. Until it is known what was saved, there is only the first. */
 export function useDashboardPlaces() {
@@ -86,7 +98,7 @@ export function useDashboardPlaces() {
   const saved = useMemo(() => dashboardPlaces(layout.pages), [layout.pages])
   const places =
     (pathname === '/' && shown) ||
-    (layout.isDefault ? found : !layout.isPending && !layout.error && saved.length ? saved : undefined) ||
+    (layout.isDefault ? found : !layout.isPending && !layout.error ? saved : undefined) ||
     FIRST
   // An app is opened from a dashboard, which stays the place someone is in.
   const [last, setLast] = useState<string>()
@@ -95,7 +107,10 @@ export function useDashboardPlaces() {
   const isHere = pathname === '/' || pathname.startsWith('/apps/')
   const at = places.findIndex(({ id }) => id === (pathname === '/' ? asked : last))
   return {
-    places,
+    places:
+      pathname === '/'
+        ? places.map((place, index) => ({ ...place, to: dashboardPath(place.id, index, params) }))
+        : places,
     /** The one that is open, if any is. An address for one that is gone shows the first. */
     current: isHere ? places[Math.max(0, at)]!.id : undefined,
     /** Nobody has arranged Home, so what the boat reports says which dashboards there are. Home finds that out itself. */
@@ -106,11 +121,12 @@ export function useDashboardPlaces() {
 /** Finds the dashboards of a Home nobody has arranged, from a page that isn't Home. */
 export function FindDashboards() {
   const { setFound } = useSharedDashboards()
-  const { items, isRead } = useBoatData()
+  const { items, isRead, error } = useBoatData()
   const apps = useApps()
   const { pages, lastUsed } = useLayout(apps.data)
   useEffect(() => {
-    if (isRead && apps.data) setFound([...pages, ...startPages(items, chartFor(apps.data, lastUsed))])
-  }, [isRead, items, apps.data, pages, lastUsed, setFound])
+    // Without the boat's data it would miss dashboards, and nothing would look for them again.
+    if (isRead && !error && apps.data) setFound([...pages, ...startPages(items, chartFor(apps.data, lastUsed))])
+  }, [isRead, error, items, apps.data, pages, lastUsed, setFound])
   return null
 }

@@ -70,7 +70,7 @@ test('arranges Home without dragging, and keeps it', async ({ page }) => {
   await expect(page.locator('[role=menu]')).toHaveCount(0)
   await step(page, 'KIP', 'Move left')
   await expect.poll(() => order(page)).toEqual(['Freeboard-SK', 'KIP', 'Instrument Panel'])
-  await arrange(page, 'Freeboard-SK', 'Remove from Home')
+  await arrange(page, 'Freeboard-SK', 'Remove from this dashboard')
   await done(page)
   await expect.poll(() => order(page)).toEqual(['KIP', 'Instrument Panel'])
 
@@ -115,7 +115,7 @@ test('drags an app onto another, and they trade places', async ({ page }) => {
 test('the launcher finds every app, puts one back, and lists the last used first', async ({ page }) => {
   await page.goto('./')
   await edit(page)
-  await arrange(page, 'KIP', 'Remove from Home')
+  await arrange(page, 'KIP', 'Remove from this dashboard')
   await done(page)
   await expect(page.getByRole('link', { name: 'KIP' })).toHaveCount(0)
 
@@ -144,7 +144,7 @@ test('an admin sets what everyone starts from, and someone who can’t save keep
 }) => {
   await page.goto('./')
   await edit(page)
-  await arrange(page, 'Instrument Panel', 'Remove from Home')
+  await arrange(page, 'Instrument Panel', 'Remove from this dashboard')
   await page.getByRole('button', { name: 'Done' }).click()
   await page.getByRole('menuitem', { name: 'Save for everyone' }).click()
   await expect(page.getByRole('button', { name: 'Done' })).toHaveCount(0)
@@ -183,7 +183,7 @@ test('an edit isn’t lost to Escape or to leaving the page', async ({ page }) =
   await expect(page.getByRole('button', { name: 'Done' })).toHaveCount(0)
 
   await edit(page)
-  await arrange(page, 'KIP', 'Remove from Home')
+  await arrange(page, 'KIP', 'Remove from this dashboard')
   await page.getByRole('button', { name: 'Add', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'Add a widget' })).toBeVisible()
   await page.keyboard.press('Escape')

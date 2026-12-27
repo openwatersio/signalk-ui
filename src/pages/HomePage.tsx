@@ -32,7 +32,7 @@ import {
 } from '@/home/layout'
 import { appPath, starterPaths, type LayoutPage as Pages, type WidgetItem } from '@/home/model'
 import { AddDashboard } from '@/home/AddDashboard'
-import { dashboardPath, useSharedDashboards } from '@/home/dashboards'
+import { dashboardPath, homePath, useSharedDashboards } from '@/home/dashboards'
 import { EditDashboards } from '@/home/EditDashboards'
 import { PageIcon } from '@/home/PageIcon'
 import { chartFor } from '@/home/chart'
@@ -95,15 +95,29 @@ export function HomePage() {
   const pageId = pageIds(pages)[current]
   const navigate = useNavigate()
   /** Goes to a dashboard of `among`, which is the dashboards as they are about to be. */
-  const show = (index: number, among: Pages[]) => void navigate(dashboardPath(pageIds(among)[index]!, index))
+  const show = (index: number, among: Pages[]) => void navigate(dashboardPath(pageIds(among)[index]!, index, params))
   // The menu has the dashboards on every page. While this one is open it shows them as they are being changed.
   const { setShown, setFound } = useSharedDashboards()
   const isListed = !layout.isPending && !layout.error && !!apps.data && (!layout.isDefault || isRead)
   useLayoutEffect(() => setShown(isListed ? pages : undefined), [setShown, isListed, pages])
   useLayoutEffect(() => () => setShown(undefined), [setShown])
   useEffect(() => {
-    if (isListed && layout.isDefault) setFound(saved)
-  }, [setFound, isListed, layout.isDefault, saved])
+    if (isListed && layout.isDefault && !unread) setFound(saved)
+  }, [setFound, isListed, layout.isDefault, unread, saved])
+  // What is open is about the dashboard it was opened on, and Back can lead to another one underneath it.
+  const [openOn, setOpenOn] = useState(pageId)
+  if (openOn !== pageId) {
+    setOpenOn(pageId)
+    setSetting(undefined)
+    setAppSetting(undefined)
+    setIsAdding(false)
+  }
+  // Saving for everyone takes as long as the server does, and more can be changed meanwhile.
+  const latest = useRef(edited)
+  useLayoutEffect(() => {
+    latest.current = edited
+    return () => void (latest.current = undefined)
+  }, [edited])
   const [isAddingPage, setIsAddingPage] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const arrangement = useArrangement(box)
@@ -148,12 +162,12 @@ export function HomePage() {
     edit()
     setIsListing(true)
     // Named in the address even when it is the first, so it stays the one that shows wherever it is moved.
-    void navigate(`/?${new URLSearchParams({ page: pageId! })}`, { replace: true })
+    if (pageId) void navigate(homePath(params, pageId), { replace: true })
   }
   /** The address of the dashboard that is showing, once `among` are the dashboards. */
   const settle = (among: Pages[]) => {
     const at = Math.max(0, pageIds(among).indexOf(params.get('page') ?? pageId ?? ''))
-    void navigate(dashboardPath(pageIds(among)[at]!, at), { replace: true })
+    void navigate(dashboardPath(pageIds(among)[at] ?? '', at, params), { replace: true })
   }
   const stop = () => {
     setDraft(undefined)
@@ -182,7 +196,7 @@ export function HomePage() {
       () => {
         // An arrangement of my own would hide the one I just gave everyone.
         if (layout.isArranged) layout.reset()
-        finish(edited)
+        if (latest.current === edited) finish(edited)
       },
       (error: Error) => toast.error('Couldn’t save it for everyone', { description: error.message })
     )
@@ -354,7 +368,7 @@ export function HomePage() {
                   onChange: (places) => setDraft((now) => now && setPlaces(now, current, places, found))
                 }
               : undefined
-            const nothing = pages.length > 1 ? 'Nothing on this dashboard' : 'Nothing on Home'
+            const nothing = pages.length > 1 || name !== 'Home' ? 'Nothing on this dashboard' : 'Nothing on Home'
             const tiles = {
               shown,
               pages,

@@ -224,15 +224,18 @@ export function asOrdinary(page: LayoutPage, items: readonly Item[], pageId = pa
 /**
  * The pages to save when `next` was made by changing `from`, which are the ordinary pages `saved` stands for. A page that
  * wasn't changed stays as it was saved: made ordinary, it would lose whatever happens not to report right now, such as
- * the engine of a boat at the dock.
+ * the engine of a boat at the dock. Its name and icon are its own, so one can have others and still be worked out.
  */
 export function pagesToSave(next: LayoutPage[], from: LayoutPage[], saved: LayoutPage[]): LayoutPage[] {
   const ids = pageIds(from)
   return next.map((page, index) => {
     const at = ids.indexOf(page.id ?? pageIds(next)[index]!)
     const was = saved[at]
-    if (!was?.preset || JSON.stringify(page) !== JSON.stringify(from[at])) return page
-    return page.id ? { ...was, id: page.id } : was
+    const { id, name, icon, ...rest } = page
+    const { id: _, name: __, icon: ___, ...before } = from[at] ?? { items: [] }
+    if (!was?.preset || JSON.stringify(rest) !== JSON.stringify(before)) return page
+    const { name: ____, icon: _____, ...kept } = was
+    return { ...kept, ...(id && { id }), ...(name !== undefined && { name }), ...(icon !== undefined && { icon }) }
   })
 }
 

@@ -211,6 +211,25 @@ test('the menu has the same dashboards on a page that isn’t Home', async ({ pa
   await expect(tiles(page, 'tank')).toHaveCount(3)
 })
 
+test('the menu finds the dashboards once the boat can be read again', async ({ page }) => {
+  let isBroken = true
+  let asked = 0
+  await report(page)
+  await page.route('**/signalk/v1/api/vessels/self?*', (route) => {
+    if (!isBroken) return route.fallback()
+    asked++
+    return route.fulfill({ status: 500, body: 'Broken' })
+  })
+  await page.goto('./#/settings')
+  const menu = page.getByRole('navigation', { name: 'Main' })
+  await expect.poll(() => asked).toBe(3)
+  await page.waitForTimeout(500)
+  await expect(menu.getByRole('link', { name: 'Tanks' })).toHaveCount(0)
+  isBroken = false
+  await menu.getByRole('link', { name: 'Data', exact: true }).click()
+  await expect(menu.getByRole('link', { name: 'Tanks' })).toBeVisible()
+})
+
 test('can’t be changed while what the boat has couldn’t be read', async ({ page }) => {
   let asked = 0
   await page.route('**/signalk/v1/api/vessels/self?*', (route) => {

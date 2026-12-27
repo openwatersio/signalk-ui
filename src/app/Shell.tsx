@@ -62,7 +62,7 @@ function Menu({ isWide }: { isWide: boolean }) {
     key: id,
     to,
     label: name,
-    picture: (className: string) => <PageIcon page={{ icon }} index={index} className={className} />,
+    picture: (className: string) => <PageIcon page={{ id, icon }} index={index} className={className} />,
     isCurrent: id === current
   }))
   const rest = [...NAVIGATION.filter(({ admins }) => isAdmin || !admins), SETTINGS].map(
@@ -284,16 +284,21 @@ function useScrollMemory() {
   const [params] = useSearchParams()
   // Each dashboard is a page of its own, though they share a path.
   const page = pathname === '/' ? `/${params.get('page') ?? ''}` : pathname
-  const isBack = useNavigationType() === 'POP'
+  const type = useNavigationType()
+  const isBack = type === 'POP'
   // A page can replace its own address, as a search does, and is then known by a new key.
   const latest = useRef(key)
+  const from = useRef(pathname)
   useLayoutEffect(() => {
     latest.current = key
   }, [key])
   useLayoutEffect(() => {
     const element = main.current!
     const remembered = positions.current
-    element.scrollTop = isBack ? (remembered.get(key) ?? 0) : 0
+    // Home names the dashboard that is showing in its address while the dashboards are arranged. It is still that one.
+    if (type === 'REPLACE' && pathname === '/' && from.current === '/') remembered.set(key, element.scrollTop)
+    else element.scrollTop = isBack ? (remembered.get(key) ?? 0) : 0
+    from.current = pathname
     const remember = () => remembered.set(latest.current, element.scrollTop)
     element.addEventListener('scroll', remember, { passive: true })
     return () => element.removeEventListener('scroll', remember)

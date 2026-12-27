@@ -304,7 +304,7 @@ test('moves and removes a widget with its menu', async ({ page }) => {
   expect((await tile.boundingBox())!.width).toBeCloseTo(after.width, 0)
 
   await edit(page)
-  await pick(page, tile, 'Remove from Home')
+  await pick(page, tile, 'Remove from this dashboard')
   // The apps that made way for it are still there.
   const left = async () => (await order(page)).sort()
   await expect.poll(left).toEqual(KNOWN)

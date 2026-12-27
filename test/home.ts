@@ -1,4 +1,4 @@
-import type { APIRequestContext } from '@playwright/test'
+import { expect, type APIRequestContext } from '@playwright/test'
 
 const HOME = '/signalk/v1/applicationData/global/signalk-ui/1.0.0/home'
 
@@ -8,7 +8,8 @@ const HOME = '/signalk/v1/applicationData/global/signalk-ui/1.0.0/home'
  */
 export const haveOneDashboard = async (admin: APIRequestContext) => {
   const items = ['@signalk/freeboard-sk', '@mxtommy/kip'].map((id) => ({ type: 'app', id }))
-  await admin.post(`${HOME}/pages`, { data: [{ items }] })
+  const saved = await admin.post(`${HOME}/pages`, { data: [{ items }] })
+  expect(saved.ok()).toBe(true)
 }
 
 export const forgetDashboards = (admin: APIRequestContext) => admin.post(HOME, { data: {} })

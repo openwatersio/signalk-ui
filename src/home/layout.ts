@@ -249,8 +249,9 @@ export function newPage(pages: LayoutPage[], more: Partial<LayoutPage> = {}): La
 const keepNames = (pages: LayoutPage[], next: LayoutPage[]): LayoutPage[] =>
   next.map((page, index) => {
     const was = pages.indexOf(page)
-    if (was === index || (text(page.name) && (was > 0 || text(page.icon)))) return page
-    return { ...page, name: pageName(page, was), ...(was === 0 && !text(page.icon) && { icon: 'home' }) }
+    const hasHouse = !page.id || page.id === 'home'
+    if (was === index || (text(page.name) && (was > 0 || text(page.icon) || !hasHouse))) return page
+    return { ...page, name: pageName(page, was), ...(was === 0 && !text(page.icon) && hasHouse && { icon: 'home' }) }
   })
 
 /** There is always one page, so the last one left can't be taken away. */
