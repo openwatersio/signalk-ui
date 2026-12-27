@@ -51,7 +51,12 @@ async function run(tasks) {
   for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => gradle.kill(signal))
   let isLate = false
   const limit = process.env.CI && setTimeout(() => (isLate = gradle.kill('SIGKILL')), LIMIT * 60_000)
-  const code = await new Promise((resolve, reject) => gradle.once('error', reject).once('exit', resolve))
+  const code = await new Promise((resolve) =>
+    gradle.once('exit', resolve).once('error', (error) => {
+      console.error(error.message)
+      resolve(1)
+    })
+  )
   clearTimeout(limit)
   for (const report of globSync('android/*/build/test-results/*/TEST-*.xml').toSorted())
     for (const { test, start } of testsIn(readFileSync(report, 'utf8'))) {
