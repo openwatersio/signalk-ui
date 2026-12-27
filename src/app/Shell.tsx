@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { cn } from 'cn'
 import { Ellipsis } from 'lucide-react'
 import { Link, Outlet, useLocation, useNavigationType, useSearchParams } from 'react-router'
@@ -6,7 +6,13 @@ import { useConnectionState } from '@/server/connection'
 import { useIsAdmin } from '@/server/queries'
 import { Spinner } from '@/components/Message'
 import { usePublishedHeight } from '@/components/usePublishedHeight'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu'
 import { BackgroundProvider, photoFailed, useBackground } from '@/home/backgrounds'
 import { DashboardsProvider, FindDashboards, useDashboardPlaces, useSharedDashboards } from '@/home/dashboards'
 import { PageIcon } from '@/home/PageIcon'
@@ -63,7 +69,8 @@ function Menu({ isWide }: { isWide: boolean }) {
     to,
     label: name,
     picture: (className: string) => <PageIcon page={{ id, icon }} index={index} className={className} />,
-    isCurrent: id === current
+    isCurrent: id === current,
+    isDashboard: true
   }))
   const rest = [...NAVIGATION.filter(({ admins }) => isAdmin || !admins), SETTINGS].map(
     ({ label, icon: Icon, to }) => ({
@@ -71,13 +78,14 @@ function Menu({ isWide }: { isWide: boolean }) {
       to,
       label,
       picture: (className: string) => <Icon className={className} />,
-      isCurrent: isAt(to)
+      isCurrent: isAt(to),
+      isDashboard: false
     })
   )
   const settings = rest.pop()!
   const before = [...dashboards, ...rest]
   const shown = countInBar(before.length)
-  // What a phone's bar has no room for, in the menu's order. Settings is one of them whenever there are any.
+  // What a phone's bar has no room for. Settings is one of them whenever there are any.
   const hidden = shown < before.length ? [...before.slice(shown), settings] : []
   const item = (place: (typeof before)[number]) => (
     <Destination {...place} key={place.key} isWide={isWide} isInMore={hidden.includes(place)} />
@@ -118,15 +126,18 @@ function Menu({ isWide }: { isWide: boolean }) {
             More
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" align="end" aria-label="More">
-            {hidden.map(({ key, to, label, picture, isCurrent }) => (
-              <DropdownMenuItem
-                key={key}
-                render={<Link to={to} aria-current={isCurrent ? 'page' : undefined} />}
-                className="aria-[current=page]:text-primary"
-              >
-                {picture('size-5 flex-none')}
-                <span className="truncate">{label}</span>
-              </DropdownMenuItem>
+            {/* It opens upward, so what comes next in the menu is nearest to the button. */}
+            {hidden.toReversed().map(({ key, to, label, picture, isCurrent, isDashboard }, index, all) => (
+              <Fragment key={key}>
+                {all[index - 1]?.isDashboard === false && isDashboard && <DropdownMenuSeparator />}
+                <DropdownMenuItem
+                  render={<Link to={to} aria-current={isCurrent ? 'page' : undefined} />}
+                  className="aria-[current=page]:text-primary"
+                >
+                  {picture('size-5 flex-none')}
+                  <span className="truncate">{label}</span>
+                </DropdownMenuItem>
+              </Fragment>
             ))}
           </DropdownMenuContent>
         </DropdownMenu>

@@ -35,14 +35,14 @@ A side menu or a rail with more places than the screen has height for scrolls.
 
 ### Five places on a phone
 
-A phone's bar has room for five. With five places or fewer, all of them show. With more, the last two are always Notifications and "…", called More. The first three places fill the rest, and More lists what is left in the menu's order. So Settings and Plugins go into More first, then Data, then the dashboards from the end. Notifications never does, since an alarm has to be in sight.
+A phone's bar has room for five. With five places or fewer, all of them show. With more, the last two are always Notifications and "…", called More. The first three places fill the rest, and More has what is left. It opens upward from its button, so what comes next in the menu is at the bottom, nearest to the button, and Settings is at the top. A line parts the dashboards from the rest. So Settings and Plugins go into More first, then Data, then the dashboards from the end. Notifications never does, since an alarm has to be in sight.
 
-| Dashboards | In the bar, for an admin on the web | In More |
+| Dashboards | In the bar, for an admin on the web | In More, from the bottom up |
 | --- | --- | --- |
 | **One** | Home, Data, Plugins, Notifications, Settings | |
 | **Two** | Home, Sailing, Data, Notifications, More | Plugins, Settings |
 | **Three** | Home, Sailing, Electrical, Notifications, More | Data, Plugins, Settings |
-| **Seven** | Home, Sailing, Electrical, Notifications, More | Tanks, Engines, Anchor, Passage, then Data, Plugins, Settings |
+| **Seven** | Home, Sailing, Electrical, Notifications, More | Tanks, Engines, Anchor, Passage, then above the line Data, Plugins, Settings |
 
 From three dashboards up, Data is in More. The dashboards a [preset](home.md#presets) makes can fill the bar on a phone nobody has set up, and Data is in More there too. In the phone apps, two dashboards, Data, Notifications and Settings fill the bar without More.
 

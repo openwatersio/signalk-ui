@@ -88,13 +88,15 @@ test('a phone shows five places, and keeps Notifications in its bar when there a
   await seed(TWO)
   await page.reload()
   await expect(places(page)).toHaveText(['Home', 'Sailing', 'Data', 'Notifications', 'More'])
-  await seed([...TWO, extra('Electrical'), extra('Tanks')])
+  await seed([...TWO, extra('Electrical'), extra('Tanks'), extra('Anchor')])
   await page.reload()
   await expect(places(page)).toHaveText(['Home', 'Sailing', 'Electrical', 'Notifications', 'More'])
 
   const more = menu(page).getByRole('button', { name: 'More' })
   await more.click()
-  await expect(page.getByRole('menuitem')).toHaveText(['Tanks', 'Data', 'Plugins', 'Settings'])
+  await expect(page.getByRole('menuitem')).toHaveText(['Settings', 'Plugins', 'Data', 'Anchor', 'Tanks'])
+  // The next dashboard is nearest to the button, and a line parts the dashboards from the rest.
+  await expect(page.getByRole('menu').locator('> *').nth(3)).toHaveRole('separator')
   await page.getByRole('menuitem', { name: 'Tanks' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Tanks' })).toBeVisible()
   await expect(more).toHaveAttribute('aria-current', 'page')
