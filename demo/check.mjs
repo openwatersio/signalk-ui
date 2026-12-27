@@ -5,7 +5,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 
 const demo = process.argv[2]
 const LIMIT_MS = 60_000
-const get = (path) => fetch(new URL(path, demo), { signal: AbortSignal.timeout(10_000) })
+const get = (path, headers) => fetch(new URL(path, demo), { headers, signal: AbortSignal.timeout(10_000) })
 
 const built = await readFile(new URL('../dist/index.html', import.meta.url), 'utf8')
 const script = /src="\.\/(assets\/[^"]+\.js)"/.exec(built)?.[1]
@@ -15,7 +15,13 @@ const checks = {
   'serves this build': async () => (await (await get('/')).text()) === built,
   'serves its script': async () => (await get(`/ui/${script}`)).headers.get('content-type')?.includes('javascript'),
   'lists the photos': async () => (await (await get('/signalk-ui/backgrounds')).json()).photos.length > 0,
-  'reads from Signal K': async () => 'status' in (await (await get('/skServer/loginStatus')).json()),
+  'reads from Signal K': async () => 'name' in (await (await get('/skServer/vessel')).json()),
+  'signs visitors in': async () => {
+    const cookies = (await get('/skServer/loginStatus')).headers.getSetCookie().map((each) => each.split(';')[0])
+    const again = await get('/skServer/loginStatus', { cookie: cookies.join('; ') })
+    // New cookies would mean that Signal K didn't know the first ones.
+    return cookies.length > 0 && !again.headers.getSetCookie().length && (await again.json()).status === 'loggedIn'
+  },
   'hears from Signal K': () =>
     new Promise((resolve, reject) => {
       const socket = new WebSocket(new URL('/signalk/v1/stream?subscribe=none', demo).href.replace(/^http/, 'ws'))

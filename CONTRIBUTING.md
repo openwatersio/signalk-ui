@@ -129,7 +129,9 @@ To go back to the released version, run `npm install signalk-ui@latest` in the s
 
 https://signalk-ui-demo.brandon-782.workers.dev is this UI in front of [Signal K's demo server](https://demo.signalk.org), so anyone can try it without a boat. The [Demo workflow](.github/workflows/demo.yml) deploys it on every push to `main`, then runs [demo/check.mjs](demo/check.mjs) against it.
 
-A Cloudflare Worker, [demo/worker.mjs](demo/worker.mjs), stands in for the plugin: Cloudflare serves the built UI at `/ui/`, the Worker lists Home's photos, and every other request goes on to the demo server. Visitors see what that server shows people who aren't signed in, so Plugins and most of Settings ask them to sign in.
+A Cloudflare Worker, [demo/worker.mjs](demo/worker.mjs), stands in for the plugin: Cloudflare serves the built UI at `/ui/`, the Worker lists Home's photos, and every other request goes on to the demo server.
+
+The Worker signs visitors in to that server's public account, `demo`, unless they have signed out. Everyone shares the account, so the Worker calls it read-only, and the UI keeps each visitor's dashboards and settings in their own browser. That is only what the Worker tells the UI: the server lets the account save, so what other apps save is shared. The account isn't an admin, so Plugins and most of Settings stay closed.
 
 `npm run demo` builds the UI and runs the Worker at http://localhost:8787, against the same demo server. Wrangler, Cloudflare's tool, has a [package of its own](demo/package.json), because it doesn't install on every computer that can run Signal K.
 

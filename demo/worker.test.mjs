@@ -70,3 +70,61 @@ it('sends the browser to Pexels for a photo, in the size asked for', async () =>
   expect(await source(`${photos[0].id}.small.jpg`)).toMatch(/^https:\/\/images\.pexels\.com\/.*w=480$/)
   expect(fetch).not.toHaveBeenCalled()
 })
+
+const STRANGER = { status: 'notLoggedIn', readOnlyAccess: true, authenticationRequired: true }
+const COOKIES = ['JAUTHENTICATION=new; Path=/; HttpOnly', 'skLoginInfo=demo; Path=/']
+/** A demo server where `status` is signed in, and the public account can be unless `canSignIn` is false. */
+const server = (status, canSignIn = true) =>
+  fetch.mockImplementation(async (target) => {
+    if (new URL(target.url ?? target).pathname !== '/signalk/v1/auth/login') return Response.json(status)
+    if (!canSignIn) return new Response(null, { status: 429 })
+    return new Response('{}', { headers: COOKIES.map((cookie) => ['set-cookie', cookie]) })
+  })
+const askWho = async (cookie) => {
+  const response = await ask('/skServer/loginStatus', cookie && { headers: { cookie } })
+  return { login: await response.json(), cookies: response.headers.getSetCookie() }
+}
+
+it('signs a visitor in to the public account', async () => {
+  server(STRANGER)
+  const { login, cookies } = await askWho()
+  expect(login).toEqual({ ...STRANGER, status: 'loggedIn', username: 'demo', userLevel: 'readonly' })
+  expect(cookies).toEqual(COOKIES)
+  expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ username: 'demo', password: 'demo' })
+})
+
+it('signs in again when the server has forgotten the session', async () => {
+  server(STRANGER)
+  expect((await askWho('JAUTHENTICATION=old')).cookies).toEqual(COOKIES)
+})
+
+it('calls the shared account read-only, so nobody saves to it, and signs in once', async () => {
+  server({ ...STRANGER, status: 'loggedIn', username: 'demo', userLevel: 'readwrite' })
+  const { login, cookies } = await askWho('JAUTHENTICATION=x')
+  expect(login.userLevel).toBe('readonly')
+  expect(cookies).toEqual([])
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+it('leaves any other account as it is', async () => {
+  server({ status: 'loggedIn', username: 'skipper', userLevel: 'admin' })
+  expect((await askWho('JAUTHENTICATION=x')).login.userLevel).toBe('admin')
+})
+
+it('shows the demo to a stranger when it can’t sign them in', async () => {
+  server(STRANGER, false)
+  expect(await askWho()).toEqual({ login: STRANGER, cookies: [] })
+  fetch.mockImplementation(async (target) => {
+    if (target instanceof Request) return Response.json(STRANGER)
+    throw new TypeError('no connection')
+  })
+  expect(await askWho()).toEqual({ login: STRANGER, cookies: [] })
+})
+
+it('leaves someone who signed out signed out', async () => {
+  fetch.mockImplementation(async () => new Response(null, { headers: { 'set-cookie': 'JAUTHENTICATION=; Path=/' } }))
+  const cookies = (await ask('/signalk/v1/auth/logout', { method: 'PUT' })).headers.getSetCookie()
+  expect(cookies[0]).toBe('JAUTHENTICATION=; Path=/')
+  server(STRANGER)
+  expect(await askWho(cookies[1].split(';')[0])).toEqual({ login: STRANGER, cookies: [] })
+})
