@@ -644,3 +644,12 @@ These would help other clients the most:
 - **Evidence:** the 401 for a visitor was tried on 2.38.2. The rest is from reading the code.
 - **In this UI:** someone who can't write has no answers. They can turn sound off for their own device.
 - **Status:** asked for in [#2528](https://github.com/SignalK/signalk-server/issues/2528).
+
+## A unit preset can be listed and then refused
+
+- **Where:** `src/interfaces/unitpreferences-api.js`. `GET /signalk/v1/unitpreferences/presets` names every `.json` file in the folder of custom presets. Reading, saving and deleting one take only letters, digits, `_` and `-` in its name.
+- **What happens:** a file put there by hand as `my boat.json` is in the list, and `GET /signalk/v1/unitpreferences/presets/my%20boat` answers 400 with "Invalid preset name". It can't be read, changed or deleted through the server.
+- **Evidence:** read in 2.38.2. The refusal was reproduced on a running 2.38.2 server, and the list was not.
+- **In this UI:** the preset is in the list under Units, and its page says what the server said. Nothing more is built for it, since only a file put there by hand gets such a name.
+- **What would need to change:** the list would leave out what can't be read, or say that it can't.
+- **Status:** not reported upstream.
