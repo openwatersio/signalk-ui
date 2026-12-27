@@ -13,7 +13,7 @@ import {
   type UseQueryOptions
 } from '@tanstack/react-query'
 import { hasUnsaved } from '@/lib/unsaved'
-import { packagePath, plainly, request, ServerError } from './http'
+import { NOT_AN_ANSWER, packagePath, plainly, request, ServerError } from './http'
 import type {
   AccessRequest,
   Connection,
@@ -653,7 +653,7 @@ type Asked = Pick<AccessRequest, 'requestId' | 'accessIdentifier'>
 /** Those waiting under a name now, read from the server because it says nothing when one ends by itself. */
 async function waitingAs(name: string) {
   const all = await request<unknown>('/skServer/security/access/requests')
-  if (!Array.isArray(all)) throw new Error('Signal K answered with something else.')
+  if (!Array.isArray(all)) throw new Error(NOT_AN_ANSWER)
   return (all as AccessRequest[]).filter((r) => r.accessIdentifier === name)
 }
 

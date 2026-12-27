@@ -261,6 +261,24 @@ These would help other clients the most:
 - **In this UI:** a plugin that isn't in the answer can't be found, as though it didn't exist. One that is being installed and is missing from the answer looks finished, so a restart can be offered too early, and a dismissed problem with an install can come back. The browser tests start several servers, so they share npm's answers through [test/npm-search.mjs](../test/npm-search.mjs).
 - **Status:** not reported upstream.
 
+## Some saves are answered in text that is labeled as a web page
+
+- **Where:** handlers that answer with a bare `res.send('…')`: "Connection added", "Connection updated" and "Connection deleted" in `src/interfaces/providers.ts`, and "Security enabled", "Security disabled, please restart the server" and "Security restored, please restart the server" in `src/serverroutes.ts`. Others in the same file say what they send: "User added", "Settings changed" and "Vessel changed" are `text/plain`.
+- **What happens:** Express labels a bare string `text/html`, so these answers have the `Content-Type` of a web page. Reads are answered in JSON. A client can't tell such an answer from a page that something between it and Signal K sent in its place, such as a proxy's sign-in page, without reading the text.
+- **Evidence:** the handlers were read in 2.38.2. On a running 2.38.2, reads of the sign-in status, the boat's name and the unit settings came back as `application/json`. The label on a save's answer was not looked at on a running server.
+- **In this UI:** a read that isn't labeled JSON is a failed read. A save isn't checked, and the read that follows it is.
+- **What would need to change:** every answer would be JSON, or these would say `text/plain` as their neighbors do.
+- **Status:** not reported upstream.
+
+## An install that npm's search doesn't return isn't reported
+
+- **Where:** `src/interfaces/appstore.js`, `getModulesInfo`. It marks a package as waiting, installing, removing or failed only while going through the packages that npm's search returned and the ones on disk.
+- **What happens:** a plugin that is being installed for the first time, and that the search left out, is in none of the lists of `GET /skServer/appstore/available/` or of the `APP_STORE_CHANGED` event. Nothing in the answer says that npm is at work. With [a refused search](#a-refused-npm-search-looks-like-an-empty-or-short-catalog) that is any plugin on a page npm refused.
+- **Evidence:** read in 2.38.2. Not reproduced on a running server.
+- **In this UI:** the answer looks as though no install is on its way, so a restart can be offered while one is, and restarting cuts it off. A client can't put this right by remembering what it saw: it would have to guess when an install it can no longer see is over, and a wrong guess withholds the restart.
+- **What would need to change:** the answer would list every operation since Signal K started, whether or not the search has its package. `GET /skServer/appstore/installLog/<name>` already answers from that record: no `code` while npm runs, a `code` once it is over, and 404 after a restart.
+- **Status:** not reported upstream.
+
 ## A device can choose its own permission, whatever the approver picks
 
 - **Where:** `src/tokensecurity.ts`, `setAccessRequestStatus`. It reads `requestedPermissions` from `request.clientRequest`, which for a request over a WebSocket is the message as the device sent it.
