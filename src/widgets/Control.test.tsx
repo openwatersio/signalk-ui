@@ -92,6 +92,21 @@ describe('a switch', () => {
     expect(control.getAttribute('aria-checked')).toBe('true')
   })
 
+  it('moves at once when it is touched, and goes back when the write fails', async () => {
+    let finish!: (reply: Response) => void
+    answer = () => new Promise((resolve) => (finish = resolve))
+    const { control } = draw({ value: false })
+    expect(control.dataset.shows).toBe('off')
+    await press(control)
+    expect(control.dataset.shows).toBe('on')
+    screen.getByText('On')
+    // A screen reader is told what the boat reports.
+    expect(control.getAttribute('aria-checked')).toBe('false')
+    await act(async () => finish(new Response(JSON.stringify({ message: 'No' }), { status: 502 })))
+    expect(control.dataset.shows).toBe('off')
+    screen.getByText('Off')
+  })
+
   it('stops waiting for something that never reports the change', async () => {
     vi.useFakeTimers()
     try {
@@ -102,6 +117,7 @@ describe('a switch', () => {
       await act(() => vi.advanceTimersByTimeAsync(1))
       expect(control.getAttribute('aria-busy')).toBeNull()
       expect(control.getAttribute('aria-checked')).toBe('false')
+      expect(control.dataset.shows).toBe('off')
     } finally {
       vi.useRealTimers()
     }
