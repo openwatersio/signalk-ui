@@ -62,11 +62,11 @@ On the web, a button at the head of the side menu folds it to icons with small n
 | **Change its icon** | Touch the icon, which opens the icons to choose from |
 | **Order them** | Drag the handle at the end of the row. Touching the handle offers "Move up" and "Move down", for a wet screen or a keyboard |
 | **Remove one** | The trash button in its row. A dashboard with something on it asks first. The last one left can't be removed |
-| **Add one** | "Add a dashboard", the last row. It offers what [a preset](home.md#presets) can make, and an empty one |
+| **Add one** | "Add a dashboard", the last row. It offers what [a preset](home.md#presets) can make, and an empty one. The one that is added opens behind the list, and its name is ready to be typed |
 
 - **Home is a dashboard like any other.** It can be named, given another icon, moved and removed. It is called Home, with a house, until someone changes that, and it keeps both when another is put before it. Whichever dashboard is first is the one that `/` opens.
-- **The menu stays in view and follows each change.** On a phone the list stands on the bar, and beside a side menu it leaves the menu clear.
-- **Nothing is saved until Done.** Cancel leaves the dashboards as they were. For an admin, Done asks [whom it is for](home.md#saving), as it does after editing a dashboard.
+- **The menu stays in view and follows each change.** On a phone the list stands on the bar, and beside a side menu it leaves the menu clear. What opens from it is in the same place.
+- **Nothing is saved until Done.** Cancel leaves the dashboards as they were, and goes back to the one that was open. For an admin, Done asks [whom it is for](home.md#saving), as it does after editing a dashboard.
 - **This is the only place for it.** A dashboard's heading and its place in the menu are never fields, and the page bar has no button that removes a dashboard.
 - **The phone apps have the same list.** An iPhone's own bar can be reordered, from Edit in its More page when there are more than five places, but it can't name, add or remove one. If that Edit is offered as well, it saves the same order, and keeps Notifications in the bar.
 

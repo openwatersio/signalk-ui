@@ -31,7 +31,6 @@ import {
   shownOn
 } from '@/home/layout'
 import { appPath, starterPaths, type LayoutPage as Pages, type WidgetItem } from '@/home/model'
-import { AddDashboard } from '@/home/AddDashboard'
 import { dashboardPath, homePath, useSharedDashboards } from '@/home/dashboards'
 import { EditDashboards } from '@/home/EditDashboards'
 import { PageIcon } from '@/home/PageIcon'
@@ -121,12 +120,11 @@ export function HomePage() {
     latest.current = edited
     return () => void (latest.current = undefined)
   }, [edited])
-  const [isAddingPage, setIsAddingPage] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const arrangement = useArrangement(box)
   const isPlaced = arrangement === 'placed'
   // Compared with what editing started from. What's saved can change underneath, from another device.
-  const [from, setFrom] = useState<{ pages: Pages[]; saved: Pages[] }>()
+  const [from, setFrom] = useState<{ pages: Pages[]; saved: Pages[]; on?: string }>()
   const isChanged = !!edited && edited !== from?.pages
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -157,7 +155,7 @@ export function HomePage() {
     // isn't a change by itself.
     const ids = pageIds(saved)
     const identified = saved.map((page, index) => (page.id === ids[index] ? page : { ...page, id: ids[index] }))
-    setFrom({ pages: identified, saved: layout.pages })
+    setFrom({ pages: identified, saved: layout.pages, on: pageId })
     setDraft(identified)
   }
   const editDashboards = () => {
@@ -167,29 +165,47 @@ export function HomePage() {
     // Named in the address even when it is the first, so it stays the one that shows wherever it is moved.
     if (pageId) void navigate(homePath(params, pageId), { replace: true })
   }
-  /** The address of the dashboard that is showing, once `among` are the dashboards. */
+  /** Shows a dashboard of `among` in place of the one that is showing, from its top. */
+  const open = (index: number, among: Pages[]) => {
+    void navigate(dashboardPath(pageIds(among)[index] ?? '', index, address.current), { replace: true })
+    box.current?.closest('main')?.scrollTo({ top: 0 })
+  }
+  /**
+   * The address of the dashboard that is showing, once `among` are the dashboards. When that one is gone, the one the
+   * editing started on shows again.
+   */
   const settle = (among: Pages[]) => {
     const now = address.current
-    const found = pageIds(among).indexOf(now.get('page') ?? pageIds(among)[0] ?? '')
-    const at = Math.max(0, found)
-    void navigate(dashboardPath(pageIds(among)[at] ?? '', at, now), { replace: true })
-    // The one that was showing is gone, and another starts at its top.
-    if (found < 0) box.current?.closest('main')?.scrollTo({ top: 0 })
+    const ids = pageIds(among)
+    const at = ids.indexOf(now.get('page') ?? ids[0] ?? '')
+    if (at < 0) return open(Math.max(0, ids.indexOf(from?.on ?? '')), among)
+    void navigate(dashboardPath(ids[at]!, at, now), { replace: true })
+  }
+  const changeDashboards = (next: Pages[]) => {
+    setDraft(next)
+    const shown = address.current.get('page')
+    if (shown && !pageIds(next).includes(shown)) {
+      const at = pageIds(next).indexOf(from?.on ?? '')
+      if (at >= 0) open(at, next)
+    }
   }
   const stop = () => {
     setDraft(undefined)
     setIsListing(false)
     if (isListing) settle(saved)
   }
-  /** Ends the editing with these saved. A dashboard that was added is shown, and one that was removed is left. */
+  /** Ends the editing with these saved. */
   const finish = (made: Pages[]) => {
     setDraft(undefined)
     setIsListing(false)
     if (!isListing || !from) return
     const [ids, before] = [pageIds(made), pageIds(from.pages)]
-    const added = ids.findLastIndex((id) => !before.includes(id))
-    settle(made)
-    if (added >= 0 && address.current === params) show(added, made)
+    const [shown, started] = [address.current.get('page') ?? '', ids.indexOf(from.on ?? '')]
+    // Back leads from one that was added to where the editing started.
+    if (ids.includes(shown) && !before.includes(shown) && started >= 0) {
+      open(started, made)
+      show(ids.indexOf(shown), made)
+    } else settle(made)
   }
   const toSave = (next: Pages[]) => (from ? pagesToSave(next, from.pages, from.saved) : next)
   const saveForMe = () => {
@@ -535,22 +551,17 @@ export function HomePage() {
                   open={isListing}
                   pages={pages}
                   isChanged={isChanged}
-                  onChange={setDraft}
-                  onAdd={() => setIsAddingPage(true)}
+                  onChange={changeDashboards}
+                  items={items}
+                  chart={chart}
+                  onAdd={(made) => {
+                    const next = [...pages, newPage(pages, made)]
+                    setDraft(next)
+                    open(next.length - 1, next)
+                  }}
                   onCancel={stop}
                   done={doneButton}
-                >
-                  <AddDashboard
-                    open={isListing && isAddingPage}
-                    onOpenChange={setIsAddingPage}
-                    items={items}
-                    chart={chart}
-                    onAdd={(made) => {
-                      setIsAddingPage(false)
-                      setDraft((now) => now && [...now, newPage(now, made)])
-                    }}
-                  />
-                </EditDashboards>
+                />
               </>
             )
           }}

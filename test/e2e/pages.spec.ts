@@ -483,6 +483,60 @@ test('closing the dashboards to add leaves the list open', async ({ page }) => {
   await expect(list(page)).toBeVisible()
 })
 
+test('a dashboard that is added opens behind the list, ready to be named', async ({ page }) => {
+  await seed(TWO)
+  await page.goto('./#/?page=sail')
+  await expect(place(page, 'Sailing')).toHaveAttribute('aria-current', 'page')
+  await openList(page)
+  await addEmpty(page)
+  const naming = list(page).getByRole('textbox', { name: 'Dashboard name' }).last()
+  await expect(naming).toBeFocused()
+  await expect(placeBehind(page, 'Dashboard 3')).toHaveAttribute('aria-current', 'page')
+  await page.keyboard.type('Anchor')
+  await expect(placeBehind(page, 'Anchor')).toHaveAttribute('aria-current', 'page')
+  await expect(page.locator('main h1')).toHaveText('Anchor')
+
+  // One that is removed again, or not kept, leads back to where it started.
+  await list(page).getByRole('button', { name: 'Remove Anchor' }).click()
+  await expect(placeBehind(page, 'Sailing')).toHaveAttribute('aria-current', 'page')
+  await addEmpty(page)
+  await expect(placeBehind(page, 'Dashboard 3')).toHaveAttribute('aria-current', 'page')
+  await list(page).getByRole('button', { name: 'Cancel' }).click()
+  await expect(place(page, 'Sailing')).toHaveAttribute('aria-current', 'page')
+  expect((await stored()).pages).toEqual(TWO)
+
+  await openList(page)
+  await addEmpty(page)
+  await expect(naming).toBeFocused()
+  await page.keyboard.type('Anchor')
+  await done(page)
+  await expect(place(page, 'Anchor')).toHaveAttribute('aria-current', 'page')
+  await page.goBack()
+  await expect(place(page, 'Sailing')).toHaveAttribute('aria-current', 'page')
+})
+
+test('the dashboards to add are where the list is', async ({ page }) => {
+  await seed(TWO)
+  for (const [width, height] of [
+    [390, 760],
+    [820, 1180],
+    [1280, 800]
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await page.goto('./')
+    await openList(page)
+    await list(page).getByRole('button', { name: 'Add a dashboard' }).click()
+    const adding = page.getByRole('dialog', { name: 'Add a dashboard' })
+    await expect(adding).toBeVisible()
+    const under = (await page.locator('[role=dialog][aria-label="Edit dashboards"]').boundingBox())!
+    const over = (await adding.boundingBox())!
+    expect([over.x, over.width]).toEqual([under.x, under.width])
+    // On a phone both stand on the bar.
+    if (width < 768) expect(over.y + over.height).toBeCloseTo(under.y + under.height, 0)
+    else expect(over.y).toBeCloseTo(under.y, 0)
+  }
+})
+
 test('the list stands on a phone’s bar and leaves the menu clear', async ({ page }) => {
   await seed(TWO)
   for (const [width, height] of [

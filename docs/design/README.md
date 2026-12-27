@@ -106,6 +106,8 @@ Check every button, menu item, field and page name against these.
 - **Every way of moving a device has does the same thing.** Where a finger swipes, two fingers on a trackpad scroll, a wheel turns, and the arrow keys step. Someone who knows the gesture on one device finds it on the next.
 - **Controls that float over a page have room of their own.** Anything laid over a page stands in space kept for it, and never on top of what the page shows. Each is as clear of the screen's edge and the menu as of the page.
 - **Places go by their names.** Everywhere someone can go is in the main menu with its icon and name, on every size of screen. What doesn't fit is behind More, by name too. Marks that only count, such as dots, and controls that only step to the next thing are left out, since each thing can be chosen by name.
+- **What opens from something is where that is.** A sheet opened from another has the same middle and the same top, and it leaves in view what the first one does.
+- **What was just made is shown at once.** The page and the menu go to it while it is still being named, and Cancel goes back.
 - **A menu that opens upward is in order from its button.** What comes next is at the bottom, nearest to the finger that opened it, and what is used least is at the top. A line parts one kind of thing from another.
 - **A place has one way in.** A dashboard is reached from the main menu, on a phone as on a laptop, and has no tab, dot or swipe besides. [The main menu](../specs/navigation.md) has what is in it and in what order, and the [roadmap](../ROADMAP.md#the-main-menu-in-order) has when.
 - **Settings is in the menu for everyone.** What differs from one person to the next is what is in it.
