@@ -182,6 +182,9 @@ test('the menu is there though what was saved has no dashboards', async ({ page 
     await page.goto('./')
     await page.reload()
     await expect(place(page, 'Home')).toHaveAttribute('aria-current', 'page')
+    await openList(page)
+    await expect.poll(() => names(page)).toEqual(['Home'])
+    await expect(list(page).getByRole('button', { name: 'Remove Home' })).toBeDisabled()
   }
 })
 

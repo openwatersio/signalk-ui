@@ -16,10 +16,6 @@ it('gives each dashboard a place in the menu with an address of its own', () => 
   ])
 })
 
-it('has a place to go when nothing at all was saved', () => {
-  expect(dashboardPlaces([])).toEqual([{ id: 'home', name: 'Home', to: '/' }])
-})
-
 it('keeps the rest of the address', () => {
   const params = new URLSearchParams('sky=storm&page=sail')
   expect(dashboardPath('tanks', 1, params)).toBe('/?sky=storm&page=tanks')

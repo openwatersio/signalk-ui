@@ -30,11 +30,7 @@ export function homePath(params: URLSearchParams, id?: string) {
 export const dashboardPath = (id: string, index: number, params = new URLSearchParams()) =>
   homePath(params, index === 0 ? undefined : id)
 
-const EMPTY: LayoutPage[] = [{ items: [] }]
-
-export function dashboardPlaces(saved: LayoutPage[]): DashboardPlace[] {
-  // What was saved can have no dashboards at all, and the menu always leads to one.
-  const pages = saved.length ? saved : EMPTY
+export function dashboardPlaces(pages: LayoutPage[]): DashboardPlace[] {
   const ids = pageIds(pages)
   return pages.map((page, index) => ({
     id: ids[index]!,
@@ -86,7 +82,7 @@ export function DashboardsProvider({ children }: { children: ReactNode }) {
   return <DashboardsContext value={value}>{children}</DashboardsContext>
 }
 
-const FIRST = dashboardPlaces(EMPTY)
+const FIRST = dashboardPlaces([{ items: [] }])
 
 /** The dashboards in the menu, and which of them is open. Until it is known what was saved, there is only the first. */
 export function useDashboardPlaces() {

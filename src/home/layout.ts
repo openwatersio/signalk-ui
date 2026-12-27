@@ -76,9 +76,16 @@ export function readSaved(value: unknown): Saved {
   return saved
 }
 
-/** The pages to show: this person's, else the boat's, else a few widgets and every app. */
-export const pagesFor = (apps: App[], own: Saved = {}, boat: Saved = {}, starters: string[] = []): LayoutPage[] =>
-  own.pages ?? boat.pages ?? defaultPages(apps, starters)
+const EMPTY: LayoutPage[] = [{ items: [] }]
+
+/**
+ * The pages to show: this person's, else the boat's, else a few widgets and every app. There is always one, though what
+ * was saved can have none.
+ */
+export const pagesFor = (apps: App[], own: Saved = {}, boat: Saved = {}, starters: string[] = []): LayoutPage[] => {
+  const pages = own.pages ?? boat.pages ?? defaultPages(apps, starters)
+  return pages.length ? pages : EMPTY
+}
 
 /** Something Home shows: an app that is installed, or a widget. */
 export type Shown = { item: AppItem | FrameItem; app: App } | { item: WidgetItem; app?: undefined }

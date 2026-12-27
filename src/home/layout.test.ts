@@ -131,6 +131,11 @@ describe('readSaved', () => {
   })
 })
 
+it('has one page though none were saved', () => {
+  expect(pagesFor(apps, readSaved({ pages: [] }))).toEqual([{ items: [] }])
+  expect(pagesFor(apps, {}, readSaved({ pages: [null] }))).toEqual([{ items: [] }])
+})
+
 it('lists the most recently used first, then the rest by name', () => {
   expect(byLastUsed(apps, { c: 20, b: 10 }).map((app) => app.id)).toEqual(['c', 'b', 'a'])
   expect(byLastUsed(apps).map((app) => app.id)).toEqual(['a', 'b', 'c'])
