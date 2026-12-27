@@ -146,7 +146,7 @@ Check every button, menu item, field and page name against these.
 - **Nothing asks for what can't be done yet.** A bar, toast or button that calls for something shows when someone can do it, not before with its button grayed out. While updates are still installing there is no bar asking for a restart, since a restart would cut them off. How far they are is on their own page. A button that belongs to a form someone is filling in can stay in view until the form is ready.
 - **It's offered once.** What has the bar gets no toast, no row in Notifications and no button of its own on a page, though a page may still say that what it shows waits for it. A toast has a button only when it answers the one thing the toast is about.
 - **The phone apps have a row instead.** It is the first of Signal K's own in Notifications, follows the same rules, and counts on the badge that every page shows.
-- **It stays where there is no button to give.** With security off, Signal K refuses to restart itself. The bar is still there, without its button, and says to restart it by hand.
+- **It stays where there is no button to give.** With security disabled, Signal K refuses to restart itself. The bar is still there, without its button, and says to restart it by hand.
 
 ## Surfaces
 

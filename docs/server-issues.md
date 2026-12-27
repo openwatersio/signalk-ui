@@ -279,11 +279,11 @@ These would help other clients the most:
 - **What would need to change:** refuse a request whose `description` isn't text.
 - **Status:** not reported upstream.
 
-## Application data doesn't exist with security off
+## Application data doesn't exist with security disabled
 
-- **Where:** `src/interfaces/applicationData.js`. It stops before adding its routes when security is off, and answers every save with 405.
+- **Where:** `src/interfaces/applicationData.js`. It stops before adding its routes when security is disabled, and answers every save with 405.
 - **What happens:** an app has nowhere on the server to keep anything, for a person or for the boat, though anyone may change every other setting.
-- **Evidence:** 2.38.2's own code run with security off. Reading answers 404, and saving answers 405, "security is not enabled".
+- **Evidence:** 2.38.2's own code run with security disabled. Reading answers 404, and saving answers 405, "security is not enabled".
 - **In this UI:** Home's layout and dismissed plugins stay in the browser, so each device has its own.
 - **Status:** not reported upstream.
 
@@ -403,7 +403,7 @@ These would help other clients the most:
 - **Where:** `src/discovery.ts` and `src/interfaces/providers.ts`, behind `PUT /skServer/runDiscovery`.
 - **What happens:** a search listens on UDP ports 2000, 2002 and 2052 for 5 to 10 seconds, and nothing else can. A connection that is added on one of them meanwhile fails with "address already in use" and doesn't try again. A second search meanwhile hears nothing on them. Starting a search empties the server's list without telling anyone, so whoever connects next gets the last search's results. Saving with `wasDiscovered` before any search since a restart fails, because the list doesn't exist yet.
 - **Evidence:** read in 2.38.2.
-- **In this UI:** Add connection doesn't search again within ten seconds, and leaves out what already is a connection. It doesn't send `wasDiscovered`. Something from an earlier search can show up in the list after the connection to Signal K drops. A connection that is typed in for one of those ports, and added within ten seconds, needs to be turned off and on.
+- **In this UI:** Add connection doesn't search again within ten seconds, and leaves out what already is a connection. It doesn't send `wasDiscovered`. Something from an earlier search can show up in the list after the connection to Signal K drops. A connection that is typed in for one of those ports, and added within ten seconds, needs to be disabled and enabled again.
 - **What would need to change:** the ports would be shared or let go when a connection needs them, an empty list would be sent when a search starts, and the list would exist from the start.
 - **Status:** not reported upstream.
 
@@ -448,44 +448,44 @@ These would help other clients the most:
 - **Where:** `src/deltastats.ts`, `startDeltaStatistics`. It sends `uptime` in the `SERVERSTATISTICS` event, and no HTTP endpoint gives it.
 - **What happens:** with the `ws` interface off there is no live connection, so a client can't tell whether the server has restarted.
 - **Evidence:** reproduced on 2.38.2. With `ws` off, `/signalk/v1/stream` answers 404, and `/skServer/settings`, `loginStatus`, `nodeInfo` and `vessel` have no uptime or start time.
-- **In this UI:** the first restart after "Live data over WebSocket" is turned off shows by `/signalk/v1/stream` answering 404 once the server is back, with `ws` off in its settings. With live data still off, a later one is only known when this UI asked for it. After one done by hand, the bar that asks for a restart stays up.
+- **In this UI:** the first restart after "Live data over WebSocket" is disabled shows by `/signalk/v1/stream` answering 404 once the server is back, with `ws` off in its settings. With live data still disabled, a later one is only known when this UI asked for it. After one done by hand, the bar that asks for a restart stays up.
 - **What would need to change:** an HTTP answer, such as `/skServer/loginStatus`, would give the time the server started.
 - **Status:** not reported upstream.
 
-## Changing anything about security after turning it off stops the server
+## Changing anything about security after disabling it stops the server
 
 - **Where:** `src/serverroutes.ts`, `POST /skServer/disableSecurity`, and what changes security after it: `PUT /skServer/security/config`, adding a user, and answering a request for access.
-- **What happens:** turning security off moves `security.json` aside, and the running server keeps the old users until it restarts. Until then, a change reads the missing file and replaces the users in memory with nothing, or with only the user it added. Signal K then answers every request from someone signed in with an error, refuses to sign anyone in and won't restart itself. Someone has to restart it by hand.
+- **What happens:** disabling security moves `security.json` aside, and the running server keeps the old users until it restarts. Until then, a change reads the missing file and replaces the users in memory with nothing, or with only the user it added. Signal K then answers every request from someone signed in with an error, refuses to sign anyone in and won't restart itself. Someone has to restart it by hand.
 - **Evidence:** reproduced on 2.38.2. After `disableSecurity` and then `PUT /skServer/security/config`, `loginStatus` answered 500, signing in 502 and `/skServer/restart` 401. The other two are read in the code.
-- **In this UI:** once security is turned off, the Security, Users and Devices pages say that Signal K has to restart, and offer nothing to save. A page that was already open looks at the users before it sends any change to security. Someone who turns security off in the moment between that look and the change still causes it.
+- **In this UI:** once security is disabled, the Security, Users and Devices pages say that Signal K has to restart, and offer nothing to save. A page that was already open looks at the users before it sends any change to security. Someone who disables security in the moment between that look and the change still causes it.
 - **What would need to change:** `disableSecurity` could restart the server itself, or changes to security could be refused until it restarts. A flag in `loginStatus` would tell a client that security is about to go off. Today it can only tell from an empty list of users beside a backup.
 - **Status:** not reported upstream.
 
-## An admin's password can be guessed without limit with security off
+## An admin's password can be guessed without limit with security disabled
 
 - **Where:** `src/serverroutes.ts`, `POST /skServer/enableSecurity` with `restore`. Signing in is limited to a number of tries, and this isn't.
-- **What happens:** with security off, anyone on the network can try passwords for an earlier admin as fast as the server answers. The same password works once security is back on.
+- **What happens:** with security disabled, anyone on the network can try passwords for an earlier admin as fast as the server answers. The same password works once security is enabled again.
 - **Evidence:** reproduced on 2.38.2. 150 wrong passwords in a row each answered 401.
 - **In this UI:** nothing.
 - **What would need to change:** the limit that signing in has.
 - **Status:** not reported upstream.
 
-## The key behind every sign-in can be downloaded with security off
+## The key behind every sign-in can be downloaded with security disabled
 
-- **Where:** `src/serverroutes.ts`, `GET /skServer/backup`. With security off it answers anyone, and the backup has the whole configuration folder in it.
-- **What happens:** the backup holds `security.json.disabled`, with the users' password hashes, and `security-secret.key`, which signs every session. Turning security back on with the same users keeps the same key. Whoever took a copy can then sign in as anyone.
-- **Evidence:** reproduced on 2.38.2. A backup taken with security off, by someone who never signed in, had both files in it. That the key is enough to sign in as anyone is read in the code.
+- **Where:** `src/serverroutes.ts`, `GET /skServer/backup`. With security disabled it answers anyone, and the backup has the whole configuration folder in it.
+- **What happens:** the backup holds `security.json.disabled`, with the users' password hashes, and `security-secret.key`, which signs every session. Enabling security again with the same users keeps the same key. Whoever took a copy can then sign in as anyone.
+- **Evidence:** reproduced on 2.38.2. A backup taken with security disabled, by someone who never signed in, had both files in it. That the key is enough to sign in as anyone is read in the code.
 - **In this UI:** nothing prevents it. The feature page says that anyone could have copied the accounts. **Start over with a new admin** makes a new key, unless `SECRETKEY` sets one for the server.
-- **What would need to change:** leave both files out of a backup made with security off, and make a new key when security is turned back on. People and devices would then sign in again.
+- **What would need to change:** leave both files out of a backup made with security disabled, and make a new key when security is enabled again. People and devices would then sign in again.
 - **Status:** not reported upstream.
 
-## The server won't restart itself with security off
+## The server won't restart itself with security disabled
 
 - **Where:** `src/dummysecurity.ts`, `allowRestart`, which always returns false.
-- **What happens:** with security off, `PUT /skServer/restart` answers 401 "Restart not allowed" to everyone. The same people can save the server's settings, such as its features and network, and many of those take effect only after a restart. Turning security on needs one too.
+- **What happens:** with security disabled, `PUT /skServer/restart` answers 401 "Restart not allowed" to everyone. The same people can save the server's settings, such as its features and network, and many of those take effect only after a restart. Enabling security needs one too.
 - **Evidence:** reproduced on 2.38.2. Saving settings answered 200, and the restart after it 401.
-- **In this UI:** the bar has no button when security is off, and asks people to restart Signal K themselves.
-- **What would need to change:** `allowRestart` would allow it with security off, as saving settings is allowed. Anyone on the network could then restart the server, so it may be on purpose. If so, allowing it only while a saved change waits would be enough here.
+- **In this UI:** the bar has no button when security is disabled, and asks people to restart Signal K themselves.
+- **What would need to change:** `allowRestart` would allow it with security disabled, as saving settings is allowed. Anyone on the network could then restart the server, so it may be on purpose. If so, allowing it only while a saved change waits would be enough here.
 - **Status:** not reported upstream.
 
 ## Every value's units look stored when they are read together
@@ -574,7 +574,7 @@ These would help other clients the most:
 ## A removed Yacht Devices connection keeps sending
 
 - **Where:** `ydgw02.js` in `@canboat/canboatjs`, whose `end` does nothing, and `simple.js` in `@signalk/streams`, which has every Yacht Devices connection send through the same `ydwg02-out` event.
-- **What happens:** with `createDevice` on, a connection's device goes on sending its heartbeat after the connection is removed or turned off, until the server restarts. With another Yacht Devices connection open, its gateway sends them on. Two such connections at once also send each other's messages, so a boat with two buses gets both on each.
+- **What happens:** with `createDevice` on, a connection's device goes on sending its heartbeat after the connection is removed or disabled, until the server restarts. With another Yacht Devices connection open, its gateway sends them on. Two such connections at once also send each other's messages, so a boat with two buses gets both on each.
 - **Evidence:** reproduced with canboatjs 3.20.0 by ending its stream and listening for the event. That both connections listen to it was read in `simple.js`. Not tried with gateways.
 - **In this UI:** nothing. The admin UI's connections do the same.
 - **What would need to change:** `end` would stop the device, and each connection would have an event of its own.
@@ -605,7 +605,7 @@ These would help other clients the most:
 ## An answered warning can take the sound off the alarm after it
 
 - **Where:** `src/api/notifications/alarm.ts`, `alignAlarmMethod()`.
-- **What happens:** the server answers by taking `sound` out of the notification's own `method`, or everything when it is acknowledged. A plugin that raises the next level with the method it finds there then raises it without sound. The Anchor Alarm plugin does, in `getAnchorAlarmDelta`: with its warning turned on, silencing or acknowledging the warning means the alarm for a dragging anchor makes no sound. signalk-venus-plugin does too, in `convertAlarmToNotification`, so a Victron warning that someone answered and that then gets worse makes no sound. The server clears `silenced`, but nothing puts the sound back.
+- **What happens:** the server answers by taking `sound` out of the notification's own `method`, or everything when it is acknowledged. A plugin that raises the next level with the method it finds there then raises it without sound. The Anchor Alarm plugin does, in `getAnchorAlarmDelta`: with its warning enabled, silencing or acknowledging the warning means the alarm for a dragging anchor makes no sound. signalk-venus-plugin does too, in `convertAlarmToNotification`, so a Victron warning that someone answered and that then gets worse makes no sound. The server clears `silenced`, but nothing puts the sound back.
 - **Evidence:** a warning silenced on 2.38.2, then an alarm sent with the warning's method: it arrives with `method: ["visual"]` and `silenced: false`. What the Anchor Alarm plugin does is from reading its code. What the Victron plugin does was read in 2.4.1 and its main branch, and running the server's own `Alarm` with the values it sends gives the same silent alarm.
 - **In this UI:** that alarm shows and makes no sound, because it looks the same as one an admin turned the sound off for.
 - **What would need to change:** leave `method` as it was sent and say what was answered in `status` alone, or keep the original method beside it. The plugins could also stop copying.

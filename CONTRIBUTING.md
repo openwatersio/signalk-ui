@@ -74,7 +74,7 @@ To work against another Signal K server, skip `npm run server`, copy [.env.examp
 | `npm run screenshots`                   | Takes the pictures in the README and the feature pages again, into [docs/screenshots](docs/screenshots), using the browser tests' servers. [scripts/screenshots.spec.ts](scripts/screenshots.spec.ts) lists them |
 | `npm run gallery`                       | Takes a picture of each widget in every state. See [Widget gallery](#widget-gallery)                                                                                                                             |
 | `npm run build`                         | Builds the UI into `dist/`, which is what the plugin serves                                                                                                                                                      |
-| `npm run server -- --no-security`       | Runs the local server with security off                                                                                                                                                                          |
+| `npm run server -- --no-security`       | Runs the local server with security disabled                                                                                                                                                                     |
 
 Name a browser test file in full, with `.spec.ts`. The name is matched against the whole path, so in a folder called `addons-page` the word `addons` runs every test. When a test fails now and then, run it alone with `--repeat-each=12` before calling it random: a real bug often shows up that way.
 
