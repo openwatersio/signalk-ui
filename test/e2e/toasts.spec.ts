@@ -1,4 +1,4 @@
-import { expect, SIGNED_IN, test, type BrowserContext, type Locator, type Page } from '../fixtures'
+import { expect, SIGNED_IN, test, type BrowserContext, type Locator, type Page, type WebSocket } from '../fixtures'
 import { report } from '../report'
 import { SERVER_URL } from '../ports'
 import { askToRestart } from '../account'
@@ -22,13 +22,27 @@ const inMenu = (page: Page) =>
 
 /** Opens a page, and waits until it takes whatever comes next as new. */
 async function open(page: Page, address = './#/data') {
+  const sockets: Promise<unknown>[] = []
+  const listen = (socket: WebSocket) => {
+    if (!socket.url().includes('/signalk/v1/stream')) return
+    // Its answer to the question src/server/connection.ts asks last. The boat's own notifications come before it.
+    sockets.push(socket.waitForEvent('framereceived', ({ payload }) => String(payload).includes('"all-notified"')))
+  }
+  page.on('websocket', listen)
   await page.goto(address)
   await expect(inMenu(page)).toBeVisible()
   // What each list already held loads behind the page, and nothing shows when it has. On a busy computer the store takes
-  // seconds, and the page a while longer to take it in. What comes over the WebSocket has only the fixed time.
-  await Promise.all([page.waitForLoadState('networkidle'), page.waitForTimeout(1500)])
-  await page.evaluate(() => new Promise((done) => requestIdleCallback(done)))
+  // seconds, and the page a while longer to take it in.
+  await page.waitForLoadState('networkidle')
+  // A socket that the test answers for itself isn't among these, so its page only gets a fixed time.
+  await (sockets.length ? Promise.all(sockets) : page.waitForTimeout(1500))
+  page.off('websocket', listen)
+  await settle(page)
 }
+
+/** Waits until the page has drawn what it was last told. */
+const settle = (page: Page) =>
+  page.evaluate(() => new Promise((done) => setTimeout(() => requestIdleCallback(done), 50)))
 
 /** Reports from a page of its own, which a test can't disturb. */
 let boat: { page: Page; context: BrowserContext }
@@ -45,13 +59,14 @@ test.afterEach(async () => {
 })
 
 test('an alarm stays until someone answers it on any screen', async ({ page, context }) => {
+  await page.clock.install()
   await open(page)
   await says({ [FAST]: DRAGGING })
   const toast = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
   await expect(toast).toBeVisible()
   await expect(toast.getByRole('img', { name: 'Alarm' })).toBeVisible()
   // Longer than the others are shown for.
-  await page.waitForTimeout(10_000)
+  await page.clock.runFor(10_000)
   await expect(toast).toBeVisible()
 
   // It was there before this screen opened, and still needs an answer.
@@ -404,6 +419,7 @@ test('what was there before the connection dropped isn’t news when it is back'
 })
 
 test('someone asking for access reaches admins alone', async ({ page, browser, playwright }) => {
+  await page.clock.install()
   await open(page)
   const userId = `looks-${Date.now()}`
   await page.request.post(`/skServer/security/users/${userId}`, { data: { type: 'readonly', password: 'a-password' } })
@@ -419,7 +435,7 @@ test('someone asking for access reaches admins alone', async ({ page, browser, p
     await expect(toast).toBeVisible()
     await expect(toasts(other).getByRole('group')).toHaveCount(0)
     // Longer than the others are shown for.
-    await page.waitForTimeout(9000)
+    await page.clock.runFor(9000)
     await expect(toast).toBeVisible()
     await expect(toast.getByRole('button')).toHaveCount(1)
     await toasts(page).getByRole('link', { name: 'Mast display wants access' }).click()
@@ -483,6 +499,8 @@ test.describe('a failing plugin', () => {
 
   /** Turns a plugin on, and has the server say what `now` does of it. */
   async function pretend(page: Page, now: { type: string; message: string }) {
+    const statuses = () => JSON.stringify({ type: 'PROVIDERSTATUS', data: [{ id: ID, statusType: 'plugin', ...now }] })
+    let tell = () => {}
     await page.clock.install()
     await page.route('**/skServer/plugins', async (route) => {
       const response = await route.fetch()
@@ -497,20 +515,23 @@ test.describe('a failing plugin', () => {
       const server = socket.connectToServer()
       server.onMessage((message) => {
         const said = JSON.parse(String(message)) as { type?: string }
-        const data = [{ id: ID, statusType: 'plugin', ...now }]
-        socket.send(said.type === 'PROVIDERSTATUS' ? JSON.stringify({ ...said, data }) : message)
+        socket.send(said.type === 'PROVIDERSTATUS' ? statuses() : message)
       })
+      tell = () => socket.send(statuses())
     })
+    /** Changes what the server says of it, and has it say so at once instead of within five seconds. */
+    return async (next: typeof now) => {
+      now = next
+      tell()
+      await settle(page)
+    }
   }
   const row = (page: Page) => page.getByRole('main').getByRole('link', { name: /has a problem/ })
 
   test('is announced once it has failed for a minute', async ({ page }) => {
-    const now = { type: 'status', message: 'Started' }
-    await pretend(page, now)
+    const say = await pretend(page, { type: 'status', message: 'Started' })
     await open(page)
-    Object.assign(now, { type: 'error', message: 'No route to host' })
-    // The server says so every five seconds.
-    await page.waitForTimeout(6000)
+    await say({ type: 'error', message: 'No route to host' })
     await page.clock.fastForward(MINUTE / 2)
     await expect(toasts(page).getByRole('group')).toHaveCount(0)
     await page.clock.fastForward(MINUTE)
@@ -522,7 +543,7 @@ test.describe('a failing plugin', () => {
 
   test('is dismissed for every admin, until it fails again after it has worked', async ({ page, browser }) => {
     const now = { type: 'error', message: 'No route to host' }
-    await pretend(page, now)
+    const say = await pretend(page, now)
     const context = await browser.newContext({ storageState: SIGNED_IN })
     const other = await context.newPage()
     await pretend(other, now)
@@ -548,13 +569,11 @@ test.describe('a failing plugin', () => {
     await page.clock.fastForward(MINUTE + 5000)
     await expect(row(page)).toHaveCount(0)
 
-    Object.assign(now, { type: 'status', message: 'Started' })
-    await page.waitForTimeout(6000)
+    await say({ type: 'status', message: 'Started' })
     await page.clock.fastForward(10 * MINUTE)
     await page.clock.fastForward(5000)
     await expect.poll(async () => await (await page.request.get(DISMISSED)).json()).toEqual({})
-    Object.assign(now, { type: 'error', message: 'Still no route' })
-    await page.waitForTimeout(6000)
+    await say({ type: 'error', message: 'Still no route' })
     await page.clock.fastForward(MINUTE + 5000)
     await expect(row(page)).toBeVisible()
   })
