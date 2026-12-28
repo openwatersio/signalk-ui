@@ -49,7 +49,7 @@ const menu = (page: Page) => page.getByRole('navigation', { name: 'Main' })
 /** A dashboard's place in the menu, which is the one way to it. */
 const place = (page: Page, name: string) => menu(page).getByRole('link', { name, exact: true })
 /** Every place in the menu that shows, in order. */
-const places = (page: Page) => menu(page).locator('a:visible, button:visible')
+const places = (page: Page) => menu(page).locator('a:visible, button:visible:not([aria-label="Main menu"])')
 const naming = (page: Page) => page.locator('main').getByRole('textbox', { name: 'Dashboard name' })
 /** The dashboards, in the menu's order. */
 const dashboards = (page: Page) =>
