@@ -9,7 +9,7 @@ import { besideFor, type Arrangement } from './FramePage'
 import { GRID, SPANS } from './grid'
 import type { App, FrameItem, LayoutItem, Size, WidgetItem } from './model'
 import { Summary } from './Panel'
-import { drawnAt, rowsOf } from './places'
+import { drawnAt, ROWS } from './places'
 import { AROUND_EACH, LINES, type Spacing } from './spacing'
 
 /** How large each is before it is drawn smaller, about what a dashboard gets on such a screen, and how much smaller. */
@@ -96,12 +96,13 @@ export function DashboardDrawing({ items, apps, spacing, context, arrangement }:
         {arrangement === 'placed' ? (
           <span className={cn('relative flex-1', EDGE[spacing])}>
             <span className="relative block size-full">
+              {/* What a dashboard scrolls to is under the picture, which cuts it off. */}
               {[...places].map(([id, place]) => {
                 const item = byId.get(id)
                 return (
                   <span
                     key={id}
-                    style={percent(place, rowsOf(places))}
+                    style={percent(place, ROWS)}
                     className={cn(AROUND_EACH, item?.type !== 'app' && LINES)}
                   >
                     {draw(item, item?.type === 'widget' ? drawnAt(place, sizesOf(item)) : undefined)}

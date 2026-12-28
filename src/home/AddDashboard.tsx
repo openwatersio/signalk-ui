@@ -21,6 +21,8 @@ interface AddDashboardProps {
   apps?: App[]
   /** The chart app a dashboard with a chart is given. */
   chart?: App
+  /** Whether what the boat has could be read. Without it a template would be added with things missing, for good. */
+  isKnown: boolean
   /** Adds these, and shows the first: an empty dashboard, or as many as hold what a template makes. */
   onAdd: (made: Partial<LayoutPage>[]) => void
   /** Back to the widgets, which a dashboard is chosen among. */
@@ -41,6 +43,7 @@ export function AddDashboard({
   arrangement,
   apps = [],
   chart,
+  isKnown,
   onAdd,
   onBack,
   naming
@@ -58,11 +61,12 @@ export function AddDashboard({
   const unlessAdded = (act: () => void) => {
     if (!hasAdded.current) act()
   }
-  const offered = open
-    ? TEMPLATES.map((template) => ({ template, made: dashboardsFor(template, items, chart, apps) })).filter(
-        ({ made }) => made.length
-      )
-    : []
+  const offered =
+    open && isKnown
+      ? TEMPLATES.map((template) => ({ template, made: dashboardsFor(template, items, chart, apps) })).filter(
+          ({ made }) => made.length
+        )
+      : []
   const row =
     'flex w-full items-center gap-4 px-5 py-3 text-left outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset'
   return (

@@ -10,6 +10,7 @@ import {
   type Size,
   type WidgetItem
 } from '@/home/model'
+import { inCodeOrder } from '@/lib/names'
 import { typeOf } from '@/widgets/catalog'
 import { devicesOf } from '@/widgets/slots'
 import { COLUMNS, ROWS, type Place } from './places'
@@ -57,7 +58,7 @@ export type Part = { grow?: number } & (
   | { is: 'chart' }
   // The icon of every app.
   | { is: 'apps' }
-  // `most` is how many it shows, for devices that have a template of their own to show the others.
+  // `most` is how many it shows, for devices that have a template of their own to show the others. Its rules take turns.
   | { is: 'widgets'; rules: Rule[]; most?: number }
 )
 
@@ -111,7 +112,10 @@ export const TEMPLATES: Template[] = [
               is: 'widgets',
               grow: 2,
               most: 4,
-              rules: [{ each: ['tanks.fuel.*', 'tanks.freshWater.*'], widget: 'tank', size: '1x2' }]
+              rules: [
+                { each: 'tanks.fuel.*', widget: 'tank', size: '1x2' },
+                { each: 'tanks.freshWater.*', widget: 'tank', size: '1x2' }
+              ]
             }
           ]
         },
@@ -356,17 +360,27 @@ export function dashboardsFor(
     if (rule.slot) continue
     const kinds = [rule.each].flat(2).map((each) => each.slice(0, each.indexOf('*')))
     const kindOf = ({ root = '' }: WidgetItem) => kinds.findIndex((kind) => root.startsWith(kind))
-    const inOrder = (a: WidgetItem, b: WidgetItem) => kindOf(a) - kindOf(b) || ORDER.compare(a.root ?? '', b.root ?? '')
+    const inOrder = (a: WidgetItem, b: WidgetItem) =>
+      kindOf(a) - kindOf(b) ||
+      ORDER.compare(a.root ?? '', b.root ?? '') ||
+      // The numbers in 1 and 01 are equal.
+      inCodeOrder(a.root ?? '', b.root ?? '')
     left.set(rule, widgets.toSorted(inOrder))
   }
   for (const part of partsOf(template.body)) {
     if (part.is !== 'widgets' || part.most === undefined) continue
-    let room = part.most
-    for (const rule of part.rules) {
-      const some = left.get(rule)!.slice(0, room)
-      left.set(rule, some)
-      room -= some.length
-    }
+    const turns = part.rules.flatMap((rule) => left.get(rule)!.map((widget, turn) => ({ widget, turn })))
+    const shown = new Set(
+      turns
+        .toSorted((a, b) => a.turn - b.turn)
+        .slice(0, part.most)
+        .map(({ widget }) => widget)
+    )
+    for (const rule of part.rules)
+      left.set(
+        rule,
+        left.get(rule)!.filter((widget) => shown.has(widget))
+      )
   }
   let hasChart = !!chart && canHaveChart(template)
   let hasApps = apps.length > 0

@@ -136,6 +136,37 @@ for (const [screen, width, height] of [
     await expect(page.getByRole('textbox', { name: 'Dashboard name' })).toHaveValue('Tanks')
   })
 
+test('draws a dashboard that scrolls at its real height, cut off where the screen ends', async ({ page }) => {
+  await page.route('**/skServer/webapps', async (route) => {
+    const response = await route.fetch()
+    const more = Array.from({ length: 40 }, (_, at) => ({ name: `app-${at}`, signalk: { displayName: `App ${at}` } }))
+    await route.fulfill({ response, json: [...(await response.json()), ...more] })
+  })
+  await seed([{ items: [FREEBOARD] }])
+  await report(page)
+  await page.goto('./')
+  await offer(page)
+  const drawing = adding(page).getByRole('button', { name: /^Home/ }).locator('[inert]')
+  await expect(drawing.getByText('App 0', { exact: true })).toBeAttached()
+  const [all, tank] = [await drawing.boundingBox(), await drawing.locator('[data-widget="tank"]').first().boundingBox()]
+  // Its row is 6 of the 16 there are.
+  expect(tank!.height / all!.height).toBeGreaterThan(0.33)
+})
+
+test('offers no template when what the boat has couldn’t be read', async ({ page }) => {
+  await seed([{ items: [FREEBOARD] }])
+  let asked = 0
+  await page.route('**/signalk/v1/api/vessels/self?*', (route) => {
+    asked++
+    return route.fulfill({ status: 500, body: 'Broken' })
+  })
+  await page.goto('./')
+  await expect.poll(() => asked).toBe(3)
+  await offer(page)
+  await expect(adding(page).getByRole('button', { name: /^Empty dashboard/ })).toBeVisible()
+  await expect(adding(page).getByRole('heading', { name: 'Templates' })).toHaveCount(0)
+})
+
 test('Home can be added again, with the boat’s apps on it', async ({ page }) => {
   await seed([{ items: [FREEBOARD] }])
   await report(page)

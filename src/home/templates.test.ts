@@ -225,8 +225,20 @@ describe('a Home nobody has arranged', () => {
     const made = dashboardsFor(home, many.toReversed())
     expect(made).toHaveLength(1)
     expect(founds(made[0] as WidgetItem[]).toSorted()).toEqual(
-      ['electrical.batteries.1', 'electrical.batteries.2', ...[1, 10, 2, 3].map((at) => `tanks.fuel.${at}`)].toSorted()
+      [
+        ...['electrical.batteries.1', 'electrical.batteries.2'],
+        ...['tanks.fuel.1', 'tanks.fuel.2', 'tanks.freshWater.1', 'tanks.freshWater.2']
+      ].toSorted()
     )
+    // A kind takes the room another leaves.
+    const oneOfWater = many.filter(({ path }) => !/freshWater\.(2|3|10)/.test(path))
+    expect(founds(dashboardsFor(home, oneOfWater)[0] as WidgetItem[]).filter((root) => /tanks/.test(root))).toEqual([
+      ...[1, 2, 3].map((at) => `tanks.fuel.${at}`),
+      'tanks.freshWater.1'
+    ])
+    // The same ones whichever was heard first, when only a zero tells them apart.
+    const alike = ['house0', 'house01', 'house1'].map((id) => item(`electrical.batteries.${id}.voltage`))
+    expect(dashboardsFor(home, alike.toReversed())).toEqual(dashboardsFor(home, alike))
   })
 
   it('has every app however many there are, under what else is on it', () => {

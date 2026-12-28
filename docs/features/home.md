@@ -6,7 +6,7 @@ This page covers what Home does today. The [spec](../specs/home.md) has the desi
 
 ## Apps and widgets
 
-Apps and widgets share one grid, headed by the boat's name and what it is doing. A Home nobody has changed starts with batteries, wind, depth, speed, course and tanks, for a boat that reports them, followed by every installed app. It has two batteries and four tanks at most, and the others are on Electrical and Tanks. An app opens inside the UI, with the main menu still in reach.
+Apps and widgets share one grid, headed by the boat's name and what it is doing. A Home nobody has changed starts with batteries, wind, depth, speed, course and tanks, for a boat that reports them, followed by every installed app. It has two batteries and four tanks at most. The Electrical and Tanks dashboards have all of them. An app opens inside the UI, with the main menu still in reach.
 
 <img src="../screenshots/home.png" alt="Home in dark colors, with widgets for an engine, a battery, solar, tanks, speed, wind, depth and course, beside two apps" width="800">
 
@@ -44,7 +44,7 @@ A dashboard you add can be empty, or start from a template: Home, Underway, Elec
 
 ## Underway
 
-Underway starts with speed, depth, wind and course beside a chart. The wind's angle is on a dial, with the bow at the top. The chart is the one you opened last of Freeboard-SK, Binnacle and Caveman, or the first of them you have. Without any of them, the dashboard has no chart. It works as it does on its own, and it keeps running while you look at another dashboard.
+Underway starts with speed, depth, wind and course beside a chart. The apparent wind angle is on a dial, with the bow at the top. The chart is the one you opened last of Freeboard-SK, Binnacle and Caveman, or the first of them you have. Without any of them, the dashboard has no chart. It works as it does on its own, and it keeps running while you look at another dashboard.
 
 Any app can be shown on any dashboard this way. While editing a dashboard, choose Add, then App, and choose the app and Pane. For an app whose icon is on the dashboard already, touch the icon and choose Pane. Touch a pane while editing to turn it into its icon, remove it, or open its settings, where another app can take its place. A dashboard has up to four panes.
 
@@ -56,7 +56,7 @@ A phone, or any screen as short as a phone on its side, doesn't have room for th
 
 <img src="../screenshots/home-panes.png" alt="A dashboard on a tablet with a large chart, two smaller apps down the right side, and four readings along the bottom" width="800">
 
-Each reading starts as the first of a few values the boat reports for it. Depth is below the transducer, or else below the keel or the surface. Until you first change Home, the dashboard follows the boat: when a sensor goes quiet, the next one that still reports takes its place, and the chart changes when you open another chart app. After that each widget shows the value it was saved with, which you can change in its settings.
+Speed, depth, course and wind speed each start as the first of a few values the boat reports for it. Depth is below the transducer, or else below the keel or the surface. Until you first change Home, the dashboard follows the boat: when a sensor goes quiet, the next one that still reports takes its place, and the chart changes when you open another chart app. After that each widget shows the value it was saved with, which you can change in its settings.
 
 <img src="../screenshots/home-underway.png" alt="The Underway dashboard on a tablet, with a chart over two thirds of it and speed, depth, wind and course beside it" width="800">
 

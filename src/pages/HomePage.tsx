@@ -660,6 +660,7 @@ export function HomePage() {
                   arrangement={arrangement}
                   apps={apps.data}
                   chart={chart}
+                  isKnown={!unread}
                   onAdd={addDashboards}
                   onBack={() => {
                     setIsAddingPage(false)
