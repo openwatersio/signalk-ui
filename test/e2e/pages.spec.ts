@@ -63,16 +63,13 @@ const choose = async (page: Page, name: string) => {
   await page.getByRole('menuitem', { name }).click()
   await expect(page.locator('[role=menu]')).toHaveCount(0)
 }
-const addEmpty = async (page: Page, clickCount = 1) => {
+const addEmpty = async (page: Page, tap = (row: Locator) => row.click()) => {
   await page.locator('main').getByRole('button', { name: 'Add', exact: true }).first().click()
   await page
     .getByRole('dialog', { name: 'Add', exact: true })
     .getByRole('button', { name: 'Dashboard', exact: true })
     .click()
-  await page
-    .getByRole('dialog', { name: 'Add a dashboard' })
-    .getByRole('button', { name: /^Empty dashboard/ })
-    .click({ clickCount })
+  await tap(page.getByRole('dialog', { name: 'Add a dashboard' }).getByRole('button', { name: /^Empty dashboard/ }))
   await expect(naming(page)).toBeFocused()
 }
 /** Drags one thing onto another, and leaves it held. */
@@ -554,7 +551,16 @@ test('one that was added and isn’t kept leads back to where it started', async
 test('adding one from an empty dashboard starts editing', async ({ page }) => {
   await seed([{ items: [FREEBOARD] }, { id: 'e', name: 'Empty', items: [] }])
   await page.goto('./#/?page=e')
-  // On a slow device the new dashboard can show long after it was added.
+  await addEmpty(page)
+  await expect(naming(page)).toHaveValue('Dashboard 3')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(place(page, 'Empty')).toHaveAttribute('aria-current', 'page')
+  expect((await stored()).pages).toHaveLength(2)
+})
+
+test('on a slow device, a dashboard that was added is named and not the one before it', async ({ page }) => {
+  await seed([{ items: [FREEBOARD] }, { id: 'e', name: 'Empty', items: [] }])
+  await page.goto('./#/?page=e')
   const session = await page.context().newCDPSession(page)
   await session.send('Emulation.setCPUThrottlingRate', { rate: 20 })
   const focused = await page.evaluateHandle(() => {
@@ -564,14 +570,14 @@ test('adding one from an empty dashboard starts editing', async ({ page }) => {
     })
     return names
   })
-  // The second tap adds nothing.
-  await addEmpty(page, 2)
-  await expect(naming(page)).toHaveValue('Dashboard 3')
-  // Typing goes to the new one from the start, never to the one it was added from.
+  // It can seem that nothing happened, so someone taps again or closes the sheet.
+  await addEmpty(page, async (row) => {
+    await row.click({ clickCount: 2 })
+    await page.keyboard.press('Escape')
+  })
   expect(await focused.jsonValue()).toEqual(['Dashboard 3'])
-  await page.getByRole('button', { name: 'Cancel' }).click()
-  await expect(place(page, 'Empty')).toHaveAttribute('aria-current', 'page')
-  expect((await stored()).pages).toHaveLength(2)
+  await page.keyboard.type('Anchor')
+  await expect.poll(() => dashboards(page)).toEqual(['Home', 'Empty', 'Anchor'])
 })
 
 test('the bar takes over the name once it scrolls away, while editing too', async ({ page }) => {
