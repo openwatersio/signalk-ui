@@ -59,8 +59,9 @@ const AROUND: Record<Arrangement, Record<Spacing, string>> = {
   side: { none: '-mx-(--page-x)', tight: '-mx-(--page-x)', loose: '-mx-(--page-x)' },
   panel: { none: '-mx-(--page-x)', tight: '-mx-(--page-x)', loose: '-mx-(--page-x)' }
 }
-/** The frame on a phone on its side, and what is beside it. */
+/** The frame on a phone on its side, with half the space before what is beside it, which has the other half. */
 const FRAME: Record<Spacing, string> = { none: '', tight: 'mt-1 mr-1 mb-2 ml-2', loose: 'mt-2 mr-2 mb-4 ml-4' }
+const ALONE: Record<Spacing, string> = { none: '', tight: 'mr-2', loose: 'mr-4' }
 const BESIDE: Record<Spacing, string> = { none: '', tight: '-mt-2 -ml-1 px-1 pt-2 pb-1', loose: '-mt-2 -ml-2 p-2' }
 
 export interface FrameShown {
@@ -200,7 +201,7 @@ export function FramePage({
             'min-w-0',
             isPlaced && 'flex-1 shrink-0',
             // Two thirds, with the rest beside it.
-            arrangement === 'side' && cn('min-h-0 flex-[2]', FRAME[spacing]),
+            arrangement === 'side' && cn('min-h-0 flex-[2]', FRAME[spacing], !children && ALONE[spacing]),
             isPanel && 'min-h-0 flex-1'
           )}
         >

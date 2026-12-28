@@ -79,7 +79,7 @@ The grid is built from a list of dashboards, each a list of items. An item is an
 
 ### Editing
 
-Holding an app picks it up and starts editing in the same press, so it can be dragged straight to its new place. "Edit" in the dashboard's menu starts editing too. The apps wiggle, unless the device asks for less motion, and the page bar has Add, Done and the "…" menu, and Cancel once something has changed. While editing, an app follows a finger as soon as it moves, and it all scrolls from the space around the apps or when an app is dragged to the edge. A button on the corner of each icon removes it. Everything a drag does can also be done without one (move earlier, move later, remove), because drags fail on a wet screen.
+Holding an app picks it up and starts editing in the same press, so it can be dragged straight to its new place. "Edit" in the dashboard's menu starts editing too. The apps wiggle, unless the device asks for less motion, and the page bar has Add, Done and the "…" menu, and Cancel once something has changed. While editing, an app follows a finger as soon as it moves, and it all scrolls from the space above and below the apps and widgets or when one is dragged to the edge. The space between two is too narrow for a finger to scroll from. A button on the corner of each icon removes it. Everything a drag does can also be done without one (move earlier, move later, remove), because drags fail on a wet screen.
 
 Nothing is saved until Done, and Cancel leaves Home as it was. Leaving the page with changes asks first. Editing waits until the saved layout has loaded. For an admin, Done asks whether to save for them or for everyone.
 
@@ -214,7 +214,7 @@ The same dashboard can be opened on a laptop, a phone and a helm display. It is 
 | Screen | A dashboard with an app frame | Any other dashboard |
 | --- | --- | --- |
 | **Tablet,** held either way, laptop, helm | As arranged | As arranged |
-| **Phone** | The frame fills the screen. Everything else is in a panel at the bottom | Four columns, or three where the screen is under 360 points wide, in reading order, scrolling |
+| **Phone** | The frame fills the screen. Everything else is in a panel at the bottom | Four columns, or three on a narrow one, as its [spacing](#spacing) says, in reading order, scrolling |
 
 - **An upright tablet** shows the same arrangement with taller, narrower cells. Someone who wants another there gives it a [layout of its own](#a-layout-for-each-screen).
 - **Several frames:** a phone has room for the first alone, held either way, and so has any screen under 480 points tall. On its side it has everything else beside the frame. The other frames are icons among the widgets, and a touch opens one full screen. Moving one of those never makes it the first. One that was already running when the screen was turned keeps running.
@@ -303,7 +303,7 @@ A layout has an `id`, a `name` and a list of dashboards. The list is called `pag
 | Field | Meaning |
 | --- | --- |
 | `id`, `name`, `icon` | The dashboard. `icon` is one of a set of names this UI has pictures for |
-| `spacing` | `none`, `tight` or `loose`. A new dashboard is saved as `tight`. Without one, or with one a version doesn't know, it is `loose`. The iOS and Android apps don't read it |
+| `spacing` | `none`, `tight` or `loose`. A new dashboard is saved as `tight`, or as the full one it continues. Without one, or with one a version doesn't know, it is `loose`. The iOS and Android apps don't read it |
 | `items` | What is on it. A [widget](widgets.md#a-widget-on-a-dashboard), an app's icon as `app`, or an [app frame](#app-frames) as `frame` |
 | `id` of an item | Its own, for a widget or a frame, so one app can have several frames. An icon has the app's, since it is on a dashboard once. Versions 0.1 and 0.2 keep only the first of an icon that is on several dashboards |
 | `app` | The app a frame shows |

@@ -178,3 +178,41 @@ for (const [spacing, space, shown] of [
     expect(Math.round(all[1]!.left - all[0]!.right)).toBe(space)
     expect(Math.round(all[shown]!.top - all[0]!.bottom)).toBe(space)
   })
+
+for (const [spacing, space] of [
+  ['none', 0],
+  ['tight', 8],
+  ['loose', 16]
+] as const)
+  test(`on a phone, ${spacing} has the same space under the last one`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 760 })
+    await seed({ spacing, items: Array.from({ length: 32 }, (_, at) => widget(`w${at}`, [0, 0, 4, 4])) })
+    await page.goto('./')
+    const last = page.locator('main [data-widget]').last()
+    const under = async () => {
+      await page.locator('main').evaluate((main) => main.scrollTo(0, main.scrollHeight))
+      return Math.round((await box(page.locator('main'))).bottom - (await box(last)).bottom)
+    }
+    await expect(page.locator('main [data-widget]')).toHaveCount(32)
+    // The page's height can end in half a pixel, which scrolling rounds up.
+    await expect.poll(async () => Math.abs((await under()) - space)).toBeLessThanOrEqual(1)
+  })
+
+for (const [spacing, space] of [
+  ['tight', 8],
+  ['loose', 16]
+] as const)
+  test(`on a phone held sideways, a pane on its own has the same space around it with ${spacing}`, async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 })
+    await seed({ spacing, items: [PANE] })
+    await page.goto('./')
+    const pane = page.locator('main iframe:visible')
+    await expect(pane).toBeVisible()
+    const main = await box(page.locator('main'))
+    const its = await box(pane)
+    expect([its.left - main.left, main.right - its.right, main.bottom - its.bottom].map(Math.round)).toEqual([
+      space,
+      space,
+      space
+    ])
+  })
