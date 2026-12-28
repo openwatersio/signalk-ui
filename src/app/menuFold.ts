@@ -18,8 +18,12 @@ const show = (next: boolean) => {
 export function setMenuFolded(next: boolean) {
   // First, so it still folds where the browser's storage is full.
   show(next)
-  if (next) localStorage.setItem(KEY, FOLDED)
-  else localStorage.removeItem(KEY)
+  try {
+    if (next) localStorage.setItem(KEY, FOLDED)
+    else localStorage.removeItem(KEY)
+  } catch {
+    // It stays that way until the page closes.
+  }
 }
 
 // Another window on this screen. Its key is null when everything was cleared.
@@ -52,6 +56,8 @@ export function useFoldSwipe(isOff: boolean) {
     },
     onTouchMove: ({ touches }: TouchEvent) => {
       if (!from.current) return
+      // Another finger can have landed beside the menu, where its start isn't heard.
+      if (touches.length > 1) return void (from.current = undefined)
       const across = touches[0]!.clientX - from.current.x
       const down = Math.abs(touches[0]!.clientY - from.current.y)
       if (Math.max(Math.abs(across), down) < SWIPE_PX) return

@@ -267,7 +267,7 @@ The first is what everyone gets, and the second is there when it isn't enough.
 ### Moving between dashboards
 
 - **Each dashboard is a place in the [main menu](navigation.md),** first in the list, with its own icon and name. That is its one way in on every screen: there are no tabs, dots or swiping between them.
-- **The first is headed by [the boat's name](#the-header),** and every other by its own. The first is called Home and has a house for its icon until someone changes them.
+- **The first is headed by [the boat's name](#the-header),** with the time and what the boat is doing, unless an app is shown on it, which needs the height. Every other is headed by its own name. The first is called Home and has a house for its icon until someone changes them.
 - **On the web, Back returns to the page before,** as it does from any place in the menu. [The menu's spec](navigation.md#what-is-in-it) has the phones.
 - **The address holds the dashboard,** as `?page=` and the dashboard's id, so a link to it can be saved, shared or set as what a helm display opens on. The link stays good when the dashboard is renamed or moved. The menu's link to the first dashboard is `/`, which opens whichever is first. An address for one that is gone shows the first.
 - **An app frame keeps every touch that starts on it,** so dragging a chart pans the chart. Another dashboard is reached by its name in the menu.

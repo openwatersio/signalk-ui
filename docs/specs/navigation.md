@@ -18,9 +18,9 @@ A line parts the dashboards from the rest where there is room for one. In a menu
 
 A dashboard has one way in on every screen, which is its place in the menu. There are no tabs, dots or swiping between them. On the web, Back returns to the page before, as it does from any place in the menu. The phone apps follow each system: on [Android](../design/android.md#moving-around) Back leads to Home, and an iPhone has no Back between tabs.
 
-The first dashboard is headed by the boat's name, unless an app fills most of it, and every other one by its own name. A dashboard without an icon has a plain one in the menu, and nothing is saved for it.
+The first dashboard is headed by the boat's name, unless an app is shown on it, and every other one by its own name. A dashboard without an icon has a plain one in the menu, and nothing is saved for it.
 
-A side menu or a rail with more places than the screen has height for scrolls.
+A side menu or a rail with more places than the screen has height for scrolls, above Notifications and Settings, which stay in sight.
 
 ## On each screen
 
@@ -50,13 +50,13 @@ On the web, More opens a menu above the bar. On an iPhone it is the system's own
 
 ### Folding the side menu
 
-On the web, the side menu folds to icons with small names, the form it has beside an open app. An upright tablet always has that form.
+On the web, the side menu folds to icons with small names, the form it has beside an open app. A screen under 1024 px wide, such as most upright tablets, always has that form.
 
 - **A button at the head of the menu** folds and opens it. It is beside the logo, and in its place while the menu is folded. It is there on a touch screen too, since nothing shows that a swipe is possible, and one can fail on a wet screen. A screen reader hears "Main menu", and whether it is expanded.
 - **A finger on the menu** folds it by going left and opens it by going right. It counts once it has gone 40 px, mostly sideways. Going up or down scrolls a long menu.
 - **At the screen's edge** a swipe is the browser's or the device's own, which goes back. One that starts within 24 px of it does nothing here.
 - **While dashboards are arranged,** a finger on one drags it. The rest of the menu still folds.
-- **The screen remembers one choice,** whatever page is open and whoever uses it, so it is kept on the device. Opening an app doesn't change it. Beside an open app and on an upright tablet there is no button, and a swipe does nothing.
+- **The screen remembers one choice,** whatever page is open and whoever uses it, so it is kept on the device. Opening an app doesn't change it. Beside an open app and on those narrower screens there is no button, and a swipe does nothing.
 
 ## Editing the dashboards
 

@@ -60,6 +60,9 @@ function Frame() {
   )
 }
 
+/** What the browser keeps of a finger on the menu, which folds it by going sideways: scrolling and zooming. */
+const SWIPED = 'lg:touch-pan-y lg:touch-pinch-zoom'
+
 function Menu({ isBesideApp }: { isBesideApp: boolean }) {
   const isFolded = useMenuFolded()
   const swipe = useFoldSwipe(isBesideApp)
@@ -120,9 +123,8 @@ function Menu({ isBesideApp }: { isBesideApp: boolean }) {
         aria-label="Main"
         {...swipe}
         className={cn(
-          'grid flex-none auto-cols-fr grid-flow-col border-t bg-card pb-[env(safe-area-inset-bottom)] md:flex md:w-24 md:flex-col md:gap-1 md:overflow-y-auto md:border-t-0 md:border-r md:p-3 md:pt-[calc(0.75rem+env(safe-area-inset-top))]',
-          // A finger going sideways folds it, and one going up or down scrolls it.
-          !isBesideApp && 'lg:touch-pan-y',
+          'grid flex-none auto-cols-fr grid-flow-col border-t bg-card pb-[env(safe-area-inset-bottom)] md:flex md:w-24 md:flex-col md:gap-1 md:border-t-0 md:border-r md:p-3 md:pt-[calc(0.75rem+env(safe-area-inset-top))] md:[@media(max-height:28rem)]:pb-[max(0.375rem,env(safe-area-inset-bottom))]',
+          !isBesideApp && SWIPED,
           isWide && 'lg:w-60'
         )}
       >
@@ -130,17 +132,19 @@ function Menu({ isBesideApp }: { isBesideApp: boolean }) {
         <div
           className={cn(
             'hidden flex-none items-center justify-center px-2 pt-3 pb-4 md:flex md:[@media(max-height:28rem)]:hidden',
-            !isBesideApp && 'lg:justify-between lg:px-0 lg:pt-1.5 lg:pb-2.5 lg:[@media(max-height:28rem)]:flex lg:[@media(max-height:28rem)]:py-0'
+            !isBesideApp &&
+              'lg:justify-between lg:px-0 lg:pt-1.5 lg:pb-2.5 lg:[@media(max-height:28rem)]:flex lg:[@media(max-height:28rem)]:py-0'
           )}
         >
           <Logo className={cn('h-8', !isBesideApp && 'lg:hidden')} />
           {isWide && <Logo name className="ml-3 hidden h-6 lg:block" />}
-          {/* An app has the room for the names, and so does an upright tablet, whatever was chosen. */}
+          {/* Beside an app and on a narrower screen there is no room for the names, whatever was chosen. */}
           {!isBesideApp && (
             <Button
               variant="ghost"
               size="icon"
               aria-label="Main menu"
+              title="Main menu"
               aria-expanded={!isFolded}
               onClick={() => setMenuFolded(!isFolded)}
               className={cn(
@@ -152,11 +156,19 @@ function Menu({ isBesideApp }: { isBesideApp: boolean }) {
             </Button>
           )}
         </div>
-        {dashboards.map(item)}
-        <hr className="mx-3 my-2 hidden flex-none md:block md:[@media(max-height:28rem)]:my-0" />
-        {rest.map(item)}
-        {/* One row with the rest on a phone, and pushed to the foot of the side menu. */}
-        <div className="contents md:mt-auto md:flex md:flex-none md:flex-col md:gap-1">
+        {/* Scrolls by itself, so Notifications is always in sight below it. */}
+        <div
+          className={cn(
+            'contents md:-mx-3 md:flex md:min-h-0 md:flex-1 md:flex-col md:gap-1 md:overflow-y-auto md:px-3',
+            !isBesideApp && SWIPED
+          )}
+        >
+          {dashboards.map(item)}
+          <hr className="mx-3 my-2 hidden flex-none md:block md:[@media(max-height:28rem)]:my-0" />
+          {rest.map(item)}
+        </div>
+        {/* One row with the rest on a phone, and at the foot of the side menu. */}
+        <div className="contents md:flex md:flex-none md:flex-col md:gap-1">
           <Notifications isWide={isWide} />
           {item(settings)}
         </div>
