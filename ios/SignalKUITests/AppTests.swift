@@ -1455,7 +1455,8 @@ private final class Way: @unchecked Sendable {
         self.server = .hostPort(host: .init(url.host()!), port: .init(rawValue: UInt16(url.port!))!)
         let listener = try NWListener(using: .tcp)
         self.listener = listener
-        listener.newConnectionHandler = { [unowned self] in accept($0) }
+        // One can come just after the test has ended.
+        listener.newConnectionHandler = { [weak self] in if let self { accept($0) } else { $0.cancel() } }
         let states = AsyncStream<NWListener.State> { states in listener.stateUpdateHandler = { states.yield($0) } }
         listener.start(queue: queue)
         for await state in states {
