@@ -197,7 +197,8 @@ export function DataPage() {
   const navigate = useNavigate()
   const strip = useFollow(
     trail.map((c) => (c.kind === 'vessels' ? c.kind : `${c.kind}:${c.context}:${c.path}`)).join(' '),
-    isPending
+    isPending,
+    sideBySide
   )
 
   // Side by side, every column is there to scroll back to. A phone shows the last one.
@@ -467,19 +468,20 @@ export function DataPage() {
 }
 
 /** Scrolls the strip of columns to its end whenever the trail changes, so the newest column slides into view. */
-function useFollow(trail: string, isPending: boolean) {
+function useFollow(trail: string, isPending: boolean, sideBySide: boolean) {
   const strip = useRef<HTMLDivElement>(null)
   const hasScrolled = useRef(false)
   useEffect(() => {
     const element = strip.current
-    if (!element) return
+    // There is no strip until the page has been measured, which is after its first render.
+    if (!element || !sideBySide) return
     // Already showing the end, as after picking something else in the last column. Scrolling anyway makes Safari re-snap.
     if (hasScrolled.current && element.scrollLeft + element.clientWidth >= element.scrollWidth - 1) return
     // The first time it jumps. After that it slides, unless motion is turned down.
     const slides = hasScrolled.current && !matchMedia('(prefers-reduced-motion: reduce)').matches
     element.scrollTo({ left: element.scrollWidth, behavior: slides ? 'smooth' : 'instant' })
     hasScrolled.current = true
-  }, [trail, isPending])
+  }, [trail, isPending, sideBySide])
   return strip
 }
 
