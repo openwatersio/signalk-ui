@@ -361,6 +361,7 @@ test('pauses the values everywhere in Data, but not what needs someone', async (
   // Leaving Data resumes, so nobody comes back to old values.
   await pause(page)
   await page.getByRole('link', { name: 'Settings' }).first().click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
   await report(page, { 'environment.inside.pauseTest': 44, 'notifications.environment.inside.pauseTest': null })
   await page.goBack()
   await expect(row).toContainText('44')
