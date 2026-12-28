@@ -46,23 +46,26 @@ const box = async (it: Locator) => {
   const { x, y, width, height } = (await it.boundingBox())!
   return { left: x, top: y, right: x + width, bottom: y + height }
 }
-/** From the page's left to the first, between two, and from the last to the page's right and bottom. */
-const gaps = async (page: Page) => {
-  await expect(page.locator('main [data-widget]:visible').first()).toBeVisible()
-  const main = await box(page.locator('main'))
-  const all = [
-    ...(await page.locator('main iframe:visible').all()),
-    ...(await page.locator('main [data-widget]:visible').all())
-  ]
-  const [first, ...rest] = await Promise.all(all.map(box))
-  const last = rest.at(-1)!
-  return {
-    left: Math.round(first!.left - main.left),
-    between: [first!, ...rest].slice(1).map((each, index) => Math.round(each.left - [first!, ...rest][index]!.right)),
-    right: Math.round(main.right - last.right),
-    bottom: Math.round(main.bottom - first!.bottom)
-  }
-}
+/**
+ * From the page's left to the first, between two, and from the last to the page's right and bottom. Measured in one
+ * step, so nothing leaves between finding it and measuring it while the dashboard changes.
+ */
+const gaps = (page: Page) =>
+  page.locator('main').evaluate((main) => {
+    const page = main.getBoundingClientRect()
+    const all = ['iframe', '[data-widget]']
+      .flatMap((kind) => [...main.querySelectorAll(kind)])
+      .filter((it) => it.checkVisibility({ visibilityProperty: true }))
+      .map((it) => it.getBoundingClientRect())
+    const first = all[0]
+    const last = all.at(-1)
+    return {
+      left: first && Math.round(first.left - page.left),
+      between: all.slice(1).map((each, index) => Math.round(each.left - all[index]!.right)),
+      right: last && Math.round(page.right - last.right),
+      bottom: first && Math.round(page.bottom - first.bottom)
+    }
+  })
 
 test('a dashboard keeps the space someone chooses', async ({ page }) => {
   await seed({ name: 'Chart', spacing: 'tight', items: [PANE, ...BOTH] })
