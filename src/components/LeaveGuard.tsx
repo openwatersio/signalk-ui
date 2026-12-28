@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { useBlocker, type Location } from 'react-router'
 import { Confirm } from '@/components/Confirm'
 import { guardUnsaved } from '@/lib/unsaved'
@@ -25,6 +25,7 @@ export function LeaveGuard({ when, isSaving = false, stays, children }: LeaveGua
       (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search) &&
       !(nextLocation.state as typeof SAVED | null)?.saved
   )
+  const isLeaving = useRef(false)
   useEffect(() => (when ? guardUnsaved() : undefined), [when])
   useEffect(() => {
     if (!asks) return
@@ -44,8 +45,15 @@ export function LeaveGuard({ when, isSaving = false, stays, children }: LeaveGua
       action="Leave"
       cancel="Keep editing"
       destructive
-      onConfirm={() => blocker.proceed?.()}
-      onClose={() => blocker.state === 'blocked' && blocker.reset()}
+      onConfirm={() => {
+        isLeaving.current = true
+        blocker.proceed?.()
+      }}
+      onClose={() => {
+        // It also closes after "Leave". Going back happens a moment later, and a reset before that would block it again.
+        if (!isLeaving.current && blocker.state === 'blocked') blocker.reset()
+        isLeaving.current = false
+      }}
     >
       {children ?? 'Your changes to these settings will be lost.'}
     </Confirm>

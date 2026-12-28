@@ -647,6 +647,22 @@ test('asks before leaving an unsaved source priority', async ({ page }) => {
   expect(await asks()).toBe(false)
 })
 
+test('asks once before a browser’s Back leaves an unsaved source priority', async ({ page }) => {
+  await page.goto('#/settings/server')
+  await page.getByRole('link', { name: /^Source priority/ }).click()
+  const delay = page.getByLabel('Delay (seconds)')
+  await delay.fill('30')
+  await page.goBack()
+  const dialog = page.getByRole('alertdialog', { name: 'Leave without saving?' })
+  await dialog.getByRole('button', { name: 'Keep editing' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(delay).toHaveValue('30')
+  await page.goBack()
+  await dialog.getByRole('button', { name: 'Leave' }).click()
+  await expect(page).toHaveURL(/#\/settings\/server$/)
+  await expect(dialog).toHaveCount(0)
+})
+
 test('saves data timeouts', async ({ page }) => {
   await page.goto('#/settings/timeouts')
   await page.getByRole('switch', { name: 'Clear values that stop arriving' }).click()
