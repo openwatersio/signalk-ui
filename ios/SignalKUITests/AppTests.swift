@@ -892,13 +892,16 @@ final class AppTests: XCTestCase {
         see(sheet)
         close()
 
-        // Nobody else has it.
+        // Nobody else has it. An alarm keeps it from being offered first.
+        try await raise("mob", "emergency", "")
+        see(line)
         try await touch(page.links["Slow"])
         see(downloading)
+        way.finish("/slow.csv")
+        XCTAssertTrue(downloading.waitForNonExistence(timeout: 10 * patience), "Still downloading")
         goBack()
         XCTAssertTrue(page.waitForNonExistence(timeout: 10 * patience), "The web app is still open")
-        way.finish("/slow.csv")
-        try await Task.sleep(for: .seconds(2))
+        try await raise("mob", "normal", "")
         go(to: "Settings")
         openBoat()
         see(app.buttons["Sign out"]).tap()
