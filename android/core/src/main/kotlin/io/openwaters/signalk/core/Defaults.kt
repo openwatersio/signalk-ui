@@ -5,6 +5,8 @@ internal class Defaults(
     /** The range a gauge shows, in the units the value is stored in. */
     val lower: Double? = null,
     val upper: Double? = null,
+    /** Where zero is on a dial, when it isn't at the top. */
+    val zero: String? = null,
     /** The unit that [displayFormat] is for. */
     val targetUnit: String? = null,
     val displayFormat: String? = null,

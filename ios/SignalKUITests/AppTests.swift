@@ -577,6 +577,54 @@ final class AppTests: XCTestCase {
         see(app.staticTexts["Raw data"])
     }
 
+    /// A switch on Home writes to the boat, and shows what the boat says came of it.
+    @MainActor func testSwitchOnHome() async throws {
+        let home = "/signalk/v1/applicationData/user/signalk-ui/1.0.0/home", light = "electrical.switches.anchorLight.state"
+        let kept = try await admin("GET", "/signalk/v1/applicationData/user/signalk-ui/1.0.0")
+        nonisolated(unsafe) let before = (kept as? [String: Any])?["home"] as? [String: Any] ?? [:]
+        let boat = Boat(address: servers[1])
+        addTeardownBlock { try await boat.admin("POST", home, before) }
+        let others = ["Cabin light": "1x1", "Deck light": "1x2", "Steaming light": "2x2"]
+        func path(_ name: String) -> String { name == "Anchor light" ? light : "electrical.switches.\(name.prefix { $0 != " " }.lowercased()).state" }
+        let sizes = others.merging(["Anchor light": "2x1"]) { $1 }.sorted { $0.key < $1.key }
+        try await report(
+            Dictionary(uniqueKeysWithValues: sizes.map { (path($0.key), false) }),
+            meta: Dictionary(uniqueKeysWithValues: sizes.map { (path($0.key), ["supportsPut": true, "displayName": $0.key]) }), on: 1)
+        let items = sizes.map { name, size -> [String: Any] in
+            ["type": "widget", "id": size, "widget": "switch", "size": size, "paths": ["value": ["path": path(name)]]]
+        }
+        _ = try await admin("POST", home, ["pages": [["items": items]]])
+        let way = try await Way(to: servers[1])
+        // From the start, so that no connection stays open past an answer that is given later.
+        way.pages["/nothing"] = ("text/plain", "")
+        launch()
+        connect(to: way.address)
+        see(app.buttons["Sign in with a password"]).tap()
+        signIn()
+        go(to: "Home")
+
+        let control = see(app.switches["Anchor light"].firstMatch)
+        for name in others.keys { XCTAssertTrue(see(app.switches[name].firstMatch).isHittable, name) }
+        XCTAssertEqual(control.value as? String, "Off")
+        // Nothing takes the write on this server, which says so.
+        control.tap()
+        let notice = app.alerts["Couldn’t change it"]
+        see(notice)
+        picture("1 A write that failed")
+        notice.buttons["Close"].tap()
+        XCTAssertEqual(control.value as? String, "Off")
+
+        way.pages["PUT /signalk/v1/api/vessels/self/electrical/switches/anchorLight/state"] =
+            ("application/json", #"{"state": "COMPLETED", "statusCode": 200}"#)
+        control.tap()
+        try await report([light: true], on: 1)
+        await fulfillment(of: [expectation(for: NSPredicate(format: "value == 'On'"), evaluatedWith: control)], timeout: 10 * patience)
+        picture("2 On, as the boat reports", after: 1)
+        // The rest of the tile opens the value.
+        app.staticTexts["Anchor light"].firstMatch.tap()
+        see(app.staticTexts["Raw data"])
+    }
+
     /// A new install has the demo to look at. Removing it takes it out of the list, and the way back to it stays.
     @MainActor func testDemoBoat() {
         launch()

@@ -279,6 +279,15 @@ These would help other clients the most:
 - **What would need to change:** every answer would be JSON, or these would say `text/plain` as their neighbors do.
 - **Status:** not reported upstream.
 
+## A write takes the path as it is spelled in the address
+
+- **Where:** `src/put.ts`, for `PUT /signalk/v1/api/vessels/self/<path>`. It makes the path from `req.path`, which Express doesn't decode.
+- **What happens:** a path with anything escaped in it isn't found, even where the escape stands for the same character. A client library that escapes more than it has to can't write to a path with a hyphen in it.
+- **Evidence:** reproduced on the server the tests run against: a `PUT` to `…/electrical/switches/bilge%2Dpump/state` answers 405, "PUT not supported for electrical.switches.bilge%2Dpump.state".
+- **In this UI:** the web escapes a path with `encodeURIComponent`, which leaves hyphens alone, and the iOS app escapes only what an address can't hold.
+- **What would need to change:** decode each part of the path before looking it up.
+- **Status:** not reported upstream.
+
 ## A path stays marked as writable after its plugin stops
 
 - **Where:** `src/interfaces/plugins.ts`, `registerPutHandler`, which sends `supportsPut: true` in the path's metadata. `deRegisterActionHandler` in `src/put.ts` sends nothing when the plugin stops. A WASM plugin's handler does send `supportsPut: false` (`src/wasm/bindings/env-imports.ts`).

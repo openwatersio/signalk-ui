@@ -155,14 +155,20 @@ class ContractTest(@Suppress("unused") private val name: String, private val che
                 },
                 "widgets" to { c ->
                     val widget = Widget("w", c["item"]!!)
-                    val reading = BoatData.from(c["tree"]!!).read(widget, c["definitions"])
+                    val drawing = BoatData.from(c["tree"]!!).draw(widget, c["definitions"])
+                    // The cases have the number that matters most: the one in the worst zone, or else the first that is reported.
+                    val file = WidgetFile.ALL[widget.kind]
+                    val reported = file?.slots.orEmpty().filter { it.id in drawing.slots }
+                    val id = (reported.find { drawing.level != null && drawing.slots[it.id]?.level == drawing.level } ?: reported.firstOrNull())?.id
+                    val main = drawing.slots[id]
+                    val word = file?.fields?.find { it.id == id }?.label ?: id?.takeIf { file!!.fields.any { it.of == id } }?.let(::pathName)
                     val actual = mapOf(
-                        "size" to "${widget.size.columns}x${widget.size.rows}", "title" to reading.title, "short" to reading.short,
-                        "called" to reading.called?.name?.lowercase(), "note" to reading.note, "word" to reading.word,
-                        "text" to reading.number.text.takeIf { reading.note == null }, "unit" to reading.unit,
-                        "side" to if (reading.number.isSided) reading.number.side?.name?.lowercase() ?: "null" else null,
-                        "state" to reading.level?.name?.lowercase(), "message" to reading.message,
-                        "isStale" to "true".takeIf { reading.isStale }, "opens" to reading.opens,
+                        "size" to "${widget.size.columns}x${widget.size.rows}", "title" to drawing.title, "short" to drawing.short,
+                        "called" to drawing.called?.name?.lowercase(), "note" to drawing.note, "word" to word,
+                        "text" to main?.number?.text, "unit" to main?.unit,
+                        "side" to if (main?.number?.isSided == true) main.number.side?.name?.lowercase() ?: "null" else null,
+                        "state" to main?.level?.name?.lowercase(), "message" to main?.message,
+                        "isStale" to "true".takeIf { main?.isStale == true }, "opens" to main?.path,
                     ).filterValues { it != null }
                     assertEquals(c["expected"].fields.mapValues { it.value.string ?: it.value.text }.toSortedMap(), actual.toSortedMap())
                 },

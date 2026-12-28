@@ -56,11 +56,12 @@ import io.openwaters.signalk.R
 import io.openwaters.signalk.core.BoatApp
 import io.openwaters.signalk.core.BoatData
 import io.openwaters.signalk.core.Home
-import io.openwaters.signalk.core.read
+import io.openwaters.signalk.core.draw
 import io.openwaters.signalk.pictureFilter
 import io.openwaters.signalk.server.Servers
 import io.openwaters.signalk.server.Session
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonPrimitive
 
 /** What someone arranged for the boat, its numbers among its web apps. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -111,7 +112,10 @@ fun HomePage(
                     Arranged(items, padding) { item ->
                         when (item) {
                             is Home.Item.App -> AppTile(item.app, onApp) { AppIcon(item.app, url, isConnected = state.url != null, pictures, size = 56.dp) }
-                            is Home.Item.Tile -> WidgetTile((data?.data ?: BoatData()).read(item.widget, definitions), item.size, onValue)
+                            is Home.Item.Tile -> WidgetTile(
+                                (data?.data ?: BoatData()).draw(item.widget, definitions), item.size, onValue,
+                                onSwitch = if (state.access?.canWrite != true) null else { path, isOn -> session.put(path, JsonPrimitive(isOn)) },
+                            )
                         }
                     }
                 }
@@ -133,7 +137,7 @@ private fun Arranged(items: List<Home.Item>, padding: PaddingValues, tile: @Comp
             maxWidth < 640.dp -> 4
             else -> ((maxWidth + SPACING) / (112.dp + SPACING)).toInt()
         }
-        HomeGrid(items.map { it.size }, columns, rowHeight = 96.dp * scale.coerceAtLeast(1f), SPACING) {
+        HomeGrid(items.map { it.size }, columns, rowHeight = 124.dp * scale.coerceAtLeast(1f), SPACING) {
             items.forEach { key(it.id) { tile(it) } }
         }
     }
