@@ -86,16 +86,16 @@ jobs:
             exit 1
           done
 
-      # After the servers, because a simulator that is starting slows down their installation, and before the builds, which
-      # slow down the simulator.
+      # Tests that find no servers are skipped, which would pass without testing anything.
+      - shell: bash
+        run: swift test --package-path ios/Core 2>&1 | tee "$RUNNER_TEMP/core.log" && grep -q 'Suite SessionTests passed' "$RUNNER_TEMP/core.log"
+
+      # After the servers and the core tests, which take several times longer beside a simulator that is starting, and before
+      # the app's build, which slows down the simulator.
       - name: Start the simulator
         run: |
           id=$(scripts/start-simulator.sh 'iPhone 18 Pro')
           echo "SIMULATOR=$id" >> "$GITHUB_ENV"
-
-      # Tests that find no servers are skipped, which would pass without testing anything.
-      - shell: bash
-        run: swift test --package-path ios/Core 2>&1 | tee "$RUNNER_TEMP/core.log" && grep -q 'Suite SessionTests passed' "$RUNNER_TEMP/core.log"
 
       - run: >-
           node scripts/test-logs/xcode.mjs test -project ios/SignalK.xcodeproj -scheme SignalK
