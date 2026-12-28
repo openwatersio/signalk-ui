@@ -223,10 +223,13 @@ export function HomePage() {
   }, [isEditing, setArrange])
   const naming = useRef<HTMLInputElement>(null)
   const addDashboard = (made?: Partial<Pages>) => {
-    setIsAddingPage(false)
     // From an empty dashboard it can be added without editing first.
     const now = draft ?? edit()
-    if (!now) return cannotSave('Home can’t be changed right now.')
+    if (!now) {
+      setIsAddingPage(false)
+      return cannotSave('Home can’t be changed right now.')
+    }
+    // The sheet closes when the new one shows, so the focus goes to its name and not to the one it is added from.
     const next = [...now, newPage(now, made)]
     setDraft(next)
     open(next.length - 1, next)
