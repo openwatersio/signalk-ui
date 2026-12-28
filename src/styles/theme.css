@@ -181,7 +181,7 @@ html[data-photo] nav[aria-label='Main'] {
   border-color: transparent;
 }
 /* Words that sit straight on the photo need an edge. */
-html[data-photo] main :is(h1, [data-on-photo], ul:not([aria-label='Now']) a, [data-credit]) {
+html[data-photo] main :is(h1, [data-on-photo], ul:not([aria-label='Now']) a) {
   text-shadow: 0 1px 3px rgb(0 0 0 / 0.7);
 }
 /*

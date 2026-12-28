@@ -23,7 +23,6 @@ test.beforeEach(async ({ page, playwright, baseURL }) => {
     route.fulfill({ contentType: 'text/html', body: '<p>Chart</p>' })
   )
   admin = await playwright.request.newContext({ baseURL, storageState: SIGNED_IN })
-  // The credit for a photo is under a dashboard.
   await admin.post(HOME, { data: { background: { kind: 'none' } } })
 })
 test.afterEach(async () => {

@@ -31,7 +31,6 @@ const forget = async () => {
   for (const scope of ['user', 'global']) await admin.post(`${APP_DATA}/${scope}/${HOME}`, { data: {} })
 }
 const seed = async (pages: object[]) => {
-  // Without a photo, whose credit would take some of the height.
   const home = { pages, background: { kind: 'none' } }
   expect((await admin.post(`${APP_DATA}/user/${HOME}`, { data: home })).ok()).toBe(true)
 }
@@ -826,16 +825,6 @@ test.describe('on a phone', () => {
     await expect(first.locator('.tabular-nums')).toContainText('0.8')
     expect(await colorOf(first.locator('.tabular-nums'))).toBe(plain)
     expect(await colorOf(first.locator('.truncate'))).not.toBe(await colorOf(second.locator('.truncate')))
-  })
-
-  test('says who took the photo while the panel is closed', async ({ page }) => {
-    const home = { pages: TWO, background: { kind: 'auto' } }
-    expect((await admin.post(`${APP_DATA}/user/${HOME}`, { data: home })).ok()).toBe(true)
-    await standIn(page)
-    await openPage(page)
-    await expect(handle(page)).toHaveAttribute('aria-expanded', 'false')
-    await expect(page.getByText('Photo by')).toHaveCount(1)
-    await expect(page.getByText('Photo by')).toBeInViewport({ ratio: 1 })
   })
 
   for (const width of [320, 390])
