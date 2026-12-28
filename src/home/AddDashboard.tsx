@@ -70,7 +70,7 @@ export function AddDashboard({ open, onOpenChange, items, chart, onAdd, onBack, 
         </button>
         {offered.length > 0 && (
           <section aria-labelledby={heading} className="border-t">
-            <h3 id={heading} className="px-5 pt-5 pb-2 text-[17px] leading-6 font-semibold">
+            <h3 id={heading} className="px-5 pt-5 pb-2 text-base font-semibold">
               Templates
             </h3>
             <ul className="divide-y">

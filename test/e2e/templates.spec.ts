@@ -65,6 +65,8 @@ test('offers the templates that have something to show, and makes an ordinary pa
   await expect(templates.getByRole('button', { name: /^Empty dashboard/ })).toHaveCount(0)
   await expect(templates.getByRole('button', { name: /^Tanks.*3 found$/ })).toBeVisible()
   await expect(templates.getByRole('button', { name: /^Engines.*1 found$/ })).toBeVisible()
+  await expect(templates.getByRole('button', { name: /^Underway/ })).toBeVisible()
+  await expect(templates.getByRole('button', { name: /^Sailing/ })).toBeVisible()
   await adding(page)
     .getByRole('button', { name: /^Electrical/ })
     .click()
@@ -100,6 +102,7 @@ test('has no templates on a boat with nothing for them', async ({ page }) => {
   await offer(page)
   await expect(adding(page).getByRole('button', { name: /^Empty dashboard/ })).toBeVisible()
   await expect(adding(page).getByRole('heading', { name: 'Templates' })).toHaveCount(0)
+  await expect(adding(page).getByRole('button', { name: / found$/ })).toHaveCount(0)
 })
 
 test('renames a page made from a template that was just added', async ({ page }) => {
