@@ -40,6 +40,10 @@ private struct Boat: Sendable {
         }
     }
 
+    nonisolated(nonsending) func raise(_ path: String, _ state: String, _ message: String) async throws {
+        try await report(["notifications.\(path)": ["state": state, "method": ["visual", "sound"], "message": message]])
+    }
+
     nonisolated(nonsending) func report(_ values: [String: Any], meta: [String: Any] = [:]) async throws {
         var login = URLRequest(url: URL(string: address + "/signalk/v1/auth/login")!)
         login.httpMethod = "POST"
@@ -1245,9 +1249,16 @@ final class AppTests: XCTestCase {
         for path in ["mob", "navigation.anchor"] { try await raise(path, "normal", "") }
     }
 
+    /// What a test raised, which ends with it even when a check fails first.
+    @MainActor private var raised: Set<String> = []
+
     /// Has the boat raise something, or end it, as an add-on would.
     @MainActor private func raise(_ path: String, _ state: String, _ message: String, on boat: Int = 0) async throws {
-        try await report(["notifications.\(path)": ["state": state, "method": ["visual", "sound"], "message": message]], on: boat)
+        let server = Boat(address: servers[boat])
+        if state != "normal", raised.insert("\(boat) \(path)").inserted {
+            addTeardownBlock { try await server.raise(path, "normal", "") }
+        }
+        try await server.raise(path, state, message)
     }
 
     /// Has the boat report values, and what it knows about them.
