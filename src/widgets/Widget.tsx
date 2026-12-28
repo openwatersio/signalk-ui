@@ -68,6 +68,7 @@ export function Widget({ item, context }: { item: WidgetItem; context: Context }
   const reading = readWidget(item, type, context)
   const options = optionsOf(item)
   const part = bodyOf(item, type, reading)
+  const isTall = size === '1x2' && options.name !== 'full'
   const hasNothing = !!type && Object.keys(type.slots).every((slot) => reading.absent.has(slot))
   return (
     <div
@@ -96,12 +97,17 @@ export function Widget({ item, context }: { item: WidgetItem; context: Context }
           <span className="flex flex-none items-start gap-1">
             {/* A name on two lines keeps the mark's room at all times, so a mark never wraps it anew and moves the number. */}
             <span className={cn('min-w-0 flex-1', options.name === 'full' && !isOff(reading.state) && 'mr-5')}>
-              <Name short={reading.short} show={options.name}>
+              <Name
+                short={reading.short}
+                show={options.name}
+                isTall={isTall}
+                mark={isTall && <StateMark state={reading.state} className="float-right -mt-px -mb-1 ml-1 size-4" />}
+              >
                 {reading.name}
               </Name>
             </span>
             {/* Shorter to the layout than the name beside it, so the row is as tall without it. */}
-            <StateMark state={reading.state} className="-mt-px -mb-1 size-4 flex-none" />
+            {!isTall && <StateMark state={reading.state} className="-mt-px -mb-1 size-4 flex-none" />}
           </span>
           <span className="mt-1.5 flex min-h-0 flex-1 flex-col">
             <PartView
@@ -187,19 +193,45 @@ interface NameProps {
   short?: string
   /** Which to show whatever fits. Left out, it is the longest that fits on one line. */
   show?: 'short' | 'full'
+  /** Whether it is in a tile with the height for another line. */
+  isTall?: boolean
+  /** The mark of an alarm zone, which a tall tile's name goes around. */
+  mark?: ReactNode
 }
 
 /**
  * A widget's name, on one line: the whole name where the tile has room for it, its short name where it doesn't, and
  * cut off only when there is neither. The same widget so reads "Apparent wind speed" two columns wide and "AWS" at
- * one, and no name breaks in the middle.
+ * one, and no name breaks in the middle. A tall tile has room to break it between words instead, since the end is
+ * often what tells two apart, as in "Fresh water port" and "Fresh water starboard".
  */
-function Name({ children, short, show }: NameProps) {
-  const { box, wording } = useFitting([children, short ?? children])
+function Name({ children, short, show, isTall, mark }: NameProps) {
+  const { box, wording, isCut } = useFitting(show === 'short' ? [short ?? children] : [children, short ?? children])
   if (show === 'full') return <span className={cn(NAME, 'line-clamp-2')}>{children}</span>
+  if (isTall)
+    return (
+      <span
+        ref={box}
+        data-breaks={isCut || undefined}
+        className={cn(
+          NAME,
+          'relative block',
+          // Beside one that takes two lines the others keep the room of two, so what is under them lines up.
+          '[ul:has([data-breaks])_&]:min-h-[2lh]'
+        )}
+      >
+        {/* Around a mark it can take one more, so an alarm never hides which one it is. */}
+        <span className={mark ? 'line-clamp-3' : 'line-clamp-2'}>
+          <span className="block">
+            {mark}
+            {wording}
+          </span>
+        </span>
+      </span>
+    )
   return (
     <span ref={box} className={cn(NAME, 'block truncate')}>
-      {show === 'short' ? (short ?? children) : wording}
+      {wording}
     </span>
   )
 }

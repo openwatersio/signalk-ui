@@ -21,6 +21,8 @@ const ICON =
 
 const iconSize = (isScaled: boolean) => (isScaled ? 'clamp(28px, min(52cqh, 64cqw), 128px)' : 64)
 const SCALED = '[container-type:size] justify-center py-1'
+/** Only the first line of a name counts in centering a scaled icon, so icons beside each other line up whatever their names. */
+const FIRST_LINE = 'h-[1lh] w-full flex-none text-[13px] leading-tight'
 const NAME = 'line-clamp-2 w-full px-1 text-center text-[13px] leading-tight font-medium break-words'
 
 /** Puts something on the corner of an icon, laid out as the icon and its name are, without being in their link. */
@@ -32,7 +34,9 @@ function OnIcon({ app, isScaled, children }: { app: App; isScaled: boolean; chil
         {children}
       </span>
       {/* Not text of its own, which would be there twice. */}
-      <span data-name={app.name} className={cn(NAME, 'invisible before:content-[attr(data-name)]')} />
+      <span className={isScaled ? FIRST_LINE : 'contents'}>
+        <span data-name={app.name} className={cn(NAME, 'invisible before:content-[attr(data-name)]')} />
+      </span>
     </div>
   )
 }
@@ -43,7 +47,9 @@ function Icon({ app, isScaled }: { app: App; isScaled: boolean }) {
       <span className="rounded-[14px] shadow-sm transition group-hover:scale-105 group-active:scale-95 motion-reduce:transition-none">
         <PluginIcon plugin={app} size={iconSize(isScaled)} />
       </span>
-      <span className={NAME}>{app.name}</span>
+      <span className={isScaled ? FIRST_LINE : 'contents'}>
+        <span className={NAME}>{app.name}</span>
+      </span>
     </>
   )
 }

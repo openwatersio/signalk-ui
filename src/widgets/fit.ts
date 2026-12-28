@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
-/** The first of a few wordings, longest first, that fits its box on one line, or the last when none does. */
+/** The first of a few wordings, longest first, that fits its box on one line, or the last when none does, which is then cut. */
 export function useFitting(wordings: readonly string[]) {
   // Held as state, so a box that is drawn later is measured then.
   const [box, setBox] = useState<HTMLSpanElement | null>(null)
   const [index, setIndex] = useState(0)
+  const [isCut, setIsCut] = useState(false)
   const all = JSON.stringify(wordings)
   useLayoutEffect(() => {
     if (!box) return
@@ -21,6 +22,7 @@ export function useFitting(wordings: readonly string[]) {
       })
       probe.remove()
       setIndex(first < 0 ? each.length - 1 : first)
+      setIsCut(first < 0)
     }
     measure()
     if (typeof ResizeObserver === 'undefined') return
@@ -30,7 +32,7 @@ export function useFitting(wordings: readonly string[]) {
     void document.fonts?.ready.then(measure)
     return () => watching.disconnect()
   }, [box, all])
-  return { box: setBox, wording: wordings[Math.min(index, wordings.length - 1)] ?? '' }
+  return { box: setBox, wording: wordings[Math.min(index, wordings.length - 1)] ?? '', isCut }
 }
 
 /** How long a number keeps the size of a longer one it has just been, in milliseconds. */
