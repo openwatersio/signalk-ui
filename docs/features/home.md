@@ -50,6 +50,8 @@ Any app can be shown on any dashboard this way. While editing a dashboard, choos
 
 A pane is moved and resized like a widget, so two can be side by side with a third across the bottom, or one can fill the dashboard. Growing one takes space from what is beside it. Something you add goes in the largest empty space. When there is none, it goes on a new dashboard, and a message says so.
 
+Each dashboard can have more or less space around things. While editing, choose None, Tight or Loose under Spacing in the "…" menu. With none, a chart runs to the edges of the page.
+
 A phone, or any screen as short as a phone on its side, doesn't have room for the layout. It shows the first pane, with the widgets and the icons of the other panes beside it or in a panel. There, Move earlier and Move later in the menu change the order, which leaves larger screens as they were.
 
 <img src="../screenshots/home-panes.png" alt="A dashboard on a tablet with a large chart, two smaller apps down the right side, and four readings along the bottom" width="800">

@@ -197,6 +197,7 @@ describe('pages', () => {
       icon: 'wind'
     })
     expect(changePage(pages, 1, { name: ' ' })[1]).not.toHaveProperty('name')
+    expect(changePage(pages, 1, { spacing: 'none' })[1]).toEqual({ ...pages[1], spacing: 'none' })
     expect(changePage(pages, 1, { name: ' Under sail ' })[1]!.name).toBe('Under sail')
     // What isn't being changed stays, even an icon this version has no picture for.
     const newer = [{ ...page(), name: 'Deck', icon: 'kayak' }]

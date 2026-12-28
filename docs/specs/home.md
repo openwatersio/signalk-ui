@@ -79,7 +79,7 @@ The grid is built from a list of dashboards, each a list of items. An item is an
 
 ### Editing
 
-Holding an app picks it up and starts editing in the same press, so it can be dragged straight to its new place. "Edit" in the dashboard's menu starts editing too. The apps wiggle, unless the device asks for less motion, and the page bar has Add, Done and the "…" menu, and Cancel once something has changed. While editing, an app follows a finger as soon as it moves, and it all scrolls from the space around the apps or when an app is dragged to the edge. A button on the corner of each icon removes it. Everything a drag does can also be done without one (move earlier, move later, remove), because drags fail on a wet screen.
+Holding an app picks it up and starts editing in the same press, so it can be dragged straight to its new place. "Edit" in the dashboard's menu starts editing too. The apps wiggle, unless the device asks for less motion, and the page bar has Add, Done and the "…" menu, and Cancel once something has changed. While editing, an app follows a finger as soon as it moves, and it all scrolls from the space above and below the apps and widgets or when one is dragged to the edge. The space between two is too narrow for a finger to scroll from. A button on the corner of each icon removes it. Everything a drag does can also be done without one (move earlier, move later, remove), because drags fail on a wet screen.
 
 Nothing is saved until Done, and Cancel leaves Home as it was. Leaving the page with changes asks first. Editing waits until the saved layout has loaded. For an admin, Done asks whether to save for them or for everyone.
 
@@ -214,7 +214,7 @@ The same dashboard can be opened on a laptop, a phone and a helm display. It is 
 | Screen | A dashboard with an app frame | Any other dashboard |
 | --- | --- | --- |
 | **Tablet,** held either way, laptop, helm | As arranged | As arranged |
-| **Phone** | The frame fills the screen. Everything else is in a panel at the bottom | Four columns, or three where the screen is under 408 points wide, in reading order, scrolling |
+| **Phone** | The frame fills the screen. Everything else is in a panel at the bottom | Four columns, or three on a narrow one, as its [spacing](#spacing) says, in reading order, scrolling |
 
 - **An upright tablet** shows the same arrangement with taller, narrower cells. Someone who wants another there gives it a [layout of its own](#a-layout-for-each-screen).
 - **Several frames:** a phone has room for the first alone, held either way, and so has any screen under 480 points tall. On its side it has everything else beside the frame. The other frames are icons among the widgets, and a touch opens one full screen. Moving one of those never makes it the first. One that was already running when the screen was turned keeps running.
@@ -303,6 +303,7 @@ A layout has an `id`, a `name` and a list of dashboards. The list is called `pag
 | Field | Meaning |
 | --- | --- |
 | `id`, `name`, `icon` | The dashboard. `icon` is one of a set of names this UI has pictures for |
+| `spacing` | `none`, `tight` or `loose`. A new dashboard is saved as `tight`, or as the full one it continues. Without one, or with one a version doesn't know, it is `loose`. The iOS and Android apps don't read it |
 | `items` | What is on it. A [widget](widgets.md#a-widget-on-a-dashboard), an app's icon as `app`, or an [app frame](#app-frames) as `frame` |
 | `id` of an item | Its own, for a widget or a frame, so one app can have several frames. An icon has the app's, since it is on a dashboard once. Versions 0.1 and 0.2 keep only the first of an icon that is on several dashboards |
 | `app` | The app a frame shows |
@@ -310,6 +311,21 @@ A layout has an `id`, a `name` and a list of dashboards. The list is called `pag
 | `size` | A widget's size on a phone, in units of the phone's grid, and what it starts from before it has a place. Released versions and the iOS and Android apps read only this |
 
 The list is the order a phone shows. It follows the reading order when things are moved on a larger screen, until someone changes it on a phone. So the frame a phone runs is the one that is read first. Older versions only change the list, so something moved with one stays where it was on a larger screen.
+
+## Spacing
+
+Each dashboard has its own spacing, chosen in its "…" menu while editing. The dashboard shows a choice as it is made, and Cancel puts it back.
+
+| Spacing | What it does |
+| --- | --- |
+| **None** | Panes and widgets touch each other and the edges of the page, with a thin line between them. They have no rounded corners, and widgets no surface of their own, except over a photo, where their glass keeps them readable |
+| **Tight** | 8 px between panes and widgets, and between them and the edges of the page. A new dashboard starts with it |
+| **Loose** | The same with 16 px. A dashboard saved by version 0.1 or 0.2 has it until someone chooses, since those had more space than tight |
+
+- **App icons keep the room around them** at every spacing, since they have no edge of their own to line up.
+- **Nothing changes place.** On a tablet and larger the grid has the same cells, only larger or smaller. On a phone, less space can fit another column, so things can be in another row: there are four from 352 points wide with none, 360 with tight and 400 with loose.
+- **An app that runs isn't started over** when the spacing changes.
+- **On a phone held upright** a pane reaches the edges of the screen at every spacing, and the widgets in the panel over it follow the dashboard's.
 
 ## Presets
 
@@ -353,7 +369,6 @@ In the order they'd likely be built:
 | Whether 24 by 16 is the right grid | On an 11 inch tablet with the menu beside it, a cell is about 37 by 45 px, so the smallest widget is three by three. Not tried on a real tablet or helm display |
 | Where the header goes on a dashboard that fills the screen | On Home only. A dashboard with a frame needs the height |
 | How many frames keep running | Those of the last two dashboards shown. Not measured on an old tablet |
-| How much space is between things on a dashboard | Not settled. The gaps suit widgets and look wide between apps. Either every dashboard is tighter, or a dashboard has a setting for it |
 | Whether a plugin can ship a preset | Not yet. A preset is code, and plugins ship data |
 | A layout for the whole boat when security is disabled | Leave it in the browser until someone asks. Keeping it on the server means this UI's plugin stores it |
 | What admins land on | Home, like everyone else |

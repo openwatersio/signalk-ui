@@ -155,6 +155,9 @@ describe('a page saved by the name of its preset', () => {
     expect(pagesToSave(other, from, saved)).toEqual([saved[1], { items: [] }])
     const own = { ...from[1]!, items: from[1]!.items.slice(1) }
     expect(pagesToSave([from[0]!, own, from[2]!], from, saved)).toEqual([saved[0], own, saved[2]])
+    // Its spacing is its own, as its name is.
+    const close = { ...from[1]!, spacing: 'none' }
+    expect(pagesToSave([from[0]!, close, from[2]!], from, saved)[1]).toEqual({ ...saved[1], spacing: 'none' })
     // Removing one before it writes down what it was called, which says nothing about what is on it.
     const identified = from.map((page, index) => ({ ...page, id: ['home', 'x1', 'x2'][index]! }))
     expect(pagesToSave(removePage(identified, 1), identified, saved)[1]).toEqual({

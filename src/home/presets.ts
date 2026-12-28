@@ -12,6 +12,7 @@ import {
 } from '@/home/model'
 import { typeOf } from '@/widgets/catalog'
 import { devicesOf } from '@/widgets/slots'
+import { NEW_SPACING } from './spacing'
 
 /**
  * One rule of a preset: where to look, and which widget to make for what is found. With `slot`, each path
@@ -224,18 +225,24 @@ export function asOrdinary(page: LayoutPage, items: readonly Item[], pageId = pa
 /**
  * The pages to save when `next` was made by changing `from`, which are the ordinary pages `saved` stands for. A page that
  * wasn't changed stays as it was saved: made ordinary, it would lose whatever happens not to report right now, such as
- * the engine of a boat at the dock. Its name and icon are its own, so one can have others and still be worked out.
+ * the engine of a boat at the dock. Its name, icon and spacing are its own, so one can have others and still be worked out.
  */
 export function pagesToSave(next: LayoutPage[], from: LayoutPage[], saved: LayoutPage[]): LayoutPage[] {
   const ids = pageIds(from)
   return next.map((page, index) => {
     const at = ids.indexOf(page.id ?? pageIds(next)[index]!)
     const was = saved[at]
-    const { id, name, icon, ...rest } = page
-    const { id: _, name: __, icon: ___, ...before } = from[at] ?? { items: [] }
+    const { id, name, icon, spacing, ...rest } = page
+    const { id: _, name: __, icon: ___, spacing: ____, ...before } = from[at] ?? { items: [] }
     if (!was?.preset || JSON.stringify(rest) !== JSON.stringify(before)) return page
-    const { name: ____, icon: _____, ...kept } = was
-    return { ...kept, ...(id && { id }), ...(name !== undefined && { name }), ...(icon !== undefined && { icon }) }
+    const { name: _____, icon: ______, spacing: _______, ...kept } = was
+    return {
+      ...kept,
+      ...(id && { id }),
+      ...(name !== undefined && { name }),
+      ...(icon !== undefined && { icon }),
+      ...(spacing !== undefined && { spacing })
+    }
   })
 }
 
@@ -247,6 +254,8 @@ export function startPages(items: readonly Item[], chart?: App): LayoutPage[] {
       ...(preset.hasChart && chart ? [{ type: 'frame' as const, id: `${preset.preset}:chart`, app: chart.id }] : []),
       ...widgetsFor(preset, items)
     ]
-    return made.length ? [{ id: preset.preset, name: preset.name, icon: preset.icon, items: made }] : []
+    return made.length
+      ? [{ id: preset.preset, name: preset.name, icon: preset.icon, spacing: NEW_SPACING, items: made }]
+      : []
   })
 }

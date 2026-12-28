@@ -76,7 +76,7 @@ test('offers the presets that have something to show, and makes an ordinary page
   await expect(tiles(page, 'charger')).toContainText('Shore charger')
 
   const { pages } = await stored()
-  expect(Object.keys(pages[1]).sort()).toEqual(['icon', 'id', 'items', 'name'])
+  expect(Object.keys(pages[1]).sort()).toEqual(['icon', 'id', 'items', 'name', 'spacing'])
   expect(pages[1]).toMatchObject({ name: 'Electrical', icon: 'battery' })
   // Each is a widget with an id no other widget on Home has.
   expect(pages[1].items.every((item: { id: string }) => /^[0-9a-f]{12}$/.test(item.id))).toBe(true)

@@ -59,9 +59,10 @@ import { PageIcon } from '@/home/PageIcon'
 import { chartFor } from '@/home/chart'
 import { AppFrame, InPlace } from '@/home/AppFrame'
 import { FrameControls } from '@/home/FrameControls'
-import { BESIDE, FramePage, useArrangement, type FrameShown } from '@/home/FramePage'
+import { besideFor, FramePage, useArrangement, type FrameShown } from '@/home/FramePage'
 import { GRID } from '@/home/grid'
-
+import { SpacingChoice } from '@/home/SpacingChoice'
+import { spacingOf } from '@/home/spacing'
 import { asOrdinary, pagesToSave, startPages } from '@/home/presets'
 import { Grid, PlacedTiles, toIcon } from '@/home/Tiles'
 import { AddDashboard } from '@/home/AddDashboard'
@@ -74,6 +75,13 @@ import { queries, useIsAdmin } from '@/server/queries'
 import { AddWidget } from '@/widgets/AddWidget'
 import { newWidget, type Context } from '@/widgets/slots'
 import { WidgetSettings } from '@/widgets/WidgetSettings'
+
+/** How far a dashboard without panes goes into the page's margins. */
+const TO_EDGE = {
+  none: '-mx-(--page-x) -mb-4',
+  tight: 'mx-[calc(0.25rem-var(--page-x))] -mb-3',
+  loose: 'mx-[calc(0.5rem-var(--page-x))] -mb-2'
+}
 
 export function HomePage() {
   const apps = useApps()
@@ -288,6 +296,7 @@ export function HomePage() {
     )
   const page = pages[current]
   const name = pageName(page, current)
+  const spacing = spacingOf(page)
   const here = useMemo(() => arrangementOf(page, apps.data ?? []), [page, apps.data])
   // A page with app frames gives its content all the height there is.
   const frames = framesOn(pages, current)
@@ -314,6 +323,7 @@ export function HomePage() {
     <div ref={box} className={cn('relative flex flex-col', isFramed ? 'h-full' : 'min-h-full')}>
       <Page
         wide
+        narrow
         // A phone's bar has no room for the name beside what ends the editing.
         compact={isFramed && !(draft && arrangement === 'panel')}
         fill={isFramed}
@@ -408,6 +418,11 @@ export function HomePage() {
                 <ArrowDown /> Move later
               </DropdownMenuItem>
               <DropdownMenuSeparator />
+              <SpacingChoice
+                value={spacing}
+                onChange={(chosen) => setDraft((now) => now && changePage(now, current, { spacing: chosen }))}
+              />
+              <DropdownMenuSeparator />
               {/* The last one left stays. */}
               <DropdownMenuItem
                 disabled={pages.length < 2}
@@ -491,7 +506,7 @@ export function HomePage() {
               ) : arrangement !== 'placed' && shown.length ? (
                 <Grid
                   {...tiles}
-                  className={frame ? BESIDE[arrangement] : GRID}
+                  className={frame ? besideFor(arrangement, spacing) : GRID[spacing]}
                   onEdit={isReady ? () => void edit() : undefined}
                 />
               ) : (
@@ -547,6 +562,7 @@ export function HomePage() {
                         }
                       })}
                       arrangement={arrangement}
+                      spacing={spacingOf(pages[at])}
                       summary={isShown ? shown.flatMap(({ item }) => (item.type === 'widget' ? [item] : [])) : []}
                       context={context}
                       isEditing={!!draft}
@@ -563,9 +579,9 @@ export function HomePage() {
                 })}
                 {!isFramed && (
                   // Made anew for each dashboard.
-                  <div key={pageId} className={cn(isPlaced && 'flex flex-1 flex-col')}>
+                  <div key={pageId} data-spacing={spacing} className={cn(isPlaced && 'flex flex-1 flex-col')}>
                     {isPlaced && shown.length ? (
-                      <Board arranging={arranging} className="flex-1">
+                      <Board arranging={arranging} className={cn('flex-1', TO_EDGE[spacing])}>
                         {content}
                       </Board>
                     ) : (
