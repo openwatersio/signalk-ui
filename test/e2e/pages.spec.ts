@@ -563,7 +563,7 @@ test('adding one from an empty dashboard starts editing', async ({ page }) => {
 
 test('the bar takes over the name once it scrolls away, while editing too', async ({ page }) => {
   await seed(TWO)
-  await page.setViewportSize({ width: 1180, height: 260 })
+  await page.setViewportSize({ width: 1180, height: 230 })
   await page.goto('./#/?page=sail')
   await expect(tile(page, 'KIP')).toBeVisible()
   const small = page.locator('[data-slot="bar-title"]')
@@ -591,6 +591,8 @@ test('the name has room at every size, and the page under it doesn’t move', as
       // What the boat is doing shows under its name once its data has come.
       if (address === './#/') await expect(page.locator('main h1 + p')).toContainText(' · ')
       else await expect(page.getByRole('heading', { level: 1, name: 'Sailing' })).toBeVisible()
+      // A window that was just resized can still be laid out for its old size.
+      await expect(page.locator('main [data-board]')).toHaveCount(width >= 820 ? 1 : 0)
       const before = (await icon.boundingBox())!
       await edit(page)
       expect((await naming(page).boundingBox())!.width).toBeGreaterThan(200)
