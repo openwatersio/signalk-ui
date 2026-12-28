@@ -24,12 +24,11 @@ nonisolated extension Color {
         self.init(.sRGB, red: red, green: green, blue: blue)
     }
 
-    /// The color that comes out as `rgb` when seen through a filter.
+    /// The color that comes out as `rgb` when seen through a filter. For one that is brighter than the filter, that is past white.
     init(rgb: UInt32, through filter: UInt32) {
         let (color, filter) = (parts(rgb), parts(filter))
         self.init(
-            .sRGB, red: min(color.red / filter.red, 1), green: min(color.green / filter.green, 1),
-            blue: min(color.blue / filter.blue, 1))
+            .sRGB, red: color.red / filter.red, green: color.green / filter.green, blue: color.blue / filter.blue)
     }
 }
 
