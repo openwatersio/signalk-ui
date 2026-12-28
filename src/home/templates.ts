@@ -269,7 +269,7 @@ function shareOut(widgets: WidgetItem[], [column, row, width, height]: Place): P
     const scale = Math.min(width / columns / across, height / rows / down, MOST)
     // Of two that are as large, the one where it is drawn at the size the template names, and then the fuller one.
     const drawn = drawnAt([0, 0, Math.round(width / columns), Math.round(height / rows)], sizes)
-    const score = scale - (drawn === size ? 0 : 0.1) - (columns * rows - count) * 0.01
+    const score = scale - (drawn === size ? 0 : 0.1) - (1 - count / (columns * rows)) / 2
     if (!best || score > best.score) best = { columns, rows, score }
   }
   if (!best) return []
