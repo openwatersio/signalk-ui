@@ -271,13 +271,14 @@ const ORDER = new Intl.Collator('en', { numeric: true })
  */
 export function dashboardsFor(template: Template, items: readonly Item[], chart?: App): LayoutItem[][] {
   const left = foundBy(template, items)
-  // Devices come in the order they were first heard, which another start of the server changes.
-  for (const [rule, widgets] of left)
-    if (!rule.slot)
-      left.set(
-        rule,
-        widgets.toSorted((a, b) => ORDER.compare(a.root ?? '', b.root ?? ''))
-      )
+  // Devices come in the order they were first heard, which another start of the server changes. A rule's own order stays.
+  for (const [rule, widgets] of left) {
+    if (rule.slot) continue
+    const kinds = [rule.each].flat(2).map((each) => each.slice(0, each.indexOf('*')))
+    const kindOf = ({ root = '' }: WidgetItem) => kinds.findIndex((kind) => root.startsWith(kind))
+    const inOrder = (a: WidgetItem, b: WidgetItem) => kindOf(a) - kindOf(b) || ORDER.compare(a.root ?? '', b.root ?? '')
+    left.set(rule, widgets.toSorted(inOrder))
+  }
   let hasChart = !!chart && canHaveChart(template)
   const has = (part: Part): boolean =>
     part.is === 'stack'

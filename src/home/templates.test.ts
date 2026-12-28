@@ -142,6 +142,15 @@ describe('templates', () => {
     // The same ones, whichever was heard first.
     expect(founds(made[1] as WidgetItem[])[0]).toBe('electrical.batteries.41')
     expect(dashboardsFor(electrical, many.toReversed(), CHART)).toEqual(made)
+    // What a template names first comes first.
+    const waste = ['tanks.blackWater.0', 'tanks.wasteWater.10', 'tanks.wasteWater.2'].map((root) =>
+      item(`${root}.currentLevel`)
+    )
+    expect(founds(dashboardsFor(tanks, waste)[0] as WidgetItem[])).toEqual([
+      'tanks.wasteWater.2',
+      'tanks.wasteWater.10',
+      'tanks.blackWater.0'
+    ])
     const pages = startPages(many)
     expect(pages.map(({ id, name }) => [id, name])).toEqual([
       ['electrical', 'Electrical'],
