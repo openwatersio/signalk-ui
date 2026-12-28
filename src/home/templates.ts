@@ -12,6 +12,7 @@ import {
 } from '@/home/model'
 import { typeOf } from '@/widgets/catalog'
 import { devicesOf } from '@/widgets/slots'
+import { NEW_SPACING } from './spacing'
 
 /**
  * One rule of a template: where to look, and which widget to make for what is found. With `slot`, each path
@@ -253,6 +254,8 @@ export function startPages(items: readonly Item[], chart?: App): LayoutPage[] {
       ...(template.hasChart && chart ? [{ type: 'frame' as const, id: `${template.id}:chart`, app: chart.id }] : []),
       ...widgetsFor(template, items)
     ]
-    return made.length ? [{ id: template.id, name: template.name, icon: template.icon, items: made }] : []
+    return made.length
+      ? [{ id: template.id, name: template.name, icon: template.icon, spacing: NEW_SPACING, items: made }]
+      : []
   })
 }

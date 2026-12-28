@@ -28,6 +28,7 @@ Each rule is a pattern that holds everywhere, with an example of where it applie
 
 ## Repeated things match
 
+- **The same control is the same everywhere.** A switch is one switch, with one size, shape and color, on a settings page and on a widget, and so is a button, a checkbox, a slider and a field. A place that needs one uses the one there is. Where that one falls short it is changed for every place, and a second one is never drawn beside it.
 - **Items in a grid or list are the same size.** Every cell holds the same shape, whatever it stands for. Where the things themselves differ in size, each is drawn at a size they all share.
 - **Text in the same place is the same length.** Descriptions, labels and names that repeat down a list or across a grid take the same number of lines. One that runs longer than its neighbors is rewritten, not wrapped.
 - **What is the same on every row is left out.** An icon earns its place in a list by telling the rows apart. One that every row would have, such as a boat beside each boat, takes room from what does.
@@ -157,4 +158,7 @@ Check every button, menu item, field and page name against these.
 ## Surfaces
 
 - **Text is readable over whatever is behind it.** A surface that opens over other content, such as a menu over a form or a form over a photo, is opaque enough that nothing behind shows through its words.
+- **Every part can be seen in every look.** A thing is checked in the light, dark and night looks, and over Home's photo in each, before it ships. Over the photo the page's own color is clear, so nothing is drawn in that color alone, such as the thumb of a switch.
+- **A control answers a touch at once.** It moves when it is touched and shows that it is still waiting by being fainter, with no outline or mark of its own for that. If the change doesn't happen it goes back and says why.
+- **What is on is Signal K's blue, with a light thumb,** in every look that has a light color, as a phone's own switch is.
 - **What is open on top takes the next click or tap outside it.** That closes it and does nothing else, so with a list of choices open over a form, a press beside the list leaves the form as it is and open. The next press goes to the form. This holds for a select, a menu and a popover, over a page, a sheet or a dialog. An alarm's toast is in front of all of them, and can still be answered.

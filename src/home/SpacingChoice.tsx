@@ -7,7 +7,7 @@ const NAMES: Record<Spacing, string> = { none: 'None', tight: 'Tight', loose: 'L
 const DRAWN: Record<Spacing, [edge: number, gap: number, round: number]> = {
   none: [1, 0, 0],
   tight: [2, 2, 2],
-  loose: [5, 2, 2]
+  loose: [4, 4, 2]
 }
 
 function Picture({ spacing }: { spacing: Spacing }) {

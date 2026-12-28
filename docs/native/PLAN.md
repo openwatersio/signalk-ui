@@ -182,6 +182,7 @@ Only real devices can answer the rest: whether an alarm wakes someone, a whole n
 | Colors and other tokens | [design/tokens.json](../../design/tokens.json), which also generates [tokens.css](../../src/styles/tokens.css) | Each app generates its own colors from the same file. Nobody copies a hex code |
 | Rules | `test/contract/*.json`: inputs and expected results for units, the data tree, names, search, colors, layouts and schemas | All three run the same cases |
 | Names, short lines and categories for plugins | [starter-set.md](../../src/plugins/starter-set.md) | Bundled when the app is built, once Plugins is |
+| The built-in widgets | [src/widgets/builtin](../../src/widgets/builtin), in the format [widget.schema.json](../../src/widgets/widget.schema.json) describes, and [widgets.json](../../test/contract/widgets.json) for which values each draws at a size | Copied to `contract/widgets` in each app. Neither app reads them yet |
 | How notifications get louder | [ladder.json](../../test/contract/ladder.json) | All three run the same cases |
 | Pages | The routes in [App.tsx](../../src/app/App.tsx) | Each app's parity list has a row for every one, and CI fails if one is missing |
 | Behavior and wording | The docs, and the pages themselves | Read by whoever ports the change |
@@ -192,7 +193,7 @@ The web's unit tests hold most of these cases already, written in TypeScript. Mo
 
 Each app has two files:
 
-- **`upstream.lock.json`** names the web commit the app matches. `contract/` beside it is a copy of the tokens and contract cases from that commit, so an app builds without the web's tools.
+- **`upstream.lock.json`** names the web commit the app matches. `contract/` beside it is a copy of the tokens, the built-in widgets and the contract cases from that commit, so an app builds without the web's tools.
 - **`parity.md`** has a row for each page and behavior, with one of four states: **done**, **behind**, **different on purpose** with the reason, or **web only** with the reason.
 
 `node scripts/native.mjs pin ios <commit>` moves a pin, and `npm run tokens` then writes that app's colors. The pin moves only in a pull request that brings the app up to that commit. So the pin always answers "how far behind is it?" Moving it brings in the new tokens and cases, and CI checks that the copy is what the pinned commit holds.

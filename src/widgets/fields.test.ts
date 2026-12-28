@@ -18,6 +18,13 @@ const only = (...ids: string[]) => new Set(FIELDS.map(({ id }) => id).filter((id
 const hasBar = (part: Part | undefined) => JSON.stringify(part).includes('"is":"bar"')
 
 describe('layOut', () => {
+  it('draws a switch as the control it is, at every size', () => {
+    for (const size of ['1x1', '2x1', '1x2', '2x2'] as const)
+      expect(layOut([{ id: 'value', show: 'switch' }], size, new Set())).toMatchObject({
+        children: [{ is: 'switch', value: 'value' }]
+      })
+  })
+
   it('puts the main field first, then as many of the rest as there is room for, in their order', () => {
     expect(slotsIn(layOut(FIELDS, '1x1', all))).toEqual(['charge', 'voltage'])
     expect(slotsIn(layOut(FIELDS, '2x1', all))).toEqual(['charge', 'voltage', 'current'])
@@ -200,6 +207,12 @@ describe('layOut with a part of a whole', () => {
 })
 
 describe('slotsOf', () => {
+  it('has a switch need something that is on or off, with no range to draw against', () => {
+    expect(slotsOf([{ id: 'value', show: 'switch', required: true }])).toEqual({
+      value: { title: 'Value', kind: 'boolean', required: true }
+    })
+  })
+
   it('names each field from its path, unless it has a title', () => {
     const slots = slotsOf(FIELDS)
     expect(slots.charge).toEqual({ title: 'Charge', kind: 'ratio', under: 'capacity.stateOfCharge', scaled: true })

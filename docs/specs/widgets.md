@@ -104,7 +104,7 @@ A widget and a dashboard are saved as plain data. A template is code of this UI'
 | `state` | The value's alarm state, as a colored mark and its message | A path with zones |
 | `text` | Words from the boat, such as a mode | Text |
 | `light` | Whether something is on, as a lamp with its name | A boolean, or a number where 0 is off |
-| `switch`, `slider`, `choice` | Something to set. See [Controls](#controls) | A path that can be written |
+| `switch`, `slider`, `choice` | Something to set. See [Controls](#controls) | A path that can be written, which Signal K marks with `supportsPut` in its metadata |
 | `button` | Something to do. See [Controls](#controls) | An action |
 | `drawing` | An SVG. See [Drawings](#drawings) | A drawing |
 
@@ -151,7 +151,7 @@ A tile can be any rectangle of cells. These are the sizes offered first, and the
 | `4x2`, `4x4` | A graph at full width, or more fields |
 | Expanded | Everything |
 
-- **Sizes come from the fields.** Those offered first are where a widget shows more than at the one before. Dragging a corner reaches the rest, down to the smallest the main field can be read at. A widget doesn't list its own.
+- **Sizes come from the fields.** Those offered first are where a widget shows more than at the one before. Dragging a corner reaches the rest, down to the smallest the main field can be read at. A widget doesn't list its own, except the built-in ones, which [do for now](#versions).
 - **What the boat doesn't report is left out,** and the next field takes its place, the main one's too. A battery with no temperature has no gap where it would be, and one that reports only its voltage shows that large.
 - **Numbers with no main one among them are equals,** as a charger's voltage and current are. They share one text size, side by side where the tile is wider than it is tall and under each other elsewhere. Three or four at `2x2` are in two columns. Two fit at `1x1` and `2x1`, three at `1x2` and four at `2x2`, so that each stays large.
 - **The other fields share one text size,** the largest that fits every one of them beside its word and unit. It leaves room for a few digits and a sign, so most changes to a value don't change the size. In a tile too narrow for a word and a readable number side by side, as on a phone, the words go under the numbers.
@@ -343,9 +343,9 @@ A path that is only read needs no control: `light` shows whether something is on
 
 ### Every control
 
-- **It shows what the boat reports,** not what was last pressed. After a write it shows as waiting until the path changes or the write fails, and a failure says why.
+- **It answers a touch at once, and settles on what the boat reports.** A touch moves it straight away, drawn fainter until the path reports what was asked. A write that fails, or one the boat never confirms, puts it back, and a failure says why. A screen reader is told what the boat reports throughout.
 - **It can ask first,** with `"confirm": "Raise the anchor?"`. The host can ask on its own as well, and the widget can't turn that off. A held button doesn't ask, since holding it is the deliberate part.
-- **It is off when the person can't write.** One whose value is stale still works, and says that it doesn't know what is on, because a pump may have to be stopped when its sensor has gone quiet.
+- **It is off when the person can't write.** One whose value is stale still works, and says that it doesn't know what is on, because a pump may have to be stopped when its sensor has gone quiet. Signal K says what a value last was when it stops hearing it, and the switch stays there. Where it doesn't say, the switch is drawn at neither side and a touch turns it off.
 - **It keeps its own touches.** Dragging a slider doesn't scroll the dashboard. A slider writes when it is let go, or as it moves with `"live": true`, five times a second at most.
 - **A widget from a file or a plugin says what it changes** before it is added: each path and address its controls write to.
 
@@ -456,17 +456,18 @@ A field of a node can hold one of these in place of a value. There is no express
 
 - The format has a version of its own, apart from any app's or any other format's. `widgets` in a definition is the one it needs. A host that is older says so on the tile and draws what it can.
 - A new `show` or a new property that can be bound raises the version.
-- The format has a JSON Schema, and a set of fixtures: a definition, some data, and which fields each size must show. Every host that draws the format passes the same fixtures, the web UI, both apps and any other Signal K app alike. They check which fields are shown, and not how.
+- The format has a JSON Schema, [widget.schema.json](../../src/widgets/widget.schema.json). It describes version 1 as it is built, which is less than this page sets out: the examples here use `graph`, `text`, `icon` and `tap`, which no host draws yet. It lets a definition say more than a version knows, and holds one written for a later version only to what every version has, so an older host doesn't refuse the whole widget.
+- The built-in widgets are files in that format, one each in [src/widgets/builtin](../../src/widgets/builtin), with [index.json](../../src/widgets/builtin/index.json) for the order they are offered in. The web UI reads them, and the iOS and Android apps get the same files in `contract/widgets`, with the schema as `schema.json`. A built-in widget also lists its `sizes` and `defaultSize`, which a widget from a plugin or a person doesn't.
+- The fixtures are in [widgets.json](../../test/contract/widgets.json), which an app has as `contract/widgets/cases.json`: a widget, a size, what the boat reports, and which values must be drawn, in order, with the one that leads. Every host that draws the format passes the same fixtures, the web UI, both apps and any other Signal K app alike. They check which fields are shown, and not how.
 
 ## Build order
 
-What exists: widgets saved in Home's layout, a settings form with a path picker, the sizes `1x1` to `2x2`, and nine built-in types: `number`, `bar`, `gauge`, `battery`, `tank`, `engine`, `solar-charger`, `charger` and `alternator`. Each is a list of `number`, `level` and `gauge` fields, which [fields.ts](../../src/widgets/fields.ts) lays out as a [tree](#a-tree-of-primitives). A tap opens the first value it draws in Data. A dashboard can show an app beside its widgets, with the [panel](home.md#on-other-screens) on a phone. The code is in [src/widgets](../../src/widgets).
+What exists: widgets saved in Home's layout, a settings form with a path picker, the sizes `1x1` to `2x2`, and ten built-in types: `number`, `bar`, `gauge`, `switch`, `battery`, `tank`, `engine`, `solar-charger`, `charger` and `alternator`, each [a file](#versions). Each is a list of `number`, `level`, `gauge` and `switch` fields, which [fields.ts](../../src/widgets/fields.ts) lays out as a [tree](#a-tree-of-primitives). A tap opens the first value it draws in Data. A `switch` writes `true` and `false` to a path that Signal K marks `supportsPut`, moves at once and is drawn fainter until the path reports what was asked or the write fails, and is off for someone who can't write or when nothing takes the write. It has no `values` and doesn't ask first yet. A dashboard can show an app beside its widgets, with the [panel](home.md#on-other-screens) on a phone. The code is in [src/widgets](../../src/widgets).
 
 Each step is small, works on its own, and shapes the one after it.
 
-1. **A `switch`,** the first field that controls something.
-2. **The [grid](home.md#the-grid),** with things placed anywhere at any size.
-3. **New widget,** from the same fields.
+1. **The [grid](home.md#the-grid),** with things placed anywhere at any size.
+2. **New widget,** from the same fields.
 
 What comes after is chosen from these by what people ask for, in no order yet: the larger view and other taps, the rest of the [controls](#controls), panels, a widget's color, [graphs](#graphs), [plugins](#from-a-plugin) with `signalk-tides` as the first, [drawings](#drawings), a [layout for each screen](home.md#a-layout-for-each-screen), and the iOS and Android apps with [a phone's home screen](#on-a-phones-home-screen), which needs a stage in the [native plan](../native/PLAN.md#stages).
 
@@ -483,7 +484,7 @@ What comes after is chosen from these by what people ask for, in no order yet: t
 | Decision | Proposal |
 | --- | --- |
 | Whether a plugin may answer with a drawing, or only with a series | Both, as in [Ways to draw a curve](#ways-to-draw-a-curve) |
-| Whether fields alone look good enough for the built-in widgets | Yes for all nine, at the sizes they have |
+| Whether fields alone look good enough for the built-in widgets | Yes for all ten, at the sizes they have |
 | Where a plugin declares its widgets | Not settled. A file named in `package.json` can be read without running the plugin, but the server lists and serves only packages that are webapps. A resource type works for any plugin that is turned on, with no change to the server, but the plugin has to register it. The type could be one of its own, or `plotterExtensions` with a second kind of widget beside `iframe` |
 | Sharing the format with Freeboard-SK, Skip and KIP | Once it has proved itself on dashboards here. Where it is written down, and who agrees to a change, aren't settled |
 | Which instruments need an entry of their own in [what a field can show](#what-a-field-can-show), such as a compass, a horizon, or wind with heading and course | Not settled. Each one is drawing code in every host |
