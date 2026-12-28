@@ -53,14 +53,15 @@ export interface Template {
  * are all of one size.
  */
 export type Part = { grow?: number } & (
-  { stack: 'row' | 'column'; children: Part[] } | { chart: true } | { rules: Rule[] }
+  { is: 'stack'; direction: 'row' | 'column'; children: Part[] } | { is: 'chart' } | { is: 'widgets'; rules: Rule[] }
 )
 
 /** The parts that aren't stacks, in order. */
-const partsOf = (part: Part): Exclude<Part, { stack: unknown }>[] =>
-  'stack' in part ? part.children.flatMap(partsOf) : [part]
-export const rulesOf = ({ body }: Template) => partsOf(body).flatMap((part) => ('rules' in part ? part.rules : []))
-const canHaveChart = ({ body }: Template) => partsOf(body).some((part) => 'chart' in part)
+const partsOf = (part: Part): Exclude<Part, { is: 'stack' }>[] =>
+  part.is === 'stack' ? part.children.flatMap(partsOf) : [part]
+export const rulesOf = ({ body }: Template) =>
+  partsOf(body).flatMap((part) => (part.is === 'widgets' ? part.rules : []))
+const canHaveChart = ({ body }: Template) => partsOf(body).some((part) => part.is === 'chart')
 
 export const TEMPLATES: Template[] = [
   {
@@ -70,10 +71,12 @@ export const TEMPLATES: Template[] = [
     icon: 'sailboat',
     description: 'A chart, with speed, depth, wind and course beside it.',
     body: {
-      stack: 'row',
+      is: 'stack',
+      direction: 'row',
       children: [
-        { chart: true, grow: 2 },
+        { is: 'chart', grow: 2 },
         {
+          is: 'widgets',
           rules: [
             {
               each: [ESSENTIALS.speed, ESSENTIALS.depth, ESSENTIALS.wind, ESSENTIALS.course],
@@ -93,6 +96,7 @@ export const TEMPLATES: Template[] = [
     icon: 'battery',
     description: 'Every battery, solar charger, charger and alternator on board.',
     body: {
+      is: 'widgets',
       rules: [
         { each: 'electrical.batteries.*', widget: 'battery', size: '2x1' },
         { each: 'electrical.solar.*', widget: 'solar-charger', size: '2x1' },
@@ -108,6 +112,7 @@ export const TEMPLATES: Template[] = [
     icon: 'droplet',
     description: 'How full each tank is, by what it holds.',
     body: {
+      is: 'widgets',
       rules: [
         { each: 'tanks.fuel.*', widget: 'tank', size: '1x2' },
         { each: 'tanks.freshWater.*', widget: 'tank', size: '1x2' },
@@ -126,7 +131,7 @@ export const TEMPLATES: Template[] = [
     name: 'Engines',
     icon: 'engine',
     description: 'Revolutions, temperature and oil pressure for each engine.',
-    body: { rules: [{ each: 'propulsion.*', widget: 'engine', size: '2x2' }] }
+    body: { is: 'widgets', rules: [{ each: 'propulsion.*', widget: 'engine', size: '2x2' }] }
   },
   {
     id: 'sailing',
@@ -134,9 +139,11 @@ export const TEMPLATES: Template[] = [
     icon: 'wind',
     description: 'Wind, speed, heading and depth.',
     body: {
-      stack: 'column',
+      is: 'stack',
+      direction: 'column',
       children: [
         {
+          is: 'widgets',
           rules: [
             {
               each: [
@@ -152,6 +159,7 @@ export const TEMPLATES: Template[] = [
           ]
         },
         {
+          is: 'widgets',
           rules: [
             {
               each: [
@@ -168,6 +176,7 @@ export const TEMPLATES: Template[] = [
           ]
         },
         {
+          is: 'widgets',
           rules: [
             {
               each: [
@@ -262,21 +271,21 @@ export function dashboardsFor(template: Template, items: readonly Item[], chart?
   const left = foundBy(template, items)
   let hasChart = !!chart && canHaveChart(template)
   const has = (part: Part): boolean =>
-    'stack' in part
+    part.is === 'stack'
       ? part.children.some(has)
-      : 'chart' in part
+      : part.is === 'chart'
         ? hasChart
         : part.rules.some((rule) => left.get(rule)!.length)
   const fill = (part: Part, place: Place): LayoutItem[] => {
-    if ('stack' in part) {
+    if (part.is === 'stack') {
       const children = part.children.filter(has)
       const shares = children.map(({ grow = 1 }) => grow)
       const [column, row, width, height] = place
-      return part.stack === 'row'
+      return part.direction === 'row'
         ? cut(column, width, shares).flatMap(([start, length], at) => fill(children[at]!, [start, row, length, height]))
         : cut(row, height, shares).flatMap(([start, length], at) => fill(children[at]!, [column, start, width, length]))
     }
-    if ('chart' in part) return [{ type: 'frame', id: `${template.id}:chart`, app: chart!.id, place: [...place] }]
+    if (part.is === 'chart') return [{ type: 'frame', id: `${template.id}:chart`, app: chart!.id, place: [...place] }]
     const widgets = part.rules.flatMap((rule) => left.get(rule)!)
     const { size = '1x1' } = part.rules[0]!
     const each = widgets.map(({ widget }) => typeOf(widget)?.sizes ?? [])
