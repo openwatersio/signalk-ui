@@ -17,7 +17,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
-import { PhotoMenu } from '@/home/PhotoMenu'
+import { BackgroundMenu } from '@/home/BackgroundMenu'
 import { Header, useBoatName } from '@/home/Header'
 import { AppSettings, type AppSetting } from '@/home/AppSettings'
 import { arrangementOf, keepOrder, keepPlaces, setPlaces } from '@/home/arrange'
@@ -432,7 +432,7 @@ export function HomePage() {
                   <RotateCcw /> Undo my changes
                 </DropdownMenuItem>
               )}
-              <PhotoMenu />
+              <BackgroundMenu />
             </>
           )
         }

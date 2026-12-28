@@ -21,6 +21,10 @@ test.afterEach(async () => {
 
 const backdrop = (page: Page) => page.locator('img[src*="/signalk-ui/backgrounds/"]:not([src*="small"])').last()
 const more = (page: Page) => page.locator('main').getByRole('button', { name: 'More' }).click()
+const openMenu = async (page: Page) => {
+  await more(page)
+  await page.getByRole('menuitem', { name: 'Background' }).click()
+}
 const open = async (page: Page) => {
   await openSettings(page)
   return page.getByRole('group', { name: 'Home background' })
@@ -32,17 +36,23 @@ test('chooses what is behind Home, and keeps it', async ({ page }) => {
   // Until someone chooses, a photo to suit the conditions, with a way on to the next.
   await expect(html).toHaveAttribute('data-photo', '')
   await expect(page.getByText('Photo by')).toHaveCount(0)
-  await more(page)
+  await openMenu(page)
   await expect(page.getByRole('menuitem', { name: 'Photo by' })).toHaveAttribute('href', /pexels\.com\/photo/)
+  // Blurred like the first menu, or the widgets behind it show through its words.
+  const blurs = await page
+    .getByRole('menu')
+    .evaluateAll((menus) => menus.map((each) => getComputedStyle(each).backdropFilter))
+  expect(blurs).toEqual([expect.stringContaining('blur'), blurs[0]])
   const first = (await backdrop(page).getAttribute('src'))!
   // The menu stays, to skip past more than one.
   const next = page.getByRole('menuitem', { name: 'Next photo' })
   await next.click()
   await expect(backdrop(page)).not.toHaveAttribute('src', first)
   await expect(next).toBeVisible()
-  await page.keyboard.press('Escape')
 
-  const settings = await open(page)
+  await page.getByRole('menuitem', { name: 'Settings' }).click()
+  const settings = page.getByRole('group', { name: 'Home background' })
+  await expect(settings).toBeInViewport()
   await expect(settings.getByRole('radio', { name: /^Automatic/ })).toBeChecked()
   await settings.getByRole('radio', { name: /^None/ }).click()
   await expect.poll(() => saved('user')).toEqual({ kind: 'none' })
@@ -58,7 +68,7 @@ test('chooses what is behind Home, and keeps it', async ({ page }) => {
   await page.goto('./')
   await expect(backdrop(page)).toHaveAttribute('src', new RegExp(`/${id}\\.jpg$`))
   // A picked photo stays, so there is no next one.
-  await more(page)
+  await openMenu(page)
   await expect(page.getByRole('menuitem', { name: 'Photo by' })).toBeVisible()
   await expect(page.getByRole('menuitem', { name: 'Next photo' })).toHaveCount(0)
 
@@ -102,8 +112,9 @@ test('a boat that can’t fetch a photo shows none, and Home still works', async
   await asked
   await expect(page.getByRole('button', { name: 'Find an app' })).toBeVisible()
   await expect(page.locator('html')).not.toHaveAttribute('data-photo')
-  await more(page)
-  await expect(page.getByRole('menuitem', { name: 'Edit', exact: true })).toBeVisible()
+  await openMenu(page)
+  // There is no photo to name, and still a way to the choice.
+  await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeVisible()
   await expect(page.getByRole('menuitem', { name: 'Photo by' })).toHaveCount(0)
 })
 
@@ -142,8 +153,9 @@ test('credits the photo beside an app on a phone, with all of a long name inside
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('./')
   await expect(page.locator('main iframe')).toBeVisible()
-  await more(page)
+  await openMenu(page)
   const item = page.getByRole('menuitem', { name: `Photo by ${by}` })
   await expect(item).toBeVisible()
   expect(await item.evaluate((each) => each.scrollWidth <= each.clientWidth)).toBe(true)
+  await expect(item).toBeInViewport({ ratio: 1 })
 })
