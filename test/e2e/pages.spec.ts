@@ -560,9 +560,17 @@ test('adding one from an empty dashboard starts editing', async ({ page }) => {
 
 test('on a slow device, a dashboard that was added is named and not the one before it', async ({ page }) => {
   await seed([{ items: [FREEBOARD] }, { id: 'e', name: 'Empty', items: [] }])
+  // React shows another dashboard when it has the time, for which it sends itself a message. This makes that wait, and
+  // answers taps and keys as fast as ever.
+  await page.addInitScript(() => {
+    const post = MessagePort.prototype.postMessage
+    MessagePort.prototype.postMessage = function (...args: unknown[]) {
+      const send = () => Reflect.apply(post, this, args)
+      if (document.documentElement.dataset.slow) setTimeout(send, 1000)
+      else send()
+    }
+  })
   await page.goto('./#/?page=e')
-  const session = await page.context().newCDPSession(page)
-  await session.send('Emulation.setCPUThrottlingRate', { rate: 20 })
   const focused = await page.evaluateHandle(() => {
     const names: string[] = []
     addEventListener('focusin', ({ target }) => {
@@ -572,6 +580,7 @@ test('on a slow device, a dashboard that was added is named and not the one befo
   })
   // It can seem that nothing happened, so someone taps again or closes the sheet.
   await addEmpty(page, async (row) => {
+    await page.evaluate(() => (document.documentElement.dataset.slow = 'yes'))
     await row.click({ clickCount: 2 })
     await page.keyboard.press('Escape')
   })
