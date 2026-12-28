@@ -16,7 +16,7 @@ const forget = async () => {
 }
 /** Saves a layout as though someone had arranged it. */
 const seed = async (scope: 'user' | 'global', items: object[]) => {
-  const saved = await admin.post(`${APP_DATA}/${scope}/${HOME}/pages`, { data: [{ items }] })
+  const saved = await admin.post(`${APP_DATA}/${scope}/${HOME}/pages`, { data: [{ spacing: 'tight', items }] })
   expect(saved.ok()).toBe(true)
 }
 const stored = async (scope: 'user' | 'global') => (await admin.get(`${APP_DATA}/${scope}/${HOME}`)).json()

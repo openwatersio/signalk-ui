@@ -303,7 +303,7 @@ A layout has an `id`, a `name` and a list of dashboards. The list is called `pag
 | Field | Meaning |
 | --- | --- |
 | `id`, `name`, `icon` | The dashboard. `icon` is one of a set of names this UI has pictures for |
-| `spacing` | `none`, `tight` or `loose`. Without one, or with one a version doesn't know, it is `tight`. The iOS and Android apps don't read it |
+| `spacing` | `none`, `tight` or `loose`. A new dashboard is saved as `tight`. Without one, or with one a version doesn't know, it is `loose`. The iOS and Android apps don't read it |
 | `items` | What is on it. A [widget](widgets.md#a-widget-on-a-dashboard), an app's icon as `app`, or an [app frame](#app-frames) as `frame` |
 | `id` of an item | Its own, for a widget or a frame, so one app can have several frames. An icon has the app's, since it is on a dashboard once. Versions 0.1 and 0.2 keep only the first of an icon that is on several dashboards |
 | `app` | The app a frame shows |
@@ -319,11 +319,11 @@ Each dashboard has its own spacing, chosen in its "…" menu while editing. The 
 | Spacing | What it does |
 | --- | --- |
 | **None** | Panes and widgets touch each other and the edges of the page, with a thin line between them. They have no rounded corners, and widgets no surface of their own, except over a photo, where their glass keeps them readable |
-| **Tight** | 8 px between panes and widgets, and between them and the edges of the page. It is what a dashboard has until someone chooses |
-| **Loose** | 8 px between them on a tablet and larger, and more on a phone, inside the page's usual margins |
+| **Tight** | 8 px between panes and widgets, and between them and the edges of the page. A new dashboard starts with it |
+| **Loose** | The same with 16 px. A dashboard saved by version 0.1 or 0.2 has it until someone chooses, since those had more space than tight |
 
 - **App icons keep the room around them** at every spacing, since they have no edge of their own to line up.
-- **Nothing changes place.** On a tablet and larger the grid has the same cells, only larger or smaller. On a phone, less space can fit another column, so things can be in another row: there are four from 352 points wide with none, 360 with tight and 408 with loose.
+- **Nothing changes place.** On a tablet and larger the grid has the same cells, only larger or smaller. On a phone, less space can fit another column, so things can be in another row: there are four from 352 points wide with none, 360 with tight and 400 with loose.
 - **An app that runs isn't started over** when the spacing changes.
 - **On a phone held upright** a pane reaches the edges of the screen at every spacing, and the widgets in the panel over it follow the dashboard's.
 

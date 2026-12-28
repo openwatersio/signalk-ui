@@ -12,6 +12,7 @@ import {
 } from '@/home/model'
 import { typeOf } from '@/widgets/catalog'
 import { devicesOf } from '@/widgets/slots'
+import { NEW_SPACING } from './spacing'
 
 /**
  * One rule of a preset: where to look, and which widget to make for what is found. With `slot`, each path
@@ -253,6 +254,8 @@ export function startPages(items: readonly Item[], chart?: App): LayoutPage[] {
       ...(preset.hasChart && chart ? [{ type: 'frame' as const, id: `${preset.preset}:chart`, app: chart.id }] : []),
       ...widgetsFor(preset, items)
     ]
-    return made.length ? [{ id: preset.preset, name: preset.name, icon: preset.icon, items: made }] : []
+    return made.length
+      ? [{ id: preset.preset, name: preset.name, icon: preset.icon, spacing: NEW_SPACING, items: made }]
+      : []
   })
 }

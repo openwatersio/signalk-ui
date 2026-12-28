@@ -1,9 +1,16 @@
 import { expect, it } from 'vitest'
+import { newPage } from './layout'
+import { defaultPages } from './model'
 import { spacingOf } from './spacing'
 
-it('is tight unless someone chose one that is known here', () => {
-  expect(spacingOf({ items: [], spacing: 'loose' })).toBe('loose')
-  expect(spacingOf({ items: [] })).toBe('tight')
-  expect(spacingOf({ items: [], spacing: 'roomy' })).toBe('tight')
-  expect(spacingOf(undefined)).toBe('tight')
+it('is loose where none is saved, as in a dashboard from before there was a choice', () => {
+  expect(spacingOf({ items: [], spacing: 'none' })).toBe('none')
+  expect(spacingOf({ items: [] })).toBe('loose')
+  expect(spacingOf({ items: [], spacing: 'roomy' })).toBe('loose')
+  expect(spacingOf(undefined)).toBe('loose')
+})
+
+it('is tight for a new dashboard, and for a Home nobody has arranged', () => {
+  expect(spacingOf(newPage([]))).toBe('tight')
+  expect(spacingOf(defaultPages([])[0])).toBe('tight')
 })

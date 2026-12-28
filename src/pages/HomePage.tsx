@@ -80,7 +80,7 @@ import { WidgetSettings } from '@/widgets/WidgetSettings'
 const TO_EDGE = {
   none: '-mx-(--page-x) -mb-4',
   tight: 'mx-[calc(0.25rem-var(--page-x))] -mb-3',
-  loose: ''
+  loose: 'mx-[calc(0.5rem-var(--page-x))] -mb-2'
 }
 
 export function HomePage() {
@@ -320,7 +320,7 @@ export function HomePage() {
     <div ref={box} className={cn('relative flex flex-col', isFramed ? 'h-full' : 'min-h-full')}>
       <Page
         wide
-        narrow={spacing !== 'loose'}
+        narrow
         // A phone's bar has no room for the name beside what ends the editing.
         compact={isFramed && !(draft && arrangement === 'panel')}
         fill={isFramed}

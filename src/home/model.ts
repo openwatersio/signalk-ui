@@ -1,3 +1,4 @@
+import { NEW_SPACING } from './spacing'
 import { iconOf, nameOf, openAddress, THIS_UI } from '@/plugins/model'
 import { STARTER_ENTRIES } from '@/plugins/starterSet'
 import type { Zero } from '@/data/angles'
@@ -152,6 +153,7 @@ export const starterPaths = (byPath: ReadonlyMap<string, Pick<Item, 'value'>>): 
  */
 export const defaultPages = (apps: App[], starters: string[] = []): LayoutPage[] => [
   {
+    spacing: NEW_SPACING,
     items: [
       // Known by its path, so it is the same widget each time this is worked out.
       ...starters.map((path): WidgetItem => ({

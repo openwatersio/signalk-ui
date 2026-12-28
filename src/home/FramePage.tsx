@@ -5,7 +5,7 @@ import type { WidgetItem } from './model'
 import { Board, ResizeHandles, Steps, useSpot, type Arranging } from './Board'
 import { FrameSpotContext } from './FrameControls'
 import { Panel } from './Panel'
-import { LINES, type Spacing } from './spacing'
+import { AROUND_EACH, LINES, type Spacing } from './spacing'
 
 /**
  * How a dashboard is fitted to the screen. `placed` shows it as it was arranged. A phone has no room for that: it shows
@@ -43,27 +43,25 @@ export function useArrangement(box: RefObject<HTMLElement | null>) {
 
 /** The grid of what is beside the frame on a phone. In quarters even while there are fewer, so adding one resizes none. */
 const SIDE = 'grid min-h-full grid-flow-dense grid-cols-2'
-const PANEL = 'grid grid-flow-dense auto-rows-[7.75rem] grid-cols-4'
+const PANEL = 'grid grid-flow-dense grid-cols-4'
 export const besideFor = (arrangement: Exclude<Arrangement, 'placed'>, spacing: Spacing) =>
   arrangement === 'panel'
-    ? cn(PANEL, spacing === 'loose' && 'gap-1')
-    : spacing === 'loose'
-      ? `${SIDE} auto-rows-[minmax(7rem,calc((100cqh-0.75rem)/4))] gap-1`
-      : `${SIDE} auto-rows-[minmax(7rem,25cqh)]`
+    ? cn(PANEL, spacing === 'loose' ? 'auto-rows-[8.25rem]' : 'auto-rows-[7.75rem]')
+    : cn(SIDE, spacing === 'loose' ? 'auto-rows-[minmax(7.5rem,25cqh)]' : 'auto-rows-[minmax(7rem,25cqh)]')
 
 // What scrolls has room around everything for what hangs over its corners while editing.
 const AROUND: Record<Arrangement, Record<Spacing, string>> = {
   placed: {
     none: '-mx-(--page-x) -mt-2 pt-2',
     tight: '-mx-(--page-x) -mt-2 px-1 pt-2 pb-1',
-    loose: '-mx-2 -mt-2 p-2'
+    loose: '-mx-(--page-x) -mt-2 p-2'
   },
-  side: { none: '-mx-(--page-x)', tight: '-mx-(--page-x)', loose: 'gap-2 pb-4 md:pb-6' },
+  side: { none: '-mx-(--page-x)', tight: '-mx-(--page-x)', loose: '-mx-(--page-x)' },
   panel: { none: '-mx-(--page-x)', tight: '-mx-(--page-x)', loose: '-mx-(--page-x)' }
 }
 /** The frame on a phone on its side, and what is beside it. */
-const FRAME: Record<Spacing, string> = { none: '', tight: 'mt-1 mr-1 mb-2 ml-2', loose: 'm-1' }
-const BESIDE: Record<Spacing, string> = { none: '', tight: '-mt-2 -ml-1 px-1 pt-2 pb-1', loose: '-m-2 p-2' }
+const FRAME: Record<Spacing, string> = { none: '', tight: 'mt-1 mr-1 mb-2 ml-2', loose: 'mt-2 mr-2 mb-4 ml-4' }
+const BESIDE: Record<Spacing, string> = { none: '', tight: '-mt-2 -ml-1 px-1 pt-2 pb-1', loose: '-mt-2 -ml-2 p-2' }
 
 export interface FrameShown {
   id: string
@@ -130,7 +128,7 @@ function Frame({
       }}
       style={isShown ? style : size}
       className={cn(
-        isPlaced && 'p-1 in-data-[spacing=none]:p-0',
+        isPlaced && AROUND_EACH,
         isSetIn && LINES,
         isShown ? (isPlaced ? className : 'absolute inset-0') : 'invisible absolute'
       )}

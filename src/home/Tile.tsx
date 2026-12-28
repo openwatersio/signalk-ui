@@ -13,7 +13,7 @@ import { SIZE_NAMES } from '@/widgets/WidgetSettings'
 import { AppSizes } from './AppSizes'
 import type { Shown } from './layout'
 import { isFocusTaken } from './menuFocus'
-import { AT_CORNER, LINES } from './spacing'
+import { AROUND_EACH, AT_CORNER, LINES } from './spacing'
 import { appPath, type App, type AppItem, type FrameItem, type Size, type WidgetItem } from './model'
 
 const ICON =
@@ -187,8 +187,9 @@ export function Tile({
             'transition-transform select-none [-webkit-touch-callout:none] [-webkit-user-drag:none] motion-reduce:transition-none',
             widget
               ? cn(
-                  'block h-full w-full rounded-xl p-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                  'in-data-[spacing=none]:rounded-none in-data-[spacing=none]:p-0 in-data-[spacing=none]:focus-visible:ring-inset',
+                  'block h-full w-full rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                  AROUND_EACH,
+                  'in-data-[spacing=none]:rounded-none in-data-[spacing=none]:focus-visible:ring-inset',
                   // It goes over others, and has no surface of its own to hide them.
                   isDragging && 'in-data-[spacing=none]:bg-(--solid)'
                 )
