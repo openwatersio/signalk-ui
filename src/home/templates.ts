@@ -265,7 +265,9 @@ function shareOut(widgets: WidgetItem[], [column, row, width, height]: Place): P
     const rows = Math.ceil(count / columns)
     if (rows > mostRows) continue
     const scale = Math.min(width / columns / across, height / rows / down, MOST)
-    const score = scale - (columns * rows - count) * 0.01
+    // Of two that are as large, the one nearer the shape it has by itself.
+    const bend = Math.abs(Math.log(((width / columns) * down) / ((height / rows) * across)))
+    const score = scale - (columns * rows - count) * 0.01 - bend * 0.05
     if (!best || score > best.score) best = { columns, rows, score }
   }
   if (!best) return []
