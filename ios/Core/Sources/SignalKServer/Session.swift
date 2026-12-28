@@ -651,15 +651,15 @@ public final class Session: Identifiable {
     /// where it can, and otherwise with an address to ask, less and less often. No source is named: Signal K knows whatever takes
     /// a write by a name of its own, which the source of a reading doesn't give.
     public func put(_ value: JSON, at path: String) async throws {
-        let link = try reachable()
         // The server takes the address as it is written, so nothing is escaped that can do without.
         let address = path.replacing(".", with: "/").addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? path
-        var reply = try await link.json("/signalk/v1/api/vessels/self/\(address)", method: "PUT", body: .object(["value": value]))
+        var reply = try await reachable().json("/signalk/v1/api/vessels/self/\(address)", method: "PUT", body: .object(["value": value]))
         var wait = 1
         while reply["state"]?.string == "PENDING", let href = reply["href"]?.string, href.hasPrefix("/") {
             try await Task.sleep(for: .seconds(wait))
             wait = min(2 * wait, 15)
-            reply = try await link.json(href)
+            // Another boat can have the address by now, and is found out before anything is asked of it.
+            reply = try await reachable().json(href)
         }
         // Anything else came from something in between, and says nothing of the write.
         guard reply["state"]?.string == "COMPLETED", let status = reply["statusCode"]?.number.flatMap({ Int(exactly: $0) }) else {

@@ -62,7 +62,13 @@ private func admin(_ index: Int = 0) async throws -> Connection {
             way.answer(pump, with: answer)
             await #expect(throws: ServerError(status: nil, message: "The server answered with something else.")) { try await put() }
         }
+        // Once the connection is gone, another boat can have the address, and nothing more is asked there.
+        way.answer(pump, with: #"{"state": "PENDING", "statusCode": 202, "href": "/signalk/v1/requests/2"}"#, status: 202)
+        let last = Task { try await put() }
+        try await Task.sleep(for: .milliseconds(300))
         session.stop()
+        await #expect(throws: ServerError(status: nil, message: "Can’t reach the server.")) { try await last.value }
+        #expect(!way.asked.contains("GET /signalk/v1/requests/2"))
     }
 
     @Test func signsInAndReadsTheBoat() async throws {
