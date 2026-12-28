@@ -21,6 +21,8 @@ class Delta(val context: String?, val updates: List<Update>) {
         val isTimedOut: Boolean,
         /** The time of the last reading before it stopped. */
         val lastTimestamp: String? = null,
+        /** What it was before it stopped, where the server says. */
+        val lastValue: JsonElement? = null,
     )
 
     companion object {
@@ -31,7 +33,7 @@ class Delta(val context: String?, val updates: List<Update>) {
                     source = update["\$source"].string ?: olderName(update["source"]),
                     timestamp = update["timestamp"].string,
                     values = update["values"].array.mapNotNull { entry ->
-                        entry["path"].string?.let { Value(it, entry["value"] ?: JsonNull, isTimedOut(entry), lastTimestamp(entry)) }
+                        entry["path"].string?.let { Value(it, entry["value"] ?: JsonNull, isTimedOut(entry), lastTimestamp(entry), lastValue(entry)) }
                     },
                     meta = update["meta"].array.mapNotNull { entry ->
                         val fields = entry["value"] as? JsonObject ?: return@mapNotNull null
@@ -52,3 +54,5 @@ class Delta(val context: String?, val updates: List<Update>) {
 internal fun isTimedOut(node: JsonElement) = node["state"]["timedOut"].bool == true
 
 internal fun lastTimestamp(node: JsonElement) = node["state"]["lastValue"]["timestamp"].string
+
+internal fun lastValue(node: JsonElement) = if (isTimedOut(node)) node["state"]["lastValue"]["value"] else null

@@ -188,6 +188,15 @@ ${widgets.map((widget) => `    #"${widget}"#`).join(',\n')}
 ]
 `
 
+const kotlinWidgets = (widgets) => `// ${generatedWidgets}
+package io.openwaters.signalk.core
+
+/** The built-in widgets, each as its file has it. */
+internal val builtInWidgets = listOf(
+${widgets.map((widget) => `    """${widget.replaceAll('$', () => "${'$'}")}""",`).join('\n')}
+)
+`
+
 // Each app reads the copy from the web commit it matches, so a new color here doesn't change it until it catches up.
 // The defaults for metadata come straight from the web's files, so that a value reads the same everywhere.
 const outputs = [
@@ -234,6 +243,12 @@ const outputs = [
     to: 'ios/Core/Sources/SignalKCore/BuiltInWidgets.swift',
     read: widgetsIn,
     write: swiftWidgets
+  },
+  {
+    from: 'android/contract/widgets/index.json',
+    to: 'android/core/src/main/kotlin/io/openwaters/signalk/core/BuiltInWidgets.kt',
+    read: widgetsIn,
+    write: kotlinWidgets
   },
   {
     from: 'android/contract/abbreviations.json',

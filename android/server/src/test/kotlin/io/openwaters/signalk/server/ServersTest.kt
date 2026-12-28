@@ -19,6 +19,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
 import okhttp3.tls.HeldCertificate
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -389,7 +390,7 @@ class ServersTest {
         assertEquals("Invalid username/password", refusal?.message)
 
         session.signIn(session.state.value.url.orEmpty(), "skipper", "right")
-        assertEquals("night", session.until { it.conditions?.mode != null }.conditions?.mode.let { (it as kotlinx.serialization.json.JsonPrimitive).content })
+        assertEquals("night", session.until { it.conditions?.mode != null }.conditions?.mode.let { (it as JsonPrimitive).content })
         withTimeout(5.seconds) { session.saved.first { it.name == "Aurora" } }
         val home = withTimeout(5.seconds) { session.home.first { !it.isLoading } }
         assertEquals(listOf("Dock", "Kip"), home.installed.map { it.name })
@@ -1217,6 +1218,52 @@ class ServersTest {
         boat.raised += boat.message("notifications.navigation.anchor", alarm, at = "2026-06-01T10:05:00Z")
         comeBack()
         hear(isClosed = false)
+    }
+
+    @Test fun writesAValueAndWaitsUntilThatIsDone() = runBlocking<Unit> {
+        val boat = boat()
+        val session = add(boat.url).signedIn()
+        val pump = "/signalk/v1/api/vessels/self/electrical/switches/bilge-pump/state"
+        suspend fun put() = session.put("electrical.switches.bilge-pump.state", JsonPrimitive(true))
+        suspend fun refused() = try {
+            put()
+            null
+        } catch (error: ServerError) {
+            error.status to error.message
+        }
+        boat.instead[pump] = { boat.json("""{"state":"COMPLETED","statusCode":405,"message":"PUT not supported for electrical.switches.bilge-pump.state"}""", 405) }
+        assertEquals(405 to "PUT not supported for electrical.switches.bilge-pump.state", refused())
+        boat.instead[pump] = { boat.json("""{"state":"COMPLETED","statusCode":200}""") }
+        put()
+        // One that takes its time is asked about until it is over.
+        boat.instead[pump] = { boat.json("""{"state":"PENDING","statusCode":202,"href":"/signalk/v1/requests/1"}""", 202) }
+        boat.instead["/signalk/v1/requests/1"] = { boat.json("""{"state":"COMPLETED","statusCode":502,"message":"The relay did not answer"}""") }
+        assertEquals(502 to "The relay did not answer", refused())
+        assertTrue("/signalk/v1/requests/1" in boat.asked)
+        for (answer in listOf("""{"hello":true}""", """{"state":"COMPLETED","statusCode":1e20}""", """{"state":"COMPLETED","statusCode":200.5}""", """{"state":"COMPLETED"}""")) {
+            boat.instead[pump] = { boat.json(answer) }
+            assertEquals(200 to "Signal K answered with something else.", refused())
+        }
+        boat.instead.remove(pump)
+        runCatching { put() }
+        runCatching { session.put("electrical.pump#1.state", JsonPrimitive(false)) }
+        assertEquals(
+            listOf("""PUT $pump {"value":true}""", """PUT /signalk/v1/api/vessels/self/electrical/pump%231/state {"value":false}"""), boat.answers.toList(),
+        )
+    }
+
+    @Test fun asksNothingMoreOfAWriteOnceTheDeviceLeftTheNetwork() = runBlocking<Unit> {
+        val boat = boat()
+        val session = add(boat.url).signedIn()
+        val pump = "/signalk/v1/api/vessels/self/electrical/pump"
+        boat.instead[pump] = { boat.json("""{"state":"PENDING","statusCode":202,"href":"/signalk/v1/requests/1"}""", 202) }
+        val put = async { runCatching { session.put("electrical.pump", JsonPrimitive(true)) } }
+        until { pump in boat.asked }
+        // Long enough for the answer to arrive, and shorter than the wait after it.
+        delay(300.milliseconds)
+        servers.leave()
+        assertEquals("Can’t reach Signal K.", put.await().exceptionOrNull()?.message)
+        assertFalse("/signalk/v1/requests/1" in boat.asked)
     }
 
     @Test fun acknowledgesForEveryone() = runBlocking<Unit> {
