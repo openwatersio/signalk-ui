@@ -52,6 +52,12 @@ xcrun xcresulttool export attachments --path /tmp/SignalK.xcresult --output-path
 xcrun xcresulttool export diagnostics --path /tmp/SignalK.xcresult --output-path /tmp/diagnostics
 ```
 
-`SIGNALK_TEST_SECURE_SERVER` names the first server again behind a self-signed certificate, for the test that needs one. CI skips that test, so run it after changing how the app trusts a server. On a slow Mac, put `TEST_RUNNER_SIGNALK_TEST_PATIENCE=4` in front of the `xcodebuild` command to make the app tests wait four times longer.
+One test needs the first server behind a self-signed certificate too, and is skipped without it. Start that, and put `SIGNALK_TEST_SECURE_SERVER=https://localhost:3713` in front of the `swift test` above:
+
+```bash
+node ../scripts/secure-proxy.mjs 3713 3710
+```
+
+The servers show the web UI as it was last built, which some app tests open. Run `npm ci` and `npm run build` in the folder above first. On a slow Mac, put `TEST_RUNNER_SIGNALK_TEST_PATIENCE=4` in front of the `xcodebuild` command to make the app tests wait four times longer.
 
 The app tests keep a picture of each screen in their results. To look at them, put `TEST_RUNNER_SIGNALK_TEST_PICTURES=1` in front too: the tests then give each screen time to settle, and go through the main screens in light, dark and night colors.
