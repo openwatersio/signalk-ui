@@ -452,7 +452,7 @@ private struct Control: View {
     @Environment(\.openTile) private var openTile
     /// What was asked for. The boat reporting it is the answer, and nothing else is.
     @State private var asked: Bool?
-    @State private var asks: [Task<Void, Never>] = []
+    @State private var ask: Task<Void, Never>?
     @State private var failure = ""
     @State private var hasFailed = false
 
@@ -476,8 +476,8 @@ private struct Control: View {
         .onChange(of: slot) { if !isWaiting { asked = nil } }
         // Nobody is left to tell how it went.
         .onDisappear {
-            asks.forEach { $0.cancel() }
-            (asks, asked) = ([], nil)
+            ask?.cancel()
+            (ask, asked) = (nil, nil)
         }
         .notice("Couldn’t change it", isPresented: $hasFailed, message: failure)
     }
@@ -506,20 +506,19 @@ private struct Control: View {
 
     private func ask(for isOn: Bool) {
         guard isUsable, !isWaiting else { return }
-        let turn = asks.count + 1
         asked = isOn
-        asks.append(Task {
+        // One before it that is still going has been reported, and has nothing more to say.
+        ask?.cancel()
+        ask = Task {
             do {
                 try await session.put(.bool(isOn), at: slot.path)
                 // The report is on its way. Something that never reports isn't waited on for good.
                 try await Task.sleep(for: .seconds(3))
             } catch {
-                guard !Task.isCancelled else { return }
-                failure = (error as? ServerError)?.message ?? ""
-                hasFailed = true
+                if !Task.isCancelled { (failure, hasFailed) = ((error as? ServerError)?.message ?? "", true) }
             }
-            if turn == asks.count { asked = nil }
-        })
+            if !Task.isCancelled { asked = nil }
+        }
     }
 }
 
