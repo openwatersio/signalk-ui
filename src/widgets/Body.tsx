@@ -4,6 +4,7 @@ import { withinTurn } from '@/data/angles'
 import type { Size } from '@/home/model'
 import { Sided } from '@/components/Sided'
 import { LEVEL_ICONS } from '@/notifications/levels'
+import { Switch } from './Control'
 import { useFitting, useHeld } from './fit'
 import { WIDGET_ICONS } from './icons'
 import { saidOf, severityOf, shareOf, zoneShares, type SlotData, type State } from './slots'
@@ -46,7 +47,7 @@ const wholeOf = (part: Part, { slots, absent }: Drawing) =>
   typeof part.of === 'string' && !absent.has(part.of) ? slots[part.of] : undefined
 
 // The parts that are drawn to fill what room there is. Words and marks take only what they need.
-const GROWS = new Set(['stack', 'value', 'readings', 'equals', 'bar', 'gauge'])
+const GROWS = new Set(['stack', 'value', 'readings', 'equals', 'bar', 'gauge', 'switch'])
 /** How a part shares a stack's room with its siblings. */
 const room = (part: Part): CSSProperties => {
   const grow = typeof part.grow === 'number' && part.grow >= 0 ? part.grow : GROWS.has(part.is) ? 1 : 0
@@ -684,5 +685,6 @@ const PARTS: Record<string, (part: Part, drawing: Drawing) => ReactNode> = {
   icon,
   bar,
   gauge,
-  state
+  state,
+  switch: (part, drawing) => <Switch part={part} drawing={drawing} />
 }

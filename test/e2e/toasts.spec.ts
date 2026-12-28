@@ -641,7 +641,10 @@ for (const [device, size] of Object.entries({
       // It moves as it arrives, and the page's title comes once it is known.
       await expect(async () => {
         const { y } = (await toast.boundingBox())!
-        const above = [page.getByRole('heading', { level: 1 }), page.getByRole('button', { name: 'More', exact: true })]
+        const above = [
+          page.getByRole('heading', { level: 1 }),
+          page.locator('main').getByRole('button', { name: 'More', exact: true })
+        ]
         for (const each of above) {
           const box = (await each.boundingBox())!
           expect(box.y + box.height).toBeLessThanOrEqual(y)
@@ -657,7 +660,7 @@ test('an alarm keeps clear of an open menu, and stays on the screen under a very
   const toast = toasts(page).getByRole('group', { name: 'The anchor is dragging' })
   await page.goto('./#/apps/%40mxtommy%2Fkip')
   await expect(toast).toBeVisible()
-  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.locator('main').getByRole('button', { name: 'More', exact: true }).click()
   await expect(async () => {
     const [menu, over] = [(await page.getByRole('menu').boundingBox())!, (await toast.boundingBox())!]
     expect(menu.y + menu.height).toBeLessThanOrEqual(over.y)

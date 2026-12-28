@@ -62,6 +62,7 @@ async function start(home: string, log: string, timeout: number) {
       NMEA0183PORT: String(NMEA0183_PORT),
       TCPSTREAMPORT: String(TCP_STREAM_PORT),
       SIGNALK_DEV_DIR: home,
+      SIGNALK_DEV_PLUGINS: path.resolve('test/switch-plugin'),
       NPM_SEARCHES: SEARCHES,
       NPM_REFUSED: REFUSED,
       NPM_STARTS_WITH: JSON.stringify(STARTS_WITH.map((folder) => path.resolve(folder))),

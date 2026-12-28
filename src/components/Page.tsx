@@ -25,8 +25,6 @@ interface PageProps {
   actions?: ReactNode
   /** The items in the More menu, which isn't there without any. A component that renders nothing still counts as one. */
   menu?: ReactNode
-  /** Leaves only the actions in the bar, while the page is busy with one thing such as editing. */
-  isBusy?: boolean
   /** Fills the screen without scrolling, for children that scroll on their own. */
   fill?: boolean
   /** Is at least as tall as the screen, for children that grow to fill it and scroll with the page when they are taller. */
@@ -37,16 +35,13 @@ interface PageProps {
    * elements, so an app running in one of them isn't started over.
    */
   compact?: boolean
-  /** Shown in the middle of the bar, such as tabs between the parts of the page. */
-  center?: ReactNode
   /** Uses the whole width, for grids and columns. Without it, a wide screen gets wider margins around the rows. */
   wide?: boolean
   children: ReactNode
 }
 
 /**
- * The frame of every page. The bar at the top always stays: Back, actions and any More menu, or the actions alone while
- * the page is busy. The large title scrolls away with the page, and then the bar shows a small one. Children can use
+ * The frame of every page. The bar at the top always stays: Back, actions and any More menu. The large title scrolls away with the page, and then the bar shows a small one. Children can use
  * container queries such as `@3xl:`.
  */
 export function Page({
@@ -58,11 +53,9 @@ export function Page({
   backGoesUp,
   actions,
   menu,
-  isBusy,
   fill: isFilled,
   tall,
   compact,
-  center,
   wide,
   children
 }: PageProps) {
@@ -72,11 +65,11 @@ export function Page({
   // Toasts go below both, and stay there while the page scrolls. See toasts.css.
   usePublishedHeight(bar, '--page-bar')
   usePublishedHeight(large, '--page-title', !compact)
-  const isScrolledAway = useIsUnder(bar, large, title, compact)
+  const isScrolledAway = useIsUnder(bar, large, compact)
   const fill = isFilled || compact
   // The phone apps have a way back from here, and a title.
   const isOpenedByApp = isInPhoneApp() && isFirstPage()
-  const hasBar = !isOpenedByApp || actions || menu || center || compact
+  const hasBar = !isOpenedByApp || actions || menu || compact
   return (
     <div
       className={cn(
@@ -90,8 +83,7 @@ export function Page({
           'sticky top-0 z-20 -mx-4 min-h-16 items-center gap-3 px-4 pt-4 md:-mx-8 md:px-8',
           // Nothing scrolls under a compact page's bar, so it has no fade, which would cover the top of what is there.
           compact ? 'pb-3' : 'page-bar pb-1',
-          // The middle stays in the middle while there is room, and takes the title's room before the buttons'.
-          center ? 'grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(max-content,1fr)]' : hasBar ? 'flex' : 'hidden'
+          hasBar ? 'flex' : 'hidden'
         )}
       >
         <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -111,10 +103,9 @@ export function Page({
             </div>
           )}
         </div>
-        {center && <div className="flex min-w-0 justify-center">{center}</div>}
         <div className="flex flex-none items-center justify-end gap-2">
           {actions}
-          {!isBusy && <MoreMenu>{menu}</MoreMenu>}
+          <MoreMenu>{menu}</MoreMenu>
         </div>
       </div>
       <div className={fill || wide ? 'contents' : '@3xl:px-[8cqw]'}>
@@ -140,24 +131,28 @@ export function Page({
 }
 
 /** Whether the heading has scrolled out of sight behind the bar. */
-function useIsUnder(
-  bar: RefObject<HTMLElement | null>,
-  large: RefObject<HTMLElement | null>,
-  title?: string,
-  compact?: boolean
-) {
+function useIsUnder(bar: RefObject<HTMLElement | null>, large: RefObject<HTMLElement | null>, compact?: boolean) {
   const [isUnder, setIsUnder] = useState(false)
+  const observer = useRef<IntersectionObserver>(undefined)
+  const watched = useRef<HTMLElement>(undefined)
   useEffect(() => {
-    const heading = large.current?.querySelector('h1')
-    if (!heading || !bar.current) return
-    const observer = new IntersectionObserver(([entry]) => setIsUnder(!entry!.isIntersecting), {
+    if (!bar.current) return
+    observer.current = new IntersectionObserver(([entry]) => setIsUnder(!entry!.isIntersecting), {
       root: bar.current.closest('main'),
       // Reaches far below, so only leaving at the top counts.
       rootMargin: `-${bar.current.offsetHeight}px 0px 10000px`
     })
-    observer.observe(heading)
-    return () => observer.disconnect()
-  }, [bar, large, title, compact])
+    watched.current = undefined
+    return () => observer.current?.disconnect()
+  }, [bar, compact])
+  // The heading is another element while it is edited.
+  useEffect(() => {
+    const heading = large.current?.querySelector('h1') ?? undefined
+    if (heading === watched.current) return
+    observer.current?.disconnect()
+    if (heading) observer.current?.observe(heading)
+    watched.current = heading
+  })
   return isUnder
 }
 
