@@ -1,0 +1,598 @@
+# Layouts for composing a widget
+
+Research and a proposal for how a widget is put together from parts, for the format in [widgets.md](../specs/widgets.md). It asks which layouts to offer beside the one that exists, how a layout that stacks parts from the center outward works, and whether a compass is the first widget built with it.
+
+Researched 2026-12-28, in this repository, in official documentation and in source code. Nothing was run. Sections 1 and 2 say what was read, except where a sentence is marked **Inference**. Everything from section 3 on is a proposal. [Section 12](#12-not-verified) lists what could not be checked. How other dashboards implement widgets is in [12-widget-platforms.md](12-widget-platforms.md) and isn't repeated here.
+
+## Summary
+
+- **The widget is the container.** It keeps its flat list of fields and gains one property, `layout`, which names an arrangement. The arrangement has named slots, and a field goes to the slot its kind belongs in. The host still decides every size, color and position.
+- **Four layouts:** `default`, which is today's and is what a widget without `layout` has; `stacked`, from the center outward; `overlay`, a number over a graph; and `equal`, the panel that the spec already describes.
+- **Two new kinds of field:** `compass`, a scale that turns with the heading, and `pointer`, a mark at an angle. With `gauge` and `number`, which exist, they make a wind instrument, a steering compass and Victron's rings.
+- **The ten built-in widgets don't change.** Their files, their 55 contract cases and how they look stay as they are.
+- **An older host has something to fall back to.** The fields are still a list in order of importance, so one that doesn't know a layout can lay them out as `default`.
+- **The compass is the first widget to build with it,** since it needs both new kinds of field and is one of the instruments the spec leaves [open](../specs/widgets.md#open-decisions).
+
+![The slots of the stacked layout: a number in the center, a compass around it, a pointer outside that, and a place beside the circle](widget-layouts/stacked-slots.svg)
+
+## 1. What exists here
+
+Read on `main`, except where a pull request is named.
+
+- **A widget is a flat list of fields,** most important first. [`layOut`](../../src/widgets/fields.ts) turns the list, a size, what the boat doesn't report and what is in an alarm zone into a tree of parts, and each host draws the parts.
+- **One arrangement exists.** The main field leads, one to four others follow by size, and numbers with no main one among them are equals.
+- **A `gauge` is one arc.** It is 7 wide at a radius of 40 in a box of 100, with alarm zones as a thin band outside it. An angle is a dot on an arc of its own size. Only the main field is drawn as a gauge, and any other is a number.
+- **The spec expects this step.** It says the first thing to loosen "is a hint such as "side by side", still laid out by the host". A named layout is that hint.
+- **The spec has a panel that isn't built:** `"equal": true`, where every field has the same room and none is left out.
+- **Phones have sizes up to `2x2`.** The spec names `4x2` and `4x4`, and no host has them yet.
+- **Three things are in open pull requests:** the graph ([#197](https://github.com/openwatersio/signalk-ui/pull/197)), and drawing every widget on [iOS](https://github.com/openwatersio/signalk-ui/pull/209) and [Android](https://github.com/openwatersio/signalk-ui/pull/211). Both native ones draw a gauge with their toolkit's own arcs.
+
+What a host does today with a field it doesn't know matters for [compatibility](#9-versions-and-compatibility), and the hosts differ:
+
+| | A field it doesn't know | A later version |
+| --- | --- | --- |
+| The spec | Left out, and the tile says that it needs a newer app | Draws what it can, and says so |
+| Web, on `main` | Drawn as a number, or as a number over a bar when it leads | Not looked at |
+| iOS and Android, in their pull requests | The whole widget is refused | The whole widget is refused |
+
+No host can load a definition from outside yet, so nobody has met this.
+
+## 2. What others do
+
+### Apple Watch and WidgetKit
+
+- **ClockKit was a small set of named templates with typed slots.** It "organizes complications into families based on their size and style, and provides a variety of templates for each family" ([ClockKit](https://developer.apple.com/documentation/clockkit)). An app filled slots and drew nothing:
+
+  | Template | Slots |
+  | --- | --- |
+  | [Open gauge with range](https://developer.apple.com/documentation/clockkit/clkcomplicationtemplategraphiccircularopengaugerangetext) | gauge, center text, leading text, trailing text |
+  | [Closed gauge](https://developer.apple.com/documentation/clockkit/clkcomplicationtemplategraphiccircularclosedgaugetext) | gauge, center text |
+  | [Stack text](https://developer.apple.com/documentation/clockkit/clkcomplicationtemplategraphiccircularstacktext) | line 1, line 2 |
+  | [Corner gauge](https://developer.apple.com/documentation/clockkit/clkcomplicationtemplategraphiccornergaugetext) | gauge, outer text, and optional leading and trailing text |
+  | [Bezel](https://developer.apple.com/documentation/clockkit/clkcomplicationtemplategraphicbezelcirculartext) | another circular template, and optional text around it |
+  | [Extra large open gauge](https://developer.apple.com/documentation/clockkit/clkcomplicationtemplategraphicextralargecircularopengaugerangetext) | the same four as the small one |
+
+- **One template goes at two sizes.** The extra large open gauge has the small one's slots.
+- **WidgetKit replaced templates with SwiftUI views,** in four accessory families: circular, corner, rectangular and inline ([WidgetFamily](https://developer.apple.com/documentation/widgetkit/widgetfamily)). **Inference:** Apple could do that because only its own toolkit draws them. With three toolkits, the templates are the part to copy.
+- **The system still places some of it.** A label given to a corner or circular complication is laid out by WidgetKit, which "can even render text and gauges along a curve", and "If it can't, it ignores the label" ([widgetLabel](https://developer.apple.com/documentation/swiftui/view/widgetlabel(label:))).
+- **Open and closed arcs mean different things.** The closed one is for "a percentage of a whole, such as for a battery gauge", and the open one for when "the minimum and maximum values are arbitrary" ([complications](https://developer.apple.com/design/human-interface-guidelines/complications)).
+- **Thin lines are lost.** "generally use line widths of two points or greater", from the same page.
+- **Color is taken away.** In the accented mode the system replaces each view's color and keeps its opacity, in two groups ([accented](https://developer.apple.com/documentation/widgetkit/widgetrenderingmode/accented)). On the Lock Screen it is one desaturated color ([vibrant](https://developer.apple.com/documentation/widgetkit/widgetrenderingmode/vibrant)). An iPhone in StandBy tints widgets red in low light ([widgets](https://developer.apple.com/design/human-interface-guidelines/widgets)), which is close to our Night.
+- **The background is separate from the content,** so the system can remove it ([background](https://developer.apple.com/documentation/widgetkit/displaying-the-right-widget-background)). Our tile's frame already belongs to the host.
+- **A Live Activity has named regions too:** leading, trailing, center and bottom when expanded ([positions](https://developer.apple.com/documentation/widgetkit/dynamicislandexpandedregionposition)).
+
+### Wear OS
+
+- **Data and drawing are split.** A provider sends a type, and the watch face draws it. The types include `SHORT_TEXT`, `RANGED_VALUE`, `GOAL_PROGRESS` and `WEIGHTED_ELEMENTS`, each with its own values, text, title and image ([Complication](https://developer.android.com/training/wearables/wff/complication/complication)).
+- **A ranged value needs a minimum, a maximum and a value.** Text, title and icon are optional, "and the watch face may choose which of these fields to display, if any" ([RangedValueComplicationData](https://developer.android.com/reference/androidx/wear/watchface/complications/data/RangedValueComplicationData)). Text is expected to be seven characters at most.
+- **A slot lists the types it takes.** `ComplicationSlot` has `supportedTypes`, and must hold a drawing for each ([ComplicationSlot](https://developer.android.com/training/wearables/wff/complication/complication-slot)).
+- **The Watch Face Format draws rings in XML.** An `Arc` has a start and end angle, 0 at 12 o'clock, a direction, and a `Transform` that binds an angle to a value ([Arc](https://developer.android.com/reference/wear-os/wff/group/part/draw/shape/arc), [Transform](https://developer.android.com/training/wearables/wff/common/transform/transform)). It also has explicit coordinates and sizes. **Inference:** that suits a round screen of a known size, and not a tile that can be any rectangle.
+- **A Tile's layout is three slots:** an optional title, a required main one and an optional bottom one. The library sets the margins ([Android Developers Blog](https://android-developers.googleblog.com/2025/08/create-delightful-wear-os-widgets-using-sample-tile-layouts.html)).
+
+### Garmin Connect IQ
+
+- **`SimpleDataField` is a label and a value** that the system lays out. [12-widget-platforms.md](12-widget-platforms.md#8-formats-drawn-natively-by-several-clients) has the details.
+- **`DataField` is a view the app draws,** with "a significant amount of flexibility regarding the way the information is displayed". It can ask which of its edges the screen hides ([DataField](https://developer.garmin.com/connect-iq/api-docs/Toybox/WatchUi/DataField.html)).
+
+### Dashboards and card formats
+
+| Platform | What someone composes | What is fixed |
+| --- | --- | --- |
+| Adaptive Cards | A container has `layouts`: `Layout.Stack`, the default, `Layout.Flow`, or `Layout.AreaGrid`, which has named areas that an element joins with `grid.area`. Each can be for some widths only ([container layouts](https://learn.microsoft.com/en-us/microsoftteams/platform/task-modules-and-cards/container-layouts)) | The list of layouts |
+| Home Assistant stack cards | Whole cards side by side or in a column ([horizontal stack](https://www.home-assistant.io/dashboards/horizontal-stack/)) | Each card's inside |
+| Home Assistant features | Small controls in a host card, a bar gauge and a trend graph among them ([features](https://www.home-assistant.io/dashboards/features/)) | Which cards take them, and whether they are at the bottom or inline |
+| Home Assistant picture elements | Labels, icons and images at percentages over an image, styled with CSS ([picture elements](https://www.home-assistant.io/dashboards/picture-elements/)) | Almost nothing |
+| Grafana gauge | A circle or an arc, a band of thresholds outside it, a sparkline inside it, and a neutral value that it fills from ([gauge](https://grafana.com/docs/grafana/latest/visualizations/panels-visualizations/visualizations/gauge/)) | One value in each gauge, and where each part is |
+| Grafana stat | A value with a sparkline behind it, "automatically hidden if the panel becomes too small" ([stat](https://grafana.com/docs/grafana/latest/visualizations/panels-visualizations/visualizations/stat/)) | The arrangement |
+
+- **Adaptive Cards is the nearest precedent:** a container that declares a layout from a closed list, with a plain stack when it names none.
+- **Grafana's neutral value is worth taking.** Its example is a battery's power from -2.5 to 2.5 kW, which is hard to read when it fills from the least value and plain when it fills from zero.
+- **All three toolkits have a layer container:** SwiftUI's [ZStack](https://developer.apple.com/documentation/swiftui/zstack), Compose's `Box`, which Glance has too ([Glance](https://developer.android.com/develop/ui/compose/glance/build-ui)), and CSS. A layer says what is on top. It says nothing about radius or angle.
+- **Material's canonical layouts** are three arrangements of a whole app window: list and detail, supporting pane, and feed ([canonical layouts](https://developer.android.com/develop/adaptive-apps/guides/canonical-layouts)). They are another case of a short named list, and don't bear on a tile.
+
+### Marine
+
+- **Victron's rings are one fixed layout.** Each arc starts at the top and runs 270°. Each ring inward is smaller by the same step, and the words are in the open quarter, one beside the start of each arc ([CircularMultiGauge.qml](https://github.com/victronenergy/gui-v2/blob/main/components/CircularMultiGauge.qml)). The center shows full details only when there is one ring ([BriefPage_Landscape.qml](https://github.com/victronenergy/gui-v2/blob/main/pages/BriefPage_Landscape.qml)). The owner chooses up to four levels and what is in the center ([Cerbo GX manual](https://www.victronenergy.com/media/pg/Cerbo_GX/en/the-user-interface.html)).
+- **Raymarine's navigation page is one dial** with heading, course, tide, apparent and true wind, and rudder. "The navigation dial cannot be removed or hidden", and only the rudder bar can be left out ([navigation page](https://docs.raymarine.com/81406/en-US/latest/NavigationPage-C4F64734.html)).
+- **B&G's SailSteer** puts heading, course, wind, laylines, bearing, rudder and tide in one panel, with a few data fields the owner chooses. [05-marine-displays.md](05-marine-displays.md) has the source.
+- **KIP's Windsteer** is one widget with nine paths and a switch for each part: course, waypoint, drift, laylines, wind sectors, and true and apparent wind ([source](https://github.com/SK-Addons/Kip/blob/master/src/app/widgets/widget-windsteer/widget-windsteer.component.ts)).
+
+**Inference:** on every one of these the circular instruments share one structure, and it is always closed. The owner turns parts on and off, and can't add one the maker left out.
+
+### What to copy
+
+1. A short list of named layouts with typed slots, from ClockKit.
+2. A container that declares its layout and has a plain one when it doesn't, from Adaptive Cards.
+3. Required and optional slots, with the renderer free to leave out an optional one, from Wear OS.
+4. The rings, the open quarter for words, and a center that says less as rings are added, from Victron.
+5. Filling from zero, from Grafana.
+
+## 3. The model
+
+| Word | Is |
+| --- | --- |
+| **Container** | The widget. There is one to a widget, and none inside another |
+| **Layout** | The name of an arrangement, from a closed list. The host owns its geometry |
+| **Slot** | A named place in a layout, with the kinds of field it takes and how many at each size |
+| **Component** | A field. Its `show` says what it is, as today |
+
+```json
+{
+  "layout": "stacked",
+  "fields": [
+    { "id": "speed", "show": "number", "path": "environment.wind.speedApparent" },
+    { "id": "voltage", "show": "number", "path": "electrical.batteries.house.voltage", "in": "beside" }
+  ]
+}
+```
+
+- **`layout` is a name and nothing else.** There are no sizes, radii, alignments or colors in it.
+- **A field finds its own slot** from what it shows. `in` is for the few that could go in more than one, and most widgets never have it.
+- **The list keeps its one order.** First is most important. In `stacked` it is also the innermost.
+- **Every kind of field works in every layout.** Where a slot can't draw a field as it is, the field is a number, which is what happens to a second gauge in a battery today. Changing a widget's layout therefore loses no value.
+
+### New vocabulary
+
+This is all of it. Everything else in the examples exists in the spec.
+
+| Where | New | Means |
+| --- | --- | --- |
+| Widget | `layout` | `default`, `stacked`, `overlay` or `equal`. Left out, it is `default` |
+| Field | `in` | The slot, where the usual one for its kind isn't right |
+| Field | `show: "compass"` | A scale of a full turn that turns so the heading is at the top |
+| Field | `show: "pointer"` | A mark at an angle |
+| `pointer` | `reference` | `bow` or `north`: what the angle is measured from. Required |
+| `pointer` | `points` | `in` for where something comes from, such as wind, and `out` for where it goes, such as a course or a current. Left out, it is `out` |
+
+`"layout": "equal"` would take the place of `"equal": true`, which no host has built. A widget then has one way to say how it is arranged.
+
+### The slots
+
+| Layout | Slot | Takes | How many |
+| --- | --- | --- | --- |
+| `default` | The main field, then the rest | Any | As in the [spec](../specs/widgets.md#layout-belongs-to-the-host) |
+| `stacked` | `center` | `number`, `text`, `state` | One |
+| | `ring` | `gauge`, `level`, `compass`, `pointer` | By size |
+| | `beside` | `number`, `text`, `state` | By size |
+| `overlay` | `behind` | `graph`, and later `drawing` | One |
+| | `front` | `number`, `text`, `state` | By size |
+| `equal` | The fields | Any but `graph` and `drawing` | All |
+
+In `stacked`, the first number goes in the center and later ones beside it.
+
+## 4. The layouts
+
+The sizes in points here and in the pictures come from the iOS app's grid: a cell is about 80 by 96 on a phone 390 points wide, with 12 between cells. The pictures are sketches of structure. They aren't a visual design, and their font is a stand-in where Barlow isn't installed.
+
+### `default`
+
+![A battery in the default layout at 1x1, 2x1 and 2x2, light and Night](widget-layouts/default.svg)
+
+This is the arrangement that exists, with its rules for sizes, for what is missing and for alarms. Naming it changes nothing. `4x2` and `4x4` are as the spec has them: a graph at full width, or more fields.
+
+A `compass` or a `pointer` that leads a widget in this layout is drawn as today's dial for an angle, and as a number anywhere else in it.
+
+### `stacked`
+
+![A number inside a compass inside a wind arrow at 1x1, 2x1 and 2x2, light and Night](widget-layouts/stacked-wind.svg)
+
+![Three gauges around a center value at 1x1, 2x1 and 2x2, light and Night](widget-layouts/stacked-gauges.svg)
+
+| Size | Center | Rings | Pointers | Beside |
+| --- | --- | --- | --- | --- |
+| `1x1` | The number, inside | 1 | 1 | None |
+| `2x1` | The number, large, next to the circle | 2 | 1 | 1 more |
+| `1x2` | The number, inside | 1 | 1 | 2, under the circle |
+| `2x2` | The number, inside | 3, or 2 with something beside | 3 | 2, under the circle |
+| `4x2` | The number, inside | 3 | 3 | 4, next to the circle |
+| `4x4` | The number, inside | 5 | 5 | 4, under the circle |
+
+At `2x1` the circle is about 60 points across. A number inside it would be about 19 points tall, and next to it there is room for twice that.
+
+[Section 5](#5-the-stacked-layout-in-detail) has the rest.
+
+### `overlay`
+
+![A number over a graph at 1x1, 2x1 and 2x2, light and Night](widget-layouts/overlay.svg)
+
+| Size | In front | Behind |
+| --- | --- | --- |
+| `1x1` | The number | The line |
+| `2x1`, `1x2` | The number, and one more in a `1x2` | The line |
+| `2x2` | The number, and one more beside it | The line, with its times |
+| `4x2` | The number, and two more | The line, times, and the least and most |
+| `4x4` | The number, and up to four more | The same, with alarm zones as bands |
+
+- **The line never crosses the number.** The graph's shading has the whole width, and its line is kept to the part of the tile below the number. That is the difference from a picture behind text, which can't be relied on in sunlight.
+- **With no past to draw** it is the number alone, as in `default`, and larger. A line that starts later than the span starts where it starts.
+- **When the number is missing,** the next field in front takes its place. With none it is a graph alone.
+- **In an alarm,** the number has the color of its zone, and the widget has its mark. A field that doesn't fit replaces one that isn't in an alarm zone, as in `default`.
+
+### `equal`
+
+![A panel of switches at 1x1, 2x1 and 2x2, light and Night](widget-layouts/equal.svg)
+
+This is the spec's [panel](../specs/widgets.md#panels), with its rules: every field has the same room, none is left out, and one the boat doesn't report keeps its place with a dash.
+
+| Size | Fits |
+| --- | --- |
+| `1x1` | 1 |
+| `2x1` | 3, in columns |
+| `1x2` | 3, in rows |
+| `2x2` | 4 in rows, or 6 in two columns |
+| `4x2` | 8 |
+| `4x4` | 16 |
+
+- **A widget with more than fits isn't offered at that size.** That already is the spec's rule for a panel.
+- **An alarm changes a field's color and never its place.**
+- **It covers "side by side" too.** Two engines' gauges are a panel of two.
+
+The numbers in this table are a first guess and need trying with real names.
+
+## 5. The stacked layout in detail
+
+### Order and size
+
+- **The list runs from the center outward.** `number, compass, pointer` is a number in the middle, a compass around it and an arrow outside that.
+- **The host sizes rings from the outside in.** Each kind has a fixed width, and the center gets what is left. These are to start from, as a share of the circle's width:
+
+  | Ring | Width | Then a gap of |
+  | --- | --- | --- |
+  | Arc, up to three rings | 7 | 4, which its alarm zones are drawn in |
+  | Arc, four or five rings | 5 | 3 |
+  | Compass with letters | 12.6 | None, since the center starts inside its letters |
+  | Compass of ticks alone | 5 | 1 |
+  | Pointers | 9 | 1.5 |
+
+- **What that comes to on a phone,** worked out and not measured: a center number is about 19 points at `1x1`, 23 inside three arcs at `2x2`, 29 inside a compass and pointer at `2x2`, and 30 inside five arcs at `4x4`.
+- **Rings are dropped from the outside.** Where a size has room for one ring, it is the first in the list. The `main` field stays wherever it is in the list.
+- **A compass with letters counts as two rings.** Where there is room for only one or two rings it is ticks alone and counts as one.
+- **Pointers next to each other in the list share one track,** which doesn't count as a ring. Where they would overlap, the first in the list is on top.
+
+### What can be a ring
+
+| A ring | Is | How it is declared |
+| --- | --- | --- |
+| **Arc gauge** | A track that fills, with alarm zones as a thin band outside it | `gauge`, or `level`, which is the same thing here |
+| **Full dial** | A full circle with a dot at the value | `gauge` with an angle, as today |
+| **Compass** | A scale of ten degrees with N, E, S and W, which turns, and a fixed mark at the top | `compass`, with the heading's path |
+| **Pointer or arrow** | A mark at an angle, on its own track | `pointer` |
+| **Alarm zones** | A band on the ring they are about | Nothing. They come from the path's metadata |
+| **Scale of ticks** | Part of a compass or a full dial, where there is room | Nothing. The host draws it |
+| **Words** | A ring's name and value | Nothing. They are the field's `label`, else its short name |
+| **A band between two angles,** such as laylines, a wind sector or a no-go zone | A colored part of a circle that moves | Not in the first version. See [Later](#later) |
+
+### Several gauges on one circle
+
+- **One arc is the dial we have,** open at the bottom.
+- **Two or more start at the top** and run three quarters of the way around, clockwise. All have the same start and the same length, so they can be compared.
+- **The quarter left open holds the words,** each beside the start of its own ring, as on Victron's screen. "Fuel 62%" gets shorter to "Fuel" where it doesn't fit.
+- **In a wide tile the words are beside the circle** as readings, outermost first, after any field the widget puts there.
+- **A range with zero inside it fills from zero.** Power from -1200 to 1200 W fills to the left while the battery is being used and to the right while it charges. When any arc in the stack does this, all of them are open at the bottom so that zero is at the top, and their words go under the circle. A `gauge` outside `stacked` stays as it is.
+
+![A battery with its charge and its power as two rings, discharging and charging, light and Night](widget-layouts/stacked-flow.svg)
+
+### Angles
+
+- **Angles are radians in the data,** as in Signal K, and clockwise from the top on the screen.
+- **`reference: "bow"`** is for angles measured from the boat: wind angles, negative to port, and a rudder. The bow is at the top, so it is drawn at its own angle.
+- **`reference: "north"`** is for directions: a course, a bearing, the set of a current. It is drawn at its value less the heading, which is the `path` of the `compass` in the same stack. In a stack that has no compass, north is at the top.
+- **The author says which.** A path from a plugin can't be told apart by its name, and drawing a bearing as if it were from the bow would be wrong and look right.
+- **True and magnetic have to match.** A true course on a magnetic compass is off by the variation. The settings offer paths that match the compass first, and the check for authors warns when one path ends in `True` and the other in `Magnetic`.
+- **A turn goes the short way,** from 359° to 1° through north. Someone who asked for less motion sees it jump.
+
+### Ranges and zones
+
+- **An arc's range is a gauge's:** what the person chose, then the path's `displayScale`, then 0 to 1 for a ratio, then our own defaults.
+- **A gauge with no range isn't drawn as a ring.** Its value goes beside the circle as a number.
+- **Zones are the path's,** unless the person turned them off on the widget. Bands under two points wide are left out, which at `1x1` is all of them, and the ring's own color says the state.
+
+### Missing values and alarms
+
+![A stacked widget with a value that isn't reported, one no longer heard, one in an alarm zone, and a compass without a heading, light and Night](widget-layouts/stacked-states.svg)
+
+| When | The widget |
+| --- | --- |
+| **The boat doesn't report a ring's value** | Leaves the ring out. The next one takes its place |
+| **It doesn't report the center's** | Puts the first `beside` number there, else the value of the main ring, else of the first |
+| **There is no number at all in the list** | Does the same, so three gauges alone still have a value in the middle |
+| **The server stopped hearing a ring's value** | Keeps the empty track, with a dash for the value |
+| **It stopped hearing a pointer's** | Takes the mark away. An old angle would read as a live one |
+| **There is no heading,** or it stopped being heard | Draws the compass with no letters and no mark at the top, and takes away every pointer measured from north. Those from the bow stay |
+| **A value is in an alarm zone** | Has the zone's color on its ring or mark and its words, and the widget has the zone's mark in its corner |
+| **The ring in alarm doesn't fit** | Puts it in place of the outermost ring that isn't in one. At `1x1` it doesn't, because no words there say which ring it is. The mark in the corner still shows |
+
+The heading's row is the one to get right. A compass that keeps its letters without a heading shows a direction the boat doesn't have.
+
+### Staying legible
+
+- **An arc is never under four points wide,** and a line never under two, except a compass's ticks. A ring that would be is dropped.
+- **Nothing is told by color alone.** Rings are told apart by place and by words, and pointers by shape: solid, open and heavier outlines, given in the order of the list. A pointer's `label` of one or two letters, such as T, goes inside its mark where there is room.
+- **In Night** every ring is the same red, so the gaps between them do the work. A warning and an alarm band look alike there, as they do on today's gauge, and the mark in the corner is what tells them apart.
+- **A screen reader hears the fields** in the order of the list, each with its name, value and state. The drawing itself is hidden from it.
+
+![The wind compass at 4x2 and 4x4, light and Night](widget-layouts/stacked-wind-large.svg)
+
+![Stacked gauges at 4x2 and 4x4, light and Night](widget-layouts/stacked-gauges-large.svg)
+
+## 6. Examples
+
+`name` and `description` in these are placeholders. `preview` is left out for length.
+
+### Today's battery
+
+Nothing is new. The built-in file has no `layout`, so it has `default`. Its `sizes`, `device.sample` and `preview` are left out here.
+
+```json
+{
+  "widgets": 1,
+  "id": "battery",
+  "name": "Battery",
+  "description": "One battery: its charge, voltage and current.",
+  "category": "Devices",
+  "device": { "title": "Battery", "each": "electrical.batteries.*", "noun": "battery" },
+  "fields": [
+    { "id": "charge", "show": "level", "path": "capacity.stateOfCharge", "title": "Charge", "kind": "ratio", "main": true },
+    { "id": "voltage", "show": "number", "path": "voltage" },
+    { "id": "current", "show": "number", "path": "current" },
+    { "id": "power", "show": "number", "path": "power" },
+    { "id": "temperature", "show": "number", "path": "temperature" }
+  ]
+}
+```
+
+### A number inside a compass inside a wind arrow
+
+New: `layout`, `compass`, `pointer`, `reference` and `points`.
+
+```json
+{
+  "widgets": 1,
+  "id": "compass",
+  "name": "Compass",
+  "description": "Heading, with the apparent wind around it.",
+  "category": "Basics",
+  "layout": "stacked",
+  "fields": [
+    { "id": "speed", "show": "number", "path": "environment.wind.speedApparent", "main": true },
+    { "id": "heading", "show": "compass", "path": "navigation.headingTrue" },
+    { "id": "wind", "show": "pointer", "path": "environment.wind.angleApparent", "reference": "bow", "points": "in" }
+  ]
+}
+```
+
+A sailing compass is the same file with more lines. The boat that lacks one draws the rest.
+
+```json
+[
+  { "id": "trueWind", "show": "pointer", "path": "environment.wind.angleTrueWater", "reference": "bow", "points": "in", "label": "T" },
+  { "id": "course", "show": "pointer", "path": "navigation.courseOverGroundTrue", "reference": "north", "points": "out" },
+  { "id": "current", "show": "pointer", "path": "environment.current.setTrue", "reference": "north", "points": "out" },
+  { "id": "boatSpeed", "show": "number", "path": "navigation.speedOverGround", "label": "SOG" }
+]
+```
+
+### Three gauges around a center value
+
+New: `layout` alone. The first gauge is the main one, so its value is in the center. The person picks each path.
+
+```json
+{
+  "widgets": 1,
+  "id": "levels",
+  "name": "Levels",
+  "description": "Up to three levels, one around another.",
+  "category": "Basics",
+  "layout": "stacked",
+  "fields": [
+    { "id": "first", "show": "gauge", "kind": "ratio", "main": true, "required": true, "suggest": "electrical.batteries.*.capacity.stateOfCharge" },
+    { "id": "second", "show": "gauge", "kind": "ratio", "suggest": "tanks.fuel.*.currentLevel" },
+    { "id": "third", "show": "gauge", "kind": "ratio", "suggest": "tanks.freshWater.*.currentLevel" }
+  ]
+}
+```
+
+To put another value in the center, a `number` goes first in the list.
+
+### A battery with its flow
+
+New: `layout`. `power` has no usual range, so the person sets one, and until then it is a number under the circle.
+
+```json
+{
+  "widgets": 1,
+  "id": "battery-flow",
+  "name": "Battery",
+  "description": "One battery: its charge, and the power in or out.",
+  "category": "Devices",
+  "device": { "title": "Battery", "each": "electrical.batteries.*", "noun": "battery" },
+  "layout": "stacked",
+  "fields": [
+    { "id": "charge", "show": "gauge", "path": "capacity.stateOfCharge", "title": "Charge", "kind": "ratio", "main": true },
+    { "id": "power", "show": "gauge", "path": "power" }
+  ]
+}
+```
+
+### A number over a graph
+
+New: `layout`. `graph` and `span` are in the spec, and are built in [#197](https://github.com/openwatersio/signalk-ui/pull/197).
+
+```json
+{
+  "widgets": 1,
+  "id": "depth-history",
+  "name": "Depth",
+  "description": "Depth now, over the last hour.",
+  "category": "Basics",
+  "layout": "overlay",
+  "fields": [
+    { "id": "now", "show": "number", "path": "environment.depth.belowTransducer", "main": true },
+    { "id": "past", "show": "graph", "path": "environment.depth.belowTransducer", "span": 3600 }
+  ]
+}
+```
+
+### What these layouts can and can't say
+
+| Instrument | Declared with |
+| --- | --- |
+| Compass with course, target and current | `stacked`: a `compass` and `pointer`s |
+| Wind instrument | The same, with the wind first |
+| Victron's rings | `stacked`: up to five `gauge`s |
+| Tank | `default`, which already stands it upright |
+| Battery with flow | `stacked`: a ring for charge and one for power |
+| Number over a graph | `overlay` |
+| Two engines side by side | `equal` |
+| Laylines, wind sectors, and the boat's outline in the middle | Not yet. See [Later](#later) |
+| Victron's arcs at the left and right of the rings | Not in one widget. They are gauges beside it on the dashboard |
+| Power flowing from sources through a battery to loads | Not by any of these. It needs a layout of its own, with a slot for each |
+
+## 7. Who composes one
+
+### By hand
+
+This is the spec's ["New widget"](../specs/widgets.md#making-one-by-hand) with one step in front.
+
+1. **Choose an arrangement from pictures,** each drawn with sample values, since the design rules ask for pictures where things look different.
+2. **Add fields.** Each is a value and a way to show it. The list offers what the layout has a place for first, and a value in radians is offered a pointer.
+3. **For a pointer,** say whether it is measured from the bow or from north, and whether it shows where something comes from or goes to. The values Signal K defines have an answer already.
+4. **Put them in order.** In a stack the top of the list is the center.
+5. **See it at every size** as it is built, as the settings do today.
+
+Changing the arrangement later keeps the fields. What is saved is the same definition, in the dashboard's `definition`. Nothing new is saved beside it: `paths` is still by field id, and so are range, zero and zones.
+
+### From a plugin
+
+A plugin ships the same JSON, whichever way its definitions reach the host. The proposal needs nothing from that decision: no code, no file beside the definition, and nothing that depends on the host asking the plugin. Fields filled by a plugin's [`content`](../specs/widgets.md#content-from-a-plugin) work in any slot. A `compass` and a `pointer` take a plain `value` in radians there.
+
+## 8. What each host builds
+
+`layOut` stays one function from fields to a tree of parts, with a branch for each layout. The new parts are few:
+
+| Part | Holds | Used by |
+| --- | --- | --- |
+| `rings` | A center, and rings from the inside out | `stacked` |
+| `arc` | A value's share of its range, its zones, and where it fills from | A ring |
+| `compass` | The heading, or none, and whether it has letters | A ring |
+| `pointers` | Marks, each with an angle on the screen, in or out, and its state | A ring |
+| `layers` | One part behind another | `overlay` |
+
+`equal` needs no new part. It is rows and columns of what exists.
+
+| | Web | iOS | Android |
+| --- | --- | --- | --- |
+| **Rings, compass and pointers** | One SVG with a `viewBox` of 100, extending `arc` and `pointAt` in [Body.tsx](../../src/widgets/Body.tsx) | `Path` in a `ZStack`, as the gauge in #209 | `Canvas` with [`drawArc`](https://developer.android.com/reference/kotlin/androidx/compose/ui/graphics/drawscope/DrawScope), as in #211. Its 0 is at 3 o'clock, so angles are less 90° |
+| **Turning** | A `transform` on a group | `rotationEffect`, or angles worked out | [`rotate`](https://developer.android.com/develop/ui/compose/graphics/draw/overview) in the drawing |
+| **Center and words** | HTML over the SVG, as the gauge's number is | `Text` over the paths | `Text` over the canvas |
+| **Screen reader** | The SVG is hidden, and the text is read | The same. A SwiftUI [`Canvas`](https://developer.apple.com/documentation/swiftui/canvas) "doesn't offer interactivity or accessibility for individual elements" | The same |
+| **A phone's home screen** | | `Path`, `ZStack` and `Canvas` are all [allowed in a widget](https://developer.apple.com/documentation/widgetkit/swiftui-views). Rings are the accent group | Glance has the limits of `RemoteViews`, so the circle is drawn to an image first (**inference**) |
+
+- **Text stays text on every host,** so it follows the person's text size and Barlow's tabular digits.
+- **The numbers in [section 4](#4-the-layouts) and [section 5](#5-the-stacked-layout-in-detail) go in one data file** in the contract, for all three hosts to read: how many of each slot fit at each size, and the widths of the rings. Written three times, they would drift apart.
+
+### Contract cases
+
+Today's 55 cases say which values are drawn, in order, and which leads. They stay as they are. A case for a new layout names a definition of its own and also says where each value went and at what angle:
+
+```json
+{
+  "name": "Compass at 2x2, heading 350° and course 010°, has the course 20° to the right of the top",
+  "widget": "sailing-compass",
+  "size": "2x2",
+  "values": {
+    "speed": 7.3,
+    "heading": 6.108652381980153,
+    "wind": -0.6981317007977318,
+    "course": 0.17453292519943295
+  },
+  "center": "speed",
+  "rings": ["heading"],
+  "pointers": [
+    { "id": "wind", "at": 320, "points": "in" },
+    { "id": "course", "at": 20, "points": "out" }
+  ],
+  "beside": []
+}
+```
+
+The cases to write first:
+
+- each definition in [section 6](#6-examples) at each size, with everything reported
+- a heading that is missing, and one that is no longer heard
+- angles across north, both ways, and a wind of -180° and 180°
+- a ring that isn't reported, one no longer heard, and a center that isn't reported
+- a ring in an alarm zone that doesn't fit, at `2x2` and at `1x1`
+- a range that crosses zero: the shares the arc runs between
+- a gauge with no range
+- a layout and a `show` that no host knows
+
+They check places, angles and shares, and not how a mark looks.
+
+## 9. Versions and compatibility
+
+- **`layout` and `in` need no new version.** The schema already says that a host passes over a property it doesn't know, and the list alone still makes a sensible widget.
+- **`compass` and `pointer` do, by the rule as it is written:** "A new `show` or a new property that can be bound raises the version."
+- **Proposed: keep `"widgets": 1` until a host first accepts a definition from outside.** No plugin or person can hand a host a definition today, so nobody has written one against version 1. The schema already describes less than the spec, and the graph is joining version 1 the same way. From the first definition that comes from outside, the rule holds and the next new `show` makes it 2.
+- **What a host must do has to be right before then.** The three hosts differ today, as the table in [section 1](#1-what-exists-here) says. This is the rule to give them:
+
+  | The host meets | It |
+  | --- | --- |
+  | A `layout` it doesn't know | Draws the fields in `default`, and says on the tile that it needs a newer version |
+  | A `show` it doesn't know | Leaves the field out, and says so |
+  | An `in` it doesn't know, or one that slot can't take | Puts the field where its kind usually goes |
+  | Nothing left to draw | Shows the widget's name and that it needs a newer version |
+
+- **What that gives for the compass** on such a host is the wind speed as a number: less, but true. It never draws a direction it doesn't understand.
+- **No written fallback is needed.** Adaptive Cards has authors write one beside each newer element. Here the list is the fallback.
+
+## 10. Alternatives
+
+- **Containers inside containers,** as in SwiftUI, or the host's own [tree](../specs/widgets.md#a-tree-of-primitives) opened to authors. It says anything, and makes every author responsible for every size. It has no answer when a value is missing, or for which part to drop at `1x1`. An older host has a tree it can't draw and no list to fall back on. If one widget ever needs two arrangements, a field that is a group with its own `layout` can be added without changing what is here.
+- **One compass instrument with parts turned on,** as KIP and Raymarine have. It is quicker for the first compass. Each new part is then a new option in every host, a plugin can't add a mark of its own, and Victron's rings need a second instrument. The parts proposed here are the same drawing code, cut where a person would cut it.
+- **Angles, radii and layers written by the author,** as in the Watch Face Format or Home Assistant's picture elements. It gives the most freedom, for one size of tile. The same instrument would look different in every plugin, which goes against the first goal in the spec. A [`drawing`](../specs/widgets.md#drawings) field is already the way out for a shape nobody else has.
+
+## 11. Build order
+
+Each step can ship on its own.
+
+1. **The rule for what a host doesn't know,** on all three, with contract cases. No widget looks different. For iOS and Android it follows #209 and #211.
+2. **The compass on the web.** `layout`, the `stacked` layout with one compass and one track of pointers, up to `2x2`, and a built-in compass with heading, apparent wind and course. The table of slots and widths goes in the contract with it.
+3. **The compass on iOS and Android,** against the same cases.
+4. **Rings on all three.** Several arcs, their words in the open quarter, zones, and filling from zero. A built-in widget of levels shows them.
+5. **"New widget" by hand,** with `default` and `stacked` to choose from.
+6. **`overlay`,** once the graph is in.
+7. **`equal`,** with a panel of switches.
+8. **`4x2` and `4x4` on phones,** with more pointers and more beside the circle.
+
+Steps 6, 7 and 8 don't depend on each other. If the native pull requests take longer, steps 2 and 4 can go ahead on the web.
+
+### Later
+
+- **`show: "band"`,** a part of a circle between two angles, for laylines, wind sectors and a range to sail in.
+- **The boat's outline** in the center, for a wind instrument whose numbers are beside it.
+- **A dial zoomed to part of a turn,** for sailing close to the wind.
+- **North at the top,** as something a person sets.
+- **A layout for power flow,** with a slot each for sources, battery and loads.
+
+## Open questions
+
+| Question | Recommended |
+| --- | --- |
+| Is a compass a ring that other fields go around, or one instrument with parts turned on? | A ring, with each arrow a field of its own. Then the compass is the first widget built this way, and the wind instrument is the same file with other fields |
+| In a stack, does one list order mean both "nearest the center" and "most important"? | Yes, with `main` for the exception. The cost is that Victron's order, battery outermost, needs `main` on the battery to keep it at small sizes |
+| Does `"layout": "equal"` replace the spec's `"equal": true`? | Yes. Nothing is built on the old one |
+| Does version 1 stay open until the first definition from a plugin or a person? | Yes, and it closes on that day |
+| Is a compass always heading up at first? | Yes. Wind and rudder are read from the bow, and north up can be added as a person's setting |
+
+## 12. Not verified
+
+- **Nothing was drawn by a real host.** The counts at each size, the widths of rings and the sizes of numbers are worked out from the grid and the width of Barlow's digits. They need a trial on a phone, in sunlight and at night.
+- **The tile's inner size is assumed:** 10 points of padding and 26 for the name.
+- **B&G's SailSteer** is described from this repository's own notes. The manual page that was tried refused the request.
+- **Garmin's layouts page** could not be read in full, because it needs scripts to show its text.
+- **KIP's Windsteer** was read in source on its `master` branch, which may not be the newest version.
+- **ClockKit's pictures** of its templates were not looked at. The slots come from each template's initializer and properties.
+- **That Glance has to draw a circle to an image** follows from the limits it documents. Nobody was found saying so.
+- **Smoothness** with several live pointers on an old tablet wasn't measured.
+- **Whether two pointers that overlap can be told apart,** in Night most of all, needs people to look at it.
