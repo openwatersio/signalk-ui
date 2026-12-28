@@ -815,13 +815,13 @@ for (const width of [320, 360, 390, 412, 430])
     Object.assign(overfull.capacity.meta, { zones: [{ lower: 19000, state: 'alarm' }] })
     const { currentLevel: _, ...unleveled } = tank(124, 200)
     await report(page, {
-      tanks: { fuel: { 7: tank(4, 200), 8: tank(12400, 20000), 9: overfull }, freshWater: { 9: unleveled } }
+      tanks: { fuel: { 7: tank(4, 200), 8: tank(12400, 20000), 6: overfull }, freshWater: { 9: unleveled } }
     })
     await seed('user', [
       ...(['1x2', '1x1', '2x1'] as const).flatMap((size) =>
         [7, 8].map((id) => ({ type: 'widget', widget: 'tank', root: `tanks.fuel.${id}`, id: `${id}-${size}`, size }))
       ),
-      { type: 'widget', widget: 'tank', root: 'tanks.fuel.9', id: 'overfull', size: '1x2' },
+      { type: 'widget', widget: 'tank', root: 'tanks.fuel.6', id: 'overfull', size: '1x2' },
       {
         type: 'widget',
         widget: 'tank',
