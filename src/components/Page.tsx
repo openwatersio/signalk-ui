@@ -37,6 +37,8 @@ interface PageProps {
   compact?: boolean
   /** Uses the whole width, for grids and columns. Without it, a wide screen gets wider margins around the rows. */
   wide?: boolean
+  /** Keeps a phone's margins on every screen, for content that goes nearer the edges than the margins are. */
+  narrow?: boolean
   children: ReactNode
 }
 
@@ -57,6 +59,7 @@ export function Page({
   tall,
   compact,
   wide,
+  narrow,
   children
 }: PageProps) {
   useTitle(name ?? title)
@@ -73,14 +76,15 @@ export function Page({
   return (
     <div
       className={cn(
-        '@container px-4 md:px-8',
+        '@container px-(--page-x) [--page-x:1rem]',
+        !narrow && 'md:[--page-x:2rem]',
         fill ? 'flex h-full flex-col' : tall ? 'flex flex-1 flex-col pb-4' : 'pb-8'
       )}
     >
       <div
         ref={bar}
         className={cn(
-          'sticky top-0 z-20 -mx-4 min-h-16 items-center gap-3 px-4 pt-4 md:-mx-8 md:px-8',
+          'sticky top-0 z-20 -mx-(--page-x) min-h-16 items-center gap-3 px-(--page-x) pt-4',
           // Nothing scrolls under a compact page's bar, so it has no fade, which would cover the top of what is there.
           compact ? 'pb-3' : 'page-bar pb-1',
           hasBar ? 'flex' : 'hidden'

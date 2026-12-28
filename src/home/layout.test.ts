@@ -142,7 +142,7 @@ it('lists the most recently used first, then the rest by name', () => {
 })
 
 describe('pages', () => {
-  it('adds to and carries to a page saved by its preset as to any other', () => {
+  it('adds to and carries to a page saved by its template as to any other', () => {
     const ready = { items: [], preset: 'electrical' }
     expect(putApp([page('a'), ready], 1, icon('b'))[1]!.items).toEqual([{ type: 'app', id: 'b' }])
     expect(moveTo([page('a'), ready], 'a', 1, 0)[1]!.items.map((each) => each.id)).toEqual(['a'])
@@ -197,6 +197,7 @@ describe('pages', () => {
       icon: 'wind'
     })
     expect(changePage(pages, 1, { name: ' ' })[1]).not.toHaveProperty('name')
+    expect(changePage(pages, 1, { spacing: 'none' })[1]).toEqual({ ...pages[1], spacing: 'none' })
     expect(changePage(pages, 1, { name: ' Under sail ' })[1]!.name).toBe('Under sail')
     // What isn't being changed stays, even an icon this version has no picture for.
     const newer = [{ ...page(), name: 'Deck', icon: 'kayak' }]

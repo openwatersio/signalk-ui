@@ -16,7 +16,7 @@ const forget = async () => {
 }
 /** Saves a layout as though someone had arranged it. */
 const seed = async (scope: 'user' | 'global', items: object[]) => {
-  const saved = await admin.post(`${APP_DATA}/${scope}/${HOME}/pages`, { data: [{ items }] })
+  const saved = await admin.post(`${APP_DATA}/${scope}/${HOME}/pages`, { data: [{ spacing: 'tight', items }] })
   expect(saved.ok()).toBe(true)
 }
 const stored = async (scope: 'user' | 'global') => (await admin.get(`${APP_DATA}/${scope}/${HOME}`)).json()
@@ -119,6 +119,8 @@ test('a Home nobody has arranged starts with a few widgets for what the boat rep
 })
 
 test('adds a widget and keeps it', async ({ page }) => {
+  // Any wider and the whole name fits.
+  await page.setViewportSize({ width: 1080, height: 820 })
   await seed('user', APPS)
   await page.goto('./')
   await edit(page)
@@ -801,7 +803,7 @@ for (const width of [320, 390, 412, 430])
     }
   })
 
-for (const width of [320, 390, 412, 430])
+for (const width of [320, 360, 390, 412, 430])
   test(`says how much a tank holds in the longest way that fits a phone ${width} wide`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     const tank = (volume: number, capacity: number) => ({
@@ -843,7 +845,7 @@ for (const width of [320, 390, 412, 430])
     await expect(tanks.getByText('12400 L of 20000 L', { exact: true })).toBeVisible()
     await expect(tanks).toHaveCount(8)
     await expect(tanks.getByText('of 200 L', { exact: true })).toBeVisible()
-    if (width === 412) {
+    if (width === 360) {
       // Four columns are the narrowest a tile gets. In three, which form fits depends on how a system draws the font.
       await expect(tanks.getByText('24 of 200 L', { exact: true })).toBeVisible()
       await expect(tanks.getByText('12400 L', { exact: true })).toBeVisible()

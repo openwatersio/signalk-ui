@@ -16,7 +16,7 @@ export function useHold(isEditing: boolean, onEdit?: () => void) {
   const hold = { delay: HOLD_MS, tolerance: SLIP_PX }
   // Outside editing a press has to stay a moment before it drags, so a touch still opens the app and a swipe still
   // scrolls. While editing an app follows the finger as soon as it moves, the way a home screen does, and the page
-  // scrolls from the space around the apps or when an app is dragged to its edge.
+  // scrolls from the space above and below them or when an app is dragged to its edge.
   const move6 = { distance: 6 }
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: isQuick ? move6 : hold }),

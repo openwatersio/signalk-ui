@@ -569,7 +569,9 @@ private final class Way: @unchecked Sendable {
         self.server = .hostPort(host: .init(try #require(url.host())), port: .init(rawValue: UInt16(try #require(url.port)))!)
         let listener = try NWListener(using: .tcp)
         self.listener = listener
-        listener.newConnectionHandler = { [unowned self] near in
+        // One can come just after the test has ended.
+        listener.newConnectionHandler = { [weak self] near in
+            guard let self else { return near.cancel() }
             near.start(queue: queue)
             if pages.isEmpty { return join(near) }
             near.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, _, _ in
