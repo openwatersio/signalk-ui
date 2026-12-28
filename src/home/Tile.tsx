@@ -122,6 +122,8 @@ export function Tile({
   const isTouch = useRef(false)
   const { item, app } = shown
   const widget = item.type === 'widget' ? item : undefined
+  /** The widget at the size it has here, which can be another than a phone gives it. */
+  const drawn = widget && given ? { ...widget, size: given } : widget
   const type = widget && typeOf(widget.widget)
   const size = given ?? (widget ? sizeOf(widget, type) : '1x1')
   const said = widget && describe(widget, context)
@@ -171,9 +173,9 @@ export function Tile({
             if (isEditing) {
               event.preventDefault()
               setIsOpen(true)
-            } else if (widget && !path) {
+            } else if (drawn && !path) {
               event.preventDefault()
-              onSettings?.(widget)
+              onSettings?.(drawn)
             }
           }}
           onKeyDown={(event) => {
@@ -201,11 +203,7 @@ export function Tile({
             isDragging && (widget ? 'scale-105 cursor-grabbing' : 'scale-110 cursor-grabbing')
           )}
         >
-          {app ? (
-            <Icon app={app} isScaled={!!given} />
-          ) : (
-            widget && <Widget item={given ? { ...widget, size: given } : widget} context={context} />
-          )}
+          {app ? <Icon app={app} isScaled={!!given} /> : drawn && <Widget item={drawn} context={context} />}
         </Link>
         {isEditing &&
           !isDragging &&
@@ -227,7 +225,7 @@ export function Tile({
           aria-label={`Arrange ${name}`}
         >
           {widget && (
-            <DropdownMenuItem disabled={!onSettings} onClick={() => onSettings?.(widget)}>
+            <DropdownMenuItem disabled={!onSettings} onClick={() => drawn && onSettings?.(drawn)}>
               <Settings2 /> Settings
             </DropdownMenuItem>
           )}

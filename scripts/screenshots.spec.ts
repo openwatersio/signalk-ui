@@ -77,10 +77,10 @@ const PAGES = [
     name: 'Electrical',
     icon: 'battery',
     items: [
-      device('battery', 'electrical.batteries.house', '2x1'),
-      device('battery', 'electrical.batteries.starter', '2x1'),
-      device('solar-charger', 'electrical.solar.1', '2x1'),
-      device('charger', 'electrical.chargers.shore', '2x1')
+      { ...device('battery', 'electrical.batteries.house', '2x1'), place: [0, 0, 12, 8] },
+      { ...device('battery', 'electrical.batteries.starter', '2x1'), place: [12, 0, 12, 8] },
+      { ...device('solar-charger', 'electrical.solar.1', '2x1'), place: [0, 8, 12, 8] },
+      { ...device('charger', 'electrical.chargers.shore', '2x1'), place: [12, 8, 12, 8] }
     ].map((item) => ({ ...item, id: `electrical:${item.root}` }))
   },
   {
@@ -220,7 +220,7 @@ test('Home: apps and widgets', async ({ page }) => {
 })
 
 test('Home: a page for the electrics', async ({ page }) => {
-  await page.setViewportSize({ width: 1100, height: 700 })
+  await page.setViewportSize({ width: 1100, height: 740 })
   await open(page, 'dark', './#/?page=electrical')
   await expect(page.getByText('House bank')).toBeVisible()
   await shoot(page, 'home-electrical')

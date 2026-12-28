@@ -169,7 +169,7 @@ export function Panel({ over, summary, context, isEditing, foot, children }: Pan
               )}
             >
               <Summary
-                items={summary.slice(0, SHOWN)}
+                items={summary}
                 context={context}
                 isHidden={open === 1}
                 // It has gone before the widgets that repeat it have come.
@@ -256,9 +256,11 @@ function sizeFor(numbers: Reading['main'][]) {
   return `max(0.75rem, min(1.75rem, ${fits.join(', ')}))`
 }
 
-/** The main value of each widget, in one row and at one size. */
-function Summary({ items, context, isHidden, opacity, onOpen }: SummaryProps) {
-  const readings = items.map((item) => ({ item, reading: readWidget(item, typeOf(item.widget), context) }))
+/** The main value of the first few widgets, in one row and at one size. */
+export function Summary({ items, context, isHidden, opacity, onOpen }: SummaryProps) {
+  const readings = items
+    .slice(0, SHOWN)
+    .map((item) => ({ item, reading: readWidget(item, typeOf(item.widget), context) }))
   const fontSize = sizeFor(readings.map(({ reading }) => reading.main))
   return (
     // The handle above does the same for a keyboard and a screen reader. This is a larger place to touch.
