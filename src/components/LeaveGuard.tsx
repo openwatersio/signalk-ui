@@ -30,7 +30,7 @@ export function LeaveGuard({ when, isSaving = false, stays, children }: LeaveGua
     if (!asks) return
     const warn = (event: BeforeUnloadEvent) => event.preventDefault()
     addEventListener('beforeunload', warn)
-    // The phone apps read it, and ask before they leave the page.
+    // The iPhone app reads it, and asks before it leaves the page.
     document.documentElement.dataset.unsaved = ''
     return () => {
       removeEventListener('beforeunload', warn)

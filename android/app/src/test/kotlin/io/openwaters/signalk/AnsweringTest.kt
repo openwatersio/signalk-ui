@@ -455,6 +455,13 @@ class AnsweringTest {
             compose.waitUntil(5_000) { !isThere("Leave without saving?") }
             assertEquals(page, leaving.page)
         }
+        // Someone who went on to an alarm meanwhile stays there.
+        compose.onNodeWithContentDescription("Back").performClick()
+        val late = shadowOf(page!!).lastEvaluatedJavascriptCallback
+        compose.runOnIdle { leaving.forget(); late.onReceiveValue("false"); late.onReceiveValue("true") }
+        compose.waitForIdle()
+        assertEquals(page, leaving.page)
+        assertFalse(isThere("Leave without saving?"))
         // A page that hangs says nothing, and one that was only busy says it too late.
         compose.onNode(hasText("Data") and hasClickAction()).performClick()
         compose.runOnIdle { shadowOf(Looper.getMainLooper()).idleFor(2, TimeUnit.SECONDS) }

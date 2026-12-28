@@ -96,7 +96,7 @@ The rest of the screen is the app's:
 
 **A page of the web UI inside a phone app has the phone's own bar and tabs,** and draws neither itself. The boat's settings open this way. The apps mark such a page, and the web UI then leaves out its menu, Back on the page they opened, and what every page of Settings has in its "…" menu. The app's "…" menu has those after "Reload": "Help", and "Standard admin UI" for admins. Further in, the page keeps its own Back, and a page with something of its own to do keeps its "…" menu. The mark changes only what is drawn, so it opens nothing to anyone.
 
-**The app asks before it leaves unsaved settings,** in the words the web UI has for them. It marks its page while something isn't saved, and the apps read that before Back and Reload. On Android they do before Help, the standard admin UI and the tabs too, which close the page there. On iOS the page stays open under those. Touching an alarm never asks, so on Android it closes the page with its changes.
+**The app asks before it leaves unsaved settings,** in the words the web UI has for them. On iOS the web UI marks its page while something isn't saved. On Android the app asks the page what a browser would. Both do so before Back and Reload, and on Android before Help, the standard admin UI and the tabs too, which close the page there. On iOS the page stays open under those. Only touching the tab that is already open leaves it there without asking, since the system goes back to the start by itself. Touching an alarm never asks, so on Android it closes the page with its changes.
 
 ## Settings
 

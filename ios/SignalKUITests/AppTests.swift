@@ -136,7 +136,7 @@ final class AppTests: XCTestCase {
     }
 
     @MainActor func testFirstBoatFromAddressToLiveValue() async throws {
-        launch()
+        launch(["noBackgroundTime": "YES"])
         see(app.buttons["Find my boat"])
         picture("1 Find your boat", after: 1)
         openAddress()
@@ -236,6 +236,19 @@ final class AppTests: XCTestCase {
             app.navigationBars.buttons["Back"].tap()
             see(app.alerts.buttons["Keep editing"]).tap()
             XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5 * patience) && delay.exists, "It left all the same")
+            // Neither another tab nor a boat that is looked for anew takes it away.
+            // The keyboard comes back with the page, over the tabs.
+            if appears(app.buttons["Done"], within: 3) { app.buttons["Done"].tap() }
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5 * patience), "The keyboard stays")
+            go(to: "Data")
+            XCUIDevice.shared.press(.home)
+            try await Task.sleep(for: .seconds(2))
+            app.activate()
+            see(app.navigationBars["Speed over ground"])
+            try await Task.sleep(for: .seconds(4))
+            go(to: "Settings")
+            XCTAssertTrue(appears(delay, within: 5) && delay.value as? String != "15", "What wasn’t saved is gone")
+            picture("9f Still there", after: 1)
             app.navigationBars.buttons["Back"].tap()
             see(app.alerts.buttons["Leave"]).tap()
             see(app.navigationBars["Aurora"])

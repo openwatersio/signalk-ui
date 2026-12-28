@@ -628,12 +628,14 @@ test('puts sources in order', async ({ page }) => {
 
 test('asks before leaving an unsaved source priority', async ({ page }) => {
   await page.goto('#/settings/priority')
-  // The phone apps ask by themselves, and this tells them when.
+  // The phone apps ask by themselves. This tells the iPhone app when, and Android's asks as a browser does.
   const marked = page.locator('html[data-unsaved]')
   await expect(page.getByLabel('Delay (seconds)')).toBeVisible()
   await expect(marked).toHaveCount(0)
   await page.getByLabel('Delay (seconds)').fill('30')
   await expect(marked).toHaveCount(1)
+  const asks = () => page.evaluate(() => !dispatchEvent(new Event('beforeunload', { cancelable: true })))
+  expect(await asks()).toBe(true)
   await page.getByRole('button', { name: 'Back' }).click()
   const dialog = page.getByRole('alertdialog', { name: 'Leave without saving?' })
   await dialog.getByRole('button', { name: 'Keep editing' }).click()
@@ -642,6 +644,7 @@ test('asks before leaving an unsaved source priority', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Leave' }).click()
   await expect(page).toHaveURL(/#\/settings\/server$/)
   await expect(marked).toHaveCount(0)
+  expect(await asks()).toBe(false)
 })
 
 test('saves data timeouts', async ({ page }) => {

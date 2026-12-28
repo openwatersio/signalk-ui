@@ -105,6 +105,12 @@ class Leaving {
 
     private var times = 0
 
+    /** Someone went somewhere else, so an answer has nothing left to do. */
+    fun forget() {
+        times++
+        asked = null
+    }
+
     fun leave(then: () -> Unit) {
         val web = page ?: return then()
         val time = ++times
@@ -114,7 +120,8 @@ class Leaving {
             times++
             if (isUnsaved) asked = then else then()
         }
-        web.evaluateJavascript("'unsaved' in document.documentElement.dataset") { answer(it == "true") }
+        // Every version of the web UI answers what a browser asks before it leaves.
+        web.evaluateJavascript("!dispatchEvent(new Event('beforeunload', { cancelable: true }))") { answer(it == "true") }
         // One that hangs never answers, and leaving it has to work all the same.
         web.postDelayed({ answer(true) }, 1_000)
     }

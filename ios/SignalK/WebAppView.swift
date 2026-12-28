@@ -280,7 +280,8 @@ final class WebAppPage: NSObject {
         defer { isDue = false }
         if view != nil, !hasMoved {
             // A form that failed says so until someone has read it.
-            if isDue || failure != nil, hasArrived || !isForForm { reload() }
+            // What isn't saved stays, and saving it has the sign-in again.
+            if isDue || failure != nil, hasArrived || !isForForm, !isUnsaved { reload() }
             return
         }
         if view == nil {

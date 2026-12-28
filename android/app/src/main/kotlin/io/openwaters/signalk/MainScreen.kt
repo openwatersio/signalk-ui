@@ -97,6 +97,7 @@ fun MainScreen(
         window.isShort -> NavigationSuiteType.WideNavigationRailCollapsed
         else -> NavigationSuiteScaffoldDefaults.navigationSuiteType(window)
     }
+    LaunchedEffect(navigator.current) { leaving.forget() }
     val isAtSide = menu == NavigationSuiteType.WideNavigationRailCollapsed
     val labels = labelDensity(isAtSide)
     NavigationSuiteScaffold(
