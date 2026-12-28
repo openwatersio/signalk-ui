@@ -36,7 +36,9 @@ interface DashboardDrawingProps {
  * app is its icon, since one that runs takes too much for a picture.
  */
 export function DashboardDrawing({ items, app, spacing, context, arrangement }: DashboardDrawingProps) {
-  const { width, height, scale } = BOXES[arrangement]
+  const { height, scale, ...box } = BOXES[arrangement]
+  // A narrow phone has room for fewer beside each other.
+  const width = Math.min(box.width, innerWidth)
   const widgets = items.filter((item): item is WidgetItem => item.type === 'widget')
   const hasFrame = items.some(({ type }) => type === 'frame')
   const pane = (
@@ -84,15 +86,19 @@ export function DashboardDrawing({ items, app, spacing, context, arrangement }: 
         ) : arrangement === 'side' ? (
           <span className={cn('flex min-h-0 flex-1', EDGE[spacing])}>
             <span className={cn('min-w-0 flex-[2]', AROUND_EACH)}>{pane}</span>
-            <span className="[container-type:size] min-w-0 flex-1">{listed(besideFor('side', spacing))}</span>
+            {!!widgets.length && (
+              <span className="[container-type:size] min-w-0 flex-1">{listed(besideFor('side', spacing))}</span>
+            )}
           </span>
         ) : (
           <>
             <span className="min-h-0 flex-1 [&>span]:rounded-none">{pane}</span>
             {/* The panel, closed. */}
-            <span className="block bg-(--solid) pt-6">
-              <Summary items={widgets} context={context} isHidden={false} opacity={1} onOpen={() => {}} />
-            </span>
+            {!!widgets.length && (
+              <span className="block bg-(--solid) pt-6">
+                <Summary items={widgets} context={context} isHidden={false} opacity={1} onOpen={() => {}} />
+              </span>
+            )}
           </>
         )}
       </span>

@@ -118,6 +118,17 @@ describe('adding, removing and changing', () => {
     expect(next[1]).toBe(pages[1])
   })
 
+  it('tells the size a widget is drawn at from the one a phone gives it', () => {
+    const wide = [{ items: [number('x', { size: '1x1', place: [0, 0, 16, 8] })] }]
+    const drawn = { ...wide[0]!.items[0]!, size: '2x1' }
+    // Saved with only another name, it stays as it is on both.
+    const { pages: named } = keepPlaces(wide, replace(wide, { ...drawn, name: 'Speed' } as never), apps)
+    expect(named[0]!.items[0]).toMatchObject({ name: 'Speed', size: '1x1', place: [0, 0, 16, 8] })
+    // The one the phone has is another here.
+    const { pages: small } = keepPlaces(wide, replace(wide, { ...drawn, size: '1x1' } as never), apps)
+    expect(small[0]!.items[0]).toMatchObject({ size: '1x1', place: [0, 0, 4, 4] })
+  })
+
   it('keeps the size a widget had when there is no room for the one chosen', () => {
     const items = Array.from({ length: 40 }, (_, index) =>
       number(`n${index}`, { place: [(index % 8) * 3, Math.floor(index / 8) * 3, 3, 3] })

@@ -134,6 +134,53 @@ for (const [screen, width, height] of [
     await expect(page.getByRole('textbox', { name: 'Dashboard name' })).toHaveValue('Tanks')
   })
 
+test('the settings of a widget a template made have the size it is drawn at', async ({ page }) => {
+  await seed([{ items: [FREEBOARD] }])
+  await report(page)
+  await page.goto('./')
+  await offer(page)
+  await adding(page)
+    .getByRole('button', { name: /^Electrical/ })
+    .click()
+  await expect(adding(page)).toHaveCount(0)
+  const battery = tiles(page, 'battery').first()
+  const box = await battery.boundingBox()
+  const settings = async () => {
+    await page
+      .getByRole('button', { name: /^Arrange House/ })
+      .first()
+      .click()
+    await page.getByRole('menuitem', { name: 'Settings' }).click()
+  }
+  const sizes = page.getByRole('group', { name: 'Size' })
+  await settings()
+  await expect(sizes.getByRole('button', { name: 'Large' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(sizes).toHaveCount(0)
+  expect(await battery.boundingBox()).toEqual(box)
+  await settings()
+  await sizes.getByRole('button', { name: 'Wide' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect.poll(async () => (await battery.boundingBox())!.width).toBeLessThan(box!.width * 0.8)
+})
+
+for (const [width, height] of [
+  [390, 844],
+  [844, 390]
+] as const)
+  test(`draws a chart alone when it is all there is, on a screen ${width} wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await seed([{ items: [FREEBOARD] }])
+    await page.route('**/signalk/v1/api/vessels/self?*', (route) => route.fulfill({ json: {} }))
+    await page.routeWebSocket('**/signalk/v1/stream**', () => {})
+    await page.goto('./')
+    await offer(page)
+    const row = adding(page).getByRole('button', { name: /^Underway/ })
+    await expect(row.locator('img')).toHaveCount(1)
+    await expect(row).not.toContainText('Nothing')
+    await expect(row.locator('li')).toHaveCount(0)
+  })
+
 test('adds a second dashboard for what one doesn’t hold', async ({ page }) => {
   await seed([{ items: [FREEBOARD] }])
   const volts = { voltage: { value: 12.6, meta: { units: 'V' } } }

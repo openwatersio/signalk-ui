@@ -263,12 +263,21 @@ function foundBy(
 export const widgetsFor = (template: Template, items: readonly Item[], page?: LayoutPage): WidgetItem[] =>
   [...foundBy(template, items, page).values()].flat()
 
+const ORDER = new Intl.Collator('en', { numeric: true })
+
 /**
  * Everything a template makes on this boat, each in its place, a dashboard at a time: what one doesn't hold goes on the
  * next. Each is known by where it was found, so it is the same each time this is worked out.
  */
 export function dashboardsFor(template: Template, items: readonly Item[], chart?: App): LayoutItem[][] {
   const left = foundBy(template, items)
+  // Devices come in the order they were first heard, which another start of the server changes.
+  for (const [rule, widgets] of left)
+    if (!rule.slot)
+      left.set(
+        rule,
+        widgets.toSorted((a, b) => ORDER.compare(a.root ?? '', b.root ?? ''))
+      )
   let hasChart = !!chart && canHaveChart(template)
   const has = (part: Part): boolean =>
     part.is === 'stack'

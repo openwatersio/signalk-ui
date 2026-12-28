@@ -6,6 +6,7 @@ import {
   asOrdinary,
   changesOf,
   dashboardsFor,
+  type Part,
   pagesToSave,
   rulesOf,
   templateOf,
@@ -54,6 +55,12 @@ describe('templates', () => {
         else expect(type.device).toBeDefined()
       }
     }
+  })
+
+  it('have one size for all that shares a part', () => {
+    const parts = (part: Part): Part[] => (part.is === 'stack' ? part.children.flatMap(parts) : [part])
+    for (const part of TEMPLATES.flatMap(({ body }) => parts(body)))
+      if (part.is === 'widgets') expect(new Set(part.rules.map(({ size }) => size)).size).toBe(1)
   })
 
   it('finds every device that reports something its widget shows', () => {
@@ -132,6 +139,9 @@ describe('templates', () => {
     const made = dashboardsFor(electrical, many, CHART)
     expect(made.map(({ length }) => length)).toEqual([40, 5])
     expect(new Set(made.flat().map(({ id }) => id)).size).toBe(45)
+    // The same ones, whichever was heard first.
+    expect(founds(made[1] as WidgetItem[])[0]).toBe('electrical.batteries.41')
+    expect(dashboardsFor(electrical, many.toReversed(), CHART)).toEqual(made)
     const pages = startPages(many)
     expect(pages.map(({ id, name }) => [id, name])).toEqual([
       ['electrical', 'Electrical'],

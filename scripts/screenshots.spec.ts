@@ -249,7 +249,7 @@ const underway = async (page: Page, look: Look, items: object[] = UNDERWAY_PAGE.
 }
 
 test('Home: a chart beside widgets', async ({ page }) => {
-  await page.setViewportSize({ width: 1100, height: 740 })
+  await page.setViewportSize({ width: 1100, height: 700 })
   await underway(page, 'dark')
   await shoot(page, 'home-underway')
 })
@@ -288,7 +288,7 @@ test.describe('on a phone', () => {
 })
 
 test('Home: an open app', async ({ page }) => {
-  await page.setViewportSize({ width: 1100, height: 740 })
+  await page.setViewportSize({ width: 1100, height: 700 })
   await underway(page, 'light')
   await page.goto('./#/apps/%40signalk%2Ffreeboard-sk')
   await expect(page.getByRole('heading', { level: 1, name: 'Freeboard-SK' })).toBeVisible()
