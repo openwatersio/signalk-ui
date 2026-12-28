@@ -657,6 +657,10 @@ final class AppTests: XCTestCase {
         for (name, text) in [("trip", "made"), ("track", "boat")] {
             page.descendants(matching: .any)["Choose"].firstMatch.tap()
             see(app.buttons["Choose File"]).tap()
+            // The list of recent files, which it opens with, can take minutes to have a new one.
+            let browse = see(app.tabBars["DOC.browsingModeTabBar"].buttons["Browse"])
+            if !browse.isSelected { browse.tap() }
+            see(app.navigationBars.staticTexts["On My iPhone"])
             let file = see(app.cells.matching(NSPredicate(format: "label BEGINSWITH %@", "\(name)\(run)")).firstMatch)
             picture("2 Choosing \(name)", after: 1)
             file.tap()
@@ -790,15 +794,16 @@ final class AppTests: XCTestCase {
                 <button onclick="document.body.requestFullscreen()">Fill</button>
                 <button onclick="document.exitFullscreen()">Leave</button>
                 <p id="got">Small</p><br><br>
-                <a href="/track.csv" download>Low</a>
+                <a href="/low.csv" download>Low</a>
                 <script>document.onfullscreenchange = () => got.textContent = document.fullscreenElement ? 'Filled' : 'Small'</script>
                 """),
             "/more": ("text/html", "<meta name=viewport content='width=device-width'><body style='margin: 80px'><a href='/slow.csv'>Take</a>"),
             "/track.csv": ("text/csv\r\nContent-Disposition: attachment; filename=track.csv", "boat"),
+            "/low.csv": ("text/csv\r\nContent-Disposition: attachment; filename=low.csv", "boat"),
             "/gone.csv": ("", ""),
             "/slow.csv": ("text/csv\r\nContent-Disposition: attachment; filename=slow.csv", String(repeating: "boat\n", count: 1000))
         ]
-        way.slow = ["/slow.csv": 6]
+        way.held = ["/track.csv", "/slow.csv"]
         launch()
         connect(to: way.address)
         see(app.buttons["Sign in with a password"]).tap()
@@ -807,6 +812,7 @@ final class AppTests: XCTestCase {
         let page = app.webViews.firstMatch
         let sheet = app.otherElements["ActivityListView"]
         let failure = app.alerts.staticTexts["Couldn’t save the file"]
+        let downloading = app.activityIndicators["Downloading"]
         let line = labeled("Aurora: Man overboard")
         // XCTest takes a page for covered once another has shared its process, though touches reach it. It can still be sliding.
         func touch(_ element: XCUIElement) async throws {
@@ -823,6 +829,10 @@ final class AppTests: XCTestCase {
         try await raise("mob", "emergency", "")
         see(line)
         try await touch(page.links["Track"])
+        see(downloading)
+        way.finish("/track.csv")
+        // They are offered in the order they end in.
+        XCTAssertTrue(downloading.waitForNonExistence(timeout: 10 * patience), "Still downloading")
         try await touch(page.links["Gone"])
         let isEarly = sheet.waitForExistence(timeout: 4) || failure.exists
         try await raise("mob", "normal", "")
@@ -851,9 +861,12 @@ final class AppTests: XCTestCase {
 
         // A file outlasts the tab it came from, also while it is on its way.
         try await touch(page.links["More"])
-        try await touch(app.webViews.links["Take"])
-        try await Task.sleep(for: .seconds(2))
+        let take = app.webViews.links["Take"]
+        try await touch(take)
+        see(downloading)
         goBack()
+        XCTAssertTrue(take.waitForNonExistence(timeout: 10 * patience), "The tab is still open")
+        way.finish("/slow.csv")
         XCTAssertTrue(sheet.waitForExistence(timeout: 20 * patience), "The file went with its tab")
         close()
 
@@ -870,9 +883,10 @@ final class AppTests: XCTestCase {
 
         // Someone who left has it the next time.
         try await touch(page.links["Slow"])
-        try await Task.sleep(for: .seconds(2))
+        see(downloading)
         goBack()
-        see(app.staticTexts["Freeboard-SK"])
+        XCTAssertTrue(page.waitForNonExistence(timeout: 10 * patience), "The web app is still open")
+        way.finish("/slow.csv")
         XCTAssertFalse(sheet.waitForExistence(timeout: 8), "A file is offered outside the web apps")
         app.staticTexts["Freeboard-SK"].tap()
         see(sheet)
@@ -880,9 +894,11 @@ final class AppTests: XCTestCase {
 
         // Nobody else has it.
         try await touch(page.links["Slow"])
-        try await Task.sleep(for: .seconds(2))
+        see(downloading)
         goBack()
-        try await Task.sleep(for: .seconds(6))
+        XCTAssertTrue(page.waitForNonExistence(timeout: 10 * patience), "The web app is still open")
+        way.finish("/slow.csv")
+        try await Task.sleep(for: .seconds(2))
         go(to: "Settings")
         openBoat()
         see(app.buttons["Sign out"]).tap()
@@ -903,16 +919,17 @@ final class AppTests: XCTestCase {
             "/@signalk/freeboard-sk/": ("text/html", "<meta name=viewport content='width=device-width'><body style='margin: 80px'><a href='/slow.csv'>Slow</a>"),
             "/slow.csv": ("text/csv\r\nContent-Disposition: attachment; filename=slow.csv", "boat")
         ]
-        way.slow = ["/slow.csv": 4]
+        way.held = ["/slow.csv"]
         launch()
         connect(to: way.address)
         see(app.buttons["Continue without signing in"]).tap()
         see(app.staticTexts["Freeboard-SK"]).tap()
         let page = app.webViews.firstMatch
         see(page.links["Slow"]).tap()
-        try await Task.sleep(for: .seconds(2))
+        see(app.activityIndicators["Downloading"])
         goBack()
-        try await Task.sleep(for: .seconds(4))
+        XCTAssertTrue(page.waitForNonExistence(timeout: 10 * patience), "The web app is still open")
+        way.finish("/slow.csv")
         // It is there for whoever fetched it, and an alarm keeps it waiting.
         see(app.staticTexts["Freeboard-SK"]).tap()
         let sheet = app.otherElements["ActivityListView"]
@@ -931,6 +948,8 @@ final class AppTests: XCTestCase {
         see(page.links["Slow"])
         XCTAssertFalse(sheet.waitForExistence(timeout: 5), "It has a file from before the sign-in")
         page.links["Slow"].tap()
+        see(app.activityIndicators["Downloading"])
+        way.finish("/slow.csv")
         see(sheet)
     }
 
@@ -1374,8 +1393,9 @@ private final class Way: @unchecked Sendable {
     /// What it answers by itself, by address or method and address: the type, with any more headers, and the text. Without a
     /// type it hangs up, and with "never" it says nothing.
     var pages: [String: (String, String)] = [:]
-    /// How many seconds the end of an answer takes, by address.
-    var slow: [String: Double] = [:]
+    /// The addresses whose answers stop just before their end, until `finish` sends it.
+    var held: Set<String> = []
+    private var ends: [String: [() -> Void]] = [:]
     /// What it answered by itself, as method and address.
     private var answered: [String] = []
     func count(_ request: String) -> Int { queue.sync { answered.filter { $0 == request }.count } }
@@ -1410,6 +1430,8 @@ private final class Way: @unchecked Sendable {
     }
 
     deinit { listener.cancel() }
+
+    func finish(_ address: String) { queue.sync { ends.removeValue(forKey: address)?.forEach { $0() } } }
 
     /// Lets through what has been waiting too.
     func answerLate() {
@@ -1449,9 +1471,8 @@ private final class Way: @unchecked Sendable {
             let answer = "HTTP/1.1 200 OK\r\nContent-Type: \(type)\r\nContent-Length: \(text.utf8.count)\r\nConnection: close\r\n\r\n\(text)"
             let end = Data(answer.utf8.suffix(1))
             connection.send(content: Data(answer.utf8.dropLast()), completion: .idempotent)
-            queue.asyncAfter(deadline: .now() + (slow[String(words[1])] ?? 0)) {
-                connection.send(content: end, contentContext: .finalMessage, isComplete: true, completion: .idempotent)
-            }
+            let finish = { connection.send(content: end, contentContext: .finalMessage, isComplete: true, completion: .idempotent) }
+            if held.contains(String(words[1])) { ends[String(words[1]), default: []].append(finish) } else { finish() }
         }
     }
 
