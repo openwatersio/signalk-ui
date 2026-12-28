@@ -1,11 +1,24 @@
 import { expect, it } from 'vitest'
+import { canChooseHistory } from '@/plugins/useHistoryProviders'
 import type { ServerSettings } from '@/server/types'
+import contract from '../../test/contract/settings.json'
 import { createSettingsSearch, settingsGroups } from './pages'
 
 const server = { options: {}, courseApi: {}, interfaces: { rest: true, 'my-part': true } } as unknown as ServerSettings
 const situation = { isSecure: true, canChooseHistory: true, hasPhotos: true, security: {}, server }
 const find = (query: string, more: Partial<typeof situation> = {}) =>
   createSettingsSearch(settingsGroups({ ...situation, ...more }))(query).map((f) => f.to)
+
+it.each(contract.groups)('lists the settings $name', ({ isSecure, version, expected }) => {
+  const groups = settingsGroups({ ...situation, isSecure, canChooseHistory: canChooseHistory(version ?? undefined) })
+  expect(
+    groups.map(({ title, hasVersion, pages }) => ({
+      ...(title && { title }),
+      ...(hasVersion && { hasVersion }),
+      pages: pages.map(({ title, to }) => ({ title, to }))
+    }))
+  ).toEqual(expected)
+})
 
 it('finds one setting, and where it is', () => {
   const [port] = createSettingsSearch(settingsGroups(situation))('port')

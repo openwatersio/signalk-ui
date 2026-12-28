@@ -145,7 +145,7 @@ test('edits a built-in preset as a new one, and changes the copy in place', asyn
   await expect(depth).toContainText(/\d fathom$/)
 
   // Deleting the default puts the boat back on Nautical (Metric).
-  await page.getByRole('button', { name: 'More' }).click()
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
   await page.getByRole('menuitem', { name: 'Delete preset' }).click()
   await expect(page.getByRole('alertdialog')).toContainText('It’s the default')
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
@@ -209,7 +209,7 @@ test('keeps saying on the page that others may still see the old units', async (
   await page.getByRole('link', { name: /^First/ }).click()
   // The page before has a More button too, and stays a moment.
   await expect(page.getByRole('heading', { name: 'First', level: 1 })).toBeVisible()
-  await page.getByRole('button', { name: 'More' }).click()
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
   await page.getByRole('menuitem', { name: 'Delete preset' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
   await expect(page.getByRole('main').getByText(/^Couldn’t change the default units/)).toBeVisible()

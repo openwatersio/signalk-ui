@@ -1,7 +1,8 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { RJSFSchema } from '@rjsf/utils'
 import { createMemoryRouter, RouterProvider } from 'react-router'
+import { useState } from 'react'
 import { expect, it, vi } from 'vitest'
 import { antennaSchema } from './antennas'
 import { connectionSchema, explainErrors as explainConnection } from './connections'
@@ -134,6 +135,90 @@ it('says what is wrong next to the setting, and does not save', async () => {
   await user.click(save())
   expect(onSave).not.toHaveBeenCalled()
   expect(screen.getByRole('alert').textContent).toBe('Required')
+})
+
+it('still says what is wrong when choices arrive after saving, and leaves the cursor alone', async () => {
+  const short: RJSFSchema = {
+    ...schema,
+    properties: { ...schema.properties, name: { type: 'string', title: 'Name', maxLength: 3 } }
+  }
+  const late: RJSFSchema = {
+    ...short,
+    properties: { ...short.properties, port: { type: 'string', title: 'Port', examples: ['/dev/ttyUSB7'] } }
+  }
+  let arrive = () => {}
+  function Late() {
+    const [current, setCurrent] = useState(short)
+    arrive = () => setCurrent(late)
+    return (
+      <SettingsForm
+        schema={current}
+        configuration={{ name: 'Bow' }}
+        isSaving={false}
+        isFirstTime={false}
+        onSave={vi.fn()}
+      />
+    )
+  }
+  render(<RouterProvider router={createMemoryRouter([{ path: '/', element: <Late /> }])} />)
+  const user = userEvent.setup()
+  await user.type(screen.getByLabelText(/^Name/), 'sprit')
+  await user.click(save())
+  const problem = screen.getByRole('alert').textContent
+  expect(document.activeElement).toBe(screen.getByLabelText(/^Name/))
+  await user.click(screen.getByLabelText('Radius'))
+  act(() => arrive())
+  expect(screen.getByLabelText('Port')).toBeTruthy()
+  expect(screen.getByRole('alert').textContent).toBe(problem)
+  expect(document.activeElement).toBe(screen.getByLabelText('Radius'))
+
+  // The next Save goes to what is wrong again.
+  await user.click(save())
+  expect(document.activeElement).toBe(screen.getByLabelText(/^Name/))
+})
+
+it('marks nothing more when choices arrive, and nothing that was put right', async () => {
+  const strict: RJSFSchema = {
+    properties: {
+      name: { type: 'string', title: 'Name', maxLength: 3 },
+      note: { type: 'string', title: 'Note', maxLength: 3 },
+      port: { type: 'string', title: 'Port', enum: ['a'] }
+    }
+  }
+  let arrive = () => {}
+  function Late() {
+    const [current, setCurrent] = useState(strict)
+    arrive = () =>
+      setCurrent(({ properties }) => {
+        const choices = [...(properties!.port as RJSFSchema).enum!, 'b']
+        return { properties: { ...properties, port: { type: 'string', title: 'Port', enum: choices } } }
+      })
+    return (
+      <SettingsForm
+        schema={current}
+        configuration={{ name: 'Bowsprit', note: 'Wet', port: 'b' }}
+        isSaving={false}
+        isFirstTime={true}
+        onSave={vi.fn()}
+      />
+    )
+  }
+  render(<RouterProvider router={createMemoryRouter([{ path: '/', element: <Late /> }])} />)
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Save and enable' }))
+  // The name is too long, and the port is not a choice yet.
+  expect(screen.getAllByRole('alert')).toHaveLength(2)
+  await user.type(screen.getByLabelText('Note'), 'ter')
+  act(() => arrive())
+  // The port is a choice now, and nobody has saved the note.
+  expect(screen.getAllByRole('alert')).toHaveLength(1)
+  expect(screen.getByLabelText(/^Name/).getAttribute('aria-invalid')).toBe('true')
+
+  // A name that is being changed isn't marked until it is saved again.
+  await user.type(screen.getByLabelText(/^Name/), 's')
+  expect(screen.queryByRole('alert')).toBeNull()
+  act(() => arrive())
+  expect(screen.queryByRole('alert')).toBeNull()
 })
 
 it('adds, names and removes items of a list', async () => {
@@ -381,6 +466,38 @@ it('opens nothing else when an item is removed after a mistake', async () => {
   await user.click(screen.getByRole('button', { name: 'Remove Bow' }))
   expect(screen.getByRole('button', { name: 'Inner', expanded: false })).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Mast', expanded: false })).toBeTruthy()
+})
+
+it('leaves a group closed that someone closed, when choices arrive after a mistake', async () => {
+  let arrive = () => {}
+  function Late() {
+    const [current, setCurrent] = useState(nestedSchema)
+    arrive = () =>
+      setCurrent({
+        ...nestedSchema,
+        properties: { ...nestedSchema.properties, port: { type: 'string', title: 'Port' } }
+      })
+    return (
+      <SettingsForm
+        schema={current}
+        configuration={{ hosts: [nested('Bow')] }}
+        isSaving={false}
+        isFirstTime={true}
+        onSave={vi.fn()}
+      />
+    )
+  }
+  render(<RouterProvider router={createMemoryRouter([{ path: '/', element: <Late /> }])} />)
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Save and enable' }))
+  expect(screen.getByRole('button', { name: 'Bow', expanded: true })).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: 'Bow' }))
+  act(() => arrive())
+  expect(screen.getByLabelText('Port')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Bow', expanded: false })).toBeTruthy()
+  // It is still wrong, so opening it shows where.
+  await user.click(screen.getByRole('button', { name: 'Bow' }))
+  expect(screen.getByRole('button', { name: 'Inner', expanded: true })).toBeTruthy()
 })
 
 it('keeps showing where a mistake is while something else is edited', async () => {

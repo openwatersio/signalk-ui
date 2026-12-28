@@ -361,6 +361,7 @@ test('pauses the values everywhere in Data, but not what needs someone', async (
   // Leaving Data resumes, so nobody comes back to old values.
   await pause(page)
   await page.getByRole('link', { name: 'Settings' }).first().click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
   await report(page, { 'environment.inside.pauseTest': 44, 'notifications.environment.inside.pauseTest': null })
   await page.goBack()
   await expect(row).toContainText('44')
@@ -432,7 +433,7 @@ test('stays paused through a lost connection', async ({ page }) => {
   await expect(row).toContainText('11')
   // Nothing new can come, so there is nothing to pause.
   await page.getByRole('button', { name: 'Resume' }).click()
-  await page.getByRole('button', { name: 'More' }).click()
+  await page.locator('main').getByRole('button', { name: 'More' }).click()
   await expect(page.getByRole('menuitem', { name: 'Pause' })).toHaveAttribute('aria-disabled', 'true')
   await page.keyboard.press('Escape')
 

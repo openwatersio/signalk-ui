@@ -30,6 +30,13 @@ export interface SlotData {
   isKnown: boolean
   /** In the unit it is stored in. Missing when there is no number to show. */
   value?: number
+  /** What the boat reports, as it is stored, for a control that sets it. Once the server stopped hearing it, what it last was. */
+  raw?: unknown
+  /** Where a control writes, and which source's reading it shows. */
+  path?: string
+  source?: string
+  /** Signal K says that something takes a write to it. */
+  isWritable: boolean
   /** The value as people read it, without its unit. */
   text: string
   unit?: string
@@ -65,8 +72,11 @@ const STORED: Partial<Record<Kind, string>> = { ratio: 'ratio' }
 
 /** Whether a path can fill a slot. */
 export const fits = (item: Item, kind: Kind) =>
-  (typeof item.value === 'number' || (item.value == null && !!item.meta?.units)) &&
-  (!STORED[kind] || item.meta?.units === STORED[kind])
+  kind === 'boolean'
+    ? // Something to set: Signal K marks a path that takes a write.
+      typeof item.value === 'boolean' && item.meta?.supportsPut === true
+    : (typeof item.value === 'number' || (item.value == null && !!item.meta?.units)) &&
+      (!STORED[kind] || item.meta?.units === STORED[kind])
 
 const pattern = (suggestion: string) =>
   new RegExp(
@@ -178,12 +188,13 @@ export interface Context {
 export function slotData(
   choice: SlotChoice | undefined,
   { byPath, definitions }: Context,
-  { label, decimals, isDial }: { label?: string; decimals?: number; isDial?: boolean } = {}
+  { label, decimals, isDial, isFlag }: { label?: string; decimals?: number; isDial?: boolean; isFlag?: boolean } = {}
 ): SlotData {
   const item = choice ? byPath.get(choice.path) : undefined
   // One source's reading has its own value and its own silence.
   const reading = choice?.source ? item?.values[choice.source] : item
   const value = typeof reading?.value === 'number' ? reading.value : undefined
+  const raw = reading?.timedOut ? reading.lastValue : reading?.value
   const display = displayOf(item, choice, definitions)
   const stored = item?.meta?.units
   const meta = item && withDefaults(item.path, item.meta)
@@ -205,6 +216,9 @@ export function slotData(
   const zones = choice?.ignoreZones ? [] : (item?.meta?.zones ?? [])
   const written = (places = decimals) => {
     if (value !== undefined) return parts(value, places)
+    // Something that is on or off reads as the word for it, where a widget is about that.
+    // What it last was isn't how it stands.
+    if (isFlag && typeof raw === 'boolean' && !reading?.timedOut) return { text: raw ? 'On' : 'Off', unit: undefined }
     // An angle with sides is in degrees when nothing else is asked for.
     const unit = unitOf(display, isSided ? DEGREES.symbol : stored)
     if (SIGNS.has(unit ?? '')) return { text: '—', unit: undefined }
@@ -225,6 +239,10 @@ export function slotData(
     isSet: !!choice?.path,
     isKnown: !!item,
     value,
+    raw,
+    path: choice?.path,
+    source: choice?.source,
+    isWritable: item?.meta?.supportsPut === true,
     ...read(),
     read,
     name: label || (named ? itemName(named) : ''),
@@ -449,6 +467,7 @@ export function readWidget(item: WidgetItem, type: WidgetType | undefined, conte
     const data = slotData(choice, context, {
       decimals: options.decimals,
       isDial: slot.dial,
+      isFlag: slot.kind === 'boolean',
       label: type?.device ? undefined : options.label
     })
     slots[name] = data

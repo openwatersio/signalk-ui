@@ -5,6 +5,7 @@ What a screen has to get right in the web UI, on top of the [design guidelines](
 ## Phones and wide screens
 
 - **Settings and lists are one column of rows, however wide the screen.** A wider screen gets wider margins and longer rows, not a second column, so there is one order to read in. Grids are for things picked by their look, such as apps, plugins and photos.
+- **Things compared by their shape line up by what they share.** A widget's sizes that don't fit on one row are two to a row, so the narrow ones are over each other and the wide ones beside them, each pair of one height on a line.
 
 ## The page bar
 

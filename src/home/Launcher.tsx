@@ -91,8 +91,8 @@ export function Launcher({ open, onOpenChange, apps, pages, on = 0, lastUsed, on
                       variant="ghost"
                       size="icon"
                       aria-pressed={isThere}
-                      aria-label={`${app.name} on this page`}
-                      title={isThere ? 'Remove from this page' : 'Add to this page'}
+                      aria-label={`${app.name} on this dashboard`}
+                      title={isThere ? 'Remove from this dashboard' : 'Add to this dashboard'}
                       onClick={() =>
                         onChange(
                           isThere ? remove(pages, app.id, on) : putApp(pages, on, { app: app.id, isPane: false })

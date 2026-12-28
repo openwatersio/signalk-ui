@@ -3,7 +3,7 @@ Your boat's Signal K server on your phone. On the boat's Wi-Fi, add your boat or
 Try:
 • Open an app from Home
 • Find a value in Data
-• Turn on Alerts in Account
+• Turn on Alerts in Settings
 
 An early test: change settings in a browser, and never make this your only alarm.
 

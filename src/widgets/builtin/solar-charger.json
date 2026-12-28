@@ -1,0 +1,70 @@
+{
+  "widgets": 1,
+  "id": "solar-charger",
+  "name": "Solar charger",
+  "description": "What the panels are making, and what reaches the battery.",
+  "category": "Devices",
+  "sizes": ["2x1", "1x1", "2x2"],
+  "defaultSize": "2x1",
+  "device": {
+    "title": "Solar charger",
+    "each": "electrical.solar.*",
+    "noun": "solar",
+    "sample": "Solar"
+  },
+  "fields": [
+    {
+      "id": "power",
+      "show": "number",
+      "path": "panelPower",
+      "main": true
+    },
+    {
+      "id": "current",
+      "show": "number",
+      "path": "current"
+    },
+    {
+      "id": "voltage",
+      "show": "number",
+      "path": "voltage",
+      "label": "Battery"
+    },
+    {
+      "id": "panel",
+      "show": "number",
+      "path": "panelVoltage",
+      "label": "Panel"
+    }
+  ],
+  "preview": {
+    "power": {
+      "name": "Panel power",
+      "value": 186,
+      "meta": {
+        "units": "W"
+      }
+    },
+    "panel": {
+      "name": "Panel voltage",
+      "value": 38.4,
+      "meta": {
+        "units": "V"
+      }
+    },
+    "voltage": {
+      "name": "Voltage",
+      "value": 13.6,
+      "meta": {
+        "units": "V"
+      }
+    },
+    "current": {
+      "name": "Current",
+      "value": 13.2,
+      "meta": {
+        "units": "A"
+      }
+    }
+  }
+}

@@ -2,18 +2,20 @@
 
 What the web UI and the native apps have to agree on, as inputs and expected results. Each file covers one module, and its `about` says how to read it.
 
-| File                 | Web                                                                                                     | iOS and Android        |
-| -------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------- |
-| `units.json`         | [src/data/units.ts](../../src/data/units.ts)                                                            | `Units`                |
-| `look.json`          | [src/app/look.ts](../../src/app/look.ts)                                                                | `Look`                 |
-| `data.json`          | [src/data/model.ts](../../src/data/model.ts)                                                            | `BoatData`             |
-| `notifications.json` | [src/notifications/model.ts](../../src/notifications/model.ts)                                          | `BoatNotification`     |
-| `ladder.json`        | [src/notifications/ladder.ts](../../src/notifications/ladder.ts)                                        | `Attempt` and `Climbs` |
-| `home.json`          | [src/home](../../src/home)                                                                              | `Home`                 |
-| `housekeeping.json`  | [src/notifications/notices.ts](../../src/notifications/notices.ts) and [src/plugins](../../src/plugins) | `Housekeeping`         |
-| `servers.json`       | None. The web UI belongs to one server                                                                  | `Address`, `Access`    |
+| File                 | Web                                                                                                                            | iOS and Android        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------- |
+| `units.json`         | [src/data/units.ts](../../src/data/units.ts)                                                                                   | `Units`                |
+| `look.json`          | [src/app/look.ts](../../src/app/look.ts)                                                                                       | `Look`                 |
+| `data.json`          | [src/data/model.ts](../../src/data/model.ts)                                                                                   | `BoatData`             |
+| `notifications.json` | [src/notifications/model.ts](../../src/notifications/model.ts)                                                                 | `BoatNotification`     |
+| `ladder.json`        | [src/notifications/ladder.ts](../../src/notifications/ladder.ts)                                                               | `Attempt` and `Climbs` |
+| `home.json`          | [src/home](../../src/home)                                                                                                     | `Home`                 |
+| `housekeeping.json`  | [src/notifications/notices.ts](../../src/notifications/notices.ts) and [src/plugins](../../src/plugins)                        | `Housekeeping`         |
+| `settings.json`      | [src/settings/pages.ts](../../src/settings/pages.ts)                                                                           | `BoatSettings`         |
+| `servers.json`       | None. The web UI belongs to one server                                                                                         | `Address`, `Access`    |
+| `widgets.json`       | [src/widgets/fields.ts](../../src/widgets/fields.ts), with the definitions in [src/widgets/builtin](../../src/widgets/builtin) | Not run yet            |
 
-Change a rule by changing its case here first. The web's tests run these files as they are, except `servers.json`, which only the apps have a use for. Each app runs the copy in its `contract/` folder, which holds the cases from the web commit the app matches, so a new case here doesn't break an app that hasn't caught up. The short names in [src/data/abbreviations.json](../../src/data/abbreviations.json) go with them.
+Change a rule by changing its case here first. The web's tests run these files as they are, except `servers.json`, which only the apps have a use for. Each app runs the copy in its `contract/` folder, which holds the cases from the web commit the app matches, so a new case here doesn't break an app that hasn't caught up. The short names in [src/data/abbreviations.json](../../src/data/abbreviations.json) go with them. So do the built-in widgets in [src/widgets/builtin](../../src/widgets/builtin) and [their schema](../../src/widgets/widget.schema.json), which an app has in `contract/widgets` with `widgets.json` as `cases.json`. They are apart from the rest because an app's tests run every case in `contract`, and an app runs these once it draws widgets from the definitions.
 
 `home.json` also says where a page’s things go and what a widget says. The web’s side of those is in [src/test/home.test.ts](../../src/test/home.test.ts), and in [test/e2e/grid.spec.ts](../e2e/grid.spec.ts) for the places, which only a browser works out.
 
