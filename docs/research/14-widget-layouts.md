@@ -129,7 +129,8 @@ No host can load a definition from outside yet, so nobody has met this.
 - **`layout` is a name and nothing else.** There are no sizes, radii, alignments or colors in it.
 - **A field finds its own slot** from what it shows. `in` is for the few that could go in more than one, and most widgets never have it.
 - **The list keeps its one order.** First is most important. In `stacked` it is also the innermost.
-- **Every kind of field works in every layout.** Where a slot can't draw a field as it is, the field is a number, which is what happens to a second gauge in a battery today. Changing a widget's layout therefore loses no value.
+- **Every field that shows one value works in every layout.** Where a slot can't draw one as it is, the field is a number, which is what happens to a second gauge in a battery today. Changing a widget's layout therefore loses no value.
+- **Controls, graphs and drawings only go where a slot takes them.** `stacked` has no slot for any of them, `overlay` has none for a control, and `equal` has none for a graph or a drawing. What a host does with one there is an [open question](#open-questions).
 
 ### New vocabulary
 
@@ -531,7 +532,7 @@ They check places, angles and shares, and not how a mark looks.
 
 ## 9. Versions and compatibility
 
-- **`layout` and `in` need no new version.** The schema already says that a host passes over a property it doesn't know, and the list alone still makes a sensible widget.
+- **`layout` and `in` need no new version.** They are fixed names and can't be bound to a value, which is what the spec's rule is about. The schema already says that a host passes over a property it doesn't know, and the list alone still makes a sensible widget.
 - **`compass` and `pointer` do, by the rule as it is written:** "A new `show` or a new property that can be bound raises the version."
 - **Proposed: keep `"widgets": 1` until a host first accepts a definition from outside.** No plugin or person can hand a host a definition today, so nobody has written one against version 1. The schema already describes less than the spec, and the graph is joining version 1 the same way. From the first definition that comes from outside, the rule holds and the next new `show` makes it 2.
 - **What a host must do has to be right before then.** The three hosts differ today, as the table in [section 1](#1-what-exists-here) says. This is the rule to give them:
@@ -584,6 +585,7 @@ Steps 6, 7 and 8 don't depend on each other. If the native pull requests take lo
 | Does `"layout": "equal"` replace the spec's `"equal": true`? | Yes. Nothing is built on the old one |
 | Does version 1 stay open until the first definition from a plugin or a person? | Yes, and it closes on that day |
 | Is a compass always heading up at first? | Yes. Wind and rudder are read from the bow, and north up can be added as a person's setting |
+| What happens to a control, a graph or a drawing in a layout with no slot for it, such as a switch in `stacked`? | The check for authors refuses it. A host that meets one leaves the field out and says so, as it does with a `show` it doesn't know |
 
 ## 12. Not verified
 
