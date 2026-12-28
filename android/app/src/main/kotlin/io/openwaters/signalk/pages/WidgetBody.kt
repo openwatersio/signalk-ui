@@ -91,19 +91,20 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.time.Duration.Companion.seconds
 
-/** The typeface of the widgets, which is narrow, so that a number is large in a small tile. It is the web's. */
+/** The typeface of the widgets, which is the web's. */
 internal object WidgetFont {
-    private val family = FontFamily(Font(R.font.barlow_medium, FontWeight.Medium), Font(R.font.barlow_semibold, FontWeight.SemiBold))
+    private val family = FontFamily(Font(R.font.roboto_flex_medium, FontWeight.Medium), Font(R.font.roboto_flex_semibold, FontWeight.SemiBold))
     // A line is as tall as it says, so that what is above and under a number stays where the web has it.
     private val base = TextStyle(fontFamily = family, lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)).steady
     val words = base.copy(fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 15.sp)
 
     fun number(size: TextUnit) = base.copy(fontWeight = FontWeight.SemiBold, fontSize = size, lineHeight = size, letterSpacing = (-0.025).em)
 
-    const val DIGIT = 0.52
+    /** Widths are the font's, less the letter spacing. */
+    const val DIGIT = 0.54
     /** The room of the chevrons beside a number. */
     const val CHEVRONS = 1.2
-    private val WIDTHS = mapOf('.' to 0.25, ',' to 0.25, '-' to 0.38, '%' to 0.81, '°' to 0.35)
+    private val WIDTHS = mapOf('.' to 0.28, ',' to 0.28, '-' to 0.32, '%' to 0.9, '°' to 0.35)
 
     /** How wide a text is drawn, as a share of its size. Anything that isn't listed is about as wide as a digit. */
     fun widthOf(text: String) = text.sumOf { WIDTHS[it] ?: DIGIT }
