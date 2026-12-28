@@ -21,8 +21,11 @@ const ICON =
 
 const iconSize = (isScaled: boolean) => (isScaled ? 'clamp(28px, min(52cqh, 64cqw), 128px)' : 64)
 const SCALED = '[container-type:size] justify-center py-1'
-/** Only the first line of a name counts in centering a scaled icon, so icons beside each other line up whatever their names. */
-const FIRST_LINE = 'h-[1lh] w-full flex-none text-[13px] leading-tight'
+/**
+ * Only the first line of a name counts in centering a scaled icon, so icons beside each other line up whatever their
+ * names. In a tile too short for a second line to hang under that, all of it counts.
+ */
+const FIRST_LINE = '[@container(min-height:6.5rem)]:h-[1lh] w-full flex-none text-[13px] leading-tight'
 const NAME = 'line-clamp-2 w-full px-1 text-center text-[13px] leading-tight font-medium break-words'
 
 /** Puts something on the corner of an icon, laid out as the icon and its name are, without being in their link. */

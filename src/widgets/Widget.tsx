@@ -101,7 +101,12 @@ export function Widget({ item, context }: { item: WidgetItem; context: Context }
                 short={reading.short}
                 show={options.name}
                 isTall={isTall}
-                mark={isTall && <StateMark state={reading.state} className="float-right -mt-px -mb-1 ml-1 size-4" />}
+                mark={
+                  isTall &&
+                  isOff(reading.state) && (
+                    <StateMark state={reading.state} className="float-right -mt-px -mb-1 ml-1 size-4" />
+                  )
+                }
               >
                 {reading.name}
               </Name>
@@ -187,6 +192,9 @@ const NAME = 'flex-none text-xs leading-tight text-muted-foreground'
 /** "an engine", from the title "Engine". */
 const withArticle = (title: string) => `${/^[aeiou]/i.test(title) ? 'an' : 'a'} ${title.toLowerCase()}`
 
+/** The room a mark takes from a name, in pixels. */
+const MARK = 20
+
 interface NameProps {
   children: string
   /** What to say where the whole name doesn't fit. */
@@ -206,22 +214,26 @@ interface NameProps {
  * often what tells two apart, as in "Fresh water port" and "Fresh water starboard".
  */
 function Name({ children, short, show, isTall, mark }: NameProps) {
-  const { box, wording, isCut } = useFitting(show === 'short' ? [short ?? children] : [children, short ?? children])
+  const { box, wording, isTight } = useFitting(
+    show === 'short' ? [short ?? children] : [children, short ?? children],
+    isTall ? MARK : 0
+  )
   if (show === 'full') return <span className={cn(NAME, 'line-clamp-2')}>{children}</span>
   if (isTall)
     return (
       <span
         ref={box}
-        data-breaks={isCut || undefined}
+        data-breaks={isTight || undefined}
         className={cn(
           NAME,
           'relative block',
-          // Beside one that takes two lines the others keep the room of two, so what is under them lines up.
+          // One that breaks, or would beside a mark, has room for two lines at all times, so an alarm doesn't move the
+          // number. The others keep the same room, so what is under them lines up.
           '[ul:has([data-breaks])_&]:min-h-[2lh]'
         )}
       >
         {/* Around a mark it can take one more, so an alarm never hides which one it is. */}
-        <span className={mark ? 'line-clamp-3' : 'line-clamp-2'}>
+        <span className={cn('break-words', mark ? 'line-clamp-3' : 'line-clamp-2')}>
           <span className="block">
             {mark}
             {wording}

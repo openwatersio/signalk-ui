@@ -1,11 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
-/** The first of a few wordings, longest first, that fits its box on one line, or the last when none does, which is then cut. */
-export function useFitting(wordings: readonly string[]) {
+/**
+ * The first of a few wordings, longest first, that fits its box on one line, or the last when none does. `isTight` says
+ * that the one shown wouldn't fit with `spare` pixels less.
+ */
+export function useFitting(wordings: readonly string[], spare = 0) {
   // Held as state, so a box that is drawn later is measured then.
   const [box, setBox] = useState<HTMLSpanElement | null>(null)
   const [index, setIndex] = useState(0)
-  const [isCut, setIsCut] = useState(false)
+  const [isTight, setIsTight] = useState(false)
   const all = JSON.stringify(wordings)
   useLayoutEffect(() => {
     if (!box) return
@@ -16,13 +19,15 @@ export function useFitting(wordings: readonly string[]) {
       probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap'
       box.append(probe)
       const room = box.getBoundingClientRect().width
-      const first = each.findIndex((wording) => {
+      const widths = each.map((wording) => {
         probe.textContent = wording
-        return probe.getBoundingClientRect().width <= room
+        return probe.getBoundingClientRect().width
       })
+      const first = widths.findIndex((width) => width <= room)
       probe.remove()
-      setIndex(first < 0 ? each.length - 1 : first)
-      setIsCut(first < 0)
+      const shown = first < 0 ? each.length - 1 : first
+      setIndex(shown)
+      setIsTight(widths[shown]! > room - spare)
     }
     measure()
     if (typeof ResizeObserver === 'undefined') return
@@ -31,8 +36,8 @@ export function useFitting(wordings: readonly string[]) {
     // The first measure can come before the font has loaded, and is then of another font's letters.
     void document.fonts?.ready.then(measure)
     return () => watching.disconnect()
-  }, [box, all])
-  return { box: setBox, wording: wordings[Math.min(index, wordings.length - 1)] ?? '', isCut }
+  }, [box, all, spare])
+  return { box: setBox, wording: wordings[Math.min(index, wordings.length - 1)] ?? '', isTight }
 }
 
 /** How long a number keeps the size of a longer one it has just been, in milliseconds. */

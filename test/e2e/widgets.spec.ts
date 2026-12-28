@@ -1003,6 +1003,68 @@ for (const width of [320, 360, 390, 430])
     expect(Math.abs(numbers[0]!.y - numbers[1]!.y)).toBeLessThan(1)
   })
 
+test('keeps the levels of tall tanks in line, and in place when an alarm comes', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 })
+  let state = 'normal'
+  const tank = (level: number, zones?: object[]) => ({
+    currentLevel: { ...plain(level, ''), meta: { units: 'ratio', zones } }
+  })
+  const numbers = async (tanks: Record<string, unknown>, items: object[], texts: string[]) => {
+    await report(page, { tanks })
+    await seed('user', items)
+    await page.goto('about:blank')
+    await page.goto('/')
+    await page.evaluate(() => document.fonts.ready)
+    await expect(page.locator('[data-mark="alarm"]')).toHaveCount(state === 'alarm' ? 1 : 0)
+    await page.waitForTimeout(300)
+    return Promise.all(
+      texts.map(async (text) => {
+        const box = (await page.getByText(text, { exact: true }).boundingBox())!
+        return [Math.round(box.y), Math.round(box.height)]
+      })
+    )
+  }
+  const item = (root: string, label?: string) => ({
+    type: 'widget',
+    widget: 'tank',
+    root,
+    id: root,
+    size: '1x2',
+    ...(label && { options: { label } })
+  })
+  // "Fuel port tank" fits on one line, and doesn't beside a mark.
+  const alone = () =>
+    numbers({ fuel: { port: tank(0.68, [{ lower: 0, upper: 1, state }]) } }, [item('tanks.fuel.port')], ['0.68'])
+  const before = await alone()
+  state = 'alarm'
+  expect(await alone()).toEqual(before)
+  state = 'normal'
+  // A name longer than two lines is cut there, so it takes no more room than the others.
+  const [short, long] = await numbers(
+    { fuel: { port: tank(0.68), starboard: tank(0.44) } },
+    [item('tanks.fuel.port', 'Fuel'), item('tanks.fuel.starboard', 'Forward reserve starboard side tank')],
+    ['0.68', '0.44']
+  )
+  expect(long).toEqual(short)
+})
+
+test('keeps a name of two lines inside a short tile', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 500 })
+  await page.route('**/skServer/webapps', async (route) => {
+    const response = await route.fetch()
+    const more = { name: 'app-0', signalk: { displayName: 'Canboat Visual Analyzer' } }
+    await route.fulfill({ response, json: [...(await response.json()), more] })
+  })
+  await seed('user', [{ type: 'app', id: 'app-0', place: [0, 0, 3, 3] }])
+  await page.goto('/')
+  const link = page.locator('main').getByRole('link', { name: 'Canboat Visual Analyzer' })
+  await expect(link).toBeVisible()
+  const [tile, name] = [(await link.boundingBox())!, (await link.getByText('Canboat').boundingBox())!]
+  expect(tile.height).toBeLessThan(110)
+  expect(name.height).toBeGreaterThan(25)
+  expect(name.y + name.height).toBeLessThanOrEqual(tile.y + tile.height + 3)
+})
+
 test('lines up the icons of apps whose names take one line and two', async ({ page }) => {
   await page.route('**/skServer/webapps', async (route) => {
     const response = await route.fetch()
