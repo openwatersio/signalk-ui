@@ -658,6 +658,8 @@ export function HomePage() {
                   open={isAddingPage}
                   onOpenChange={setIsAddingPage}
                   items={items}
+                  context={context}
+                  arrangement={arrangement}
                   chart={chart}
                   onAdd={addDashboard}
                   onBack={() => {

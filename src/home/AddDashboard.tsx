@@ -3,14 +3,18 @@ import { ChevronLeft, Plus } from 'lucide-react'
 import { Sheet } from '@/components/Sheet'
 import { Button } from '@/components/ui/button'
 import type { Item } from '@/data/model'
+import type { Context } from '@/widgets/slots'
+import { DashboardDrawing } from './DashboardDrawing'
+import type { Arrangement } from './FramePage'
 import type { App, LayoutPage } from './model'
-import { PageIcon } from './PageIcon'
 import { itemsFor, TEMPLATES } from './templates'
 
 interface AddDashboardProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   items: readonly Item[]
+  context: Context
+  arrangement: Arrangement
   /** The chart app a dashboard with a chart is given. */
   chart?: App
   /** Adds an empty dashboard, or one made from a template. */
@@ -25,7 +29,17 @@ interface AddDashboardProps {
  * The dashboards there are to add: an empty one to arrange by hand, and one from each template that would have something to
  * show on this boat.
  */
-export function AddDashboard({ open, onOpenChange, items, chart, onAdd, onBack, naming }: AddDashboardProps) {
+export function AddDashboard({
+  open,
+  onOpenChange,
+  items,
+  context,
+  arrangement,
+  chart,
+  onAdd,
+  onBack,
+  naming
+}: AddDashboardProps) {
   const heading = useId()
   const hasAdded = useRef(false)
   useEffect(() => {
@@ -81,14 +95,13 @@ export function AddDashboard({ open, onOpenChange, items, chart, onAdd, onBack, 
                     onClick={() => unlessAdded(() => add({ name: template.name, icon: template.icon, items: made }))}
                     className={row}
                   >
-                    <PageIcon page={template} className="size-6 flex-none text-muted-foreground" />
+                    <DashboardDrawing items={made} chart={chart} context={context} arrangement={arrangement} />
                     <span className="min-w-0 flex-1">
                       <span className="block text-base font-medium">{template.name}</span>
                       <span className="mt-0.5 block text-sm text-pretty text-muted-foreground">
                         {template.description}
                       </span>
                     </span>
-                    <span className="flex-none text-sm text-muted-foreground tabular-nums">{made.length} found</span>
                   </button>
                 </li>
               ))}
