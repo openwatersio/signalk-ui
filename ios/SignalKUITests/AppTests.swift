@@ -1197,10 +1197,10 @@ final class AppTests: XCTestCase {
         picture("1 Saving \(name)", after: 1)
         save.tap()
         let done = see(app.navigationBars.buttons["Save"])
-        // It ignores a touch while it is still arriving.
+        // It ignores a touch while it is still arriving. Another touch fails if it is just leaving.
         for _ in 0..<5 where done.exists {
             done.tap()
-            _ = done.waitForNonExistence(timeout: 5)
+            _ = done.waitForNonExistence(timeout: 5 * patience)
         }
         XCTAssertFalse(done.exists, "Still saving")
     }
