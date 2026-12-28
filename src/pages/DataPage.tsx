@@ -467,13 +467,13 @@ export function DataPage() {
   )
 }
 
-/** Scrolls the strip of columns to its end whenever the trail changes, so the newest column slides into view. */
+/** Scrolls the columns to the last one when they are first side by side, and whenever the trail changes. */
 function useFollow(trail: string, isPending: boolean, sideBySide: boolean) {
   const strip = useRef<HTMLDivElement>(null)
   const hasScrolled = useRef(false)
   useEffect(() => {
     const element = strip.current
-    // There is no strip until the page has been measured, which is after its first render.
+    // The first render is always one column, until the page has been measured. There is nothing to scroll in that.
     if (!element || !sideBySide) return
     // Already showing the end, as after picking something else in the last column. Scrolling anyway makes Safari re-snap.
     if (hasScrolled.current && element.scrollLeft + element.clientWidth >= element.scrollWidth - 1) return

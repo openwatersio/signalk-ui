@@ -336,6 +336,7 @@ test('opens at the value when an alarm on another page leads to it', async ({ pa
     // A phone shows only the value. Turned on its side, a big one has room for the levels before it too.
     await page.setViewportSize({ width: 393, height: 851 })
     await expect(level).toHaveCount(0)
+    await expect(value).toBeInViewport()
     await page.setViewportSize({ width: 1100, height: 800 })
     await expect(level).toBeVisible()
     await expect(value).toBeInViewport({ ratio: 0.99 })
