@@ -119,7 +119,7 @@ The bold ones are too low for small text, on the web too. Night trades some cont
 
 ## Type
 
-The apps use the system font and its named styles, so they follow the reader's text size. Geist stays on the web. Home's widgets are the exception: they use Barlow in all three, because it is narrow and a number can be larger in the same tile. Each app names the typeface in one place, `WidgetFont` on iOS, so changing it means changing that and the font files.
+The apps use the system font and its named styles, so they follow the reader's text size. Geist stays on the web. Home's widgets are the exception: they use Barlow in all three, because it is narrow and a number can be larger in the same tile. Each app names the typeface in one place, `WidgetFont`, so changing it means changing that and the font files.
 
 | Use | Web | iOS | Android |
 | --- | --- | --- | --- |
@@ -131,7 +131,7 @@ The apps use the system font and its named styles, so they follow the reader's t
 | Second line | 14 px, muted | `subheadline`, secondary | `bodyMedium`, `onSurfaceVariant` |
 | Value at the end of a row | 14 px, muted | `body`, secondary | `bodyMedium`, `onSurfaceVariant` |
 | Small label | 11 to 13 px | `footnote`, `caption` | `labelMedium` |
-| A widget's name and unit | 12 px Barlow medium, muted | 12 pt Barlow medium, which follows `caption` | 13 sp Barlow medium |
+| A widget's name and unit | 12 px Barlow medium, muted | 12 pt Barlow medium, which follows `caption` | 12 sp Barlow medium |
 | A widget's number | Barlow semibold, as large as the tile allows | The same | The same |
 | One value as the page's subject | 36 px semibold | `largeTitle`, semibold | `displaySmall` |
 | Logs and raw data | Monospaced | `.monospaced()` | `FontFamily.Monospace` |
@@ -278,7 +278,7 @@ The last row is a real difference. The web lays plugins out in a grid of cards o
 | | Web | iOS | Android |
 | --- | --- | --- | --- |
 | A single switch or choice | Saves at once. If it fails, a toast says why | Saves at once. If it fails, the old choice is marked again and the one touched says why, under its name | The same as iOS |
-| A switch on Home | Moves at once, fainter until the boat reports the change. If it fails, it goes back and a toast says why | The same with the system's switch. If it fails, a message says so, with the server's reason where it gives one | It isn't there yet |
+| A switch on Home | Moves at once, fainter until the boat reports the change. If it fails, it goes back and a toast says why | The same with the system's switch. If it fails, a message says so, with the server's reason where it gives one | The same, with Material's switch |
 | A form | On the page, with a bar at the bottom while something is unsaved | A sheet with Cancel and Save at the top | A full screen with Close and Save in the bar |
 | Something to answer, with choices, such as an access request | One group in the list, with the choices and then the buttons, and no lines inside it | A row that opens its own page: a `Picker` for each choice, then the yes in `.borderedProminent` and the no in `.bordered` under it | A row that opens its own page: an exposed dropdown menu for each choice, then a `Button` for the yes and a `FilledTonalButton` for the no |
 | A single name, such as renaming a boat | A dialog | A sheet at half height | A dialog |
@@ -351,7 +351,7 @@ A Live Activity and a Live Update show the same three things: the state in a wor
 | `Readme` | A web view with scripts off | The same |
 | Home's grid | A `Layout` of our own, in four columns on every phone, where the web has three on a narrow one, and rows as tall as the web's. Hold to edit, and it wiggles | The same. Hold to edit, and the tile lifts |
 | A widget in an alarm zone | The number in the zone's color, with its [level's icon](#icons) beside the name | The same |
-| A widget's parts | Our own drawing, from the web's definitions, with the system's `Toggle` for a switch | Only the main number |
+| A widget's parts | Our own drawing, from the web's definitions, with the system's `Toggle` for a switch | The same, with Material's `Switch` |
 | The launcher | `.searchable` on Home | A full-screen `SearchBar` |
 
 Everything a drag does also has a menu item and an accessibility action, as on the web.
