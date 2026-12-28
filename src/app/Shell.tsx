@@ -130,7 +130,7 @@ function Menu({ isBesideApp }: { isBesideApp: boolean }) {
         <div
           className={cn(
             'hidden flex-none items-center justify-center px-2 pt-3 pb-4 md:flex md:[@media(max-height:28rem)]:hidden',
-            !isBesideApp && 'lg:justify-between lg:px-0 lg:pt-1.5 lg:pb-2.5 lg:[@media(max-height:28rem)]:flex'
+            !isBesideApp && 'lg:justify-between lg:px-0 lg:pt-1.5 lg:pb-2.5 lg:[@media(max-height:28rem)]:flex lg:[@media(max-height:28rem)]:py-0'
           )}
         >
           <Logo className={cn('h-8', !isBesideApp && 'lg:hidden')} />
@@ -140,11 +140,11 @@ function Menu({ isBesideApp }: { isBesideApp: boolean }) {
             <Button
               variant="ghost"
               size="icon"
-              aria-label="Menu"
+              aria-label="Main menu"
               aria-expanded={!isFolded}
               onClick={() => setMenuFolded(!isFolded)}
               className={cn(
-                'hidden text-muted-foreground aria-expanded:not-hover:bg-transparent aria-expanded:not-hover:text-muted-foreground lg:inline-flex',
+                'hidden text-muted-foreground aria-expanded:not-hover:bg-transparent aria-expanded:not-hover:text-muted-foreground lg:inline-flex lg:[@media(max-height:28rem)]:h-9',
                 isFolded && 'mx-auto'
               )}
             >

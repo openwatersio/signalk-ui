@@ -16,9 +16,10 @@ const show = (next: boolean) => {
 }
 
 export function setMenuFolded(next: boolean) {
+  // First, so it still folds where the browser's storage is full.
+  show(next)
   if (next) localStorage.setItem(KEY, FOLDED)
   else localStorage.removeItem(KEY)
-  show(next)
 }
 
 // Another window on this screen. Its key is null when everything was cleared.

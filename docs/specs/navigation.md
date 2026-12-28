@@ -1,6 +1,6 @@
 # The main menu
 
-**Status: built on the web, except [folding the side menu](#folding-the-side-menu). The phone apps have Settings and Notifications.** Their menu today is Home, Data, Notifications and Settings, without the dashboards. The [build order](../ROADMAP.md#the-main-menu-in-order) for the rest and for the phone apps is in the roadmap.
+**Status: built on the web. The phone apps have Settings and Notifications.** Their menu today is Home, Data, Notifications and Settings, without the dashboards. The [build order](../ROADMAP.md#the-main-menu-in-order) for the rest and for the phone apps is in the roadmap.
 
 The menu holds the places someone goes: the dashboards, then Data, Plugins, Notifications and Settings. What a person and a device need is in Settings. It is the same on the web, iPhone, iPad and Android, except that the phone apps have no Plugins until [it is built there](../native/PLAN.md#stages).
 
@@ -50,7 +50,13 @@ On the web, More opens a menu above the bar. On an iPhone it is the system's own
 
 ### Folding the side menu
 
-On the web, a button at the head of the side menu folds it to icons with small names, the form it has beside an open app. An upright tablet always has that form. The screen remembers one choice, whatever page is open, and opening an app doesn't change it. That belongs to the screen and not to the person, so it is kept on the device.
+On the web, the side menu folds to icons with small names, the form it has beside an open app. An upright tablet always has that form.
+
+- **A button at the head of the menu** folds and opens it. It is beside the logo, and in its place while the menu is folded. It is there on a touch screen too, since nothing shows that a swipe is possible, and one can fail on a wet screen. A screen reader hears "Main menu", and whether it is expanded.
+- **A finger on the menu** folds it by going left and opens it by going right. It counts once it has gone 40 px, mostly sideways. Going up or down scrolls a long menu.
+- **At the screen's edge** a swipe is the browser's or the device's own, which goes back. One that starts within 24 px of it does nothing here.
+- **While dashboards are arranged,** a finger on one drags it. The rest of the menu still folds.
+- **The screen remembers one choice,** whatever page is open and whoever uses it, so it is kept on the device. Opening an app doesn't change it. Beside an open app and on an upright tablet there is no button, and a swipe does nothing.
 
 ## Editing the dashboards
 

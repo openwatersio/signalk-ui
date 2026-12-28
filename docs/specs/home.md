@@ -367,7 +367,6 @@ In the order they'd likely be built:
 | Decision | Proposal |
 | --- | --- |
 | Whether 24 by 16 is the right grid | On an 11 inch tablet with the menu beside it, a cell is about 37 by 45 px, so the smallest widget is three by three. Not tried on a real tablet or helm display |
-| Where the header goes on a dashboard that fills the screen | On Home only. A dashboard with a frame needs the height |
 | How many frames keep running | Those of the last two dashboards shown. Not measured on an old tablet |
 | Whether a plugin can ship a template | Not yet. A template is code, and plugins ship data |
 | A layout for the whole boat when security is disabled | Leave it in the browser until someone asks. Keeping it on the server means this UI's plugin stores it |
