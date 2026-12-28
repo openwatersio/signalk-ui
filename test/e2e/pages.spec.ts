@@ -63,16 +63,13 @@ const choose = async (page: Page, name: string) => {
   await page.getByRole('menuitem', { name }).click()
   await expect(page.locator('[role=menu]')).toHaveCount(0)
 }
-const addEmpty = async (page: Page) => {
+const addEmpty = async (page: Page, tap = (row: Locator) => row.click()) => {
   await page.locator('main').getByRole('button', { name: 'Add', exact: true }).first().click()
   await page
     .getByRole('dialog', { name: 'Add', exact: true })
     .getByRole('button', { name: 'Dashboard', exact: true })
     .click()
-  await page
-    .getByRole('dialog', { name: 'Add a dashboard' })
-    .getByRole('button', { name: /^Empty dashboard/ })
-    .click()
+  await tap(page.getByRole('dialog', { name: 'Add a dashboard' }).getByRole('button', { name: /^Empty dashboard/ }))
   await expect(naming(page)).toBeFocused()
 }
 /** Drags one thing onto another, and leaves it held. */
@@ -559,6 +556,37 @@ test('adding one from an empty dashboard starts editing', async ({ page }) => {
   await page.getByRole('button', { name: 'Cancel' }).click()
   await expect(place(page, 'Empty')).toHaveAttribute('aria-current', 'page')
   expect((await stored()).pages).toHaveLength(2)
+})
+
+test('on a slow device, a dashboard that was added is named and not the one before it', async ({ page }) => {
+  await seed([{ items: [FREEBOARD] }, { id: 'e', name: 'Empty', items: [] }])
+  // React shows another dashboard when it has the time, for which it sends itself a message. This makes that wait, and
+  // answers taps and keys as fast as ever.
+  await page.addInitScript(() => {
+    const post = MessagePort.prototype.postMessage
+    MessagePort.prototype.postMessage = function (...args: unknown[]) {
+      const send = () => Reflect.apply(post, this, args)
+      if (document.documentElement.dataset.slow) setTimeout(send, 1000)
+      else send()
+    }
+  })
+  await page.goto('./#/?page=e')
+  const focused = await page.evaluateHandle(() => {
+    const names: string[] = []
+    addEventListener('focusin', ({ target }) => {
+      if (target instanceof HTMLInputElement && target.ariaLabel === 'Dashboard name') names.push(target.value)
+    })
+    return names
+  })
+  // It can seem that nothing happened, so someone taps again or closes the sheet.
+  await addEmpty(page, async (row) => {
+    await page.evaluate(() => (document.documentElement.dataset.slow = 'yes'))
+    await row.click({ clickCount: 2 })
+    await page.keyboard.press('Escape')
+  })
+  expect(await focused.jsonValue()).toEqual(['Dashboard 3'])
+  await page.keyboard.type('Anchor')
+  await expect.poll(() => dashboards(page)).toEqual(['Home', 'Empty', 'Anchor'])
 })
 
 test('the bar takes over the name once it scrolls away, while editing too', async ({ page }) => {

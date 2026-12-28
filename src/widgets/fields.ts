@@ -10,10 +10,10 @@ import type { Kind, SlotDef } from './types'
 export interface Field {
   id: string
   /**
-   * How it is shown: its value as text, as text over a bar that fills, or on a dial. A bar and a dial are drawn for the
-   * main field, and any other is text.
+   * How it is shown: its value as text, as text over a bar that fills, on a dial, or as a switch that sets it. A bar, a
+   * dial and a switch are drawn for the main field, and any other is text.
    */
-  show: 'number' | 'level' | 'gauge'
+  show: 'number' | 'level' | 'gauge' | 'switch'
   /** Where its value is, below the widget's device. Without one the person picks it. */
   path?: string
   /**
@@ -44,14 +44,23 @@ export interface Field {
 export const slotsOf = (fields: readonly Field[]): Record<string, SlotDef> =>
   Object.fromEntries(
     [...fields.filter(({ main }) => main), ...fields.filter(({ main }) => !main)].flatMap(
-      ({ id, show, path, of, title, kind = 'number', suggest, required }): [string, SlotDef][] => {
+      ({
+        id,
+        show,
+        path,
+        of,
+        title,
+        kind = show === 'switch' ? 'boolean' : 'number',
+        suggest,
+        required
+      }): [string, SlotDef][] => {
         const own: SlotDef = {
           title: title ?? pathName(path ?? id),
           kind,
           ...(path && { under: path }),
           ...(suggest && { suggest }),
           ...(required && { required }),
-          ...(show !== 'number' && { scaled: true }),
+          ...((show === 'level' || show === 'gauge') && { scaled: true }),
           ...(show === 'gauge' && { dial: true })
         }
         return of
@@ -91,6 +100,7 @@ const readings = (fields: readonly Field[], align: Align, grow = 1, columns = 1)
 /** The main field: a dial, a number over its bar, or a number over its word and unit. */
 function lead({ id, show, label, of }: Field, align: Align, grow = 1): Part[] {
   if (show === 'gauge') return [{ is: 'gauge', value: id, grow }]
+  if (show === 'switch') return [{ is: 'switch', value: id, grow }]
   if (show === 'number') return [{ is: 'value', value: id, grow, ...(label && { label }), ...(of && { of }) }]
   return [
     { is: 'value', value: id, unit: 'inline', align, grow },

@@ -279,6 +279,15 @@ These would help other clients the most:
 - **What would need to change:** every answer would be JSON, or these would say `text/plain` as their neighbors do.
 - **Status:** not reported upstream.
 
+## A path stays marked as writable after its plugin stops
+
+- **Where:** `src/interfaces/plugins.ts`, `registerPutHandler`, which sends `supportsPut: true` in the path's metadata. `deRegisterActionHandler` in `src/put.ts` sends nothing when the plugin stops. A WASM plugin's handler does send `supportsPut: false` (`src/wasm/bindings/env-imports.ts`).
+- **What happens:** after a plugin that takes writes to a path is disabled, the path's metadata still says `supportsPut: true` until the server restarts. A write to it is answered 405, "PUT not supported for" the path.
+- **Evidence:** read in 2.38.2, not reproduced.
+- **In this UI:** a switch on Home is offered such a path and can be touched, and the touch says "Couldn’t change it" with the server's message.
+- **What would need to change:** `supportsPut: false` when the last handler for a path goes, as the WASM handlers send.
+- **Status:** not reported upstream.
+
 ## An install that npm's search doesn't return isn't reported
 
 - **Where:** `src/interfaces/appstore.js`, `getModulesInfo`. It marks a package as waiting, installing, removing or failed only while going through the packages that npm's search returned and the ones on disk.

@@ -80,6 +80,18 @@ export function statesOf(type: WidgetType): State[] {
 
   const [first] = previewed
   const isMany = previewed.length > 1
+  const notSetUp = { id: 'not-set-up', name: 'Not set up', item: newWidget(type), context: { byPath: new Map() } }
+  // Something that is on or off has no numbers, ranges or zones to be in.
+  if (slots.every((slot) => type.slots[slot]!.kind === 'boolean'))
+    return [
+      state('normal', 'On'),
+      state('off', 'Off', (item) => ({ ...item, value: false })),
+      state('no-value', 'No value', noValue),
+      state('stale', 'Not heard lately', stale),
+      state('not-reported', 'Not reported', () => undefined),
+      state('long-name', 'Long name', undefined, { widget: { options: { label: LONG_NAME } } }),
+      notSetUp
+    ]
   return [
     state('normal', 'Normal'),
     ...(slots.length > previewed.length ? [state('all', 'Every reading', undefined, { reported: slots })] : []),
@@ -142,6 +154,6 @@ export function statesOf(type: WidgetType): State[] {
       (item) => ({ ...item, meta: { ...item.meta, displayName: LONG_NAME, shortName: 'Cooling' } }),
       { widget: { options: {}, root: type.device?.each.replace(/\*$/, LONG_ID).replaceAll('*', 'freshWater') } }
     ),
-    { id: 'not-set-up', name: 'Not set up', item: newWidget(type), context: { byPath: new Map() } }
+    notSetUp
   ]
 }
