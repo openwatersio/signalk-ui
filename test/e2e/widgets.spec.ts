@@ -957,3 +957,87 @@ test('a number that gets longer is smaller at once, stays so when it is short ag
   // It got there by easing, not at once.
   await expect.poll(eased).toEqual([0.3])
 })
+
+for (const width of [320, 360, 390, 430])
+  test(`tells two tanks apart by the end of their names on a phone ${width} wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    const tank = (level: number, zones?: object[]) => ({
+      currentLevel: { ...plain(level, ''), meta: { units: 'ratio', zones } }
+    })
+    const alarm = [{ lower: 0, upper: 1, state: 'alarm' }]
+    await report(page, {
+      tanks: { fuel: { port: tank(0.68) }, freshWater: { port: tank(0.07), starboard: tank(0.82, alarm) } }
+    })
+    const roots = ['tanks.fuel.port', 'tanks.freshWater.port', 'tanks.freshWater.starboard']
+    await seed(
+      'user',
+      roots.map((root) => ({ type: 'widget', widget: 'tank', root, id: root, size: '1x2' }))
+    )
+    await page.goto('/')
+    const tanks = page.locator('[data-widget="tank"]')
+    await expect(tanks).toHaveCount(3)
+    await expect(tanks.locator('[data-mark="alarm"]')).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    /** Whether the whole of a word is drawn inside its name. */
+    const isShown = (index: number, word: string) =>
+      tanks.nth(index).evaluate((tile, word) => {
+        const walker = document.createTreeWalker(tile, NodeFilter.SHOW_TEXT)
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const at = node.textContent!.indexOf(word)
+          if (at < 0) continue
+          const range = document.createRange()
+          range.setStart(node, at)
+          range.setEnd(node, at + word.length)
+          const clip = node.parentElement!.parentElement!.getBoundingClientRect()
+          const rects = [...range.getClientRects()]
+          return rects.length === 1 && rects[0]!.right <= clip.right + 1 && rects[0]!.bottom <= clip.bottom + 1
+        }
+        return false
+      }, word)
+    await expect.poll(() => isShown(1, 'port')).toBe(true)
+    await expect.poll(() => isShown(2, 'starboard')).toBe(true)
+    // The one with a short name keeps the same room, so the levels line up.
+    const numbers = await Promise.all(
+      ['0.68', '0.07'].map((text) => tanks.getByText(text, { exact: true }).boundingBox())
+    )
+    expect(Math.abs(numbers[0]!.y - numbers[1]!.y)).toBeLessThan(1)
+  })
+
+test('lines up the icons of apps whose names take one line and two', async ({ page }) => {
+  await page.route('**/skServer/webapps', async (route) => {
+    const response = await route.fetch()
+    const more = ['Charts', 'Canboat Visual Analyzer With More'].map((displayName, at) => ({
+      name: `app-${at}`,
+      signalk: { displayName }
+    }))
+    await route.fulfill({ response, json: [...(await response.json()), ...more] })
+  })
+  await seed('user', [
+    { type: 'app', id: 'app-0' },
+    { type: 'app', id: 'app-1' }
+  ])
+  await page.goto('/')
+  const link = (name: string) => page.locator('main').getByRole('link', { name })
+  const icon = async (name: string) => (await link(name).locator('img, svg').first().boundingBox())!
+  await expect(link('Canboat Visual Analyzer With More')).toBeVisible()
+  expect((await icon('Charts')).y).toBeCloseTo((await icon('Canboat Visual Analyzer With More')).y, 0)
+  const lines = await link('Canboat Visual Analyzer With More')
+    .getByText('Canboat')
+    .evaluate((name) => name.getBoundingClientRect().height / parseFloat(getComputedStyle(name).lineHeight))
+  expect(Math.round(lines)).toBe(2)
+})
+
+test('keeps a charger’s two large numbers apart', async ({ page }) => {
+  await report(page, {
+    electrical: { chargers: { 9: { voltage: plain(13.09, 'V', '0.00'), current: plain(-7.8, 'A', '0.00') } } }
+  })
+  await seed('user', [
+    { type: 'widget', widget: 'charger', root: 'electrical.chargers.9', id: 'c', size: '2x1', place: [0, 0, 12, 6] }
+  ])
+  await page.goto('/')
+  const box = async (text: string) => (await page.getByText(text, { exact: true }).boundingBox())!
+  await expect(page.getByText('-7.80', { exact: true })).toBeVisible()
+  const [voltage, current] = [await box('13.09'), await box('-7.80')]
+  // More than half a digit, whatever the size they are drawn at.
+  expect(current.x - (voltage.x + voltage.width)).toBeGreaterThan(voltage.height * 0.35)
+})
