@@ -5,14 +5,18 @@ import { TYPES, typeOf } from '@/widgets/catalog'
 import {
   asOrdinary,
   changesOf,
-  itemsFor,
+  dashboardsFor,
   pagesToSave,
+  rulesOf,
   templateOf,
   TEMPLATES,
   startPages,
-  widgetsFor
+  widgetsFor,
+  withNewIds
 } from './templates'
+import { arrangementOf } from './arrange'
 import { removePage } from './layout'
+import { readingOrder } from './places'
 import { PAGE_ICONS } from './PageIcon'
 
 const item = (path: string, value: unknown = 1): Item => ({ path, value, values: {} })
@@ -42,7 +46,7 @@ describe('templates', () => {
     expect(new Set(TEMPLATES.map((template) => template.id)).size).toBe(TEMPLATES.length)
     for (const template of TEMPLATES) {
       expect(PAGE_ICONS).toHaveProperty(template.icon)
-      for (const rule of template.rules) {
+      for (const rule of rulesOf(template)) {
         const type = typeOf(rule.widget)!
         expect(TYPES).toContain(type)
         if (rule.size) expect(type.sizes).toContain(rule.size)
@@ -88,18 +92,58 @@ describe('templates', () => {
     expect(founds(widgetsFor(underway, quiet))).toEqual(['environment.depth.belowTransducer'])
   })
 
-  it('make items like any others, each with an id of its own', () => {
-    const [frame, speed, ...rest] = itemsFor(underway, BOAT, CHART)
-    expect(frame).toEqual({ type: 'frame', id: expect.stringMatching(/^[0-9a-f]{12}$/), app: 'chart' })
-    expect(speed).toMatchObject({ type: 'widget', widget: 'number', size: '2x1' })
-    expect(rest).toHaveLength(1)
-    // The same template can be added twice.
-    const all = [...itemsFor(tanks, BOAT), ...itemsFor(tanks, BOAT)]
+  it('put each thing in its place, in the order a phone shows them', () => {
+    const [made, ...more] = dashboardsFor(underway, BOAT, CHART)
+    expect(more).toEqual([])
+    expect(made![0]).toEqual({ type: 'frame', id: 'underway:chart', app: 'chart', place: [0, 0, 16, 16] })
+    expect(made![1]).toMatchObject({ type: 'widget', widget: 'number', size: '2x1', place: [16, 0, 8, 8] })
+    for (const template of TEMPLATES)
+      for (const items of dashboardsFor(template, [...BOAT, item('propulsion.port.revolutions')], CHART)) {
+        // Every place is one a dashboard takes as it is.
+        const { places } = arrangementOf({ items }, [])
+        expect(items.map(({ place }) => place)).toEqual(items.map(({ id }) => places.get(id)))
+        expect(readingOrder(places)).toEqual(items.map(({ id }) => id))
+      }
+  })
+
+  it('give the room of what the boat doesn’t report to the others', () => {
+    const placesOf = (items: Item[], chart?: typeof CHART) =>
+      dashboardsFor(underway, items, chart).map((made) => made.map(({ place }) => place))
+    const all = [...BOAT, item('navigation.courseOverGroundTrue'), item('environment.depth.belowKeel')]
+    const heights = (items: Item[]) =>
+      placesOf(items, CHART)[0]!
+        .slice(1)
+        .map((place) => (place as number[])[3])
+    expect(heights(all)).toEqual([4, 4, 4, 4])
+    expect(heights(BOAT)).toEqual([8, 8])
+    // Without a chart app the values have the whole dashboard, and a boat that reports nothing has a chart alone.
+    expect(placesOf(all)[0]).toEqual([
+      [0, 0, 12, 8],
+      [12, 0, 12, 8],
+      [0, 8, 12, 8],
+      [12, 8, 12, 8]
+    ])
+    expect(placesOf([], CHART)).toEqual([[[0, 0, 24, 16]]])
+    expect(dashboardsFor(electrical, [], CHART)).toEqual([])
+  })
+
+  it('go on to another dashboard with what one doesn’t hold', () => {
+    const many = Array.from({ length: 45 }, (_, index) => item(`electrical.batteries.${index + 1}.voltage`))
+    const made = dashboardsFor(electrical, many, CHART)
+    expect(made.map(({ length }) => length)).toEqual([40, 5])
+    expect(new Set(made.flat().map(({ id }) => id)).size).toBe(45)
+    const pages = startPages(many)
+    expect(pages.map(({ id, name }) => [id, name])).toEqual([
+      ['electrical', 'Electrical'],
+      ['electrical-2', undefined]
+    ])
+  })
+
+  it('can be added twice, since what is added has ids of its own', () => {
+    const [made] = dashboardsFor(tanks, BOAT)
+    const all = [...withNewIds(made!), ...withNewIds(made!)]
     expect(new Set(all.map(({ id }) => id)).size).toBe(6)
-    // Without a chart app there are only the widgets, and a chart is something to show on a boat that reports nothing.
-    expect(itemsFor(underway, BOAT).map(({ type }) => type)).toEqual(['widget', 'widget'])
-    expect(itemsFor(underway, [], CHART)).toHaveLength(1)
-    expect(itemsFor(electrical, [], CHART)).toEqual([])
+    expect(all[0]).toEqual({ ...made![0], id: expect.stringMatching(/^[0-9a-f]{12}$/) })
   })
 })
 
@@ -107,7 +151,7 @@ describe('a Home nobody has arranged', () => {
   it('has a page for each kind of equipment there is, the same ones each time', () => {
     const pages = startPages(BOAT, CHART)
     expect(pages.map(({ name }) => name)).toEqual(['Underway', 'Electrical', 'Tanks'])
-    expect(pages[0]!.items[0]).toEqual({ type: 'frame', id: 'underway:chart', app: 'chart' })
+    expect(pages[0]!.items[0]).toMatchObject({ type: 'frame', id: 'underway:chart', app: 'chart' })
     expect(startPages(BOAT, CHART)).toEqual(pages)
     const ids = pages.flatMap(({ items }) => items.map(({ id }) => id))
     expect(new Set(ids).size).toBe(ids.length)
@@ -145,6 +189,8 @@ describe('a page saved by the name of its template', () => {
   it('keeps the sizes and the order someone chose', () => {
     const order = ['tanks.freshWater.1', 'tanks.freshWater.0']
     const page = { items: [], preset: 'tanks', order, sizes: { 'tanks.fuel.0': '2x1', 'tanks.freshWater.0': '9x9' } }
+    // It is packed, as it was, since its order is someone's own.
+    expect(widgets(page).every(({ place }) => !place)).toBe(true)
     expect(widgets(page).map(({ root, size }) => [root, size])).toEqual([
       ['tanks.fuel.0', '2x1'],
       ['tanks.freshWater.1', '1x2'],

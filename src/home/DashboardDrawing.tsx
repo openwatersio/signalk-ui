@@ -1,16 +1,16 @@
-import { useRef } from 'react'
 import { cn } from 'cn'
 import { PluginIcon } from '@/plugins/PluginIcon'
 import { typeOf } from '@/widgets/catalog'
 import { sizeOf, type Context } from '@/widgets/slots'
 import { Widget } from '@/widgets/Widget'
 import { arrangementOf, sizesOf } from './arrange'
+import { percent } from './Board'
 import { besideFor, type Arrangement } from './FramePage'
 import { GRID, SPANS } from './grid'
 import type { App, LayoutItem, WidgetItem } from './model'
-import { Panel } from './Panel'
-import { COLUMNS, drawnAt, ROWS } from './places'
-import { AROUND_EACH, LINES, NEW_SPACING } from './spacing'
+import { Summary } from './Panel'
+import { drawnAt, rowsOf } from './places'
+import { AROUND_EACH, LINES, type Spacing } from './spacing'
 
 /** How large each is before it is drawn smaller, about what a dashboard gets on such a screen, and how much smaller. */
 const BOXES: Record<Arrangement, { width: number; height: number; scale: number }> = {
@@ -19,9 +19,14 @@ const BOXES: Record<Arrangement, { width: number; height: number; scale: number 
   panel: { width: 390, height: 700, scale: 0.24 }
 }
 
+/** Half the space there is between two things, as on the page. */
+const EDGE: Record<Spacing, string> = { none: '', tight: 'p-1', loose: 'p-2' }
+
 interface DashboardDrawingProps {
   items: LayoutItem[]
-  chart?: App
+  /** The app that runs on it. */
+  app?: App
+  spacing: Spacing
   context: Context
   arrangement: Arrangement
 }
@@ -30,17 +35,16 @@ interface DashboardDrawingProps {
  * A dashboard drawn as a picture of itself: its own widgets with what the boat reports, shrunk, and not for touching. An
  * app is its icon, since one that runs takes too much for a picture.
  */
-export function DashboardDrawing({ items, chart, context, arrangement }: DashboardDrawingProps) {
+export function DashboardDrawing({ items, app, spacing, context, arrangement }: DashboardDrawingProps) {
   const { width, height, scale } = BOXES[arrangement]
-  const over = useRef<HTMLDivElement>(null)
   const widgets = items.filter((item): item is WidgetItem => item.type === 'widget')
   const hasFrame = items.some(({ type }) => type === 'frame')
-  const app = (
-    <span className="flex size-full items-center justify-center rounded-[inherit] bg-primary/15">
-      {chart && <PluginIcon plugin={chart} size={96} />}
+  const pane = (
+    <span className="flex size-full items-center justify-center rounded-xl bg-primary/15 in-data-[spacing=none]:rounded-none">
+      {app && <PluginIcon plugin={app} size={96} />}
     </span>
   )
-  const { places } = arrangementOf({ items }, chart ? [chart] : [])
+  const { places } = arrangementOf({ items }, app ? [app] : [])
   const listed = (className: string) => (
     <ul className={className}>
       {widgets.map((item) => (
@@ -57,53 +61,41 @@ export function DashboardDrawing({ items, chart, context, arrangement }: Dashboa
       className="pointer-events-none block flex-none overflow-hidden rounded-lg bg-background ring-1 ring-foreground/10"
       style={{ width: width * scale, height: height * scale }}
     >
-      <div
-        data-spacing={NEW_SPACING}
-        className="@container relative flex origin-top-left flex-col [--page-x:0rem]"
+      <span
+        data-spacing={spacing}
+        className="@container flex origin-top-left flex-col [--page-x:0rem]"
         style={{ width, height, transform: `scale(${scale})` }}
       >
         {arrangement === 'placed' ? (
-          <div className="absolute inset-1">
-            {items.map((item) => {
-              const [column, row, w, h] = places.get(item.id) ?? [0, 0, 0, 0]
-              return (
-                <div
-                  key={item.id}
-                  className={cn('absolute', AROUND_EACH, LINES)}
-                  style={{
-                    left: `${(column / COLUMNS) * 100}%`,
-                    top: `${(row / ROWS) * 100}%`,
-                    width: `${(w / COLUMNS) * 100}%`,
-                    height: `${(h / ROWS) * 100}%`
-                  }}
-                >
-                  {item.type === 'widget' ? (
-                    <Widget item={{ ...item, size: drawnAt([column, row, w, h], sizesOf(item)) }} context={context} />
-                  ) : (
-                    <div className="size-full overflow-hidden rounded-xl shadow-card">{app}</div>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-        ) : hasFrame && arrangement === 'panel' ? (
-          <>
-            <div ref={over} className="min-h-0 flex-1">
-              {app}
-            </div>
-            <Panel over={over} summary={widgets} context={context} isEditing={false}>
-              {null}
-            </Panel>
-          </>
-        ) : hasFrame ? (
-          <div className="flex min-h-0 flex-1 p-1">
-            <div className="min-w-0 flex-[2] overflow-hidden rounded-xl p-1">{app}</div>
-            <div className="[container-type:size] min-w-0 flex-1">{listed(besideFor('side', NEW_SPACING))}</div>
-          </div>
+          <span className={cn('relative flex-1', EDGE[spacing])}>
+            <span className="relative block size-full">
+              {[...places].map(([id, place]) => {
+                const item = widgets.find((widget) => widget.id === id)
+                return (
+                  <span key={id} style={percent(place, rowsOf(places))} className={cn(AROUND_EACH, LINES)}>
+                    {item ? <Widget item={{ ...item, size: drawnAt(place, sizesOf(item)) }} context={context} /> : pane}
+                  </span>
+                )
+              })}
+            </span>
+          </span>
+        ) : !hasFrame ? (
+          <span className={cn('block', EDGE[spacing])}>{listed(cn(GRID[spacing], 'm-0'))}</span>
+        ) : arrangement === 'side' ? (
+          <span className={cn('flex min-h-0 flex-1', EDGE[spacing])}>
+            <span className={cn('min-w-0 flex-[2]', AROUND_EACH)}>{pane}</span>
+            <span className="[container-type:size] min-w-0 flex-1">{listed(besideFor('side', spacing))}</span>
+          </span>
         ) : (
-          <div className="p-1">{listed(cn(GRID[NEW_SPACING], '!m-0'))}</div>
+          <>
+            <span className="min-h-0 flex-1 [&>span]:rounded-none">{pane}</span>
+            {/* The panel, closed. */}
+            <span className="block bg-(--solid) pt-6">
+              <Summary items={widgets} context={context} isHidden={false} opacity={1} onOpen={() => {}} />
+            </span>
+          </>
         )}
-      </div>
+      </span>
     </span>
   )
 }

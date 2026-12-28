@@ -230,7 +230,7 @@ export function HomePage() {
     return () => setArrange(undefined)
   }, [isEditing, setArrange])
   const naming = useRef<HTMLInputElement>(null)
-  const addDashboard = (made?: Partial<Pages>) => {
+  const addDashboards = (made: Partial<Pages>[]) => {
     // From an empty dashboard it can be added without editing first.
     const now = draft ?? edit()
     if (!now) {
@@ -238,9 +238,9 @@ export function HomePage() {
       return cannotSave('Home can’t be changed right now.')
     }
     // The sheet closes when the new one shows, so the focus goes to its name and not to the one it is added from.
-    const next = [...now, newPage(now, made)]
+    const next = made.reduce((all, page) => [...all, newPage(all, page)], now)
     setDraft(next)
-    open(next.length - 1, next)
+    open(now.length, next)
   }
   const stop = () => {
     setDraft(undefined)
@@ -661,7 +661,7 @@ export function HomePage() {
                   context={context}
                   arrangement={arrangement}
                   chart={chart}
-                  onAdd={addDashboard}
+                  onAdd={addDashboards}
                   onBack={() => {
                     setIsAddingPage(false)
                     setIsAdding(true)

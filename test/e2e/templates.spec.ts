@@ -61,10 +61,10 @@ test('offers the templates that have something to show, and makes an ordinary pa
   await page.goto('./')
   await offer(page)
   const templates = adding(page).getByRole('region', { name: 'Templates' })
-  await expect(templates.getByRole('button', { name: /^Electrical.*4 found$/ })).toBeVisible()
+  await expect(templates.getByRole('button', { name: /^Electrical/ })).toBeVisible()
   await expect(templates.getByRole('button', { name: /^Empty dashboard/ })).toHaveCount(0)
-  await expect(templates.getByRole('button', { name: /^Tanks.*3 found$/ })).toBeVisible()
-  await expect(templates.getByRole('button', { name: /^Engines.*1 found$/ })).toBeVisible()
+  await expect(templates.getByRole('button', { name: /^Tanks/ })).toBeVisible()
+  await expect(templates.getByRole('button', { name: /^Engines/ })).toBeVisible()
   await expect(templates.getByRole('button', { name: /^Underway/ })).toBeVisible()
   await expect(templates.getByRole('button', { name: /^Sailing/ })).toBeVisible()
   await adding(page)
@@ -82,6 +82,13 @@ test('offers the templates that have something to show, and makes an ordinary pa
   const { pages } = await stored()
   expect(Object.keys(pages[1]).sort()).toEqual(['icon', 'id', 'items', 'name', 'spacing'])
   expect(pages[1]).toMatchObject({ name: 'Electrical', icon: 'battery' })
+  // They fill a tablet, two by two.
+  expect(pages[1].items.map((item: { place: number[] }) => item.place)).toEqual([
+    [0, 0, 12, 8],
+    [12, 0, 12, 8],
+    [0, 8, 12, 8],
+    [12, 8, 12, 8]
+  ])
   // Each is a widget with an id no other widget on Home has.
   expect(pages[1].items.every((item: { id: string }) => /^[0-9a-f]{12}$/.test(item.id))).toBe(true)
   expect(pages[1].items.map((item: { root: string }) => item.root)).toEqual([
@@ -94,6 +101,57 @@ test('offers the templates that have something to show, and makes an ordinary pa
   await expect(page).toHaveURL(/#\/data\/electrical\/batteries\/house\/capacity\/stateOfCharge$/)
 })
 
+for (const [screen, width, height] of [
+  ['a tablet', 1180, 820],
+  ['a phone', 390, 844],
+  ['a phone on its side', 844, 390]
+] as const)
+  test(`draws each template as ${screen} would show it on this boat`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await seed([{ items: [FREEBOARD] }])
+    await report(page)
+    await page.goto('./')
+    await offer(page)
+    const row = (name: string) => adding(page).getByRole('button', { name: new RegExp(`^${name}`) })
+    // With the boat's own values, and only said in words.
+    await expect(row('Tanks')).toContainText('62%')
+    await expect(row('Tanks')).toHaveAccessibleName('Tanks How full each tank is, by what it holds.')
+    const place = async (name: string, text: string) => {
+      const [outer, inner] = [row(name).locator('[inert]').first(), row(name).getByText(text).first()]
+      const [all, one] = [(await outer.boundingBox())!, (await inner.boundingBox())!]
+      return [(one.x + one.width / 2 - all.x) / all.width, (one.y + one.height / 2 - all.y) / all.height] as const
+    }
+    const [across, down] = await place('Electrical', '186')
+    if (screen === 'a tablet') {
+      // The third of four, two by two.
+      expect(across).toBeLessThan(0.5)
+      expect(down).toBeGreaterThan(0.5)
+    } else expect(down).toBeLessThan(screen === 'a phone' ? 0.4 : 0.5)
+    // An app is its icon. The real one would start for every picture.
+    await expect(row('Underway').locator('img')).toHaveCount(1)
+    await expect(adding(page).locator('iframe')).toHaveCount(0)
+    await row('Tanks').click()
+    await expect(page.getByRole('textbox', { name: 'Dashboard name' })).toHaveValue('Tanks')
+  })
+
+test('adds a second dashboard for what one doesn’t hold', async ({ page }) => {
+  await seed([{ items: [FREEBOARD] }])
+  const volts = { voltage: { value: 12.6, meta: { units: 'V' } } }
+  await report(page, {
+    electrical: { batteries: Object.fromEntries(Array.from({ length: 43 }, (_, index) => [String(index + 1), volts])) }
+  })
+  await page.goto('./')
+  await offer(page)
+  await adding(page)
+    .getByRole('button', { name: /^Electrical/ })
+    .click()
+  await expect(page.getByRole('textbox', { name: 'Dashboard name' })).toHaveValue('Electrical')
+  await done(page)
+  await expect(tiles(page, 'battery')).toHaveCount(40)
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Dashboard 3' }).click()
+  await expect(tiles(page, 'battery')).toHaveCount(3)
+})
+
 test('has no templates on a boat with nothing for them', async ({ page }) => {
   await page.route('**/webapps', (route) => route.fulfill({ json: [] }))
   await page.route('**/signalk/v1/api/vessels/self?*', (route) => route.fulfill({ json: {} }))
@@ -102,7 +160,7 @@ test('has no templates on a boat with nothing for them', async ({ page }) => {
   await offer(page)
   await expect(adding(page).getByRole('button', { name: /^Empty dashboard/ })).toBeVisible()
   await expect(adding(page).getByRole('heading', { name: 'Templates' })).toHaveCount(0)
-  await expect(adding(page).getByRole('button', { name: / found$/ })).toHaveCount(0)
+  await expect(adding(page).getByRole('button')).toHaveText([/Widgets/, /^Empty dashboard/])
 })
 
 test('renames a page made from a template that was just added', async ({ page }) => {
@@ -136,10 +194,10 @@ test('doesn’t offer a page with nothing to show, and offers one again that was
   })
   await page.goto('./')
   await offer(page)
-  await expect(adding(page).getByRole('button', { name: /^Tanks.*1 found$/ })).toBeVisible()
+  await expect(adding(page).getByRole('button', { name: /^Tanks/ })).toBeVisible()
   await expect(adding(page).getByRole('button', { name: /^Empty dashboard/ })).toBeVisible()
   await expect(adding(page).getByRole('button', { name: /^Engines/ })).toHaveCount(0)
-  await expect(adding(page).getByRole('button', { name: /^Electrical.*1 found$/ })).toBeVisible()
+  await expect(adding(page).getByRole('button', { name: /^Electrical/ })).toBeVisible()
 })
 
 test('shows a page saved by the name of its template, and saves it as an ordinary one once Home is changed', async ({
