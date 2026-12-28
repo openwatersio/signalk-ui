@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useRef, useSyncExternalStore, type TouchEvent } from 'react'
 
 /**
  * Whether the side menu is folded to icons where there is room for its names. It belongs to the screen and not to the
@@ -29,3 +29,36 @@ const subscribe = (listener: () => void) => {
   return () => listeners.delete(listener)
 }
 export const useMenuFolded = () => useSyncExternalStore(subscribe, () => isFolded)
+
+/** How far from the screen's edge a swipe is the browser's or the device's own, which goes back. */
+const EDGE_PX = 24
+const SWIPE_PX = 40
+
+/** Folds the menu with a finger going left on it, and opens it with one going right. */
+export function useFoldSwipe(isOff: boolean) {
+  const from = useRef<{ x: number; y: number }>(undefined)
+  return {
+    onTouchStart: ({ touches, target }: TouchEvent) => {
+      const touch = touches[0]
+      const isOurs =
+        !isOff &&
+        touches.length === 1 &&
+        touch!.clientX >= EDGE_PX &&
+        // While dashboards are arranged, a finger on one drags it.
+        !(target as Element).closest('[data-draggable]') &&
+        matchMedia('(min-width: 64rem)').matches
+      from.current = isOurs ? { x: touch!.clientX, y: touch!.clientY } : undefined
+    },
+    onTouchMove: ({ touches }: TouchEvent) => {
+      if (!from.current) return
+      const across = touches[0]!.clientX - from.current.x
+      const down = Math.abs(touches[0]!.clientY - from.current.y)
+      if (Math.max(Math.abs(across), down) < SWIPE_PX) return
+      // It counts once, by the way it went first.
+      from.current = undefined
+      if (Math.abs(across) > 2 * down) setMenuFolded(across < 0)
+    },
+    onTouchEnd: () => (from.current = undefined),
+    onTouchCancel: () => (from.current = undefined)
+  }
+}

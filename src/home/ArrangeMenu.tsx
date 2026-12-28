@@ -85,6 +85,7 @@ export function useArranged(id: string) {
     ref: setNodeRef,
     // The browser's own drag of a link would take the press.
     draggable: arrange ? false : undefined,
+    'data-draggable': arrange ? '' : undefined,
     ...listeners,
     style: isBar ? undefined : { transform: CSS.Translate.toString(transform), transition },
     className: cn(

@@ -19,7 +19,7 @@ import { DashboardsProvider, FindDashboards, useDashboardPlaces, useSharedDashbo
 import { ArrangeMenu, Handle, useArranged, useIsBar, useMoreSpot } from '@/home/ArrangeMenu'
 import { PageIcon } from '@/home/PageIcon'
 import { Logo } from './Logo'
-import { setMenuFolded, useMenuFolded } from './menuFold'
+import { setMenuFolded, useFoldSwipe, useMenuFolded } from './menuFold'
 import { countInBar, menuIcon, menuItem, NAVIGATION, SETTINGS } from './navigation'
 import { Notifications } from './Notifications'
 import { RestartBar } from './Restart'
@@ -62,6 +62,7 @@ function Frame() {
 
 function Menu({ isBesideApp }: { isBesideApp: boolean }) {
   const isFolded = useMenuFolded()
+  const swipe = useFoldSwipe(isBesideApp)
   const isWide = !isBesideApp && !isFolded
   const isAdmin = useIsAdmin()
   const { pathname } = useLocation()
@@ -117,8 +118,11 @@ function Menu({ isBesideApp }: { isBesideApp: boolean }) {
     <ArrangeMenu ids={dashboards.map(({ id }) => id)} onMore={() => setIsMoreOpen(true)} draw={draw}>
       <nav
         aria-label="Main"
+        {...swipe}
         className={cn(
           'grid flex-none auto-cols-fr grid-flow-col border-t bg-card pb-[env(safe-area-inset-bottom)] md:flex md:w-24 md:flex-col md:gap-1 md:overflow-y-auto md:border-t-0 md:border-r md:p-3 md:pt-[calc(0.75rem+env(safe-area-inset-top))]',
+          // A finger going sideways folds it, and one going up or down scrolls it.
+          !isBesideApp && 'lg:touch-pan-y',
           isWide && 'lg:w-60'
         )}
       >
@@ -130,7 +134,7 @@ function Menu({ isBesideApp }: { isBesideApp: boolean }) {
           )}
         >
           <Logo className={cn('h-8', !isBesideApp && 'lg:hidden')} />
-          {isWide && <Logo name className="ml-2 hidden h-8 lg:block" />}
+          {isWide && <Logo name className="ml-3 hidden h-6 lg:block" />}
           {/* An app has the room for the names, and so does an upright tablet, whatever was chosen. */}
           {!isBesideApp && (
             <Button
@@ -139,7 +143,10 @@ function Menu({ isBesideApp }: { isBesideApp: boolean }) {
               aria-label="Menu"
               aria-expanded={!isFolded}
               onClick={() => setMenuFolded(!isFolded)}
-              className={cn('hidden text-muted-foreground lg:inline-flex', isFolded && 'mx-auto')}
+              className={cn(
+                'hidden text-muted-foreground aria-expanded:not-hover:bg-transparent aria-expanded:not-hover:text-muted-foreground lg:inline-flex',
+                isFolded && 'mx-auto'
+              )}
             >
               <PanelLeft />
             </Button>
