@@ -7,7 +7,7 @@ For your own boat you need a Signal K server. Join the boat's Wi-Fi, open the ap
 Worth trying:
 • Open one of your boat's apps from Home
 • Find a value in Data, such as depth or battery voltage
-• Turn on Alerts in Account, send a test and lock your phone
+• Turn on Alerts in Settings, send a test and lock your phone
 
 This is an early test build. It mostly shows things: to change settings or manage plugins, use Signal K in a browser. Alarms stop about half a minute after you leave the app, so never make it your only alarm.
 

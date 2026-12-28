@@ -51,18 +51,25 @@ process.on('disconnect', () => stop('SIGTERM'))
  * Installing another plugin makes npm remove it, as something the config's package.json doesn't list, so it is put
  * back before every start.
  */
-function link() {
-  const plugin = path.join(configDir, 'node_modules/signalk-ui')
+function link(name = 'signalk-ui', folder = root) {
+  const plugin = path.join(configDir, 'node_modules', name)
   // A link left by a checkout that has moved points nowhere, and one from another checkout runs the wrong code.
   if (fs.lstatSync(plugin, { throwIfNoEntry: false })?.isSymbolicLink()) {
-    if (fs.readlinkSync(plugin) === root) return
+    if (fs.readlinkSync(plugin) === folder) return
     fs.unlinkSync(plugin)
   }
-  if (!fs.existsSync(plugin)) fs.symlinkSync(root, plugin, 'dir')
+  if (fs.existsSync(plugin)) return
+  // A scoped package is a folder down.
+  fs.mkdirSync(path.dirname(plugin), { recursive: true })
+  fs.symlinkSync(folder, plugin, 'dir')
 }
+
+/** Plugins the browser tests bring for their own servers, each a folder named after its package. */
+const others = (process.env.SIGNALK_DEV_PLUGINS ?? '').split(path.delimiter).filter(Boolean)
 
 function start() {
   link()
+  for (const folder of others) link(JSON.parse(fs.readFileSync(path.join(folder, 'package.json'), 'utf8')).name, folder)
   const started = Date.now()
   child = spawn(process.execPath, [bin, '-c', configDir, '--sample-nmea0183-data'], {
     cwd: serverDir,

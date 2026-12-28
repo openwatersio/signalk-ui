@@ -66,6 +66,8 @@ export interface Reading {
   timedOut?: boolean
   /** For one that timed out, the time of its last reading. Its timestamp is when the server gave up on it. */
   lastTimestamp?: string
+  /** For one that timed out, what it last was, where the server says. */
+  lastValue?: unknown
 }
 
 /** A piece of the boat's data, with every source that reports it. */
@@ -84,6 +86,8 @@ export interface Item {
   timedOut?: boolean
   /** For one that timed out, the time of its last reading. */
   lastTimestamp?: string
+  /** For one that timed out, what it last was, where the server says. */
+  lastValue?: unknown
 }
 
 type Tree = Record<string, unknown>
@@ -95,12 +99,16 @@ const isIdentity = (path: string) => /^(name$|mmsi$|communication\.callsignVhf$|
 /** The server marks a value it stopped hearing with a state, and sends null for it. */
 const isTimedOut = (node: unknown) => isObject(node) && isObject(node.state) && node.state.timedOut === true
 
-/** The server says with it when the last reading was. */
+/** The server says with it when the last reading was, and sometimes what it was. */
 const timeoutOf = (node: unknown) => {
   if (!isTimedOut(node)) return undefined
   const { lastValue } = (node as { state: Tree }).state
   const last = isObject(lastValue) ? lastValue.timestamp : undefined
-  return { timedOut: true, ...(typeof last === 'string' && { lastTimestamp: last }) }
+  return {
+    timedOut: true,
+    ...(typeof last === 'string' && { lastTimestamp: last }),
+    ...(isObject(lastValue) && lastValue.value !== undefined && { lastValue: lastValue.value })
+  }
 }
 
 /** A node in the server's tree is a piece of data when it holds a value; otherwise its keys lead further down. */
@@ -214,7 +222,8 @@ export function applyDelta(
         const isSame =
           !!u.timestamp && last?.timestamp === u.timestamp && JSON.stringify(last.value) === JSON.stringify(value)
         const heard = timedOut || isSame ? {} : { heardAt: now }
-        return { value, timestamp: u.timestamp, timedOut, lastTimestamp: timeoutOf(update)?.lastTimestamp, ...heard }
+        const { lastTimestamp, lastValue } = timeoutOf(update) ?? {}
+        return { value, timestamp: u.timestamp, timedOut, lastTimestamp, lastValue, ...heard }
       }
       const reading: Reading = { ...item.values[source], ...next(item.values[source]) }
       items.set(path, {

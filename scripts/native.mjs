@@ -1,4 +1,5 @@
-// Keeps each native app's copy of the shared tokens, app names and contract cases at the web commit the app matches.
+// Keeps each native app's copy of the shared tokens, app names, built-in widgets and contract cases at the web commit
+// the app matches.
 //
 //   node scripts/native.mjs pin ios [commit]   Move an app to a web commit, HEAD unless one is given.
 //   node scripts/native.mjs check [ios]        Say whether each app's copy and parity list are right, or one app's.
@@ -9,14 +10,18 @@ import { fileURLToPath } from 'node:url'
 import { routesIn } from './routes.mjs'
 
 const APPS = ['ios', 'android']
+const WIDGETS = 'src/widgets/builtin'
+const WIDGET_SCHEMA = 'src/widgets/widget.schema.json'
+const WIDGET_CASES = 'test/contract/widgets.json'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
 const lockOf = (app) => path.join(root, app, 'upstream.lock.json')
 
 /** The shared files as a commit has them, by the name each app keeps them under. */
 function sharedAt(commit) {
-  const listed = git('ls-tree', '-r', '--name-only', commit, 'test/contract').split('\n')
-  const cases = listed.filter((file) => file.endsWith('.json'))
+  // The widgets' cases go with the widgets, below.
+  const listed = git('ls-tree', '--name-only', commit, 'test/contract/').split('\n')
+  const cases = listed.filter((file) => file.endsWith('.json') && file !== WIDGET_CASES)
   if (!cases.length) throw new Error(`${commit} has no contract cases.`)
   // An app can be pinned to a commit that has the names in its older folder.
   const names = ['src/plugins/starter-set.md', 'src/addons/starter-set.md']
@@ -32,7 +37,21 @@ function sharedAt(commit) {
   // An app keeps them all in one folder, so one would overwrite the other.
   if (new Set(files.map((file) => path.basename(file))).size < files.length)
     throw new Error(`${commit} has two shared files with the same name.`)
-  return new Map(files.map((file) => [path.basename(file), git('show', `${commit}:${file}`)]))
+  // The built-in widgets, their schema and their cases have a folder of their own: an app's tests run every case in
+  // the folder above, and an app runs these only once it draws widgets from them. A commit from before the widgets
+  // were files has none.
+  const widgets = git('ls-tree', '--name-only', commit, `${WIDGETS}/`, WIDGET_SCHEMA, WIDGET_CASES)
+    .split('\n')
+    .filter((file) => file.endsWith('.json'))
+  const nameOf = (file) =>
+    file === WIDGET_CASES ? 'cases.json' : file === WIDGET_SCHEMA ? 'schema.json' : path.basename(file)
+  if (new Set(widgets.map(nameOf)).size < widgets.length)
+    throw new Error(`${commit} has two widget files with the same name.`)
+  const show = (file) => git('show', `${commit}:${file}`)
+  return new Map([
+    ...files.map((file) => [path.basename(file), show(file)]),
+    ...widgets.map((file) => [`widgets/${nameOf(file)}`, show(file)])
+  ])
 }
 
 function pin(app, commit) {
@@ -41,7 +60,10 @@ function pin(app, commit) {
   const folder = path.join(root, app, 'contract')
   rmSync(folder, { recursive: true, force: true })
   mkdirSync(folder)
-  for (const [name, text] of files) writeFileSync(path.join(folder, name), text)
+  for (const [name, text] of files) {
+    mkdirSync(path.dirname(path.join(folder, name)), { recursive: true })
+    writeFileSync(path.join(folder, name), text)
+  }
   writeFileSync(lockOf(app), `${JSON.stringify({ commit: sha }, null, 2)}\n`)
   console.log(`${app} matches ${sha}. Run npm run tokens next.`)
 }
@@ -55,7 +77,16 @@ function problemsWith(app) {
     return [`${app}/upstream.lock.json names ${commit}, which can't be read: ${error.message.trim()}`]
   }
   const folder = path.join(root, app, 'contract')
-  const stale = [...new Set([...shared.keys(), ...readdirSync(folder)])].filter((name) => {
+  const kept = readdirSync(folder, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    // Named as git names them, whatever the computer's own separator is.
+    .map((entry) =>
+      path
+        .relative(folder, path.join(entry.parentPath ?? entry.path, entry.name))
+        .split(path.sep)
+        .join('/')
+    )
+  const stale = [...new Set([...shared.keys(), ...kept])].filter((name) => {
     try {
       return readFileSync(path.join(folder, name), 'utf8') !== shared.get(name)
     } catch {

@@ -25,13 +25,13 @@ data class BoatApp(
         /** One of the web UI's pages, for what the app has no page of its own for. Without the web UI, the stock one stands in. */
         fun page(address: String, name: String, hasWebUI: Boolean): BoatApp {
             // Version 0.1.0 of the web UI has plugins under another address, which later ones send on to theirs.
-            val known = address.replace(Regex("^/plugins(?=/|$)"), "/addons")
+            // Version 0.2.0 has Signal K's version on the first page of Settings.
+            val known = if (address == BoatSettings.VERSION_PAGE) "/settings?setting=version" else address.replace(Regex("^/plugins(?=/|$)"), "/addons")
             return BoatApp(address, name, icon = null, open = if (hasWebUI) "$WEB_UI#$known" else "/admin/")
         }
 
-        /** The web's Settings, which stand in until the app has its own. Without the web UI, they are in the stock one. */
-        fun settings(hasWebUI: Boolean) =
-            BoatApp("settings", "Settings", icon = null, open = if (hasWebUI) "$WEB_UI#/settings" else "/admin/")
+        /** Where the boat's settings are without the web UI. */
+        val STANDARD_ADMIN = BoatApp("admin", "Standard admin UI", icon = null, open = "/admin/")
 
         /** A prefix is only one when a name follows: "SignalK to SeaTalk" is a name of its own. */
         private val PREFIX = Regex("^(?i:signal ?k)[- ]+(?=[A-Z0-9])")

@@ -107,13 +107,19 @@ export function SettingsBar({ title, isNew, canSave, onClose, onBack }: Settings
   )
 }
 
-/** The widget at every size it comes in, as it will show, with the chosen one marked. */
-export function Sizes({ children }: { children: ReactNode }) {
+/**
+ * The widget at every size it comes in, as it will show, with the chosen one marked. Too many for one row are paired:
+ * two to a row, so sizes of one width are over each other and sizes of one height are side by side.
+ */
+export function Sizes({ isPaired, children }: { isPaired?: boolean; children: ReactNode }) {
   return (
     <div
       role="group"
       aria-label="Size"
-      className="flex flex-wrap items-end justify-center gap-2 rounded-xl bg-muted/50 p-3"
+      className={cn(
+        'items-end justify-center gap-2 rounded-xl bg-muted/50 p-3',
+        isPaired ? 'grid grid-cols-[auto_auto] justify-items-center' : 'flex flex-wrap'
+      )}
     >
       {children}
     </div>
@@ -252,7 +258,7 @@ function Form({ item, isNew, context, items, onSave, onClose, onBack }: WidgetSe
       />
       {/* Outside what scrolls, so a change further down the form can be seen as it is made. */}
       <div className="flex-none border-t px-4 pt-4 pb-3">
-        <Sizes>
+        <Sizes isPaired={type.sizes.length > 3}>
           {type.sizes.map((each) => (
             <SizeButton
               key={each}

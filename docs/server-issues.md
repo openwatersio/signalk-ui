@@ -279,6 +279,15 @@ These would help other clients the most:
 - **What would need to change:** every answer would be JSON, or these would say `text/plain` as their neighbors do.
 - **Status:** not reported upstream.
 
+## A path stays marked as writable after its plugin stops
+
+- **Where:** `src/interfaces/plugins.ts`, `registerPutHandler`, which sends `supportsPut: true` in the path's metadata. `deRegisterActionHandler` in `src/put.ts` sends nothing when the plugin stops. A WASM plugin's handler does send `supportsPut: false` (`src/wasm/bindings/env-imports.ts`).
+- **What happens:** after a plugin that takes writes to a path is disabled, the path's metadata still says `supportsPut: true` until the server restarts. A write to it is answered 405, "PUT not supported for" the path.
+- **Evidence:** read in 2.38.2, not reproduced.
+- **In this UI:** a switch on Home is offered such a path and can be touched, and the touch says "Couldn’t change it" with the server's message.
+- **What would need to change:** `supportsPut: false` when the last handler for a path goes, as the WASM handlers send.
+- **Status:** not reported upstream.
+
 ## An install that npm's search doesn't return isn't reported
 
 - **Where:** `src/interfaces/appstore.js`, `getModulesInfo`. It marks a package as waiting, installing, removing or failed only while going through the packages that npm's search returned and the ones on disk.
@@ -423,6 +432,24 @@ These would help other clients the most:
 - **What happens:** when npm can't say which server version is the latest, the server takes it to be `0.0.0`. It lists its own update as installing only when the latest version is newer than the one running, so its update drops out of the list, both while it installs and once it waits for a restart.
 - **Evidence:** read in 2.38.0, not yet reproduced.
 - **In this UI:** the bar that asks for a restart goes, and Settings says that Signal K is up to date, though it hasn't restarted. While the update installs, the bar can ask for a restart that other changes wait for, and that would cut the update off.
+- **Status:** not reported upstream.
+
+## The store names the latest version for an update that installed another
+
+- **Where:** `src/interfaces/appstore.js`, `getAllModuleInfo`.
+- **What happens:** once the server has installed its own update, or failed to, the store lists that install with whichever version npm says is the latest now. Someone who installs 2.39.0 and hasn't restarted when 2.40.0 comes out is told that 2.40.0 is installed. The version it did install is in `/skServer/appstore/installLog/signalk-server`.
+- **Evidence:** read in 2.38.2, not yet reproduced.
+- **In this UI:** Settings, on the web and in the phone apps, names the wrong version until the restart.
+- **What would need to change:** list the install with the version it was asked for.
+- **Status:** not reported upstream.
+
+## The store doesn't say that nobody looked for a newer Signal K
+
+- **Where:** `src/interfaces/appstore.js`, `getAllModuleInfo`.
+- **What happens:** a server that was installed in a way it doesn't recognize, or that runs with `SIGNALK_DISABLE_SERVER_UPDATES`, never compares its version with the latest. Its store then has no `serverUpdate`, the same as one that is up to date.
+- **Evidence:** read in 2.38.2, not yet reproduced.
+- **In this UI:** Settings says "Up to date", on the web and in the phone apps.
+- **What would need to change:** send the latest version whenever it is known, with `canUpdateServer` saying whether the server can install it.
 - **Status:** not reported upstream.
 
 ## A restart cuts off an install

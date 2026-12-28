@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
@@ -49,12 +50,12 @@ import io.openwaters.signalk.alerts.Alerts
 import io.openwaters.signalk.core.Look
 import io.openwaters.signalk.core.Side
 import io.openwaters.signalk.core.ValuePart
-import io.openwaters.signalk.pages.AccountPage
 import io.openwaters.signalk.pages.AddServerPage
 import io.openwaters.signalk.pages.AlertsPage
 import io.openwaters.signalk.pages.JoinPage
 import io.openwaters.signalk.pages.Joining
 import io.openwaters.signalk.pages.ServersPage
+import io.openwaters.signalk.pages.SettingsPage
 import io.openwaters.signalk.pages.SignInPage
 import io.openwaters.signalk.pages.signedInAs
 import io.openwaters.signalk.server.Clients
@@ -115,7 +116,7 @@ class PagesTest {
         val browser = object : UriHandler { override fun openUri(uri: String) { opened += uri } }
         val servers = boats(1)
         val session = servers.all.value.first()
-        show { CompositionLocalProvider(LocalUriHandler provides browser) { AccountPage(servers, session, alerts, {}, {}, Appearance.NIGHT) {} } }
+        show { CompositionLocalProvider(LocalUriHandler provides browser) { SettingsPage(session, alerts, Appearance.NIGHT) {} } }
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Privacy policy"))
         text("Privacy policy").performClick()
         assertEquals(listOf("https://github.com/openwatersio/signalk-ui/blob/main/PRIVACY.md"), opened)
@@ -142,9 +143,15 @@ class PagesTest {
 
     @Test fun theColorChosenIsMarkedAtOnce() {
         showApp()
-        text("Account").performClick()
+        text("Settings").performClick()
+        text("Appearance").performClick()
         compose.onNodeWithText("Dark").performClick()
         compose.onNodeWithText("Dark").assertIsSelected()
+    }
+
+    @Test fun notificationsHasItsTabOnAPhone() {
+        showApp()
+        for (label in listOf("Home", "Data", "Notifications", "Settings")) text(label).assertIsDisplayed()
     }
 
     @Test fun everyMenuLabelIsWholeAtTheLargestText() {
@@ -196,9 +203,9 @@ class PagesTest {
     @Test @Config(qualifiers = PHONE_ON_ITS_SIDE)
     fun aPhoneOnItsSideHasItsMenuAtTheSideAndASmallTitle() {
         showApp()
-        text("Account").performClick()
-        assertTrue(text("Home").box.right < text("Servers").box.left)
-        for (row in listOf("Servers", "Alerts on this phone")) compose.onNodeWithText(row).assertIsDisplayed()
+        text("Settings").performClick()
+        assertTrue(text("Home").box.right < text("Boats").box.left)
+        for (row in listOf("Boats", "Alerts")) compose.onNodeWithText(row).assertIsDisplayed()
     }
 
     @Test @Config(qualifiers = TABLET)
@@ -347,7 +354,7 @@ class PagesTest {
 
     @Test fun refusingNotificationsStaysOnThePageAndSaysWhy() {
         show { CompositionLocalProvider(LocalActivityResultRegistryOwner provides Refuses) { AlertsPage(alerts) {} } }
-        compose.onNodeWithText("Alerts").performClick()
+        compose.onNode(hasText("Alerts") and hasClickAction()).performClick()
         compose.onNodeWithText("Open Android’s settings").assertIsDisplayed()
         assertFalse(alerts.isOn)
         assertNull(shadowOf(context).nextStartedActivity)

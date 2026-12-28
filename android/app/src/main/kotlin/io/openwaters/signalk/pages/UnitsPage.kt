@@ -45,7 +45,7 @@ fun UnitsPage(session: Session, onBack: () -> Unit) {
         if (choice?.canChange == false || choice == null && hasShown) onBack()
         hasShown = choice != null
     }
-    if (choice == null) return Page({ Text("Units") }, onBack) { inside -> Loading(Modifier.padding(inside)) }
+    if (choice == null) return Page({ Text("Preferred units") }, onBack) { inside -> Loading(Modifier.padding(inside)) }
     key(session) { UnitsList(choice, units.samples, onBack, session::chooseUnits, session::setBoatUnits) }
 }
 
@@ -84,7 +84,7 @@ internal fun UnitsList(
 
     val options = listOfNotNull(Triple(Choice.Standard, "Default", choice.boatName).takeIf { choice.canChooseOwn }) +
         choice.presets.map { Triple(Choice.Preset(it.id), it.name, samples[it.id]) }
-    ListPage("Units", onBack) {
+    ListPage("Preferred units", onBack) {
         single {
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
                 options.forEachIndexed { index, (option, name, line) ->

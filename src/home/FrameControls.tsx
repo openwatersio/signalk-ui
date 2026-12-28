@@ -84,7 +84,7 @@ export function FrameControls({ name, isToEdge, onRemove, onSettings, onIcon, ot
             </DropdownMenuItem>
           ))}
           <DropdownMenuItem onClick={onRemove}>
-            <CircleMinus /> Remove from Home
+            <CircleMinus /> Remove from this dashboard
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

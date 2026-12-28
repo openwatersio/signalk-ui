@@ -315,6 +315,26 @@ describe('slotData', () => {
   })
 })
 
+describe('something on or off', () => {
+  const read = (item: object) => {
+    const path = 'electrical.switches.anchorLight.state'
+    type Context = Parameters<typeof slotData>[1]
+    const byPath = new Map([[path, { path, values: {}, ...item }]]) as unknown as Context['byPath']
+    return slotData({ path }, { byPath }, { isFlag: true })
+  }
+
+  it('reads as the word for it', () => {
+    expect(read({ value: true }).text).toBe('On')
+    expect(read({ value: false }).text).toBe('Off')
+  })
+
+  it('has no word once the server stopped hearing it, and keeps what it last was', () => {
+    const data = read({ value: null, timedOut: true, lastValue: true })
+    expect(data.text).not.toBe('On')
+    expect(data.raw).toBe(true)
+  })
+})
+
 describe('zoneOf', () => {
   it('counts a zone from its lower bound through its upper', () => {
     const zones = [{ lower: 10, upper: 20, state: 'warn' }]
@@ -377,6 +397,19 @@ describe('fraction', () => {
 })
 
 describe('candidates', () => {
+  it('offers a switch only what is on or off and takes a write', () => {
+    const item = (path: string, value: unknown, meta?: Item['meta']): Item => ({ path, value, meta, values: {} })
+    const items = [
+      item('a.on', true, { supportsPut: true }),
+      item('a.readOnly', true),
+      item('a.level', 0.4, { supportsPut: true }),
+      item('electrical.switches.bilge.state', false, { supportsPut: true }),
+      item('a.withdrawn', false, { supportsPut: false })
+    ]
+    const slot = { title: 'Value', kind: 'boolean', suggest: 'electrical.switches.*.state' } as const
+    expect(candidates(items, slot).map(({ path }) => path)).toEqual(['electrical.switches.bilge.state', 'a.on'])
+  })
+
   const items = [
     item('name', 'Cerulean'),
     item('navigation.position', { latitude: 1, longitude: 2 }),
@@ -488,7 +521,8 @@ describe('types', () => {
         expect(type.slots).toHaveProperty(slot)
         const data = slotData(choiceOf(item, slot), context)
         expect(data).toMatchObject({ isKnown: true, state: 'normal' })
-        expect(data.value).toBeTypeOf('number')
+        if (type.slots[slot]!.kind === 'boolean') expect(data.raw).toBeTypeOf('boolean')
+        else expect(data.value).toBeTypeOf('number')
       }
       expect(sizeOf(sampleOf(type, type.sizes[0]).item, type)).toBe(type.sizes[0])
     }

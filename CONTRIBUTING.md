@@ -119,7 +119,7 @@ Anyone can read the logs of a run on GitHub. They hold the names of tests, steps
 
 `npm run dev` also serves the widget gallery, at http://localhost:5173/ui/gallery.html. It draws every widget in every state, at each size it comes in, as large as Home draws it on a tablet and on a phone. The values are samples, so it needs no Signal K server. Use it to check a change to a widget instead of building a page for that.
 
-The address holds what is shown: `?widget=battery&look=night` is one widget in the night colors, and `#tank` goes to the tank. The widgets come from [the catalog](src/widgets/catalog.ts) and the states from each one's readings and preview, so a new widget or size is there without changing the gallery. To add a state, add it to [gallery/states.ts](gallery/states.ts).
+The address holds what is shown: `?widget=battery&look=night` is one widget in the night colors, and `#tank` goes to the tank. The widgets come from [the built-in definitions](src/widgets/builtin) and the states from each one's readings and preview, so a new widget or size is there without changing the gallery. To add a state, add it to [gallery/states.ts](gallery/states.ts).
 
 `npm run gallery` takes a picture of each widget into `screens/gallery/`, in the light colors. Name some widgets to take only theirs, and add `--look dark`, `--look night` or `--look all` for other colors: `npm run gallery -- battery tank --look all`.
 

@@ -39,18 +39,21 @@ import androidx.navigation3.ui.NavDisplay
 import coil3.ImageLoader
 import io.openwaters.signalk.alerts.Alerts
 import io.openwaters.signalk.core.BoatApp
-import io.openwaters.signalk.pages.AccountPage
 import io.openwaters.signalk.pages.AddServerPage
 import io.openwaters.signalk.pages.AlarmPage
 import io.openwaters.signalk.pages.AlertsPage
 import io.openwaters.signalk.pages.AppPage
+import io.openwaters.signalk.pages.AppearancePage
+import io.openwaters.signalk.pages.BoatPage
 import io.openwaters.signalk.pages.DataPage
 import io.openwaters.signalk.pages.HomePage
 import io.openwaters.signalk.pages.NotificationsPage
 import io.openwaters.signalk.pages.NoticePage
 import io.openwaters.signalk.pages.RequestPage
 import io.openwaters.signalk.pages.webPlace
+import io.openwaters.signalk.pages.RestartDialogs
 import io.openwaters.signalk.pages.ServersPage
+import io.openwaters.signalk.pages.SettingsPage
 import io.openwaters.signalk.pages.JoinPage
 import io.openwaters.signalk.pages.Joining
 import io.openwaters.signalk.pages.SignInPage
@@ -74,6 +77,7 @@ fun MainScreen(servers: Servers, alerts: Alerts, navigator: Navigator, appearanc
     val waiting = state.notifications.ordered.count { !it.isAcknowledged } + (state.requests?.size ?: if (state.requestsError == null) 0 else 1) + housekeeping.count
     val context = LocalContext.current
     val pictures = remember(open) { picturesOf(open, context) }
+    RestartDialogs(open, housekeeping.restart)
     LaunchedEffect(open) { open.closings.collect { navigator.closeApps() } }
     // An open page is only made again when it moves, so it has to read this instead of being handed it.
     val chosen by rememberUpdatedState(appearance)
@@ -156,11 +160,11 @@ private fun Destination(
     val back = navigator::back
     val openData = { path: String -> navigator.open(Screen.Data(path)) }
     when (screen) {
-        Screen.Home -> HomePage(servers, session, pictures, onServer, onServers = { navigator.go(Place.ACCOUNT); navigator.open(Screen.Servers) }, onValue = openData) {
+        Screen.Home -> HomePage(servers, session, pictures, onServer, onServers = { navigator.go(Place.SETTINGS); navigator.open(Screen.Servers) }, onValue = openData) {
             navigator.open(Screen.App(it.id))
         }
         is Screen.App -> AppPage(session, back) { home -> home.installed.find { it.id == screen.id } }
-        Screen.Settings -> AppPage(session, back) { it.settings }
+        Screen.StandardAdmin -> AppPage(session, back) { BoatApp.STANDARD_ADMIN }
         // Named as the web's menu names the place it is in.
         is Screen.Web -> AppPage(session, back) { home ->
             home.hasWebUI?.let { BoatApp.page(screen.page, webPlace(screen.page), it) }
@@ -174,7 +178,9 @@ private fun Destination(
         is Screen.Alarm -> WhileClosed(session, title = { Text("Notifications") }) { AlarmPage(session, screen.key, back, openData) }
         is Screen.Request -> WhileClosed(session, title = { Text("Notifications") }) { RequestPage(session, screen.id, back) }
         is Screen.Notice -> WhileClosed(session, title = { Text("Notifications") }) { NoticePage(session, screen.id, back) { navigator.open(Screen.Web(it)) } }
-        Screen.Account -> AccountPage(servers, session, alerts, onServer, navigator::open, appearance, onAppearance)
+        Screen.Settings -> SettingsPage(session, alerts, appearance, navigator::open)
+        Screen.Boat -> BoatPage(session, back, navigator::open)
+        Screen.Appearance -> AppearancePage(appearance, onAppearance, back)
         Screen.Servers -> ServersPage(servers, back, onAdd = { navigator.open(Screen.AddServer) }) {
             onServer(it)
             navigator.go(Place.HOME)
