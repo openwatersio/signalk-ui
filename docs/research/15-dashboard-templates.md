@@ -76,6 +76,7 @@ Read in the [schema](https://github.com/SignalK/specification/tree/master/schema
 - Time to go, distance, cross track error, arrival: [course-provider](https://www.npmjs.com/package/@signalk/course-provider), under `navigation.course.calcValues`.
 - Targets from polars: [signalk-polar-performance-plugin](https://www.npmjs.com/package/signalk-polar-performance-plugin), or another.
 - Start timer, line, time to burn: [signalk-racer](https://github.com/gregw/signalk-racer).
+- Times of sunrise and sunset, and the moon, under `environment.sunlight.times` and `environment.moon`: [signalk-derived-data](https://github.com/SignalK/signalk-derived-data). The schema has neither.
 - Closest approach: [collision-alerts](https://www.npmjs.com/package/@signalk/collision-alerts), as notifications.
 - Past values: the [History API](https://github.com/SignalK/signalk-server/blob/master/docs/develop/rest-api/history_api.md). Forecasts: the [Weather API](https://github.com/SignalK/signalk-server/blob/master/docs/develop/rest-api/weather_api.md).
 
@@ -84,6 +85,7 @@ Read in the [schema](https://github.com/SignalK/specification/tree/master/schema
 - **Shore power.** No path says whether it is connected. `electrical.ac.*` can hold a shore bus, by convention only.
 - **Bilge.** No path for water, a pump running, or how often it ran.
 - **DC loads and totals.** No path for the whole boat's solar, loads or consumption.
+- **Battery power.** The schema has a battery's voltage and current, and no `power`.
 - **Energy flow.** `associatedBus` names what a device is wired to and is seldom set (inferred).
 - **Time to burn, line bias, boat speed at the line.** The spec's `navigation.racing` stops at distance, time to start and laylines.
 - **Range and economy** over the ground. The fuel paths are rates of flow.
@@ -814,11 +816,11 @@ Phone, portrait:
 
 **For:** Anyone living on batteries. In port, at anchor and on passage.
 
-The boat's preferred units give solar energy in BTU, and the template should set watt-hours on that widget.
+The boat's preferred units give solar energy in BTU, and the widget follows them. Watt-hours take a change to the boat's units, or a setting someone makes on that widget.
 
 | Rank | Value | Paths | Form | Why |
 | --- | --- | --- | --- | --- |
-| 1 | Where power comes from and where it goes | Solar `electrical.solar.*.panelPower`, shore and inverter `electrical.inverters.*`, alternator `electrical.alternators.*`, battery `electrical.batteries.*.power`, loads | Flow diagram: sources on the left, battery in the middle, loads on the right | That is the order of both Brief and Overview ([Cerbo GX manual](https://www.victronenergy.com/media/pg/Cerbo_GX/en/the-user-interface.html)) |
+| 1 | Where power comes from and where it goes | Solar `electrical.solar.*.panelPower`, shore and inverter `electrical.inverters.*`, alternator `electrical.alternators.*`, battery `electrical.batteries.*.power` where a plugin publishes it, else `voltage` times `current`, loads | Flow diagram: sources on the left, battery in the middle, loads on the right | That is the order of both Brief and Overview ([Cerbo GX manual](https://www.victronenergy.com/media/pg/Cerbo_GX/en/the-user-interface.html)) |
 | 1 | Charge and time left | `electrical.batteries.*.capacity.stateOfCharge`, `.timeRemaining` | Large number in a ring or bar | The center of Brief ([Cerbo GX manual](https://www.victronenergy.com/media/pg/Cerbo_GX/en/the-user-interface.html)) |
 | 2 | Charge and solar over the day | the same, `span` a day | Graph | Shows whether today will refill it (inferred) |
 | 2 | Solar today | `electrical.solar.*.yieldToday` | Number, added up |  |
@@ -998,7 +1000,7 @@ Phone, portrait:
 | --- | --- | --- | --- | --- |
 | 1 | What is coming | The Weather API: `/signalk/v2/api/weather/forecasts/point` | A row of hours: wind arrow, speed, gust, sky | Orca puts the most wind in the next 12 hours on its anchor map ([Orca Guard Mode](https://help.getorca.com/en/articles/10260789-how-do-i-activate-guard-mode)) |
 | 1 | Barometer over a day | `environment.outside.pressure` | Graph with the change in 3 hours | Third page of [Yacht Devices Web Gauges](https://yachtd.com/products/web_gauges.html). Skip graphs it too ([Skip default dashboards](https://github.com/halos-org/skip/blob/main/src/default-config/config.blank.dashboard.ts)) |
-| 1 | Wind over a day | `environment.wind.speedTrue`, else `speedOverGround`: average and max | Graph | [GPSMAP x3 manual](https://www8.garmin.com/manuals/webhelp/GUID-3E67C80C-0812-4EEC-BC60-699751B9CF6F/EN-US/GPSMAP_x3_OM_EN-US.pdf) has wind, depth and temperature graphs |
+| 1 | Wind over a day | `environment.wind.speedTrue`, else `environment.wind.speedOverGround`: average and max | Graph | [GPSMAP x3 manual](https://www8.garmin.com/manuals/webhelp/GUID-3E67C80C-0812-4EEC-BC60-699751B9CF6F/EN-US/GPSMAP_x3_OM_EN-US.pdf) has wind, depth and temperature graphs |
 | 2 | Tide | `environment.tide.*` | Curve with the next high and low | [GPSMAP x3 manual](https://www8.garmin.com/manuals/webhelp/GUID-3E67C80C-0812-4EEC-BC60-699751B9CF6F/EN-US/GPSMAP_x3_OM_EN-US.pdf) draws a graph for a tide station |
 | 2 | Air and sea temperature | `environment.outside.temperature`, `environment.water.temperature` | Number | [Yacht Devices Web Gauges](https://yachtd.com/products/web_gauges.html) |
 | 3 | Sunset, moon | `environment.sunlight.times.*`, `environment.moon.*` | Time, picture | [Zeus 3S manual](https://cozicotyxmabvebwegjc.supabase.co/storage/v1/object/public/product-downloads/zeus3s/zeus-s-operator-manual-cf26a2.pdf) has a sun and moon tool |
@@ -1171,7 +1173,7 @@ Ranked by how many of the 15 templates use each. "Specified" means the widget sp
 - **Rows that close up.** When every widget in a row is missing, the rows under it grow.
 - **Substitutes.** A place names a second choice, as in "engine, else compass".
 - **Repeat for each device,** within a set area: two engines share what one would fill.
-- **A template's own choices of unit, decimals and span,** such as watt-hours for solar and one decimal for docking speed.
+- **A template's own choices of span, and of decimals where none are stored,** such as one decimal for docking speed. The unit is always the boat's.
 - **What is essential,** so a template is offered only when it would be useful.
 - **Later: a dashboard that comes forward on its own,** at the dock, at anchor, or by point of sail. The home spec lists it as later. Garmin does it by boundary and B&G by point of sail.
 
@@ -1184,7 +1186,7 @@ The widget spec says a figure that has to be worked out comes from the server, s
 | True wind | [signalk-derived-data](https://github.com/SignalK/signalk-derived-data) | Exists. The template can say what is missing |
 | Depth below keel | [signalk-derived-data](https://github.com/SignalK/signalk-derived-data), with draft | Exists. This boat has a draft and no result |
 | Time to go, off track | [course-provider](https://www.npmjs.com/package/@signalk/course-provider) | Exists, with a route |
-| Tank volume | Level times capacity | Both are standard. Could be done in the widget |
+| Tank volume, battery power | Level times capacity, voltage times current | The inputs are standard. Needs a plugin, or an exception to the rule |
 | Total solar, total of a fluid | Nothing standard | Needs a plugin, or an exception to the rule |
 | Fuel range | [signalk-derived-data](https://github.com/SignalK/signalk-derived-data) has economy, not range | Needs a plugin |
 | Low, high and change over a day | History API | The Graph can ask for average, least and most |
