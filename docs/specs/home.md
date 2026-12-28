@@ -108,7 +108,7 @@ A layout kept in the browser belongs to that browser, not to a person: everyone 
 
 Home is headed by the boat's name, or "Home" on a server that hasn't been given one. Beside it are the time and date, and under it a line saying what the boat is doing.
 
-What the boat reports is shown by widgets under the header, which someone can change. A Home nobody has arranged starts with a few: speed, course, wind and depth, each from the first of a few paths the boat reports, and none for what it doesn't report. Every app follows them. They show that Home can be edited, and are removed or changed like any widget.
+What the boat reports is shown by widgets under the header, which someone can change. A Home nobody has arranged starts with those its [template](#templates) makes from what the boat reports, and every app follows them. They show that Home can be edited, and are removed or changed like any widget.
 
 ## Background
 
@@ -333,8 +333,8 @@ A template makes a dashboard. It is code that looks at what the boat reports, pi
 
 | Template | Makes |
 | --- | --- |
-| **Home** | Speed, course, wind and depth, and the boat's apps |
-| **Underway** | A chart over two thirds, with speed, depth, wind and course beside it |
+| **Home** | Batteries, the wind's angle on a dial, depth and wind speed, over speed, course and tanks, over the boat's apps |
+| **Underway** | A chart over two thirds. Beside it speed and depth, the wind's angle on a dial, then wind speed and course |
 | **Electrical** | A widget for each battery, solar charger, charger, inverter and alternator |
 | **Tanks** | A widget for each tank, by what it holds |
 | **Engines** | A widget for each engine |
@@ -346,15 +346,16 @@ A template makes a dashboard. It is code that looks at what the boat reports, pi
 - **"Add a dashboard" offers an empty one, then under "Templates" every template with something to show,** each drawn as it would look on this boat.
 - **Underway's chart** is the installed chart app that was used last, and Freeboard-SK, which comes with the server, when none has been.
 - **Names come from the boat.** A device is called by the `name` it reports, and failing that by where it is: `electrical.batteries.house` is "House battery". A numbered one is called by its kind, with a number only when there is more than one: "Fuel tank", "Fresh water tank 2".
+- **Home has the first two batteries and the first four tanks of fuel and fresh water.** Every one of them is on Electrical and Tanks. Its apps go on under the rest, and it scrolls when there are more than fit.
 - **More than a dashboard holds** goes on a second, which is called by its number as any other without a name is.
-- **It shares the dashboard among what it found,** in the words of [how widgets are drawn](widgets.md#a-tree-of-primitives). A template is rows and columns, each a `stack` whose children share its room by `grow`. Underway is a row of the chart, which has 2 of 3 parts, and its values. Sailing is a column of wind, then speed and heading, then depth.
+- **It shares the dashboard among what it found,** in the words of [how widgets are drawn](widgets.md#a-tree-of-primitives). A template is rows and columns, each a `stack` whose children share its room by `grow`. Underway is a row of the chart, which has 2 of 3 parts, and a column of its values. Sailing is a column of wind, then speed and heading, then depth.
 - **Several of a kind share their part evenly,** in whole cells and as large as they go, up to twice the size each is by itself. One tank doesn't fill a screen.
-- **What the boat doesn't report isn't drawn, and the others share its room,** as in a widget. Without a depth sounder, Underway's other values are taller. A value the boat has reported without a number yet has its widget, which shows a dash.
+- **What the boat doesn't report isn't drawn, and the others share its room,** as in a widget. Without a depth sounder, Underway's speed is as wide as the two were. A value the boat has reported without a number yet has its widget, which shows a dash.
 - **On a phone** there are no places. The widgets come in the template's order, each at the size it names, as on [any dashboard](#on-other-screens).
 
 A drawing is the dashboard's own widgets with what the boat reports, laid out as this kind of screen shows them and shrunk. It can't be touched. An app is drawn as its icon, since running one for a picture takes too much.
 
-What is built differs in three ways. Home comes with the first dashboard and isn't offered again. Electrical has nothing for an inverter, which has no widget. Underway's chart is one of Freeboard-SK, Binnacle and Caveman, since Signal K has no way to tell which apps are a chart.
+What is built differs in two ways. Electrical has nothing for an inverter, which has no widget. Underway's chart is one of Freeboard-SK, Binnacle and Caveman, since Signal K has no way to tell which apps are a chart.
 
 Versions 0.1 and 0.2 saved a dashboard made from a template by the template's id in a field called `preset`, with what someone hid, moved, resized or added. Such a dashboard is still worked out from what the boat reports each time it opens, and is packed in the order someone gave it, without places. It is saved as an ordinary dashboard the first time someone changes what is on it. Naming it, moving it or changing another dashboard leaves it alone, so the engines of a boat at the dock aren't lost from it.
 

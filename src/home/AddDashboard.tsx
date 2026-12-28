@@ -17,6 +17,8 @@ interface AddDashboardProps {
   context: Context
   /** How this screen shows a dashboard, which is how each is drawn. */
   arrangement: Arrangement
+  /** The apps on the boat, which Home has the icons of. */
+  apps?: App[]
   /** The chart app a dashboard with a chart is given. */
   chart?: App
   /** Adds these, and shows the first: an empty dashboard, or as many as hold what a template makes. */
@@ -37,6 +39,7 @@ export function AddDashboard({
   items,
   context,
   arrangement,
+  apps = [],
   chart,
   onAdd,
   onBack,
@@ -56,7 +59,7 @@ export function AddDashboard({
     if (!hasAdded.current) act()
   }
   const offered = open
-    ? TEMPLATES.map((template) => ({ template, made: dashboardsFor(template, items, chart) })).filter(
+    ? TEMPLATES.map((template) => ({ template, made: dashboardsFor(template, items, chart, apps) })).filter(
         ({ made }) => made.length
       )
     : []
@@ -108,7 +111,7 @@ export function AddDashboard({
                   >
                     <DashboardDrawing
                       items={made[0]!}
-                      app={chart}
+                      apps={apps}
                       spacing={NEW_SPACING}
                       context={context}
                       arrangement={arrangement}

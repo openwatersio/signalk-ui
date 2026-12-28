@@ -22,6 +22,7 @@ import {
   shownOn
 } from './layout'
 import { buildApps, type AppItem, type LayoutPage } from './model'
+import { startPages } from './templates'
 
 const page = (...ids: string[]): LayoutPage => ({ items: ids.map((id) => ({ type: 'app', id })) })
 const icon = (app: string) => ({ app, isPane: false })
@@ -32,7 +33,8 @@ const apps = buildApps([{ name: 'a' }, { name: 'b' }, { name: 'c' }])
 describe('what Home shows', () => {
   it.each(contract.shown)('$name', ({ installed, own, boat, expected }) => {
     const found = buildApps(installed.map((name) => ({ name })))
-    const pages = pagesFor(found, readSaved(own), readSaved(boat))
+    const saved = [readSaved(own), readSaved(boat)] as const
+    const pages = saved.some((each) => each.pages) ? pagesFor(...saved) : startPages([], found)
     const shown = pages.flatMap((_, on) => shownOn(pages, found, on))
     // As one list, the way the phone apps show it, which has each app once.
     expect([...new Set(shown.flatMap(({ app }) => app?.id ?? []))]).toEqual(expected)
@@ -132,8 +134,8 @@ describe('readSaved', () => {
 })
 
 it('has one page though none were saved', () => {
-  expect(pagesFor(apps, readSaved({ pages: [] }))).toEqual([{ items: [] }])
-  expect(pagesFor(apps, {}, readSaved({ pages: [null] }))).toEqual([{ items: [] }])
+  expect(pagesFor(readSaved({ pages: [] }))).toEqual([{ items: [] }])
+  expect(pagesFor({}, readSaved({ pages: [null] }))).toEqual([{ items: [] }])
 })
 
 it('lists the most recently used first, then the rest by name', () => {

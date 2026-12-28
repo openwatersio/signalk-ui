@@ -92,7 +92,7 @@ export function useDashboardPlaces() {
   const { pathname } = useLocation()
   const [params] = useSearchParams()
   const apps = useApps()
-  const layout = useLayout(apps.data)
+  const layout = useLayout()
   const saved = useMemo(() => dashboardPlaces(layout.pages), [layout.pages])
   const places =
     (pathname === '/' && shown) ||
@@ -121,10 +121,10 @@ export function FindDashboards() {
   const { setFound } = useSharedDashboards()
   const { items, isRead, error } = useBoatData()
   const apps = useApps()
-  const { pages, lastUsed } = useLayout(apps.data)
+  const { lastUsed } = useLayout()
   useEffect(() => {
     // Without the boat's data it would miss dashboards, and nothing would look for them again.
-    if (isRead && !error && apps.data) setFound([...pages, ...startPages(items, chartFor(apps.data, lastUsed))])
-  }, [isRead, error, items, apps.data, pages, lastUsed, setFound])
+    if (isRead && !error && apps.data) setFound(startPages(items, apps.data, chartFor(apps.data, lastUsed)))
+  }, [isRead, error, items, apps.data, lastUsed, setFound])
   return null
 }

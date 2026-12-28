@@ -1,5 +1,4 @@
 import {
-  defaultPages,
   newId,
   type App,
   type AppItem,
@@ -80,11 +79,11 @@ export function readSaved(value: unknown): Saved {
 const EMPTY: LayoutPage[] = [{ items: [] }]
 
 /**
- * The pages to show: this person's, else the boat's, else a few widgets and every app. There is always one, though what
- * was saved can have none.
+ * The pages that were saved: this person's, else the boat's. There is always one, though what was saved can have none. A
+ * Home nobody has arranged has those `startPages` makes.
  */
-export const pagesFor = (apps: App[], own: Saved = {}, boat: Saved = {}, starters: string[] = []): LayoutPage[] => {
-  const pages = own.pages ?? boat.pages ?? defaultPages(apps, starters)
+export const pagesFor = (own: Saved = {}, boat: Saved = {}): LayoutPage[] => {
+  const pages = own.pages ?? boat.pages ?? []
   return pages.length ? pages : EMPTY
 }
 

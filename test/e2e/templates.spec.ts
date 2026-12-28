@@ -129,10 +129,29 @@ for (const [screen, width, height] of [
     } else expect(down).toBeLessThan(screen === 'a phone' ? 0.4 : 0.5)
     // An app is its icon. The real one would start for every picture.
     await expect(row('Underway').locator('img')).toHaveCount(1)
+    await expect(row('Home').getByText('KIP')).toBeVisible()
+    await expect(row('Home')).toHaveAccessibleName(/^Home Batteries, wind, .* and the boat’s apps\.$/)
     await expect(adding(page).locator('iframe')).toHaveCount(0)
     await row('Tanks').click()
     await expect(page.getByRole('textbox', { name: 'Dashboard name' })).toHaveValue('Tanks')
   })
+
+test('Home can be added again, with the boat’s apps on it', async ({ page }) => {
+  await seed([{ items: [FREEBOARD] }])
+  await report(page)
+  await page.goto('./')
+  await offer(page)
+  await adding(page).getByRole('button', { name: /^Home/ }).click()
+  await done(page)
+  await expect(page.getByRole('link', { name: 'KIP' })).toBeVisible()
+  await expect(tiles(page, 'battery')).toHaveCount(2)
+  await expect(tiles(page, 'tank')).toHaveCount(3)
+  const { pages } = await stored()
+  const icons = pages[1].items.filter(({ type }: { type: string }) => type === 'app')
+  // Each is known by its app, on both dashboards.
+  expect(icons.map(({ id }: { id: string }) => id)).toContain(FREEBOARD.id)
+  expect(pages[0].items).toEqual([FREEBOARD])
+})
 
 test('the settings of a widget a template made have the size it is drawn at', async ({ page }) => {
   await seed([{ items: [FREEBOARD] }])

@@ -3,7 +3,8 @@ import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import contract from '../../test/contract/home.json'
 import { flatten, type Item } from '@/data/model'
-import { starterPaths, type WidgetItem } from '@/home/model'
+import type { WidgetItem } from '@/home/model'
+import { startPages } from '@/home/templates'
 import type { UnitDefinition } from '@/server/types'
 import { typeOf } from '@/widgets/catalog'
 import { choiceFor, optionsOf, readWidget, severityOf, sizeOf, type Context } from '@/widgets/slots'
@@ -59,6 +60,9 @@ describe('widgets', () => {
 
 describe('starters', () => {
   it.each(contract.starters)('$name', ({ paths, expected }) => {
-    expect(starterPaths(new Map(paths.map((path) => [path, { value: 1 }])))).toEqual(expected)
+    // On the web Home has more than these, and in an order of its own.
+    const [home] = startPages(paths.map((path) => ({ path, value: 1, values: {} })))
+    const numbers = (home!.items as WidgetItem[]).filter(({ widget }) => widget === 'number')
+    expect(numbers.map((each) => each.paths!.value!.path).toSorted()).toEqual(expected.toSorted())
   })
 })

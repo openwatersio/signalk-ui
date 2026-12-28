@@ -241,8 +241,10 @@ const UNDERWAY_PAGE = {
   ]
 }
 /** The chart draws its map from the internet, some time after it has loaded. */
-const underway = async (page: Page, look: Look, items: object[] = UNDERWAY_PAGE.items) => {
-  await save({ pages: [PAGES[0], { ...UNDERWAY_PAGE, items }], background: { kind: 'none' } })
+const underway = async (page: Page, look: Look, items?: object[]) => {
+  // Without any, Home is one that nobody has arranged, whose Underway is what the template makes.
+  await admin.post(HOME, { data: {} })
+  await save({ ...(items && { pages: [PAGES[0], { ...UNDERWAY_PAGE, items }] }), background: { kind: 'none' } })
   await open(page, look, './#/?page=underway')
   await expect(page.frameLocator('iframe[title="Freeboard-SK"]').locator('fb-map-toolbar').first()).toBeAttached()
   await page.waitForTimeout(5000)

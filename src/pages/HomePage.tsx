@@ -52,7 +52,7 @@ import {
   replace,
   shownOn
 } from '@/home/layout'
-import { appPath, starterPaths, type LayoutPage as Pages, type WidgetItem } from '@/home/model'
+import { appPath, type LayoutPage as Pages, type WidgetItem } from '@/home/model'
 import { dashboardPath, homePath, useSharedDashboards } from '@/home/dashboards'
 import { Naming } from '@/home/Naming'
 import { PageIcon } from '@/home/PageIcon'
@@ -90,9 +90,7 @@ export function HomePage() {
   const { items, isRead, isFresh, error: unread, refetch } = useBoatData()
   // What the last visit left can be old, and it is only read again by itself while live updates are coming.
   useEffect(() => void refetch({ cancelRefetch: false }), [refetch])
-  // As one string, so the layout is worked out again only when what the boat reports of these changes.
-  const starters = starterPaths(new Map(items.map((item) => [item.path, item]))).join(' ')
-  const layout = useLayout(apps.data, starters)
+  const layout = useLayout()
   // What's being arranged. Nothing is saved until Done, so an admin can say who it's for.
   const [draft, setDraft] = useState<Pages[]>()
   const [isFinding, setIsFinding] = useState(false)
@@ -115,9 +113,9 @@ export function HomePage() {
   const saved = useMemo(
     () =>
       layout.isDefault
-        ? [...layout.pages, ...startPages(items, chart)]
+        ? startPages(items, apps.data, chart)
         : layout.pages.map((page, index) => asOrdinary(page, items, pageIds(layout.pages)[index])),
-    [layout.pages, layout.isDefault, items, chart]
+    [layout.pages, layout.isDefault, items, chart, apps.data]
   )
   const pages = draft ?? saved
   // The address holds the page that is showing, so it can be bookmarked. Without one it is the first.
@@ -660,6 +658,7 @@ export function HomePage() {
                   items={items}
                   context={context}
                   arrangement={arrangement}
+                  apps={apps.data}
                   chart={chart}
                   onAdd={addDashboards}
                   onBack={() => {

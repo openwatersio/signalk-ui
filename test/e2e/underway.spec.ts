@@ -151,10 +151,10 @@ test.describe('on a tablet', () => {
     await page.getByRole('button', { name: /^Remove .*wind speed/i }).click()
     await expect(widgets(page)).toHaveCount(3)
     // A widget has all it has elsewhere.
-    await page.getByRole('button', { name: 'Arrange Speed over ground' }).click()
+    await page.getByRole('button', { name: 'Arrange Apparent wind angle' }).click()
     await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeEnabled()
     const narrower = page.getByRole('menuitem', { name: 'Narrower' })
-    for (let press = 0; press < 4; press++) await narrower.click()
+    for (let press = 0; press < 3; press++) await narrower.click()
     await page.keyboard.press('Escape')
     await save(page)
 
@@ -167,10 +167,11 @@ test.describe('on a tablet', () => {
       spacing: 'tight',
       items: [
         { ...FRAME, id: expect.any(String), place: [0, 0, 16, 16] },
+        expect.objectContaining({ widget: 'number', size: '2x1', place: [16, 0, 4, 4] }),
+        expect.objectContaining({ widget: 'number', size: '2x1', place: [20, 0, 4, 4] }),
         // Drawn as a small one now, on a phone too.
-        expect.objectContaining({ widget: 'number', size: '1x1', place: [16, 0, 4, 4] }),
-        expect.objectContaining({ widget: 'number', size: '2x1' }),
-        expect.objectContaining({ widget: 'number', size: '2x1' })
+        expect.objectContaining({ widget: 'gauge', size: '1x1', place: [16, 4, 5, 8] }),
+        expect.objectContaining({ widget: 'number', size: '2x1', place: [20, 12, 4, 4] })
       ]
     })
   })

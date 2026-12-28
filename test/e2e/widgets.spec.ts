@@ -108,8 +108,9 @@ const order = (page: Page) =>
 test('a Home nobody has arranged starts with a few widgets for what the boat reports', async ({ page }) => {
   await page.goto('./')
   // Ahead of the apps, and changed as any widget is.
-  await expect.poll(() => order(page)).toEqual(['widget', 'widget', 'widget', 'widget', ...KNOWN])
-  await expect(tileOf(page, 'number').first()).toContainText('Speed over ground')
+  await expect.poll(() => order(page)).toEqual([...Array<string>(5).fill('widget'), ...KNOWN])
+  await expect(tileOf(page, 'gauge')).toContainText('Apparent wind angle')
+  await expect(tileOf(page, 'number').first()).toContainText('Depth')
   await edit(page)
   await tileOf(page, 'number')
     .first()
@@ -167,6 +168,7 @@ test('going back from a new widget’s settings adds nothing', async ({ page }) 
 })
 
 test('changes a widget’s settings and size', async ({ page }) => {
+  await seed('user', APPS)
   await page.goto('./')
   await edit(page)
   await startWidget(page, 'Gauge')

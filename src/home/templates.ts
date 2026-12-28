@@ -53,7 +53,12 @@ export interface Template {
  * are all of one size.
  */
 export type Part = { grow?: number } & (
-  { is: 'stack'; direction: 'row' | 'column'; children: Part[] } | { is: 'chart' } | { is: 'widgets'; rules: Rule[] }
+  | { is: 'stack'; direction: 'row' | 'column'; children: Part[] }
+  | { is: 'chart' }
+  // The icon of every app.
+  | { is: 'apps' }
+  // `most` is how many it shows, for devices that have a template of their own to show the others.
+  | { is: 'widgets'; rules: Rule[]; most?: number }
 )
 
 /** The parts that aren't stacks, in order. */
@@ -63,7 +68,57 @@ export const rulesOf = ({ body }: Template) =>
   partsOf(body).flatMap((part) => (part.is === 'widgets' ? part.rules : []))
 const canHaveChart = ({ body }: Template) => partsOf(body).some((part) => part.is === 'chart')
 
+/** The value at the first of these paths that the boat reports, in one widget. */
+const value = (paths: string[], size: Size, widget = 'number'): Part => ({
+  is: 'widgets',
+  rules: [{ each: [paths], widget, size, slot: 'value' }]
+})
+
 export const TEMPLATES: Template[] = [
+  {
+    // What a Home nobody has arranged opens on.
+    id: 'home',
+    isThereAtFirst: true,
+    name: 'Home',
+    icon: 'home',
+    description: 'Batteries, wind, depth, speed, course and tanks, and the boat’s apps.',
+    body: {
+      is: 'stack',
+      direction: 'column',
+      children: [
+        {
+          is: 'stack',
+          direction: 'row',
+          grow: 6,
+          children: [
+            { is: 'widgets', most: 2, rules: [{ each: 'electrical.batteries.*', widget: 'battery', size: '2x1' }] },
+            value(['environment.wind.angleApparent'], '2x2', 'gauge'),
+            {
+              is: 'stack',
+              direction: 'column',
+              children: [value(ESSENTIALS.depth, '2x1'), value(ESSENTIALS.wind, '2x1')]
+            }
+          ]
+        },
+        {
+          is: 'stack',
+          direction: 'row',
+          grow: 6,
+          children: [
+            value(ESSENTIALS.speed, '2x1'),
+            value(ESSENTIALS.course, '2x1'),
+            {
+              is: 'widgets',
+              grow: 2,
+              most: 4,
+              rules: [{ each: ['tanks.fuel.*', 'tanks.freshWater.*'], widget: 'tank', size: '1x2' }]
+            }
+          ]
+        },
+        { is: 'apps', grow: 4 }
+      ]
+    }
+  },
   {
     id: 'underway',
     isThereAtFirst: true,
@@ -76,13 +131,21 @@ export const TEMPLATES: Template[] = [
       children: [
         { is: 'chart', grow: 2 },
         {
-          is: 'widgets',
-          rules: [
+          is: 'stack',
+          direction: 'column',
+          children: [
             {
-              each: [ESSENTIALS.speed, ESSENTIALS.depth, ESSENTIALS.wind, ESSENTIALS.course],
-              widget: 'number',
-              size: '2x1',
-              slot: 'value'
+              is: 'stack',
+              direction: 'row',
+              grow: 4,
+              children: [value(ESSENTIALS.speed, '2x1'), value(ESSENTIALS.depth, '2x1')]
+            },
+            { ...value(['environment.wind.angleApparent'], '2x2', 'gauge'), grow: 8 },
+            {
+              is: 'stack',
+              direction: 'row',
+              grow: 4,
+              children: [value(ESSENTIALS.wind, '2x1'), value(ESSENTIALS.course, '2x1')]
             }
           ]
         }
@@ -263,13 +326,30 @@ function foundBy(
 export const widgetsFor = (template: Template, items: readonly Item[], page?: LayoutPage): WidgetItem[] =>
   [...foundBy(template, items, page).values()].flat()
 
+/** The icons of these apps, in rows from the top of a place. The rows it doesn't hold go under it, and the dashboard scrolls. */
+function iconsIn(apps: readonly App[], [column, row, width, height]: Place): LayoutItem[] {
+  const across = apps.length * 4 > width ? 3 : 4
+  const down = Math.min(height, 4)
+  const each = Math.floor(width / across)
+  return apps.map(({ id }, at) => ({
+    type: 'app',
+    id,
+    place: [column + (at % each) * across, row + Math.floor(at / each) * down, across, down]
+  }))
+}
+
 const ORDER = new Intl.Collator('en', { numeric: true })
 
 /**
  * Everything a template makes on this boat, each in its place, a dashboard at a time: what one doesn't hold goes on the
  * next. Each is known by where it was found, so it is the same each time this is worked out.
  */
-export function dashboardsFor(template: Template, items: readonly Item[], chart?: App): LayoutItem[][] {
+export function dashboardsFor(
+  template: Template,
+  items: readonly Item[],
+  chart?: App,
+  apps: readonly App[] = []
+): LayoutItem[][] {
   const left = foundBy(template, items)
   // Devices come in the order they were first heard, which another start of the server changes. A rule's own order stays.
   for (const [rule, widgets] of left) {
@@ -279,13 +359,25 @@ export function dashboardsFor(template: Template, items: readonly Item[], chart?
     const inOrder = (a: WidgetItem, b: WidgetItem) => kindOf(a) - kindOf(b) || ORDER.compare(a.root ?? '', b.root ?? '')
     left.set(rule, widgets.toSorted(inOrder))
   }
+  for (const part of partsOf(template.body)) {
+    if (part.is !== 'widgets' || part.most === undefined) continue
+    let room = part.most
+    for (const rule of part.rules) {
+      const some = left.get(rule)!.slice(0, room)
+      left.set(rule, some)
+      room -= some.length
+    }
+  }
   let hasChart = !!chart && canHaveChart(template)
+  let hasApps = apps.length > 0
   const has = (part: Part): boolean =>
     part.is === 'stack'
       ? part.children.some(has)
       : part.is === 'chart'
         ? hasChart
-        : part.rules.some((rule) => left.get(rule)!.length)
+        : part.is === 'apps'
+          ? hasApps
+          : part.rules.some((rule) => left.get(rule)!.length)
   const fill = (part: Part, place: Place): LayoutItem[] => {
     if (part.is === 'stack') {
       const children = part.children.filter(has)
@@ -296,6 +388,7 @@ export function dashboardsFor(template: Template, items: readonly Item[], chart?
         : cut(row, height, shares).flatMap(([start, length], at) => fill(children[at]!, [column, start, width, length]))
     }
     if (part.is === 'chart') return [{ type: 'frame', id: `${template.id}:chart`, app: chart!.id, place: [...place] }]
+    if (part.is === 'apps') return iconsIn(apps, place)
     const widgets = part.rules.flatMap((rule) => left.get(rule)!)
     const { size = '1x1' } = part.rules[0]!
     const each = widgets.map(({ widget }) => typeOf(widget)?.sizes ?? [])
@@ -315,14 +408,19 @@ export function dashboardsFor(template: Template, items: readonly Item[], chart?
     const next = fill(template.body, [0, 0, COLUMNS, ROWS])
     // Nothing that is left fits a whole dashboard.
     if (!next.length) break
-    made.push(next)
+    // In the order they are read in, which a phone shows them in.
+    const at = ({ place }: LayoutItem) => place as Place
+    made.push(next.toSorted((a, b) => at(a)[1] - at(b)[1] || at(a)[0] - at(b)[0]))
     hasChart = false
+    hasApps = false
   }
   return made
 }
 
 /** What a template made, with ids of its own, to be added beside others made from the same one. */
-export const withNewIds = (items: LayoutItem[]): LayoutItem[] => items.map((item) => ({ ...item, id: newId() }))
+export const withNewIds = (items: LayoutItem[]): LayoutItem[] =>
+  // An icon is known by its app.
+  items.map((item) => (item.type === 'app' ? item : { ...item, id: newId() }))
 
 /**
  * A page saved by its template's name, as the ordinary page it stands for on this boat: what the template finds, then what
@@ -364,15 +462,17 @@ export function pagesToSave(next: LayoutPage[], from: LayoutPage[], saved: Layou
   })
 }
 
-/** The pages a Home nobody has arranged has after its first, from what the boat has now. */
-export const startPages = (items: readonly Item[], chart?: App): LayoutPage[] =>
-  TEMPLATES.filter(({ isThereAtFirst }) => isThereAtFirst).flatMap((template) =>
-    dashboardsFor(template, items, chart).map((made, index) => ({
-      // One that takes what the first doesn't hold is called by where it is, as after any dashboard that is full.
+/** The pages of a Home nobody has arranged, from what the boat has now. The first shows even with nothing on it. */
+export const startPages = (items: readonly Item[], apps: readonly App[] = [], chart?: App): LayoutPage[] =>
+  TEMPLATES.filter(({ isThereAtFirst }) => isThereAtFirst).flatMap((template, at) => {
+    const made = dashboardsFor(template, items, chart, apps)
+    return (made.length || at ? made : [[]]).map((items, index) => ({
+      // The first has no name, so it is headed by the boat's. One that takes what another doesn't hold is called by where
+      // it is, as after any dashboard that is full.
       ...(index
         ? { id: `${template.id}-${index + 1}` }
-        : { id: template.id, name: template.name, icon: template.icon }),
+        : at && { id: template.id, name: template.name, icon: template.icon }),
       spacing: NEW_SPACING,
-      items: made
+      items
     }))
-  )
+  })

@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { queries, saveAppData, useLogin } from '@/server/queries'
 import { pagesFor, readSaved, type Background, type Saved } from './layout'
-import type { App, LayoutPage } from './model'
+import type { LayoutPage } from './model'
 
 const PART = 'home'
 
@@ -57,10 +57,10 @@ function inTurn(save: () => Promise<unknown>, onFail: (error: Error, isLast: boo
 }
 
 /**
- * Home’s layout, and the ways to change it. Each person's layout sits over the boat's, which sits over
- * a few widgets, for the paths in `starters`, and every app. See docs/specs/home.md for who can save what, and where.
+ * Home’s layout, and the ways to change it. Each person's layout sits over the boat's. With neither, `isDefault` says so,
+ * and templates make the pages. See docs/specs/home.md for who can save what, and where.
  */
-export function useLayout(apps: App[] = [], starters = '') {
+export function useLayout() {
   const { data: login } = useLogin()
   const client = useQueryClient()
   // With security off the server keeps nothing for apps.
@@ -77,10 +77,7 @@ export function useLayout(apps: App[] = [], starters = '') {
   const onServer = useMemo(() => readSaved(ownQuery.data?.[PART]), [ownQuery.data])
   const boat = useMemo(() => readSaved(boatQuery.data?.[PART]), [boatQuery.data])
   const own = savesOnServer ? onServer : inBrowser
-  const pages = useMemo(
-    () => pagesFor(apps, own, boat, starters ? starters.split(' ') : []),
-    [apps, own, boat, starters]
-  )
+  const pages = useMemo(() => pagesFor(own, boat), [own, boat])
 
   const change = useCallback(
     <Part extends 'pages' | 'lastUsed' | 'background'>(

@@ -41,6 +41,8 @@ const tanks = templateOf('tanks')!
 const underway = templateOf('underway')!
 const founds = (widgets: WidgetItem[]) => widgets.map((each) => each.root ?? each.paths!.value!.path)
 const CHART = { id: 'chart', name: 'Chart', open: '/chart/' }
+const APPS = [CHART, { id: 'kip', name: 'KIP', open: '/kip/' }]
+const home = templateOf('home')!
 
 describe('templates', () => {
   it('each name a widget and an icon there is, and sizes the widget comes in', () => {
@@ -90,6 +92,7 @@ describe('templates', () => {
     expect(founds(widgetsFor(underway, both))).toEqual([
       'navigation.speedOverGround',
       'environment.depth.belowTransducer',
+      'environment.wind.angleApparent',
       'environment.wind.speedApparent'
     ])
     const quiet = [item('environment.depth.belowTransducer', null), item('environment.depth.belowSurface', null)]
@@ -103,11 +106,11 @@ describe('templates', () => {
     const [made, ...more] = dashboardsFor(underway, BOAT, CHART)
     expect(more).toEqual([])
     expect(made![0]).toEqual({ type: 'frame', id: 'underway:chart', app: 'chart', place: [0, 0, 16, 16] })
-    expect(made![1]).toMatchObject({ type: 'widget', widget: 'number', size: '2x1', place: [16, 0, 8, 8] })
+    expect(made![1]).toMatchObject({ type: 'widget', widget: 'number', size: '2x1', place: [16, 0, 8, 4] })
     for (const template of TEMPLATES)
-      for (const items of dashboardsFor(template, [...BOAT, item('propulsion.port.revolutions')], CHART)) {
+      for (const items of dashboardsFor(template, [...BOAT, item('propulsion.port.revolutions')], CHART, APPS)) {
         // Every place is one a dashboard takes as it is.
-        const { places } = arrangementOf({ items }, [])
+        const { places } = arrangementOf({ items }, APPS)
         expect(items.map(({ place }) => place)).toEqual(items.map(({ id }) => places.get(id)))
         expect(readingOrder(places)).toEqual(items.map(({ id }) => id))
       }
@@ -117,18 +120,26 @@ describe('templates', () => {
     const placesOf = (items: Item[], chart?: typeof CHART) =>
       dashboardsFor(underway, items, chart).map((made) => made.map(({ place }) => place))
     const all = [...BOAT, item('navigation.courseOverGroundTrue'), item('environment.depth.belowKeel')]
-    const heights = (items: Item[]) =>
-      placesOf(items, CHART)[0]!
-        .slice(1)
-        .map((place) => (place as number[])[3])
-    expect(heights(all)).toEqual([4, 4, 4, 4])
-    expect(heights(BOAT)).toEqual([8, 8])
+    // Speed and depth, the wind's dial, then its speed and the course.
+    expect(placesOf(all, CHART)[0]!.slice(1)).toEqual([
+      [16, 0, 4, 4],
+      [20, 0, 4, 4],
+      [16, 4, 8, 8],
+      [16, 12, 4, 4],
+      [20, 12, 4, 4]
+    ])
+    expect(placesOf(BOAT, CHART)[0]!.slice(1)).toEqual([
+      [16, 0, 8, 4],
+      [16, 4, 8, 8],
+      [16, 12, 8, 4]
+    ])
     // Without a chart app the values have the whole dashboard, and a boat that reports nothing has a chart alone.
     expect(placesOf(all)[0]).toEqual([
-      [0, 0, 12, 8],
-      [12, 0, 12, 8],
-      [0, 8, 12, 8],
-      [12, 8, 12, 8]
+      [0, 0, 12, 4],
+      [12, 0, 12, 4],
+      [0, 4, 16, 8],
+      [0, 12, 12, 4],
+      [12, 12, 12, 4]
     ])
     expect(placesOf([], CHART)).toEqual([[[0, 0, 24, 16]]])
     expect(dashboardsFor(electrical, [], CHART)).toEqual([])
@@ -153,6 +164,7 @@ describe('templates', () => {
     ])
     const pages = startPages(many)
     expect(pages.map(({ id, name }) => [id, name])).toEqual([
+      [undefined, undefined],
       ['electrical', 'Electrical'],
       ['electrical-2', undefined]
     ])
@@ -163,21 +175,68 @@ describe('templates', () => {
     const all = [...withNewIds(made!), ...withNewIds(made!)]
     expect(new Set(all.map(({ id }) => id)).size).toBe(6)
     expect(all[0]).toEqual({ ...made![0], id: expect.stringMatching(/^[0-9a-f]{12}$/) })
+    // An icon is known by its app.
+    const icons = dashboardsFor(home, [], undefined, APPS)[0]!
+    expect(withNewIds(icons)).toEqual(icons)
   })
 })
 
 describe('a Home nobody has arranged', () => {
   it('has a page for each kind of equipment there is, the same ones each time', () => {
-    const pages = startPages(BOAT, CHART)
-    expect(pages.map(({ name }) => name)).toEqual(['Underway', 'Electrical', 'Tanks'])
-    expect(pages[0]!.items[0]).toMatchObject({ type: 'frame', id: 'underway:chart', app: 'chart' })
-    expect(startPages(BOAT, CHART)).toEqual(pages)
+    const pages = startPages(BOAT, APPS, CHART)
+    // The first is headed by the boat's name.
+    expect(pages.map(({ id, name }) => name ?? id)).toEqual([undefined, 'Underway', 'Electrical', 'Tanks'])
+    expect(pages[1]!.items[0]).toMatchObject({ type: 'frame', id: 'underway:chart', app: 'chart' })
+    expect(startPages(BOAT, APPS, CHART)).toEqual(pages)
     const ids = pages.flatMap(({ items }) => items.map(({ id }) => id))
     expect(new Set(ids).size).toBe(ids.length)
   })
 
-  it('has none when there is nothing for them', () => {
-    expect(startPages([])).toEqual([])
+  it('has only its first when there is nothing for the others', () => {
+    expect(startPages([])).toEqual([{ spacing: 'tight', items: [] }])
+    expect(startPages([], APPS)[0]!.items.map(({ id }) => id)).toEqual(['chart', 'kip'])
+  })
+
+  it('opens on what matters most on the boat, over its apps', () => {
+    const [made, ...more] = dashboardsFor(home, [...BOAT, item('environment.depth.belowKeel')], CHART, APPS)
+    expect(more).toEqual([])
+    const seen = made!.map((each) => [each.type === 'widget' ? founds([each])[0] : each.id, each.place])
+    expect(seen).toEqual([
+      ['electrical.batteries.house', [0, 0, 8, 3]],
+      ['environment.wind.angleApparent', [8, 0, 8, 6]],
+      ['environment.depth.belowKeel', [16, 0, 8, 3]],
+      ['electrical.batteries.starter', [0, 3, 8, 3]],
+      ['environment.wind.speedApparent', [16, 3, 8, 3]],
+      ['navigation.speedOverGround', [0, 6, 8, 6]],
+      ['tanks.fuel.0', [8, 6, 5, 6]],
+      ['tanks.freshWater.0', [13, 6, 6, 6]],
+      ['tanks.freshWater.1', [19, 6, 5, 6]],
+      ['chart', [0, 12, 4, 4]],
+      ['kip', [4, 12, 4, 4]]
+    ])
+  })
+
+  it('shows the first few devices on Home, and the rest on their own dashboards', () => {
+    const many = [1, 2, 3, 10].flatMap((at) => [
+      item(`electrical.batteries.${at}.voltage`),
+      item(`tanks.fuel.${at}.currentLevel`),
+      item(`tanks.freshWater.${at}.currentLevel`)
+    ])
+    const made = dashboardsFor(home, many.toReversed())
+    expect(made).toHaveLength(1)
+    expect(founds(made[0] as WidgetItem[]).toSorted()).toEqual(
+      ['electrical.batteries.1', 'electrical.batteries.2', ...[1, 10, 2, 3].map((at) => `tanks.fuel.${at}`)].toSorted()
+    )
+  })
+
+  it('has every app however many there are, under what else is on it', () => {
+    const apps = Array.from({ length: 20 }, (_, at) => ({ id: `app-${at}`, name: `App ${at}`, open: '/' }))
+    const [made] = dashboardsFor(home, BOAT, undefined, apps)
+    const icons = made!.filter(({ type }) => type === 'app')
+    expect(icons).toHaveLength(20)
+    expect(icons.at(-1)!.place).toEqual([9, 20, 3, 4])
+    const { places } = arrangementOf({ items: made! }, apps)
+    expect(made!.map(({ place }) => place)).toEqual(made!.map(({ id }) => places.get(id)))
   })
 })
 

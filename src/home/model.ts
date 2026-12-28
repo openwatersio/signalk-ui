@@ -1,4 +1,3 @@
-import { NEW_SPACING } from './spacing'
 import { iconOf, nameOf, openAddress, THIS_UI } from '@/plugins/model'
 import { STARTER_ENTRIES } from '@/plugins/starterSet'
 import type { Zero } from '@/data/angles'
@@ -142,30 +141,6 @@ export const ESSENTIALS = {
  */
 export const pathFor = (paths: string[], byPath: ReadonlyMap<string, Pick<Item, 'value'>>): string | undefined =>
   paths.find((path) => byPath.get(path)?.value != null) ?? paths.find((path) => byPath.has(path))
-
-/** The paths of the widgets a new Home starts with, from what the boat reports. */
-export const starterPaths = (byPath: ReadonlyMap<string, Pick<Item, 'value'>>): string[] =>
-  Object.values(ESSENTIALS).flatMap((paths) => pathFor(paths, byPath) ?? [])
-
-/**
- * The layout nobody has arranged: a few widgets for what the boat reports, so Home shows something of the boat and
- * shows that it can be changed, then every app, in one page.
- */
-export const defaultPages = (apps: App[], starters: string[] = []): LayoutPage[] => [
-  {
-    spacing: NEW_SPACING,
-    items: [
-      // Known by its path, so it is the same widget each time this is worked out.
-      ...starters.map((path): WidgetItem => ({
-        type: 'widget',
-        id: `start:${path}`,
-        widget: 'number',
-        paths: { value: { path } }
-      })),
-      ...apps.map(({ id }): LayoutItem => ({ type: 'app', id }))
-    ]
-  }
-]
 
 /** Where an app shows inside this UI. */
 export const appPath = (id: string) => `/apps/${encodeURIComponent(id)}`

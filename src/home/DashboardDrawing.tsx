@@ -7,7 +7,7 @@ import { arrangementOf, sizesOf } from './arrange'
 import { percent } from './Board'
 import { besideFor, type Arrangement } from './FramePage'
 import { GRID, SPANS } from './grid'
-import type { App, LayoutItem, WidgetItem } from './model'
+import type { App, FrameItem, LayoutItem, Size, WidgetItem } from './model'
 import { Summary } from './Panel'
 import { drawnAt, rowsOf } from './places'
 import { AROUND_EACH, LINES, type Spacing } from './spacing'
@@ -24,8 +24,8 @@ const EDGE: Record<Spacing, string> = { none: '', tight: 'p-1', loose: 'p-2' }
 
 interface DashboardDrawingProps {
   items: LayoutItem[]
-  /** The app that runs on it. */
-  app?: App
+  /** The apps on the boat. */
+  apps: App[]
   spacing: Spacing
   context: Context
   arrangement: Arrangement
@@ -35,25 +35,50 @@ interface DashboardDrawingProps {
  * A dashboard drawn as a picture of itself: its own widgets with what the boat reports, shrunk, and not for touching. An
  * app is its icon, since one that runs takes too much for a picture.
  */
-export function DashboardDrawing({ items, app, spacing, context, arrangement }: DashboardDrawingProps) {
+export function DashboardDrawing({ items, apps, spacing, context, arrangement }: DashboardDrawingProps) {
   const { height, scale, ...box } = BOXES[arrangement]
   // A narrow phone has room for fewer beside each other.
   const width = Math.min(box.width, innerWidth)
   const widgets = items.filter((item): item is WidgetItem => item.type === 'widget')
-  const hasFrame = items.some(({ type }) => type === 'frame')
+  const frame = items.find((item): item is FrameItem => item.type === 'frame')
+  const app = apps.find(({ id }) => id === frame?.app)
   const pane = (
     <span className="flex size-full items-center justify-center rounded-xl bg-primary/15 in-data-[spacing=none]:rounded-none">
       {app && <PluginIcon plugin={app} size={96} />}
     </span>
   )
-  const { places } = arrangementOf({ items }, app ? [app] : [])
+  const { places } = arrangementOf({ items }, apps)
+  const byId = new Map(items.map((item) => [item.id, item]))
+  const draw = (item: LayoutItem | undefined, size?: Size) => {
+    if (item?.type === 'widget') return <Widget item={size ? { ...item, size } : item} context={context} />
+    if (item?.type === 'frame') return pane
+    const icon = apps.find(({ id }) => id === item?.id)
+    return (
+      icon && (
+        <span className="flex size-full flex-col items-center gap-2 pt-3 text-xs">
+          <PluginIcon plugin={icon} size={64} />
+          {icon.name}
+        </span>
+      )
+    )
+  }
   const listed = (className: string) => (
     <ul className={className}>
-      {widgets.map((item) => (
-        <li key={item.id} className={cn('relative', AROUND_EACH, LINES, SPANS[sizeOf(item, typeOf(item.widget))])}>
-          <Widget item={item} context={context} />
-        </li>
-      ))}
+      {items.map(
+        (item) =>
+          item.type !== 'frame' && (
+            <li
+              key={item.id}
+              className={cn(
+                'relative',
+                AROUND_EACH,
+                item.type === 'widget' && [LINES, SPANS[sizeOf(item, typeOf(item.widget))]]
+              )}
+            >
+              {draw(item)}
+            </li>
+          )
+      )}
     </ul>
   )
   return (
@@ -72,16 +97,20 @@ export function DashboardDrawing({ items, app, spacing, context, arrangement }: 
           <span className={cn('relative flex-1', EDGE[spacing])}>
             <span className="relative block size-full">
               {[...places].map(([id, place]) => {
-                const item = widgets.find((widget) => widget.id === id)
+                const item = byId.get(id)
                 return (
-                  <span key={id} style={percent(place, rowsOf(places))} className={cn(AROUND_EACH, LINES)}>
-                    {item ? <Widget item={{ ...item, size: drawnAt(place, sizesOf(item)) }} context={context} /> : pane}
+                  <span
+                    key={id}
+                    style={percent(place, rowsOf(places))}
+                    className={cn(AROUND_EACH, item?.type !== 'app' && LINES)}
+                  >
+                    {draw(item, item?.type === 'widget' ? drawnAt(place, sizesOf(item)) : undefined)}
                   </span>
                 )
               })}
             </span>
           </span>
-        ) : !hasFrame ? (
+        ) : !frame ? (
           <span className={cn('block', EDGE[spacing])}>{listed(cn(GRID[spacing], 'm-0'))}</span>
         ) : arrangement === 'side' ? (
           <span className={cn('flex min-h-0 flex-1', EDGE[spacing])}>
