@@ -8,11 +8,14 @@ import type { WidgetType } from '@/widgets/types'
 import { Widget } from '@/widgets/Widget'
 import { statesOf, type State } from './states'
 
-/** The screens tiles are drawn for, and how wide Home's grid is on each: the screen without the menu and the page's edges. */
+/**
+ * The screens tiles are drawn for, and how wide Home's grid is on each with the spacing it starts with: the screen without the menu and
+ * the space at the page's edges.
+ */
 const SCREENS = {
-  tablet: { name: 'Tablet', width: 1180, grid: 1180 - 240 - 2 * 32 },
-  // Near the narrowest that has four columns, which are smaller here than on a narrower phone with three.
-  phone: { name: 'Phone', width: 412, grid: 412 - 2 * 16 }
+  tablet: { name: 'Tablet', width: 1180, grid: 1180 - 240 - 2 * 4 },
+  // The narrowest that has four columns, which are smaller here than on a narrower phone with three.
+  phone: { name: 'Phone', width: 360, grid: 360 - 2 * 4 }
 }
 type Screen = keyof typeof SCREENS
 const SCREEN_IDS = Object.keys(SCREENS) as Screen[]
@@ -35,7 +38,7 @@ function Measure({ onMeasure }: { onMeasure: (boxes: Boxes) => void }) {
     <div ref={root} aria-hidden className="invisible absolute h-0 w-0 overflow-hidden">
       {SCREEN_IDS.map((screen) => (
         <div key={screen} className="@container" style={{ width: SCREENS[screen].grid }}>
-          <ul className={GRID}>
+          <ul className={cn(GRID.tight, 'mx-0 mb-0')}>
             {(Object.keys(SPANS) as Size[]).map((size) => (
               // Home leaves the same space around a widget, for its focus ring.
               <li key={size} className={cn('flex min-w-0 p-1', SPANS[size])}>

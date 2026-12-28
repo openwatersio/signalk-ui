@@ -19,10 +19,10 @@ A widget is a tile on [Home](home.md) that shows or controls something on the bo
 | --- | --- | --- |
 | **Field** | One thing to show, and how: a number, a level, a graph | |
 | **Widget** | A list of fields | This UI, a plugin, or a person |
-| **Dashboard** | Widgets, apps and app frames, placed on a grid. See [home.md](home.md#dashboards) | A person, or a preset |
-| **Preset** | Code that makes a dashboard from what the boat has. See [home.md](home.md#presets) | This UI |
+| **Dashboard** | Widgets, apps and app frames, placed on a grid. See [home.md](home.md#dashboards) | A person, or a template |
+| **Template** | Code that makes a dashboard from what the boat has. See [home.md](home.md#templates) | This UI |
 
-A widget and a dashboard are saved as plain data. A preset is code of this UI's own and is never saved: the dashboard it makes is.
+A widget and a dashboard are saved as plain data. A template is code of this UI's own and is never saved: the dashboard it makes is.
 
 ## A widget
 

@@ -31,6 +31,7 @@ it('starts with a widget for each of a few things the boat reports, then every a
   expect(starterPaths(reported)).toEqual(['navigation.speedThroughWater', 'environment.depth.belowKeel'])
   expect(defaultPages(buildApps([{ name: 'a' }]), ['environment.depth.belowKeel'])).toEqual([
     {
+      spacing: 'tight',
       items: [
         {
           type: 'widget',
@@ -47,6 +48,7 @@ it('starts with a widget for each of a few things the boat reports, then every a
 it('starts with every app on one page', () => {
   expect(defaultPages(buildApps([{ name: 'b' }, { name: 'a' }]))).toEqual([
     {
+      spacing: 'tight',
       items: [
         { type: 'app', id: 'a' },
         { type: 'app', id: 'b' }

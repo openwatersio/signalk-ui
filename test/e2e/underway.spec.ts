@@ -19,7 +19,7 @@ const READINGS = [
   'environment.wind.speedApparent',
   'navigation.courseOverGroundTrue'
 ].map((path) => reading(path))
-/** What the Underway preset makes, which is a page like any other. */
+/** What the Underway template makes, which is a page like any other. */
 const UNDERWAY = { id: 'underway', name: 'Underway', icon: 'sailboat', items: [FRAME, ...READINGS] }
 const TWO = [{ items: [FREEBOARD] }, UNDERWAY]
 const TABLET = { width: 1180, height: 820 }
@@ -140,7 +140,7 @@ const middle = async (of: Locator): Promise<Point> => {
 test.describe('on a tablet', () => {
   test.use({ viewport: TABLET, hasTouch: true })
 
-  test('is made from its preset as an ordinary page, which can be changed like any other', async ({ page }) => {
+  test('is made from its template as an ordinary page, which can be changed like any other', async ({ page }) => {
     await seed([{ items: [FREEBOARD] }])
     await standIn(page)
     await page.goto('./')
@@ -164,6 +164,7 @@ test.describe('on a tablet', () => {
       id: expect.any(String),
       name: 'Underway',
       icon: 'sailboat',
+      spacing: 'tight',
       items: [
         { ...FRAME, id: expect.any(String), place: [0, 0, 16, 16] },
         // Drawn as a small one now, on a phone too.
@@ -330,7 +331,7 @@ test.describe('on a tablet', () => {
     await expect(page.locator('[data-landing]')).toHaveCount(0)
     await expect(page.getByRole('menu')).toHaveCount(0)
     const moved = await box(chart(page))
-    expect(moved.x + moved.width).toBeCloseTo(board.x + board.width - 4, 0)
+    expect(moved.x + moved.width).toBeCloseTo(board.x + board.width - 8, 0)
     for (const widget of await widgets(page).all()) expect((await box(widget)).x).toBeLessThan(moved.x)
     expect(await isMarked(page)).toBe(true)
 
